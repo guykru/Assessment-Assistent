@@ -75,7 +75,7 @@ public sealed class AktenTests : IDisposable
             INSERT INTO system(id, import_id, name) VALUES(1, 1, 'CTX-GEHEIM');
             INSERT INTO bereich(system_id, name, status, grund, nicht_lesbar) VALUES(1, 'CTX-GEHEIM', '', '', '');
             INSERT INTO rohdatei(import_id, system_id, pfad, inhalt) VALUES(1, 1, 'x', CAST('CTX-GEHEIM' AS BLOB)), (1, NULL, 'y', CAST('CTX-GEHEIM' AS BLOB));
-            INSERT INTO bewertung(id, akte_id, am, regelstand, regeln_sha256, regeln, schwellen) VALUES(1, {a.Id}, '', '', '', 'CTX-GEHEIM', '');
+            INSERT INTO bewertung(id, akte_id, am, regelstand, regeln_sha256, schwellen) VALUES(1, {a.Id}, '', '', 'CTX-GEHEIM', '');
             INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES(1, 'X', 'CTX-GEHEIM');
             INSERT INTO bearbeitung(akte_id, regel_id, titel) VALUES({a.Id}, 'X', 'CTX-GEHEIM');
             INSERT INTO auswahl(akte_id, platz, regel_id) VALUES({a.Id}, 1, 'CTX-GEHEIM');

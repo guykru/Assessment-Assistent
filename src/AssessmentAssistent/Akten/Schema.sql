@@ -46,13 +46,12 @@ CREATE TABLE IF NOT EXISTS bewertung(
   am TEXT NOT NULL,
   regelstand TEXT NOT NULL,
   regeln_sha256 TEXT NOT NULL,
-  regeln TEXT NOT NULL,                   -- vollständige Regeln als JSON, damit die Bewertung nachvollziehbar bleibt
   schwellen TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS ergebnis(
   bewertung_id INTEGER NOT NULL REFERENCES bewertung(id) ON DELETE CASCADE,
   regel_id TEXT NOT NULL,
-  inhalt TEXT NOT NULL,
+  inhalt TEXT NOT NULL,                   -- JSON mit dem vollständigen Text der Regel, damit die Bewertung nachvollziehbar bleibt
   PRIMARY KEY(bewertung_id, regel_id));
 
 CREATE TABLE IF NOT EXISTS bearbeitung(

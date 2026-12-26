@@ -4,6 +4,7 @@ using AssessmentAssistent;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Api;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,9 +19,14 @@ Datenordner.Anlegen(ordner);
 var db = new Datenbank(Path.Combine(ordner, "akten.db"));
 db.Anlegen();
 
+var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(AppContext.BaseDirectory, "regeln");
+
 builder.Services.AddSingleton(db);
+builder.Services.AddSingleton(RegelLader.Laden(regelordner));
 builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
+builder.Services.AddTransient<Bewertungen>();
+builder.Services.AddTransient<Einstellungen>();
 
 var app = builder.Build();
 app.UseMiddleware<NurLokal>();
@@ -29,6 +35,7 @@ app.UseMiddleware<Fehlermeldungen>();
 app.MapGet("/api/zustand", () => new { bereit = true, demo = false });
 AktenApi.Einbinden(app);
 ImportApi.Einbinden(app);
+BefundApi.Einbinden(app);
 
 app.Run();
 

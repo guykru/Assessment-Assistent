@@ -1,0 +1,41 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Akten;
+
+/// <param name="RegelnSha256">Prüfsumme über den Inhalt aller Regeln. Der Regelstand allein ist nur ein Name.</param>
+public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string RegelnSha256, Schwellen Schwellen, IReadOnlyList<Ergebnis> Ergebnisse);
+
+/// <summary>Eine gespeicherte Bewertung ändert sich nie. Neue Regeln oder Schwellen wirken erst mit der nächsten.</summary>
+public sealed class Bewertungen(Datenbank db)
+{
+    private static readonly JsonSerializerOptions Format = new() { Converters = { new JsonStringEnumConverter() } };
+
+    public Bewertung Bewerten(long akteId, Regelsatz satz) => db.Schreiben(v =>
+    {
+        if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und wird nicht neu bewertet.");
+        var systeme = Importe.Daten(v, akteId);
+        if (!systeme.Any(s => s.Modus == "Worker")) throw new Abgelehnt(409, "Für die Bewertung fehlt noch das ZIP «Worker».");
+
+        var (am, schwellen, ergebnisse) = (DateTime.UtcNow, Einstellungen.Lesen(v), Bewerter.Bewerte(satz, systeme));
+        var summe = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(satz.Regeln, Format)));
+        var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES($1, $2, $3, $4, $5)",
+            akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen));
+        foreach (var e in ergebnisse)
+            v.Fuehre("INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES($1, $2, $3)", id, e.Regel.Id, JsonSerializer.Serialize(e, Format));
+        return new Bewertung(id, am, satz.Stand, summe, schwellen, ergebnisse);
+    });
+
+    /// <summary>Die letzte Bewertung, geordnet nach Regel-ID.</summary>
+    public Bewertung? Aktuelle(long akteId)
+    {
+        using var v = db.Oeffnen();
+        return v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
+            r => new Bewertung(r.GetInt64(0), r.Zeit(1), r.GetString(2), r.GetString(3), JsonSerializer.Deserialize<Schwellen>(r.GetString(4))!,
+                v.Lies("SELECT inhalt FROM ergebnis WHERE bewertung_id=$1 ORDER BY regel_id",
+                    e => JsonSerializer.Deserialize<Ergebnis>(e.GetString(0), Format)!, r.GetInt64(0))), akteId).SingleOrDefault();
+    }
+}
