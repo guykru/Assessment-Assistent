@@ -7,4 +7,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <Version>0.1.0</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Geprüfte Regeln liegen als einzelne Dateien neben dem Programm. -->
+    <Content Include="..\..\regeln\**\*.yaml;..\..\regeln\STAND" LinkBase="regeln" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
