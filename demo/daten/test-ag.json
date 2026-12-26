@@ -1,0 +1,13 @@
+{
+  "Name": "Test AG",
+  "Zips": [{
+    "Modus": "Worker", "Beginn": "2026-12-11T10:15:00",
+    "Systeme": ["VDA-101", "VDA-102", "VDA-103"],
+    "Bereiche": {
+      "defender": { "Daten": { "Status": { "Manipulationsschutz": true, "Echtzeitschutz": true, "CloudSchutz": false }, "Ausschluesse": { "Container": false }, "Scan": { "BeimAnmelden": false }, "Signaturen": { "AlterInTagen": 5 } } },
+      "fslogix": { "Daten": { "Profiles": { "Enabled": 1, "GroesseInMB": 40000, "CloudCache": 1, "AnzahlOrte": 1, "LokalesProfilLoeschen": 1 }, "Logging": { "AufbewahrungTage": 14 } } },
+      "version": { "Status": "nicht gelesen", "Grund": "Abfrage der installierten Programme gesperrt" }
+    }
+  }],
+  "VorschlagWaehlen": true
+}

@@ -1,0 +1,12 @@
+id: DEMO-DEF-003
+titel: Geplanter Scan läuft beim Anmelden
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Scan/BeimAnmelden
+vergleich: gleich
+sollwert: false
+schwere: mittel
+begruendung: Ein Scan während der Anmeldung verlängert die Wartezeit der Benutzer. (Beispiel, keine geprüfte Regel)
+massnahme: Scan in eine ruhige Zeit legen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26

@@ -1,0 +1,13 @@
+id: DEMO-FSL-001
+titel: Lokale Profile werden nicht entfernt
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/Profiles/LokalesProfilLoeschen
+vergleich: gleich
+sollwert: 1
+schwere: hoch
+begruendung: Bleiben lokale Profile liegen, lädt Windows unter Umständen das falsche Profil. Änderungen können verloren gehen. (Beispiel, keine geprüfte Regel)
+massnahme: Einstellung setzen und auf einer Testgruppe prüfen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26
+standardwert: 0

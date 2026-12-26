@@ -14,15 +14,18 @@ public sealed class Datenbank(string datei)
     public void Anlegen()
     {
         using var schema = new StreamReader(typeof(Datenbank).Assembly.GetManifestResourceStream("Schema.sql")!);
-        using var v = Oeffnen();
+        using var v = Verbinde(SqliteOpenMode.ReadWriteCreate);
         v.Fuehre("PRAGMA journal_mode=WAL");
         v.Fuehre(schema.ReadToEnd());
     }
 
+    /// <summary>Öffnet nur eine vorhandene Datei. Eine gelöschte entsteht nicht leer neu.</summary>
+    public SqliteConnection Oeffnen() => Verbinde(SqliteOpenMode.ReadWrite);
+
     /// <summary>Gelöschtes wird überschrieben: Kundendaten dürfen nicht in freien Seiten der Datei liegen bleiben.</summary>
-    public SqliteConnection Oeffnen()
+    private SqliteConnection Verbinde(SqliteOpenMode modus)
     {
-        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Pooling = !IstDemo, ForeignKeys = true }.ToString());
+        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo, ForeignKeys = true }.ToString());
         v.Open();
         v.Fuehre("PRAGMA secure_delete=ON");
         return v;

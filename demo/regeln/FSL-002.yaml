@@ -1,0 +1,12 @@
+id: DEMO-FSL-002
+titel: Maximale Containergrösse nicht gesetzt
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/Profiles/GroesseInMB
+vergleich: mindestens
+sollwert: 30000
+schwere: mittel
+begruendung: Ist der Container zu klein, brechen Anmeldungen ab, sobald er voll ist. (Beispiel, keine geprüfte Regel)
+massnahme: Grösse passend zum Speicher festlegen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26

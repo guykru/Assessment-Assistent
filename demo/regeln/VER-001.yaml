@@ -1,0 +1,12 @@
+id: DEMO-VER-001
+titel: FSLogix-Version ist nicht aktuell
+bereich: version
+gilt_fuer: citrix-worker
+pfad: version/FSLogix
+vergleich: mindestens
+sollwert: 9.9.100
+schwere: tief
+begruendung: Ältere Versionen enthalten bekannte Fehler. Die Nummer ist erfunden. (Beispiel, keine geprüfte Regel)
+massnahme: Aktualisierung auf einem Worker testen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26

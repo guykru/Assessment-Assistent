@@ -1,0 +1,12 @@
+id: DEMO-VER-003
+titel: Teams ist veraltet
+bereich: version
+gilt_fuer: citrix-worker
+pfad: version/Teams
+vergleich: mindestens
+sollwert: 9.9.300
+schwere: tief
+begruendung: Alte Versionen verlieren Funktionen. Die Nummer ist erfunden. (Beispiel, keine geprüfte Regel)
+massnahme: Teams im Basis-Image erneuern.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26
