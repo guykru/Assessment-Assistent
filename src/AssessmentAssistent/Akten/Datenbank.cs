@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    private const int Schemastand = 2;
+    private const int Schemastand = 3;
 
     public string Datei { get; } = datei;
 

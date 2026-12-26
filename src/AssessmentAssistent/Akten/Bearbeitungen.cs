@@ -78,6 +78,22 @@ public sealed class Bearbeitungen(Datenbank db)
             akteId, nameof(Aktenstand.InBewertung), nameof(Aktenstand.BerichtBereit));
     }
 
+    /// <summary>Sperrt die Akte oder öffnet sie wieder. Danach gilt der Stand, der sich aus der Auswahl ergibt.</summary>
+    public void Abschliessen(long akteId, bool ja) => db.Schreiben(v =>
+    {
+        var geschlossen = Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen;
+        if (ja == geschlossen) return 0;
+        if (!ja) v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2", nameof(Aktenstand.InBewertung), akteId);
+        Abgleichen(v, akteId);
+        if (!ja) return 1;
+        return Aktenablage.Hole(v, akteId).Stand switch
+        {
+            Aktenstand.BerichtBereit => v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2", nameof(Aktenstand.Abgeschlossen), akteId),
+            Aktenstand.ImportOffen => throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren."),
+            _ => throw new Abgelehnt(409, "Bitte zuerst die Befunde für «Eine Seite» wählen."),
+        };
+    });
+
     /// <summary>Null heisst: Der Bericht ist bereit. Ohne offene Abweichung gibt es nichts zu wählen.</summary>
     internal static int NochZuWaehlen(IReadOnlyList<Befund> befunde, IReadOnlyCollection<string> gewaehlt) =>
         Math.Min(HoechstensGewaehlt, befunde.Count(b => b.Offen)) - gewaehlt.Count;

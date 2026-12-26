@@ -71,6 +71,7 @@ public sealed class Uebersicht(Datenbank db)
         var schritt = akte.Stand == Aktenstand.Abgeschlossen ? Schritt.AkteOeffnen
             : !bewertet ? Schritt.WorkerImportieren
             : fehlen > 0 ? Schritt.BefundeWaehlen : Schritt.BerichtErstellen;
-        return new(akte, bewertet ? Zahlen.Aus(befunde) : null, schritt, fehlen, null);
+        return new(akte, bewertet ? Zahlen.Aus(befunde) : null, schritt, fehlen,
+            v.Lies("SELECT am FROM bericht WHERE akte_id=$1 ORDER BY id DESC LIMIT 1", r => (DateTime?)r.Zeit(0), akte.Id).SingleOrDefault());
     }
 }

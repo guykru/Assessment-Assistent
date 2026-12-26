@@ -87,4 +87,13 @@ CREATE TABLE IF NOT EXISTS ki_hinweis(
   uebernommen INTEGER NOT NULL DEFAULT 0,
   UNIQUE(akte_id, quelle, ereignis_id));
 
-PRAGMA user_version = 2;
+-- Nur wann welcher Bericht entstand. Die Dateien selbst speichert die App nicht.
+CREATE TABLE IF NOT EXISTS bericht(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
+  art TEXT NOT NULL,                      -- EineSeite oder Voll
+  format TEXT NOT NULL,                   -- pdf oder docx
+  am TEXT NOT NULL,
+  pruefsumme TEXT NOT NULL);              -- SHA-256 über den Inhalt, zeigt spätere Änderungen
+
+PRAGMA user_version = 3;

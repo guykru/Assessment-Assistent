@@ -83,6 +83,7 @@ public sealed class AktenTests : IDisposable
             INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES(1, 'X', 'CTX-GEHEIM');
             INSERT INTO bearbeitung(akte_id, regel_id, titel) VALUES({a.Id}, 'X', 'CTX-GEHEIM');
             INSERT INTO ki_hinweis(akte_id, quelle, ereignis_id, ursache, empfehlung, modell, am) VALUES({a.Id}, 'CTX-GEHEIM', 1, 'CTX-GEHEIM', '', '', '');
+            INSERT INTO bericht(akte_id, art, format, am, pruefsumme) VALUES({a.Id}, 'Voll', 'pdf', '', 'CTX-GEHEIM');
             INSERT INTO auswahl(akte_id, platz, regel_id) VALUES({a.Id}, 1, 'CTX-GEHEIM');
             """);
 

@@ -63,9 +63,9 @@ public sealed class SicherungTests : IDisposable
     public void Neuere_Datenbank()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("PRAGMA user_version = 3");
+        _test.Fuehre("PRAGMA user_version = 4");
         Assert.Contains("neueren Version der App", Assert.Throws<Abgelehnt>(_test.Db.Anlegen).Message);
-        Assert.Equal(3, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(4, _test.Zahl("PRAGMA user_version"));
         Assert.Single(_akten.Alle());
     }
 
@@ -73,7 +73,7 @@ public sealed class SicherungTests : IDisposable
     private void SetzeStand1()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
+        _test.Fuehre("DROP TABLE bericht; DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
     }
 
     [Fact]
@@ -82,9 +82,20 @@ public sealed class SicherungTests : IDisposable
         SetzeStand1();
         _test.Db.Anlegen();
         _test.Db.Anlegen(); // Ein zweiter Start ändert nichts mehr
-        Assert.Equal(2, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(3, _test.Zahl("PRAGMA user_version"));
         Assert.Equal(("Muster AG", false), (_akten.Alle().Single().Name, _akten.Alle().Single().KiErlaubt));
         Assert.Contains("ki_hinweis", _test.Tabellen());
+    }
+
+    [Fact]
+    public void Datenbank_mit_Stand_2_wird_ergaenzt()
+    {
+        _akten.Anlegen("Muster AG");
+        _test.Fuehre("DROP TABLE bericht; UPDATE akte SET ki_erlaubt = 1; PRAGMA user_version = 2");
+        _test.Db.Anlegen();
+        Assert.Equal(3, _test.Zahl("PRAGMA user_version"));
+        Assert.True(_akten.Alle().Single().KiErlaubt);
+        Assert.Contains("bericht", _test.Tabellen());
     }
 
     [Fact]
