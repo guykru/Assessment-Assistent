@@ -44,7 +44,7 @@ public sealed class Bearbeitungen(Datenbank db)
         v.Fuehre("""
             INSERT INTO bearbeitung(akte_id, regel_id, akzeptiert_weil, akzeptiert_bei_wert) VALUES($1, $2, $3, $4)
             ON CONFLICT(akte_id, regel_id) DO UPDATE SET akzeptiert_weil=excluded.akzeptiert_weil, akzeptiert_bei_wert=excluded.akzeptiert_bei_wert
-            """, akteId, regelId, weil.Trim(), e.Gelesen);
+            """, akteId, regelId, weil.Trim(), e.Merkmal);
     });
 
     public void AkzeptierenAufheben(long akteId, string regelId) => Aendern(akteId, v =>
@@ -124,7 +124,7 @@ public sealed class Bearbeitungen(Datenbank db)
     private static Befund Verbinde(Ergebnis e, Bearbeitung? b)
     {
         var angenommen = e.Status == Status.Abweichend && b?.AkzeptiertWeil is not null;
-        var gilt = angenommen && b!.AkzeptiertBeiWert == e.Gelesen;
+        var gilt = angenommen && b!.AkzeptiertBeiWert == e.Merkmal;
         return new(e, b?.Titel ?? e.Regel.Titel, b?.Begruendung ?? e.Regel.Begruendung, b?.Massnahme ?? e.Regel.Massnahme,
             (b?.Titel ?? b?.Begruendung ?? b?.Massnahme) is not null, gilt, angenommen ? b!.AkzeptiertWeil : null,
             angenommen && !gilt ? "Der Wert hat sich seit der Annahme geändert" : null);

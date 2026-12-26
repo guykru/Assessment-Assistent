@@ -210,4 +210,32 @@ public sealed class BearbeitungenTests : IDisposable
         }
         finally { Directory.Delete(ordner, recursive: true); }
     }
+
+    private void BewerteKonten(params string[] namen)
+    {
+        var satz = Satz with { Regeln = [Satz.Regeln[0] with { Pruefung = new(["defender/Anzahl"], Vergleich.Gleich, ["0"]), Einzelheiten = "defender/Namen" }] };
+        var zip = new ZipBauer().Beginn($"2026-12-{++_tag:00}T09:00:00").Bereich("CTX-W001", "defender", new { Anzahl = namen.Length, Namen = namen }).Bauen();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
+        new Bewertungen(_test.Db).Bewerten(_id, satz);
+    }
+
+    [Fact]
+    public void Annahme_gilt_nicht_mehr_wenn_andere_Konten_betroffen_sind()
+    {
+        BewerteKonten("a.muster", "b.muster");
+        _b.Akzeptieren(_id, "DEF-001", "Grund");
+        BewerteKonten("b.muster", "a.muster");
+        Assert.True(Befund("DEF-001").Akzeptiert);
+        BewerteKonten("a.muster", "c.muster");
+        Assert.Equal((false, "Der Wert hat sich seit der Annahme geändert"), (Befund("DEF-001").Akzeptiert, Befund("DEF-001").Hinweis));
+    }
+
+    [Fact]
+    public void Annahme_von_frueher_ohne_Einzelheiten_gilt_weiter()
+    {
+        _b.Akzeptieren(_id, "DEF-001", "Grund");
+        using (var v = _test.Db.Oeffnen()) Assert.Equal("0", v.Lies("SELECT akzeptiert_bei_wert FROM bearbeitung WHERE akte_id=$1", r => r.GetString(0), _id).Single());
+        Bewerte(0, 0, 0, 0, 1);
+        Assert.True(Befund("DEF-001").Akzeptiert);
+    }
 }

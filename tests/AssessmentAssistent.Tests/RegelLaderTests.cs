@@ -320,4 +320,20 @@ public sealed class RegelLaderTests : IDisposable
         Assert.Empty(satz.Fehler);
         Assert.NotEmpty(satz.Stand);
     }
+
+    [Fact]
+    public void Regel_mit_Einzelheiten_wird_geladen()
+    {
+        Schreibe(Gueltig + "\neinzelheiten: fslogix/Konten/Namen\n");
+        Assert.Equal("fslogix/Konten/Namen", Assert.Single(Laden().Regeln).Einzelheiten);
+    }
+
+    [Theory]
+    [InlineData("defender/Konten/Namen")]
+    [InlineData("fslogix")]
+    public void Einzelheiten_aus_anderem_Bereich_werden_abgelehnt(string pfad)
+    {
+        Schreibe(Gueltig + $"\neinzelheiten: {pfad}\n");
+        ErwarteFehler("Feld einzelheiten braucht einen Pfad im gleichen Bereich wie pfad");
+    }
 }

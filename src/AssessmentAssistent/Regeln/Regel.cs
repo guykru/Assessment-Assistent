@@ -35,9 +35,10 @@ public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 
 /// <param name="NurWenn">Trifft eine dieser Bedingungen nicht zu, ist die Regel «nicht anwendbar».</param>
 /// <param name="Standardwert">Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</param>
 /// <param name="Erfahrungswert">Der Sollwert stammt von fleXunite, nicht vom Hersteller.</param>
+/// <param name="Einzelheiten">Pfad zu einer Liste von Texten, die der Befund nennt, zum Beispiel betroffene Konten.</param>
 public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung? Pruefung, IReadOnlyList<Bedingung> NurWenn,
     string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert,
-    Ereignisbedingung? Ereignis = null);
+    Ereignisbedingung? Ereignis = null, string? Einzelheiten = null);
 
 public sealed record Regelfehler(string Datei, string Grund);
 

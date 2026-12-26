@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Regeln;
 
 public enum Status { Erfuellt, Abweichend, NichtPruefbar, NichtAnwendbar }
 
-public sealed record Einzelergebnis(string System, Status Status, string Gelesen, string Grund);
+public sealed record Einzelergebnis(string System, Status Status, string Gelesen, string Grund, IReadOnlyList<string>? Einzelheiten = null);
 
 /// <summary>
 /// Prüft eine Regel gegen die Daten eines Systems. Reine Logik ohne Uhr, Netz und Datenbank.
@@ -27,9 +27,18 @@ public static partial class Pruefer
         if (Voraussetzung(regel.NurWenn, daten) is var (zustand, hindernis)) return Ergebnis(zustand, "", hindernis);
 
         var (status, gelesen, warum) = Bewerte(pruefung, regel.Standardwert, daten);
-        return Ergebnis(status, gelesen, warum);
+        return Ergebnis(status, gelesen, warum) with { Einzelheiten = Einzelheiten(regel, daten) };
 
         Einzelergebnis Ergebnis(Status s, string wert, string grund) => new(daten.System, s, wert, grund);
+    }
+
+    private static string[]? Einzelheiten(Regel regel, SystemDaten daten)
+    {
+        if (regel.Einzelheiten is not { } pfad || Suche([pfad], daten).Wert is not { } wert) return null;
+        // PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.
+        string[] texte = [.. (wert.ValueKind == JsonValueKind.Array ? wert.EnumerateArray() : Enumerable.Repeat(wert, 1))
+            .Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)];
+        return texte.Length == 0 ? null : texte;
     }
 
     /// <summary>Leer, wenn alle Voraussetzungen zutreffen. Sonst, warum die Regel keine Aussage macht.</summary>
@@ -46,6 +55,7 @@ public static partial class Pruefer
     {
         var fund = Suche(b.Pfade, daten);
         if (fund.Grund is { } grund) return (Status.NichtPruefbar, "", grund);
+        if (fund.Wert is { } unklar && Finde(unklar, ["Offen"]) is { ValueKind: JsonValueKind.String } offen) return (Status.NichtPruefbar, "", offen.GetString()!);
         if (fund.Wert is { } wert) return Vergleiche(b, wert, Anzeige(wert));
         if (b.Vergleich == Vergleich.Fehlt) return (Status.Erfuellt, "nicht gesetzt", "");
         if (standard is null) return (Status.NichtPruefbar, "nicht gesetzt", "Einstellung ist nicht gesetzt");
