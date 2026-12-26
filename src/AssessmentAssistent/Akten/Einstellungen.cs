@@ -32,6 +32,13 @@ public sealed class Einstellungen(Datenbank db)
         return Grenzwerte(v);
     }
 
+    /// <summary>Die Schwellen, mit denen die Akte bewertet ist. Ohne Bewertung gelten die Einstellungen.</summary>
+    public Grenzwerte Grenzwerte(long akteId)
+    {
+        using var v = db.Oeffnen();
+        return v.Lies("SELECT grenzwerte FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1", r => r.IsDBNull(0) ? null : JsonSerializer.Deserialize<Grenzwerte>(r.GetString(0)), akteId).SingleOrDefault() ?? Grenzwerte(v);
+    }
+
     internal static Grenzwerte Grenzwerte(SqliteConnection v) =>
         v.Lies("SELECT wert FROM einstellung WHERE schluessel=$1", r => JsonSerializer.Deserialize<Grenzwerte>(r.GetString(0)), Grenzschluessel).SingleOrDefault() ?? new();
 

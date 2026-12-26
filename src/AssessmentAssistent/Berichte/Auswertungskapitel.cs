@@ -15,6 +15,9 @@ public static class Auswertungskapitel
 {
     /// <summary>So viele Zeilen zeigt auch die Seite «Umgebung» auf einmal.</summary>
     private const int HoechstensZeilen = 20;
+    /// <summary>Was abläuft, soll dastehen. Hunderte Zeilen helfen aber niemandem.</summary>
+    private const int HoechstensFaellig = 40;
+    private const int HoechstensWerte = 6;
 
     /// <param name="nummer">Gibt einer Quelle ihre Nummer im Verzeichnis des Berichts.</param>
     public static IReadOnlyList<Auswertungsteil> Umgebung(Umgebungsbild bild, Listen listen, Grenzwerte grenzwerte, DateOnly stichtag, IReadOnlySet<string> abgewaehlt, Func<string, int> nummer)
@@ -28,38 +31,40 @@ public static class Auswertungskapitel
 
         void Teil<T>(string name, string titel, Auswertung<T> a, Func<T, Tabelle> setze) where T : class { if (!abgewaehlt.Contains(name)) teile.Add(Setze(titel, a, setze)); }
 
-        Teil(Berichtswahl.Supportende, "Support-Ende", bild.Supportende, s => new(s.Zeilen.Count == 0 ? "Kein Produkt mit belegtem Termin gefunden." : "",
+        Teil(Berichtswahl.Supportende, "Support-Ende", bild.Supportende, s => new(s.Zeilen.Count + s.Aelter.Count == 0 ? "Kein Produkt mit belegtem Termin gefunden." : "",
             ["Produkt", "Worker", "Termin", "Stand", "Quelle"],
-            s.Zeilen.Select(z => new[] { z.Termin.Hinweis is { Length: > 0 } hinweis ? $"{z.Produkt} ({hinweis})" : z.Produkt, Auf(z.Worker), z.Termin.Anzeige, z.Stand, Quelle(z.Termin.Quelle, z.Termin.GeprueftAm) }),
+            s.Aelter.Select(a => new[] { a.Text, Auf(a.Worker), "kein belegter Termin", "älter als alle belegten Versionen", "" }).Concat(s.Zeilen.Select(z => new[] { z.Termin.Hinweis is { Length: > 0 } hinweis ? $"{z.Produkt} ({hinweis})" : z.Produkt, Auf(z.Worker), z.Termin.Anzeige, z.Stand, Quelle(z.Termin.Quelle, z.Termin.GeprueftAm) })),
             (s.OhneTermin.Count > 0 ? $"Ohne belegten Termin: {Aufzaehlung(s.OhneTermin, 10)}. " : "") + Vorwarnung(grenzwerte.SupportTage)));
 
         Teil(Berichtswahl.Unterschiede, "Unterschiede zwischen den Workern", bild.Unterschiede, u => new(
             $"Hinweis, keine Abweichung von einer Vorgabe. {Anzahl(u.Gleich, "Merkmal ist", "Merkmale sind")} überall gleich.{(u.Unterschiede.Count == 0 ? " Keine Unterschiede gefunden." : "")}",
             ["Merkmal", "Die meisten Worker", "Anders"],
-            u.Unterschiede.Take(HoechstensZeilen).Select(m => new[] { m.Merkmal, m.Meiste?.Text ?? "kein häufigster Wert", string.Join("\n", m.Andere.Select(a => $"{Aufzaehlung(a.Worker, 6)}: {a.Text}")) }),
+            u.Unterschiede.Take(HoechstensZeilen).Select(m => new[] { m.Merkmal, m.Meiste?.Text ?? "kein häufigster Wert", string.Join("\n", Gekuerzt([.. m.Andere.Select(a => $"{Aufzaehlung(a.Worker, 6)}: {a.Text}")], HoechstensWerte, "weitere Werte")) }),
             Weitere(u.Unterschiede.Count - HoechstensZeilen, "weiterer Unterschied", "weitere Unterschiede")));
 
         Teil(Berichtswahl.Zertifikate, "Zertifikate", bild.Zertifikate, liste =>
         {
-            var gezeigt = Math.Max(HoechstensZeilen, liste.Count(z => z.Frist != Frist.Spaeter)); // Was abläuft, steht immer da
+            var faellig = liste.Count(z => z.Frist != Frist.Spaeter); // Sie stehen in der Liste zuoberst
+            var gezeigt = Math.Clamp(faellig, HoechstensZeilen, HoechstensFaellig);
             return new(liste.Count == 0 ? "Im Speicher des Computers liegen keine Zertifikate." : "", ["Name", "Worker", "Läuft ab"],
                 liste.Take(gezeigt).Select(z => new[] { $"{z.Name} ({z.Zweck}, {(z.SelbstSigniert ? "selbst signiert" : z.Herausgeber)})", Auf(z.Worker), Datum(z.GueltigBis) + (z.Frist == Frist.Spaeter ? "" : ", " + z.Stand) }),
-                $"{Weitere(liste.Count - gezeigt, "weiteres Zertifikat", "weitere Zertifikate")} {Vorwarnung(grenzwerte.ZertifikatTage)}".Trim());
+                $"{Weitere(liste.Count - gezeigt, "weiteres Zertifikat", "weitere Zertifikate", davon: faellig > gezeigt ? $", davon {faellig - gezeigt} bald oder abgelaufen," : "")} {Vorwarnung(grenzwerte.ZertifikatTage)}".Trim());
         });
 
         Teil(Berichtswahl.TeamsEdge, "Teams und Edge", bild.TeamsEdge, t =>
         {
-            string JeWert(IEnumerable<Wert> werte) => string.Join(", ", werte.Select(w => $"{w.Text} auf {Auf(w.Worker)}"));
+            string JeWert(IEnumerable<Wert> werte) => Kette([.. werte.Select(w => $"{w.Text} auf {Auf(w.Worker)}")], HoechstensWerte);
             var zeilen = t.Voraussetzungen.Select(v => new[] { v.Text, v.Anzeige + (v.Stand != Erfuellung.Erfuellt && v.Worker.Count > 0 && v.Worker.Count < bild.Worker ? $" ({Aufzaehlung(v.Worker, 4)})" : "")
                 + (v.Stand == Erfuellung.Fehlt && v.Grund.Length > 0 ? ", " + v.Grund : "") }).ToList();
+            if (t.Klassisch is { } k) zeilen.Add(["Klassisches Teams", k.Anzeige + (k.Worker.Count > 0 && k.Worker.Count < bild.Worker ? $" ({Aufzaehlung(k.Worker, 4)})" : "")]);
             if (t.EdgeVersionen.Count > 0) zeilen.Add(["Edge", JeWert(t.EdgeVersionen)]);
             zeilen.AddRange(t.EdgeRichtlinien.Select(r => new[] { $"Edge: {r.Merkmal}", JeWert(r.Meiste is { } m ? r.Andere.Prepend(m) : r.Andere) }));
-            return new("Geprüft sind die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Zu Edge nur Angaben, kein Urteil.", ["Voraussetzung", "Stand"], zeilen, $"Quelle zu Teams: {Quelle(TeamsEdge.Quelle, TeamsEdge.GeprueftAm)}");
+            return new("Geprüft sind die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Zu Edge nur Angaben, kein Urteil.", ["Voraussetzung", "Stand"], zeilen, $"Quelle zu Teams: {Quelle(TeamsEdge.Quelle, TeamsEdge.GeprueftAm)}{(t.Klassisch is null ? "" : $". Zum klassischen Teams: {Quelle(TeamsEdge.QuelleKlassisch, TeamsEdge.GeprueftAm)}")}");
         });
 
         Teil(Berichtswahl.Ballast, "Möglicher Ballast", bild.Ballast, b =>
         {
-            string[] Zeile(string art, IReadOnlyList<Wert> liste, string menge) => [art, menge + (liste.Count == 0 ? "" : ": " + string.Join(", ", liste.Select(w => w.Worker.Count == bild.Worker ? w.Text : $"{w.Text} ({w.Worker.Count} von {bild.Worker})")))];
+            string[] Zeile(string art, IReadOnlyList<Wert> liste, string menge) => [art, menge + (liste.Count == 0 ? "" : ": " + Kette([.. liste.Select(w => w.Worker.Count == bild.Worker ? w.Text : $"{w.Text} ({w.Worker.Count} von {bild.Worker})")], HoechstensZeilen))];
             return new("Microsoft nennt diese Punkte als Kandidaten zum Abschalten auf VDI. Ob sie gebraucht werden, entscheidet der Kunde.", ["Art", "Aktiv"],
             [
                 Zeile("Dienste", b.Dienste, $"{b.Dienste.Count} von {listen.Ballast.Dienste.Count} Kandidaten"),
@@ -76,24 +81,25 @@ public static class Auswertungskapitel
         if (!bild.Vorhanden) return [];
         var teile = new List<Auswertungsteil>();
         string Quelle(string adresse) => $"Quelle: [{nummer(adresse)}], geprüft {Datum(Auswertungen.Betrieb.GeprueftAm)}.";
+        static string Zeitraum(DateTime? von, DateTime? bis) => von is { } v && bis is { } b ? $" vom {Datum(v)} bis {Datum(b)}" : "";
         static string Sekunden(double? s) => s is null ? "keine Werte" : $"{Dezimal(s.Value)} s";
         void Teil<T>(string name, string titel, Auswertung<T> a, Func<T, Tabelle> setze) where T : class { if (!abgewaehlt.Contains(name)) teile.Add(Setze(titel, a, setze)); }
 
         Teil(Berichtswahl.Anmeldung, "Anmeldedauer", bild.Anmeldung, a => new(
             $"Median {Sekunden(a.Median)} {(a.NurGruppenrichtlinien ? "für die Gruppenrichtlinien, mittlerer Worker," : "aus")} {Tausend(a.Anzahl)} Anmeldungen"
-                + (a is { Von: { } von, Bis: { } bis } ? $" vom {Datum(von)} bis {Datum(bis)}." : ".")
+                + $"{Zeitraum(a.Von, a.Bis)}."
                 + (a.Langsamste10 is { } p90 ? $" Jede zehnte dauert länger als {Sekunden(p90)}." : "") + (a.Laengste is { } laengste ? $" Am längsten dauert: {laengste}." : ""),
             [a.NurGruppenrichtlinien ? "Erweiterung der Gruppenrichtlinien" : "Phase", "Median"],
             a.Phasen.Select(p => new[] { p.Name, Sekunden(p.Sekunden) }),
             (a.NurGruppenrichtlinien ? "" : $"Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer. {Quelle(Auswertungen.Betrieb.QuellePhasen)} ")
-                + $"{(a.Auffaellig ? "Auffällig: Der Median liegt über der Schwelle. " : "")}Auffällig ab {grenzwerte.AnmeldungSekunden} s, Erfahrungswert fleXunite."));
+                + $"{(a.Auffaellig ? "Auffällig: Der Median liegt auf oder über der Schwelle. " : "")}Auffällig ab {grenzwerte.AnmeldungSekunden} s, Erfahrungswert fleXunite."));
 
         Teil(Berichtswahl.Auslastung, "Auslastung", bild.Auslastung, a =>
         {
-            string Wert(double? z, string worker) => z is null ? "keine Werte" : $"{Math.Round(z.Value)} % ({worker}){(z >= grenzwerte.AuslastungProzent ? ", auffällig" : "")}";
+            string Wert(double? z, string worker) => z is null ? "keine Werte" : $"{z} % ({worker}){(z >= grenzwerte.AuslastungProzent ? ", auffällig" : "")}";
             // Die am stärksten ausgelasteten Gruppen fehlen nie
             var gezeigt = a.Gruppen.OrderByDescending(g => Math.Max(g.CpuMax ?? 0, g.SpeicherMax ?? 0)).Take(HoechstensZeilen).ToHashSet();
-            return new($"Höchste Stundenwerte aus dem Citrix Monitor Service vom {Datum(a.Von)} bis {Datum(a.Bis)}.",
+            return new($"Höchste Stundenwerte aus dem Citrix Monitor Service{Zeitraum(a.Von, a.Bis)}.{(a.Einzelplaetze > 0 ? $" Dazu {Anzahl(a.Einzelplaetze, "persönlicher Arbeitsplatz", "persönliche Arbeitsplätze")}, nur gezählt." : "")}",
                 ["Bereitstellungsgruppe", "Worker", "Sitzungen je Worker, höchstens", "CPU", "Speicher"],
                 a.Gruppen.Where(gezeigt.Contains).Select(g => new[] { g.Name, $"{g.Worker}", $"{g.SitzungenMax}", Wert(g.CpuMax, g.CpuWorker), Wert(g.SpeicherMax, g.SpeicherWorker) }),
                 $"{Weitere(a.Gruppen.Count - gezeigt.Count, "weitere Bereitstellungsgruppe", "weitere Bereitstellungsgruppen", "Betrieb")} Auffällig ab {grenzwerte.AuslastungProzent} %, Erfahrungswert fleXunite.".Trim());
@@ -105,7 +111,8 @@ public static class Auswertungskapitel
             [
                 .. c.Klassen.Select(k => new[] { k.Name, Tausend(k.Anzahl) }), ["Alle Container", Tausend(c.Anzahl)],
                 ["Ohne Änderung seit 90 Tagen (lange nicht benutzt)", Tausend(c.Ohne90Tage)],
-                c.Verwaist is { } verwaist
+                c.Verwaist is not null && c.KeinesPruefbar ? ["Konto existiert nicht mehr", $"bei allen {Tausend(c.Anzahl)} nicht prüfbar"]
+                    : c.Verwaist is { } verwaist
                     ? ["Konto existiert nicht mehr (verwaist)", $"{Tausend(verwaist)}, zusammen {Dezimal(c.VerwaistGB ?? 0)} GB{(c.KontoNichtPruefbar > 0 ? $". Bei {Tausend(c.KontoNichtPruefbar)} nicht prüfbar" : "")}"]
                     : ["Konto existiert nicht mehr", "nicht geprüft, das Verzeichnis hat nicht geantwortet"],
             ],
@@ -126,7 +133,16 @@ public static class Auswertungskapitel
     private static string Speichermenge(double frei, double gesamt) => gesamt >= 1024 ? $"{Dezimal(frei / 1024)} von {Dezimal(gesamt / 1024)} TB" : $"{Dezimal(frei)} von {Dezimal(gesamt)} GB";
 
     /// <summary>Gekürzte Tabellen sagen immer, wie viel fehlt.</summary>
-    private static string Weitere(int n, string eins, string viele, string seite = "Umgebung") => n <= 0 ? "" : $"{Anzahl(n, eins, viele)} in der App auf der Seite «{seite}».";
+    private static string Weitere(int n, string eins, string viele, string seite = "Umgebung", string davon = "") => n <= 0 ? "" : $"{Anzahl(n, eins, viele)}{davon} in der App auf der Seite «{seite}».";
+
+    /// <summary>Kürzt erst, wenn dadurch mindestens zwei Werte wegfallen.</summary>
+    private static string[] Gekuerzt(string[] werte, int hoechstens, string rest) => werte.Length <= hoechstens + 1 ? werte : [.. werte[..hoechstens], $"{werte.Length - hoechstens} {rest}"];
+
+    private static string Kette(string[] werte, int hoechstens)
+    {
+        var teile = Gekuerzt(werte, hoechstens, "weitere");
+        return teile.Length == werte.Length ? string.Join(", ", teile) : $"{string.Join(", ", teile[..^1])} und {teile[^1]}";
+    }
 
     private static string Aufzaehlung(IReadOnlyList<string> namen, int hoechstens)
     {

@@ -32,6 +32,8 @@ public static class Zertifikate
                 return new Zertifikatzeile(g.Key.Name, g.Key.Herausgeber, g.Key.Zweck, g.Key.Selbst, [.. g.Select(x => x.System).Distinct().Order(StringComparer.Ordinal)], g.Key.Bis, frist, tage);
             }).OrderBy(z => z.Tage).ThenBy(z => z.Name, StringComparer.Ordinal)];
 
+    internal static int OhneDatum(SystemDaten w) => w.Bereich("zertifikate").Feld("Zertifikate").Liste().Count(z => Datum(z.Text("GueltigBis")) is null);
+
     private static string Zweck(string[] oids) =>
         oids.Length == 0 ? "ohne Einschränkung" : string.Join(", ", oids.Select(o => Zwecke.GetValueOrDefault(o, "andere")).Distinct());
 

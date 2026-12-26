@@ -112,6 +112,13 @@ public sealed class UmgebungsauswertungTests
     public void Gleiches_Zertifikat_auf_zwei_Workern_eine_Zeile() =>
         Assert.Equal(["W1", "W2"], Assert.Single(Zertifikate.Berechne([MitZertifikat("W2", "a", "2027-01-01"), MitZertifikat("W1", "a", "2027-01-01")], new(), Heute)).Worker);
 
+    [Fact]
+    public void Zertifikat_ohne_lesbares_Datum_fehlt_nicht_stillschweigend()
+    {
+        var b = Umgebungsbild.Berechne([MitZertifikat("W1", "a", "unbekannt"), MitZertifikat("W2", "b", "2027-01-01")], Mitgeliefert, new(), Heute);
+        Assert.Contains("1 Zertifikat ohne lesbares Ablaufdatum: W1", b.Zertifikate.Luecken);
+    }
+
     private static SystemDaten Teams(string name, string teams, string vda = "2402.0.1", string programme = "")
     {
         var v = Version(programme: Programm("Citrix 7 Virtual Delivery Agent", vda) + programme).Trim();

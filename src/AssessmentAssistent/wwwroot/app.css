@@ -188,6 +188,16 @@ a.zeile:hover { background: #191F13; }
   .karte { padding: 16px; }
   .kunde { min-height: 0; }
 }
+/* Tabellen mit vielen Spalten: jede Zeile als Block, sonst brechen sie mitten im Wort. */
+@media (max-width: 760px) {
+  .stapel thead { display: none; }
+  .stapel, .stapel tbody, .stapel tr { display: block; }
+  .stapel tr { padding: 8px 0; border-bottom: 1px solid #232A1C; }
+  .stapel td { display: flex; gap: 10px; padding: 3px 0; border: 0; overflow-wrap: anywhere; }
+  .stapel td::before { content: attr(data-spalte); flex: 0 0 38%; font-size: 12px; color: var(--text-leise); overflow-wrap: break-word; }
+  .stapel td > div { flex: 1; min-width: 0; }
+  .stapel td:has(> div:empty) { display: none; }
+}
 @media (max-width: 900px) {
   body { height: auto; min-height: 100vh; }
   #app { flex-direction: column; }

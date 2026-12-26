@@ -32,19 +32,20 @@ fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27
 // Zwei Worker mit 25 abweichenden Programmen und einem Zertifikat, dessen Name wie HTML aussieht
 const umgebungsdaten = i => ({
   version: { Windows: { ProductName: 'Windows Server 2016 Standard', Build: '10.0.14393.1', InstallationType: 'Server' }, Office: {}, Updates: [],
-    Programme: Array.from({ length: 25 }, (_, n) => ({ Name: `Beispiel ${n + 10}`, Version: `${i}.0`, Hersteller: 'Beispiel', Bit32: false })) },
+    Programme: Array.from({ length: 25 }, (_, n) => ({ Name: `Beispiel ${n + 10}`, Version: `${i}.0`, Hersteller: 'Beispiel', Bit32: false })).concat(i === 1 ? { Name: 'Teams Machine-Wide Installer', Version: '1.0', Hersteller: 'Beispiel', Bit32: false } : []) },
   zertifikate: { Zertifikate: [{ Name: '<img src=q onerror=alert(4)>', Herausgeber: 'Muster CA', GueltigBis: '2020-01-01T00:00:00', Zwecke: ['1.3.6.1.5.5.7.3.1'], SelbstSigniert: false }] },
   'teams-edge': { Teams: [i === 1 ? '26032.1.1.1' : '3.1.1.1'], EdgeRichtlinien: {} },
 });
 const umgebungszip = path.join(tmp, 'umgebung.zip');
-fs.writeFileSync(umgebungszip, sammlerZip({ 'CTX-W001': umgebungsdaten(1), 'CTX-W002': umgebungsdaten(2) }));
+const alt = { version: { Windows: { ProductName: 'Windows Server 2008 R2 Standard', Build: '6.1.7601.1', InstallationType: 'Server' }, Office: {}, Updates: [], Programme: [] } };
+fs.writeFileSync(umgebungszip, sammlerZip({ 'CTX-W001': umgebungsdaten(1), 'CTX-W002': umgebungsdaten(2), 'CTX-W003': alt }));
 
 // Betriebsdaten eines Verwaltungsservers. In der Nacht sind die Worker aus, dort bleibt die Kurve leer.
 const stunden = spitze => Array.from({ length: 24 }, (_, h) => ({ Stunde: h, Anzahl: 20, Cpu: 20, CpuMax: h === 9 ? spitze : 30, Speicher: 40, SpeicherMax: 52 })).filter(s => s.Stunde > 5 && s.Stunde !== 12);
 const betriebszip = path.join(tmp, 'betrieb.zip');
 fs.writeFileSync(betriebszip, sammlerZip({ 'MGMT-01': {
-  citrix: { Von: '2026-11-26T00:00:00', Bis: '2026-12-26T09:00:00', Verschluesselt: true,
-    Anmeldung: { Anzahl: 3412, MedianMs: 47000, P90Ms: 82000, Phasen: [{ Name: 'Brokering', Anzahl: 3412, MedianMs: 1200 }, { Name: 'Start der Maschine', Anzahl: 0, MedianMs: null }, { Name: 'Gruppenrichtlinien', Anzahl: 3380, MedianMs: 18600 }] },
+  citrix: { Von: '2026-11-26T00:00:00', Bis: '2026-12-26T09:00:00', Verschluesselt: true, Einzelplaetze: 23,
+    Anmeldung: { Von: '2026-12-20T07:00:00', Bis: '2026-12-26T08:00:00', Anzahl: 3412, MedianMs: 47000, P90Ms: 82000, Phasen: [{ Name: 'Brokering', Anzahl: 3412, MedianMs: 1200 }, { Name: 'Start der Maschine', Anzahl: 0, MedianMs: null }, { Name: 'Gruppenrichtlinien', Anzahl: 3380, MedianMs: 18600 }] },
     Worker: [{ Name: 'CTX-W001', Gruppe: '<img src=b onerror=alert(5)>', SitzungenMax: 31, CpuMax: 91, SpeicherMax: 52, Stunden: stunden(91) }, { Name: 'CTX-W002', Gruppe: 'Büro Grafik', SitzungenMax: 6, CpuMax: 44, SpeicherMax: 52, Stunden: stunden(44) }] },
   container: { Anzahl: 412, GroesseGB: 4100, Klassen: { Bis5: 161, Bis15: 148, Bis30: 84, Ueber30: 19 }, Ohne90Tage: 58, Verwaist: null, KontoNichtPruefbar: 412, FreiGB: 1638, GesamtGB: 8192 },
 } }, { modus: 'Verwaltungsserver' }));
@@ -104,6 +105,8 @@ async function durchlauf(page, app) {
     await page.setViewportSize({ width: 400, height: 800 });
     const breiten = await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt')].map(e => e.scrollWidth - e.clientWidth));
     assert.deepEqual(breiten, [0, 0], `${n}: kein waagrechtes Scrollen bei Breite 400`);
+    // Fünf Spalten nebeneinander brechen mitten im Wort
+    assert.deepEqual(await page.locator('table.stapel td').evaluateAll(z => [...new Set(z.map(e => getComputedStyle(e).display))].filter(d => d !== 'flex' && d !== 'none')), [], `${n}: breite Tabellen stehen gestapelt`);
     await bild(n + '-schmal');
     await page.setViewportSize({ width: 1280, height: 800 });
   };
@@ -358,12 +361,12 @@ async function durchlauf(page, app) {
   await page.getByLabel('Name des Kunden').fill('Umgebung AG');
   await page.getByLabel('ZIP des Sammlers').setInputFiles(umgebungszip);
   await klick('Importieren');
-  await text('In «Umgebung AG» importiert: CTX-W001 und CTX-W002.');
+  await text('In «Umgebung AG» importiert: CTX-W001, CTX-W002 und CTX-W003.');
   await menue('Umgebung AG').click();
   await titel('Umgebung AG');
   const umgebung = page.getByRole('region', { name: 'Umgebung' }), auswertung = name => page.getByRole('region', { name, exact: true });
-  assert.deepEqual((await umgebung.locator('.zeile').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim().replace(/noch .*/, '')), ['Support-Ende Windows Server 2016 1 bald oder abgelaufen', 'Zertifikate 1 bald oder abgelaufen',
-    'Unterschiede zwischen den Workern 25', 'Teams und Edge 1 Voraussetzung fehlt', 'Möglicher Ballast nicht gelesen']);
+  assert.deepEqual((await umgebung.locator('.zeile').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim().replace(/noch .*/, '')), ['Support-Ende Windows Server 2008 R2 Standard, Build 7601, Klassisches Teams und Windows Server 2016 3 bald, abgelaufen oder zu alt', 'Zertifikate nicht alles gelesen 1 bald oder abgelaufen',
+    'Unterschiede zwischen den Workern 27', 'Teams und Edge nicht alles gelesen 1 Voraussetzung fehlt', 'Möglicher Ballast nicht gelesen']);
   await bild('umgebung-akte');
   await schmal('umgebung-akte');
   await umgebung.getByRole('link', { name: /^Möglicher Ballast/ }).click();
@@ -374,9 +377,11 @@ async function durchlauf(page, app) {
   assert.equal(await page.locator('img[src="q"]').count(), 0);
   const viele = auswertung('Unterschiede zwischen den Workern');
   assert.equal(await viele.getByText('Beispiel 34').isVisible(), false);
-  await viele.getByText('5 weitere anzeigen').click();
+  await viele.getByText('7 weitere anzeigen').click();
   await viele.getByText('Beispiel 34').waitFor();
   assert.match(await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Neues Teams' }).innerText(), /fehlt auf 1 \(CTX-W002\)/);
+  await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Klassisches Teams' }).getByText('noch auf 1 (CTX-W001)').waitFor();
+  await auswertung('Support-Ende').getByRole('row').filter({ hasText: 'Build 7601' }).getByText('älter als alle belegten Versionen').waitFor();
   const haken = auswertung('Zertifikate').getByLabel('Im vollen Bericht');
   await Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), haken.uncheck()]);
   await page.reload();
@@ -403,7 +408,9 @@ async function durchlauf(page, app) {
   await betrieb.getByRole('link', { name: /^Auslastung/ }).click();
   await titel('Betrieb');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'karte-auslastung');
-  await text('Citrix-Daten vom 26.11.2026 bis 26.12.2026');
+  await auswertung('Auslastung').getByText('Citrix-Daten vom 26.11.2026 bis 26.12.2026').waitFor();
+  await auswertung('Anmeldedauer').getByText('Citrix-Daten vom 20.12.2026 bis 26.12.2026').waitFor();
+  await auswertung('Auslastung').getByText('Dazu 23 persönliche Arbeitsplätze, nur gezählt').waitFor();
   await auswertung('Anmeldedauer').getByText('Median aus 3’412 Anmeldungen').waitFor();
   await auswertung('Anmeldedauer').getByText('keine Werte').waitFor();
   await auswertung('FSLogix-Container').getByText('unter 20 %', { exact: true }).waitFor();
@@ -433,10 +440,40 @@ async function durchlauf(page, app) {
   await grenzen.getByText('Gespeichert.').waitFor();
   await menue('Umgebung AG').click();
   await betrieb.waitFor();
+  // Eine bewertete Akte behält ihre Schwellen bis zur nächsten Bewertung
+  assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['91 % in der Spitze', '19 % frei']);
+  await klick('Neu bewerten');
+  await betrieb.locator('.zeile .warnung').getByText('47 s').waitFor();
   assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['47 s', '19 % frei']);
+  // Scheitert eine Auswertung, bleibt die Kundenakte benutzbar
+  await page.route('**/umgebung', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
+  await page.reload();
+  await betrieb.waitFor();
+  await umgebung.getByText('Konnte nicht geladen werden').waitFor();
+  await page.unroute('**/umgebung');
   await klick('Kunde löschen');
   await klick('Endgültig löschen');
   await titel('Wo stehen die Kunden?');
+
+  // Nur Betriebsdaten: ohne Bewertung sichtbar
+  await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
+  await titel('ZIP importieren');
+  await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
+  await page.getByLabel('Name des Kunden').fill('Betrieb AG');
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(betriebszip);
+  await klick('Importieren');
+  await text('In «Betrieb AG» importiert: MGMT-01.');
+  await menue('Betrieb AG').click();
+  await titel('Betrieb AG');
+  await text('Noch nicht bewertet. Dafür fehlt das ZIP «Worker».');
+  await betrieb.getByText('91 % in der Spitze').waitFor();
+  await page.getByRole('link', { name: 'Betrieb', exact: true }).first().click();
+  await titel('Betrieb');
+  await menue('Betrieb AG').click();
+  await klick('Kunde löschen');
+  await klick('Endgültig löschen');
+  await titel('Wo stehen die Kunden?');
+
   await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
   await titel('ZIP importieren');
   await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Muster AG' });

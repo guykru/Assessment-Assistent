@@ -117,6 +117,66 @@ public class BetriebTests
         Assert.Equal(["Citrix: Keine Stundenwerte zur Auslastung gespeichert"], b.Auslastung.Luecken);
     }
 
+    /// <summary>Citrix behält je nach Lizenz nur wenige Tage. Gezeigt wird, was gelesen wurde.</summary>
+    [Fact]
+    public void Zeitraum_ist_der_wirklich_gelesene()
+    {
+        var daten = Citrix(Anmeldung.Replace("\"Anzahl\": 3412, \"MedianMs\": 47000", "\"Von\": \"2026-12-04T07:00:00\", \"Bis\": \"2026-12-10T08:00:00\", \"Anzahl\": 3412, \"MedianMs\": 47000"), Worker("W1", "Büro", 1, Stunde(9, 5, "10", "20")))
+            .Replace("\"Verschluesselt\"", "\"AuslastungVon\": \"2026-12-01T00:00:00\", \"AuslastungBis\": \"2026-12-09T00:00:00\", \"Einzelplaetze\": 23, \"Verschluesselt\"");
+        SystemDaten[] s = [System("M1", "Verwaltungsserver", daten)];
+        var (a, l) = (Betrieb.Anmeldung(s, Grenzen)!, Betrieb.Auslastung(s)!);
+        Assert.Equal((new DateTime(2026, 12, 4, 7, 0, 0), new DateTime(2026, 12, 10, 8, 0, 0)), (a.Von!.Value, a.Bis!.Value));
+        Assert.Equal((new DateTime(2026, 12, 1), new DateTime(2026, 12, 9), 23), (l.Von, l.Bis, l.Einzelplaetze));
+    }
+
+    [Fact]
+    public void Gleicher_Worker_in_anderer_Schreibweise_zaehlt_einmal()
+    {
+        SystemDaten[] s = [System("M1", "Verwaltungsserver", Citrix("", Worker("CTX-W1", "Büro", 1, Stunde(9, 5, "10", "20")))), System("M2", "Verwaltungsserver", Citrix("", Worker("ctx-w1", "Büro", 1, Stunde(9, 5, "10", "20"))))];
+        Assert.Equal(1, Assert.Single(Betrieb.Auslastung(s)!.Gruppen).Worker);
+    }
+
+    /// <summary>Was angezeigt wird und was als auffällig gilt, darf sich nicht widersprechen.</summary>
+    [Fact]
+    public void Verglichen_wird_der_gerundete_Wert()
+    {
+        Assert.True(Betrieb.Anmeldung([System("M1", "Verwaltungsserver", Citrix(Anmeldung.Replace("47000", "59960")))], Grenzen)!.Auffaellig);
+        Assert.False(Betrieb.Anmeldung([System("M1", "Verwaltungsserver", Citrix(Anmeldung.Replace("47000", "59940")))], Grenzen)!.Auffaellig);
+        Assert.Equal(85, Assert.Single(Betrieb.Auslastung([System("M1", "Verwaltungsserver", Citrix("", Worker("W1", "Büro", 1, Stunde(9, 5, "10", "20"), "84.5")))])!.Gruppen).CpuMax);
+    }
+
+    [Theory]
+    [InlineData("1e300")]
+    [InlineData("-5")]
+    [InlineData("1e999")]
+    [InlineData("99999999999")]
+    public void Unsinnige_Zahlen_lassen_die_Seiten_benutzbar(string zahl)
+    {
+        var betrieb = Citrix(Anmeldung.Replace("3412", zahl).Replace("47000", zahl).Replace("1240", zahl), Worker("W1", "Büro", 1, Stunde(9, 5, zahl, zahl), zahl, zahl).Replace("\"SitzungenMax\": 1", "\"SitzungenMax\": " + zahl));
+        var container = Container(500).Replace("412", zahl).Replace("58", zahl).Replace("1000", zahl);
+        SystemDaten[] s = [System("M1", "Verwaltungsserver", betrieb), System("M2", "Verwaltungsserver", container), System("W1", "Worker", Gpo(1, 2).Replace("1,", zahl + ",")), System("W2", "Worker", Gpo(1, 2).Replace("1,", zahl + ","))];
+        var b = Betriebsbild.Berechne(s, Grenzen);
+        JsonSerializer.Serialize(b); // Unendlich liesse sich nicht senden
+        Assert.All(b.Auslastung.Inhalt!.Gruppen, g => Assert.Null(g.CpuMax));
+        Assert.Null(b.Auslastung.Inhalt!.Stunden[9].CpuMax);
+        Assert.True(b.Container.Inhalt!.Anzahl >= 0);
+        Assert.True(b.Container.Inhalt!.FreiProzent is null or (>= 0 and <= 100));
+        Betrieb.Anmeldung([.. s.Skip(2)], Grenzen);
+    }
+
+    /// <summary>Leere Karten ohne ein Wort sehen aus wie «alles in Ordnung».</summary>
+    [Fact]
+    public void Ohne_Inhalt_steht_immer_ein_Satz_da()
+    {
+        var b = Betriebsbild.Berechne([System("M1", "Verwaltungsserver", Citrix(), "2026-12-11T09:00:00")], Grenzen);
+        Assert.Equal(["Citrix: Für den Zeitraum gibt es keine Werte"], b.Auslastung.Luecken);
+        Assert.Equal("keine Werte", b.Auslastung.Kurz);
+        Assert.Equal(("keine Werte", "nicht gelesen"), (b.Anmeldung.Kurz, b.Container.Kurz));
+        Assert.NotEmpty(b.Anmeldung.Luecken);
+        b = Betriebsbild.Berechne([System("M1", "Verwaltungsserver", """{ "gpo": {} }""", "2026-12-11T09:00:00", ("citrix", Umgebungsmuster.NichtGelesen("Leserolle in Citrix fehlt")))], Grenzen);
+        Assert.Equal(("nicht gelesen", "nicht gelesen"), (b.Auslastung.Kurz, b.Anmeldung.Kurz));
+    }
+
     [Fact]
     public async Task Seite_bekommt_alles_und_die_Abwahl()
     {
