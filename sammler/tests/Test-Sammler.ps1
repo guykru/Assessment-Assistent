@@ -221,11 +221,122 @@ $v = Lauf 'Verwaltungsserver' @{} @()
 Pruefe 'Verwaltungsserver: nur Gruppenrichtlinien, ohne Personen' (@($v.Bereiche).Count -eq 1 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
 
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
+# --- Textmodus ---
+function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }
+function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
+. $skript   # Read-Defender wieder herstellen
+foreach ($m in 'Worker', 'Verwaltungsserver') {
+    $a = Auftrag $m; Set-Lage @{ Antworten = @('n') }; $vorher = @(Get-Abfragen).Count
+    Show-Text $a; $t = Get-Ausgabe
+    Pruefe "Textmodus ${m}: ohne J wird nichts gelesen und nichts geschrieben" ((Dateien $a) -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and $t -match 'Es wurde nichts gelesen')
+    $alle = @(Get-Leseliste $m); $fehlt = @($alle | Where-Object { $t -notmatch [regex]::Escape($_.Beschreibung) -or $t -notmatch [regex]::Escape($_.Quellen[0]) })
+    Pruefe "Textmodus ${m}: zeigt die ganze Leseliste vor der Rückfrage" ($alle.Count -ge 1 -and $fehlt.Count -eq 0 -and $t -match 'ändert und installiert nichts')
+}
+$a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
+Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. Eine Angabe fehlt\.')
+$a = Auftrag ''; Set-Lage @{ Antworten = @('2', 'j') }
+Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus fragt nach dem Modus' ($a.Modus -eq 'Verwaltungsserver' -and (Dateien $a) -eq 2 -and $t -match 'Fertig\.')
+$a = Auftrag 'Worker'; $a.Zielordner = 'Z:\gibtsnicht'; Set-Lage @{ Antworten = @('J') }
+Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: falscher Zielordner wird gemeldet' ($t -match 'Zielordner existiert nicht')
+Pruefe 'Liste weiterer Worker auch als ein Text mit Komma' ((@(Get-Workerliste @('CTX-W002,CTX-W003', ' CTX-W004 ')) -join '|') -eq 'CTX-W002|CTX-W003|CTX-W004' -and @(Get-Workerliste @()).Count -eq 0)
+
+# --- Start ---
+function New-Fenster { throw 'kein WPF auf GEHEIM' }
+$a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('n') }
+Start-Sammler $a $false; $t = Get-Ausgabe
+Pruefe 'Startet das Fenster nicht, läuft der Textmodus und nennt den Grund' ($t -match 'Das Fenster startet nicht: ' -and $t -match 'Mit J starten' -and $t -notmatch 'GEHEIM')
+function New-Fenster { $script:Gestartet = $true; throw 'x' }
+$script:Gestartet = $false; Start-Sammler $a $true; $null = Get-Ausgabe
+Pruefe 'Textmodus gewählt: Es wird kein Fenster versucht' (-not $script:Gestartet)
+foreach ($t in 0, 31) { $ok = $false; try { & $skript -Tage $t -Textmodus } catch { $ok = $_.FullyQualifiedErrorId -match 'ParameterArgumentValidationError' }; Pruefe "Tage $t wird abgelehnt" $ok }
+
+function Show-Fenster { $script:Gezeigt = $true; throw 'mittendrin' }
+Start-Sammler $a $false; $t = Get-Ausgabe
+Pruefe 'Fehler im offenen Fenster startet keinen zweiten Lauf' ($t -match 'mit einem Fehler beendet' -and $t -notmatch 'Mit J starten')
+
+# --- Fenster ---
+. $skript
+$xaml = Get-Fensteraufbau; $x = [xml]$xaml
+$namen = @([regex]::Matches($xaml, 'x:Name="(\w+)"') | ForEach-Object { $_.Groups[1].Value })
+Pruefe 'Fenster: gültiges XML, Namen eindeutig' ($x.Window -and $namen.Count -gt 15 -and @($namen | Sort-Object -Unique).Count -eq $namen.Count)
+$zeile = Get-Zeilenaufbau (Get-Leseliste 'Worker')[0] $false; $z = [xml]$zeile
+Pruefe 'Fenster: Zeile eines Bereichs ist gültiges XML' ([bool]$z.Grid)
+if (-not $Eingeschraenkt) {
+    $gesucht = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Get-Teil' } | ForEach-Object { $_.CommandElements[1].Extent.Text -replace "^'|'$", '' } | Sort-Object -Unique)
+    Ohne 'Fenster enthält jeden gesuchten Namen' ($gesucht | Where-Object { $namen -notcontains $_ })
+    $gesucht = @([regex]::Matches((Get-Content -LiteralPath $skript -Raw -Encoding UTF8), "\.Zeile\.FindName\('(\w+)'\)") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { $zeile -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
+
+    # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
+    $orte = @{ 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo' }
+    $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
+        $text = $b.Quellen -join ' '
+        foreach ($c in Find-Ast $q.Ast 'CommandAst') {
+            $n = $c.GetCommandName()
+            if ($liste.Lesend -notcontains $n -or $n -eq 'Get-Date' -or $orte[$b.Bereich] -notcontains (Get-Funktion $c)) { continue }
+            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL') { "$($b.Bereich): $n" } }
+            elseif ($text -notmatch "$n\b") { "$($b.Bereich): $n" }
+        }
+    }
+    Ohne 'Leseliste nennt jeden lesenden Befehl' $luecken
+}
+
+if ($Eingeschraenkt) {
+    $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J') }
+    Start-Sammler $a $false; $t = Get-Ausgabe
+    Pruefe 'Constrained Language Mode: Textmodus statt Fenster, mit ZIP' ($t -match 'Das Fenster startet nicht' -and (Dateien $a) -eq 2)
+}
+else {
+    # Bedienung mit nachgestellten Elementen. Aussehen und echtes WPF prüft erst der Lauf auf Windows.
+    function New-Fenster { New-Element 'Fenster' }
+    function ConvertTo-Element([string]$Xaml) { New-Element 'Zeile' }
+    function Update-Fenster { $script:Untertitel += @((Teil 'Untertitel').Text); $null = $script:Fenster.Dispatcher.Invoke() }
+    function Klick([string]$Name, [string]$Art = 'Click') { & $script:Fenster.FindName($Name).Handler[$Art] }
+    function Teil([string]$Name) { $script:Fenster.FindName($Name) }
+    $a = Auftrag 'Worker'; Set-Lage @{ Admin = $false }; $script:Untertitel = @()
+    Show-Fenster $a
+    Pruefe 'Fenster: Titel, vier Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 4 -and (Teil 'Starten').IsEnabled -eq $false)
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
+    Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
+    Klick 'ModusVerwaltung' 'Checked'
+    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
+    Klick 'ModusWorker' 'Checked'
+    (Teil 'Tage').Text = '31'; Klick 'Starten'
+    Pruefe 'Fenster: 31 Tage werden abgelehnt' ((Teil 'Meldung').Text -match '1 bis 30' -and (Dateien $a) -eq 0)
+    (Teil 'Tage').Text = '7'; (Teil 'Worker').Text = 'CTX-W002; CTX-W003'; Klick 'Starten'
+    Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. Eine Angabe fehlt.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
+    Pruefe 'Fenster: Angaben kommen beim Lesen an' ($a.Tage -eq 7 -and $a.Worker.Count -eq 2 -and $script:Zeilen['ereignis'].Zeile.FindName('Detail').Text -eq 'von 3 Workern')
+    Pruefe 'Fenster: zeichnet sich während des Lesens neu' ($script:Fenster.Dispatcher.Zeichnet -ge 8)
+    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 4 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 4 Bereichen ist fertig*')
+    Pruefe 'Fenster: Neustart als Administrator wird angeboten' ($script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Visibility -eq 'Visible')
+    $null = Get-Prozesse
+    & $script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Handler['Click']; $p = @(Get-Prozesse)
+    Pruefe 'Neustart als Administrator mit gleichen Angaben' ($p.Count -eq 1 -and $p[0].Verb -eq 'RunAs' -and $p[0].Argumente -match '-Modus Worker -Tage 7 -Worker CTX-W002,CTX-W003 -Zielordner "' -and $script:Fenster.Offen -eq $false)
+    Klick 'BerichtAnsehen'
+    Pruefe 'Fenster: Testbericht im Fenster lesbar' ((Teil 'Bericht').Text -match 'Testbericht ohne Namen und Werte' -and (Teil 'Bericht').Visibility -eq 'Visible')
+    Klick 'OrdnerOeffnen'; $p = @(Get-Prozesse)
+    Pruefe 'Fenster: öffnet nur den Zielordner' ($p.Count -eq 1 -and $p[0].Datei -eq 'explorer.exe' -and $p[0].Argumente -match [regex]::Escape($a.Zielordner))
+
+    $a = Auftrag 'Worker'; Set-Lage
+    function Read-FSLogix { Klick 'Abbrechen'; New-NichtGelesen 'x' }
+    Show-Fenster $a; Klick 'Starten'
+    Pruefe 'Fenster: Abbruch während des Lesens schreibt nichts' ((Dateien $a) -eq 0 -and (Teil 'Titel').Text -eq 'Abgebrochen' -and $script:Fenster.Offen)
+    Klick 'Schliessen'
+    Pruefe 'Fenster: Schliessen' (-not $script:Fenster.Offen)
+    $a = Auftrag 'Worker'
+    function Read-FSLogix { $w = @{ Cancel = $false }; & $script:Fenster.Handler['Closing'] $null $w; $script:Gehalten = $w.Cancel; New-NichtGelesen 'x' }
+    Show-Fenster $a; Klick 'Starten'
+    Pruefe 'Fenster: Schliessen während des Lesens bricht zuerst sauber ab' ($script:Gehalten -and (Dateien $a) -eq 0)
+}
+
 if ($ZipOrdner) {
     Copy-Item -LiteralPath $w.Zip -Destination (Join-Path $ZipOrdner 'worker.zip')
     Copy-Item -LiteralPath $v.Zip -Destination (Join-Path $ZipOrdner 'verwaltungsserver.zip')
 }
 Remove-Testordner
 $stand = Get-Pruefstand
-Write-Host "`n$($stand.Anzahl) Prüfungen, $($stand.Fehler) Fehler"
+Write-Pruefstand
 if ($stand.Fehler) { exit 1 }

@@ -8,6 +8,7 @@ function Pruefe([string]$Name, $Bedingung) {
     else { $script:fehler++; Microsoft.PowerShell.Utility\Write-Host "FEHLER  $Name" -ForegroundColor Red }
 }
 function Get-Pruefstand { @{ Anzahl = $script:anzahl; Fehler = $script:fehler } }
+function Write-Pruefstand { Microsoft.PowerShell.Utility\Write-Host "`n$script:anzahl Prüfungen, $script:fehler Fehler" }
 
 $script:basis = Join-Path ([IO.Path]::GetTempPath()) ('sammlertest_' + [guid]::NewGuid().ToString('N'))
 function New-Testordner { (Microsoft.PowerShell.Management\New-Item -ItemType Directory -Path (Join-Path $script:basis ([guid]::NewGuid().ToString('N')))).FullName }
@@ -84,7 +85,7 @@ $script:lage = @{}
 function Set-Lage([hashtable]$Neu) {
     $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OfficeFehlt = $false
         Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; Viele = $false; NichtErreichbar = @()
-        ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false }
+        Antworten = @(); ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false }
     if ($Neu) { foreach ($k in $Neu.Keys) { $script:lage[$k] = $Neu[$k] } }
 }
 Set-Lage
@@ -212,5 +213,26 @@ function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object {
 function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
     if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
     "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/></GPO>" }
+
+# --- Eingaben, Prozesse und Fenster ---
+$script:ausgabe = @(); $script:prozesse = @()
+function Write-Host { [CmdletBinding()] param([Parameter(Position = 0)]$Object, $ForegroundColor) $script:ausgabe += "$Object" }
+function Read-Host { [CmdletBinding()] param([Parameter(Position = 0)]$Prompt)
+    $script:ausgabe += "$Prompt"; $a, $rest = $script:lage.Antworten; $script:lage.Antworten = @($rest); "$a" }
+function Start-Process { [CmdletBinding()] param($FilePath, $ArgumentList, $Verb) $script:prozesse += New-Objekt @{ Datei = $FilePath; Argumente = "$ArgumentList"; Verb = "$Verb" } }
+function Get-Ausgabe { $a = $script:ausgabe -join "`n"; $script:ausgabe = @(); $a }
+function Get-Prozesse { $a = $script:prozesse; $script:prozesse = @(); $a }
+
+# Ein Element des Fensters, das sich Eigenschaften merkt und Ereignisse auslösen lässt
+function New-Element([string]$Name) {
+    $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
+    $o.Dispatcher = New-Objekt @{ Zeichnet = 0 }
+    $o.Dispatcher | Add-Member ScriptMethod Invoke { $this.Zeichnet++ }
+    foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }
+    $o | Add-Member ScriptMethod FindName { if (-not $this.Teile.ContainsKey($args[0])) { $this.Teile[$args[0]] = New-Element $args[0] }; $this.Teile[$args[0]] }
+    $o | Add-Member ScriptMethod Close { $this.Offen = $false }
+    $o | Add-Member ScriptMethod ShowDialog { }
+    $o
+}
 
 Export-ModuleMember -Function *

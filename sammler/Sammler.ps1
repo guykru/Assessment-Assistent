@@ -651,12 +651,485 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
 }
 
 # =====================================================================
+# Texte für Fenster und Textmodus
+# =====================================================================
+
+function Get-Leseliste([string]$Modus) {
+    if ($Modus -eq 'Verwaltungsserver') {
+        return @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Kennwörter und Namen werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+    }
+    @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
+    @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
+    @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build und installierte Programme'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
+    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
+}
+
+function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
+    if ($Anzahl -eq 1) { return "1 $Eins" }
+    "$Anzahl $Viele"
+}
+
+# Ein Eintrag pro Bereich, auch wenn er von mehreren Workern stammt
+function Get-Zusammenfassung($Bereiche, [string]$Bereich) {
+    $alle = @($Bereiche | Where-Object { $_.Bereich -eq $Bereich })
+    $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
+    $r = @{ Status = 'Gelesen'; Grund = '' }
+    if ($gelesen.Count -eq 0) { $r.Status = 'Nicht gelesen' } elseif ($luecken.Count) { $r.Status = 'Teilweise gelesen' }
+    if ($alle.Count -eq 1) {
+        $r.Text = Get-Anzahltext $alle[0].Anzahl 'Eintrag' 'Einträge'
+        if ($luecken.Count) { $r.Grund = $alle[0].Grund; $r.Text = $r.Grund }
+        return $r
+    }
+    $r.Text = "von $($alle.Count) Workern"
+    if ($gelesen.Count -lt $alle.Count) { $r.Text = "von $($gelesen.Count) von $($alle.Count) Workern" }
+    $r.Grund = @($luecken | ForEach-Object { "$($_.System): $($_.Grund)" }) -join '. '
+    if ($r.Grund) { $r.Text += ". $($r.Grund)" }
+    $r
+}
+
+function Get-Abschluss([string]$Modus, $Bereiche) {
+    $luecken = @(foreach ($b in @(Get-Leseliste $Modus)) {
+            $z = Get-Zusammenfassung $Bereiche $b.Bereich
+            if ($z.Grund) { "$($b.Titel): $($z.Grund)" }
+        })
+    $r = @{ Titel = 'Fertig.'; Satz = 'Alle Bereiche wurden gelesen.' }
+    if ($luecken.Count) { $r.Satz = $luecken[0]; $r.Titel = 'Fertig. ' + $(if ($luecken.Count -eq 1) { 'Eine Angabe fehlt.' } else { "$($luecken.Count) Angaben fehlen." }) }
+    $r
+}
+
+# Mit -File übergibt Windows eine Liste als einen einzigen Text
+function Get-Workerliste([string[]]$Worker) { @("$($Worker -join ',')" -split '[,;\s]+' | Where-Object { $_ }) }
+
+# =====================================================================
+# Textmodus
+# =====================================================================
+
+function Show-Text([hashtable]$Auftrag) {
+    Write-Host ''
+    Write-Host "Assessment Assistent, Sammler $script:Version"
+    Write-Host 'Er ändert und installiert nichts und überträgt keine gesammelten Daten. Kein Internetzugriff.'
+    if (-not $Auftrag.Modus) {
+        switch (Read-Host 'Modus wählen: 1 Citrix-Worker, 2 Verwaltungsserver') { '1' { $Auftrag.Modus = 'Worker' } '2' { $Auftrag.Modus = 'Verwaltungsserver' } default { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return } }
+    }
+    $fehler = Get-Auftragsfehler $Auftrag
+    if ($fehler) { Write-Host $fehler; return }
+
+    Write-Host ''
+    Write-Host "Das wird auf $env:COMPUTERNAME gelesen:"
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+        Write-Host "  $($b.Titel): $($b.Beschreibung)"
+        Write-Host "      $($b.Quellen -join ', ')"
+    }
+    if ($Auftrag.Modus -eq 'Worker') {
+        Write-Host "  Ereignisse der letzten $($Auftrag.Tage) Tage"
+        if ($Auftrag.Worker.Count) { Write-Host "  Ereignisse auch von: $($Auftrag.Worker -join ', ')" }
+    }
+    Write-Host "Ausgabe: $($Auftrag.Zielordner)"
+    Write-Host ''
+    if ((Read-Host 'Mit J starten, alles andere bricht ab') -notmatch '^\s*[jJ]\s*$') { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return }
+
+    try {
+        $e = Start-Lesen $Auftrag {
+            param($Bereich, $Text, $Ergebnis)
+            if ($Ergebnis) { Write-Host ('  [{0}] {1}, {2}' -f $Ergebnis.Status, $Bereich, $Ergebnis.System) }
+            $false
+        }
+    }
+    catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_)"; return }
+
+    $ende = Get-Abschluss $Auftrag.Modus $e.Bereiche
+    Write-Host ''
+    Write-Host $ende.Titel
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+        $z = Get-Zusammenfassung $e.Bereiche $b.Bereich
+        Write-Host "  $($b.Titel): $($z.Status), $($z.Text)"
+    }
+    Write-Host ''
+    Write-Host 'Geben Sie dieses ZIP von Hand an fleXunite weiter. Es enthält Servernamen und Einstellungen.'
+    Write-Host "  $($e.Zip)"
+    Write-Host "  Prüfsumme (SHA-256): $($e.Sha256)"
+    Write-Host "  Testbericht ohne Namen und Werte: $($e.Testbericht)"
+}
+
+# =====================================================================
+# Fenster
+# =====================================================================
+
+function Get-Fensteraufbau {
+    @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="fleXunite Sammler" Width="900" Height="740" MinWidth="780" MinHeight="560" WindowStartupLocation="CenterScreen"
+        Background="#0B0E09" Foreground="#EDF1E8" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="Fokus">
+      <Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+        <Rectangle Margin="-3" Stroke="#EDF1E8" StrokeThickness="2" RadiusX="6" RadiusY="6"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="#47523C"/>
+      <Setter Property="Padding" Value="17,7"/><Setter Property="Margin" Value="12,0,0,0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Rahmen" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rahmen" Property="BorderBrush" Value="#92D93F"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rahmen" Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Haupt" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#92D93F"/><Setter Property="BorderBrush" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Verweis" TargetType="Button">
+      <Setter Property="Foreground" Value="#92D93F"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#92D93F"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="Feld" Background="Transparent" Padding="18,7"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Feld" Property="Background" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#9AA58D"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <StackPanel Orientation="Horizontal" Background="Transparent">
+          <Border x:Name="Kasten" Width="18" Height="18" CornerRadius="3" BorderThickness="1" BorderBrush="#9AA58D" Background="Transparent">
+            <Path x:Name="Haken" Data="M 4,9 L 7,12 L 13,5" Stroke="#0A0E06" StrokeThickness="2" Visibility="Hidden"/>
+          </Border>
+          <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Kasten" Property="Background" Value="#92D93F"/><Setter TargetName="Kasten" Property="BorderBrush" Value="#92D93F"/><Setter TargetName="Haken" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#141910"/><Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="BorderBrush" Value="#47523C"/><Setter Property="CaretBrush" Value="#EDF1E8"/><Setter Property="Padding" Value="5,2"/>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
+      <Rectangle.Fill><RadialGradientBrush Center="0.85,0" GradientOrigin="0.85,0" RadiusX="0.6" RadiusY="0.35"><GradientStop Color="#233414" Offset="0"/><GradientStop Color="#000B0E09" Offset="1"/></RadialGradientBrush></Rectangle.Fill>
+    </Rectangle>
+
+    <DockPanel Grid.Row="0" Margin="32,20,32,0">
+      <Image x:Name="Logo" DockPanel.Dock="Right" Width="129" VerticalAlignment="Top" Margin="24,4,0,0" AutomationProperties.Name="fleXunite"/>
+      <StackPanel>
+        <TextBlock x:Name="Titel" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Untertitel" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+        <StackPanel x:Name="Auswahl" Margin="0,10,0,0">
+          <Border BorderBrush="#92D93F" BorderThickness="1" CornerRadius="4" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="ModusVerwaltung" GroupName="Modus" Content="Verwaltungsserver"/>
+              <RadioButton x:Name="ModusWorker" GroupName="Modus" Content="Citrix-Worker"/>
+              <RadioButton GroupName="Modus" Content="Entra ID" IsEnabled="False" ToolTip="Folgt in einer späteren Version" ToolTipService.ShowOnDisabled="True"/>
+            </StackPanel>
+          </Border>
+          <StackPanel x:Name="Zeitraum" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Ereignisse der letzten" VerticalAlignment="Center"/>
+              <TextBox x:Name="Tage" Width="36" Margin="7,0" TextAlignment="Center" MaxLength="2" AutomationProperties.Name="Anzahl Tage"/>
+              <TextBlock Text="Tage" VerticalAlignment="Center" Margin="0,0,28,0"/>
+              <TextBlock x:Name="WorkerText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <Button x:Name="WorkerAendern" Style="{StaticResource Verweis}" Content="ändern" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel x:Name="WorkerFeld" Margin="0,10,0,0" Visibility="Collapsed">
+              <TextBlock Text="Namen weiterer Worker, mit Komma getrennt. Von ihnen werden nur Ereignisse gelesen." Foreground="#C6CEBB" Margin="0,0,0,4"/>
+              <TextBox x:Name="Worker" AutomationProperties.Name="Weitere Worker"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </DockPanel>
+
+    <ScrollViewer Grid.Row="1" Margin="32,20,32,0" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <Grid x:Name="Spaltenkopf" Margin="0,0,0,8">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="1" Text="Bereich" Foreground="#9AA58D"/>
+          <TextBlock x:Name="SpalteRechts" Grid.Column="2" Foreground="#9AA58D"/>
+        </Grid>
+        <StackPanel x:Name="Liste"/>
+        <TextBox x:Name="Bericht" Visibility="Collapsed" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap" Padding="12" AutomationProperties.Name="Testbericht"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" Margin="32,12,32,0" BorderBrush="#363F2D" BorderThickness="0,1,0,0" Padding="0,11,0,14">
+      <Grid>
+        <DockPanel x:Name="Zusage">
+          <TextBlock x:Name="KeinInternet" DockPanel.Dock="Right" Text="Kein Internetzugriff in diesem Modus"/>
+          <TextBlock FontWeight="SemiBold" Text="Ändert nichts      Installiert nichts      Überträgt keine gesammelten Daten"/>
+        </DockPanel>
+        <StackPanel x:Name="Weitergabe" Visibility="Collapsed">
+          <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Geben Sie dieses ZIP von Hand an fleXunite weiter."/><Run Text=" Es enthält Servernamen und Einstellungen."/></TextBlock>
+          <TextBox x:Name="ZipPfad" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas" Padding="0" Margin="0,3,0,0" TextWrapping="Wrap" AutomationProperties.Name="Pfad des ZIP"/>
+          <TextBlock Text="Prüfsumme (SHA-256)" Foreground="#9AA58D" Margin="0,8,0,0"/>
+          <TextBox x:Name="Pruefsumme" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas" Padding="0" AutomationProperties.Name="Prüfsumme"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="3" Background="#181D14" Padding="32,14">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="BerichtAnsehen" Content="Testbericht ansehen" Visibility="Collapsed"/>
+          <Button x:Name="Abbrechen" Content="Abbrechen"/>
+          <Button x:Name="Schliessen" Content="Schliessen" Visibility="Collapsed"/>
+          <Button x:Name="Starten" Style="{StaticResource Haupt}" Content="Lesen starten" IsEnabled="False"/>
+          <Button x:Name="OrdnerOeffnen" Style="{StaticResource Haupt}" Content="Ordner öffnen" Visibility="Collapsed"/>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <CheckBox x:Name="Geprueft" Content="Ich habe die Liste geprüft."/>
+          <TextBlock x:Name="Meldung" Foreground="#FFBA4A" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>
+'@
+}
+
+# Eine Zeile der Liste: Kreis mit Linie, Bereich, rechts die Quellen oder der Stand
+function Get-Zeilenaufbau([hashtable]$Bereich, [bool]$Letzte) {
+    $linie = '<Rectangle Width="2" Fill="#363F2D" Margin="8,18,0,0" HorizontalAlignment="Left"/>'
+    if ($Letzte) { $linie = '' }
+    @"
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" MinHeight="76">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+  $linie
+  <Border x:Name="Kreis" Width="18" Height="18" Margin="0,3,0,0" CornerRadius="9" BorderThickness="2" BorderBrush="#6F7D60" Background="#0B0E09" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <TextBlock x:Name="Zeichen" FontSize="10" FontWeight="Bold" Foreground="#0A0E06" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+  </Border>
+  <StackPanel Grid.Column="1" Margin="0,0,24,16">
+    <TextBlock Text="$($Bereich.Titel)" FontSize="17" FontWeight="SemiBold"/>
+    <TextBlock Text="$($Bereich.Beschreibung)" Foreground="#C6CEBB" TextWrapping="Wrap"/>
+  </StackPanel>
+  <Border x:Name="Quellen" Grid.Column="2" Background="#171D14" CornerRadius="3" Padding="10,7" Margin="0,0,0,12" VerticalAlignment="Top">
+    <TextBlock Text="$($Bereich.Quellen -join '&#10;')" FontFamily="Consolas" FontSize="12" LineHeight="19" Foreground="#DCE8C8" TextWrapping="Wrap"/>
+  </Border>
+  <StackPanel x:Name="Stand" Grid.Column="2" Margin="0,0,0,12" Visibility="Collapsed">
+    <TextBlock x:Name="Status" Text="Wartet" Foreground="#9AA58D" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Detail" TextWrapping="Wrap"/>
+    <Button x:Name="AlsAdmin" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="0" Foreground="#92D93F">
+      <TextBlock Text="Als Administrator neu starten" TextDecorations="Underline"/>
+    </Button>
+  </StackPanel>
+</Grid>
+"@
+}
+
+function ConvertTo-Element([string]$Xaml) { [Windows.Markup.XamlReader]::Parse($Xaml) }
+
+# Scheitert ohne Desktop, ohne WPF und im Constrained Language Mode. Dann übernimmt der Textmodus.
+function New-Fenster {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+    $f = ConvertTo-Element (Get-Fensteraufbau)
+    $bild = [Windows.Media.Imaging.BitmapImage]::new()
+    $bild.BeginInit(); $bild.StreamSource = [IO.MemoryStream]::new([Convert]::FromBase64String($script:Logo)); $bild.EndInit()
+    $f.FindName('Logo').Source = $bild
+    $f
+}
+
+function Get-Teil([string]$Name) { $script:Fenster.FindName($Name) }
+function Show-Teil($Teil, [bool]$Sichtbar) { $Teil.Visibility = $(if ($Sichtbar) { 'Visible' } else { 'Collapsed' }) }
+
+function Show-Liste {
+    $liste = Get-Teil 'Liste'; $liste.Children.Clear(); $script:Zeilen = @{}
+    $alle = @(Get-Leseliste $script:Auftrag.Modus)
+    foreach ($b in $alle) {
+        $zeile = ConvertTo-Element (Get-Zeilenaufbau $b ($b.Bereich -eq $alle[-1].Bereich))
+        $script:Zeilen[$b.Bereich] = @{ Zeile = $zeile; Titel = $b.Laufend }
+        $zeile.FindName('AlsAdmin').Add_Click({
+                try { Start-AlsAdministrator $script:Auftrag; $script:Fenster.Close() }
+                catch { (Get-Teil 'Meldung').Text = 'Der Neustart als Administrator wurde nicht erlaubt.' }
+            })
+        $null = $liste.Children.Add($zeile)
+    }
+}
+
+function Set-Modus([string]$Modus) {
+    $script:Auftrag.Modus = $Modus
+    Show-Liste
+    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker')
+    (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false
+}
+
+function Show-Workerzahl {
+    $n = @(Get-Workerliste (Get-Teil 'Worker').Text).Count
+    (Get-Teil 'WorkerText').Text = $(if ($n) { 'Ereignisse auch von ' + (Get-Anzahltext $n 'weiteren Worker' 'weiteren Workern') } else { 'Nur dieser Worker' })
+}
+
+function Show-Fenster([hashtable]$Auftrag) {
+    $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false
+    (Get-Teil 'Titel').Text = "Das wird auf $env:COMPUTERNAME gelesen"
+    (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
+    (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
+    (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
+    if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
+    (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -ne 'Worker')
+    Set-Modus $Auftrag.Modus
+    Show-Workerzahl
+
+    (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
+    (Get-Teil 'ModusVerwaltung').Add_Checked({ Set-Modus 'Verwaltungsserver' })
+    (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
+    (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
+    (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
+    (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
+    (Get-Teil 'Abbrechen').Add_Click({ if ($script:Laeuft) { Request-Abbruch } else { $script:Fenster.Close() } })
+    (Get-Teil 'Schliessen').Add_Click({ $script:Fenster.Close() })
+    (Get-Teil 'BerichtAnsehen').Add_Click({ Show-Bericht })
+    (Get-Teil 'OrdnerOeffnen').Add_Click({ Open-Zielordner $script:Auftrag.Zielordner })
+    $script:Fenster.Add_Closing({ param($Absender, $Angaben) if ($script:Laeuft) { $Angaben.Cancel = $true; Request-Abbruch } })
+    $script:Gezeigt = $true
+    $null = $script:Fenster.ShowDialog()
+}
+
+function Request-Abbruch {
+    $script:Wunsch = $true
+    (Get-Teil 'Abbrechen').IsEnabled = $false
+    (Get-Teil 'Untertitel').Text = 'Wird nach dem laufenden Schritt abgebrochen. Es wird kein ZIP geschrieben.'
+}
+
+# Zeichnet das Fenster neu und nimmt Klicks an, während derselbe Thread liest
+function Update-Fenster { $null = $script:Fenster.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::Background) }
+
+function Set-Kreis($Zeile, [string]$Farbe, [string]$Zeichen) {
+    $k = $Zeile.FindName('Kreis'); $k.Background = $Farbe; $k.BorderBrush = $Farbe
+    $Zeile.FindName('Zeichen').Text = $Zeichen
+}
+
+function Show-Stand($Zeile, $Zusammenfassung) {
+    $farbe = '#92D93F'; $zeichen = [string][char]0x2713
+    if ($Zusammenfassung.Status -ne 'Gelesen') { $farbe = '#FFBA4A'; $zeichen = '!' }
+    Set-Kreis $Zeile $farbe $zeichen
+    $s = $Zeile.FindName('Status'); $s.Text = $Zusammenfassung.Status; $s.Foreground = $farbe
+    $Zeile.FindName('Detail').Text = $Zusammenfassung.Text
+}
+
+function Invoke-Fensterlauf {
+    $meldung = Get-Teil 'Meldung'; $meldung.Text = ''
+    $auftrag = $script:Auftrag; $tage = "$((Get-Teil 'Tage').Text)".Trim()
+    if ($auftrag.Modus -eq 'Worker') {
+        if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return }
+        $auftrag.Tage = [int]$tage
+        $auftrag.Worker = @(Get-Workerliste (Get-Teil 'Worker').Text)
+    }
+    $fehler = Get-Auftragsfehler $auftrag
+    if ($fehler) { $meldung.Text = $fehler; return }
+
+    Show-Teil (Get-Teil 'Auswahl') $false; Show-Teil (Get-Teil 'Geprueft') $false; Show-Teil (Get-Teil 'Starten') $false; Show-Teil (Get-Teil 'KeinInternet') $false
+    Show-Teil (Get-Teil 'Untertitel') $true
+    (Get-Teil 'SpalteRechts').Text = 'Stand'
+    foreach ($z in $script:Zeilen.Values) { Show-Teil $z.Zeile.FindName('Quellen') $false; Show-Teil $z.Zeile.FindName('Stand') $true }
+    $script:Laeuft = $true; $script:Fertig = @()
+    try { $e = Start-Lesen $auftrag { param($Bereich, $Text, $Ergebnis) Show-Fortschritt $Bereich $Text $Ergebnis; $script:Wunsch } }
+    catch { $e = $null; $meldung.Text = "Der Lauf ist gescheitert: $(Get-Grund $_)" }
+    $script:Laeuft = $false
+
+    Show-Teil (Get-Teil 'Abbrechen') $false; Show-Teil (Get-Teil 'Schliessen') $true
+    if (-not $e -or $e.Abgebrochen) {
+        (Get-Teil 'Titel').Text = 'Abgebrochen'
+        (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben. Es blieben keine Dateien zurück.'
+        return
+    }
+    $ende = Get-Abschluss $auftrag.Modus $e.Bereiche
+    (Get-Teil 'Titel').Text = $ende.Titel; (Get-Teil 'Untertitel').Text = $ende.Satz; (Get-Teil 'SpalteRechts').Text = 'Ergebnis'
+    (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256
+    $script:Testbericht = $e.Testbericht
+    Show-Teil (Get-Teil 'Zusage') $false; Show-Teil (Get-Teil 'Weitergabe') $true; Show-Teil (Get-Teil 'BerichtAnsehen') $true; Show-Teil (Get-Teil 'OrdnerOeffnen') $true
+    $defender = @($e.Bereiche | Where-Object { $_.Bereich -eq 'defender' -and $_.Status -eq 'teilweise' })
+    if ($defender.Count -and -not (Test-Administrator)) { Show-Teil $script:Zeilen['defender'].Zeile.FindName('AlsAdmin') $true }
+}
+
+function Show-Fortschritt([string]$Bereich, [string]$Text, $Ergebnis) {
+    $z = $script:Zeilen[$Bereich]
+    if ($Ergebnis) { $script:Fertig += $Ergebnis; Show-Stand $z.Zeile (Get-Zusammenfassung $script:Fertig $Bereich) }
+    else {
+        Set-Kreis $z.Zeile '#1D2A10' ''
+        $z.Zeile.FindName('Kreis').BorderBrush = '#92D93F'
+        $s = $z.Zeile.FindName('Status'); $s.Text = $Text; $s.Foreground = '#92D93F'
+        (Get-Teil 'Titel').Text = $z.Titel
+    }
+    if (-not $script:Wunsch) {
+        $n = @($script:Fertig | ForEach-Object { $_.Bereich } | Where-Object { $Ergebnis -or $_ -ne $Bereich } | Select-Object -Unique).Count
+        (Get-Teil 'Untertitel').Text = "$n von $($script:Zeilen.Count) Bereichen $(if ($n -eq 1) { 'ist' } else { 'sind' }) fertig. Bei Abbruch wird kein ZIP geschrieben."
+    }
+    Update-Fenster
+}
+
+function Show-Bericht {
+    $b = Get-Teil 'Bericht'; $zeigen = "$($b.Visibility)" -ne 'Visible'
+    if ($zeigen) { $b.Text = Get-Content -LiteralPath $script:Testbericht -Raw -Encoding UTF8 }
+    Show-Teil $b $zeigen; Show-Teil (Get-Teil 'Liste') (-not $zeigen); Show-Teil (Get-Teil 'Spaltenkopf') (-not $zeigen)
+    (Get-Teil 'BerichtAnsehen').Content = $(if ($zeigen) { 'Ergebnis ansehen' } else { 'Testbericht ansehen' })
+}
+
+# =====================================================================
 # Start
 # =====================================================================
 
-function Start-Sammler {
-    Write-Host "Assessment Assistent, Sammler $script:Version"
+function Open-Zielordner([string]$Ordner) { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$Ordner`"" }
+
+# Startet den Sammler neu und lässt Windows nach Administratorrechten fragen.
+# Die Execution Policy bleibt, wie sie für diesen Aufruf gilt.
+function Start-AlsAdministrator([hashtable]$Auftrag) {
+    $argumente = '-NoProfile'
+    if ("$(Get-ExecutionPolicy -Scope Process)" -eq 'Bypass') { $argumente += ' -ExecutionPolicy Bypass' }
+    $argumente += " -File `"$script:Skript`" -Modus $($Auftrag.Modus) -Tage $($Auftrag.Tage)"
+    if ($Auftrag.Worker.Count) { $argumente += " -Worker $($Auftrag.Worker -join ',')" }
+    # Ein Rückstrich vor dem Anführungszeichen würde es aufheben
+    $argumente += " -Zielordner `"$($Auftrag.Zielordner -replace '(\\+)$', '$1$1')`""
+    Start-Process -FilePath 'powershell.exe' -ArgumentList $argumente -Verb RunAs
 }
 
+function Start-Sammler([hashtable]$Auftrag, [bool]$OhneFenster) {
+    if (-not $OhneFenster) {
+        $script:Gezeigt = $false
+        try { Show-Fenster $Auftrag; return }
+        catch {
+            if ($script:Gezeigt) { Write-Host "Das Fenster wurde mit einem Fehler beendet: $(Get-Grund $_)"; return }
+            Write-Host "Das Fenster startet nicht: $(Get-Grund $_). Weiter im Textmodus."
+        }
+    }
+    Show-Text $Auftrag
+}
+
+# fleXunite-Logo, PNG
+$script:Logo = @'
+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
+RK5CYII=
+'@
+
+$script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
-if ($MyInvocation.InvocationName -ne '.') { Start-Sammler }
+if ($MyInvocation.InvocationName -ne '.') {
+    Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner } $Textmodus
+}
