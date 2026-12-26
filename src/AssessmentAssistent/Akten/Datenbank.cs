@@ -78,6 +78,14 @@ public sealed class Datenbank(string datei)
         return v;
     }
 
+    /// <summary>Liest alles aus einem einzigen Stand, auch wenn daneben geschrieben wird.</summary>
+    public T Lesen<T>(Func<SqliteConnection, T> arbeit)
+    {
+        using var v = Oeffnen();
+        using var t = v.BeginTransaction(deferred: true);
+        return arbeit(v);
+    }
+
     /// <summary>Führt mehrere Schreibschritte ganz oder gar nicht aus.</summary>
     public T Schreiben<T>(Func<SqliteConnection, T> arbeit)
     {

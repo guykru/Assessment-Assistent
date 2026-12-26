@@ -1,0 +1,76 @@
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
+using Microsoft.Data.Sqlite;
+
+namespace AssessmentAssistent.Akten;
+
+public enum Schritt { WorkerImportieren, BefundeWaehlen, BerichtErstellen, AkteOeffnen }
+
+/// <summary>Hoch, Mittel und Tief zählen alle Abweichungen, auch die akzeptierten.</summary>
+public sealed record Zahlen(int Hoch, int Mittel, int Tief, int NichtPruefbar, int Erfuellt, int Akzeptiert)
+{
+    public static Zahlen Aus(IReadOnlyCollection<Befund> befunde)
+    {
+        int Abweichend(Schwere s) => befunde.Count(b => b.Ergebnis.Status == Status.Abweichend && b.Ergebnis.Regel.Schwere == s);
+        int Anzahl(Status s) => befunde.Count(b => b.Ergebnis.Status == s);
+        return new(Abweichend(Schwere.Hoch), Abweichend(Schwere.Mittel), Abweichend(Schwere.Tief), Anzahl(Status.NichtPruefbar), Anzahl(Status.Erfuellt), befunde.Count(b => b.Akzeptiert));
+    }
+}
+
+/// <param name="Zahlen">Leer, solange nichts bewertet ist.</param>
+/// <param name="BerichtVom">Wann zuletzt ein Bericht erstellt wurde.</param>
+public sealed record Kundenkarte(Akte Akte, Zahlen? Zahlen, Schritt Naechster, int NochZuWaehlen, DateTime? BerichtVom);
+
+/// <param name="Zahlen">Leer, wenn es zu diesem Bereich keine bewertete Regel gibt.</param>
+/// <param name="Gelesen">Mindestens ein System lieferte Daten zu diesem Bereich.</param>
+public sealed record Bereichszeile(string Bereich, Zahlen? Zahlen, bool Gelesen);
+
+public sealed record Haeufung(string RegelId, string Text, string Modul, int Anzahl, int Worker);
+
+/// <param name="KuerzereWorker">Worker, deren Protokolle weniger weit zurückreichen als gewählt.</param>
+public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen);
+
+/// <summary>Zahlen für Startseite und Kundenakte. Rechnet nichts neu, sondern zählt die gespeicherte Bewertung.</summary>
+public sealed class Uebersicht(Datenbank db)
+{
+    /// <summary>Alle Bereiche in der Reihenfolge der Oberfläche und der Berichte.</summary>
+    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Ereignisse.Bereich, "ad", "entra"];
+
+    public IReadOnlyList<Kundenkarte> Karten() => db.Lesen(v => (IReadOnlyList<Kundenkarte>)[.. Aktenablage.Alle(v).Select(a => Karte(v, a))]);
+
+    public Kundenkarte Karte(long akteId) => db.Lesen(v => Karte(v, Aktenablage.Hole(v, akteId)));
+
+    public IReadOnlyList<Bereichszeile> Bereiche(long akteId) => db.Lesen(v => Bereiche(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId)));
+
+    public Stabilitaet? Stabilitaet(long akteId) => db.Lesen(v => Stabilitaet(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bewertungen.Aktuelle(v, akteId)?.Schwellen));
+
+    internal static IReadOnlyList<Bereichszeile> Bereiche(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme) =>
+        [.. AlleBereiche.Select(bereich =>
+        {
+            Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
+            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => s.Daten.ContainsKey(bereich)));
+        })];
+
+    internal static Stabilitaet? Stabilitaet(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, Schwellen? schwellen)
+    {
+        var zeitraeume = Ereignisse.Zeitraeume([.. systeme.Where(s => s.Modus == "Worker")]);
+        if (schwellen is null || zeitraeume.Count == 0) return null;
+        Zeitraum[] kurz = [.. zeitraeume.Where(z => z.TageGelesen < z.TageGewaehlt)];
+        return new(zeitraeume.Count, zeitraeume.Max(z => z.TageGewaehlt), kurz.Length, kurz.Min(z => z.TageGelesen),
+            [.. befunde.SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => (b.Ergebnis.Regel, b.Titel, a)))
+                .OrderBy(x => x.Regel.Schwere).ThenByDescending(x => x.a.Anzahl).ThenBy(x => x.Regel.Id, StringComparer.Ordinal).Take(3)
+                .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.a.Modul, x.a.Anzahl, x.a.Worker))],
+            schwellen);
+    }
+
+    private static Kundenkarte Karte(SqliteConnection v, Akte akte)
+    {
+        var befunde = Bearbeitungen.Befunde(v, akte.Id);
+        var bewertet = Bewertungen.Aktuelle(v, akte.Id) is not null;
+        var fehlen = Bearbeitungen.NochZuWaehlen(befunde, Bearbeitungen.Gewaehlt(v, akte.Id));
+        var schritt = akte.Stand == Aktenstand.Abgeschlossen ? Schritt.AkteOeffnen
+            : !bewertet ? Schritt.WorkerImportieren
+            : fehlen > 0 ? Schritt.BefundeWaehlen : Schritt.BerichtErstellen;
+        return new(akte, bewertet ? Zahlen.Aus(befunde) : null, schritt, fehlen, null);
+    }
+}

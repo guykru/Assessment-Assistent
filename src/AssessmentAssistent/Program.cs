@@ -79,6 +79,7 @@ builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
 builder.Services.AddTransient<Bearbeitungen>();
+builder.Services.AddTransient<Uebersicht>();
 builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
 builder.Services.AddSingleton<KiWarteschlange>();
@@ -97,6 +98,7 @@ app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = a => a.Context.Re
 ProgrammApi.Einbinden(app);
 DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
+UebersichtApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
 EreignisApi.Einbinden(app);

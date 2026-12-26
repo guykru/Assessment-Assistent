@@ -68,13 +68,18 @@ public sealed class Bearbeitungen(Datenbank db)
     /// <summary>Nimmt Befunde aus der Auswahl, die keine offenen Abweichungen mehr sind, und führt den Stand der Akte nach.</summary>
     internal static void Abgleichen(SqliteConnection v, long akteId)
     {
-        var offen = Befunde(v, akteId).Where(b => b.Offen).Select(b => b.Ergebnis.Regel.Id).ToHashSet();
+        var befunde = Befunde(v, akteId);
+        var offen = befunde.Where(b => b.Offen).Select(b => b.Ergebnis.Regel.Id).ToHashSet();
         string[] gewaehlt = [.. Gewaehlt(v, akteId).Where(offen.Contains)];
         SchreibeAuswahl(v, akteId, gewaehlt);
-        var bereit = gewaehlt.Length > 0 && gewaehlt.Length == Math.Min(HoechstensGewaehlt, offen.Count);
+        var bereit = NochZuWaehlen(befunde, gewaehlt) == 0;
         v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2 AND stand IN ($3, $4)", (bereit ? Aktenstand.BerichtBereit : Aktenstand.InBewertung).ToString(),
             akteId, nameof(Aktenstand.InBewertung), nameof(Aktenstand.BerichtBereit));
     }
+
+    /// <summary>Null heisst: Der Bericht ist bereit. Ohne offene Abweichung gibt es nichts zu wählen.</summary>
+    internal static int NochZuWaehlen(IReadOnlyList<Befund> befunde, IReadOnlyCollection<string> gewaehlt) =>
+        Math.Min(HoechstensGewaehlt, befunde.Count(b => b.Offen)) - gewaehlt.Count;
 
     private void Aendern(long akteId, Action<SqliteConnection> arbeit) => db.Schreiben(v =>
     {
@@ -84,7 +89,7 @@ public sealed class Bearbeitungen(Datenbank db)
         return true;
     });
 
-    private static IReadOnlyList<Befund> Befunde(SqliteConnection v, long akteId)
+    internal static IReadOnlyList<Befund> Befunde(SqliteConnection v, long akteId)
     {
         var eigene = v.Lies("SELECT regel_id, titel, begruendung, massnahme, akzeptiert_weil, akzeptiert_bei_wert FROM bearbeitung WHERE akte_id=$1",
             r => new Bearbeitung(r.GetString(0), Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5)), akteId).ToDictionary(b => b.RegelId);
@@ -103,7 +108,7 @@ public sealed class Bearbeitungen(Datenbank db)
     private static Befund Finde(SqliteConnection v, long akteId, string regelId) =>
         Befunde(v, akteId).FirstOrDefault(b => b.Ergebnis.Regel.Id == regelId) ?? throw new Abgelehnt(404, "Diesen Befund gibt es nicht.");
 
-    private static List<string> Gewaehlt(SqliteConnection v, long akteId) =>
+    internal static List<string> Gewaehlt(SqliteConnection v, long akteId) =>
         v.Lies("SELECT regel_id FROM auswahl WHERE akte_id=$1 ORDER BY platz", r => r.GetString(0), akteId);
 
     private static void SchreibeAuswahl(SqliteConnection v, long akteId, IReadOnlyList<string> regelIds)

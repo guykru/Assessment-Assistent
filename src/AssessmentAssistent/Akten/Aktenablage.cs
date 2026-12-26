@@ -35,8 +35,10 @@ public sealed class Aktenablage(Datenbank db)
     public IReadOnlyList<Akte> Alle()
     {
         using var v = db.Oeffnen();
-        return v.Lies(Spalten + " ORDER BY name_schluessel", Zeile);
+        return Alle(v);
     }
+
+    internal static IReadOnlyList<Akte> Alle(SqliteConnection v) => v.Lies(Spalten + " ORDER BY name_schluessel", Zeile);
 
     public Akte? Finde(long id)
     {
