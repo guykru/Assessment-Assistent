@@ -16,7 +16,7 @@ Dieser Plan legt Reihenfolge, Abhängigkeiten und Schnittstellen aller Etappen f
 | 3b Installationspaket und Docker | App ohne Terminal starten, Docker-Variante mit SQLite | A2 | Etappe 3 |
 | 3c Update-Funktion | Updates per Klick aus GitHub | A2 | Etappe 3b, Mockup, Leseschlüssel von Guy |
 | 4 Sammler «Worker» und Gruppenrichtlinien | Skript mit Fenster und Textmodus | B | ZIP-Format aus Abschnitt 4 |
-| 5 Ereignisprotokolle | Stabilität pro Akte, Befunde nach Schwelle | B | Etappen 2 und 4, Ereignis-IDs geklärt |
+| 5 Ereignisprotokolle | Stabilität pro Akte, Befunde nach Schwelle, KI-Hinweise auf Klick zu Ereignissen ohne Regel (Konzept Abschnitt 21) | B | Etappen 2 und 4, Ereignis-IDs geklärt |
 | 6 Dashboard, eine Seite, voller Bericht | Word und PDF, voller Durchlauf | C | Etappen 3 und 5 |
 | 7 Weitere Auswertungen aus dem Worker-ZIP | Worker-Vergleich, Support-Ende, Ballast, Teams und Edge, Zertifikate | D | Etappen 4 und 6, Mockup, belegte Termine |
 | 8 Citrix-Betriebsdaten und Speicher | Anmeldedauer, Auslastung, FSLogix-Container | D | Mockup, Schwellen, Zugriff auf Citrix geklärt |
@@ -46,6 +46,7 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 | Arbeit | Fällig vor | Wer entscheidet |
 |---|---|---|
 | Regelrecherche Defender und FSLogix, erste 10 Regeln | Etappe 6. Danach zeigt auch die Demo echte Regeln | Guy prüft fachlich |
+| KI-Hinweise: Anbieter, Modell, Kosten | Etappe 5 | Guy wählt per Karte mit dem Teilplan |
 | Ereignis-IDs mit «noch prüfen» | Etappe 5 | Quelle nötig, sonst kein Befund |
 | Personen in AD und Entra ID: Nummern statt Namen | Regelrecherche AD und Entra ID | Guy, per Karte |
 | Belege für Support-Ende | Etappe 7 | Quelle nötig |
