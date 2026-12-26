@@ -4,7 +4,7 @@
     Lesend          = @()
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
-    Hilfen          = @('Set-StrictMode', 'Write-Host')
+    Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object')
 
     # Wirkung nach aussen: nur in den genannten Funktionen
     NurIn           = @{}
@@ -13,8 +13,9 @@
     Berechnet       = @{}
 
     # .NET: Typen, die als [Typ] oder mit New-Object vorkommen dürfen
-    Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch')
+    Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch', 'regex', 'bool', 'byte', 'byte[]', 'uint16', 'uint32', 'uint64',
+        'long', 'datetime', 'array', 'ordered')
 
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
-    Methoden        = @()
+    Methoden        = @('[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString')
 }

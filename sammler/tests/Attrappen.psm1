@@ -67,4 +67,12 @@ function Get-Schreibweise([string]$Datei) {
     if ($t -match '(?<!\r)\n') { 'einzelnes LF' }
 }
 
+# --- Attrappen für Windows ---
+
+$env:COMPUTERNAME = 'CTX-W001'; $env:USERNAME = 'erika.muster'; $env:USERDNSDOMAIN = 'geheim.test'; $env:USERDOMAIN = 'GEHEIMDOM'
+
+function New-Objekt([hashtable]$Werte) { [pscustomobject]$Werte }
+function New-Fehler([string]$Id, [string]$Kategorie, $Ausnahme) { New-Object System.Management.Automation.ErrorRecord($Ausnahme, $Id, $Kategorie, $null) }
+function New-Ausnahme([string]$Text, [int]$Code) { [Runtime.InteropServices.COMException]::new($Text, $Code) }
+
 Export-ModuleMember -Function *
