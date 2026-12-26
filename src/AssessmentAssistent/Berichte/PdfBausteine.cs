@@ -57,20 +57,29 @@ public static class PdfBausteine
     }
 
     /// <summary>So viele Zeilen braucht der Text in dieser Spalte.</summary>
-    public static int Zeilen(string text, double breite, XFont schrift)
+    public static int Zeilen(string text, double breite, XFont schrift) => Zeilenweise(text, breite, schrift).Count;
+
+    /// <summary>Der Text, wie er in dieser Spalte umbricht.</summary>
+    public static IReadOnlyList<string> Zeilenweise(string text, double breite, XFont schrift)
     {
         using var g = XGraphics.CreateMeasureContext(new XSize(Breite, Hoehe), XGraphicsUnit.Point, XPageDirection.Downwards);
-        var (leer, zeilen) = (g.MeasureString(" ", schrift).Width, 0);
+        var leer = g.MeasureString(" ", schrift).Width;
+        var zeilen = new List<string>();
         foreach (var teil in Umbruch(text, breite, schrift))
         {
-            zeilen++;
-            var x = 0d;
+            var (x, zeile) = (0d, new List<string>());
             foreach (var wort in teil.Split(' '))
             {
                 var w = g.MeasureString(wort, schrift).Width;
-                if (x > 0 && x + w > breite) (zeilen, x) = (zeilen + 1, 0);
+                if (x > 0 && x + w > breite)
+                {
+                    zeilen.Add(string.Join(' ', zeile));
+                    (x, zeile) = (0, []);
+                }
+                zeile.Add(wort);
                 x += w + leer;
             }
+            zeilen.Add(string.Join(' ', zeile));
         }
         return zeilen;
     }
@@ -171,6 +180,22 @@ public static class PdfBausteine
         Fuelle(rechts, "Was zu tun ist", tun, Rechts);
         rechts.Format.LeftIndent = Abstand;
         (rechts.Borders.Left.Width, rechts.Borders.Left.Color) = (2.4, Gruen);
+    }
+
+    /// <summary>
+    /// Setzt einen Titel so gross wie möglich auf eine Zeile, sonst auf zwei. Reicht auch das nicht, wird «name» gekürzt. «ende» steht immer ganz da.
+    /// </summary>
+    /// <param name="zweizeilig">Grösste Schrift für zwei Zeilen.</param>
+    public static (double Groesse, IReadOnlyList<string> Zeilen) Titelzeilen(string name, string ende, double breite, double gross, double zweizeilig, double klein)
+    {
+        for (var g = gross; g > zweizeilig; g--)
+            if (Messe(name + ende, Font(g, fett: true)) <= breite) return (g, [name + ende]);
+        for (var g = zweizeilig; g > klein; g--)
+            if (Zeilenweise(name + ende, breite, Font(g, fett: true)) is { Count: <= 2 } zeilen) return (g, zeilen);
+        var schrift = Font(klein, fett: true);
+        var text = name + ende;
+        while (name.Length > 1 && Zeilenweise(text, breite, schrift).Count > 2) (name, text) = (name[..^1], name[..^1].TrimEnd() + "…" + ende);
+        return (klein, Zeilenweise(text, breite, schrift));
     }
 
     /// <summary>Ersetzt eine Zeile, die nicht passt, durch eine kürzere mit «…».</summary>

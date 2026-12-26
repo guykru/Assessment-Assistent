@@ -123,6 +123,74 @@ public sealed class PdfBerichtTests
     }
 
     [Fact]
+    public void Langer_Kundenname_verdraengt_die_Zahl_der_Befunde_nicht()
+    {
+        var name = "Erfundene Beispielgesellschaft für Verwaltung, Betrieb und Unterhalt der gemeinsamen Umgebung Nord und Süd AG";
+        Enthaelt(name + ": drei Befunde", Lies(Seite with { Kunde = name })[0]);
+        Enthaelt(": drei Befunde", Lies(Seite with { Kunde = new string('W', 200) })[0]);
+        Enthaelt(name, Lies(Voll(Berichtsmuster.Befund(1)) with { Kunde = name })[0]);
+    }
+
+    [Theory]
+    [InlineData("Erfundene Firma mit Name")] // passte in der Breite der Seite, aber nicht in der des Titels
+    [InlineData("Beispiel Holding Schweiz AG")]
+    public void Kundenname_auf_der_Titelseite_ist_nie_abgeschnitten(string name)
+    {
+        for (var n = name; n.Length < 60; n += "i")
+        {
+            using var d = PdfDocument.Open(PdfBericht.Erstelle(Voll() with { Kunde = n }));
+            Enthaelt(n, Dicht(string.Concat(d.GetPage(1).Letters.Select(b => b.Value))));
+            Assert.All(d.GetPage(1).Letters, b => Assert.InRange(b.GlyphRectangle.Right, 0, 595 - 46));
+        }
+    }
+
+    [Theory]
+    [InlineData("Neu 😀 starten", "😀")]
+    [InlineData("Ordner 文件 prüfen", "文")]
+    public void Zeichen_ohne_Schrift_werden_gemeldet(string text, string zeichen)
+    {
+        foreach (var inhalt in new[] { Berichtsmuster.EineSeite(Berichtsmuster.Befund(1, tun: text)), Voll(Berichtsmuster.Befund(1, tun: text)) })
+        {
+            var e = Assert.Throws<Abgelehnt>(() => PdfBericht.Erstelle(inhalt));
+            Assert.Equal((422, $"Das Zeichen «{zeichen}» lässt sich im PDF nicht darstellen. Es steht in «{text}». Bitte ersetzen oder den Bericht als Word-Datei erstellen."), (e.Status, e.Message));
+            Assert.NotEmpty(WordBericht.Erstelle(inhalt));
+        }
+    }
+
+    [Fact]
+    public void Eine_Seite_meldet_nur_Zeichen_die_dort_stehen() =>
+        Assert.Single(Lies(Berichtsmuster.EineSeite(Berichtsmuster.Befund(1) with { Gelesen = "文" })));
+
+    [Theory]
+    [InlineData(3, false, "Keine Häufung über der Schwelle gefunden, aber 3 Regeln zu Ereignissen liessen sich nicht prüfen.")]
+    [InlineData(1, false, "Keine Häufung über der Schwelle gefunden, aber 1 Regel zu Ereignissen liess sich nicht prüfen.")]
+    [InlineData(7, true, "Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage.")]
+    public void Stabilitaet_ohne_lesbare_Protokolle_ist_keine_Entwarnung(int nichtPruefbar, bool ohneAussage, string erwartet)
+    {
+        var voll = Voll(Berichtsmuster.Befund(1));
+        voll = voll with { Stabilitaet = voll.Stabilitaet! with { Oben = [], NichtPruefbar = nichtPruefbar, OhneAussage = ohneAussage } };
+        Enthaelt(erwartet, string.Concat(Lies(voll)));
+        using var d = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(WordBericht.Erstelle(voll)), false);
+        Assert.Contains(erwartet, d.MainDocumentPart!.Document!.Body!.InnerText);
+    }
+
+    [Fact]
+    public void Stabilitaet_mit_Haeufung_nennt_auch_die_Luecken()
+    {
+        var voll = Voll(Berichtsmuster.Befund(1));
+        Enthaelt("2 Regeln zu Ereignissen liessen sich nicht prüfen.", string.Concat(Lies(voll with { Stabilitaet = voll.Stabilitaet! with { NichtPruefbar = 2 } })));
+    }
+
+    [Fact]
+    public void Beispielregel_heisst_nie_geprueft()
+    {
+        var b = Berichtsmuster.Befund(1) with { RegelId = "DEMO-VER-001" };
+        Enthaelt("Beispiel, keine geprüfte Regel", Lies(Berichtsmuster.EineSeite(b))[0]);
+        Fehlt("geprüft am", Lies(Berichtsmuster.EineSeite(b))[0]);
+        Enthaelt("DEMO-VER-001 · Quelle [2], Beispiel, keine geprüfte Regel", string.Concat(Lies(Voll(b))));
+    }
+
+    [Fact]
     public async Task Gleichzeitige_Berichte_stoeren_sich_nicht()
     {
         var alle = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Lies(Seite)[0])));
@@ -190,7 +258,9 @@ public sealed class PdfBerichtTests
     public void Nicht_pruefbar_nennt_den_Grund()
     {
         var text = string.Concat(Lies(Voll(Berichtsmuster.Befund(1))));
-        Enthaelt("Heikler Ordner ist ausgenommen 2 Systeme nicht prüfbar: Administratorrechte nötig", text);
+        Enthaelt("Heikler Ordner ist ausgenommen DEF-901 · Quelle [1], geprüft am 06.12.2026 2 Systeme nicht prüfbar: Administratorrechte nötig", text);
+        Enthaelt("Geplante Prüfung fehlt DEF-903 · Quelle [1], geprüft am 06.12.2026", text);
+        Enthaelt("Defender: CTX-W004: Nicht lesbar, Rechte als Administrator nötig", text);
     }
 
     [Fact]

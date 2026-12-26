@@ -157,8 +157,15 @@ public static class WordBericht
             return p;
         }
 
-        private static Table Spaltenpaar(string warum, string tun)
+        /// <summary>Nebeneinander, sehr lange Texte untereinander wie im PDF. Sonst bliebe eine halbe Seite leer.</summary>
+        /// <param name="groesse">Schriftgrösse im PDF.</param>
+        private void Spaltenpaar(string warum, string tun, double groesse)
         {
+            if (!PdfBericht.Nebeneinander(warum, tun, groesse))
+            {
+                _body.Append(Absatz([Lauf("Warum wichtig", fett: true)], 80, mitNaechstem: true), Absatz([Lauf(warum)]), Absatz([Lauf("Was zu tun ist", fett: true)], 80, mitNaechstem: true), Absatz([Lauf(tun)]));
+                return;
+            }
             var breiten = Anteile(0.5, 0.5);
             static Paragraph[] Spalte(string titel, string text, bool eingerueckt)
             {
@@ -166,7 +173,7 @@ public static class WordBericht
                 if (eingerueckt) foreach (var x in p) x.ParagraphProperties!.Indentation = new Indentation { Left = "240" };
                 return p;
             }
-            return Tabelle(breiten, new TableRow(Zelle(breiten[0], Spalte("Warum wichtig", warum, false), linie: false), Zelle(breiten[1], Spalte("Was zu tun ist", tun, true), linie: false, strich: true)));
+            _body.Append(Tabelle(breiten, new TableRow(Zelle(breiten[0], Spalte("Warum wichtig", warum, false), linie: false), Zelle(breiten[1], Spalte("Was zu tun ist", tun, true), linie: false, strich: true))));
         }
 
         // Kopf und Fuss
@@ -242,14 +249,16 @@ public static class WordBericht
         private void EineSeite(double groesse)
         {
             var klein = groesse * 0.9;
-            var titel = Berichtstexte.Titel(i);
-            _body.Append(Absatz([Lauf(titel, fett: true, Weiss, titel.Length > 60 ? 13 : titel.Length > 36 ? 17 : 24)]));
-            _body.Append(Absatz([Lauf($"{Berichtstexte.Stand(i)} · Die Zweitmeinung", farbe: Hell, groesse: 10)], danach: titel.Length > 60 ? 860 : 1060));
+            var (titelgroesse, titel) = PdfBericht.Titel(i);
+            _body.Append(Absatz([Lauf(string.Join('\n', titel), fett: true, Weiss, titelgroesse)]));
+            // Zusammen immer gleich hoch, sonst rutscht die helle Zeile unter das dunkle Kopfbild oder der erste Befund hinein.
+            _body.Append(Absatz([Lauf($"{Berichtstexte.Stand(i)} · Die Zweitmeinung", farbe: Hell, groesse: 10)], danach: 1650 - (int)(titel.Count * titelgroesse * 25)));
             foreach (var (b, nr) in i.Gewaehlt.Select((b, n) => (b, n + 1)))
             {
-                _body.Append(Befundtitel($"{nr}. {b.Titel}", b.Schwere), Spaltenpaar(b.Begruendung, b.Massnahme));
+                _body.Append(Befundtitel($"{nr}. {b.Titel}", b.Schwere));
+                Spaltenpaar(b.Begruendung, b.Massnahme, groesse - 0.5);
                 _body.Append(Absatz([Lauf($"{b.Bereich} · Quelle: ", farbe: Leise, groesse: klein), Verweis(i.Quellen[b.Quelle - 1], klein),
-                    Lauf($", geprüft am {Berichtstexte.Datum(b.GeprueftAm)}", farbe: Leise, groesse: klein)], 90, 180, linie: true));
+                    Lauf(Berichtstexte.Pruefdatum(b.RegelId, b.GeprueftAm), farbe: Leise, groesse: klein)], 90, 180, linie: true));
             }
             if (i.Gewaehlt.Count == 0) OhneBefund();
             Zwischentitel("Was geprüft wurde");
@@ -324,18 +333,18 @@ public static class WordBericht
             {
                 Zwischentitel("Nicht prüfbar");
                 var breiten = Anteile(0.46, 0.54);
-                _body.Append(Tabelle(breiten, b.NichtPruefbar.Select(l => new TableRow(Zelle(breiten[0], l.Titel), Zelle(breiten[1], l.Grund))).Prepend(Kopfzeile(breiten, "Regel", "Grund"))));
+                _body.Append(Tabelle(breiten, b.NichtPruefbar.Select(l => new TableRow(Zelle(breiten[0], [Absatz([Lauf(l.Titel)], 50), Absatz([Lauf(Berichtstexte.Herkunft(l), farbe: Leise, groesse: 9)], 0, 50)]), Zelle(breiten[1], l.Grund))).Prepend(Kopfzeile(breiten, "Regel", "Grund"))));
             }
             Liste("Erfüllt", Berichtstexte.ErfuelltSatz, b.Erfuellt);
             Liste("Nicht anwendbar", Berichtstexte.NichtAnwendbarSatz, b.NichtAnwendbar);
         }
 
-        private void Liste(string titel, string satz, IReadOnlyList<string> punkte)
+        private void Liste(string titel, string satz, IReadOnlyList<Regelzeile> punkte)
         {
             if (punkte.Count == 0) return;
             Zwischentitel(titel);
             _body.Append(Absatz(satz, leise: true, mitNaechstem: true));
-            foreach (var punkt in punkte) _body.Append(Absatz("•  " + punkt, danach: 20));
+            foreach (var punkt in punkte) _body.Append(Absatz([Lauf($"•  {punkt.Titel}  "), Lauf(Berichtstexte.Herkunft(punkt), farbe: Leise, groesse: 9)], danach: 20));
         }
 
         private void Befund(Berichtsbefund b)
@@ -346,7 +355,7 @@ public static class WordBericht
                 new TableRow(Zelle(breiten[0], b.Gelesen.Length > 0 ? b.Gelesen : "–", mitNaechstem: true), Zelle(breiten[1], b.Vorgabe, mitNaechstem: true), Zelle(breiten[2], Berichtstexte.Betroffen(b), mitNaechstem: true))));
             // Ohne Absatz dazwischen verbindet Word die beiden Tabellen zu einer.
             _body.Append(Absatz([Lauf("", groesse: 4)], mitNaechstem: true));
-            _body.Append(Spaltenpaar(b.Begruendung, b.Massnahme));
+            Spaltenpaar(b.Begruendung, b.Massnahme, 9);
             void Benannt(string name, string text) => _body.Append(Absatz([Lauf(name, fett: true), Lauf(text)], 80));
             if (Berichtstexte.Systeme(b) is { } systeme) Benannt("Betroffene Systeme: ", systeme);
             if (b.Luecken.Length > 0) Benannt("Lücken: ", b.Luecken);
@@ -361,7 +370,7 @@ public static class WordBericht
             else
             {
                 _body.Append(Absatz(Berichtstexte.Kopf(st), danach: 80, leise: true, mitNaechstem: true));
-                if (st.Oben.Count == 0) _body.Append(Absatz(Berichtstexte.OhneHaeufung));
+                if (st.Oben.Count == 0) _body.Append(Absatz(Berichtstexte.OhneHaeufung(st)));
                 else
                 {
                     var breiten = Anteile(0.64, 0.14, 0.11, 0.11);
@@ -370,6 +379,7 @@ public static class WordBericht
                         Zelle(breiten[1], [Absatz([Schwerewort(h.Schwere)], 50, 50)]), Zelle(breiten[2], h.Anzahl.ToString()), Zelle(breiten[3], h.Worker.ToString())))
                         .Prepend(Kopfzeile(breiten, "Häufigste Ereignisse", "Schwere", "Anzahl", "Worker"))));
                 }
+                if (st.Oben.Count > 0 && st.NichtPruefbar > 0) _body.Append(Absatz(Berichtstexte.Ungeprueft(st), 60));
                 _body.Append(Absatz(Berichtstexte.Schwelle(st.Schwellen), 60, leise: true));
             }
             if (i.Ki.Count == 0) return;
@@ -385,6 +395,7 @@ public static class WordBericht
             Ueberschrift("Grundlagen", neueSeite: false);
             Zwischentitel("Was gelesen wurde");
             _body.Append(Gelesenes(Berichtstexte.Gelesenes(i)));
+            foreach (var satz in Berichtstexte.Einschraenkungen(i)) _body.Append(Absatz(satz, 40, leise: true));
             Zwischentitel("So wurde bewertet");
             _body.Append(Absatz(Berichtstexte.SoBewertet(i)));
             if (i.Quellen.Count == 0) return;

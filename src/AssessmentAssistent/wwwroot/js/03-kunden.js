@@ -143,7 +143,7 @@ function dreiBefunde(b, { akte, nochZuWaehlen }, offen) {
 function bereichstabelle(bereiche, zahlen, id, offen) {
   const spalten = [...RANG.map(s => [SCHWERE[s], { schwere: s }, SCHWERE[s]]), ['nichtPruefbar', { status: 'NichtPruefbar' }, 'nicht prüfbar'], ['erfuellt', { status: 'Erfuellt' }, 'erfüllt']];
   const namen = liste => liste.map(z => BEREICH[z.bereich] ?? z.bereich).join(', ');
-  const fehlen = bereiche.filter(z => !z.gelesen), ohneRegeln = bereiche.filter(z => z.gelesen && !z.zahlen);
+  const fehlen = bereiche.filter(z => !z.gelesen), ohneRegeln = bereiche.filter(z => z.gelesen && !z.zahlen), teilweise = bereiche.filter(z => z.teilweise > 0);
   const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief;
   return h('section', { class: 'karte', 'aria-label': 'Bereiche' }, h('table', { class: 'bereiche' },
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Bereich'), ['Hoch', 'Mittel', 'Tief', 'Nicht prüfbar', 'Erfüllt'].map(t => h('th', { scope: 'col' }, t)))),
@@ -154,6 +154,7 @@ function bereichstabelle(bereiche, zahlen, id, offen) {
       }, z.zahlen[feld]))))))),
   h('p', { class: 'leise klein meldung' },
     fehlen.length > 0 && [`Nicht gelesen: ${namen(fehlen)}. `, offen && [h('a', { href: `#/import?akte=${id}` }, 'ZIP importieren'), '. ']],
+    teilweise.length > 0 && `Nur teilweise gelesen: ${teilweise.map(z => `${namen([z])} (${anzahl(z.teilweise, 'System', 'Systeme')})`).join(', ')}. `,
     ohneRegeln.length > 0 && `Gelesen, aber noch ohne Regeln: ${namen(ohneRegeln)}. `,
     zahlen.akzeptiert > 0 && [`Von ${anzahl(abweichungen, 'Abweichung', 'Abweichungen')} ${zahlen.akzeptiert === 1 ? 'ist' : 'sind'} `,
       h('a', { href: befundadresse(id, { akzeptiert: 'ja' }) }, `${zahlen.akzeptiert} bewusst akzeptiert`), '.']));
@@ -166,7 +167,8 @@ function stabil(s, id) {
     s.kuerzereWorker > 0 && h('p', { class: 'leise klein' }, `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, mindestens ${anzahl(Math.floor(s.kuerzesteTage), 'Tag', 'Tage')}`),
     s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
       h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
-      : h('p', { class: 'meldung' }, 'Nichts Auffälliges.'),
+      : h('p', { class: 'meldung' }, s.ohneAussage ? 'Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage.' : s.nichtPruefbar ? 'Nichts Auffälliges in dem, was sich prüfen liess.' : 'Nichts Auffälliges.'),
+    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} nicht prüfbar`)),
     h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
 }
 

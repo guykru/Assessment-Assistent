@@ -53,7 +53,7 @@ public sealed class WordBerichtTests
         if (art == Berichtsart.Voll)
         {
             foreach (var b in inhalt.Bereiche[0].Abweichungen) aussagen.AddRange([Berichtstexte.Vorgabekopf(b), Berichtstexte.Betroffen(b), Berichtstexte.Herkunft(b), b.AkzeptiertWeil ?? ""]);
-            foreach (var b in inhalt.Bereiche) aussagen.AddRange([b.Name, Berichtstexte.Kopf(b), Berichtstexte.Aussage(b), .. b.NichtPruefbar.SelectMany(l => new[] { l.Titel, l.Grund }), .. b.Erfuellt]);
+            foreach (var b in inhalt.Bereiche) aussagen.AddRange([b.Name, Berichtstexte.Kopf(b), Berichtstexte.Aussage(b), .. b.NichtPruefbar.SelectMany(l => new[] { l.Titel, l.Grund, Berichtstexte.Herkunft(l) }), .. b.Erfuellt.Select(l => l.Titel), .. b.Erfuellt.Select(Berichtstexte.Herkunft), .. b.Einschraenkungen]);
             aussagen.AddRange([Berichtstexte.Kopf(inhalt.Stabilitaet!), Berichtstexte.Schwelle(inhalt.Schwellen), Berichtstexte.SoBewertet(inhalt), "auffällig in Verbindung mit beispiel-addin.dll",
                 "Application Hang, ID 1002 · 11-mal auf 2 Workern", inhalt.Ki[0].Ursache, inhalt.Ki[0].Empfehlung, Berichtstexte.KiHinweis]);
         }
@@ -118,6 +118,31 @@ public sealed class WordBerichtTests
         var warum = string.Concat(Enumerable.Repeat("Wort und ", 56));
         Assert.Equal("20", Groesse(Muster(Berichtsart.EineSeite)));
         Assert.Equal("17", Groesse(Muster(Berichtsart.EineSeite, [.. Enumerable.Range(1, 3).Select(n => Berichtsmuster.Befund(n, warum: warum))])));
+    }
+
+    [Theory]
+    [InlineData(60, true)]
+    [InlineData(3000, false)]
+    public void Sehr_lange_Texte_stehen_untereinander_wie_im_PDF(int laenge, bool nebeneinander)
+    {
+        var inhalt = Muster(Berichtsart.EineSeite, Berichtsmuster.Befund(1, warum: string.Concat(Enumerable.Repeat("Wort und ", laenge / 9))));
+        Assert.Equal(nebeneinander, Oeffne(inhalt, d => d.MainDocumentPart!.Document!.Body!.Elements<Table>().Any(t => t.InnerText.Contains("Warum wichtig"))));
+        Gueltig(inhalt);
+    }
+
+    [Theory]
+    [InlineData(20)]
+    [InlineData(100)]
+    [InlineData(200)]
+    public void Titel_der_einen_Seite_hat_hoechstens_zwei_Zeilen(int laenge)
+    {
+        var name = string.Concat(Enumerable.Repeat("Muster ", 30))[..laenge].Trim();
+        var inhalt = Muster(Berichtsart.EineSeite) with { Kunde = name };
+        var titel = Oeffne(inhalt, d => (Paragraph)d.MainDocumentPart!.Document!.Body!.Elements<Paragraph>().First().CloneNode(true));
+        Assert.EndsWith(": drei Befunde", titel.InnerText);
+        Assert.InRange(titel.Descendants<Break>().Count(), 0, 1);
+        Assert.InRange(titel.InnerText.Length, 20, 170);
+        Gueltig(inhalt);
     }
 
     [Fact]
