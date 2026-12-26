@@ -1,0 +1,190 @@
+// Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent -c Release
+// Mit BILDER=<Ordner> entstehen Bildschirmfotos.
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const assert = require('assert/strict');
+const fs = require('fs'), os = require('os'), path = require('path');
+const { sammlerZip } = require('./zip-erzeugen');
+
+const APP = path.join(__dirname, '../../src/AssessmentAssistent');
+const URL = 'http://127.0.0.1:5090';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-ui-'));
+const regeln = path.join(tmp, 'regeln');
+fs.mkdirSync(regeln);
+fs.writeFileSync(path.join(regeln, 'STAND'), '0.1');
+const regel = (id, titel, bereich, feld, schwere) => fs.writeFileSync(path.join(regeln, id + '.yaml'),
+  `id: ${id}\ntitel: ${titel}\nbereich: ${bereich}\ngilt_fuer: citrix-worker\npfad: ${bereich}/${feld}\nvergleich: gleich\nsollwert: 1\nschwere: ${schwere}
+begruendung: Erfundene Begründung.\nmassnahme: Erfundene Massnahme.\nquelle: https://example.com/quelle\ngeprueft_am: 2026-12-26\n`);
+regel('DEF-001', 'Erfundener Befund eins', 'defender', 'A', 'hoch');
+regel('DEF-002', 'Erfundener Befund zwei', 'defender', 'B', 'mittel');
+regel('DEF-003', 'Erfundener Befund drei', 'defender', 'C', 'tief');
+regel('FSL-001', 'Erfundener Befund vier', 'fslogix', 'A', 'hoch');
+regel('FSL-002', 'Erfundener Befund fünf', 'fslogix', 'B', 'mittel');
+
+const system = { defender: { A: 0, B: 0, C: 0 }, fslogix: { A: 0, B: 1 } };
+const datei = path.join(tmp, 'worker.zip');
+fs.writeFileSync(datei, sammlerZip({ 'CTX-W001': system, 'CTX-W002': system }));
+const neuer = path.join(tmp, 'neuer.zip');
+fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27T09:00:00' }));
+
+async function starte() {
+  const app = spawn('dotnet', [path.join(APP, 'bin/Release/net10.0/AssessmentAssistent.dll')],
+    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let ausgabe = '';
+  for (const s of [app.stdout, app.stderr]) s.on('data', d => { ausgabe += d; });
+  for (let i = 0; i < 100; i++) {
+    if (app.exitCode !== null) break;
+    // Erst wenn unsere eigene App läuft: Auf dem Port könnte schon eine andere antworten.
+    if (ausgabe.includes('Application started')) return app;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  app.kill();
+  throw new Error('App startet nicht:\n' + ausgabe);
+}
+
+async function durchlauf(page) {
+  const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
+  const titel = t => page.getByRole('heading', { level: 1, name: t, exact: true }).waitFor();
+  const text = t => page.getByText(t, { exact: true }).first().waitFor();
+  const bild = async n => { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') }); };
+  const liste = page.getByRole('list', { name: 'Befunde' });
+  const befunde = () => liste.getByRole('link');
+
+  // Leere Startseite
+  await page.goto(URL);
+  await text('Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.');
+  await bild('leer');
+
+  // Ein Name mit HTML erscheint als Text
+  const boese = '<img src=x onerror=alert(1)>';
+  await page.getByRole('link', { name: '+ Kunde' }).click();
+  await page.getByLabel('Name des Kunden').fill(boese);
+  await klick('Anlegen');
+  await titel(boese);
+  assert.equal(await page.locator('img[src="x"]').count(), 0);
+
+  // Kunde mit dem Import anlegen
+  await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
+  await titel('ZIP importieren');
+  await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
+  await page.getByLabel('Name des Kunden').fill('Muster AG');
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(datei);
+  await klick('Importieren');
+  await text('2 Systeme importiert.');
+  await text('Noch nicht importiert: Verwaltungsserver, Entra ID');
+  await bild('import');
+
+  // Befundliste
+  await page.getByRole('link', { name: 'Befunde ansehen' }).click();
+  await titel('Befunde');
+  await page.getByText('Daten vom 26.12.2026 · Regelstand 0.1').waitFor();
+  assert.deepEqual(await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link').allInnerTexts(),
+    ['Abweichend 4', 'Erfüllt 1', 'Nicht prüfbar 0', 'Nicht anwendbar 0']);
+  assert.equal(await befunde().count(), 4);
+  for (const t of await befunde().allInnerTexts()) assert.match(t, /\b(hoch|mittel|tief)\b/);
+  assert.match((await befunde().allInnerTexts())[1], /Erfundener Befund vier/, 'Nach Schwere geordnet');
+  await bild('befunde');
+
+  await page.getByLabel('Bereich').selectOption({ label: 'Defender' });
+  await page.waitForURL(/bereich=defender/);
+  await liste.getByText('Erfundener Befund vier').waitFor({ state: 'detached' });
+  assert.equal(await befunde().count(), 3);
+
+  // Text ändern
+  await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
+  await klick('Text bearbeiten');
+  await page.getByLabel('Titel').fill('Eigener Titel & mehr');
+  await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
+  await bild('bearbeiten');
+  await klick('Speichern');
+  await page.getByRole('heading', { level: 2, name: 'Eigener Titel & mehr' }).waitFor();
+  await liste.getByText('Eigener Titel & mehr').waitFor();
+
+  // Akzeptieren braucht eine Begründung
+  await befunde().filter({ hasText: 'Erfundener Befund drei' }).click();
+  await klick('Bewusst akzeptieren');
+  await klick('Akzeptieren');
+  await text('Bitte begründen, warum die Abweichung akzeptiert ist.');
+  await page.getByLabel('Begründung').fill('Anderswo geregelt.');
+  await klick('Akzeptieren');
+  await text('Bewusst akzeptiert: Anderswo geregelt.');
+  await bild('akzeptiert');
+
+  // Die drei übrigen Befunde wählen
+  await page.getByLabel('Bereich').selectOption({ label: 'alle' });
+  for (const [i, t] of ['Eigener Titel', 'Erfundener Befund vier', 'Erfundener Befund zwei'].entries()) {
+    await befunde().filter({ hasText: t }).click();
+    await page.getByRole('heading', { level: 2, name: t }).waitFor();
+    await klick('Als Befund wählen');
+    await page.getByRole('button', { name: `Als Befund ${i + 1} gewählt` }).waitFor();
+  }
+  await bild('gewaehlt');
+
+  // Gefilterte Liste ist als Adresse aufrufbar
+  await page.reload();
+  await page.getByRole('button', { name: 'Als Befund 3 gewählt' }).waitFor();
+
+  // Startseite zeigt den Stand
+  await page.getByRole('link', { name: 'Übersicht' }).click();
+  await titel('Wo stehen die Kunden?');
+  await page.getByRole('row').filter({ hasText: 'Muster AG' }).filter({ hasText: 'Bericht bereit' }).waitFor();
+  await bild('start');
+
+  // Ein neuer Stand desselben Systems braucht eine Rückfrage
+  await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
+  await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Muster AG' });
+  assert.equal(await page.getByLabel('Name des Kunden').isVisible(), false);
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(neuer);
+  await klick('Importieren');
+  await page.getByText('Schon in der Akte: CTX-W001').waitFor();
+  await bild('ersetzen');
+  await klick('Ersetzen');
+  await text('1 System ersetzt.');
+
+  // Fremde Datei
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(path.join(__dirname, 'package.json'));
+  await klick('Importieren');
+  await text('Das ist kein ZIP des Sammlers.');
+
+  // Regeln
+  await page.getByRole('link', { name: 'Regeln', exact: true }).click();
+  await titel('Regeln');
+  await page.getByText('Regelstand 0.1 · 5 Regeln').waitFor();
+
+  // Löschen mit Rückfrage
+  await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();
+  await titel('Muster AG');
+  await bild('akte');
+  await klick('Kunde löschen');
+  await klick('Abbrechen');
+  await klick('Kunde löschen');
+  await klick('Endgültig löschen');
+  await titel('Wo stehen die Kunden?');
+  await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).waitFor({ state: 'detached' });
+}
+
+(async () => {
+  let app, browser;
+  try {
+    app = await starte();
+    browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' });
+    page.setDefaultTimeout(5000);
+    const fehler = [];
+    page.on('pageerror', e => fehler.push('Fehler in der Seite: ' + e.message));
+    page.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
+    page.on('console', m => { if (/Content Security Policy/.test(m.text())) fehler.push(m.text()); });
+    page.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url())) fehler.push('Fremde Adresse: ' + r.url()); });
+    try { await durchlauf(page); }
+    catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
+    assert.deepEqual(fehler, []);
+    console.log('Durchlauf grün');
+  } catch (e) {
+    console.error(e);
+    process.exitCode = 1;
+  } finally {
+    await browser?.close();
+    if (app && app.exitCode === null) { app.kill(); await new Promise(r => app.on('exit', r)); }
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+})();

@@ -1,0 +1,64 @@
+'use strict';
+
+/** Baut ein Element. Text kommt nur als Textknoten hinein, nie als HTML: Namen und Werte stammen aus fremden Systemen. */
+function h(name, angaben, ...kinder) {
+  const el = document.createElement(name);
+  for (const [k, wert] of Object.entries(angaben ?? {})) {
+    if (wert === null || wert === undefined || wert === false) continue;
+    if (typeof wert === 'function') el.addEventListener(k, wert);
+    else el.setAttribute(k, wert === true ? '' : wert);
+  }
+  el.append(...kinder.flat().filter(k => k !== null && k !== undefined && k !== false));
+  return el;
+}
+
+/** Fragt die App. Bei einer Ablehnung trägt der Fehler die Meldung und die Antwort. */
+async function api(pfad, methode = 'GET', inhalt) {
+  const datei = inhalt instanceof Blob;
+  let antwort;
+  try {
+    antwort = await fetch('/api/' + pfad, {
+      method: methode,
+      headers: inhalt === undefined || datei ? {} : { 'Content-Type': 'application/json' },
+      body: inhalt === undefined || datei ? inhalt : JSON.stringify(inhalt),
+    });
+  } catch {
+    throw new Error('Die App antwortet nicht. Läuft sie noch?');
+  }
+  const daten = await antwort.json().catch(() => null);
+  if (!antwort.ok) throw Object.assign(new Error(daten?.fehler ?? 'Das hat nicht geklappt.'), { antwort: daten });
+  return daten;
+}
+
+const STAND = { ImportOffen: 'Import offen', InBewertung: 'In Bewertung', BerichtBereit: 'Bericht bereit', Abgeschlossen: 'Abgeschlossen' };
+const STATUS = { Abweichend: 'Abweichend', Erfuellt: 'Erfüllt', NichtPruefbar: 'Nicht prüfbar', NichtAnwendbar: 'Nicht anwendbar' };
+const SCHWERE = { Hoch: 'hoch', Mittel: 'mittel', Tief: 'tief' };
+const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
+const MODUS = { Worker: 'Worker', Verwaltungsserver: 'Verwaltungsserver', EntraId: 'Entra ID' };
+
+/** «2026-12-26T09:00:00» wird «26.12.2026», ohne Umrechnung in eine andere Zeitzone. */
+const datum = text => text ? text.slice(0, 10).split('-').reverse().join('.') : '';
+const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+
+const knopf = (text, tun, art = '') => h('button', { type: 'button', class: 'knopf ' + art, click: tun }, text);
+const verweis = (text, adresse, art = '') => h('a', { href: adresse, class: 'knopf ' + art }, text);
+const schwere = s => h('span', { class: 'schwere ' + SCHWERE[s] }, SCHWERE[s]);
+const fehlertext = text => h('p', { class: 'meldung fehler', role: 'alert' }, text);
+
+/** Führt etwas aus, sperrt solange den Knopf und zeigt eine Ablehnung am angegebenen Ort. */
+async function versuche(ort, tun, gedrueckt) {
+  ort.replaceChildren();
+  if (gedrueckt) gedrueckt.disabled = true;
+  try { await tun(); }
+  catch (e) { ort.replaceChildren(fehlertext(e.message)); }
+  finally { if (gedrueckt) gedrueckt.disabled = false; }
+}
+
+/** Zeigt eine Rückfrage am angegebenen Ort. «Abbrechen» entfernt sie wieder. */
+function rueckfrage(ort, frage, text, ja, tun, art = 'gefahr') {
+  const meldung = h('div');
+  const kasten = h('div', { class: 'rueckfrage', role: 'group', 'aria-label': frage }, h('b', null, frage), h('p', null, text),
+    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf('Abbrechen', () => kasten.remove())), meldung);
+  ort.replaceChildren(kasten);
+  kasten.querySelector('button').focus();
+}

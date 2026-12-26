@@ -1,0 +1,113 @@
+'use strict';
+
+const RANG = Object.keys(SCHWERE);
+
+async function seiteBefunde(frage, id) {
+  const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/befunde`)]);
+  const status = STATUS[frage.get('status')] ? frage.get('status') : 'Abweichend';
+  const bereich = frage.get('bereich') ?? '', stufe = frage.get('schwere') ?? '';
+  const adresse = neu => {
+    const f = new URLSearchParams(Object.entries({ status, bereich, schwere: stufe, ...neu }).filter(([, w]) => w));
+    return `/akte/${id}/befunde?${f}`;
+  };
+
+  // Die Zahlen auf den Knöpfen zählen dieselbe Liste, die ein Klick zeigt.
+  const imFilter = b.befunde.filter(x => (!bereich || x.regel.bereich === bereich) && (!stufe || x.regel.schwere === stufe));
+  const sichtbar = imFilter.filter(x => x.status === status)
+    .sort((x, y) => RANG.indexOf(x.regel.schwere) - RANG.indexOf(y.regel.schwere) || (x.regel.id < y.regel.id ? -1 : 1));
+  const aktiv = sichtbar.find(x => x.regel.id === frage.get('befund')) ?? sichtbar[0];
+
+  const auswahlfeld = (text, name, wert, werte) => h('label', { class: 'neben' }, text, h('select', { 'aria-label': text, change: e => gehe(adresse({ [name]: e.target.value })) },
+    h('option', { value: '' }, 'alle'), Object.entries(werte).map(([w, t]) => h('option', { value: w, selected: w === wert }, t))));
+  const bereiche = Object.fromEntries(Object.keys(b.zahlen).map(n => [n, BEREICH[n] ?? n]));
+
+  return h('div', { class: 'befundseite' },
+    h('div', { class: 'reihe' }, h('h1', null, 'Befunde'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
+      h('span', { class: 'leise' }, b.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(b.datenVom)} · Regelstand ${b.regelstand}`)),
+    h('div', { class: 'reihe filter' },
+      h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(STATUS).map(([s, text]) =>
+        h('a', { class: 'knopf', href: '#' + adresse({ status: s }), 'aria-current': s === status && 'true' }, `${text} ${imFilter.filter(x => x.status === s).length}`))),
+      h('span', { class: 'dehnen' }), auswahlfeld('Schwere', 'schwere', stufe, SCHWERE), auswahlfeld('Bereich', 'bereich', bereich, bereiche)),
+    h('div', { class: 'zweispaltig' },
+      sichtbar.length ? h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b)))
+        : h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')),
+      aktiv ? befund(aktiv, akte, b) : h('div', { class: 'karte' })));
+}
+
+function zeile(x, aktiv, adresse, b) {
+  const platz = b.auswahl.indexOf(x.regel.id) + 1;
+  const zusatz = platz ? `Befund ${platz} ✓` : x.akzeptiert ? 'akzeptiert' : x.hinweis ? 'Wert geändert' : '';
+  return h('li', null, h('a', { href: '#' + adresse({ befund: x.regel.id }), 'aria-current': aktiv && 'true' },
+    h('div', { class: 'titel' }, x.titel),
+    h('div', { class: 'angaben' }, schwere(x.regel.schwere), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), zusatz && h('span', null, zusatz))));
+}
+
+function vorgabe({ vergleich, sollwerte }) {
+  const oder = sollwerte.join(' oder ');
+  return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: 'nicht gesetzt', Anzahl: `Anzahl ${oder}` }[vergleich];
+}
+
+function befund(x, akte, b) {
+  const pfad = `akten/${akte.id}/befunde/${encodeURIComponent(x.regel.id)}`;
+  const kasten = h('section', { class: 'karte befund', 'aria-label': 'Befund' });
+  const meldung = h('div');
+  const speichere = (tun, gedrueckt) => versuche(meldung, async () => { await tun(); await zeige(); }, gedrueckt);
+  const bearbeitbar = akte.stand !== 'Abgeschlossen';
+
+  function lesen() {
+    const platz = b.auswahl.indexOf(x.regel.id) + 1, offen = x.status === 'Abweichend' && !x.akzeptiert;
+    const waehle = e => speichere(() => api(`akten/${akte.id}/auswahl`, 'PUT',
+      { regelIds: platz ? b.auswahl.filter(r => r !== x.regel.id) : [...b.auswahl, x.regel.id] }), e.currentTarget);
+    const uebernimm = e => speichere(() => api(`akten/${akte.id}/auswahl`, 'PUT', { regelIds: b.vorschlag }), e.currentTarget);
+
+    kasten.replaceChildren(
+      h('div', { class: 'reihe' }, schwere(x.regel.schwere), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}`)),
+      h('h2', null, x.titel),
+      h('table', null, h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col' }, 'Gelesen'), h('th', { scope: 'col' }, x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'))),
+        h('tbody', null,
+          h('tr', null, h('td', null, x.regel.pruefung.pfade[0].split('/').pop()), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))),
+          h('tr', null, h('td', null, 'Betroffen'), h('td', { colspan: 2 }, `${x.betroffen} von ${anzahl(x.geprueft, 'geprüften System', 'geprüften Systemen')}`)),
+          x.grund && h('tr', null, h('td', null, 'Lücken'), h('td', { colspan: 2 }, x.grund)))),
+      x.einzeln.length > 0 ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
+        h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',
+      h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung),
+      h('h3', null, 'Massnahme'), h('p', null, x.massnahme),
+      h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), ` · geprüft am ${datum(x.regel.geprueftAm)}`,
+        x.bearbeitet && ' · Text angepasst'),
+      x.akzeptiert ? h('p', { class: 'meldung' }, `Bewusst akzeptiert: ${x.akzeptiertWeil}`) : '',
+      x.hinweis ? h('p', { class: 'meldung fehler' }, `${x.hinweis}. Bisherige Begründung: ${x.akzeptiertWeil}`) : '',
+      meldung,
+      bearbeitbar ? h('div', { class: 'reihe aktionen' },
+        offen && (platz ? knopf(`Als Befund ${platz} gewählt ✓`, waehle, 'haupt')
+          : b.auswahl.length < 3 ? knopf('Als Befund wählen', waehle) : h('span', { class: 'leise' }, 'Drei Befunde sind gewählt')),
+        offen && !b.auswahl.length && b.vorschlag.length > 0 && knopf(`Vorschlag übernehmen (${b.vorschlag.length})`, uebernimm),
+        knopf('Text bearbeiten', bearbeiten), h('span', { class: 'dehnen' }),
+        offen && knopf('Bewusst akzeptieren', akzeptieren),
+        x.akzeptiert && knopf('Nicht mehr akzeptieren', e => speichere(() => api(pfad + '/akzeptiert', 'DELETE'), e.currentTarget))) : '');
+  }
+
+  function formular(ueberschrift, felder, ja, tun) {
+    meldung.replaceChildren();
+    const senden = h('button', { class: 'knopf haupt' }, ja);
+    kasten.replaceChildren(h('h2', null, ueberschrift), h('form', { novalidate: true, submit: e => { e.preventDefault(); speichere(tun, senden); } },
+      Object.entries(felder).map(([text, feld]) => h('label', null, text, feld)), meldung,
+      h('div', { class: 'reihe aktionen' }, senden, knopf('Abbrechen', lesen))));
+    Object.values(felder)[0].focus();
+  }
+
+  function bearbeiten() {
+    const titel = h('input'), warum = h('textarea', { rows: 5 }), massnahme = h('textarea', { rows: 5 });
+    [titel.value, warum.value, massnahme.value] = [x.titel, x.begruendung, x.massnahme];
+    formular('Text bearbeiten', { 'Titel': titel, 'Warum wichtig': warum, 'Massnahme': massnahme }, 'Speichern',
+      () => api(pfad, 'PUT', { titel: titel.value, begruendung: warum.value, massnahme: massnahme.value }));
+    kasten.querySelector('form').append(h('p', { class: 'leise klein meldung' }, 'Ein leeres Feld stellt den Text der Regel wieder her.'));
+  }
+
+  function akzeptieren() {
+    const weil = h('textarea', { rows: 4 });
+    formular(x.titel, { 'Begründung': weil }, 'Akzeptieren', () => api(pfad + '/akzeptiert', 'PUT', { weil: weil.value }));
+  }
+
+  lesen();
+  return kasten;
+}
