@@ -20,7 +20,7 @@ Starten
 
   Das Fenster zeigt, was gelesen wird. Gelesen wird erst, wenn Sie es bestätigen.
 
-Angaben auf dem Verwaltungsserver, beide freiwillig
+Angaben auf dem Verwaltungsserver, alle freiwillig
   Delivery Controller       Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage.
                             Der Sammler fragt den Citrix Monitor Service im internen
                             Netz ab, nur lesend. Nötig ist in Citrix die Rolle
@@ -32,10 +32,16 @@ Angaben auf dem Verwaltungsserver, beide freiwillig
                             Änderung, freier Platz. Nötig ist Leserecht auf die
                             Freigabe und alle Ordner darin. Der freie Platz ist nur
                             bei \\server\freigabe lesbar, ohne Unterordner.
+  Active Directory          Kennwortregeln, Administratorgruppen und auffällige Konten.
+                            Die Namen der auffälligen Konten kommen ins ZIP. Gelesen
+                            wird die Domäne des Kontos, das den Sammler startet. Ein
+                            gewöhnliches Domänenkonto genügt meistens. Wählen Sie den
+                            Punkt ab, wenn Sie keine Kontonamen weitergeben wollen.
 
 Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DeliveryController ddc01 -Containerfreigabe \\server\freigabe$
+  Mit -OhneActiveDirectory bleibt Active Directory ungelesen.
 
 Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort
@@ -43,15 +49,19 @@ Weitere Worker
   «Remote-Ereignisprotokollverwaltung».
 
 Ergebnis im Ordner des Sammlers
-  <System>_<Datum>.zip      Servernamen und Einstellungen. Geben Sie das ZIP von Hand
-                            an fleXunite weiter.
+  <System>_<Datum>.zip      Servernamen und Einstellungen, mit Active Directory auch
+                            Namen von Konten. Geben Sie das ZIP von Hand an fleXunite
+                            weiter.
   Testbericht_<Datum>.txt   Ablauf ohne Namen und Werte. Hilft, wenn etwas fehlt.
                             Nennt auch die Startart für Skripte (Execution Policy) und
                             ob der Sammler als Administrator lief.
 
 Nicht im ZIP
   Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
-  Benutzer erscheinen nur als Nummer. Von FSLogix-Containern stehen nur Zahlen im ZIP,
+  Benutzer erscheinen nur als Nummer. Einzige Ausnahme: Aus Active Directory stehen die
+  Anmeldenamen auffälliger Konten im ZIP, zum Beispiel von Administratoren oder von
+  Konten ohne sicheres Kennwort. Steht in einer Gruppenrichtlinie ein Kennwort, nennt
+  der Sammler nur die Richtlinie, nie das Kennwort. Von FSLogix-Containern stehen nur Zahlen im ZIP,
   keine Ordner- und Dateinamen. Von Zertifikaten steht nur der öffentliche Teil
   im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
   Diensten und Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.

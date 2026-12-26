@@ -19,6 +19,8 @@
 .PARAMETER Containerfreigabe
     Freigabe der FSLogix-Container, zum Beispiel \\server\freigabe$, nur im Modus Verwaltungsserver.
     Ohne Angabe werden keine Container gezählt.
+.PARAMETER OhneActiveDirectory
+    Active Directory nicht lesen, nur im Modus Verwaltungsserver. Sonst stehen Namen auffälliger Konten im ZIP.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -33,13 +35,14 @@ param(
     [string[]]$Worker,
     [string]$DeliveryController,
     [string]$Containerfreigabe,
+    [switch]$OhneActiveDirectory,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.2'
+$script:Version = '1.3'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -678,6 +681,240 @@ function Read-Gpo([string]$System) {
 }
 
 # =====================================================================
+# Lesen: Active Directory. Nur Suchen, keine Änderung. Kontonamen kommen nur hier ins ZIP, und nur von auffälligen Konten
+# =====================================================================
+
+$script:MaxKonten = 5000
+$script:MaxNamen = 500
+$script:Bit = 'userAccountControl:1.2.840.113556.1.4.803:'
+$script:Aktiv = "(!($script:Bit=2))"
+$script:Benutzer = '(sAMAccountType=805306368)'
+$script:Kontofelder = 'distinguishedname', 'samaccountname', 'objectsid', 'objectclass', 'useraccountcontrol', 'serviceprincipalname', 'grouptype', 'member'
+
+# Domäne des Kontos, das den Sammler startet. «Ebene» ist die Funktionsebene, 6 heisst 2012 R2.
+function Get-Verzeichniswurzel {
+    $w = [adsi]'LDAP://RootDSE'
+    @{ Domaene = "$($w.defaultNamingContext)"; Stamm = "$($w.rootDomainNamingContext)"; Ebene = [int]"$($w.domainFunctionality)" }
+}
+
+# Einzige Suche im Verzeichnis. Liefert pro Eintrag nur die verlangten Felder, jedes als Liste.
+function Find-Eintraege([string]$Basis, [string]$Filter, [string[]]$Felder, [switch]$NurBasis, [int]$Hoechstens) {
+    $s = [adsisearcher]$Filter
+    $s.SearchRoot = [adsi]('LDAP://' + ($Basis -replace '/', '\/'))
+    if ($NurBasis) { $s.SearchScope = 'Base' }
+    if ($Hoechstens) { $s.SizeLimit = $Hoechstens } else { $s.PageSize = 500 }
+    # Der Constrained Language Mode sperrt das. Dann antwortet das Verzeichnis mit allen Feldern, übernommen werden trotzdem nur die verlangten.
+    try { $null = $s.PropertiesToLoad.AddRange($Felder) } catch { if ("$Felder" -match 'range=') { throw } }
+    foreach ($r in $s.FindAll()) {
+        $e = @{}
+        foreach ($n in $r.Properties.PropertyNames) {
+            if ($Felder -notcontains $n -and $n -notlike 'member;range=*') { continue }
+            $werte = @(); foreach ($w in $r.Properties[$n]) { $werte += , $w }
+            $e["$n"] = $werte
+        }
+        $e
+    }
+}
+
+function Get-Sidtext([byte[]]$b) {
+    $t = "S-1-$($b[7])"
+    for ($i = 8; $i + 3 -lt $b.Length; $i += 4) { $t += '-' + ([long]$b[$i] + 256 * [long]$b[$i + 1] + 65536 * [long]$b[$i + 2] + 16777216 * [long]$b[$i + 3]) }
+    $t
+}
+
+# Eine Liste, die nur 0 enthält, gilt in PowerShell als «falsch». Der Wert 0 darf nicht als fehlend zählen.
+function Get-Erster($Werte) { foreach ($w in $Werte) { return $w } }
+
+function Get-Domaenenteil([string]$Dn) { if ($Dn -match '(?i)(?:^|,)(DC=[^,]+(?:,DC=[^,]+)*)$') { $Matches[1] } }
+function Get-Domaenenname([string]$Dn) { $Dn -replace '(?i)DC=', '' -replace ',', '.' }
+
+function Get-Konto([hashtable]$Eintrag, [string]$Domaene) {
+    $dn = "$($Eintrag.distinguishedname)"; $klassen = @($Eintrag.objectclass); $sid = ''
+    if ($Eintrag.objectsid) { $sid = Get-Sidtext $Eintrag.objectsid[0] }
+    $name = "$($Eintrag.samaccountname)"; $teil = "$(Get-Domaenenteil $dn)"
+    if (-not $name) { $name = "Fremdes Konto (Kennung $($sid -replace '^S-1-5-21-.*-', ''))" }
+    elseif ($teil -ne $Domaene) { $name = ((Get-Domaenenname $teil) -replace '\..*$', '').ToUpper() + '\' + $name }
+    $uac = Get-Erster $Eintrag.useraccountcontrol; if ($null -ne $uac) { $uac = [long]$uac }
+    $art = 'Konto'; if ($klassen -contains 'group') { $art = 'Gruppe' } elseif ($klassen -contains 'computer') { $art = 'Computer' } elseif ($klassen -contains 'contact') { $art = 'Kontakt' }
+    # Verteilerlisten geben ihren Mitgliedern keine Rechte
+    if ($art -eq 'Gruppe' -and $Eintrag.grouptype -and [long]$Eintrag.grouptype[0] -gt 0) { $art = 'Verteiler' }
+    @{ Dn = $dn; Name = $name; Sid = $sid; Rid = ($sid -replace '^.*-', ''); Uac = $uac; Art = $art; Spn = [bool]$Eintrag.serviceprincipalname }
+}
+
+# Zahl und Namen eines Befunds. Die einzige Stelle, an der Kontonamen ins Ergebnis kommen.
+function Get-Kontoliste($Konten) {
+    $namen = @($Konten | Where-Object { $_ } | ForEach-Object { $z = ''; if ($null -ne $_.Uac -and $_.Uac -band 2) { $z = ' (deaktiviert)' }; "$($_.Name)$z$($_.Zusatz)" } | Sort-Object -Unique)
+    [ordered]@{ Anzahl = $namen.Count; Namen = @($namen | Select-Object -First $script:MaxNamen) }
+}
+
+# Direkte Mitglieder einer Gruppe, auch über die primäre Gruppe. «Luecken» zählt, was nicht lesbar war.
+function Get-Gruppe([string]$Dn, [string]$Domaene) {
+    if ($script:Gruppen.ContainsKey($Dn)) { return $script:Gruppen[$Dn] }
+    $r = @{ Mitglieder = @(); Luecken = 0 }; $script:Gruppen[$Dn] = $r
+    $g = @(Find-Eintraege $Dn '(objectClass=group)' $script:Kontofelder -NurBasis)[0]
+    if (-not $g) { $r.Luecken++; return $r }
+    # Grosse Gruppen liefert das Verzeichnis in Stücken: «member;range=0-1499», das letzte endet auf «*»
+    $dns = @($g.member | Where-Object { $_ }); $teil = $g
+    while ($dns.Count -le $script:MaxKonten) {
+        $feld = @($teil.Keys | Where-Object { $_ -like 'member;range=*' })[0]
+        if (-not $feld) { break }
+        $dns += @($teil[$feld])
+        if ($feld -notmatch '-(\d+)$') { break }
+        $teil = @(Find-Eintraege $Dn '(objectClass=group)' "member;range=$([int]$Matches[1] + 1)-*" -NurBasis)[0]
+        if (-not $teil) { $r.Luecken++; break }
+    }
+    if ($dns.Count -gt $script:MaxKonten) { $r.Luecken += $dns.Count - $script:MaxKonten }
+    foreach ($m in @($dns | Select-Object -First $script:MaxKonten)) {
+        if ($script:Abbruch) { return $r }
+        if (-not $script:Eintraege.ContainsKey($m)) {
+            if ($script:Eintraege.Count % 50 -eq 0) { Send-Fortschritt "Liest Gruppen, bisher $($script:Eintraege.Count) Mitglieder" }
+            $script:Eintraege[$m] = $null
+            try { $e = @(Find-Eintraege $m '(objectClass=*)' $script:Kontofelder -NurBasis)[0]; if ($e) { $script:Eintraege[$m] = Get-Konto $e $Domaene } } catch { $null = $_ }
+        }
+        if ($script:Eintraege[$m]) { $r.Mitglieder += $script:Eintraege[$m] } else { $r.Luecken++ }
+    }
+    if ("$(Get-Sidtext $g.objectsid[0])" -match '^S-1-5-21-.*-(\d+)$') {
+        foreach ($e in @(Find-Eintraege (Get-Domaenenteil $Dn) "(primaryGroupID=$($Matches[1]))" $script:Kontofelder)) { $r.Mitglieder += Get-Konto $e $Domaene }
+    }
+    $r
+}
+
+# Alle Konten einer Gruppe, auch über Gruppen in Gruppen. Jede Gruppe wird nur einmal besucht.
+function Get-Mitglieder([string]$Basis, [string]$Sid, [string]$Domaene) {
+    $r = @{ Konten = @{}; Luecken = 0 }
+    $g = @(Find-Eintraege $Basis "(objectSid=$Sid)" @('distinguishedname'))[0]
+    if (-not $g) { $r.Luecken++; return $r }
+    $offen = @("$($g.distinguishedname)"); $gesehen = @{ $offen[0] = $true }
+    while ($offen.Count -and -not $script:Abbruch) {
+        $naechste = @()
+        foreach ($dn in $offen) {
+            try { $gruppe = Get-Gruppe $dn $Domaene } catch { $r.Luecken++; continue }
+            $r.Luecken += $gruppe.Luecken
+            foreach ($m in $gruppe.Mitglieder) {
+                if ($m.Art -eq 'Gruppe') { if (-not $gesehen.ContainsKey($m.Dn)) { $gesehen[$m.Dn] = $true; $naechste += $m.Dn } }
+                elseif ($m.Art -in 'Konto', 'Computer') { $r.Konten[$m.Dn] = $m }
+            }
+        }
+        $offen = $naechste
+    }
+    $r
+}
+
+# Richtlinien mit einem gespeicherten Kennwort. Der Wert wird weder übernommen noch angezeigt.
+function Get-Kennwortrichtlinien([string]$Domaene) {
+    $name = Get-Domaenenname $Domaene; $gesperrt = @(); $r = @{ Namen = @(); Luecken = 0 }; $kennungen = @{}; $nr = 0
+    foreach ($d in @(Get-ChildItem -Path "\\$name\SYSVOL\$name\Policies" -Recurse -File -Filter '*.xml' -ErrorAction SilentlyContinue -ErrorVariable gesperrt)) {
+        if ($nr++ % 50 -eq 0) { Send-Fortschritt "Prüft Dateien in SYSVOL, bisher $($nr - 1)" }
+        if ($script:Abbruch) { return $r }
+        try { if ("$(Get-Content -LiteralPath $d.FullName -Raw)" -match '(?i)\bcpassword\s*=\s*"[^"]+"' -and $d.FullName -match '(?i)\\Policies\\(\{[0-9A-F-]{36}\})\\') { $kennungen[$Matches[1].ToUpper()] = $true } }
+        catch { $r.Luecken++ }
+    }
+    $r.Luecken += @($gesperrt).Count
+    foreach ($k in $kennungen.Keys) {
+        $g = @(Find-Eintraege $Domaene "(&(objectClass=groupPolicyContainer)(cn=$k))" @('displayname'))[0]
+        $r.Namen += @{ Name = $(if ($g -and $g.displayname) { Get-Bereinigt "$($g.displayname)" } else { 'Ordner ohne Richtlinie' }) }
+    }
+    $r
+}
+
+# Führt eine Prüfung aus. Was scheitert, steht als nicht lesbar im Ergebnis und gilt nie als «null Konten».
+function Invoke-Adteil([hashtable]$Stand, [string]$Pfad, [string]$Titel, [scriptblock]$Aktion) {
+    if ($script:Abbruch) { return }
+    $grund = 'Angabe nicht lesbar'; $wert = $null
+    try { $wert = & $Aktion } catch { $grund = Get-Grund $_ }
+    $luecken = 0; if ($wert -is [hashtable]) { $luecken = $wert.Luecken; $wert = Get-Kontoliste $wert.Konten }
+    if ($null -ne $wert -and $luecken) {
+        $was = Get-Anzahltext $luecken 'Eintrag war' 'Einträge waren'
+        if ($wert.Anzahl) { $Stand.Gruende += "${Titel}: $was nicht lesbar, es sind mindestens $($wert.Anzahl)" } else { $grund = "$was nicht lesbar"; $wert = $null }
+    }
+    if ($null -eq $wert) { $Stand.Nicht += $Pfad; $Stand.Gruende += "${Titel}: $grund"; return }
+    $teile = $Pfad -split '/'; $Stand.Anzahl++
+    if ($teile.Count -eq 1) { $Stand.Daten[$Pfad] = $wert } else { $Stand.Daten[$teile[0]][$teile[1]] = $wert }
+}
+
+function Read-Ad {
+    $script:Gruppen = @{}; $script:Eintraege = @{}; $ohne = 'Active Directory antwortet nicht. Bitte auf einem Server der Domäne und mit einem Konto der Domäne starten'
+    try { $w = Get-Verzeichniswurzel } catch { $g = Get-Grund $_; if ($g -match '^Anderer|^Nicht vorhanden') { $g = $ohne }; return New-NichtGelesen $g }
+    $dom = $w.Domaene; if (-not $dom) { return New-NichtGelesen $ohne }
+    $stand = @{ Nicht = @(); Gruende = @(); Anzahl = 0
+        Daten = [ordered]@{ Domaene = Get-Domaenenname $dom; Gruppen = [ordered]@{}; Konten = [ordered]@{}; Richtlinien = [ordered]@{} } }
+    try { $kopf = @(Find-Eintraege $dom '(objectClass=domainDNS)' @('objectsid', 'ms-ds-machineaccountquota', 'minpwdlength', 'msds-logontimesyncinterval') -NurBasis)[0]; $sid = Get-Sidtext $kopf.objectsid[0] }
+    catch { return New-NichtGelesen (Get-Grund $_) }
+    $jetzt = Get-Date
+
+    Invoke-Adteil $stand 'KrbtgtTage' 'Kennwort von krbtgt' {
+        $k = @(Find-Eintraege $dom "(objectSid=$sid-502)" @('pwdlastset'))[0]
+        if ($k.pwdlastset -and [long]$k.pwdlastset[0] -gt 0) { $t = ($jetzt.ToUniversalTime() - [datetime]::FromFileTimeUtc([long]$k.pwdlastset[0])).TotalDays; [int]($t - $t % 1) }
+    }
+    Invoke-Adteil $stand 'Computerkontingent' 'Computer in die Domäne aufnehmen' { Get-Erster $kopf.'ms-ds-machineaccountquota' }
+    Invoke-Adteil $stand 'Mindestlaenge' 'Mindestlänge der Kennwörter' { Get-Erster $kopf.minpwdlength }
+    Invoke-Adteil $stand 'GastAktiv' 'Gastkonto' { $g = @(Find-Eintraege $dom "(objectSid=$sid-501)" @('useraccountcontrol'))[0]; if ($g.useraccountcontrol) { -not ([long]$g.useraccountcontrol[0] -band 2) } }
+
+    # Organisations- und Schema-Admins gibt es nur in der Stammdomäne
+    $stammSid = $sid; $stammGrund = ''
+    if ($w.Stamm -ne $dom) {
+        try { $stammSid = Get-Sidtext @(Find-Eintraege $w.Stamm '(objectClass=domainDNS)' @('objectsid') -NurBasis)[0].objectsid[0] } catch { $stammSid = ''; $stammGrund = "Die Stammdomäne antwortet nicht. $(Get-Grund $_)" }
+    }
+    $hoch = @{ Konten = @{}; Luecken = 0 }
+    foreach ($g in @{ Pfad = 'OrganisationsAdmins'; Titel = 'Organisations-Admins'; Sid = "$stammSid-519"; Basis = $w.Stamm; Ohne = '500' }, @{ Pfad = 'SchemaAdmins'; Titel = 'Schema-Admins'; Sid = "$stammSid-518"; Basis = $w.Stamm },
+        @{ Pfad = 'DomaenenAdmins'; Titel = 'Domänen-Admins'; Sid = "$sid-512"; Basis = $dom; Ohne = '500' }, @{ Titel = 'Administratoren'; Sid = 'S-1-5-32-544'; Basis = $dom }) {
+        if ($script:Abbruch) { break }
+        if (-not $stammSid -and $g.Basis -eq $w.Stamm) { $stand.Nicht += "Gruppen/$($g.Pfad)"; $stand.Gruende += "$($g.Titel): $stammGrund"; continue }
+        try { $m = Get-Mitglieder $g.Basis $g.Sid $dom } catch { $m = @{ Konten = @{}; Luecken = 1 } }
+        foreach ($k in $m.Konten.Values) { $hoch.Konten[$k.Dn] = $k }
+        $hoch.Luecken += $m.Luecken
+        if ($g.Pfad) { Invoke-Adteil $stand "Gruppen/$($g.Pfad)" $g.Titel { @{ Konten = @($m.Konten.Values | Where-Object { -not $g.Ohne -or $_.Rid -ne $g.Ohne }); Luecken = $m.Luecken } } }
+    }
+    Invoke-Adteil $stand 'Gruppen/Operatoren' 'Operatoren' {
+        $alle = @{}; $luecken = 0
+        foreach ($g in @('548', 'Konten-Operatoren'), @('549', 'Server-Operatoren'), @('550', 'Druck-Operatoren'), @('551', 'Sicherungs-Operatoren')) {
+            $m = Get-Mitglieder $dom "S-1-5-32-$($g[0])" $dom; $luecken += $m.Luecken
+            foreach ($k in $m.Konten.Values) { if (-not $alle.ContainsKey($k.Dn)) { $alle[$k.Dn] = @{ Name = $k.Name; Uac = $k.Uac; In = @() } }; $alle[$k.Dn].In += $g[1] }
+        }
+        @{ Konten = @($alle.Values | ForEach-Object { $_.Zusatz = " ($($_.In -join ', '))"; $_ }); Luecken = $luecken }
+    }
+
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+
+    # Sind Merkmale verborgen, findet eine Suche nichts. Das wäre keine gute Nachricht, sondern eine Lücke.
+    $merkmale = $false; try { $merkmale = [bool]@(Find-Eintraege $dom "(objectSid=$sid-502)" @('useraccountcontrol'))[0].useraccountcontrol } catch { $null = $_ }
+    foreach ($p in @('Delegierung', 'Uneingeschränkte Delegierung', "(&($script:Bit=524288)$script:Aktiv(!(primaryGroupID=516))(!(primaryGroupID=521)))"),
+        @('OhneVorauthentifizierung', 'Ohne Kerberos-Vorauthentifizierung', "(&$script:Benutzer($script:Bit=4194304)$script:Aktiv)"),
+        @('OhneSicheresKennwort', 'Ohne sicheres Kennwort', "(&$script:Benutzer(|($script:Bit=32)($script:Bit=128))$script:Aktiv)")) {
+        Send-Fortschritt "Sucht Konten: $($p[1])"
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        Invoke-Adteil $stand "Konten/$($p[0])" $p[1] { if ($merkmale) { @{ Konten = @(Find-Eintraege $dom $p[2] $script:Kontofelder | ForEach-Object { Get-Konto $_ $dom }); Luecken = 0 } } }
+    }
+    Send-Fortschritt 'Sucht Konten ohne Anmeldung'
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    Invoke-Adteil $stand 'Konten/Unbenutzt' 'Unbenutzte Konten' {
+        # Das Verzeichnis führt die letzte Anmeldung verzögert nach. Erst nach dieser Zeit sind 90 Tage sicher vorbei. 0 heisst: gar nicht.
+        $nach = Get-Erster $kopf.'msds-logontimesyncinterval'; if ($null -eq $nach) { $nach = 14 }
+        if ($merkmale -and $nach -gt 0 -and @(Find-Eintraege $dom "(&$script:Benutzer(lastLogonTimestamp=*))" @('distinguishedname') -Hoechstens 1).Count) {
+            $ab = $jetzt.AddDays(-90 - $nach)
+            $filter = "(&$script:Benutzer$script:Aktiv(whenCreated<=$($ab.ToUniversalTime().ToString('yyyyMMddHHmmss')).0Z)(|(!(lastLogonTimestamp=*))(lastLogonTimestamp<=$($ab.ToFileTimeUtc()))))"
+            @{ Konten = @(Find-Eintraege $dom $filter $script:Kontofelder | ForEach-Object { Get-Konto $_ $dom }); Luecken = 0 }
+        }
+    }
+    # Computerkonten haben immer einen Dienstprinzipalnamen und ein zufälliges Kennwort
+    $aktive = @($hoch.Konten.Values | Where-Object { $_.Art -eq 'Konto' -and $null -ne $_.Uac -and -not ($_.Uac -band 2) })
+    $verborgen = $hoch.Luecken + @($hoch.Konten.Values | Where-Object { $null -eq $_.Uac }).Count
+    if ($stammGrund) { $verborgen++ }
+    Invoke-Adteil $stand 'Konten/Spn' 'Dienstprinzipalnamen' { @{ Konten = @($aktive | Where-Object { $_.Spn }); Luecken = $verborgen } }
+    Invoke-Adteil $stand 'Konten/Delegierbar' 'Delegierbare Konten mit hohen Rechten' {
+        $geschuetzt = @{}; $luecken = $verborgen
+        if ($w.Ebene -ge 6) { $m = Get-Mitglieder $dom "$sid-525" $dom; $geschuetzt = $m.Konten; $luecken += $m.Luecken }
+        @{ Konten = @($aktive | Where-Object { -not ($_.Uac -band 1048576) -and -not $geschuetzt.ContainsKey($_.Dn) }); Luecken = $luecken }
+    }
+    Send-Fortschritt 'Prüft Dateien in SYSVOL'
+    Invoke-Adteil $stand 'Richtlinien/Kennwort' 'Kennwörter in Richtlinien (SYSVOL)' { $r = Get-Kennwortrichtlinien $dom; @{ Konten = $r.Namen; Luecken = $r.Luecken } }
+
+    $script:Gruppen = @{}; $script:Eintraege = @{}
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    New-Ergebnis $stand.Daten $stand.Anzahl $stand.Nicht ($stand.Gruende -join '. ')
+}
+
+# =====================================================================
 # Lesen: Citrix Monitor Service. Nur GET, nur zum Delivery Controller im Netz des Kunden
 # =====================================================================
 
@@ -1077,6 +1314,7 @@ function Get-Schritte([hashtable]$Auftrag) {
     $eigenes = Get-Systemname $env:COMPUTERNAME
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
         @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+        if ($Auftrag.ActiveDirectory -ne $false) { @{ System = $eigenes; Bereich = 'ad'; Recht = 'Konto der Domäne, Leserecht auf SYSVOL'; Lesen = { Read-Ad } } }
         if ($Auftrag.DeliveryController) { @{ System = $eigenes; Bereich = 'citrix'; Recht = 'Rolle «Read Only Administrator» in Citrix'; Lesen = { Read-Citrix $Auftrag.DeliveryController } } }
         if ($Auftrag.Containerfreigabe) { @{ System = $eigenes; Bereich = 'container'; Recht = 'Leserecht auf die Freigabe und alle Ordner der Container'; Lesen = { Read-Container $Auftrag.Containerfreigabe } } }
         return
@@ -1187,6 +1425,7 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
 function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     if ($Modus -eq 'Verwaltungsserver') {
         @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
         if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
         return
@@ -1207,6 +1446,14 @@ function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
 }
 
 # Ein Eintrag pro Bereich, auch wenn er von mehreren Workern stammt
+# Was im ZIP steht. Kontonamen nennt der Satz nur, wenn wirklich welche darin sind.
+function Get-Inhaltssatz($Bereiche) {
+    foreach ($b in @($Bereiche | Where-Object { $_.Bereich -eq 'ad' -and $_.Daten })) {
+        foreach ($teil in $b.Daten.Gruppen, $b.Daten.Konten) { foreach ($liste in $teil.Values) { if ($liste.Anzahl) { return 'Es enthält Servernamen, Einstellungen und Namen von Konten.' } } }
+    }
+    'Es enthält Servernamen und Einstellungen.'
+}
+
 function Get-Zusammenfassung($Bereiche, [string]$Bereich) {
     $alle = @($Bereiche | Where-Object { $_.Bereich -eq $Bereich })
     $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
@@ -1251,6 +1498,7 @@ function Show-Text([hashtable]$Auftrag) {
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
         if (-not $Auftrag.DeliveryController) { $Auftrag.DeliveryController = Get-Angabe (Read-Host 'Delivery Controller (leer: Citrix wird nicht gelesen)') }
         if (-not $Auftrag.Containerfreigabe) { $Auftrag.Containerfreigabe = Get-Angabe (Read-Host 'Freigabe der Container, zum Beispiel \\server\freigabe$ (leer: Container werden nicht gelesen)') }
+        if ($null -eq $Auftrag.ActiveDirectory) { $Auftrag.ActiveDirectory = (Read-Host 'Active Directory lesen, mit Kontonamen? Enter heisst ja, N heisst nein') -match '^\s*(j|ja)?\s*$' }
     }
     $fehler = Get-Auftragsfehler $Auftrag
     if ($fehler) { Write-Host $fehler; return }
@@ -1290,7 +1538,7 @@ function Show-Text([hashtable]$Auftrag) {
         Write-Host "  $($b.Titel): $($z.Status), $($z.Text)"
     }
     Write-Host ''
-    Write-Host 'Geben Sie dieses ZIP von Hand an fleXunite weiter. Es enthält Servernamen und Einstellungen.'
+    Write-Host "Geben Sie dieses ZIP von Hand an fleXunite weiter. $(Get-Inhaltssatz $e.Bereiche)"
     Write-Host "  $($e.Zip)"
     Write-Host "  Prüfsumme (SHA-256): $($e.Sha256)"
     Write-Host "  Testbericht ohne Namen und Werte: $($e.Testbericht)"
@@ -1396,13 +1644,16 @@ function Get-Fensteraufbau {
           </StackPanel>
           <Grid x:Name="Verwaltung" Margin="0,12,0,0" Visibility="Collapsed">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <TextBlock Text="Delivery Controller" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <TextBox x:Name="Controller" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Delivery Controller"/>
             <TextBlock Grid.Column="2" Text="leer: Citrix wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
             <TextBlock Grid.Row="2" Text="Freigabe der Container" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <TextBox x:Name="Freigabe" Grid.Row="2" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Freigabe der Container"/>
             <TextBlock Grid.Row="2" Grid.Column="2" Text="leer: Container werden nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <TextBlock Grid.Row="4" Text="Active Directory" VerticalAlignment="Center" Margin="0,0,24,0"/>
+            <CheckBox x:Name="Verzeichnis" Grid.Row="4" Grid.Column="1" Content="lesen, mit Kontonamen" AutomationProperties.Name="Active Directory lesen, mit Kontonamen"/>
+            <TextBlock Grid.Row="4" Grid.Column="2" Text="aus: Active Directory wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
           </Grid>
         </StackPanel>
       </StackPanel>
@@ -1427,7 +1678,7 @@ function Get-Fensteraufbau {
           <TextBlock FontWeight="SemiBold" Text="Ändert nichts      Installiert nichts      Überträgt keine gesammelten Daten"/>
         </DockPanel>
         <StackPanel x:Name="Weitergabe" Visibility="Collapsed">
-          <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Geben Sie dieses ZIP von Hand an fleXunite weiter."/><Run Text=" Es enthält Servernamen und Einstellungen."/></TextBlock>
+          <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Geben Sie dieses ZIP von Hand an fleXunite weiter."/><Run Text=" "/><Run x:Name="Inhaltssatz" Text="Es enthält Servernamen und Einstellungen."/></TextBlock>
           <TextBox x:Name="ZipPfad" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas" Padding="0" Margin="0,3,0,0" TextWrapping="Wrap" AutomationProperties.Name="Pfad des ZIP"/>
           <TextBlock Text="Prüfsumme (SHA-256)" Foreground="#9AA58D" Margin="0,8,0,0"/>
           <TextBox x:Name="Pruefsumme" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas" Padding="0" AutomationProperties.Name="Prüfsumme"/>
@@ -1524,6 +1775,7 @@ function Set-Modus([string]$Modus) {
 function Update-Angaben {
     $vorher = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count
     $script:Auftrag.DeliveryController = Get-Angabe (Get-Teil 'Controller').Text; $script:Auftrag.Containerfreigabe = Get-Angabe (Get-Teil 'Freigabe').Text
+    $script:Auftrag.ActiveDirectory = [bool](Get-Teil 'Verzeichnis').IsChecked
     if (@(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count -ne $vorher) { Set-Modus $script:Auftrag.Modus }
 }
 
@@ -1539,6 +1791,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
     (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
     (Get-Teil 'Controller').Text = "$($Auftrag.DeliveryController)"; (Get-Teil 'Freigabe').Text = "$($Auftrag.Containerfreigabe)"
+    (Get-Teil 'Verzeichnis').IsChecked = ($Auftrag.ActiveDirectory -ne $false)
     if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
     (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -ne 'Worker')
     Set-Modus $Auftrag.Modus
@@ -1548,6 +1801,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'ModusVerwaltung').Add_Checked({ Set-Modus 'Verwaltungsserver' })
     (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
     (Get-Teil 'Controller').Add_TextChanged({ Update-Angaben }); (Get-Teil 'Freigabe').Add_TextChanged({ Update-Angaben })
+    (Get-Teil 'Verzeichnis').Add_Checked({ Update-Angaben }); (Get-Teil 'Verzeichnis').Add_Unchecked({ Update-Angaben })
     (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
     (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
@@ -1611,7 +1865,7 @@ function Invoke-Fensterlauf {
     }
     $ende = Get-Abschluss $auftrag $e.Bereiche
     (Get-Teil 'Titel').Text = $ende.Titel; (Get-Teil 'Untertitel').Text = $ende.Satz; (Get-Teil 'SpalteRechts').Text = 'Ergebnis'
-    (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256
+    (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256; (Get-Teil 'Inhaltssatz').Text = Get-Inhaltssatz $e.Bereiche
     $script:Testbericht = $e.Testbericht
     Show-Teil (Get-Teil 'Zusage') $false; Show-Teil (Get-Teil 'Weitergabe') $true; Show-Teil (Get-Teil 'BerichtAnsehen') $true; Show-Teil (Get-Teil 'OrdnerOeffnen') $true
     $defender = @($e.Bereiche | Where-Object { $_.Bereich -eq 'defender' -and $_.Status -eq 'teilweise' })
@@ -1657,6 +1911,7 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
     $verwaltung = $Auftrag.Modus -eq 'Verwaltungsserver'
     if ($verwaltung -and $Auftrag.DeliveryController) { $argumente += " -DeliveryController $($Auftrag.DeliveryController)" }
     if ($verwaltung -and $Auftrag.Containerfreigabe) { $argumente += " -Containerfreigabe `"$($Auftrag.Containerfreigabe)`"" }
+    if ($verwaltung -and $Auftrag.ActiveDirectory -eq $false) { $argumente += ' -OhneActiveDirectory' }
     # Ein Rückstrich vor dem Anführungszeichen würde es aufheben
     $argumente += " -Zielordner `"$($Auftrag.Zielordner -replace '(\\+)$', '$1$1')`""
     Start-Process -FilePath 'powershell.exe' -ArgumentList $argumente -Verb RunAs
@@ -1700,5 +1955,6 @@ $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($MyInvocation.InvocationName -ne '.') {
     Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
-        DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe } $Textmodus
+        DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe
+        ActiveDirectory = $(if ($OhneActiveDirectory) { $false }) } $Textmodus
 }
