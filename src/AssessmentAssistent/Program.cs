@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using AssessmentAssistent;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Api;
+using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Ki;
@@ -82,6 +83,7 @@ builder.Services.AddTransient<Bearbeitungen>();
 builder.Services.AddTransient<Uebersicht>();
 builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
+builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
 

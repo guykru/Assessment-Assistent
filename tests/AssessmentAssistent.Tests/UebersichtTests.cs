@@ -104,7 +104,7 @@ public sealed class UebersichtTests : IDisposable
     {
         Bewerte(new { R1 = 1 }, ("CTX-W001", 14));
         var s = _u.Stabilitaet(_id)!;
-        Assert.Equal([new("EVT-002", "Titel EVT-002: p2.exe", "m.dll", 7, 1), new("EVT-001", "Titel EVT-001: p1.exe", "m.dll", 5, 1), new("EVT-004", "Titel EVT-004: p4.exe", "m.dll", 6, 1)], s.Oben);
+        Assert.Equal([new("EVT-002", "Titel EVT-002: p2.exe", Schwere.Hoch, "m.dll", 7, 1), new("EVT-001", "Titel EVT-001: p1.exe", Schwere.Hoch, "m.dll", 5, 1), new("EVT-004", "Titel EVT-004: p4.exe", Schwere.Mittel, "m.dll", 6, 1)], s.Oben);
         Assert.Equal((1, 14, 0, null, 3), (s.Worker, s.TageGewaehlt, s.KuerzereWorker, s.KuerzesteTage, s.Schwellen.MindestensWorker));
     }
 

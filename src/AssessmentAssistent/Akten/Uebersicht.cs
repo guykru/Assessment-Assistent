@@ -25,7 +25,7 @@ public sealed record Kundenkarte(Akte Akte, Zahlen? Zahlen, Schritt Naechster, i
 /// <param name="Gelesen">Mindestens ein System lieferte Daten zu diesem Bereich.</param>
 public sealed record Bereichszeile(string Bereich, Zahlen? Zahlen, bool Gelesen);
 
-public sealed record Haeufung(string RegelId, string Text, string Modul, int Anzahl, int Worker);
+public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, string Modul, int Anzahl, int Worker);
 
 /// <param name="KuerzereWorker">Worker, deren Protokolle weniger weit zurückreichen als gewählt.</param>
 public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen);
@@ -59,7 +59,7 @@ public sealed class Uebersicht(Datenbank db)
         return new(zeitraeume.Count, zeitraeume.Max(z => z.TageGewaehlt), kurz.Length, kurz.Min(z => z.TageGelesen),
             [.. befunde.SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => (b.Ergebnis.Regel, b.Titel, a)))
                 .OrderBy(x => x.Regel.Schwere).ThenByDescending(x => x.a.Anzahl).ThenBy(x => x.Regel.Id, StringComparer.Ordinal).Take(3)
-                .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.a.Modul, x.a.Anzahl, x.a.Worker))],
+                .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.Regel.Schwere, x.a.Modul, x.a.Anzahl, x.a.Worker))],
             schwellen);
     }
 
