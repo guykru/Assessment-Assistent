@@ -701,9 +701,9 @@ function Get-Netzgrund($Fehler) {
     $art = "$($Fehler.FullyQualifiedErrorId) $($Fehler.Exception.Status) $($Fehler.Exception.HttpRequestError)"
     if ($code -in 401, 403) { return 'Leserolle in Citrix fehlt' }
     if ($code -eq 404) { return 'Citrix Monitor Service auf diesem System nicht vorhanden' }
-    if ($code -eq 429) { return 'Citrix nimmt vorübergehend keine Abfragen mehr an' }
+    if ($code -eq 429) { return 'Der Delivery Controller nimmt vorübergehend keine Abfragen mehr an' }
     if (($code -ge 300 -and $code -lt 400) -or $art -match 'MaximumRedirect') { return 'Der Delivery Controller leitet um. Umleitungen werden nicht verfolgt' }
-    if ($code) { return "Citrix meldet Fehler $code" }
+    if ($code) { return "Der Delivery Controller meldet Fehler $code" }
     if ($art -match 'TrustFailure|SecureChannel|SecureConnection') { return 'Dem Zertifikat des Delivery Controllers wird nicht vertraut' }
     if ($art -match 'NameResolution') { return 'Delivery Controller nicht gefunden' }
     if ($art -match 'ConnectFailure|ConnectionError') { return 'Delivery Controller nicht erreichbar' }
@@ -865,7 +865,7 @@ function Read-Citrix([string]$Controller) {
     if ($dauern.Count) { $daten.Anmeldung = [ordered]@{ Anzahl = $dauern.Count; MedianMs = Get-Median $dauern; P90Ms = Get-P90 $dauern; Phasen = $phasen } }
     else { $nicht += 'Anmeldung'; if (-not $sitzungen.Grund) { $gruende += 'Keine Anmeldungen in den letzten 30 Tagen' } }
     if ($worker.Count) { $daten.Worker = @($worker | Sort-Object { $_.Name }) }
-    else { $nicht += 'Worker'; if (-not $liste.Grund) { $gruende += 'Citrix hat keine Stundenwerte zur Auslastung gespeichert' } }
+    else { $nicht += 'Worker'; if (-not $liste.Grund) { $gruende += 'Keine Stundenwerte zur Auslastung gespeichert' } }
     New-Ergebnis $daten ($dauern.Count + $worker.Count) $nicht (@($gruende | Where-Object { $_ }) -join '. ')
 }
 

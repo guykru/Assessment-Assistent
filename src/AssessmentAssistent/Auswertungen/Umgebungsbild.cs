@@ -37,7 +37,7 @@ public sealed record Umgebungsbild(int Worker, Auswertung<Supportbild> Supporten
             [.. worker.Select(w => (w.System, Grund: Grund(w, bereich, teile))).Where(x => x.Grund is not null).GroupBy(x => x.Grund!).Select(g => Zeile(g.Key, [.. g.Select(x => x.System)])).Order(StringComparer.Ordinal)];
     }
 
-    private static string? Grund(SystemDaten w, string bereich, string[] teile)
+    internal static string? Grund(SystemDaten w, string bereich, string[] teile)
     {
         if (!w.Bereiche.TryGetValue(bereich, out var b)) return "Mit diesem Sammler nicht gelesen";
         if (b.Status == Bereichsstand.Gelesen) return null;

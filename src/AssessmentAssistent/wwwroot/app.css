@@ -67,10 +67,36 @@ th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom
 th { font-weight: 400; font-size: 12px; color: var(--text-leise); }
 .zahl { text-align: right; font-variant-numeric: tabular-nums; }
 td > .rueckfrage { margin: 4px 0 8px; }
-.spalten > .auswertung { margin-top: 0; }
+.spalten > .auswertung, .spalten > .breit { margin-top: 0; }
+.spalten:empty { display: none; }
 .auswertung h2:focus { outline: none; }
 label.neben > input { width: auto; margin: 0; accent-color: var(--gruen); }
 @media (min-width: 900px) { .auswertung th, .auswertung td { overflow-wrap: break-word; } }
+/* Betrieb. Beide Linienfarben sind auf Farbenblindheit geprüft. */
+.auswertung { --linie-hoch: #5C9C1E; --linie-mitte: #6E9BEA; }
+.kennzahl { font-size: 30px; font-weight: 600; letter-spacing: -.01em; }
+.kennzahl.klein { font-size: 21px; font-variant-numeric: tabular-nums; }
+.leise .hell { color: var(--text); }
+.balken { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); align-items: center; gap: 8px; padding: 5px 0; }
+.bahn { display: flex; align-items: center; gap: 8px; padding-right: 60px; white-space: nowrap; }
+.strich { flex: none; height: 16px; background: var(--linie-hoch); border-radius: 0 4px 4px 0; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 6px; }
+.legende i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; margin-right: 7px; vertical-align: middle; }
+.legende .hoch { background: var(--linie-hoch); }
+.legende .mitte { background: var(--linie-mitte); }
+.kurven { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 14px 26px; margin: 10px 0; }
+.kurve svg { display: block; width: 100%; margin-top: 4px; touch-action: pan-y; }
+.kurve svg + p { margin-top: 5px; }
+.kurve text { fill: var(--text-leise); font-size: 11.5px; }
+.kurve polyline { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.kurve polyline.hoch { stroke: var(--linie-hoch); }
+.kurve polyline.mitte { stroke: var(--linie-mitte); }
+.kurve circle.hoch { fill: var(--linie-hoch); }
+.kurve circle.mitte { fill: var(--linie-mitte); }
+.kurve .punkt { stroke: var(--flaeche); stroke-width: 2; }
+.kurve .gitter { stroke: var(--linie); }
+.kurve .schwelle { stroke: var(--text-leise); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.kurve .zeiger { stroke: var(--linie-stark); }
 .vermutung { border-left: 3px solid var(--text-leise); padding: 4px 0 4px 16px; margin: 4px 0 8px; }
 .vermutung p { white-space: pre-line; }
 .breit { margin-top: 22px; }

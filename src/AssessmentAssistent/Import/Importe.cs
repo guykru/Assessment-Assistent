@@ -94,9 +94,9 @@ public sealed class Importe(Datenbank db)
     /// <summary>Die geltenden Daten der Akte, geordnet nach Systemname.</summary>
     internal static IReadOnlyList<SystemDaten> Daten(SqliteConnection v, long akteId)
     {
-        var systeme = v.Lies("SELECT s.id, s.name, i.modus FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1",
-            r => (Id: r.GetInt64(0), Name: r.GetString(1), Modus: r.GetString(2)), akteId);
-        return [.. systeme.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal).Select(s => LiesSystem(v, s.Id, s.Name, s.Modus))];
+        var systeme = v.Lies("SELECT s.id, s.name, i.modus, i.beginn FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1",
+            r => (Id: r.GetInt64(0), Name: r.GetString(1), Modus: r.GetString(2), Beginn: r.GetString(3)), akteId);
+        return [.. systeme.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal).Select(s => LiesSystem(v, s.Id, s.Name, s.Modus) with { Beginn = s.Beginn })];
     }
 
     private static SystemDaten LiesSystem(SqliteConnection v, long id, string name, string modus)
