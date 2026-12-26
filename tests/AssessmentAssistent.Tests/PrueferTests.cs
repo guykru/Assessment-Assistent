@@ -53,6 +53,12 @@ public sealed class PrueferTests
     public void Bei_gleich_genuegt_einer_von_mehreren_Sollwerten() =>
         Assert.Equal(Status.Erfuellt, Pruefer.Pruefe(RegelMit(Vergleich.Gleich, "1", "2"), DatenMit("2")).Status);
 
+    /// <summary>In einer langen Liste von Ausschlüssen muss der Befund den heiklen nennen.</summary>
+    [Fact]
+    public void Bei_fehlt_nennt_der_Befund_nur_die_Treffer() =>
+        Assert.Equal(new Einzelergebnis("CTX-W001", Status.Abweichend, "cmd.exe, java.exe", ""),
+            Pruefer.Pruefe(RegelMit(Vergleich.Fehlt, "java.exe", "cmd.exe"), DatenMit("[\"cmd.exe\",\"beispiel.exe\",\"java.exe\"]")));
+
     [Fact]
     public void Bei_enthaelt_braucht_es_alle_Sollwerte()
     {

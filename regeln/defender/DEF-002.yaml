@@ -1,0 +1,18 @@
+id: DEF-002
+titel: Cloudschutz ist ausgeschaltet
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/MAPSReporting
+vergleich: gleich
+sollwert:
+  - '1'
+  - '2'
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: mittel
+begruendung: Ohne Cloudschutz fehlt die Abfrage bei Microsoft zu neuen, noch unbekannten Dateien. Microsoft empfiehlt, ihn eingeschaltet zu lassen.
+massnahme: Cloudschutz per Richtlinie auf «Advanced» stellen und prüfen, ob die Worker die Adressen des Dienstes erreichen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/cloud-protection-configure
+geprueft_am: 2026-12-06

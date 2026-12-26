@@ -44,7 +44,8 @@ function zeile(x, aktiv, adresse, b) {
 
 function vorgabe({ vergleich, sollwerte }) {
   const oder = sollwerte.join(' oder ');
-  return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: 'nicht gesetzt', Anzahl: `Anzahl ${oder}` }[vergleich];
+  const ohne = sollwerte.slice(0, 3).join(', ') + (sollwerte.length > 3 ? ` und ${sollwerte.length - 3} weitere` : '');
+  return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: sollwerte.length ? `ohne ${ohne}` : 'nicht gesetzt', Anzahl: `Anzahl ${oder}` }[vergleich];
 }
 
 /** Was gelesen wurde und was gilt: bei einer Einstellung der Wert, bei einer Ereignisregel die Häufungen. */

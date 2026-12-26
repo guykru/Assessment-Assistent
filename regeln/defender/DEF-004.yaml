@@ -1,0 +1,80 @@
+id: DEF-004
+titel: Heikler Dateityp ist vom Virenschutz ausgenommen
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/ExclusionExtension
+vergleich: fehlt
+sollwert:
+  - '7z'
+  - '.7z'
+  - 'bat'
+  - '.bat'
+  - 'bin'
+  - '.bin'
+  - 'cab'
+  - '.cab'
+  - 'cmd'
+  - '.cmd'
+  - 'com'
+  - '.com'
+  - 'cpl'
+  - '.cpl'
+  - 'dll'
+  - '.dll'
+  - 'exe'
+  - '.exe'
+  - 'fla'
+  - '.fla'
+  - 'gz'
+  - '.gz'
+  - 'hta'
+  - '.hta'
+  - 'inf'
+  - '.inf'
+  - 'jar'
+  - '.jar'
+  - 'java'
+  - '.java'
+  - 'job'
+  - '.job'
+  - 'js'
+  - '.js'
+  - 'msi'
+  - '.msi'
+  - 'ocx'
+  - '.ocx'
+  - 'ps1'
+  - '.ps1'
+  - 'py'
+  - '.py'
+  - 'rar'
+  - '.rar'
+  - 'reg'
+  - '.reg'
+  - 'scr'
+  - '.scr'
+  - 'sys'
+  - '.sys'
+  - 'tar'
+  - '.tar'
+  - 'tmp'
+  - '.tmp'
+  - 'url'
+  - '.url'
+  - 'vbe'
+  - '.vbe'
+  - 'vbs'
+  - '.vbs'
+  - 'wsf'
+  - '.wsf'
+  - 'zip'
+  - '.zip'
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: hoch
+begruendung: Dateien dieses Typs prüft Defender nirgends auf dem Gerät. Microsoft führt sie als Dateitypen, die nicht ausgeschlossen werden sollen.
+massnahme: Ausschluss des Dateityps entfernen. Ist er für ein Programm nötig, stattdessen die einzelne Datei mit vollem Pfad ausschliessen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
+geprueft_am: 2026-12-20

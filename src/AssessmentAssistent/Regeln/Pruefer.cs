@@ -96,7 +96,12 @@ public static partial class Pruefer
         if (liste.Any(e => e.ValueKind is JsonValueKind.Object or JsonValueKind.Array)) return Unklar();
 
         if (b.Vergleich == Vergleich.Enthaelt) return Urteil(b.Sollwerte.All(s => liste.Any(e => Gleich(e, s))));
-        if (b.Vergleich == Vergleich.Fehlt) return Urteil(b.Sollwerte.Count > 0 && !b.Sollwerte.Any(s => liste.Any(e => Gleich(e, s))));
+        if (b.Vergleich == Vergleich.Fehlt && b.Sollwerte.Count > 0)
+        {
+            var treffer = liste.Where(e => b.Sollwerte.Any(s => Gleich(e, s))).Select(Text).ToArray();
+            return treffer.Length == 0 ? Urteil(true) : (Status.Abweichend, string.Join(", ", treffer), "");
+        }
+        if (b.Vergleich == Vergleich.Fehlt) return Urteil(false);
 
         if (liste.Length != 1) return Unklar();
         if (b.Vergleich == Vergleich.Gleich) return Urteil(b.Sollwerte.Any(s => Gleich(liste[0], s)));

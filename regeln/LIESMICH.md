@@ -2,7 +2,9 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. Die Aussagen sind an der Quelle nachgelesen, die fachliche Prüfung durch Guy ist **offen**. Regeln zu Defender, FSLogix und Versionen folgen aus der Regelrecherche (offen).
+`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/` und `fslogix/` enthalten die ersten 10 Regeln zu Einstellungen. Die Aussagen sind an der Quelle nachgelesen, die fachliche Prüfung durch Guy ist **offen**. Weitere Regeln folgen danach, Ziel sind 30 bis 40.
+
+Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
 
 ```yaml
 id: FSL-001

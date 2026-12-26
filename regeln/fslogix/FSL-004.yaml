@@ -1,0 +1,17 @@
+id: FSL-004
+titel: Lange Wartezeit, wenn der Profilcontainer die Verbindung verliert
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/ReAttachRetryCount
+vergleich: hoechstens
+sollwert: 3
+standardwert: 60
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+schwere: tief
+begruendung: Der Standard von 60 Versuchen im Abstand von 10 Sekunden ergibt bis zu 10 Minuten Wartezeit. Microsoft empfiehlt 3 Versuche, damit der Fehler schneller sichtbar wird.
+massnahme: ReAttachRetryCount auf 3 und ReAttachIntervalSeconds auf 15 stellen. Bei häufigen Unterbrüchen den Profilspeicher und das Netzwerk prüfen.
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
+geprueft_am: 2026-11-23

@@ -1,0 +1,17 @@
+id: FSL-002
+titel: Lokale Profile haben Vorrang vor dem Profilcontainer
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/DeleteLocalProfileWhenVHDShouldApply
+vergleich: gleich
+sollwert: 1
+standardwert: 0
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+schwere: mittel
+begruendung: Besteht auf dem Worker schon ein lokales Profil, arbeitet der Benutzer darin statt im Container und kann Daten verlieren.
+massnahme: Zuerst prüfen, welche lokalen Profile bestehen, und nötige Daten sichern. Danach DeleteLocalProfileWhenVHDShouldApply auf 1 stellen, FSLogix löscht diese Profile dann endgültig.
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
+geprueft_am: 2026-11-23
