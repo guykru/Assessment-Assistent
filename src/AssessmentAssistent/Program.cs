@@ -26,6 +26,7 @@ builder.Services.AddSingleton(RegelLader.Laden(regelordner));
 builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
+builder.Services.AddTransient<Bearbeitungen>();
 builder.Services.AddTransient<Einstellungen>();
 
 var app = builder.Build();

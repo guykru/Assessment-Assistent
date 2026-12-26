@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Akten;
 
@@ -26,6 +27,7 @@ public sealed class Bewertungen(Datenbank db)
             akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen));
         foreach (var e in ergebnisse)
             v.Fuehre("INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES($1, $2, $3)", id, e.Regel.Id, JsonSerializer.Serialize(e, Format));
+        Bearbeitungen.Abgleichen(v, akteId);
         return new Bewertung(id, am, satz.Stand, summe, schwellen, ergebnisse);
     });
 
@@ -33,9 +35,12 @@ public sealed class Bewertungen(Datenbank db)
     public Bewertung? Aktuelle(long akteId)
     {
         using var v = db.Oeffnen();
-        return v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
+        return Aktuelle(v, akteId);
+    }
+
+    internal static Bewertung? Aktuelle(SqliteConnection v, long akteId) =>
+        v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
             r => new Bewertung(r.GetInt64(0), r.Zeit(1), r.GetString(2), r.GetString(3), JsonSerializer.Deserialize<Schwellen>(r.GetString(4))!,
                 v.Lies("SELECT inhalt FROM ergebnis WHERE bewertung_id=$1 ORDER BY regel_id",
                     e => JsonSerializer.Deserialize<Ergebnis>(e.GetString(0), Format)!, r.GetInt64(0))), akteId).SingleOrDefault();
-    }
 }
