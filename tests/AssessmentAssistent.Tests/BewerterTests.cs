@@ -1,0 +1,109 @@
+using System.Text.Json;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class BewerterTests
+{
+    private static Regel Regel(string id = "DEF-001", Schwere schwere = Schwere.Hoch, string ziel = "citrix-worker") =>
+        new(id, "Titel", "defender", ziel, new(["defender/Wert"], Vergleich.Gleich, ["1"]), null, null, schwere,
+            "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
+
+    private static Regelsatz Satz(params Regel[] regeln) => new("1.0", regeln, []);
+
+    private static SystemDaten System(string name, int wert, string modus = "Worker") => new(name, modus,
+        new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.Gelesen, "", []) },
+        new Dictionary<string, JsonElement> { ["defender"] = JsonDocument.Parse($$"""{ "Wert": {{wert}} }""").RootElement });
+
+    private static SystemDaten Ungelesen(string name, string grund = "Modul fehlt") => new(name, "Worker",
+        new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.NichtGelesen, grund, []) }, new Dictionary<string, JsonElement>());
+
+    private static Ergebnis Eines(Regel regel, params SystemDaten[] systeme) => Assert.Single(Bewerter.Bewerte(Satz(regel), systeme));
+
+    private static Ergebnis Abweichung(string id, Schwere schwere) => new(Regel(id, schwere), Status.Abweichend, "0", "", 1, 1, []);
+
+    [Fact]
+    public void Eine_Abweichung_genuegt()
+    {
+        var e = Eines(Regel(), System("W1", 1), System("W2", 1), System("W3", 0), System("W4", 1), System("W5", 1));
+        Assert.Equal((Status.Abweichend, 1, 5), (e.Status, e.Betroffen, e.Geprueft));
+        Assert.Equal("0 (1 System), 1 (4 Systeme)", e.Gelesen);
+        Assert.Equal(["W1", "W2", "W3", "W4", "W5"], e.Einzeln.Select(x => x.System));
+    }
+
+    [Fact]
+    public void Luecke_wird_nicht_zu_erfuellt()
+    {
+        var e = Eines(Regel(), System("W1", 1), System("W2", 1), Ungelesen("W3"));
+        Assert.Equal((Status.NichtPruefbar, 0, 2), (e.Status, e.Betroffen, e.Geprueft));
+        Assert.Equal("1 System nicht prüfbar: Modul fehlt", e.Grund);
+    }
+
+    [Fact]
+    public void Luecken_neben_einer_Abweichung_bleiben_sichtbar()
+    {
+        var e = Eines(Regel(), System("W1", 0), Ungelesen("W3", "Modul fehlt"), Ungelesen("W2", "Kein Zugriff"));
+        Assert.Equal((Status.Abweichend, 1, 1), (e.Status, e.Betroffen, e.Geprueft));
+        Assert.Equal("2 Systeme nicht prüfbar: Kein Zugriff; Modul fehlt", e.Grund);
+    }
+
+    [Fact]
+    public void Ueberall_erfuellt()
+    {
+        var e = Eines(Regel(), System("W1", 1), System("W2", 1));
+        Assert.Equal((Status.Erfuellt, "1", "", 0, 2), (e.Status, e.Gelesen, e.Grund, e.Betroffen, e.Geprueft));
+    }
+
+    [Fact]
+    public void Nicht_anwendbar_nur_wenn_es_fuer_alle_gilt()
+    {
+        var regel = Regel() with { NurWenn = new(["defender/Wert"], Vergleich.Gleich, ["1"]) };
+        Assert.Equal(Status.NichtAnwendbar, Eines(regel, System("W1", 0), System("W2", 0)).Status);
+        Assert.Equal(Status.Erfuellt, Eines(regel, System("W1", 0), System("W2", 1)).Status);
+    }
+
+    [Theory]
+    [InlineData("citrix-worker", "ZIP «Worker» fehlt")]
+    [InlineData("verwaltungsserver", "ZIP «Verwaltungsserver» fehlt")]
+    [InlineData("entra-id", "ZIP «Entra ID» fehlt")]
+    public void Fehlender_Modus(string ziel, string grund)
+    {
+        var e = Eines(Regel(ziel: ziel));
+        Assert.Equal((Status.NichtPruefbar, grund, 0, 0), (e.Status, e.Grund, e.Betroffen, e.Geprueft));
+    }
+
+    [Fact]
+    public void Nur_Systeme_des_passenden_Modus_zaehlen()
+    {
+        var e = Eines(Regel(ziel: "verwaltungsserver"), System("W1", 0), System("V1", 1, "Verwaltungsserver"));
+        Assert.Equal((Status.Erfuellt, 1), (e.Status, e.Geprueft));
+    }
+
+    [Fact]
+    public void Verschiedene_Werte_werden_genannt() =>
+        Assert.Equal("0 (1 System), 2 (1 System)", Eines(Regel(), System("W1", 2), System("W2", 0)).Gelesen);
+
+    [Fact]
+    public void Reihenfolge_der_Systeme_ist_egal()
+    {
+        SystemDaten[] systeme = [System("W2", 0), Ungelesen("W3"), System("w1", 1), System("W10", 2)];
+        var satz = Satz(Regel(), Regel("DEF-002"));
+        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(satz, systeme)),
+            JsonSerializer.Serialize(Bewerter.Bewerte(satz, [.. systeme.Reverse()])));
+    }
+
+    [Fact]
+    public void Vorschlag_nach_Schwere_dann_Id()
+    {
+        Ergebnis[] alle = [Abweichung("A-1", Schwere.Mittel), Abweichung("D-1", Schwere.Hoch), Abweichung("C-1", Schwere.Hoch), Abweichung("B-1", Schwere.Hoch)];
+        Assert.Equal(["B-1", "C-1", "D-1"], Bewerter.Vorschlag(alle, new HashSet<string>()).Select(e => e.Regel.Id));
+        Assert.Equal(["C-1", "D-1", "A-1"], Bewerter.Vorschlag(alle, new HashSet<string> { "B-1" }).Select(e => e.Regel.Id));
+    }
+
+    [Fact]
+    public void Nur_Abweichungen_werden_vorgeschlagen()
+    {
+        Ergebnis[] alle = [Abweichung("A-1", Schwere.Hoch) with { Status = Status.NichtPruefbar }, Abweichung("B-1", Schwere.Tief)];
+        Assert.Equal(["B-1"], Bewerter.Vorschlag(alle, new HashSet<string>()).Select(e => e.Regel.Id));
+    }
+}
