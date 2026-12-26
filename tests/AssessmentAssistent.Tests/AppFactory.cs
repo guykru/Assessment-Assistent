@@ -18,6 +18,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     /// <summary>Ohne Angabe gelten die mitgelieferten Regeln.</summary>
     public string? Regelordner { get; init; }
 
+    public string? Listenordner { get; init; }
+
     /// <summary>Stellt den Container nach. Ohne Angabe gilt das eigene Gerät.</summary>
     public Umgebung? Umgebung { get; init; }
 
@@ -32,7 +34,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     public HttpClient Client() => CreateClient();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseSetting("Datenordner", Ordner).UseSetting("Regelordner", Regelordner)
+        builder.UseSetting("Datenordner", Ordner).UseSetting("Regelordner", Regelordner).UseSetting("Listenordner", Listenordner)
             .ConfigureTestServices(s =>
             {
                 if (Umgebung is not null) s.AddSingleton(Umgebung);

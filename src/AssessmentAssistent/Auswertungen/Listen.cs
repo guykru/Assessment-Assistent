@@ -1,0 +1,103 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace AssessmentAssistent.Auswertungen;
+
+/// <summary>Support-Ende eines Produkts. Genau eines von WindowsBuild, Programm oder OfficeAufBuild sagt, woran es zu erkennen ist.</summary>
+/// <param name="WindowsBuild">Dritte Stelle des Builds, zum Beispiel «20348».</param>
+/// <param name="Server">Windows Server und Windows 11 teilen sich manche Builds.</param>
+/// <param name="Programm">Name in der Liste der Programme, «*» steht für beliebigen Text.</param>
+/// <param name="OfficeAufBuild">Microsoft 365 Apps: Der Support hängt vom Windows Server darunter ab.</param>
+/// <param name="Tag">Leer, wenn der Hersteller nur den Monat nennt.</param>
+public sealed record Termin(string Id, string Produkt, string? WindowsBuild, bool Server, string? Programm, string? VersionBeginnt, string? OfficeAufBuild,
+    int Jahr, int Monat, int? Tag, string Hinweis, string Quelle, DateOnly GeprueftAm)
+{
+    public DateOnly Letzter => new(Jahr, Monat, Tag ?? DateTime.DaysInMonth(Jahr, Monat));
+}
+
+/// <summary>Bekanntes Produkt. Findet sich dazu kein Termin, sagt die App das, statt zu schweigen.</summary>
+public sealed record Familie(string Name, string Programm);
+
+/// <summary>Dienste und Aufgaben, die Microsoft für VDI zum Abschalten vorschlägt.</summary>
+public sealed record Ballastliste(IReadOnlyList<string> Dienste, IReadOnlyList<string> Aufgaben, string Quelle, DateOnly GeprueftAm);
+
+/// <summary>Geprüfte Angaben der Hersteller, die keine Regel sind. Ein Fehler darin verhindert den Start: Die Listen kommen mit der App.</summary>
+public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList<Familie> OhneTermin, Ballastliste Ballast)
+{
+    private const string Terminliste = "support-ende.yaml", Ballastdatei = "ballast.yaml";
+
+    public static Listen Laden(string ordner)
+    {
+        var termine = Lies(ordner, Terminliste, w =>
+        {
+            var f = Felder(w, "termine", "ohne_termin");
+            var alle = Eintraege(f, "termine").Select(LiesTermin).ToArray();
+            if (alle.GroupBy(t => t.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Key}: ID ist doppelt");
+            return (alle, Eintraege(f, "ohne_termin").Select(e => { var x = Felder(e, "name", "programm"); return new Familie(Pflicht(x, "name"), Pflicht(x, "programm")); }).ToArray());
+        });
+        var ballast = Lies(ordner, Ballastdatei, w =>
+        {
+            var f = Felder(w, "dienste", "aufgaben", "quelle", "geprueft_am");
+            return new Ballastliste(Texte(f, "dienste"), Texte(f, "aufgaben"), LiesQuelle(f), Datum(f));
+        });
+        return new(termine.alle, termine.Item2, ballast);
+    }
+
+    /// <summary>Einträge, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
+    public IReadOnlyList<string> Veraltet(DateOnly heute, int warnfristTage) =>
+        [.. Termine.Select(t => (t.Id, t.GeprueftAm)).Append(("Liste Ballast", Ballast.GeprueftAm)).Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Item1)];
+
+    private static Termin LiesTermin(YamlMappingNode knoten)
+    {
+        var id = knoten.Children.TryGetValue("id", out var k) && k is YamlScalarNode { Value: { Length: > 0 } wert } ? wert : throw new InvalidDataException("Feld fehlt: id");
+        try
+        {
+            var f = Felder(knoten, "id", "produkt", "windows_build", "server", "programm", "version_beginnt", "office_auf_build", "termin", "hinweis", "quelle", "geprueft_am");
+            var (build, programm, office) = (Text(f, "windows_build"), Text(f, "programm"), Text(f, "office_auf_build"));
+            if (new[] { build, programm, office }.Count(x => x is not null) != 1) throw new InvalidDataException("Genau eines von windows_build, programm und office_auf_build ist nötig");
+            if (Terminform().Match(Pflicht(f, "termin")) is not { Success: true } m || !DateOnly.TryParseExact(m.Value.Length == 7 ? m.Value + "-01" : m.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag))
+                throw new InvalidDataException("Termin braucht die Form 2027-03 oder 2027-03-31");
+            return new(id, Pflicht(f, "produkt"), build, Text(f, "server") == "true", programm, Text(f, "version_beginnt"), office,
+                tag.Year, tag.Month, m.Value.Length == 7 ? null : tag.Day, Text(f, "hinweis") ?? "", LiesQuelle(f), Datum(f));
+        }
+        catch (InvalidDataException e) { throw new InvalidDataException($"{id}: {e.Message}"); }
+    }
+
+    private static T Lies<T>(string ordner, string datei, Func<YamlMappingNode, T> lesen)
+    {
+        try
+        {
+            var strom = new YamlStream();
+            strom.Load(new StringReader(File.ReadAllText(Path.Combine(ordner, datei))));
+            return lesen(strom.Documents is [{ RootNode: YamlMappingNode w }] ? w : throw new InvalidDataException("Datei ist nicht lesbar"));
+        }
+        catch (Exception e) when (e is InvalidDataException or YamlException) { throw new InvalidDataException($"{datei}: {e.Message}", e); }
+    }
+
+    [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}(-[0-9]{2})?\z")]
+    private static partial Regex Terminform();
+
+    private static Dictionary<string, YamlNode> Felder(YamlMappingNode knoten, params string[] erlaubt)
+    {
+        var f = knoten.Children.ToDictionary(c => (c.Key as YamlScalarNode)?.Value ?? "?", c => c.Value);
+        return f.Keys.FirstOrDefault(n => !erlaubt.Contains(n)) is { } fremd ? throw new InvalidDataException($"Unbekanntes Feld: {fremd}") : f;
+    }
+
+    private static string? Text(Dictionary<string, YamlNode> f, string feld) => f.GetValueOrDefault(feld) is YamlScalarNode { Value: { Length: > 0 } wert } ? wert.Trim() : null;
+    private static string Pflicht(Dictionary<string, YamlNode> f, string feld) => Text(f, feld) ?? throw new InvalidDataException($"Feld fehlt: {feld}");
+    private static IEnumerable<YamlMappingNode> Eintraege(Dictionary<string, YamlNode> f, string feld) =>
+        f.GetValueOrDefault(feld) is YamlSequenceNode s ? s.Children.Select(c => c as YamlMappingNode ?? throw new InvalidDataException($"{feld}: Eintrag ist nicht lesbar")) : throw new InvalidDataException($"Feld fehlt: {feld}");
+    private static string[] Texte(Dictionary<string, YamlNode> f, string feld) =>
+        f.GetValueOrDefault(feld) is YamlSequenceNode s ? [.. s.Children.Select(c => (c as YamlScalarNode)?.Value ?? throw new InvalidDataException($"{feld}: Eintrag ist nicht lesbar"))] : throw new InvalidDataException($"Feld fehlt: {feld}");
+
+    private static string LiesQuelle(Dictionary<string, YamlNode> f)
+    {
+        var quelle = Pflicht(f, "quelle");
+        return Uri.TryCreate(quelle, UriKind.Absolute, out var a) && a.Scheme == Uri.UriSchemeHttps ? quelle : throw new InvalidDataException("Quelle ist keine https-Adresse");
+    }
+
+    private static DateOnly Datum(Dictionary<string, YamlNode> f) =>
+        DateOnly.TryParseExact(Pflicht(f, "geprueft_am"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : throw new InvalidDataException("Prüfdatum ist kein Datum in der Form 2026-12-26");
+}

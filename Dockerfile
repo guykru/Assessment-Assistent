@@ -10,6 +10,7 @@ COPY src/AssessmentAssistent/AssessmentAssistent.csproj src/AssessmentAssistent/
 RUN dotnet restore src/AssessmentAssistent -a $TARGETARCH
 COPY src/ src/
 COPY regeln/ regeln/
+COPY listen/ listen/
 COPY demo/ demo/
 COPY sammler/ sammler/
 RUN dotnet publish src/AssessmentAssistent --no-restore -c Release -a $TARGETARCH --self-contained false -p:Version=$VERSION -o /app \

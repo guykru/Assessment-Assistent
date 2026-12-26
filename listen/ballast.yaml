@@ -1,0 +1,65 @@
+# Microsoft nennt diese Punkte als Kandidaten («may be considered to disable»). Kein Urteil, ob sie gebraucht werden.
+quelle: https://learn.microsoft.com/en-us/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration
+geprueft_am: 2026-12-26
+dienste:
+  - autotimesvc
+  - BcastDVRUserService
+  - CaptureService
+  - CDPSvc
+  - CDPUserSvc
+  - defragsvc
+  - DiagSvc
+  - DiagTrack
+  - DPS
+  - DsmSvc
+  - DusmSvc
+  - icssvc
+  - InstallService
+  - lfsvc
+  - MapsBroker
+  - MessagingService
+  - OneSyncSvc
+  - PimIndexMaintenanceSvc
+  - Power
+  - SEMgrSvc
+  - SmsRouter
+  - SysMain
+  - UsoSvc
+  - VSS
+  - WdiSystemHost
+  - WerSvc
+  - WSearch
+  - XblAuthManager
+  - XblGameSave
+  - XboxGipSvc
+  - XboxNetApiSvc
+aufgaben:
+  - MNO
+  - AnalyzeSystem
+  - Cellular
+  - Compatibility
+  - Consolidator
+  - Diagnostics
+  - FamilySafetyMonitor
+  - FamilySafetyRefreshTask
+  - MapsToastTask
+  - Microsoft-Windows-DiskDiagnosticDataCollector
+  - NotificationTask
+  - ProcessMemoryDiagnosticEvents
+  - Proxy
+  - QueueReporting
+  - RecommendedTroubleshootingScanner
+  - RegIdleBackup
+  - RunFullMemoryDiagnostic
+  - Scheduled
+  - ScheduledDefrag
+  - SilentCleanup
+  - SpeechModelDownloadTask
+  - Sqm-Tasks
+  - SR
+  - StartComponentCleanup
+  - StartupAppTask
+  - SyspartRepair
+  - WindowsActionDialog
+  - WinSAT
+  - XblGameSaveTask
