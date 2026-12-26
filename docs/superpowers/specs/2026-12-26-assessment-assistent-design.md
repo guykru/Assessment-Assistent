@@ -193,6 +193,8 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 - Prüft die Prüfsummen im ZIP. Stimmen sie nicht, wird nicht importiert.
 - Ordnet das ZIP über den Modus einer Akte zu. Fehlende Modi zeigt die Akte als fehlend an.
 - Bereiche mit «nicht gelesen» führen bei den betroffenen Regeln zum Ergebnis «nicht prüfbar».
+- Kein Kunde ist vorausgewählt. Das Ergebnis nennt Kunde und Systeme.
+- Ein Import lässt sich in der Kundenakte wieder entfernen, samt früheren Bewertungen und der Kopie vom letzten Update. Eigene Texte bleiben. Ersetzte ältere Systeme kommen nicht zurück.
 
 ### Akten-Export (bestätigt, Punkt 3)
 

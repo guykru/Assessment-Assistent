@@ -15,7 +15,9 @@ public sealed class Bewertungen(Datenbank db)
 {
     private static readonly JsonSerializerOptions Format = new() { Converters = { new JsonStringEnumConverter() } };
 
-    public Bewertung Bewerten(long akteId, Regelsatz satz) => db.Schreiben(v =>
+    public Bewertung Bewerten(long akteId, Regelsatz satz) => db.Schreiben(v => Bewerten(v, akteId, satz));
+
+    internal static Bewertung Bewerten(SqliteConnection v, long akteId, Regelsatz satz)
     {
         if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und wird nicht neu bewertet.");
         var systeme = Importe.Daten(v, akteId);
@@ -30,7 +32,7 @@ public sealed class Bewertungen(Datenbank db)
             v.Fuehre("INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES($1, $2, $3)", id, e.Regel.Id, JsonSerializer.Serialize(e, Format));
         Bearbeitungen.Abgleichen(v, akteId);
         return new Bewertung(id, am, satz.Stand, summe, schwellen, ergebnisse);
-    });
+    }
 
     /// <summary>Die letzte Bewertung, geordnet nach Regel-ID.</summary>
     public Bewertung? Aktuelle(long akteId)

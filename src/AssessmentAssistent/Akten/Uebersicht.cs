@@ -31,7 +31,19 @@ public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, stri
 /// <param name="KuerzereWorker">Worker, deren Protokolle weniger weit zurückreichen als gewählt.</param>
 /// <param name="NichtPruefbar">So viele Regeln zu Ereignissen liessen sich nicht prüfen.</param>
 /// <param name="OhneAussage">Keine einzige Regel zu Ereignissen liess sich prüfen. «Nichts gefunden» wäre dann falsch.</param>
-public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen, int NichtPruefbar = 0, bool OhneAussage = false);
+public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen, int NichtPruefbar = 0, bool OhneAussage = false)
+{
+    /// <summary>Was neben den gefundenen Häufungen offen bleibt, sonst leer.</summary>
+    public string Offen => NichtPruefbar == 0 ? "" : $"{NichtPruefbar} {(NichtPruefbar == 1 ? "Regel zu Ereignissen liess" : "Regeln zu Ereignissen liessen")} sich nicht prüfen.";
+
+    /// <summary>Der Satz, wenn es keine Häufung gibt. App und Berichte sagen dasselbe.</summary>
+    public string Ruhig => this switch
+    {
+        { OhneAussage: true, NichtPruefbar: 0 } => "Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.",
+        { OhneAussage: true } => "Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage.",
+        _ => $"Keine Häufung über der Schwelle gefunden{(NichtPruefbar > 0 ? ", aber " + Offen : ".")}",
+    };
+}
 
 /// <summary>Zahlen für Startseite und Kundenakte. Rechnet nichts neu, sondern zählt die gespeicherte Bewertung.</summary>
 public sealed class Uebersicht(Datenbank db)

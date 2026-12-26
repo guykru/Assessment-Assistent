@@ -25,7 +25,7 @@ function zeitraeume(liste) {
         zahlfeld(z.tageGelesen === null ? 'keine Einträge' : anzahl(Math.floor(z.tageGelesen), 'Tag', 'Tage'))))))));
 }
 
-function auffaellige({ auffaellig, schwellen }, id) {
+function auffaellige({ auffaellig, schwellen, stabilitaet }, id) {
   const zeile = a => {
     const name = a.modul && a.programm ? `${a.titel}: ${a.programm}` : a.titel;
     const zusatz = [a.modul ? `auffällig in Verbindung mit ${a.modul}` : a.programm, a.akzeptiert && 'bewusst akzeptiert'].filter(Boolean).join(' · ');
@@ -36,7 +36,8 @@ function auffaellige({ auffaellig, schwellen }, id) {
   return h('section', { class: 'karte breit' }, h('h2', null, 'Auffällig'),
     h('p', { class: 'leise klein' }, `${schwellentext(schwellen)}, Erfahrungswert fleXunite${auffaellig.some(a => a.abEinem) ? '. Schwere Ereignisse schon ab dem ersten Mal.' : ''}`),
     auffaellig.length ? h('table', { class: 'meldung' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Schwere'), h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf('Worker'))),
-      h('tbody', null, auffaellig.map(zeile))) : h('p', { class: 'meldung' }, 'Nichts Auffälliges.'));
+      h('tbody', null, auffaellig.map(zeile))) : h('p', { class: 'meldung' }, stabilitaet.ruhig),
+    auffaellig.length > 0 && stabilitaet.offen && h('p', { class: 'meldung' }, stabilitaet.offen));
 }
 
 function ohneRegel({ ohneRegel: liste, ki }, akte) {

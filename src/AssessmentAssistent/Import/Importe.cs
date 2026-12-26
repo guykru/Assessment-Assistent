@@ -6,7 +6,11 @@ using Microsoft.Data.Sqlite;
 namespace AssessmentAssistent.Import;
 
 /// <param name="NeueSysteme">Systeme, die es in der Akte in diesem Modus noch nicht gab.</param>
-public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList<string> Ersetzt, IReadOnlyList<string> FehlendeModi);
+/// <param name="Systeme">Alle Systeme aus dem ZIP. Zusammen mit dem Kunden fällt so ein Import am falschen Ort auf.</param>
+public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList<string> Ersetzt, IReadOnlyList<string> FehlendeModi, string Kunde, IReadOnlyList<string> Systeme);
+
+/// <param name="Systeme">Nur die noch geltenden. Was ein späterer Import ersetzt hat, gibt es nicht mehr.</param>
+public sealed record Importzeile(long Id, string Modus, IReadOnlyList<string> Systeme, DateTime Beginn, DateTime Importiert);
 
 public sealed class Importe(Datenbank db)
 {
@@ -27,12 +31,59 @@ public sealed class Importe(Datenbank db)
 
         Speichern(v, akteId, zip);
 
-        var geltend = v.Lies("SELECT modus, beginn FROM import WHERE akte_id=$1", r => (Modus: r.GetString(0), Beginn: r.Zeit(1)), akteId);
-        var stand = akte.Stand == Aktenstand.ImportOffen && geltend.Any(g => g.Modus == "Worker") ? Aktenstand.InBewertung : akte.Stand;
-        v.Fuehre("UPDATE akte SET stand=$1, daten_vom=$2 WHERE id=$3", stand.ToString(), geltend.Min(g => g.Beginn).AlsText(), akteId);
+        var modi = FuehreNach(v, akte);
         return new Importergebnis(zip.Modus, zip.Systeme.Count - ersetzt.Length, ersetzt,
-            [.. SammlerZip.Modi.Except(geltend.Select(g => g.Modus))]);
+            [.. SammlerZip.Modi.Except(modi)], akte.Name, [.. zip.Systeme.Select(s => s.System).Order(StringComparer.Ordinal)]);
     });
+
+    /// <summary>Setzt Stand und Datum der Akte nach den geltenden Importen. Gibt deren Modi zurück.</summary>
+    private static string[] FuehreNach(SqliteConnection v, Akte akte)
+    {
+        var geltend = v.Lies("SELECT modus, beginn FROM import WHERE akte_id=$1", r => (Modus: r.GetString(0), Beginn: r.Zeit(1)), akte.Id);
+        var stand = !geltend.Any(g => g.Modus == "Worker") ? Aktenstand.ImportOffen : akte.Stand == Aktenstand.ImportOffen ? Aktenstand.InBewertung : akte.Stand;
+        v.Fuehre("UPDATE akte SET stand=$1, daten_vom=$2 WHERE id=$3", stand.ToString(), geltend.Count == 0 ? null : geltend.Min(g => g.Beginn).AlsText(), akte.Id);
+        return [.. geltend.Select(g => g.Modus)];
+    }
+
+    /// <summary>In der Reihenfolge, in der sie importiert wurden.</summary>
+    public IReadOnlyList<Importzeile> Alle(long akteId) => db.Lesen(v =>
+    {
+        Aktenablage.Hole(v, akteId);
+        return (IReadOnlyList<Importzeile>)v.Lies("SELECT id, modus, beginn, importiert FROM import WHERE akte_id=$1 ORDER BY id", r => new Importzeile(r.GetInt64(0), r.GetString(1),
+            [.. v.Lies("SELECT name FROM system WHERE import_id=$1", s => s.GetString(0), r.GetInt64(0)).Order(StringComparer.Ordinal)], r.Zeit(2), r.Zeit(3)), akteId);
+    });
+
+    /// <summary>
+    /// Entfernt ein ZIP, das zum Beispiel beim falschen Kunden gelandet ist, samt allem, was daraus entstand, und bewertet den Rest neu.
+    /// Die Texte des Beraters bleiben. Systeme, die das ZIP ersetzt hat, kommen nicht zurück.
+    /// </summary>
+    public void Entfernen(long akteId, long nr, Regelsatz satz)
+    {
+        db.Lesen(v => Pruefe(v, akteId, nr));
+        // Wie beim Löschen eines Kunden: Auch die Kopie vom letzten Update enthält die Daten.
+        db.EntferneSicherung();
+        db.Schreiben(v =>
+        {
+            var akte = Pruefe(v, akteId, nr);
+            v.Fuehre("DELETE FROM import WHERE id=$1", nr);
+            // Jede frühere Bewertung nennt Namen und Werte der entfernten Systeme.
+            v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1", akteId);
+            if (FuehreNach(v, akte).Contains("Worker")) Bewertungen.Bewerten(v, akteId, satz);
+            else Bearbeitungen.Abgleichen(v, akteId);
+            Bearbeitungen.VergissAlteWerte(v, akteId);
+            KiHinweise.EntferneUeberzaehlige(v, akteId);
+            return true;
+        });
+        db.Bereinigen();
+    }
+
+    private static Akte Pruefe(SqliteConnection v, long akteId, long nr)
+    {
+        var akte = Aktenablage.Hole(v, akteId);
+        if (akte.Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen. Es lässt sich nichts mehr entfernen.");
+        if (v.Lies("SELECT 1 FROM import WHERE id=$1 AND akte_id=$2", _ => 0, nr, akteId).Count == 0) throw new Abgelehnt(404, "Diesen Import gibt es nicht mehr.");
+        return akte;
+    }
 
     public IReadOnlyList<SystemDaten> Daten(long akteId)
     {

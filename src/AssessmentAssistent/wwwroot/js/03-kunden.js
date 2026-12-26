@@ -52,21 +52,24 @@ async function seiteNeuerKunde() {
 
 async function seiteImport(frage) {
   const akten = (await api('akten')).filter(a => a.stand !== 'Abgeschlossen');
-  const kunde = h('select', { 'aria-label': 'Kunde', change: zeigeName }, akten.map(a => h('option', { value: a.id }, a.name)), h('option', { value: '' }, 'Neuer Kunde'));
+  const kunde = h('select', { 'aria-label': 'Kunde', change: zeigeName }, akten.length > 0 && h('option', { value: '', disabled: true }, 'Bitte wählen'),
+    akten.map(a => h('option', { value: a.id }, a.name)), h('option', { value: 'neu' }, 'Neuer Kunde'));
   const gewuenscht = akten.find(a => String(a.id) === frage.get('akte'));
-  kunde.value = gewuenscht ? gewuenscht.id : akten.length ? akten[0].id : '';
+  // Nie von selbst einen Kunden wählen: Ein ZIP beim falschen Kunden vermischt zwei Umgebungen.
+  kunde.value = gewuenscht ? gewuenscht.id : akten.length ? '' : 'neu';
   const name = h('input', { maxlength: 200, autocomplete: 'off' });
   const namensfeld = h('label', null, 'Name des Kunden', name);
   const datei = h('input', { type: 'file', accept: '.zip', multiple: true });
   const meldung = h('div'), ergebnisse = h('div', { role: 'status' }), importieren = h('button', { class: 'knopf haupt' }, 'Importieren');
 
-  function zeigeName() { namensfeld.hidden = kunde.value !== ''; }
+  function zeigeName() { namensfeld.hidden = kunde.value !== 'neu'; }
   zeigeName();
 
   async function starte() {
     ergebnisse.replaceChildren();
+    if (!kunde.value) throw new Error('Bitte einen Kunden wählen.');
     if (!datei.files.length) throw new Error('Bitte ein ZIP wählen.');
-    if (kunde.value === '') {
+    if (kunde.value === 'neu') {
       const neu = await api('akten', 'POST', { name: name.value });
       // Scheitert der Import, geht der nächste Versuch an denselben Kunden.
       kunde.prepend(h('option', { value: neu.id }, neu.name));
@@ -81,9 +84,11 @@ async function seiteImport(frage) {
     kasten.replaceChildren(kopf, h('p', { class: 'leise' }, 'Wird gelesen …'));
     try {
       const e = await api(`akten/${akte}/import?ersetzen=${ersetzen}`, 'POST', f);
+      // «Ersetzt» nennt manchmal auch Bereiche, die danach fehlen: «CTX-W001 (danach ohne fslogix)»
+      const neue = e.systeme.filter(s => !e.ersetzt.some(alt => alt.split(' (')[0].toLowerCase() === s.toLowerCase()));
       kasten.replaceChildren(kopf,
-        e.neueSysteme > 0 && h('p', null, `${anzahl(e.neueSysteme, 'System', 'Systeme')} importiert.`) || '',
-        e.ersetzt.length > 0 && h('p', null, `${anzahl(e.ersetzt.length, 'System', 'Systeme')} ersetzt.`) || '',
+        neue.length > 0 && h('p', null, `In «${e.kunde}» importiert: ${aufzaehlung(neue)}.`) || '',
+        e.ersetzt.length > 0 && h('p', null, `In «${e.kunde}» ersetzt: ${aufzaehlung(e.ersetzt)}.`) || '',
         e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
         h('div', { class: 'reihe meldung' }, e.fehlendeModi.includes('Worker') ? verweis('Akte öffnen', `#/akte/${akte}`) : verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt')));
       await zeichneRahmen();
@@ -103,7 +108,7 @@ async function seiteImport(frage) {
 }
 
 async function seiteAkte(_, id) {
-  const [{ karte, bereiche, stabilitaet }, b] = await Promise.all([api(`akten/${id}/uebersicht`), api(`akten/${id}/befunde`)]);
+  const [{ karte, bereiche, stabilitaet }, b, importe] = await Promise.all([api(`akten/${id}/uebersicht`), api(`akten/${id}/befunde`), api(`akten/${id}/importe`)]);
   const { akte, zahlen } = karte;
   const meldung = h('div'), offen = akte.stand !== 'Abgeschlossen', bewertet = b.regelstand !== null;
   const neuBewerten = e => versuche(meldung, async () => {
@@ -120,8 +125,28 @@ async function seiteAkte(_, id) {
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
     bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id))]
       : h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'),
+    importe.length > 0 && importierteDaten(importe, akte, offen),
     h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
     meldung);
+}
+
+function importierteDaten(importe, akte, offen) {
+  const menge = i => i.modus === 'Worker' ? `${i.systeme.length} Worker` : i.modus === 'Verwaltungsserver' ? `${i.systeme.length} Verwaltungsserver` : 'Entra ID';
+  return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('h2', null, 'Importierte Daten'), h('table', { class: 'meldung' },
+    h('thead', null, h('tr', null, ['Systeme', 'Daten vom', 'Importiert am'].map(t => h('th', { scope: 'col' }, t)), offen && h('td'))),
+    h('tbody', null, importe.map(i => {
+      const ort = h('td', { colspan: 4 }), darunter = h('tr', { hidden: true }, ort);
+      const entfernen = () => {
+        const rest = importe.some(x => x !== i && x.modus === 'Worker'), eines = i.systeme.length === 1;
+        darunter.hidden = false;
+        rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${menge(i).replace(/^([2-9]|\d{2,}) Worker$/, '$1 Workern')} aus «${akte.name}» entfernen?`,
+          `${aufzaehlung(i.systeme)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
+          + (rest ? 'Die App bewertet den Rest neu.' : i.modus === 'Worker' ? 'Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen».' : ''),
+          'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
+      };
+      return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : aufzaehlung(i.systeme))),
+        h('td', null, datum(i.beginn)), h('td', null, tag(i.importiert)), offen && h('td', { class: 'zahl' }, knopf('Import entfernen', entfernen))), darunter];
+    }))));
 }
 
 /** Die gewählten Befunde. Solange keiner gewählt ist, der Vorschlag. */
@@ -167,7 +192,7 @@ function stabil(s, id) {
     s.kuerzereWorker > 0 && h('p', { class: 'leise klein' }, `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, mindestens ${anzahl(Math.floor(s.kuerzesteTage), 'Tag', 'Tage')}`),
     s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
       h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
-      : h('p', { class: 'meldung' }, s.ohneAussage ? 'Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage.' : s.nichtPruefbar ? 'Nichts Auffälliges in dem, was sich prüfen liess.' : 'Nichts Auffälliges.'),
+      : h('p', { class: 'meldung' }, s.ruhig),
     s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} nicht prüfbar`)),
     h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
 }

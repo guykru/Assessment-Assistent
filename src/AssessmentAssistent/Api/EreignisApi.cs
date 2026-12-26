@@ -7,9 +7,9 @@ namespace AssessmentAssistent.Api;
 
 public static class EreignisApi
 {
-    public static void Einbinden(WebApplication app) => app.MapGet("/api/akten/{id:long}/ereignisse", Uebersicht);
+    public static void Einbinden(WebApplication app) => app.MapGet("/api/akten/{id:long}/ereignisse", Zeige);
 
-    private static object Uebersicht(long id, Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe,
+    private static object Zeige(long id, Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Uebersicht uebersicht,
         KiHinweise ki, Datenbank db, [FromKeyedServices("ki")] ISchluesselablage ablage)
     {
         var akte = akten.Hole(id);
@@ -21,6 +21,7 @@ public static class EreignisApi
             bewertung?.Regelstand,
             Zeitraeume = Ereignisse.Zeitraeume(worker),
             bewertung?.Schwellen,
+            Stabilitaet = uebersicht.Stabilitaet(id),
             Auffaellig = bearbeitungen.Befunde(id)
                 .SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => new
                 {

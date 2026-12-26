@@ -370,7 +370,7 @@ public static class WordBericht
             else
             {
                 _body.Append(Absatz(Berichtstexte.Kopf(st), danach: 80, leise: true, mitNaechstem: true));
-                if (st.Oben.Count == 0) _body.Append(Absatz(Berichtstexte.OhneHaeufung(st)));
+                if (st.Oben.Count == 0) _body.Append(Absatz(st.Ruhig));
                 else
                 {
                     var breiten = Anteile(0.64, 0.14, 0.11, 0.11);
@@ -379,7 +379,7 @@ public static class WordBericht
                         Zelle(breiten[1], [Absatz([Schwerewort(h.Schwere)], 50, 50)]), Zelle(breiten[2], h.Anzahl.ToString()), Zelle(breiten[3], h.Worker.ToString())))
                         .Prepend(Kopfzeile(breiten, "Häufigste Ereignisse", "Schwere", "Anzahl", "Worker"))));
                 }
-                if (st.Oben.Count > 0 && st.NichtPruefbar > 0) _body.Append(Absatz(Berichtstexte.Ungeprueft(st), 60));
+                if (st.Oben.Count > 0 && st.NichtPruefbar > 0) _body.Append(Absatz(st.Offen, 60));
                 _body.Append(Absatz(Berichtstexte.Schwelle(st.Schwellen), 60, leise: true));
             }
             if (i.Ki.Count == 0) return;

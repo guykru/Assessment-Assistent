@@ -63,11 +63,6 @@ public static class Berichtstexte
 
     public static string Kopf(Stabilitaet s) => $"{Anzahl(s.Worker, "Worker", "Worker")} · {Zeitraum(s)}";
     public static string Verbindung(Haeufung h) => $"auffällig in Verbindung mit {h.Modul}";
-    public static string OhneHaeufung(Stabilitaet s) => s.OhneAussage ? "Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage."
-        : $"Keine Häufung über der Schwelle gefunden{(s.NichtPruefbar > 0 ? ", aber " + Ungeprueft(s) : ".")}";
-
-    /// <summary>Was neben den gefundenen Häufungen offen bleibt, sonst leer.</summary>
-    public static string Ungeprueft(Stabilitaet s) => s.NichtPruefbar == 0 ? "" : Anzahl(s.NichtPruefbar, "Regel zu Ereignissen liess", "Regeln zu Ereignissen liessen") + " sich nicht prüfen.";
     public static string OhneEreignisse => "Es liegen keine Ereignisse vor. Zur Stabilität gibt es keine Aussage.";
 
     /// <summary>Zahlen eines Bereichs in einer Zeile.</summary>

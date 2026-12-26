@@ -110,11 +110,16 @@ async function durchlauf(page, app) {
   // Kunde mit dem Import anlegen
   await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
   await titel('ZIP importieren');
+  // Kein Kunde ist vorausgewählt: Der falsche wäre schnell übersehen
+  assert.equal(await page.getByLabel('Kunde', { exact: true }).locator('option:checked').innerText(), 'Bitte wählen');
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(datei);
+  await klick('Importieren');
+  await text('Bitte einen Kunden wählen.');
   await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
   await page.getByLabel('Name des Kunden').fill('Muster AG');
   await page.getByLabel('ZIP des Sammlers').setInputFiles(datei);
   await klick('Importieren');
-  await text('2 Systeme importiert.');
+  await text('In «Muster AG» importiert: CTX-W001 und CTX-W002.');
   await text('Noch nicht importiert: Verwaltungsserver, Entra ID');
   await bild('import');
 
@@ -138,7 +143,7 @@ async function durchlauf(page, app) {
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'Defender' }).getByRole('cell').allInnerTexts(), ['1', '1', '1', '0', '0']);
   await page.getByText('Nicht gelesen: Versionen, Active Directory, Entra ID.').waitFor();
   await page.getByRole('region', { name: 'Bereiche' }).getByRole('link', { name: 'ZIP importieren' }).waitFor();
-  await page.getByRole('region', { name: 'Stabilität' }).getByText('Nichts Auffälliges.').waitFor();
+  await page.getByRole('region', { name: 'Stabilität' }).getByText('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.').waitFor();
   await schmal('akte');
   await page.getByRole('row').filter({ hasText: 'FSLogix' }).getByRole('link', { name: 'FSLogix, erfüllt: 1' }).click();
   await titel('Befunde');
@@ -208,7 +213,7 @@ async function durchlauf(page, app) {
   await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
   await titel('Ereignisse');
   await text('2 Worker · 14 Tage gewählt');
-  await text('Nichts Auffälliges.');
+  await text('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.');
   assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2', '']);
   assert.equal(await page.locator('img[src="x"]').count(), 0);
 
@@ -326,7 +331,7 @@ async function durchlauf(page, app) {
   await page.getByText('Schon in der Akte: CTX-W001').waitFor();
   await bild('ersetzen');
   await klick('Ersetzen');
-  await text('1 System ersetzt.');
+  await text('In «Muster AG» ersetzt: CTX-W001.');
 
   // Fremde Datei
   await page.getByLabel('ZIP des Sammlers').setInputFiles(path.join(__dirname, 'package.json'));
@@ -449,6 +454,10 @@ async function durchlauf(page, app) {
   await klick('Zurücksetzen');
   await titel('Wo stehen die Kunden?');
   await inSpalte('In Bewertung', 'Muster AG');
+  // Ein zweites Fenster bleibt auf einer erfundenen Akte stehen
+  const altes = await page.context().browser().newPage();
+  await altes.goto(`${URL}/#/akte/1`);
+  await altes.getByRole('button', { name: 'Kunde löschen' }).click();
   await page.getByRole('link', { name: 'Demo-Modus beenden' }).click();
   await page.getByText('Alles, was in der Demo erfasst wurde, wird gelöscht.').waitFor();
   await bild('demo-beenden');
@@ -457,10 +466,35 @@ async function durchlauf(page, app) {
   await band.waitFor({ state: 'detached' });
   await menue('Demo GmbH').waitFor({ state: 'detached' });
   await inSpalte('Bericht bereit', 'Muster AG');
+  // Es darf keine echte Akte löschen, die zufällig dieselbe Nummer hat
+  const echte = (await (await fetch(`${URL}/api/akten`)).json()).length;
+  await altes.getByRole('button', { name: 'Endgültig löschen' }).click();
+  await altes.getByRole('alert').first().waitFor();
+  assert.equal((await (await fetch(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
+  await altes.close();
 
-  // Löschen mit Rückfrage
+  // Einen Import entfernen, zuerst den neueren
   await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();
   await titel('Muster AG');
+  const importe = page.getByRole('region', { name: 'Importierte Daten' }), importzeile = name => importe.getByRole('row').filter({ hasText: name });
+  assert.match(await importzeile('CTX-W002').innerText(), /1 Worker\s+CTX-W002\s+26\.12\.2026/);
+  await klick('Import entfernen', importzeile('CTX-W001'));
+  await importe.getByText('Import mit 1 Worker aus «Muster AG» entfernen?').waitFor();
+  await importe.getByText(/^CTX-W001 wird mit allen Daten .* Die App bewertet den Rest neu\.$/).waitFor();
+  await bild('import-entfernen');
+  await schmal('import-entfernen');
+  await klick('Abbrechen', importe);
+  await klick('Import entfernen', importzeile('CTX-W001'));
+  await klick('Endgültig entfernen', importe);
+  await importzeile('CTX-W001').first().waitFor({ state: 'detached' });
+  await text('Bereich'); // immer noch bewertet
+  await klick('Import entfernen', importzeile('CTX-W002'));
+  await importe.getByText(/Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen»\.$/).waitFor();
+  await klick('Endgültig entfernen', importe);
+  await text('Noch nicht bewertet. Dafür fehlt das ZIP «Worker».');
+  assert.equal(await importe.count(), 0);
+
+  // Löschen mit Rückfrage
   await klick('Kunde löschen');
   await klick('Abbrechen');
   await klick('Kunde löschen');

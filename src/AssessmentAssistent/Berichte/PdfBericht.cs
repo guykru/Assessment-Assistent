@@ -402,7 +402,7 @@ public static class PdfBericht
         else
         {
             Text(s, Berichtstexte.Kopf(st), leise: true, mitNaechstem: true);
-            if (st.Oben.Count == 0) Text(s, Berichtstexte.OhneHaeufung(st));
+            if (st.Oben.Count == 0) Text(s, st.Ruhig);
             else
             {
                 double[] breiten = [0.64, 0.14, 0.11, 0.11];
@@ -417,7 +417,7 @@ public static class PdfBericht
                     Zelle(z, 3, h.Worker.ToString(), breiten[3]);
                 }
             }
-            if (st.Oben.Count > 0 && st.NichtPruefbar > 0) Text(s, Berichtstexte.Ungeprueft(st), 5);
+            if (st.Oben.Count > 0 && st.NichtPruefbar > 0) Text(s, st.Offen, 5);
             Text(s, Berichtstexte.Schwelle(st.Schwellen), 5, leise: true);
         }
         if (i.Ki.Count == 0) return;

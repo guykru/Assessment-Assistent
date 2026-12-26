@@ -64,6 +64,14 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         v.Fuehre("INSERT INTO ki_hinweis(akte_id, quelle, ereignis_id, ursache, empfehlung, modell, am) VALUES($1, $2, $3, $4, $5, $6, $7)",
             akteId, ereignis.Quelle, ereignis.Id, a.Ursache, a.Empfehlung, a.Modell, DateTime.UtcNow.AlsText());
 
+    /// <summary>Entfernt Hinweise zu Ereignissen, die in keinem geltenden Import mehr stehen.</summary>
+    internal static void EntferneUeberzaehlige(SqliteConnection v, long akteId)
+    {
+        var vorhanden = Ereignisse.OhneGeprueft(new("", [], []), [.. Importe.Daten(v, akteId).Where(s => s.Modus == "Worker")]).Select(o => (o.Quelle.ToUpperInvariant(), o.Id)).ToHashSet();
+        foreach (var (nr, ereignis) in v.Lies("SELECT id, quelle, ereignis_id FROM ki_hinweis WHERE akte_id=$1", r => (r.GetInt64(0), (r.GetString(1).ToUpperInvariant(), r.GetInt32(2))), akteId))
+            if (!vorhanden.Contains(ereignis)) v.Fuehre("DELETE FROM ki_hinweis WHERE id=$1", nr);
+    }
+
     /// <summary>Gibt das Ereignis so zurück, wie es in den Daten steht, oder null, wenn es schon einen Hinweis hat.</summary>
     private EreignisId? Pruefe(long akteId, EreignisId ereignis, bool nameGeprueft)
     {
