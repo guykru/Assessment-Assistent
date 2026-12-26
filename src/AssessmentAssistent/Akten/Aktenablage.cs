@@ -40,10 +40,14 @@ public sealed class Aktenablage(Datenbank db)
     public Akte? Finde(long id)
     {
         using var v = db.Oeffnen();
-        return v.Lies(Spalten + " WHERE id=$1", Zeile, id).SingleOrDefault();
+        return Finde(v, id);
     }
 
     public Akte Hole(long id) => Finde(id) ?? throw Unbekannt();
+
+    internal static Akte Hole(SqliteConnection v, long id) => Finde(v, id) ?? throw Unbekannt();
+
+    private static Akte? Finde(SqliteConnection v, long id) => v.Lies(Spalten + " WHERE id=$1", Zeile, id).SingleOrDefault();
 
     public void SetzeStand(long id, Aktenstand stand)
     {

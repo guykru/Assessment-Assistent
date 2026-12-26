@@ -19,7 +19,7 @@ public static class SammlerZip
 {
     private const int Format = 1;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
-    private static readonly string[] Modi = ["Worker", "Verwaltungsserver", "EntraId"];
+    public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
     private static readonly string[] Staende = [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen];
 
     public static ZipInhalt Lesen(Stream zip, long maxBytes = 500_000_000, int maxDateien = 20_000)
@@ -36,7 +36,7 @@ public static class SammlerZip
             if (kopf.GetProperty("Format").GetInt32() > Format)
                 throw new Abgelehnt(400, "Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.");
             var m = kopf.GetProperty("Modus").GetString();
-            return Modi.Contains(m) ? (m!, kopf.GetProperty("Beginn").GetDateTime(), kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
+            return Modi.Contains(m) ? (m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
                 : throw new FormatException();
         });
         return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus), dateien);
@@ -122,7 +122,7 @@ public static class SammlerZip
             foreach (var (_, bereich, stand) in gruppe)
             {
                 if (!bereiche.TryAdd(bereich, stand)) throw NichtLesbar(datei);
-                var pfad = $"systeme/{gruppe.Key}/{bereich}.json";
+                var pfad = DatenPfad(gruppe.Key, bereich);
                 if (stand.Status != Bereichsstand.NichtGelesen && dateien.ContainsKey(pfad)) daten[bereich] = Json(dateien, pfad);
             }
             systeme.Add(new(gruppe.Key, modus, bereiche, daten));
@@ -142,10 +142,19 @@ public static class SammlerZip
     private static JsonElement Json(Dictionary<string, byte[]> dateien, string pfad)
     {
         if (!dateien.TryGetValue(pfad, out var bytes)) throw NichtLesbar(pfad);
+        return Auswerten(pfad, () => Json(bytes));
+    }
+
+    /// <summary>Set-Content -Encoding UTF8 stellt unter PowerShell 5.1 ein BOM voran.</summary>
+    internal static JsonElement Json(byte[] bytes)
+    {
         var inhalt = bytes.AsMemory();
         if (inhalt.Span.StartsWith(Encoding.UTF8.Preamble)) inhalt = inhalt[Encoding.UTF8.Preamble.Length..];
-        return Auswerten(pfad, () => { using var d = JsonDocument.Parse(inhalt); return d.RootElement.Clone(); });
+        using var d = JsonDocument.Parse(inhalt);
+        return d.RootElement.Clone();
     }
+
+    internal static string DatenPfad(string system, string bereich) => $"systeme/{system}/{bereich}.json";
 
     private static T Auswerten<T>(string datei, Func<T> lesen)
     {

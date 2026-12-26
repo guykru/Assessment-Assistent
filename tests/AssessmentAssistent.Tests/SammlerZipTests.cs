@@ -42,6 +42,10 @@ public sealed class SammlerZipTests
     }
 
     [Fact]
+    public void Beginn_bleibt_die_Ortszeit_des_Systems() =>
+        Assert.Equal(new DateTime(2026, 12, 26, 9, 0, 0), Lies(Worker().Beginn("2026-12-26T09:00:00+05:00")).Beginn);
+
+    [Fact]
     public void Falsche_Pruefsumme() =>
         Assert.Equal("Die Prüfsumme von systeme/CTX-W001/defender.json stimmt nicht. Das ZIP wurde nicht importiert.",
             Fehler(Worker().Verfaelscht("systeme/CTX-W001/defender.json").Bauen()));
