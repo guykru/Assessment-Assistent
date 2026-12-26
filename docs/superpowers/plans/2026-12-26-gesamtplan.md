@@ -46,7 +46,7 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 | Arbeit | Fällig vor | Wer entscheidet |
 |---|---|---|
 | Regelrecherche Defender und FSLogix, erste 10 Regeln | Etappe 6. Danach zeigt auch die Demo echte Regeln | Guy prüft fachlich |
-| KI-Hinweise: Anbieter, Modell, Kosten | Etappe 5 | Guy wählt per Karte mit dem Teilplan |
+| KI-Hinweise: Anbieter, Modell | Entschieden: Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026) | Kosten rund 3 US-Cent pro Hinweis (eigene Schätzung) |
 | Ereignis-IDs mit «noch prüfen» | Geklärt im Teilplan B, offen bleibt 1002 | Quelle nötig, sonst kein Befund |
 | Personen in AD und Entra ID: Nummern statt Namen | Regelrecherche AD und Entra ID | Guy, per Karte |
 | Belege für Support-Ende | Etappe 7 | Quelle nötig |

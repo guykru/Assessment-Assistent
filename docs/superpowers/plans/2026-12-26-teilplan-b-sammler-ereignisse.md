@@ -6,7 +6,7 @@
 
 **Architecture:** `sammler/Sammler.ps1` ist eine einzige lesbare Datei. Lesen, Bereinigen und Schreiben sind getrennte Funktionen, Fenster und Textmodus rufen denselben Ablauf auf. Die App wertet Ereignisse mit einer zweiten Regelart im bestehenden Regelordner aus. Der KI-Dienst ist ein eigener, austauschbarer Baustein ausserhalb des Vergleichs.
 
-**Tech Stack:** Windows PowerShell 5.1, WPF, .NET 10, SQLite, offizielles SDK `Anthropic` 13.25.0 (falls Guy diesen Anbieter wählt), PowerShell 7.6.11 als Testlaufzeit unter Linux
+**Tech Stack:** Windows PowerShell 5.1, WPF, .NET 10, SQLite, offizielles SDK `Anthropic` 13.25.0, PowerShell 7.6.11 als Testlaufzeit unter Linux
 
 **Spec:** `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`, Abschnitte 6, 8, 9, 13, 14 und 21. Liste der Ereignisse: `docs/Assessment-Assistent-Startanleitung.md`, Teil E
 
@@ -54,9 +54,9 @@
 
 ## Was Guy tun muss
 
-1. **Mit der Freigabe:** Anbieter und Modell für die KI-Hinweise wählen (eigene Karte)
+1. Erledigt: Anbieter und Modell für die KI-Hinweise: Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026)
 2. **Vor der Abnahme von Etappe 4:** Zahlung bei [GitHub](https://github.com/settings/billing) klären. Erst dann läuft der Sammler auf einem echten Windows
-3. **Vor dem ersten KI-Hinweis:** Konto beim gewählten Anbieter und Schlüssel erstellen, in der App eintragen
+3. **Vor dem ersten KI-Hinweis:** Konto bei Anthropic und Schlüssel erstellen, in der App eintragen
 4. **Vor dem ersten Lauf beim Kunden:** schriftliche Erlaubnis, Wortlaut des Urheberhinweises
 5. **Fachlich prüfen:** die Regeln aus Task 11
 

@@ -362,7 +362,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 | Zugriff auf Release Master und IT-Dashboard | Erledigt am 26.12.2026, beide sind öffentlich lesbar |
 | Zugriff auf den Citrix Monitor Service, genaue Feldnamen, Citrix DaaS (Abschnitt 19) | Vor Etappe 8 |
 | Schwellen für Auslastung, Anmeldedauer und Containergrösse | Vor Etappe 8 |
-| KI-Hinweise: Anbieter, Modell, Kosten, Umgang mit verräterischen Quellennamen (Abschnitt 21) | Teilplan für Etappe 5 |
+| KI-Hinweise: Umgang mit verräterischen Quellennamen (Abschnitt 21) | Teilplan für Etappe 5 |
 | Markenabklärung zum Namen | Vor dem Marktauftritt |
 
 ## 17. Dem Umsetzenden überlassen
@@ -460,4 +460,4 @@ Guy möchte auch zu Warnungen und Fehlern ohne geprüfte Regel eine mögliche Ur
 - Der Sammler ist nicht betroffen, er überträgt weiterhin nichts
 - Im Demo-Modus gesperrt (Annahme)
 
-**Offen bis zum Teilplan für Etappe 5:** Anbieter, Modell und Kosten.
+**Anbieter und Modell:** Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026). Kosten rund 3 US-Cent pro Hinweis (eigene Schätzung).
