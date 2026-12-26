@@ -50,7 +50,8 @@ $null = New-Item -ItemType Directory -Path "$ordner\S-1-5-21-1-2-3-1105_beispiel
 try {
     Set-Content -LiteralPath "$ordner\S-1-5-21-1-2-3-1105_beispiel\Profile_beispiel.vhdx" -Value 'x'
     $c = Read-Container ("\\localhost\" + $ordner.Substring(0, 1) + '$' + $ordner.Substring(2))
-    Pruefe "Container gezählt, freier Platz gelesen ($($c.Grund))" ($c.Daten.Anzahl -eq 1 -and $c.Daten.FreiGB -gt 0 -and $null -eq $c.Daten.Verwaist)
+    Pruefe "Container gezählt, nichts verwaist ($($c.Grund))" ($c.Daten.Anzahl -eq 1 -and $null -eq $c.Daten.FreiGB -and $null -eq $c.Daten.Verwaist)
+    Pruefe 'Freier Platz einer Freigabe wird gelesen' ((Get-Freigabeplatz ("\\localhost\" + $ordner.Substring(0, 1) + '$')).FreiGB -gt 0)
     Pruefe 'Eigenes Konto wird gefunden, ein erfundenes nicht' ((Test-Konto (Get-EigeneSid)) -and -not (Test-Konto 'S-1-5-21-1-2-3-1105'))
     $c = Read-Citrix 'localhost'
     Pruefe "Citrix fehlt hier und gilt als nicht gelesen ($($c.Grund))" ($c.Status -eq 'nicht gelesen' -and $c.Grund -notmatch 'Anderer Fehler')
