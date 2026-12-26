@@ -17,5 +17,10 @@
       "CTX-W005": { "ereignis": { "Protokolle": [{ "Name": "Application", "Lesbar": true, "Grund": "", "AeltesterEintrag": "2026-12-02T08:00:00", "TageGelesen": 14 }], "Gruppen": [{ "Quelle": "Microsoft-Windows-User Profiles Service", "Id": 1511, "Stufe": "Warnung", "Programm": "", "Modul": "", "Code": "", "Textklasse": "", "Anzahl": 1 }], "Weitere": [{ "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016, "Protokoll": "System", "Stufe": "Warnung", "Anzahl": 96 }] } }
     }
   }],
+  "KiHinweise": [{
+    "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016,
+    "Ursache": "Ein Dienst versucht, eine Komponente ohne passende Startberechtigung zu starten.",
+    "Empfehlung": "Prüfen, ob gleichzeitig ein Programm versagt. Sonst besteht meist kein Handlungsbedarf."
+  }],
   "Akzeptiert": { "DEMO-FSL-002": "Der Speicher wird an anderer Stelle begrenzt." }
 }

@@ -63,9 +63,38 @@ public sealed class SicherungTests : IDisposable
     public void Neuere_Datenbank()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("PRAGMA user_version = 2");
+        _test.Fuehre("PRAGMA user_version = 3");
         Assert.Contains("neueren Version der App", Assert.Throws<Abgelehnt>(_test.Db.Anlegen).Message);
-        Assert.Equal(2, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(3, _test.Zahl("PRAGMA user_version"));
         Assert.Single(_akten.Alle());
+    }
+
+    /// <summary>So sah die Datei vor den KI-Hinweisen aus.</summary>
+    private void SetzeStand1()
+    {
+        _akten.Anlegen("Muster AG");
+        _test.Fuehre("DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
+    }
+
+    [Fact]
+    public void Datenbank_mit_Stand_1_wird_gehoben()
+    {
+        SetzeStand1();
+        _test.Db.Anlegen();
+        _test.Db.Anlegen(); // Ein zweiter Start ändert nichts mehr
+        Assert.Equal(2, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(("Muster AG", false), (_akten.Alle().Single().Name, _akten.Alle().Single().KiErlaubt));
+        Assert.Contains("ki_hinweis", _test.Tabellen());
+    }
+
+    [Fact]
+    public void Abgebrochenes_Heben_laesst_Stand_1()
+    {
+        SetzeStand1();
+        _test.Fuehre("CREATE INDEX ki_hinweis ON akte(name)"); // Der Name ist besetzt, die neue Tabelle scheitert
+        Assert.Contains("ki_hinweis", Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(_test.Db.Anlegen).Message);
+        Assert.Equal(1, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(0, _test.Zahl("SELECT COUNT(*) FROM pragma_table_info('akte') WHERE name='ki_erlaubt'"));
+        Assert.Equal(1, _test.Zahl("SELECT COUNT(*) FROM akte"));
     }
 }

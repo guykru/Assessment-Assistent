@@ -10,7 +10,7 @@ async function seiteEreignisse(_, id) {
     h('span', { class: 'leise' }, e.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(e.datenVom)} · Regelstand ${e.regelstand}`));
   if (e.regelstand === null) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt das ZIP «Worker».'));
   if (!e.zeitraeume.length) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'In den importierten Daten sind keine Ereignisse. Lesen Sie die Worker mit der aktuellen Version des Sammlers neu ein.'));
-  return h('div', null, kopf, zeitraeume(e.zeitraeume), auffaellige(e, id), ohneRegel(e.ohneRegel));
+  return h('div', null, kopf, zeitraeume(e.zeitraeume), auffaellige(e, id), ohneRegel(e, akte));
 }
 
 function zeitraeume(liste) {
@@ -39,13 +39,71 @@ function auffaellige({ auffaellig, schwellen }, id) {
       h('tbody', null, auffaellig.map(zeile))) : h('p', { class: 'meldung' }, 'Nichts Auffälliges.'));
 }
 
-function ohneRegel(liste) {
-  return h('section', { class: 'karte breit' }, h('h2', null, 'Ohne geprüfte Regel'),
+function ohneRegel({ ohneRegel: liste, ki }, akte) {
+  const offen = akte.stand !== 'Abgeschlossen', bereit = offen && !ki.demo && ki.erlaubt && ki.schluesselVorhanden;
+  const gezeigt = new Set(); // Dasselbe Ereignis kann als Warnung und als Fehler vorkommen, der Hinweis erscheint nur einmal
+  const zeilen = liste.flatMap(o => {
+    const name = `${o.quelle.toUpperCase()} ${o.id}`, erste = !gezeigt.has(name);
+    gezeigt.add(name);
+    const darunter = h('tr', { hidden: true }, h('td', { colspan: 6 }));
+    const zeigeDarunter = inhalt => { darunter.hidden = !inhalt; darunter.firstChild.replaceChildren(...(inhalt ? [inhalt] : [])); };
+    if (o.hinweis && erste) zeigeDarunter(hinweis(o.hinweis, akte, offen));
+    const rechts = o.hinweis ? h('span', { class: 'leise klein' }, erste ? 'Hinweis geholt' : 'Hinweis siehe oben')
+      : !bereit || !erste ? ''
+      : o.urteil === 'Gesperrt' ? h('span', { class: 'leise klein' }, 'Name könnte den Kunden verraten')
+      : knopf('KI-Hinweis holen', () => zeigeDarunter(uebertragung(o, akte, () => zeigeDarunter(null))));
+    return [h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', { class: 'zahl' }, rechts)), darunter];
+  });
+  return h('section', { class: 'karte breit', 'aria-label': 'Ohne geprüfte Regel' }, h('h2', null, 'Ohne geprüfte Regel'),
     h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.'),
-    liste.length ? h('table', { class: 'meldung' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'))),
-      h('tbody', null, liste.map(o => h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker)))))
-      : h('p', { class: 'meldung' }, 'Keine'));
+    liste.length ? [offen && zustimmung(ki, akte), h('table', { class: 'meldung' },
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'), h('td'))),
+      h('tbody', null, zeilen))] : h('p', { class: 'meldung' }, 'Keine'));
+}
+
+/** Ob KI-Hinweise zu diesem Kunden möglich sind, und was dafür fehlt. */
+function zustimmung(ki, akte) {
+  if (ki.demo) return h('p', { class: 'meldung' }, 'Im Demo-Modus sind KI-Hinweise gesperrt. Der gezeigte Hinweis ist ein erfundenes Beispiel.');
+  if (!ki.schluesselVorhanden) return h('p', { class: 'meldung' }, 'Für KI-Hinweise fehlt der Schlüssel. ', h('a', { href: '#/einstellungen' }, 'In den Einstellungen eintragen'));
+  const ort = h('div');
+  const setze = erteilt => async () => { await api(`akten/${akte.id}/ki-zustimmung`, 'PUT', { erteilt }); await zeige(); };
+  const frage = () => rueckfrage(ort, `Hat ${akte.name} zugestimmt?`,
+    'Auf Klick gehen Quelle und ID eines Ereignisses an Anthropic. Keine Meldungstexte und keine Namen von Servern, Benutzern oder Kunden. Anthropic bewahrt Anfragen in der Regel 30 Tage auf und verarbeitet sie auch in den USA.',
+    'Zustimmung liegt vor', setze(true), 'haupt');
+  return h('div', null, h('div', { class: 'reihe meldung' }, ki.erlaubt
+    ? [h('span', null, 'Der Kunde hat KI-Hinweisen zugestimmt.'), knopf('Zustimmung widerrufen', e => versuche(ort, setze(false), e.currentTarget))]
+    : [h('span', null, 'KI-Hinweise sind für diesen Kunden ausgeschaltet.'), knopf('Zustimmung bestätigen', frage)]), ort);
+}
+
+function uebertragung(o, akte, schliesse) {
+  const ort = h('div', { role: 'status' }), geprueft = h('input', { type: 'checkbox', change: () => { senden.disabled = !geprueft.checked; } });
+  const eigene = o.urteil === 'Bestaetigen';
+  const senden = knopf('Übertragen', () => {
+    const fertig = versuche(ort, async () => {
+      await api(`akten/${akte.id}/ki-hinweise`, 'POST', { quelle: o.quelle, id: o.id, nameGeprueft: eigene && geprueft.checked });
+      await zeige();
+    }, senden);
+    ort.replaceChildren(h('p', { class: 'meldung' }, 'Der KI-Dienst antwortet gleich. Das kann bis zu einer Minute dauern.'));
+    return fertig;
+  }, 'haupt');
+  senden.disabled = eigene;
+  return h('div', { class: 'rueckfrage', role: 'group', 'aria-label': 'Übertragung an den KI-Dienst' }, h('b', null, 'Das wird an den KI-Dienst übertragen'),
+    h('pre', null, `Quelle: ${o.quelle}\nID: ${o.id}`),
+    eigene && h('p', { class: 'meldung' }, 'Diese Quelle gehört nicht zu Windows, Office oder Citrix. Der Name könnte den Kunden verraten.'),
+    eigene && h('label', { class: 'wahl' }, geprueft, 'Der Name verrät den Kunden nicht'),
+    h('div', { class: 'reihe' }, senden, knopf('Abbrechen', schliesse)), ort);
+}
+
+function hinweis(k, akte, offen) {
+  const pfad = `akten/${akte.id}/ki-hinweise/${k.id}`, ort = h('div');
+  const tue = arbeit => e => versuche(ort, async () => { await arbeit(); await zeige(); }, e.currentTarget);
+  return h('div', { class: 'vermutung' }, h('b', null, 'KI-Vermutung, nicht geprüft'),
+    h('p', { class: 'meldung' }, h('b', null, 'Mögliche Ursache: '), k.ursache), h('p', null, h('b', null, 'Empfehlung: '), k.empfehlung),
+    h('p', { class: 'leise klein' }, `${k.modell} · ${zeitpunkt(k.am)}`),
+    offen && h('div', { class: 'reihe meldung' },
+      k.uebernommen ? knopf('Für den Bericht vorgemerkt ✓', tue(() => api(pfad, 'PUT', { uebernommen: false })), 'haupt')
+        : knopf('In den Bericht übernehmen', tue(() => api(pfad, 'PUT', { uebernommen: true }))),
+      knopf('Verwerfen', tue(() => api(pfad, 'DELETE')))), ort);
 }
 
 /** Teil der Einstellungen */
@@ -69,4 +127,21 @@ function bereichSchwellen(s) {
         ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
       }, speichern);
     } }, zeile1, zeile2, h('div', { class: 'reihe meldung' }, speichern)), ort);
+}
+
+/** Teil der Einstellungen */
+function bereichKi(stand, demo) {
+  const ort = h('div'), feld = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false' });
+  const tue = arbeit => e => versuche(ort, async () => { await arbeit(); await zeige(); }, e.currentTarget);
+  const schluessel = demo ? h('p', { class: 'meldung' }, 'Im Demo-Modus sind KI-Hinweise gesperrt.')
+    : stand.schluesselVorhanden ? stand.schluesselAenderbar && h('div', { class: 'reihe meldung' }, knopf('Schlüssel entfernen', tue(() => api('ki/schluessel', 'DELETE'))))
+    : !stand.schluesselAenderbar ? h('p', { class: 'meldung' }, 'Der Container bekommt den Schlüssel aus einer Datei. Die Anleitung steht in LIESMICH.md bei docker-compose.yml.')
+    : h('div', null, h('label', null, 'Schlüssel von Anthropic', feld),
+      h('p', { class: 'leise klein' }, 'Wird verschlüsselt auf diesem Gerät abgelegt und danach nicht mehr angezeigt. ',
+        h('a', { href: 'https://platform.claude.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, 'Schlüssel erstellen')),
+      h('div', { class: 'reihe meldung' }, knopf('Speichern', tue(() => api('ki/schluessel', 'PUT', { schluessel: feld.value })), 'haupt')));
+  return h('section', { class: 'karte schmal', 'aria-label': 'KI-Hinweise' },
+    h('div', { class: 'reihe' }, h('h2', null, 'KI-Hinweise'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, stand.schluesselVorhanden ? 'Schlüssel gespeichert' : 'Ausgeschaltet')),
+    h('p', { class: 'meldung' }, 'Übertragen werden nur Quelle und ID eines Ereignisses, nur auf Klick und nur bei Akten, in denen Sie die Zustimmung des Kunden bestätigt haben.'),
+    h('p', { class: 'leise klein' }, 'Dienst: Anthropic, Claude Opus 5.6 · rund 3 US-Cent pro Hinweis (eigene Schätzung)'), schluessel, ort);
 }

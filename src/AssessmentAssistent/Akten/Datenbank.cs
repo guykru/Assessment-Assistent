@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    private const int Schemastand = 1;
+    private const int Schemastand = 2;
 
     public string Datei { get; } = datei;
 
@@ -21,10 +21,13 @@ public sealed class Datenbank(string datei)
     {
         using var schema = new StreamReader(typeof(Datenbank).Assembly.GetManifestResourceStream("Schema.sql")!);
         using var v = Verbinde(SqliteOpenMode.ReadWriteCreate);
+        using var t = v.BeginTransaction(); // Ganz oder gar nicht, auch «user_version»
+        var stand = v.Lies("PRAGMA user_version", r => r.GetInt64(0)).Single();
         // Eine neuere App hat die Datei schon umgebaut. Lieber nicht starten als sie beschädigen.
-        if (v.Lies("PRAGMA user_version", r => r.GetInt64(0)).Single() > Schemastand)
-            throw new Abgelehnt(409, "Diese Akten stammen von einer neueren Version der App. Bitte die neueste Version installieren.");
+        if (stand > Schemastand) throw new Abgelehnt(409, "Diese Akten stammen von einer neueren Version der App. Bitte die neueste Version installieren.");
+        if (stand == 1) v.Fuehre("ALTER TABLE akte ADD COLUMN ki_erlaubt INTEGER NOT NULL DEFAULT 0");
         v.Fuehre(schema.ReadToEnd());
+        t.Commit();
     }
 
     /// <summary>
@@ -67,7 +70,7 @@ public sealed class Datenbank(string datei)
     /// <summary>Gelöschtes wird überschrieben: Kundendaten dürfen nicht in freien Seiten der Datei liegen bleiben.</summary>
     private SqliteConnection Verbinde(SqliteOpenMode modus)
     {
-        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo, ForeignKeys = true }.ToString());
+        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true }.ToString());
         v.Open();
         // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
         if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);

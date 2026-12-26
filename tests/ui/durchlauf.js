@@ -29,10 +29,21 @@ fs.writeFileSync(datei, sammlerZip({ 'CTX-W001': system, 'CTX-W002': system }));
 const neuer = path.join(tmp, 'neuer.zip');
 fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27T09:00:00' }));
 
-// Nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
+// Nachgestellter KI-Dienst und nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
 const GITHUB = 'http://127.0.0.1:5099/';
 let schluesselGilt = true;
+const KI_SCHLUESSEL = 'sk-ant-ERFUNDEN-1234567890-1234', kiAnfragen = [];
 const github = http.createServer((anfrage, antwort) => {
+  if (anfrage.url.startsWith('/v1/messages')) {
+    let inhalt = '';
+    anfrage.on('data', d => { inhalt += d; }).on('end', () => {
+      kiAnfragen.push(inhalt);
+      antwort.setHeader('Content-Type', 'application/json');
+      antwort.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', stop_sequence: null,
+        content: [{ type: 'text', text: JSON.stringify({ ursache: 'Erfunden <img src=z onerror=alert(3)>', empfehlung: 'Erfundene Empfehlung.' }) }], usage: { input_tokens: 1, output_tokens: 1 } }));
+    });
+    return;
+  }
   if (!schluesselGilt || anfrage.headers.authorization !== 'Bearer github_pat_ERFUNDEN123') { antwort.writeHead(401).end('{}'); return; }
   const arch = process.arch === 'arm64' ? 'arm64' : 'amd64';
   const datei = `AssessmentAssistent-99.0.0-docker-${arch}.tar.gz`;
@@ -43,7 +54,7 @@ const github = http.createServer((anfrage, antwort) => {
 async function starte() {
   await new Promise(r => github.listen(5099, '127.0.0.1', r));
   const app = spawn('dotnet', [path.join(APP, 'bin/Debug/net10.0/AssessmentAssistent.dll'), 'dienst'],
-    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln, Probe__Api: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
+    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln, Probe__Api: GITHUB, Probe__Ki: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = '';
   for (const s of [app.stdout, app.stderr]) s.on('data', d => { ausgabe += d; });
   for (let i = 0; i < 100; i++) {
@@ -144,7 +155,7 @@ async function durchlauf(page, app) {
   await titel('Ereignisse');
   await text('2 Worker · 14 Tage gewählt');
   await text('Nichts Auffälliges.');
-  assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2']);
+  assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2', '']);
   assert.equal(await page.locator('img[src="x"]').count(), 0);
 
   // Schwellen für Ereignisse
@@ -157,6 +168,44 @@ async function durchlauf(page, app) {
   await klick('Speichern', schwellen);
   await schwellen.getByText('Gespeichert.').waitFor();
   await bild('schwellen');
+
+  // KI-Hinweise: Schlüssel eintragen, Zustimmung, übertragen, übernehmen, verwerfen
+  const kiKarte = page.getByRole('region', { name: 'KI-Hinweise' });
+  await kiKarte.getByLabel('Schlüssel von Anthropic').fill('falsch');
+  await klick('Speichern', kiKarte);
+  await page.getByText('Das ist kein Schlüssel von Anthropic.').waitFor();
+  await kiKarte.getByLabel('Schlüssel von Anthropic').fill(KI_SCHLUESSEL);
+  await klick('Speichern', kiKarte);
+  await kiKarte.getByText('Schlüssel gespeichert').waitFor();
+  assert.ok(!(await page.content()).includes('ERFUNDEN-1234'));
+  await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();
+  await page.getByRole('link', { name: 'Ereignisse ansehen' }).click();
+  await titel('Ereignisse');
+  assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
+  await klick('Zustimmung bestätigen');
+  await bild('ki-zustimmung');
+  await klick('Zustimmung liegt vor');
+  await text('Der Kunde hat KI-Hinweisen zugestimmt.');
+  await klick('KI-Hinweis holen', page.getByRole('row').filter({ hasText: 'Beispiel-Fachanwendung' }));
+  const sendung = page.getByRole('group', { name: 'Übertragung an den KI-Dienst' });
+  assert.equal(await sendung.locator('pre').textContent(), 'Quelle: Beispiel-Fachanwendung\nID: 7');
+  assert.ok(await sendung.getByRole('button', { name: 'Übertragen' }).isDisabled());
+  await bild('ki-uebertragung');
+  await sendung.getByLabel('Der Name verrät den Kunden nicht').check();
+  assert.equal(kiAnfragen.length, 0);
+  await klick('Übertragen', sendung);
+  await text('KI-Vermutung, nicht geprüft');
+  await page.getByText('Erfunden <img src=z onerror=alert(3)>').waitFor();
+  assert.equal(await page.locator('img[src="z"]').count(), 0);
+  assert.equal(kiAnfragen.length, 1);
+  assert.ok(!/Muster|CTX-W/.test(kiAnfragen[0]));
+  await klick('In den Bericht übernehmen');
+  await page.getByRole('button', { name: 'Für den Bericht vorgemerkt ✓' }).waitFor();
+  await bild('ki-hinweis');
+  await klick('Verwerfen');
+  await page.getByText('KI-Vermutung, nicht geprüft').waitFor({ state: 'detached' });
+  await klick('Zustimmung widerrufen');
+  await text('KI-Hinweise sind für diesen Kunden ausgeschaltet.');
 
   // Startseite zeigt den Stand
   await page.getByRole('link', { name: 'Übersicht' }).click();
@@ -253,7 +302,7 @@ async function durchlauf(page, app) {
   schluesselGilt = false;
   await klick('Nach Updates suchen');
   await text('Der Leseschlüssel ist ungültig oder abgelaufen. Bitte einen neuen eintragen.');
-  await klick('Schlüssel entfernen');
+  await klick('Schlüssel entfernen', updates);
   await page.getByLabel('Leseschlüssel von GitHub').waitFor();
 
   await klick('Demo-Modus einschalten');
@@ -272,6 +321,8 @@ async function durchlauf(page, app) {
   await titel('Ereignisse');
   await text('2 Worker reichen weniger weit zurück');
   await text('Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite');
+  await text('KI-Vermutung, nicht geprüft');
+  assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
   assert.match(await page.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /auffällig in Verbindung mit beispiel-addin\.dll\s+23\s+4/);
   await bild('demo-ereignisse');
   await page.getByRole('link', { name: 'Outlook hat ein Add-in abgeschaltet' }).click();

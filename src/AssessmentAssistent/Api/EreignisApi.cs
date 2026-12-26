@@ -1,6 +1,7 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Api;
 
@@ -8,13 +9,12 @@ public static class EreignisApi
 {
     public static void Einbinden(WebApplication app) => app.MapGet("/api/akten/{id:long}/ereignisse", Uebersicht);
 
-    private static object Uebersicht(long id, Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Regelsatz satz)
+    private static object Uebersicht(long id, Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe,
+        KiHinweise ki, Datenbank db, [FromKeyedServices("ki")] ISchluesselablage ablage)
     {
         var akte = akten.Hole(id);
         var bewertung = bewertungen.Aktuelle(id);
         SystemDaten[] worker = [.. importe.Daten(id).Where(s => s.Modus == "Worker")];
-        // Massgebend sind die Regeln der gespeicherten Bewertung. So steht jedes Ereignis an genau einem Ort, auch wenn die App inzwischen neue Regeln hat.
-        var bewertet = satz with { Regeln = [.. (bewertung?.Ergebnisse ?? []).Select(e => e.Regel)] };
         return new
         {
             akte.DatenVom,
@@ -28,7 +28,8 @@ public static class EreignisApi
                     a.Programm, a.Modul, a.Anzahl, a.Worker,
                 }))
                 .OrderBy(a => a.Schwere).ThenByDescending(a => a.Anzahl).ThenBy(a => a.RegelId, StringComparer.Ordinal),
-            OhneRegel = Ereignisse.OhneGeprueft(bewertet, worker),
+            OhneRegel = ki.Offene(id),
+            Ki = new { Erlaubt = akte.KiErlaubt, SchluesselVorhanden = ablage.Vorhanden, Demo = db.IstDemo },
         };
     }
 }

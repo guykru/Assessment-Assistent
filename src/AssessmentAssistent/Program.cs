@@ -80,6 +80,8 @@ builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
 builder.Services.AddTransient<Bearbeitungen>();
 builder.Services.AddTransient<Einstellungen>();
+builder.Services.AddTransient<KiHinweise>();
+builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
 
 var app = builder.Build();
@@ -98,6 +100,7 @@ AktenApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
 EreignisApi.Einbinden(app);
+KiApi.Einbinden(app);
 EinstellungenApi.Einbinden(app);
 SammlerApi.Einbinden(app);
 UpdateApi.Einbinden(app);
