@@ -78,7 +78,8 @@ function New-Ausnahme([string]$Text, [int]$Code) { [Runtime.InteropServices.COME
 # Zustand des vorgetäuschten Systems. Set-Lage ohne Angabe stellt den Normalfall her.
 $script:lage = @{}
 function Set-Lage([hashtable]$Neu) {
-    $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OfficeFehlt = $false }
+    $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OfficeFehlt = $false
+        Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; Viele = $false; NichtErreichbar = @() }
     if ($Neu) { foreach ($k in $Neu.Keys) { $script:lage[$k] = $Neu[$k] } }
 }
 Set-Lage
@@ -131,5 +132,66 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
         }
         New-Schluessel $k
     } }
+
+# --- Ereignisse ---
+$script:abfragen = @()
+function Get-Abfragen { $script:abfragen }
+function Set-Kultur([string]$Name) { [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::new($Name) }
+function New-Ereignis([int]$Id, [string]$Quelle, $Werte, [int]$Stufe = 2, [string]$Sid, [int]$VorStunden = 5) {
+    New-Objekt @{ Id = $Id; ProviderName = $Quelle; TimeCreated = (Get-Date).AddHours(-1 * $VorStunden); UserId = $Sid; Level = [byte]$Stufe; Message = 'GEHEIM Meldungstext'
+        Properties = @(foreach ($w in $Werte) { New-Objekt @{ Value = $w } }) } }
+function Get-Vorrat([string]$Log) {
+    if ($Log -eq 'Application') {
+        $absturz = 'OUTLOOK.EXE', '16.0.1', '0', 'beispiel-addin.dll', '1.0', '0', 'c0000005', '0001', '0x1', '0', 'C:\Users\erika.muster\OUTLOOK.EXE', 'C:\Users\erika.muster\beispiel-addin.dll'
+        $n = 3; if ($script:lage.Viele) { $n = 5200 }
+        $e = New-Ereignis 1000 'Application Error' $absturz; 1..$n | ForEach-Object { $e }
+        New-Ereignis 1001 'Windows Error Reporting' @('x') 4
+        New-Ereignis 1026 '.NET Runtime' @("Application: beispiel.exe`nFramework Version: v4.0`nDescription: The process was terminated.`nException Info: System.IO.FileNotFoundException: C:\Users\erika.muster\Lohnliste.xlsx`n at X")
+        New-Ereignis 45 'Outlook' @("Outlook loaded the following add-in(s):`n`nName: A`nProgID: Beispiel.Addin`nGUID: {1}`nBoot Time (Milliseconds): 1200`n`nName: B`nProgID: Zwei.Addin`nBoot Time (Milliseconds): 15") 4
+        New-Ereignis 59 'Outlook' @("Outlook disabled the following add-ins`nProgID: Beispiel.Addin`nTime Taken (milliseconds): 719") 3
+        New-Ereignis 63 'Outlook' @('GEHEIM') 2; New-Ereignis 63 'Outlook' @('GEHEIM') 3
+        New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1105'
+        New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1106'
+        New-Ereignis 1002 'Application Hang' @('GEHEIM.exe'); New-Ereignis 1002 'Application Hang' @('GEHEIM.exe')
+        New-Ereignis 77 'Werkzeug erika.muster' @('GEHEIM') 3
+    }
+    if ($Log -eq 'System') {
+        New-Ereignis 5719 'NETLOGON' @('GEHEIMDOM', '%%1311', [byte[]](0xE5, 0, 0, 0xC0))
+        New-Ereignis 7031 'Service Control Manager' @('Beispieldienst_1a2b3c', '1'); New-Ereignis 7009 'Service Control Manager' @('30000', 'Zweitdienst')
+        New-Ereignis 1001 'Microsoft-Windows-WER-SystemErrorReporting' @('0x0000009f (0x1, 0x2, 0x3, 0x4)', 'C:\GEHEIM.dmp')
+        New-Ereignis 6005 'EventLog' @() 4 '' 30
+    }
+    if ($Log -like '*FSLogix*') {
+        New-Ereignis 26 'Microsoft-FSLogix-Apps' @("Failed to get computer's group SIDs")
+        New-Ereignis 26 'Microsoft-FSLogix-Apps' @('LoadProfile failed for erika.muster on \\SRV-GEHEIM01\profile (0x00000020)')
+    }
+}
+function Get-WinEvent {
+    [CmdletBinding()] param($LogName, $ListLog, $ListProvider, $FilterXPath, $MaxEvents, [switch]$Oldest, $ComputerName)
+    $script:abfragen += New-Objekt @{ Computer = "$ComputerName"; Log = "$LogName$ListLog"; XPath = "$FilterXPath" }
+    $nichts = New-Fehler 'NoMatchingEventsFound' 'ObjectNotFound' ([Exception]::new('keine'))
+    $log = "$LogName$ListLog"
+    if ($ComputerName -and $script:lage.NichtErreichbar -contains $ComputerName) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'System.Diagnostics.Eventing.Reader.EventLogException' 'NotSpecified' ([Exception]::new("RPC $ComputerName")))) }
+    if ($ListProvider) {
+        if ($ListProvider -eq 'Citrix Desktop Service') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'NoMatchingProvidersFound' 'ObjectNotFound' ([Exception]::new('kein Anbieter')))) }
+        return New-Objekt @{ Name = $ListProvider }
+    }
+    if ($script:lage.LogFehlt -contains $log) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'NoMatchingLogsFound' 'ObjectNotFound' ([Exception]::new('kein Protokoll auf SRV-GEHEIM01')))) }
+    if ($script:lage.Gesperrt -contains $log) {
+        # Windows meldet fehlende Rechte teils als «keine Ereignisse»
+        if ($ListLog) { return New-Objekt @{ RecordCount = $null; IsEnabled = $true } }
+        $PSCmdlet.ThrowTerminatingError($nichts)
+    }
+    $leer = $script:lage.LeeresLog -contains $log
+    if ($ListLog) { return New-Objekt @{ RecordCount = $(if ($leer) { 0 } else { 100 }); IsEnabled = $true } }
+    if ($leer) { $PSCmdlet.ThrowTerminatingError($nichts) }
+    if ($Oldest) { return New-Ereignis 1 'x' @() 4 '' (24 * $script:lage.AeltesterTage) }
+    $quelle = ''; if ($FilterXPath -match "@Name='([^']+)'") { $quelle = $Matches[1] }
+    $ids = @([regex]::Matches($FilterXPath, 'EventID=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
+    $stufen = @([regex]::Matches($FilterXPath, 'Level=(\d)') | ForEach-Object { [int]$_.Groups[1].Value })
+    $treffer = @(Get-Vorrat $log | Where-Object { (-not $quelle -or $_.ProviderName -eq $quelle) -and (-not $ids -or $ids -contains $_.Id) -and (-not $stufen -or $stufen -contains $_.Level) } | Select-Object -First $MaxEvents)
+    if (-not $treffer) { $PSCmdlet.ThrowTerminatingError($nichts) }
+    $treffer
+}
 
 Export-ModuleMember -Function *

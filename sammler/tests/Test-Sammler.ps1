@@ -20,6 +20,8 @@ if (-not $Eingeschraenkt) {
     Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
     Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $liste.NurIn.Keys) -match 'System\.Net|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
 
+    Pruefe 'Meldungstexte werden nie gelesen' (-not (Find-Ast $q.Ast 'MemberExpressionAst' | Where-Object { "$($_.Member.Extent.Text)" -eq 'Message' }))
+
     # --- Gegenprobe: Jede Prüfung muss einen Verstoss finden ---
     $b = Read-Quelltext 'Set-ItemProperty HKLM:\X Y 1; $x = "a"; & $x; "a" > C:\b.txt; function Read-X { Set-Content a b }'
     Pruefe 'Gegenprobe: Set-ItemProperty, & $x, Umleitung und Set-Content fallen auf' (@(Get-FremdeBefehle $b $liste).Count -eq 4)
@@ -104,6 +106,49 @@ Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
 Pruefe 'Version: Entra ID nicht lesbar heisst null, nicht «nein»' ($null -eq $v.Daten.Geraet.InEntra -and $v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Geraet/InEntra')
 Pruefe 'Version: ohne Office ein leeres Objekt' ((Json $v.Daten) -match '"Office":\{\}')
 Set-Lage
+
+# --- Ereignisse ---
+Set-Kultur 'de-DE'
+$e = Read-Ereignis 14 ''; $x = $e.Daten; $j = Json $x
+function Gruppe([int]$Id, [string]$Programm) { @($x.Gruppen | Where-Object { $_.Id -eq $Id -and ($_.Programm -eq $Programm -or -not $Programm) }) }
+$g = @(Gruppe 1000)
+Pruefe 'Absturz mit Programm, Modul und Code' ($e.Status -eq 'gelesen' -and $g.Count -eq 1 -and $g[0].Anzahl -eq 3 -and $g[0].Programm -eq 'OUTLOOK.EXE' -and $g[0].Modul -eq 'beispiel-addin.dll' -and $g[0].Code -eq '0xC0000005' -and $g[0].Stufe -eq 'Fehler' -and $g[0].Quelle -eq 'Application Error')
+$g = @(Gruppe 1026)
+Pruefe 'Text der .NET-Ausnahme: nur Programm und Ausnahmetyp' ($g[0].Programm -eq 'beispiel.exe' -and $g[0].Code -eq 'System.IO.FileNotFoundException')
+Pruefe 'Outlook 45: jedes Add-in mit Ladezeit' (@(Gruppe 45).Count -eq 2 -and @(Gruppe 45 'Beispiel.Addin')[0].MaxMillisekunden -eq 1200)
+Pruefe 'Outlook 63: nur Stufe Fehler' (@(Gruppe 63).Count -eq 1 -and @(Gruppe 63)[0].Anzahl -eq 1)
+Pruefe 'Profile 1511: zwei Benutzer, nur gezählt' (@(Gruppe 1511)[0].Anzahl -eq 2 -and @(Gruppe 1511)[0].AnzahlBenutzer -eq 2)
+Pruefe 'NETLOGON 5719: Code aus Binärdaten' (@(Gruppe 5719)[0].Code -eq '0xC00000E5')
+Pruefe 'Dienst pro Benutzer ohne Sitzungsanhang, 7009 an zweiter Stelle' (@(Gruppe 7031)[0].Programm -eq 'Beispieldienst' -and @(Gruppe 7009)[0].Programm -eq 'Zweitdienst')
+Pruefe 'Bluescreen mit Fehlercode' (@($x.Gruppen | Where-Object { $_.Quelle -like '*SystemErrorReporting' })[0].Code -eq '0x0000009f')
+$g = @(Gruppe 26 | ForEach-Object { $_.Textklasse })
+Pruefe 'FSLogix 26: bekannter Text oder «nicht eingeordnet»' ($g.Count -eq 2 -and $g -contains 'Gruppen-SIDs des Computers' -and $g -contains 'nicht eingeordnet')
+$w = @($x.Weitere | Where-Object { $_.Id -eq 1002 })
+Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 5)
+Pruefe 'Weitere: ohne Ereignisse der festen Liste' (-not @($x.Weitere | Where-Object { $_.Id -in 1000, 63, 5719 }))
+Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users')
+Pruefe 'Zeitraum: gewählt und voll gelesen' ($x.TageGewaehlt -eq 14 -and $x.Protokolle[0].TageGelesen -eq 14 -and $x.LetzterStart)
+$c = @($x.Quellen | Where-Object { $_.Quelle -eq 'Citrix Desktop Service' })
+Pruefe 'Unbekannter Anbieter: nicht gelesen statt null Ereignisse' ($c[0].Gelesen -eq $false -and $c[0].Grund -eq 'Quelle auf diesem System nicht vorhanden')
+Pruefe 'Quellen mit null Ereignissen gelten als gelesen' (@($x.Quellen | Where-Object { $_.Quelle -eq 'disk' })[0].Gelesen -eq $true)
+
+Set-Lage @{ AeltesterTage = 9 }; $x = (Read-Ereignis 14 '').Daten
+Pruefe 'Kurzer Zeitraum mit Punkt, auch bei deutscher Ländereinstellung' ($x.Protokolle[0].TageGelesen -ge 8.9 -and $x.Protokolle[0].TageGelesen -le 9.1 -and (Json $x) -match '"TageGelesen":(9|8\.9|9\.1)(\.0)?[,}]')
+Set-Lage @{ Gesperrt = @('System') }; $e = Read-Ereignis 14 ''; $x = $e.Daten
+Pruefe 'Fehlendes Recht gilt nicht als null Ereignisse' ($e.Status -eq 'teilweise' -and -not $x.Protokolle[1].Lesbar -and @($x.Quellen | Where-Object { $_.Protokoll -eq 'System' -and $_.Gelesen }).Count -eq 0 -and $e.Grund -match 'System')
+Set-Lage @{ LeeresLog = @('System') }; $e = Read-Ereignis 14 ''; $x = $e.Daten
+Pruefe 'Leeres Protokoll: lesbar, ohne Zeitraum, kein Fehler' ($e.Status -eq 'gelesen' -and $x.Protokolle[1].Lesbar -and $null -eq $x.Protokolle[1].TageGelesen)
+Set-Lage @{ LogFehlt = @('Microsoft-FSLogix-Apps/Operational') }; $e = Read-Ereignis 14 ''
+Pruefe 'FSLogix nicht installiert: Rest bleibt gelesen' ($e.Status -eq 'gelesen' -and @($e.Daten.Quellen | Where-Object { $_.Quelle -like '*FSLogix*' })[0].Grund -eq 'Protokoll nicht vorhanden')
+Set-Lage @{ Viele = $true }; $e = Read-Ereignis 14 ''
+Pruefe 'Grenze erreicht: teilweise, mit Grund' ($e.Status -eq 'teilweise' -and $e.Grund -match 'Abgeschnitten nach 5000 Einträgen')
+Set-Lage @{ NichtErreichbar = @('CTX-W003') }; $e = Read-Ereignis 14 'CTX-W003'
+Pruefe 'Weiterer Worker nicht erreichbar: nicht gelesen, ohne Namen im Grund' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match '^System nicht erreichbar' -and $e.Grund -notmatch 'CTX')
+$vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'CTX-W002'
+$neu = @(Get-Abfragen | Select-Object -Skip $vorher)
+Pruefe 'Weiterer Worker: jede Abfrage geht an diesen Worker' ($e.Status -eq 'gelesen' -and $e.Daten.LetzterStart -and @($neu | Where-Object { $_.Computer -ne 'CTX-W002' }).Count -eq 0)
+Pruefe 'Höchstens 30 Tage in jeder Abfrage' (@($neu | Where-Object { $_.XPath -match '<= (\d+)' -and [long]$Matches[1] -gt 2592000000 }).Count -eq 0)
+Set-Lage; Set-Kultur 'en-US'
 
 $stand = Get-Pruefstand
 Write-Host "`n$($stand.Anzahl) Prüfungen, $($stand.Fehler) Fehler"

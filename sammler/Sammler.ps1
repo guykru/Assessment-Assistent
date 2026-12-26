@@ -238,6 +238,236 @@ function Read-Version {
 }
 
 # =====================================================================
+# Lesen: Ereignisse
+# =====================================================================
+
+$script:LogDefender = 'Microsoft-Windows-Windows Defender/Operational'
+$script:LogFSLogix = 'Microsoft-FSLogix-Apps/Operational'
+$script:Protokolle = 'Application', 'System', $script:LogDefender, $script:LogFSLogix
+$script:MaxProQuelle = 5000
+$script:MaxWeitere = 20000
+
+# Feste Liste. «Art» bestimmt, welche Felder übernommen werden. «Zahl» heisst: nur zählen.
+$script:Ereignisliste = @(
+    @{ Quelle = 'Application Error'; Protokoll = 'Application'; Ids = @(1000); Art = 'Absturz' }
+    @{ Quelle = 'Windows Error Reporting'; Protokoll = 'Application'; Ids = @(1001); Art = 'Zahl' }
+    @{ Quelle = '.NET Runtime'; Protokoll = 'Application'; Ids = @(1026); Art = 'DotNet' }
+    @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(45, 59); Art = 'Addin' }
+    @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
+    @{ Quelle = 'Microsoft Office 16'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
+    @{ Quelle = 'Microsoft-Windows-User Profiles Service'; Protokoll = 'Application'; Ids = @(1511, 1530, 1542); Art = 'Zahl' }
+    @{ Quelle = 'Citrix Desktop Service'; Protokoll = 'Application'; Ids = @(1001, 1002, 1017, 1022); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Kernel-Power'; Protokoll = 'System'; Ids = @(41); Art = 'Zahl' }
+    @{ Quelle = 'EventLog'; Protokoll = 'System'; Ids = @(6008); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-WER-SystemErrorReporting'; Protokoll = 'System'; Ids = @(1001); Art = 'Bluescreen' }
+    @{ Quelle = 'Service Control Manager'; Protokoll = 'System'; Ids = @(7000, 7001, 7009, 7011, 7022, 7031, 7034); Art = 'Dienst' }
+    @{ Quelle = 'Microsoft-Windows-Resource-Exhaustion-Detector'; Protokoll = 'System'; Ids = @(2004); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-GroupPolicy'; Protokoll = 'System'; Ids = @(1058, 1129); Art = 'Zahl' }
+    @{ Quelle = 'NETLOGON'; Protokoll = 'System'; Ids = @(5719); Art = 'Netlogon' }
+    @{ Quelle = 'disk'; Protokoll = 'System'; Ids = @(153); Art = 'Zahl' }
+    @{ Quelle = 'Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Windows Defender'; Protokoll = $script:LogDefender; Ids = @(1008, 1116, 1118, 1119, 2001, 2003, 3002, 5001, 5007, 5008, 5010, 5012, 5013); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-FSLogix-Apps'; Protokoll = $script:LogFSLogix; Ids = @(26); Art = 'FSLogix' }
+)
+
+# Meldet den laufenden Schritt. Fenster und Textmodus setzen $script:Melder.
+# Antwortet der Melder mit $true, bricht der Lauf nach diesem Schritt ab.
+$script:Melder = $null; $script:Abbruch = $false
+function Send-Fortschritt([string]$Text, $Ergebnis) {
+    if ($script:Melder -and (& $script:Melder $script:Bereich $Text $Ergebnis) -eq $true) { $script:Abbruch = $true }
+}
+
+function Get-Stufe($Level) {
+    switch ([int]$Level) { 1 { 'Kritisch' } 2 { 'Fehler' } 3 { 'Warnung' } default { 'Information' } }
+}
+
+# Ohne lesbaren ältesten Eintrag gilt ein Protokoll als nicht lesbar:
+# Windows meldet fehlende Rechte teils als «keine Ereignisse».
+function Get-Protokollstand([string]$Name, [hashtable]$Ziel) {
+    $r = @{ Name = $Name; Lesbar = $false; Grund = ''; Aeltester = $null }
+    try { $l = Get-WinEvent @Ziel -ListLog $Name }
+    catch { $r.Grund = Get-Grund $_; return $r }
+    if ($l.IsEnabled -eq $false) { $r.Grund = 'Protokoll ist ausgeschaltet'; return $r }
+    try { $r.Aeltester = (Get-WinEvent @Ziel -LogName $Name -MaxEvents 1 -Oldest).TimeCreated; $r.Lesbar = $true }
+    catch {
+        if ("$($_.FullyQualifiedErrorId)" -notmatch 'NoMatchingEventsFound') { $r.Grund = Get-Grund $_ }
+        elseif ($l.RecordCount -eq 0) { $r.Lesbar = $true }
+        else { $r.Grund = 'Einträge nicht lesbar, vermutlich fehlt ein Recht' }
+    }
+    $r
+}
+
+function Get-LetzterStart([hashtable]$Ziel) {
+    try {
+        if ($Ziel.Count -eq 0) { return (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime }
+        # 6005: Der Ereignisprotokolldienst wurde gestartet, also kurz nach dem Start des Systems
+        (Get-WinEvent @Ziel -LogName 'System' -FilterXPath "*[System[Provider[@Name='EventLog'] and EventID=6005]]" -MaxEvents 1).TimeCreated
+    }
+    catch { $null }
+}
+
+function Get-Feld($Ereignis, [int]$Nr) {
+    $p = @($Ereignis.Properties)
+    if ($Nr -lt $p.Count) { return $p[$Nr].Value }
+    $null
+}
+
+# Liefert zu einem Ereignis eine oder mehrere Zeilen mit bereinigten Feldern. Freitext wird nie übernommen.
+function Get-Zeilen($Ereignis, [string]$Art) {
+    $z = @{ Programm = ''; Modul = ''; Code = ''; Textklasse = ''; Ms = 0 }
+    switch ($Art) {
+        'Absturz' {
+            $z.Programm = Get-Dateiname (Get-Feld $Ereignis 0); $z.Modul = Get-Dateiname (Get-Feld $Ereignis 3)
+            $c = Get-Feld $Ereignis 6
+            if ($c -is [string]) { $c = $c -replace '^0x', '' } elseif ($null -ne $c) { $c = '{0:x8}' -f $c }
+            if ($c -match '^[0-9a-fA-F]{1,8}$') { $z.Code = '0x' + $c.ToUpper().PadLeft(8, '0') }
+        }
+        'DotNet' {
+            $t = "$(Get-Feld $Ereignis 0)"
+            if ($t -match '(?im)^\s*(Application|Anwendung)\s*:\s*([^\r\n]+)') { $z.Programm = Get-Dateiname $Matches[2].Trim() }
+            if ($t -match '([A-Za-z_]\w*(\.\w+)+Exception)\b') { $z.Code = $Matches[1] }
+            if (-not $z.Programm) { $z.Textklasse = 'nicht erkannt' }
+        }
+        'Bluescreen' { if ("$(Get-Feld $Ereignis 0)" -match '^(0x[0-9a-fA-F]{8,16})') { $z.Code = $Matches[1] } }
+        'Dienst' {
+            $nr = 0; if ($Ereignis.Id -eq 7009 -or $Ereignis.Id -eq 7011) { $nr = 1 }
+            # Dienste pro Benutzer tragen einen Sitzungsanhang
+            $z.Programm = (Get-Bereinigt "$(Get-Feld $Ereignis $nr)") -replace '_[0-9a-f]{4,}$', ''
+        }
+        'Netlogon' {
+            foreach ($p in @($Ereignis.Properties)) {
+                $b = $p.Value
+                if ($b -is [byte[]] -and $b.Length -ge 4) { $z.Code = '0x{0:X2}{1:X2}{2:X2}{3:X2}' -f $b[3], $b[2], $b[1], $b[0] }
+            }
+        }
+        'FSLogix' {
+            $t = (@($Ereignis.Properties) | ForEach-Object { "$($_.Value)" }) -join ' '
+            $z.Textklasse = 'nicht eingeordnet'
+            if ($t -match "computer's group SIDs") { $z.Textklasse = 'Gruppen-SIDs des Computers' }
+            if ($t -match '0x[0-9a-fA-F]{8}\b') { $z.Code = $Matches[0] }
+        }
+        'Addin' {
+            # Pro Add-in ein Abschnitt, der bis zum nächsten ProgID reicht
+            $teile = @("$(Get-Feld $Ereignis 0)" -split '(?im)^\s*ProgID\s*:' | Select-Object -Skip 1)
+            if ($teile.Count -eq 0) { $z.Textklasse = 'nicht erkannt'; return $z }
+            foreach ($teil in $teile) {
+                $ms = 0; if ($teil -match '(?im)^\s*(Boot Time|Time Taken)[^:\r\n]*:\s*(\d{1,9})') { $ms = [int]$Matches[2] }
+                @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $ms }
+            }
+            return
+        }
+    }
+    $z
+}
+
+# Liest ein Protokoll und ruft pro Ereignis $Aktion auf. Liefert Anzahl und Grund einer Lücke.
+function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung, [int]$Tage, [int]$Max, [scriptblock]$Aktion) {
+    $r = @{ Anzahl = 0; Grund = ''; Leer = $false }
+    $xpath = "*[System[$Bedingung and TimeCreated[timediff(@SystemTime) <= $([long]$Tage * 86400000)]]]"
+    try {
+        Get-WinEvent @Ziel -LogName $Protokoll -FilterXPath $xpath -MaxEvents $Max | ForEach-Object {
+            $r.Anzahl++
+            # Das Fenster bleibt auch bei Tausenden Einträgen bedienbar
+            if ($r.Anzahl % 200 -eq 0) { Send-Fortschritt "Zählt Einträge in «$Protokoll»" }
+            & $Aktion $_
+        }
+        if ($r.Anzahl -ge $Max) { $r.Grund = "Abgeschnitten nach $Max Einträgen" }
+    }
+    catch {
+        if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $r.Leer = $true } else { $r.Grund = Get-Grund $_ }
+    }
+    $r
+}
+
+function Read-Ereignis([int]$Tage, [string]$Computer) {
+    $ziel = @{}; if ($Computer) { $ziel = @{ ComputerName = $Computer } }
+    $jetzt = Get-Date; $von = $jetzt.AddDays(-1 * $Tage)
+    $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0
+
+    foreach ($p in $script:Protokolle) {
+        $s = $staende[$p] = Get-Protokollstand $p $ziel
+        if ($s.Lesbar -or $s.Grund -eq 'Protokoll nicht vorhanden') { continue }
+        # Antwortet ein anderes System schon beim ersten Protokoll nicht, dauert jeder weitere Versuch lange
+        if ($Computer -and $staende.Count -eq 1) {
+            if ($s.Grund -like 'Anderer Fehler*') { return New-NichtGelesen 'System nicht erreichbar: Name, Netz oder Firewall prüfen' }
+            return New-NichtGelesen $s.Grund
+        }
+        $luecken += "${p}: $($s.Grund)"
+    }
+    if (-not @($staende.Values | Where-Object { $_.Lesbar })) { return New-NichtGelesen ($luecken -join '. ') }
+
+    foreach ($q in $script:Ereignisliste) {
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        $eintrag = [ordered]@{ Quelle = $q.Quelle; Protokoll = $q.Protokoll; Ids = $q.Ids; Gelesen = $true; Grund = '' }
+        $quellen += $eintrag
+        if (-not $staende[$q.Protokoll].Lesbar) { $eintrag.Gelesen = $false; $eintrag.Grund = $staende[$q.Protokoll].Grund; continue }
+        Send-Fortschritt "Liest «$($q.Quelle)»"
+
+        $bedingung = "Provider[@Name='$($q.Quelle)'] and (" + (@($q.Ids | ForEach-Object { "EventID=$_" }) -join ' or ') + ')'
+        if ($q.NurFehler) { $bedingung += ' and Level=2' }
+        $r = Read-Protokoll $ziel $q.Protokoll $bedingung $Tage $script:MaxProQuelle {
+            param($e)
+            $stufe = Get-Stufe $e.Level
+            foreach ($z in @(Get-Zeilen $e $q.Art)) {
+                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse) -join '|'
+                if (-not $gruppen.Contains($k)) {
+                    $gruppen[$k] = [ordered]@{ Quelle = $q.Quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
+                        Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated }
+                    $benutzer[$k] = @{}
+                }
+                $g = $gruppen[$k]; $g.Anzahl++
+                if ($e.TimeCreated -lt $g.Erste) { $g.Erste = $e.TimeCreated }
+                if ($e.TimeCreated -gt $g.Letzte) { $g.Letzte = $e.TimeCreated }
+                if ($z.Ms -gt $g.MaxMillisekunden) { $g.MaxMillisekunden = $z.Ms }
+                # Benutzer nur zählen, die SID wird nicht übernommen
+                if ("$($e.UserId)" -match '^S-1-(5-21|12-1)-') { $benutzer[$k]["$($e.UserId)"] = 1; $g.AnzahlBenutzer = $benutzer[$k].Count }
+            }
+        }
+        $anzahl += $r.Anzahl
+        if ($r.Leer) {
+            # Null Ereignisse zählen nur, wenn es die Quelle auf diesem System gibt
+            try { $null = Get-WinEvent @ziel -ListProvider $q.Quelle }
+            catch { $eintrag.Gelesen = $false; $eintrag.Grund = 'Quelle auf diesem System nicht vorhanden' }
+        }
+        elseif ($r.Grund) {
+            $eintrag.Gelesen = $r.Grund -like 'Abgeschnitten*'; $eintrag.Grund = $r.Grund
+            $luecken += "$($q.Quelle): $($r.Grund)"
+        }
+    }
+
+    # Alle übrigen Warnungen und Fehler: nur Quelle, ID, Stufe und Anzahl
+    $fest = @{}; foreach ($q in $script:Ereignisliste) { foreach ($id in $q.Ids) { $fest["$($q.Quelle)|$id"] = 1 } }
+    foreach ($s in $staende.Values) {
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        if (-not $s.Lesbar) { continue }
+        Send-Fortschritt "Zählt Warnungen und Fehler in «$($s.Name)»"
+        $r = Read-Protokoll $ziel $s.Name '(Level=1 or Level=2 or Level=3)' $Tage $script:MaxWeitere {
+            param($e)
+            if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
+            $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
+            if (-not $weitere.Contains($k)) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0 } }
+            $weitere[$k].Anzahl++
+        }
+        if ($r.Grund) { $s.Grund = "Weitere Warnungen und Fehler: $($r.Grund)"; $luecken += "$($s.Name): $($r.Grund)" }
+    }
+    foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
+
+    $protokolle = @(foreach ($s in $staende.Values) {
+            $gelesen = $null
+            if ($s.Aeltester) {
+                $ab = $von; if ($s.Aeltester -gt $von) { $ab = $s.Aeltester }
+                $gelesen = [int](($jetzt - $ab).TotalDays * 10) / 10
+            }
+            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = $gelesen }
+        })
+    foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
+    $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach (Get-LetzterStart $ziel)
+        Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Weitere = @($weitere.Values) }
+    New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
+}
+
+# =====================================================================
 # Start
 # =====================================================================
 
