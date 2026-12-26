@@ -1,10 +1,10 @@
 ﻿# Alles, was der Sammler aufrufen darf. Was hier fehlt, lässt den Test «Nur erlaubte Befehle» scheitern.
 @{
     # Lesen vom System
-    Lesend          = @()
+    Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem')
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
-    Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object')
+    Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object', 'Where-Object')
 
     # Wirkung nach aussen: nur in den genannten Funktionen
     NurIn           = @{}

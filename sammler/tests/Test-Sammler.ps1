@@ -72,6 +72,39 @@ Pruefe 'Grund: Modul fehlt' ((Grund 'Modules_ModuleNotFound,x' 'ResourceUnavaila
 $g = Grund 'x SRV-GEHEIM01' 'NotSpecified' 'Fehler auf SRV-GEHEIM01' -2147023838
 Pruefe "Grund: unbekannter Fehler nur mit Art und Code ($g)" ($g -match '0x80070422' -and $g -notmatch 'GEHEIM')
 
+# --- Defender ---
+function Json($Wert) { ConvertTo-Json $Wert -Depth 8 -Compress }
+Set-Lage; $d = Read-Defender
+Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 5 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
+Pruefe 'Defender: Ausschluss bleibt Liste' ((Json $d.Daten) -match '"ExclusionPath":\["C:\\\\Users\\\\\[Benutzer\]')
+Set-Lage @{ Admin = $false }; $d = Read-Defender
+Pruefe 'Defender ohne Administrator: teilweise, Ausschlüsse nicht lesbar' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath' -and $d.Grund -match '^Ausschlüsse fehlen')
+Pruefe 'Defender ohne Administrator: Platzhalter steht nicht in den Daten' ((Json $d.Daten) -notmatch 'N/A|ExclusionPath' -and (Json $d.Daten) -match 'DisableRealtimeMonitoring')
+Set-Lage @{ ZustandAus = $true }; $d = Read-Defender
+Pruefe 'Defender: nur der Zustand fehlt' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Zustand' -and $d.Daten.Einstellungen)
+Set-Lage @{ DefenderAus = $true }; $d = Read-Defender
+Pruefe 'Defender aus: nicht gelesen' ($d.Status -eq 'nicht gelesen' -and $d.Grund -match 'Defender-Dienst' -and -not $d.Daten)
+
+# --- FSLogix ---
+Set-Lage; $f = Read-FSLogix; $j = Json $f.Daten
+Pruefe 'FSLogix: voller Schlüssel als Name, Liste bleibt Liste' ($f.Status -eq 'gelesen' -and $f.Daten['HKLM\SOFTWARE\FSLogix\Profiles'].Enabled -eq 1 -and $j -match '"VHDLocations":\[')
+Pruefe 'FSLogix: ohne Sitzungen, SIDs und Speicherschlüssel' ($j -notmatch 'Sessions|S-1-5-21-1|GEHEIM|erika' -and $j -match 'ObjectSpecific\\\\Konto-')
+Set-Lage @{ FslogixFehlt = $true }; $f = Read-FSLogix
+Pruefe 'FSLogix fehlt: nicht gelesen' ($f.Status -eq 'nicht gelesen' -and $f.Grund -eq 'FSLogix nicht installiert')
+Set-Lage @{ FslogixGesperrt = $true }; $f = Read-FSLogix
+Pruefe 'FSLogix: gesperrter Schlüssel steht in NichtLesbar' ($f.Status -eq 'teilweise' -and @($f.NichtLesbar) -contains 'HKLM\SOFTWARE\FSLogix\Profiles\ObjectSpecific' -and $f.Grund -match '^1 ')
+
+# --- Versionen ---
+Set-Lage; $v = Read-Version; $j = Json $v.Daten
+Pruefe 'Version: Windows mit vollem Build' ($v.Status -eq 'gelesen' -and $v.Daten.Windows.Build -eq '10.0.20348.2849' -and $v.Daten.Windows.InstallationType -eq 'Server')
+Pruefe 'Version: Gerät in der Domäne, nicht in Entra ID' ($v.Daten.Geraet.InDomaene -eq $true -and $v.Daten.Geraet.InEntra -eq $false)
+Pruefe 'Version: Office und Programme, ein Programm bleibt Liste' ($v.Daten.Office.VersionToReport -eq '16.0.17928.20000' -and $j -match '"Programme":\[\{' -and $v.Anzahl -eq 1)
+Pruefe 'Version: ohne Personen' ($j -notmatch 'erika|Registered|Email')
+Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
+Pruefe 'Version: Entra ID nicht lesbar heisst null, nicht «nein»' ($null -eq $v.Daten.Geraet.InEntra -and $v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Geraet/InEntra')
+Pruefe 'Version: ohne Office ein leeres Objekt' ((Json $v.Daten) -match '"Office":\{\}')
+Set-Lage
+
 $stand = Get-Pruefstand
 Write-Host "`n$($stand.Anzahl) Prüfungen, $($stand.Fehler) Fehler"
 if ($stand.Fehler) { exit 1 }

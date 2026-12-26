@@ -131,6 +131,113 @@ function Get-Grund($Fehler) {
 }
 
 # =====================================================================
+# Lesen: Defender, FSLogix, Versionen
+# =====================================================================
+
+# Ergebnis eines Bereichs. Fehlt etwas, wird aus «gelesen» «teilweise».
+# NichtLesbar nennt Einstellungen, die nicht sichtbar waren. Sie gelten nie als «nicht gesetzt».
+function New-Ergebnis($Daten, [int]$Anzahl, [string[]]$NichtLesbar, [string]$Grund) {
+    $status = 'gelesen'
+    if ($Grund) { $status = 'teilweise' }
+    @{ Daten = $Daten; Status = $status; Grund = $Grund; NichtLesbar = @($NichtLesbar | Where-Object { $_ }); Anzahl = $Anzahl }
+}
+function New-NichtGelesen([string]$Grund) {
+    @{ Daten = $null; Status = 'nicht gelesen'; Grund = $Grund; NichtLesbar = @(); Anzahl = 0 }
+}
+
+function Read-Defender {
+    $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
+    foreach ($teil in 'Einstellungen', 'Zustand') {
+        try {
+            if ($teil -eq 'Einstellungen') { $alle = Get-Eigenschaften (Get-MpPreference) @('ComputerID') }
+            else { $alle = Get-Eigenschaften (Get-MpComputerStatus) @('ComputerID') }
+        }
+        catch { $nicht += $teil; $gruende += Get-Grund $_; continue }
+        # Defender zeigt Verborgenes als Text «N/A: …». Das ist kein Wert.
+        $sichtbar = [ordered]@{}
+        foreach ($name in $alle.Keys) {
+            if ("$($alle[$name])" -like 'N/A:*') { $nicht += "$teil/$name" } else { $sichtbar[$name] = $alle[$name] }
+        }
+        $daten[$teil] = $sichtbar; $anzahl += $sichtbar.Count
+    }
+    if ($daten.Count -eq 0) { return New-NichtGelesen $gruende[0] }
+    if ($nicht -like '*/*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
+    New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
+}
+
+function Read-FSLogix {
+    $daten = [ordered]@{}; $nicht = @(); $anzahl = 0; $gefunden = $false
+    foreach ($wurzel in 'HKLM:\SOFTWARE\FSLogix', 'HKLM:\SOFTWARE\Policies\FSLogix') {
+        if (-not (Test-Path -LiteralPath $wurzel)) { continue }
+        $gefunden = $true; $gesperrt = @()
+        $schluessel = @(Get-Item -LiteralPath $wurzel) + @(Get-ChildItem -LiteralPath $wurzel -Recurse -ErrorAction SilentlyContinue -ErrorVariable gesperrt)
+        foreach ($g in $gesperrt) { $nicht += "$($g.TargetObject)" }
+        foreach ($k in $schluessel) {
+            # «Sessions» enthält Angaben zu angemeldeten Benutzern
+            if ($k.Name -match '\\Sessions(\\|$)') { continue }
+            try {
+                $werte = [ordered]@{}; $gelesen = Get-ItemProperty -LiteralPath $k.PSPath
+                if ($gelesen) { $werte = Get-Eigenschaften $gelesen @() }
+                $daten[(Get-Schluesselname $k.Name)] = $werte; $anzahl += $werte.Count
+            }
+            catch { $nicht += $k.Name }
+        }
+    }
+    if (-not $gefunden) { return New-NichtGelesen 'FSLogix nicht installiert' }
+    $nicht = @($nicht | Where-Object { $_ -notmatch '\\Sessions(\\|$)' } | ForEach-Object { Get-Schluesselname $_ })
+    $grund = ''
+    if ($nicht.Count) { $grund = "$($nicht.Count) Registry-Schlüssel nicht lesbar" }
+    New-Ergebnis $daten $anzahl $nicht $grund
+}
+function Get-Schluesselname([string]$Name) { (Get-Bereinigt $Name) -replace '^(HKEY_LOCAL_MACHINE|HKLM:)', 'HKLM' }
+
+function Read-Version {
+    $nicht = @(); $gruende = @()
+    try { $w = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' }
+    catch { return New-NichtGelesen (Get-Grund $_) }
+    $windows = [ordered]@{ ProductName = Get-Einfach $w.ProductName; DisplayVersion = Get-Einfach $w.DisplayVersion
+        Build = "10.0.$($w.CurrentBuild).$($w.UBR)"; InstallationType = Get-Einfach $w.InstallationType }
+
+    $geraet = [ordered]@{ InDomaene = $null; InEntra = $null }
+    try { $geraet.InDomaene = [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain }
+    catch { $nicht += 'Geraet/InDomaene'; $gruende += 'Mitgliedschaft in der Domäne: ' + (Get-Grund $_) }
+    try {
+        $join = 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo'
+        $geraet.InEntra = [bool]((Test-Path -LiteralPath $join) -and @(Get-ChildItem -LiteralPath $join).Count)
+    }
+    catch { $nicht += 'Geraet/InEntra'; $gruende += 'Mitgliedschaft in Entra ID: ' + (Get-Grund $_) }
+
+    $office = [ordered]@{}
+    $pfad = 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
+    if (Test-Path -LiteralPath $pfad) {
+        try {
+            $c = Get-ItemProperty -LiteralPath $pfad
+            foreach ($n in 'VersionToReport', 'Platform', 'UpdateChannel', 'CDNBaseUrl', 'UpdatesEnabled', 'SharedComputerLicensing', 'ProductReleaseIds') { $office[$n] = Get-Einfach $c.$n }
+        }
+        catch { $nicht += 'Office'; $gruende += 'Office: ' + (Get-Grund $_) }
+    }
+
+    $programme = @(); $fehlt = 0
+    foreach ($wurzel in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+        if (-not (Test-Path -LiteralPath $wurzel)) { continue }
+        $gesperrt = @()
+        foreach ($k in @(Get-ChildItem -LiteralPath $wurzel -ErrorAction SilentlyContinue -ErrorVariable gesperrt)) {
+            try {
+                $v = Get-ItemProperty -LiteralPath $k.PSPath
+                if ($v.DisplayName) {
+                    $programme += [ordered]@{ Name = Get-Einfach $v.DisplayName; Version = Get-Einfach $v.DisplayVersion
+                        Hersteller = Get-Einfach $v.Publisher; Bit32 = ($wurzel -like '*WOW6432*') }
+                }
+            }
+            catch { $fehlt++ }
+        }
+        $fehlt += @($gesperrt).Count
+    }
+    if ($fehlt) { $nicht += 'Programme'; $gruende += "$fehlt installierte Programme nicht lesbar" }
+    New-Ergebnis ([ordered]@{ Windows = $windows; Geraet = $geraet; Office = $office; Programme = $programme }) $programme.Count $nicht ($gruende -join '. ')
+}
+
+# =====================================================================
 # Start
 # =====================================================================
 
