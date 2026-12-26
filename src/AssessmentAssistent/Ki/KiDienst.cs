@@ -31,6 +31,8 @@ public sealed class KiDienst(HttpClient http, ISchluesselablage ablage, Uri adre
     public async Task<KiAntwort> Frage(EreignisId ereignis, CancellationToken ct)
     {
         var schluessel = ablage.Lesen() ?? throw new Abgelehnt(409, "Bitte zuerst den Schlüssel für die KI-Hinweise eintragen.");
+        // Fremde Kopfzeilen lassen sich im SDK nicht abwählen, sie könnten sogar einen anderen Schlüssel mitgeben.
+        Environment.SetEnvironmentVariable("ANTHROPIC_CUSTOM_HEADERS", null);
         var client = new AnthropicClient { ApiKey = schluessel, BaseUrl = adresse.ToString(), HttpClient = http, Timeout = TimeSpan.FromSeconds(60), MaxRetries = 0 };
         BetaMessage antwort;
         try
