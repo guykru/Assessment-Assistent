@@ -16,8 +16,13 @@ public interface ISystemzugriff
 /// <summary>Was beim Klick auf das Symbol geschieht: App im Hintergrund starten, falls sie nicht schon läuft, und den Browser öffnen.</summary>
 public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan warten)
 {
+    /// <summary>Hier hinein schreibt der Dienst, warum er nicht startet, wenn der Berater etwas dagegen tun kann.</summary>
+    public const string Grunddatei = "start-grund.txt";
+    private readonly string _grund = Path.Combine(datenordner, Grunddatei);
+
     public int Ausfuehren()
     {
+        File.Delete(_grund);
         var lage = system.Pruefe();
         if (lage == Startlage.AndereVersion)
         {
@@ -38,6 +43,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
         }
         system.OeffneBrowser(Fehlerseite(lage == Startlage.FremdesProgramm
             ? $"Port {Programm.Port} ist durch ein anderes Programm belegt. Beenden Sie es und starten Sie die App noch einmal."
+            : File.Exists(_grund) ? File.ReadAllText(_grund)
             : $"Einzelheiten stehen in der Datei {Path.Combine(datenordner, Protokoll.Dateiname)}."));
         return 1;
     }
@@ -58,7 +64,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
         while (true)
         {
             var lage = system.Pruefe();
-            if (lage == gewuenscht || DateTime.UtcNow > ende) return lage;
+            if (lage == gewuenscht || File.Exists(_grund) || DateTime.UtcNow > ende) return lage;
             Thread.Sleep(20);
         }
     }

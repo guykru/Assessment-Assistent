@@ -1,9 +1,10 @@
-// Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent -c Release
+// Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent
+// Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
 // Mit BILDER=<Ordner> entstehen Bildschirmfotos.
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const assert = require('assert/strict');
-const fs = require('fs'), os = require('os'), path = require('path');
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { sammlerZip } = require('./zip-erzeugen');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
@@ -27,9 +28,21 @@ fs.writeFileSync(datei, sammlerZip({ 'CTX-W001': system, 'CTX-W002': system }));
 const neuer = path.join(tmp, 'neuer.zip');
 fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27T09:00:00' }));
 
+// Nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
+const GITHUB = 'http://127.0.0.1:5099/';
+let schluesselGilt = true;
+const github = http.createServer((anfrage, antwort) => {
+  if (!schluesselGilt || anfrage.headers.authorization !== 'Bearer github_pat_ERFUNDEN123') { antwort.writeHead(401).end('{}'); return; }
+  const arch = process.arch === 'arm64' ? 'arm64' : 'amd64';
+  const datei = `AssessmentAssistent-99.0.0-docker-${arch}.tar.gz`;
+  antwort.end(JSON.stringify({ tag_name: 'v99.0.0', body: 'Schnellerer Import.\n<img src=y onerror=alert(2)>', published_at: '2027-01-09T08:00:00Z',
+    assets: [datei, datei + '.sig'].map((name, i) => ({ name, size: 48000000, url: `${GITHUB}datei/${i}` })) }));
+});
+
 async function starte() {
-  const app = spawn('dotnet', [path.join(APP, 'bin/Release/net10.0/AssessmentAssistent.dll'), 'dienst'],
-    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln }, stdio: ['ignore', 'pipe', 'pipe'] });
+  await new Promise(r => github.listen(5099, '127.0.0.1', r));
+  const app = spawn('dotnet', [path.join(APP, 'bin/Debug/net10.0/AssessmentAssistent.dll'), 'dienst'],
+    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln, Probe__Api: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = '';
   for (const s of [app.stdout, app.stderr]) s.on('data', d => { ausgabe += d; });
   for (let i = 0; i < 100; i++) {
@@ -158,6 +171,47 @@ async function durchlauf(page, app) {
   await menue('Einstellungen').click();
   await titel('Einstellungen');
   await bild('demo-aus');
+
+  // Updates: Schlüssel eintragen, suchen, abgelaufener Schlüssel
+  await page.getByLabel('Leseschlüssel von GitHub').fill('mit Abstand');
+  await klick('Speichern');
+  await page.getByText('Das ist kein Leseschlüssel von GitHub.').waitFor();
+  await page.getByLabel('Leseschlüssel von GitHub').fill('github_pat_ERFUNDEN123');
+  await bild('updates-schluessel');
+  await klick('Speichern');
+  await text('Leseschlüssel gespeichert');
+  assert.equal(await page.getByLabel('Leseschlüssel von GitHub').count(), 0);
+  assert.ok(!(await page.content()).includes('ERFUNDEN123'));
+  await klick('Nach Updates suchen');
+  await page.getByText('Version 99.0.0 ist da').waitFor();
+  await page.getByText('vom 09.01.2027, 48 MB').waitFor();
+  await page.getByText('<img src=y onerror=alert(2)>').waitFor();
+  assert.equal(await page.locator('img[src="y"]').count(), 0);
+  await bild('updates-neu');
+  await klick('Jetzt aktualisieren');
+  await text('Updates gibt es nur für Windows, Mac und Docker.');
+  // Docker und Neustart: Antworten nachgestellt
+  await page.route('**/api/updates/aktualisieren', r => r.fulfill({ json: { befehle: ['docker load -i daten/updates/x.tar.gz', 'docker compose up -d'] } }));
+  await klick('Jetzt aktualisieren');
+  await text('docker compose up -d');
+  await bild('updates-docker');
+  await page.unroute('**/api/updates/aktualisieren');
+  await page.route('**/api/updates/aktualisieren', r => r.fulfill({ status: 202 }));
+  await page.route('**/api/zustand', async r => {
+    try { await r.fulfill({ json: { ...await (await r.fetch()).json(), version: '99.0.0' } }); }
+    catch { } // Die Seite lädt neu, während die Antwort unterwegs ist
+  });
+  await klick('Nach Updates suchen');
+  await Promise.all([page.waitForEvent('load'), klick('Jetzt aktualisieren')]);
+  await titel('Einstellungen');
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // Eine Abfrage kann noch unterwegs sein
+  await titel('Einstellungen');
+  schluesselGilt = false;
+  await klick('Nach Updates suchen');
+  await text('Der Leseschlüssel ist ungültig oder abgelaufen. Bitte einen neuen eintragen.');
+  await klick('Schlüssel entfernen');
+  await page.getByLabel('Leseschlüssel von GitHub').waitFor();
+
   await klick('Demo-Modus einschalten');
   await titel('Wo stehen die Kunden?');
   await band.waitFor();
@@ -177,6 +231,8 @@ async function durchlauf(page, app) {
   await menue('Einstellungen').click();
   await titel('Einstellungen');
   await band.waitFor();
+  await text('Im Demo-Modus sind Updates gesperrt.');
+  assert.equal(await page.getByRole('button', { name: 'Nach Updates suchen' }).count(), 0);
   await klick('Demo-Daten zurücksetzen');
   await klick('Zurücksetzen');
   await titel('Wo stehen die Kunden?');
@@ -237,6 +293,7 @@ async function durchlauf(page, app) {
     process.exitCode = 1;
   } finally {
     await browser?.close();
+    github.close();
     if (app && app.exitCode === null) { app.kill(); await new Promise(r => app.on('exit', r)); }
     fs.rmSync(tmp, { recursive: true, force: true });
   }

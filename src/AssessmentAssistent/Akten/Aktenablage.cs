@@ -57,6 +57,9 @@ public sealed class Aktenablage(Datenbank db)
 
     public void Loeschen(long id)
     {
+        Hole(id);
+        // Zuerst die Kopie vom letzten Update: Klappt das nicht, bleibt der Kunde sichtbar und lässt sich noch einmal löschen.
+        db.EntferneSicherung();
         using (var v = db.Oeffnen())
             if (v.Fuehre("DELETE FROM akte WHERE id=$1", id) == 0) throw Unbekannt();
         db.Bereinigen();

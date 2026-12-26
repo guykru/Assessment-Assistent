@@ -1,0 +1,27 @@
+#if DEBUG
+namespace AssessmentAssistent.Updates;
+
+/// <summary>
+/// Für Prüfungen mit einem nachgestellten GitHub. Gibt es nur im Debug-Bau: In einer veröffentlichten App lassen sich
+/// weder die Adresse noch der vertraute Schlüssel von aussen ändern.
+/// </summary>
+public static class Probe
+{
+    public static void Einrichten(IServiceCollection dienste, IConfiguration angaben, Updatequelle quelle)
+    {
+        if (angaben["Probe:Api"] is not { Length: > 0 } api) return;
+        dienste.AddSingleton(quelle with { Api = new(api), Vertraute = [angaben["Probe:Schluessel"] ?? ""] });
+        if (OperatingSystem.IsLinux()) dienste.AddSingleton<ISchluesselablage>(new ImSpeicher());
+    }
+
+    private sealed class ImSpeicher : ISchluesselablage
+    {
+        private string? _wert;
+        public bool Aenderbar => true;
+        public bool Vorhanden => _wert is not null;
+        public string? Lesen() => _wert;
+        public void Speichern(string schluessel) => _wert = schluessel;
+        public void Entfernen() => _wert = null;
+    }
+}
+#endif

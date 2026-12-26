@@ -19,8 +19,8 @@ concurrency:
 
 env:
   VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.1.{0}', github.run_number) }}
-  # Nur für die Prüfung, dass ein Update die Akten behält
-  VERSION_NEU: 99.0.${{ github.run_number }}
+  # Älterer Debug-Bau, von dem aus die Prüfung aktualisiert
+  VERSION_ALT: 0.0.1
 
 jobs:
   windows:
@@ -43,13 +43,18 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           dotnet tool install --global wix --version 5.0.2
-          foreach ($v in $env:VERSION, $env:VERSION_NEU) {
-            dotnet publish src/AssessmentAssistent -c Release -r win-x64 --self-contained -p:Version=$v -o "publish\$v"
+          foreach ($v in $env:VERSION, $env:VERSION_ALT) {
+            $art = if ($v -eq $env:VERSION_ALT) { 'Debug' } else { 'Release' }
+            dotnet publish src/AssessmentAssistent -c $art -r win-x64 --self-contained -p:Version=$v -o "publish\$v"
             wix build installer/windows/Package.wxs -arch x64 -culture de-DE -d "PublishDir=$PWD\publish\$v" -d "Version=$v" -o "msi\AssessmentAssistent-$v.msi"
           }
 
+      # Hier läuft auch die Ablage des Leseschlüssels gegen das echte Windows.
+      - name: Tests
+        run: dotnet test tests/AssessmentAssistent.Tests -c Release
+
       - name: Installieren, aktualisieren, entfernen
-        run: tests/paket-windows.ps1 -Alt "$PWD\msi\AssessmentAssistent-$env:VERSION.msi" -Neu "$PWD\msi\AssessmentAssistent-$env:VERSION_NEU.msi" -VersionAlt $env:VERSION -VersionNeu $env:VERSION_NEU
+        run: tests/paket-windows.ps1 -Alt "$PWD\msi\AssessmentAssistent-$env:VERSION_ALT.msi" -Neu "$PWD\msi\AssessmentAssistent-$env:VERSION.msi" -VersionAlt $env:VERSION_ALT -VersionNeu $env:VERSION
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -78,10 +83,15 @@ jobs:
         run: |
           installer/mac/bauen.sh x64 "$VERSION" zip
           installer/mac/bauen.sh arm64 "$VERSION" zip
+          KONFIGURATION=Debug installer/mac/bauen.sh x64 "$VERSION_ALT" alt
+
+      # Hier läuft auch die Ablage des Leseschlüssels gegen den echten Schlüsselbund.
+      - name: Tests
+        run: dotnet test tests/AssessmentAssistent.Tests -c Release
 
       - name: Pakete prüfen
         run: |
-          tests/paket-mac.sh "zip/AssessmentAssistent-$VERSION-mac-x64.zip" "$VERSION" x86_64
+          tests/paket-mac.sh "zip/AssessmentAssistent-$VERSION-mac-x64.zip" "$VERSION" x86_64 "alt/AssessmentAssistent-$VERSION_ALT-mac-x64.zip" "$VERSION_ALT"
           tests/paket-mac.sh "zip/AssessmentAssistent-$VERSION-mac-arm64.zip" "$VERSION" arm64
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

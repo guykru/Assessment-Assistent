@@ -6,6 +6,9 @@ namespace AssessmentAssistent.Akten;
 /// <summary>Die SQLite-Datei mit allen Akten.</summary>
 public sealed class Datenbank(string datei)
 {
+    /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
+    private const int Schemastand = 1;
+
     public string Datei { get; } = datei;
 
     /// <summary>Datenbank des Demo-Modus. Ohne Pool, damit Windows die Datei nach dem Beenden löschen kann.</summary>
@@ -18,8 +21,45 @@ public sealed class Datenbank(string datei)
     {
         using var schema = new StreamReader(typeof(Datenbank).Assembly.GetManifestResourceStream("Schema.sql")!);
         using var v = Verbinde(SqliteOpenMode.ReadWriteCreate);
+        // Eine neuere App hat die Datei schon umgebaut. Lieber nicht starten als sie beschädigen.
+        if (v.Lies("PRAGMA user_version", r => r.GetInt64(0)).Single() > Schemastand)
+            throw new Abgelehnt(409, "Diese Akten stammen von einer neueren Version der App. Bitte die neueste Version installieren.");
         v.Fuehre(schema.ReadToEnd());
     }
+
+    /// <summary>
+    /// Legt vor einem Update eine Kopie neben die Datei und ersetzt damit die letzte. Mehr als eine gibt es nie:
+    /// Jede Kopie müsste beim Löschen eines Kunden mit verschwinden.
+    /// </summary>
+    public void Sichern(string version)
+    {
+        var neu = Path.Combine(Ordner, "neue-sicherung.db");
+        File.Delete(neu);
+        try
+        {
+            using (var v = Oeffnen()) v.Fuehre("VACUUM INTO $1", neu);
+            EntferneSicherung();
+            File.Move(neu, Path.Combine(Ordner, $"sicherung-{version}.db"));
+        }
+        catch
+        {
+            File.Delete(neu);
+            throw;
+        }
+    }
+
+    public void EntferneSicherung()
+    {
+        foreach (var datei in Directory.GetFiles(Ordner, "sicherung-*.db")) File.Delete(datei);
+    }
+
+    /// <summary>Nach 14 Tagen hat sich die neue Version bewährt.</summary>
+    public void EntferneAlteSicherung()
+    {
+        if (Directory.GetFiles(Ordner, "sicherung-*.db").Any(d => File.GetLastWriteTimeUtc(d) < DateTime.UtcNow.AddDays(-14))) EntferneSicherung();
+    }
+
+    private string Ordner => Path.GetDirectoryName(Datei)!;
 
     /// <summary>Öffnet nur eine vorhandene Datei. Eine gelöschte entsteht nicht leer neu.</summary>
     public SqliteConnection Oeffnen() => Verbinde(SqliteOpenMode.ReadWrite);
