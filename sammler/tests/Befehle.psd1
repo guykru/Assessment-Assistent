@@ -44,5 +44,5 @@
         'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
         # nur für das Fenster
         '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
-        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_Closing')
+        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')
 }

@@ -313,10 +313,10 @@ Set-Lage
 
 # --- Ganzer Lauf ---
 Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
-function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel) {
+function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel, [string]$Controller, [string]$Freigabe) {
     Set-Lage $Lage
     if (-not $Ziel) { $Ziel = New-Testordner }
-    $r = Start-Lesen @{ Modus = $Modus; Tage = 14; Worker = $Worker; Zielordner = $Ziel } $Fortschritt
+    $r = Start-Lesen @{ Modus = $Modus; Tage = 14; Worker = $Worker; Zielordner = $Ziel; DeliveryController = $Controller; Containerfreigabe = $Freigabe } $Fortschritt
     $r.Ziel = $Ziel; $r.Dateien = @(Get-ChildItem -LiteralPath $Ziel); $r.Alles = ''; $r.Text = ''
     if ($r.Testbericht) { $r.Text = Get-Content -LiteralPath $r.Testbericht -Raw -Encoding UTF8 }
     if ($r.Zip) {
@@ -357,16 +357,23 @@ function Read-Defender { throw 'Unerwartet auf GEHEIM' }
 $f = Lauf 'Worker' @{} @()
 Pruefe 'Fehler in einem Bereich beendet den Lauf nicht' ($f.Zip -and $f.Text -match '(?m)^\[nicht gelesen\] defender' -and $f.Text -match '(?m)^\[gelesen\] version' -and $f.Text -notmatch 'GEHEIM')
 
-$v = Lauf 'Verwaltungsserver' @{} @()
-Pruefe 'Verwaltungsserver: nur Gruppenrichtlinien, ohne Personen' (@($v.Bereiche).Count -eq 1 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
+$v = Lauf 'Verwaltungsserver' @{} @() $null '' '' ''
+Pruefe 'Leeres Feld: Bereich fehlt in Schritten und Leseliste' ((@($v.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo' -and (@(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = ''; Containerfreigabe = '\\a\b' } | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,container' -and @(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = 'a' }).Count -eq 2)
+$v = Lauf 'Verwaltungsserver' @{} @() $null '' 'ddc01.geheim.test' '\\files01\fslogix$'
+Pruefe 'Testbericht enthält weder Controller noch Freigabe' ($v.Text -match '(?m)^\[\w+( \w+)*\] citrix: ' -and $v.Text -match '\] container: 7 Einträge' -and "$($v.Text)$($v.Alles)" -notmatch 'ddc01|files01|fslogix\$')
+Pruefe 'Verwaltungsserver: Richtlinien, Citrix und Container, ohne Personen' (@($v.Bereiche).Count -eq 3 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
 
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
+function Angabe([string]$C, [string]$F) { Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); DeliveryController = $C; Containerfreigabe = $F } }
+$falsch = @(@('ddc01/x', ''), @('http://ddc01', ''), @('ddc01 x', ''), @('kunde.cloud.com', ''), @('', 'C:\Profile'), @('', '\\srv'), @('', '\\srv\a"b'), @('', '\\srv\a\..\b')) | Where-Object { -not (Angabe $_[0] $_[1]) }
+Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.muster.example' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
 # --- Textmodus ---
 function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }
 function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
 . $skript   # Read-Defender wieder herstellen
+. $kontoattrappe
 foreach ($m in 'Worker', 'Verwaltungsserver') {
-    $a = Auftrag $m; Set-Lage @{ Antworten = @('n') }; $vorher = @(Get-Abfragen).Count
+    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = @('n') }; $vorher = @(Get-Abfragen).Count
     Show-Text $a; $t = Get-Ausgabe
     Pruefe "Textmodus ${m}: ohne J wird nichts gelesen und nichts geschrieben" ((Dateien $a) -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and $t -match 'Es wurde nichts gelesen')
     $alle = @(Get-Leseliste $m); $fehlt = @($alle | Where-Object { $t -notmatch [regex]::Escape($_.Beschreibung) -or $t -notmatch [regex]::Escape($_.Quellen[0]) })
@@ -375,8 +382,11 @@ foreach ($m in 'Worker', 'Verwaltungsserver') {
 $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. 2 Angaben fehlen\.')
-$a = Auftrag ''; Set-Lage @{ Antworten = @('2', 'j') }
+$a = Auftrag ''; Set-Lage @{ Antworten = @('2', '', '', 'j') }
 Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus fragt nach beiden, Enter überspringt' ($t -match 'Delivery Controller' -and $t -match 'Freigabe der Container' -and $t -notmatch 'Invoke-WebRequest' -and -not $a.DeliveryController)
+$b = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @(' ddc01 ', '\\files01\fslogix$\', 'n') }; Show-Text $b; $t2 = Get-Ausgabe
+Pruefe 'Textmodus übernimmt beide Angaben' ($b.DeliveryController -eq 'ddc01' -and $b.Containerfreigabe -eq '\\files01\fslogix$' -and $t2 -match 'Invoke-WebRequest')
 Pruefe 'Textmodus fragt nach dem Modus' ($a.Modus -eq 'Verwaltungsserver' -and (Dateien $a) -eq 2 -and $t -match 'Fertig\.')
 $a = Auftrag 'Worker'; $a.Zielordner = 'Z:\gibtsnicht'; Set-Lage @{ Antworten = @('J') }
 Show-Text $a; $t = Get-Ausgabe
@@ -412,13 +422,13 @@ if (-not $Eingeschraenkt) {
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
     $orte = @{ 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo'
-        'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
+        'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
         foreach ($c in Find-Ast $q.Ast 'CommandAst') {
             $n = $c.GetCommandName()
             if ($liste.Lesend -notcontains $n -or $n -eq 'Get-Date' -or $orte[$b.Bereich] -notcontains (Get-Funktion $c)) { continue }
-            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL|Cert:') { "$($b.Bereich): $n" } }
+            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL|Cert:|Freigabe') { "$($b.Bereich): $n" } }
             elseif ($text -notmatch "$n\b") { "$($b.Bereich): $n" }
         }
     }
@@ -439,11 +449,18 @@ else {
     function Teil([string]$Name) { $script:Fenster.FindName($Name) }
     $a = Auftrag 'Worker'; Set-Lage @{ Admin = $false }; $script:Untertitel = @()
     Show-Fenster $a
-    Pruefe 'Fenster: Titel, sieben Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 7 -and (Teil 'Starten').IsEnabled -eq $false)
+    Pruefe 'Fenster: Titel, acht Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 8 -and (Teil 'Starten').IsEnabled -eq $false)
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
     Klick 'ModusVerwaltung' 'Checked'
-    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
+    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed' -and (Teil 'Verwaltung').Visibility -eq 'Visible')
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
+    (Teil 'Controller').Text = 'ddc01'; Klick 'Controller' 'TextChanged'; (Teil 'Freigabe').Text = '\\files01\fslogix$'; Klick 'Freigabe' 'TextChanged'
+    Pruefe 'Fenster: Angaben ergänzen die Liste und verlangen das Häkchen neu' ((Teil 'Liste').Children.Count -eq 3 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false)
+    (Teil 'Controller').Text = 'http://ddc01'; Klick 'Starten'
+    Pruefe 'Fenster: ungültiger Controller wird gemeldet' ((Teil 'Meldung').Text -match 'Delivery Controller' -and (Dateien $a) -eq 0)
+    (Teil 'Controller').Text = ''; Klick 'Controller' 'TextChanged'
+    Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 2)
     Klick 'ModusWorker' 'Checked'
     (Teil 'Tage').Text = '31'; Klick 'Starten'
     Pruefe 'Fenster: 31 Tage werden abgelehnt' ((Teil 'Meldung').Text -match '1 bis 30' -and (Dateien $a) -eq 0)
@@ -451,11 +468,13 @@ else {
     Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. 2 Angaben fehlen.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
     Pruefe 'Fenster: Angaben kommen beim Lesen an' ($a.Tage -eq 7 -and $a.Worker.Count -eq 2 -and $script:Zeilen['ereignis'].Zeile.FindName('Detail').Text -eq 'von 3 Workern')
     Pruefe 'Fenster: zeichnet sich während des Lesens neu' ($script:Fenster.Dispatcher.Zeichnet -ge 8)
-    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 7 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 7 Bereichen ist fertig*')
+    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 8 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 8 Bereichen ist fertig*')
     Pruefe 'Fenster: Neustart als Administrator wird angeboten' ($script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Visibility -eq 'Visible')
     $null = Get-Prozesse
     & $script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Handler['Click']; $p = @(Get-Prozesse)
     Pruefe 'Neustart als Administrator mit gleichen Angaben' ($p.Count -eq 1 -and $p[0].Verb -eq 'RunAs' -and $p[0].Argumente -match '-Modus Worker -Tage 7 -Worker CTX-W002,CTX-W003 -Zielordner "' -and $script:Fenster.Offen -eq $false)
+    Start-AlsAdministrator @{ Modus = 'Verwaltungsserver'; Tage = 14; Worker = @(); Zielordner = $a.Zielordner; DeliveryController = 'ddc01.muster.example'; Containerfreigabe = '\\files01\Meine Profile$' }; $p = @(Get-Prozesse)
+    Pruefe 'Neustart als Administrator übergibt beide Angaben' ($p[0].Argumente -match ' -DeliveryController ddc01\.muster\.example -Containerfreigabe "\\\\files01\\Meine Profile\$" ')
     Klick 'BerichtAnsehen'
     Pruefe 'Fenster: Testbericht im Fenster lesbar' ((Teil 'Bericht').Text -match 'Testbericht ohne Namen und Werte' -and (Teil 'Bericht').Visibility -eq 'Visible')
     Klick 'OrdnerOeffnen'; $p = @(Get-Prozesse)

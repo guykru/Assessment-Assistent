@@ -20,8 +20,18 @@ Starten
 
   Das Fenster zeigt, was gelesen wird. Gelesen wird erst, wenn Sie es bestätigen.
 
+Angaben auf dem Verwaltungsserver, beide freiwillig
+  Delivery Controller       Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage.
+                            Der Sammler fragt den Citrix Monitor Service im internen
+                            Netz ab, nur lesend. Nötig ist in Citrix die Rolle
+                            «Read Only Administrator». Citrix Cloud fragt er nicht ab.
+  Freigabe der Container    Zahlen zu den FSLogix-Containern: Anzahl, Grösse, letzte
+                            Änderung, freier Platz. Nötig ist Leserecht auf die
+                            Freigabe und alle Ordner darin.
+
 Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
+  Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DeliveryController ddc01 -Containerfreigabe \\server\freigabe$
 
 Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort
@@ -37,6 +47,7 @@ Ergebnis im Ordner des Sammlers
 
 Nicht im ZIP
   Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
-  Benutzer erscheinen nur als Nummer. Von Zertifikaten steht nur der öffentliche Teil
+  Benutzer erscheinen nur als Nummer. Von FSLogix-Containern stehen nur Zahlen im ZIP,
+  keine Ordner- und Dateinamen. Von Zertifikaten steht nur der öffentliche Teil
   im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
   Diensten und Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.

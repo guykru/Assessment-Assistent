@@ -16,7 +16,10 @@ async function seiteSammler() {
       h('pre', null, 'Get-FileHash .\\Sammler.ps1'),
       signiert && h('p', { class: 'leise klein meldung' }, 'Sie gilt vor dem Signieren. Danach ändert sie sich.')),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Vor dem ersten Lauf'),
-      h('p', { class: 'meldung' }, 'Der Kunde muss den Lauf schriftlich erlauben, auch auf Testsystemen.')));
+      h('p', { class: 'meldung' }, 'Der Kunde muss den Lauf schriftlich erlauben, auch auf Testsystemen.'),
+      h('p', { class: 'meldung' }, 'Für die Seite «Betrieb» startet er den Sammler zusätzlich auf einem Verwaltungsserver und gibt dort zwei Dinge an, beide freiwillig:'),
+      h('ul', null, h('li', null, 'Delivery Controller. Nötig ist in Citrix die Rolle «Read Only Administrator».'),
+        h('li', null, 'Freigabe der FSLogix-Container. Nötig ist Leserecht auf die Freigabe und alle Ordner darin.'))));
 }
 
 /** Teil der Einstellungen */

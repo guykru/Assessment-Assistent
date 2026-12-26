@@ -3,7 +3,8 @@
     Assessment Assistent, Sammler. Liest nur.
 .DESCRIPTION
     Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten.
-    Er baut keine Verbindung ins Internet auf. Er schreibt nur in den Zielordner:
+    Er baut keine Verbindung ins Internet auf. Betriebsdaten von Citrix fragt er im
+    internen Netz beim Delivery Controller ab, nur lesend. Er schreibt nur in den Zielordner:
       1. ein ZIP mit den gelesenen Daten. Sie geben es selbst von Hand weiter.
       2. einen Testbericht ohne Namen und Werte.
     Vor dem Start zeigt er, was er liest, und wartet auf Ihre Bestätigung.
@@ -13,6 +14,11 @@
     Zeitraum der Ereignisse, 1 bis 30 Tage. Standard 14.
 .PARAMETER Worker
     Namen weiterer Worker. Von ihnen werden nur Ereignisse gelesen.
+.PARAMETER DeliveryController
+    Name eines Delivery Controllers, nur im Modus Verwaltungsserver. Ohne Angabe wird Citrix nicht gelesen.
+.PARAMETER Containerfreigabe
+    Freigabe der FSLogix-Container, zum Beispiel \\server\freigabe$, nur im Modus Verwaltungsserver.
+    Ohne Angabe werden keine Container gezählt.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -25,13 +31,15 @@ param(
     [ValidateSet('Worker', 'Verwaltungsserver')][string]$Modus,
     [ValidateRange(1, 30)][int]$Tage = 14,
     [string[]]$Worker,
+    [string]$DeliveryController,
+    [string]$Containerfreigabe,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.1'
+$script:Version = '1.2'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -988,17 +996,28 @@ function Get-Systemname([string]$Name) {
     ($Name -split '\.')[0].ToUpper()
 }
 
+# Leerzeichen am Rand und Rückstriche am Ende gehören nicht zum Namen
+function Get-Angabe([string]$Text) { $Text.Trim() -replace '\\+$', '' }
+
 function Get-Auftragsfehler([hashtable]$Auftrag) {
     if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
     foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." }
         if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." } }
+    if ($Auftrag.Modus -ne 'Verwaltungsserver') { return '' }
+    $c = $Auftrag.DeliveryController; $f = $Auftrag.Containerfreigabe
+    if ($c -and $c -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,253}$') { return 'Beim Delivery Controller bitte nur den Namen angeben, zum Beispiel ddc01.firma.example.' }
+    if ($c -and (Test-CitrixCloud $c)) { return 'Der Delivery Controller muss im Netz des Kunden stehen. Citrix Cloud liegt im Internet und wird nicht abgefragt.' }
+    if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
     ''
 }
 
 function Get-Schritte([hashtable]$Auftrag) {
     $eigenes = Get-Systemname $env:COMPUTERNAME
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
-        return @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+        @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+        if ($Auftrag.DeliveryController) { @{ System = $eigenes; Bereich = 'citrix'; Recht = 'Rolle «Read Only Administrator» in Citrix'; Lesen = { Read-Citrix $Auftrag.DeliveryController } } }
+        if ($Auftrag.Containerfreigabe) { @{ System = $eigenes; Bereich = 'container'; Recht = 'Leserecht auf die Freigabe und alle Ordner der Container'; Lesen = { Read-Container $Auftrag.Containerfreigabe } } }
+        return
     }
     $log = 'Gruppe «Ereignisprotokollleser» oder Administrator'
     @{ System = $eigenes; Bereich = 'defender'; Recht = 'Lokaler Administrator'; Lesen = { Read-Defender } }
@@ -1007,6 +1026,7 @@ function Get-Schritte([hashtable]$Auftrag) {
     @{ System = $eigenes; Bereich = 'zertifikate'; Recht = 'Leserecht auf den Zertifikatspeicher des Computers'; Lesen = { Read-Zertifikate } }
     @{ System = $eigenes; Bereich = 'teams-edge'; Recht = 'Lokaler Administrator'; Lesen = { Read-TeamsEdge } }
     @{ System = $eigenes; Bereich = 'ballast'; Recht = 'Lokaler Administrator'; Lesen = { Read-Ballast } }
+    @{ System = $eigenes; Bereich = 'anmeldung'; Recht = $log; Lesen = { Read-Anmeldung $Auftrag.Tage } }
     @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
     $schon = @($eigenes)
     foreach ($w in $Auftrag.Worker) {
@@ -1027,6 +1047,12 @@ function Invoke-Bereich([hashtable]$Schritt, [scriptblock]$Aktion) {
     $e
 }
 
+# Volle Angabe und kurzer Servername, für die letzte Sicherung im Testbericht
+function Get-Angabenamen([hashtable]$Auftrag) {
+    $c = "$($Auftrag.DeliveryController)"; $f = "$($Auftrag.Containerfreigabe)"
+    $c; $f; @($c -split '\.')[0]; @($f -replace '^\\\\', '' -split '[\\.]')[0]
+}
+
 function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sekunden) {
     $b = @("Assessment Assistent, Sammler $script:Version, Testbericht ohne Namen und Werte", '')
     $b += "Modus: $($Auftrag.Modus)"
@@ -1041,7 +1067,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
         $name = $e.Bereich; if ($systeme.Count -gt 1) { $name += ", Worker $($systeme.Count)" }
         $b += "[$($e.Status)] ${name}: $($e.Anzahl) Einträge, $($e.Millisekunden) ms"
         if ($e.Grund) { $b += "    Grund: $($e.Grund)" }
-        if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
+        if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|rolle|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
         if ($e.Bereich -ne 'ereignis' -or -not $e.Daten) { continue }
         $b += "    Gewählt: $($e.Daten.TageGewaehlt) Tage. Tatsächlich lesbar:"
         foreach ($p in $e.Daten.Protokolle) {
@@ -1052,7 +1078,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     }
     $text = $b -join "`r`n"
     # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
-    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker)) {
+    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker) + @(Get-Angabenamen $Auftrag)) {
         if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
     }
     $text
@@ -1095,9 +1121,13 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
 # Texte für Fenster und Textmodus
 # =====================================================================
 
-function Get-Leseliste([string]$Modus) {
+# Ohne Auftrag die ganze Liste, sonst nur, was dieser Lauf liest
+function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     if ($Modus -eq 'Verwaltungsserver') {
-        return @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
+        if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
+        return
     }
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
@@ -1105,6 +1135,7 @@ function Get-Leseliste([string]$Modus) {
     @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
+    @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016' }
     @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
@@ -1131,8 +1162,8 @@ function Get-Zusammenfassung($Bereiche, [string]$Bereich) {
     $r
 }
 
-function Get-Abschluss([string]$Modus, $Bereiche) {
-    $luecken = @(foreach ($b in @(Get-Leseliste $Modus)) {
+function Get-Abschluss([hashtable]$Auftrag, $Bereiche) {
+    $luecken = @(foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
             $z = Get-Zusammenfassung $Bereiche $b.Bereich
             if ($z.Grund) { "$($b.Titel): $($z.Grund)" }
         })
@@ -1155,18 +1186,26 @@ function Show-Text([hashtable]$Auftrag) {
     if (-not $Auftrag.Modus) {
         switch (Read-Host 'Modus wählen: 1 Citrix-Worker, 2 Verwaltungsserver') { '1' { $Auftrag.Modus = 'Worker' } '2' { $Auftrag.Modus = 'Verwaltungsserver' } default { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return } }
     }
+    if ($Auftrag.Modus -eq 'Verwaltungsserver') {
+        if (-not $Auftrag.DeliveryController) { $Auftrag.DeliveryController = Get-Angabe (Read-Host 'Delivery Controller (leer: Citrix wird nicht gelesen)') }
+        if (-not $Auftrag.Containerfreigabe) { $Auftrag.Containerfreigabe = Get-Angabe (Read-Host 'Freigabe der Container, zum Beispiel \\server\freigabe$ (leer: Container werden nicht gelesen)') }
+    }
     $fehler = Get-Auftragsfehler $Auftrag
     if ($fehler) { Write-Host $fehler; return }
 
     Write-Host ''
     Write-Host "Das wird auf $env:COMPUTERNAME gelesen:"
-    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
         Write-Host "  $($b.Titel): $($b.Beschreibung)"
         Write-Host "      $($b.Quellen -join ', ')"
     }
     if ($Auftrag.Modus -eq 'Worker') {
         Write-Host "  Ereignisse der letzten $($Auftrag.Tage) Tage"
         if ($Auftrag.Worker.Count) { Write-Host "  Ereignisse auch von: $($Auftrag.Worker -join ', ')" }
+    }
+    if ($Auftrag.Modus -eq 'Verwaltungsserver') {
+        if ($Auftrag.DeliveryController) { Write-Host "  Delivery Controller: $($Auftrag.DeliveryController)" }
+        if ($Auftrag.Containerfreigabe) { Write-Host "  Freigabe der Container: $($Auftrag.Containerfreigabe)" }
     }
     Write-Host "Ausgabe: $($Auftrag.Zielordner)"
     Write-Host ''
@@ -1181,10 +1220,10 @@ function Show-Text([hashtable]$Auftrag) {
     }
     catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_)"; return }
 
-    $ende = Get-Abschluss $Auftrag.Modus $e.Bereiche
+    $ende = Get-Abschluss $Auftrag $e.Bereiche
     Write-Host ''
     Write-Host $ende.Titel
-    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
         $z = Get-Zusammenfassung $e.Bereiche $b.Bereich
         Write-Host "  $($b.Titel): $($z.Status), $($z.Text)"
     }
@@ -1293,6 +1332,16 @@ function Get-Fensteraufbau {
               <TextBox x:Name="Worker" AutomationProperties.Name="Weitere Worker"/>
             </StackPanel>
           </StackPanel>
+          <Grid x:Name="Verwaltung" Margin="0,12,0,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBlock Text="Delivery Controller" VerticalAlignment="Center" Margin="0,0,24,0"/>
+            <TextBox x:Name="Controller" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Delivery Controller"/>
+            <TextBlock Grid.Column="2" Text="leer: Citrix wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <TextBlock Grid.Row="2" Text="Freigabe der Container" VerticalAlignment="Center" Margin="0,0,24,0"/>
+            <TextBox x:Name="Freigabe" Grid.Row="2" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Freigabe der Container"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="leer: Container werden nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+          </Grid>
         </StackPanel>
       </StackPanel>
     </DockPanel>
@@ -1390,7 +1439,7 @@ function Show-Teil($Teil, [bool]$Sichtbar) { $Teil.Visibility = $(if ($Sichtbar)
 
 function Show-Liste {
     $liste = Get-Teil 'Liste'; $liste.Children.Clear(); $script:Zeilen = @{}
-    $alle = @(Get-Leseliste $script:Auftrag.Modus)
+    $alle = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag)
     foreach ($b in $alle) {
         $zeile = ConvertTo-Element (Get-Zeilenaufbau $b ($b.Bereich -eq $alle[-1].Bereich))
         $script:Zeilen[$b.Bereich] = @{ Zeile = $zeile; Titel = $b.Laufend }
@@ -1405,8 +1454,15 @@ function Show-Liste {
 function Set-Modus([string]$Modus) {
     $script:Auftrag.Modus = $Modus
     Show-Liste
-    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker')
+    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver')
     (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false
+}
+
+# Ein ausgefülltes oder geleertes Feld ändert die Liste. Dann muss sie neu geprüft werden.
+function Update-Angaben {
+    $vorher = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count
+    $script:Auftrag.DeliveryController = Get-Angabe (Get-Teil 'Controller').Text; $script:Auftrag.Containerfreigabe = Get-Angabe (Get-Teil 'Freigabe').Text
+    if (@(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count -ne $vorher) { Set-Modus $script:Auftrag.Modus }
 }
 
 function Show-Workerzahl {
@@ -1420,6 +1476,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
     (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
     (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
+    (Get-Teil 'Controller').Text = "$($Auftrag.DeliveryController)"; (Get-Teil 'Freigabe').Text = "$($Auftrag.Containerfreigabe)"
     if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
     (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -ne 'Worker')
     Set-Modus $Auftrag.Modus
@@ -1428,6 +1485,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
     (Get-Teil 'ModusVerwaltung').Add_Checked({ Set-Modus 'Verwaltungsserver' })
     (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
+    (Get-Teil 'Controller').Add_TextChanged({ Update-Angaben }); (Get-Teil 'Freigabe').Add_TextChanged({ Update-Angaben })
     (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
     (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
@@ -1470,6 +1528,7 @@ function Invoke-Fensterlauf {
         $auftrag.Tage = [int]$tage
         $auftrag.Worker = @(Get-Workerliste (Get-Teil 'Worker').Text)
     }
+    else { Update-Angaben }
     $fehler = Get-Auftragsfehler $auftrag
     if ($fehler) { $meldung.Text = $fehler; return }
 
@@ -1488,7 +1547,7 @@ function Invoke-Fensterlauf {
         (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben. Es blieben keine Dateien zurück.'
         return
     }
-    $ende = Get-Abschluss $auftrag.Modus $e.Bereiche
+    $ende = Get-Abschluss $auftrag $e.Bereiche
     (Get-Teil 'Titel').Text = $ende.Titel; (Get-Teil 'Untertitel').Text = $ende.Satz; (Get-Teil 'SpalteRechts').Text = 'Ergebnis'
     (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256
     $script:Testbericht = $e.Testbericht
@@ -1533,6 +1592,9 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
     if ("$(Get-ExecutionPolicy -Scope Process)" -eq 'Bypass') { $argumente += ' -ExecutionPolicy Bypass' }
     $argumente += " -File `"$script:Skript`" -Modus $($Auftrag.Modus) -Tage $($Auftrag.Tage)"
     if ($Auftrag.Worker.Count) { $argumente += " -Worker $($Auftrag.Worker -join ',')" }
+    $verwaltung = $Auftrag.Modus -eq 'Verwaltungsserver'
+    if ($verwaltung -and $Auftrag.DeliveryController) { $argumente += " -DeliveryController $($Auftrag.DeliveryController)" }
+    if ($verwaltung -and $Auftrag.Containerfreigabe) { $argumente += " -Containerfreigabe `"$($Auftrag.Containerfreigabe)`"" }
     # Ein Rückstrich vor dem Anführungszeichen würde es aufheben
     $argumente += " -Zielordner `"$($Auftrag.Zielordner -replace '(\\+)$', '$1$1')`""
     Start-Process -FilePath 'powershell.exe' -ArgumentList $argumente -Verb RunAs
@@ -1575,5 +1637,6 @@ RK5CYII=
 $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($MyInvocation.InvocationName -ne '.') {
-    Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner } $Textmodus
+    Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
+        DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe } $Textmodus
 }
