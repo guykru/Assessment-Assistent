@@ -47,7 +47,7 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 |---|---|---|
 | Regelrecherche Defender und FSLogix, erste 10 Regeln | Etappe 6. Danach zeigt auch die Demo echte Regeln | Guy prüft fachlich |
 | KI-Hinweise: Anbieter, Modell, Kosten | Etappe 5 | Guy wählt per Karte mit dem Teilplan |
-| Ereignis-IDs mit «noch prüfen» | Etappe 5 | Quelle nötig, sonst kein Befund |
+| Ereignis-IDs mit «noch prüfen» | Geklärt im Teilplan B, offen bleibt 1002 | Quelle nötig, sonst kein Befund |
 | Personen in AD und Entra ID: Nummern statt Namen | Regelrecherche AD und Entra ID | Guy, per Karte |
 | Belege für Support-Ende | Etappe 7 | Quelle nötig |
 | Test beim Kunden, PR 3 | Freigabe des Sammlers | Guy |
