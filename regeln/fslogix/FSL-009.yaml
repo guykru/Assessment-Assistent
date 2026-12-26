@@ -1,0 +1,18 @@
+id: FSL-009
+titel: Zugriff auf Profilcontainer läuft über das Computerkonto
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/AccessNetworkAsComputerObject
+vergleich: gleich
+sollwert: 0
+standardwert: 0
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: hoch
+begruendung: Der Worker kann so auf alle Container am Speicherort zugreifen. Microsoft nennt das ein mögliches Sicherheitsrisiko.
+massnahme: Rechte auf Benutzerebene einrichten und AccessNetworkAsComputerObject auf 0 stellen. Ausnahme nur, wenn der Speicher keine Benutzerrechte unterstützt.
+quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+geprueft_am: 2026-12-14

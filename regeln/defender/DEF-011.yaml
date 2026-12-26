@@ -1,0 +1,16 @@
+id: DEF-011
+titel: Unerwünschte Programme werden nicht blockiert
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/PUAProtection
+vergleich: gleich
+sollwert: 1
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: mittel
+begruendung: Potenziell unerwünschte Programme wie Werbesoftware werden im Zustand «aus» nicht erkannt und im Überwachungsmodus nur protokolliert. Microsoft empfiehlt für virtuelle Desktops «Block».
+massnahme: Zuerst im Überwachungsmodus prüfen, welche Programme betroffen sind, danach die Erkennung per Richtlinie auf «Block» stellen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
+geprueft_am: 2026-12-02

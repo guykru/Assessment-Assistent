@@ -1,0 +1,27 @@
+id: DEF-017
+titel: Geplante Prüfungen dürfen zu viel Prozessorleistung nutzen
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/ScanAvgCPULoadFactor
+vergleich: fehlt
+sollwert:
+  - '0'
+  - '55'
+  - '60'
+  - '65'
+  - '70'
+  - '75'
+  - '80'
+  - '85'
+  - '90'
+  - '95'
+  - '100'
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: mittel
+begruendung: Auf Workern mit vielen Benutzern bremst eine Prüfung alle Sitzungen. Microsoft empfiehlt für virtuelle Desktops höchstens 50 Prozent. Der Wert 0 schaltet die Begrenzung aus.
+massnahme: Richtlinie «Specify the maximum percentage of CPU utilization during a scan» auf 50 stellen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
+geprueft_am: 2026-12-02

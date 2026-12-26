@@ -124,6 +124,7 @@ Pruefe 'Version: Windows mit vollem Build' ($v.Status -eq 'gelesen' -and $v.Date
 Pruefe 'Version: Gerät in der Domäne, nicht in Entra ID' ($v.Daten.Geraet.InDomaene -eq $true -and $v.Daten.Geraet.InEntra -eq $false)
 Pruefe 'Version: Office und Programme, ein Programm bleibt Liste' ($v.Daten.Office.VersionToReport -eq '16.0.17928.20000' -and $j -match '"Programme":\[\{' -and $v.Anzahl -eq 1)
 Pruefe 'Version: ohne Personen' ($j -notmatch 'erika|Registered|Email')
+Pruefe 'Version: Office-Produkte einzeln' ($j -match '"ProductReleaseIds":\["O365ProPlusRetail","VisioProRetail"\]')
 Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
 Pruefe 'Version: Entra ID nicht lesbar heisst null, nicht «nein»' ($null -eq $v.Daten.Geraet.InEntra -and $v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Geraet/InEntra')
 Pruefe 'Version: ohne Office ein leeres Objekt' ((Json $v.Daten) -match '"Office":\{\}')

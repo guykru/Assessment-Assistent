@@ -104,7 +104,7 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName)
 
 $script:registry = @{
     'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; RegisteredOwner = 'erika.muster' }
-    'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' = @{ VersionToReport = '16.0.17928.20000'; UpdateChannel = 'http://officecdn.example/x'; ProductReleaseIds = 'O365ProPlusRetail'; EmailAddress = 'erika@muster.example' }
+    'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' = @{ VersionToReport = '16.0.17928.20000'; UpdateChannel = 'http://officecdn.example/x'; ProductReleaseIds = 'O365ProPlusRetail,VisioProRetail'; EmailAddress = 'erika@muster.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' = $null
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\A' = @{ DisplayName = 'Beispiel Virtual Delivery Agent'; DisplayVersion = '2402'; Publisher = 'Beispiel' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\B' = @{ NoRemove = 1 }

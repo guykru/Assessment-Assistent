@@ -1,0 +1,18 @@
+id: FSL-010
+titel: Veraltetes Roaming der Suche ist eingeschaltet
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/RoamSearch
+vergleich: gleich
+sollwert: 0
+standardwert: 0
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: tief
+begruendung: Laut Microsoft ist diese Funktion von FSLogix in neueren Windows-Versionen nicht mehr nötig.
+massnahme: RoamSearch auf 0 stellen und die Suche in Outlook auf einem Worker testen.
+quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+geprueft_am: 2026-12-14

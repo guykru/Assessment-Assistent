@@ -1,0 +1,17 @@
+id: FSL-013
+titel: Office-Container werden im Format VHD angelegt
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/VolumeType
+vergleich: gleich
+sollwert: vhdx
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: mittel
+begruendung: VHDX unterstützt grössere Container und ist laut Microsoft weniger anfällig für Beschädigungen.
+massnahme: VolumeType für Office-Container auf «VHDX» stellen. Bestehende Container bleiben im alten Format und müssen umgewandelt werden.
+quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
+geprueft_am: 2026-11-09

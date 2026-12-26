@@ -231,6 +231,8 @@ function Read-Version {
         try {
             $c = Get-ItemProperty -LiteralPath $pfad
             foreach ($n in 'VersionToReport', 'Platform', 'UpdateChannel', 'CDNBaseUrl', 'UpdatesEnabled', 'SharedComputerLicensing', 'ProductReleaseIds') { $office[$n] = Get-Einfach $c.$n }
+            # Mehrere Produkte stehen in einem Text, mit Komma getrennt
+            if ($office['ProductReleaseIds']) { $office['ProductReleaseIds'] = @($office['ProductReleaseIds'] -split ',' | ForEach-Object { $_.Trim() }) }
         }
         catch { $nicht += 'Office'; $gruende += 'Office: ' + (Get-Grund $_) }
     }

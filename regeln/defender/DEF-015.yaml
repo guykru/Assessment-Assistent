@@ -1,0 +1,16 @@
+id: DEF-015
+titel: Sperre neuer Schadsoftware beim ersten Auftreten ist ausgeschaltet
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/DisableBlockAtFirstSeen
+vergleich: gleich
+sollwert: false
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: mittel
+begruendung: Mit «Block at first sight» stoppt Defender neue Schadsoftware innert Sekunden. Microsoft rät davon ab, die Funktion dauerhaft auszuschalten.
+massnahme: DisableBlockAtFirstSeen auf «false» stellen. Cloudschutz und automatisches Senden von Dateien müssen ebenfalls eingeschaltet sein.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus
+geprueft_am: 2026-12-13
