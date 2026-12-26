@@ -1,0 +1,41 @@
+﻿fleXunite Sammler
+=================
+
+Der Sammler liest Einstellungen und Ereignisse. Er ändert und installiert nichts
+und überträgt keine gesammelten Daten. Er baut keine Verbindung ins Internet auf.
+
+Vor dem Start
+  1. Das ZIP ganz entpacken, zum Beispiel nach C:\Temp\Sammler.
+  2. Die Prüfsumme vergleichen. fleXunite nennt sie Ihnen auf einem anderen Weg:
+       Get-FileHash .\Sammler.ps1
+  3. Sammler.ps1 ist eine lesbare Textdatei. Sie können sie vorher prüfen.
+
+Starten
+  Sammler-starten.cmd doppelklicken. Mit «Als Administrator ausführen» werden auch
+  die Ausschlüsse von Defender lesbar.
+
+  Auf einem Citrix-Worker:     Modus «Citrix-Worker»
+  Auf einem Server mit der
+  Gruppenrichtlinienverwaltung: Modus «Verwaltungsserver»
+
+  Das Fenster zeigt, was gelesen wird. Gelesen wird erst, wenn Sie es bestätigen.
+
+Ohne Fenster
+  Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
+
+Weitere Worker
+  Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort
+  Leserecht auf die Ereignisprotokolle und die Firewallregel
+  «Remote-Ereignisprotokollverwaltung».
+
+Ergebnis im Ordner des Sammlers
+  <System>_<Datum>.zip      Servernamen und Einstellungen. Geben Sie das ZIP von Hand
+                            an fleXunite weiter.
+  Testbericht_<Datum>.txt   Ablauf ohne Namen und Werte. Hilft, wenn etwas fehlt.
+                            Nennt auch die Startart für Skripte (Execution Policy) und
+                            ob der Sammler als Administrator lief.
+
+Nicht im ZIP
+  Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
+  Benutzer erscheinen nur als Nummer. Namen von Servern, Freigaben, Programmen und
+  Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.

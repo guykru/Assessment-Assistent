@@ -26,6 +26,8 @@
     <Content Include="..\..\regeln\**\*.yaml;..\..\regeln\STAND" LinkBase="regeln" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Erfundene Kunden und Beispielregeln, nur im Demo-Modus geladen. -->
     <Content Include="..\..\demo\**\*.yaml;..\..\demo\**\*.json;..\..\demo\**\STAND" LinkBase="demo" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Der Sammler für den Kunden, ohne seine Tests. -->
+    <Content Include="..\..\sammler\Sammler.ps1;..\..\sammler\*.cmd;..\..\sammler\*.txt" LinkBase="sammler" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Akten\Schema.sql" LogicalName="Schema.sql" />

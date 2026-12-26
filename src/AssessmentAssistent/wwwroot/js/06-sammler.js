@@ -1,0 +1,36 @@
+'use strict';
+
+async function seiteSammler() {
+  const s = await api('sammler');
+  const signiert = s.signatur === 'KundeSigniert';
+  return h('div', null, h('h1', null, 'Sammler bereitstellen'),
+    h('p', { class: 'leise meldung' }, 'Der Kunde startet den Sammler selbst. Er liest nur, ändert nichts und überträgt keine gesammelten Daten.'),
+    h('section', { class: 'karte schmal' },
+      h('div', { class: 'reihe' }, h('h2', null, 'Paket'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, `Version ${s.version}`)),
+      h('p', { class: 'meldung' }, signiert ? 'Kunde signiert selbst. ' : 'Unsigniert mit Prüfsumme. ', h('a', { href: '#/einstellungen' }, 'Ändern')),
+      h('p', { class: 'leise klein' }, signiert ? 'Enthält Sammler.ps1, die Startdatei, eine Kurzanleitung und die Anleitung zum Signieren.'
+        : 'Enthält Sammler.ps1, die Startdatei und eine Kurzanleitung.'),
+      h('div', { class: 'reihe meldung' }, h('a', { href: '/api/sammler/paket', download: '', class: 'knopf haupt' }, 'Paket herunterladen'))),
+    h('section', { class: 'karte schmal' }, h('h2', null, 'Prüfsumme (SHA-256) von Sammler.ps1'), h('pre', null, s.sha256),
+      h('p', { class: 'leise klein meldung' }, 'Geben Sie die Prüfsumme auf einem anderen Weg weiter als das Paket, zum Beispiel am Telefon. Der Kunde vergleicht sie mit:'),
+      h('pre', null, 'Get-FileHash .\\Sammler.ps1'),
+      signiert && h('p', { class: 'leise klein meldung' }, 'Sie gilt vor dem Signieren. Danach ändert sie sich.')),
+    h('section', { class: 'karte schmal' }, h('h2', null, 'Vor dem ersten Lauf'),
+      h('p', { class: 'meldung' }, 'Der Kunde muss den Lauf schriftlich erlauben, auch auf Testsystemen.')));
+}
+
+/** Teil der Einstellungen */
+function bereichSignatur({ signatur }) {
+  const ort = h('div');
+  const wahl = (wert, text, hinweis) => h('label', { class: 'wahl' }, h('input', {
+    type: 'radio', name: 'signatur', value: wert, checked: wert === signatur, disabled: wert === 'Zertifikat',
+    change: () => versuche(ort, async () => {
+      await api('einstellungen/signatur', 'PUT', { signatur: wert });
+      ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
+    }),
+  }), h('span', { class: wert === 'Zertifikat' && 'leise' }, text, h('span', { class: 'leise klein' }, hinweis)));
+  return h('section', { class: 'karte schmal' }, h('fieldset', null, h('legend', null, h('h2', null, 'Signatur des Sammlers')),
+    wahl('Unsigniert', 'Unsigniert mit Prüfsumme', 'Startet nicht, wenn der Kunde nur signierte Skripte erlaubt'),
+    wahl('KundeSigniert', 'Kunde signiert selbst', 'Paket mit Anleitung zum Signieren mit der PKI des Kunden'),
+    wahl('Zertifikat', 'Zertifikat von fleXunite', 'Erst wählbar, wenn ein Zertifikat beschafft ist')), ort);
+}

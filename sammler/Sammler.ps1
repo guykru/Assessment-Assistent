@@ -1,0 +1,1135 @@
+﻿<#
+.SYNOPSIS
+    Assessment Assistent, Sammler. Liest nur.
+.DESCRIPTION
+    Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten.
+    Er baut keine Verbindung ins Internet auf. Er schreibt nur in den Zielordner:
+      1. ein ZIP mit den gelesenen Daten. Sie geben es selbst von Hand weiter.
+      2. einen Testbericht ohne Namen und Werte.
+    Vor dem Start zeigt er, was er liest, und wartet auf Ihre Bestätigung.
+.PARAMETER Modus
+    Worker oder Verwaltungsserver. Ohne Angabe wählen Sie im Fenster.
+.PARAMETER Tage
+    Zeitraum der Ereignisse, 1 bis 30 Tage. Standard 14.
+.PARAMETER Worker
+    Namen weiterer Worker. Von ihnen werden nur Ereignisse gelesen.
+.PARAMETER Zielordner
+    Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
+.PARAMETER Textmodus
+    Ohne Fenster arbeiten.
+.EXAMPLE
+    .\Sammler.ps1 -Modus Worker -Tage 14 -Textmodus
+#>
+# Urheberhinweis: offen
+param(
+    [ValidateSet('Worker', 'Verwaltungsserver')][string]$Modus,
+    [ValidateRange(1, 30)][int]$Tage = 14,
+    [string[]]$Worker,
+    [string]$Zielordner = $PSScriptRoot,
+    [switch]$Textmodus
+)
+
+Set-StrictMode -Version 1
+$ErrorActionPreference = 'Stop'
+$script:Version = '1.0'
+
+# =====================================================================
+# Bereinigen: Personen, SIDs, Pfade, Schlüssel
+# =====================================================================
+
+# Domänen-SIDs mit RID ab 1000 gehören zu Personen, Computern oder eigenen Gruppen.
+# Sie werden durch Nummern ersetzt. Eingebaute Konten (RID unter 1000) bleiben erkennbar.
+$script:Konten = @{}
+function Get-KontoNummer([string]$Sid) {
+    if (-not $script:Konten.ContainsKey($Sid)) { $script:Konten[$Sid] = 'Konto-' + ($script:Konten.Count + 1) }
+    $script:Konten[$Sid]
+}
+
+# Diese Kontonamen nennen keine Person und kommen in Texten von Windows vor
+$script:Allgemein = 'Administrator', 'Administrators', 'Admin', 'User', 'Benutzer', 'System', 'Service', 'Guest', 'Gast', 'Default', 'Public'
+
+# Im XML dürfen Element- und Attributnamen nicht ersetzt werden, auch wenn ein Konto gleich heisst
+function Get-OhneEigenenNamen([string]$Text, [switch]$InXml) {
+    $n = "$env:USERNAME"
+    if ($n.Length -lt 3 -or $script:Allgemein -contains $n) { return $Text }
+    $n = [regex]::Escape($n)
+    if ($InXml) { return $Text -replace "(?i)(?<![\w<:]|</)$n(?![\w=:])", '[Benutzer]' }
+    $Text -replace "(?i)(?<!\w)$n(?!\w)", '[Benutzer]'
+}
+
+function Get-OhneKonten([string]$Text) {
+    foreach ($m in [regex]::Matches($Text, 'S-1-(5-21|12-1)(-\d+)+')) {
+        $sid = $m.Value
+        if ($sid -match '^S-1-5-21-\d+-\d+-\d+-(\d{1,3})$') { $ersatz = 'S-1-5-21-Domaene-' + $Matches[1] }
+        else { $ersatz = Get-KontoNummer $sid }
+        $Text = $Text -replace ([regex]::Escape($sid) + '(?![\d-])'), $ersatz
+    }
+    $Text = $Text -replace '(?i)(\\Users\\)(?!Public\\|Default\\|All Users\\|[%*])[^\\/:*?"<>|;,]+', '$1[Benutzer]'
+    $Text = $Text -replace '[\w.+-]+@[\w-]+(\.[\w-]+)+', '[Adresse]'
+    # FSLogix Cloud Cache kann Speicherschlüssel enthalten
+    $Text = $Text -replace '(?is)(connectionString\s*=).*', '$1[entfernt]'
+    $Text -replace '(?i)\b(AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=[^;&\s]+', '$1=[entfernt]'
+}
+
+function Get-Bereinigt([string]$Text) {
+    if (-not $Text) { return $Text }
+    Get-OhneEigenenNamen (Get-OhneKonten $Text)
+}
+
+function Get-Dateiname($Wert) { (Get-Bereinigt "$Wert") -replace '^.*[\\/]', '' }
+
+# Berichte von Get-GPOReport: Kennwörter und Personen entfernen, eingebaute Gruppen behalten
+function Get-GpoBereinigt([string]$Xml) {
+    $Xml = $Xml -replace '(?i)\b(cpassword|userName|runAs|accountName|password)="[^"]+"', '$1="[entfernt]"'
+    $Xml = $Xml -replace '(<(?:\w+:)?(?:FilterUser|Member)\b[^>]*?\bname=")[^"]*', '$1[entfernt]'
+    $Xml = $Xml -replace '(<(?:\w+:)?(?:Author|UserId|RunAs)\b[^>/]*>)(?!NT AUTHORITY\\|S-1-5-\d+<)[^<]+', '$1[entfernt]'
+    $Xml = Get-OhneEigenenNamen (Get-OhneKonten $Xml) -InXml
+    # Name direkt nach einer ersetzten SID
+    $Xml = $Xml -replace '(<(?:\w+:)?SID\b[^>]*>Konto-\d+</(?:\w+:)?SID>\s*<(?:\w+:)?Name\b[^>]*>)[^<]*', '$1[entfernt]'
+    $Xml -replace '(<\?xml[^>]*encoding=")[^"]*', '$1utf-8'
+}
+
+# Wandelt einen Wert so um, dass PowerShell 5.1 ihn sauber als JSON schreibt
+function Get-Einfach($Wert) {
+    if ($null -eq $Wert) { return $null }
+    foreach ($typ in [bool], [byte], [uint16], [int], [uint32], [long], [uint64]) { if ($Wert -is $typ) { return $Wert } }
+    if ($Wert -is [datetime]) { return $Wert.ToString('yyyy-MM-ddTHH\:mm\:ss') }
+    Get-Bereinigt "$Wert"
+}
+
+$script:Verwaltungsfelder = 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider', 'PSComputerName', 'PSShowComputerName'
+function Get-Eigenschaften($Objekt, [string[]]$Ohne) {
+    $r = [ordered]@{}
+    foreach ($p in $Objekt.PSObject.Properties) {
+        if ($p.Name -like 'Cim*' -or $script:Verwaltungsfelder -contains $p.Name -or $Ohne -contains $p.Name) { continue }
+        $v = $p.Value
+        if ($v -is [byte[]]) { $r[$p.Name] = 'Binärwert, ' + $v.Length + ' Bytes' }
+        elseif ($v -is [array]) { $r[$p.Name] = @($v | ForEach-Object { Get-Einfach $_ }) }
+        else { $r[$p.Name] = Get-Einfach $v }
+    }
+    $r
+}
+
+# =====================================================================
+# Gründe: nur feste Texte, Fehlerart und Fehlercode
+# =====================================================================
+
+# Meldungen von Windows können Namen und Pfade enthalten und werden deshalb nie übernommen.
+function Get-Grund($Fehler) {
+    $id = "$($Fehler.FullyQualifiedErrorId)"; $art = "$($Fehler.CategoryInfo.Reason)"; $kat = "$($Fehler.CategoryInfo.Category)"
+    $code = ''
+    if ($id -match '(?i)HRESULT (0x[0-9a-f]{8})') { $code = $Matches[1] }
+    elseif ($Fehler.Exception.HResult) { $code = '0x{0:x8}' -f $Fehler.Exception.HResult }
+    if ($id -match 'ConstrainedLanguage|TypeConstrained|InConstrained|CannotDefineNewType') { return 'Durch Constrained Language Mode blockiert' }
+    if ($kat -eq 'PermissionDenied' -or $art -match 'UnauthorizedAccess|SecurityException' -or $code -eq '0x80070005') { return 'Zugriff verweigert, Recht fehlt' }
+    if ($code -eq '0x800106ba') { return 'Defender-Dienst läuft nicht oder ist nicht installiert' }
+    if ($id -match 'Modules_ModuleNotFound') { return 'Modul fehlt' }
+    if ($art -eq 'CommandNotFoundException') { return 'Befehl fehlt, Modul oder Funktion nicht installiert' }
+    if ($id -match 'NoMatchingLogsFound') { return 'Protokoll nicht vorhanden' }
+    if ($kat -eq 'ObjectNotFound') { return 'Nicht vorhanden' }
+    'Anderer Fehler (Art ' + ($art -replace '[^A-Za-z]', '') + ', Code ' + $code + ')'
+}
+
+# =====================================================================
+# Lesen: Defender, FSLogix, Versionen
+# =====================================================================
+
+# Ergebnis eines Bereichs. Fehlt etwas, wird aus «gelesen» «teilweise».
+# NichtLesbar nennt Einstellungen, die nicht sichtbar waren. Sie gelten nie als «nicht gesetzt».
+function New-Ergebnis($Daten, [int]$Anzahl, [string[]]$NichtLesbar, [string]$Grund) {
+    $status = 'gelesen'
+    if ($Grund) { $status = 'teilweise' }
+    @{ Daten = $Daten; Status = $status; Grund = $Grund; NichtLesbar = @($NichtLesbar | Where-Object { $_ }); Anzahl = $Anzahl }
+}
+function New-NichtGelesen([string]$Grund) {
+    @{ Daten = $null; Status = 'nicht gelesen'; Grund = $Grund; NichtLesbar = @(); Anzahl = 0 }
+}
+
+function Read-Defender {
+    $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
+    foreach ($teil in 'Einstellungen', 'Zustand') {
+        try {
+            if ($teil -eq 'Einstellungen') { $alle = Get-Eigenschaften (Get-MpPreference) @('ComputerID') }
+            else { $alle = Get-Eigenschaften (Get-MpComputerStatus) @('ComputerID') }
+        }
+        catch { $nicht += $teil; $gruende += Get-Grund $_; continue }
+        # Defender zeigt Verborgenes als Text «N/A: …». Das ist kein Wert.
+        $sichtbar = [ordered]@{}
+        foreach ($name in $alle.Keys) {
+            if ("$($alle[$name])" -like 'N/A:*') { $nicht += "$teil/$name" } else { $sichtbar[$name] = $alle[$name] }
+        }
+        $daten[$teil] = $sichtbar; $anzahl += $sichtbar.Count
+    }
+    if ($daten.Count -eq 0) { return New-NichtGelesen $gruende[0] }
+    if ($nicht -like '*/*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
+    New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
+}
+
+function Read-FSLogix {
+    $daten = [ordered]@{}; $nicht = @(); $anzahl = 0; $gefunden = $false
+    foreach ($wurzel in 'HKLM:\SOFTWARE\FSLogix', 'HKLM:\SOFTWARE\Policies\FSLogix') {
+        if (-not (Test-Path -LiteralPath $wurzel)) { continue }
+        $gefunden = $true; $gesperrt = @()
+        $schluessel = @(Get-Item -LiteralPath $wurzel) + @(Get-ChildItem -LiteralPath $wurzel -Recurse -ErrorAction SilentlyContinue -ErrorVariable gesperrt)
+        foreach ($g in $gesperrt) { $nicht += "$($g.TargetObject)" }
+        foreach ($k in $schluessel) {
+            # «Sessions» enthält Angaben zu angemeldeten Benutzern
+            if ($k.Name -match '\\Sessions(\\|$)') { continue }
+            try {
+                $werte = [ordered]@{}; $gelesen = Get-ItemProperty -LiteralPath $k.PSPath
+                if ($gelesen) { $werte = Get-Eigenschaften $gelesen @() }
+                $daten[(Get-Schluesselname $k.Name)] = $werte; $anzahl += $werte.Count
+            }
+            catch { $nicht += $k.Name }
+        }
+    }
+    if (-not $gefunden) { return New-NichtGelesen 'FSLogix nicht installiert' }
+    $nicht = @($nicht | Where-Object { $_ -notmatch '\\Sessions(\\|$)' } | ForEach-Object { Get-Schluesselname $_ })
+    $grund = ''
+    if ($nicht.Count) { $grund = "$($nicht.Count) Registry-Schlüssel nicht lesbar" }
+    New-Ergebnis $daten $anzahl $nicht $grund
+}
+function Get-Schluesselname([string]$Name) { (Get-Bereinigt $Name) -replace '^(HKEY_LOCAL_MACHINE|HKLM:)', 'HKLM' }
+
+function Read-Version {
+    $nicht = @(); $gruende = @()
+    try { $w = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' }
+    catch { return New-NichtGelesen (Get-Grund $_) }
+    $windows = [ordered]@{ ProductName = Get-Einfach $w.ProductName; DisplayVersion = Get-Einfach $w.DisplayVersion
+        Build = "10.0.$($w.CurrentBuild).$($w.UBR)"; InstallationType = Get-Einfach $w.InstallationType }
+
+    $geraet = [ordered]@{ InDomaene = $null; InEntra = $null }
+    try { $geraet.InDomaene = [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain }
+    catch { $nicht += 'Geraet/InDomaene'; $gruende += 'Mitgliedschaft in der Domäne: ' + (Get-Grund $_) }
+    try {
+        $join = 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo'
+        $geraet.InEntra = [bool]((Test-Path -LiteralPath $join) -and @(Get-ChildItem -LiteralPath $join).Count)
+    }
+    catch { $nicht += 'Geraet/InEntra'; $gruende += 'Mitgliedschaft in Entra ID: ' + (Get-Grund $_) }
+
+    $office = [ordered]@{}
+    $pfad = 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration'
+    if (Test-Path -LiteralPath $pfad) {
+        try {
+            $c = Get-ItemProperty -LiteralPath $pfad
+            foreach ($n in 'VersionToReport', 'Platform', 'UpdateChannel', 'CDNBaseUrl', 'UpdatesEnabled', 'SharedComputerLicensing', 'ProductReleaseIds') { $office[$n] = Get-Einfach $c.$n }
+        }
+        catch { $nicht += 'Office'; $gruende += 'Office: ' + (Get-Grund $_) }
+    }
+
+    $programme = @(); $fehlt = 0
+    foreach ($wurzel in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall') {
+        if (-not (Test-Path -LiteralPath $wurzel)) { continue }
+        $gesperrt = @()
+        foreach ($k in @(Get-ChildItem -LiteralPath $wurzel -ErrorAction SilentlyContinue -ErrorVariable gesperrt)) {
+            try {
+                $v = Get-ItemProperty -LiteralPath $k.PSPath
+                if ($v.DisplayName) {
+                    $programme += [ordered]@{ Name = Get-Einfach $v.DisplayName; Version = Get-Einfach $v.DisplayVersion
+                        Hersteller = Get-Einfach $v.Publisher; Bit32 = ($wurzel -like '*WOW6432*') }
+                }
+            }
+            catch { $fehlt++ }
+        }
+        $fehlt += @($gesperrt).Count
+    }
+    if ($fehlt) { $nicht += 'Programme'; $gruende += "$fehlt installierte Programme nicht lesbar" }
+    New-Ergebnis ([ordered]@{ Windows = $windows; Geraet = $geraet; Office = $office; Programme = $programme }) $programme.Count $nicht ($gruende -join '. ')
+}
+
+# =====================================================================
+# Lesen: Ereignisse
+# =====================================================================
+
+$script:LogDefender = 'Microsoft-Windows-Windows Defender/Operational'
+$script:LogFSLogix = 'Microsoft-FSLogix-Apps/Operational'
+$script:Protokolle = 'Application', 'System', $script:LogDefender, $script:LogFSLogix
+$script:MaxProQuelle = 5000
+$script:MaxWeitere = 20000
+
+# Feste Liste. «Art» bestimmt, welche Felder übernommen werden. «Zahl» heisst: nur zählen.
+$script:Ereignisliste = @(
+    @{ Quelle = 'Application Error'; Protokoll = 'Application'; Ids = @(1000); Art = 'Absturz' }
+    @{ Quelle = 'Windows Error Reporting'; Protokoll = 'Application'; Ids = @(1001); Art = 'Zahl' }
+    @{ Quelle = '.NET Runtime'; Protokoll = 'Application'; Ids = @(1026); Art = 'DotNet' }
+    @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(45, 59); Art = 'Addin' }
+    @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
+    @{ Quelle = 'Microsoft Office 16'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
+    @{ Quelle = 'Microsoft-Windows-User Profiles Service'; Protokoll = 'Application'; Ids = @(1511, 1530, 1542); Art = 'Zahl' }
+    @{ Quelle = 'Citrix Desktop Service'; Protokoll = 'Application'; Ids = @(1001, 1002, 1017, 1022); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Kernel-Power'; Protokoll = 'System'; Ids = @(41); Art = 'Zahl' }
+    @{ Quelle = 'EventLog'; Protokoll = 'System'; Ids = @(6008); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-WER-SystemErrorReporting'; Protokoll = 'System'; Ids = @(1001); Art = 'Bluescreen' }
+    @{ Quelle = 'Service Control Manager'; Protokoll = 'System'; Ids = @(7000, 7001, 7009, 7011, 7022, 7031, 7034); Art = 'Dienst' }
+    @{ Quelle = 'Microsoft-Windows-Resource-Exhaustion-Detector'; Protokoll = 'System'; Ids = @(2004); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-GroupPolicy'; Protokoll = 'System'; Ids = @(1058, 1129); Art = 'Zahl' }
+    @{ Quelle = 'NETLOGON'; Protokoll = 'System'; Ids = @(5719); Art = 'Netlogon' }
+    @{ Quelle = 'disk'; Protokoll = 'System'; Ids = @(153); Art = 'Zahl' }
+    @{ Quelle = 'Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Windows Defender'; Protokoll = $script:LogDefender; Ids = @(1008, 1116, 1118, 1119, 2001, 2003, 3002, 5001, 5007, 5008, 5010, 5012, 5013); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-FSLogix-Apps'; Protokoll = $script:LogFSLogix; Ids = @(26); Art = 'FSLogix' }
+)
+
+# Meldet den laufenden Schritt. Fenster und Textmodus setzen $script:Melder.
+# Antwortet der Melder mit $true, bricht der Lauf nach diesem Schritt ab.
+$script:Melder = $null; $script:Abbruch = $false
+function Send-Fortschritt([string]$Text, $Ergebnis) {
+    if ($script:Melder -and (& $script:Melder $script:Bereich $Text $Ergebnis) -eq $true) { $script:Abbruch = $true }
+}
+
+function Get-Stufe($Level) {
+    switch ([int]$Level) { 1 { 'Kritisch' } 2 { 'Fehler' } 3 { 'Warnung' } default { 'Information' } }
+}
+
+# Ohne lesbaren ältesten Eintrag gilt ein Protokoll als nicht lesbar:
+# Windows meldet fehlende Rechte teils als «keine Ereignisse».
+function Get-Protokollstand([string]$Name, [hashtable]$Ziel) {
+    $r = @{ Name = $Name; Lesbar = $false; Grund = ''; Aeltester = $null }
+    try { $l = Get-WinEvent @Ziel -ListLog $Name }
+    catch { $r.Grund = Get-Grund $_; return $r }
+    if ($l.IsEnabled -eq $false) { $r.Grund = 'Protokoll ist ausgeschaltet'; return $r }
+    try { $r.Aeltester = (Get-WinEvent @Ziel -LogName $Name -MaxEvents 1 -Oldest).TimeCreated; $r.Lesbar = $true }
+    catch {
+        if ("$($_.FullyQualifiedErrorId)" -notmatch 'NoMatchingEventsFound') { $r.Grund = Get-Grund $_ }
+        elseif ($l.RecordCount -eq 0) { $r.Lesbar = $true }
+        else { $r.Grund = 'Einträge nicht lesbar, vermutlich fehlt ein Recht' }
+    }
+    $r
+}
+
+function Get-LetzterStart([hashtable]$Ziel) {
+    try {
+        if ($Ziel.Count -eq 0) { return (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime }
+        # 6005: Der Ereignisprotokolldienst wurde gestartet, also kurz nach dem Start des Systems
+        (Get-WinEvent @Ziel -LogName 'System' -FilterXPath "*[System[Provider[@Name='EventLog'] and EventID=6005]]" -MaxEvents 1).TimeCreated
+    }
+    catch { $null }
+}
+
+function Get-Feld($Ereignis, [int]$Nr) {
+    $p = @($Ereignis.Properties)
+    if ($Nr -lt $p.Count) { return $p[$Nr].Value }
+    $null
+}
+
+# Liefert zu einem Ereignis eine oder mehrere Zeilen mit bereinigten Feldern. Freitext wird nie übernommen.
+function Get-Zeilen($Ereignis, [string]$Art) {
+    $z = @{ Programm = ''; Modul = ''; Code = ''; Textklasse = ''; Ms = 0 }
+    switch ($Art) {
+        'Absturz' {
+            $z.Programm = Get-Dateiname (Get-Feld $Ereignis 0); $z.Modul = Get-Dateiname (Get-Feld $Ereignis 3)
+            $c = Get-Feld $Ereignis 6
+            if ($c -is [string]) { $c = $c -replace '^0x', '' } elseif ($null -ne $c) { $c = '{0:x8}' -f $c }
+            if ($c -match '^[0-9a-fA-F]{1,8}$') { $z.Code = '0x' + $c.ToUpper().PadLeft(8, '0') }
+        }
+        'DotNet' {
+            $t = "$(Get-Feld $Ereignis 0)"
+            if ($t -match '(?im)^\s*(Application|Anwendung)\s*:\s*([^\r\n]+)') { $z.Programm = Get-Dateiname $Matches[2].Trim() }
+            if ($t -match '([A-Za-z_]\w*(\.\w+)+Exception)\b') { $z.Code = $Matches[1] }
+            if (-not $z.Programm) { $z.Textklasse = 'nicht erkannt' }
+        }
+        'Bluescreen' { if ("$(Get-Feld $Ereignis 0)" -match '^(0x[0-9a-fA-F]{8,16})') { $z.Code = $Matches[1] } }
+        'Dienst' {
+            $nr = 0; if ($Ereignis.Id -eq 7009 -or $Ereignis.Id -eq 7011) { $nr = 1 }
+            # Dienste pro Benutzer tragen einen Sitzungsanhang
+            $z.Programm = (Get-Bereinigt "$(Get-Feld $Ereignis $nr)") -replace '_[0-9a-f]{4,}$', ''
+        }
+        'Netlogon' {
+            foreach ($p in @($Ereignis.Properties)) {
+                $b = $p.Value
+                if ($b -is [byte[]] -and $b.Length -ge 4) { $z.Code = '0x{0:X2}{1:X2}{2:X2}{3:X2}' -f $b[3], $b[2], $b[1], $b[0] }
+            }
+        }
+        'FSLogix' {
+            $t = (@($Ereignis.Properties) | ForEach-Object { "$($_.Value)" }) -join ' '
+            $z.Textklasse = 'nicht eingeordnet'
+            if ($t -match "computer's group SIDs") { $z.Textklasse = 'Gruppen-SIDs des Computers' }
+            if ($t -match '0x[0-9a-fA-F]{8}\b') { $z.Code = $Matches[0] }
+        }
+        'Addin' {
+            # Pro Add-in ein Abschnitt, der bis zum nächsten ProgID reicht
+            $teile = @("$(Get-Feld $Ereignis 0)" -split '(?im)^\s*ProgID\s*:' | Select-Object -Skip 1)
+            if ($teile.Count -eq 0) { $z.Textklasse = 'nicht erkannt'; return $z }
+            foreach ($teil in $teile) {
+                $ms = 0; if ($teil -match '(?im)^\s*(Boot Time|Time Taken)[^:\r\n]*:\s*(\d{1,9})') { $ms = [int]$Matches[2] }
+                @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $ms }
+            }
+            return
+        }
+    }
+    $z
+}
+
+# Liest ein Protokoll und ruft pro Ereignis $Aktion auf. Liefert Anzahl und Grund einer Lücke.
+function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung, [int]$Tage, [int]$Max, [scriptblock]$Aktion) {
+    $r = @{ Anzahl = 0; Grund = ''; Leer = $false }
+    $xpath = "*[System[$Bedingung and TimeCreated[timediff(@SystemTime) <= $([long]$Tage * 86400000)]]]"
+    try {
+        Get-WinEvent @Ziel -LogName $Protokoll -FilterXPath $xpath -MaxEvents $Max | ForEach-Object {
+            $r.Anzahl++
+            # Das Fenster bleibt auch bei Tausenden Einträgen bedienbar
+            if ($r.Anzahl % 200 -eq 0) { Send-Fortschritt "Zählt Einträge in «$Protokoll»" }
+            & $Aktion $_
+        }
+        if ($r.Anzahl -ge $Max) { $r.Grund = "Abgeschnitten nach $Max Einträgen" }
+    }
+    catch {
+        if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $r.Leer = $true } else { $r.Grund = Get-Grund $_ }
+    }
+    $r
+}
+
+function Read-Ereignis([int]$Tage, [string]$Computer) {
+    $ziel = @{}; if ($Computer) { $ziel = @{ ComputerName = $Computer } }
+    $jetzt = Get-Date; $von = $jetzt.AddDays(-1 * $Tage)
+    $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0
+
+    foreach ($p in $script:Protokolle) {
+        $s = $staende[$p] = Get-Protokollstand $p $ziel
+        if ($s.Lesbar -or $s.Grund -eq 'Protokoll nicht vorhanden') { continue }
+        # Antwortet ein anderes System schon beim ersten Protokoll nicht, dauert jeder weitere Versuch lange
+        if ($Computer -and $staende.Count -eq 1) {
+            if ($s.Grund -like 'Anderer Fehler*') { return New-NichtGelesen 'System nicht erreichbar: Name, Netz oder Firewall prüfen' }
+            return New-NichtGelesen $s.Grund
+        }
+        $luecken += "${p}: $($s.Grund)"
+    }
+    if (-not @($staende.Values | Where-Object { $_.Lesbar })) { return New-NichtGelesen ($luecken -join '. ') }
+
+    foreach ($q in $script:Ereignisliste) {
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        $eintrag = [ordered]@{ Quelle = $q.Quelle; Protokoll = $q.Protokoll; Ids = $q.Ids; Gelesen = $true; Grund = '' }
+        $quellen += $eintrag
+        if (-not $staende[$q.Protokoll].Lesbar) { $eintrag.Gelesen = $false; $eintrag.Grund = $staende[$q.Protokoll].Grund; continue }
+        Send-Fortschritt "Liest «$($q.Quelle)»"
+
+        $bedingung = "Provider[@Name='$($q.Quelle)'] and (" + (@($q.Ids | ForEach-Object { "EventID=$_" }) -join ' or ') + ')'
+        if ($q.NurFehler) { $bedingung += ' and Level=2' }
+        $r = Read-Protokoll $ziel $q.Protokoll $bedingung $Tage $script:MaxProQuelle {
+            param($e)
+            $stufe = Get-Stufe $e.Level
+            foreach ($z in @(Get-Zeilen $e $q.Art)) {
+                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse) -join '|'
+                if (-not $gruppen.Contains($k)) {
+                    $gruppen[$k] = [ordered]@{ Quelle = $q.Quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
+                        Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated }
+                    $benutzer[$k] = @{}
+                }
+                $g = $gruppen[$k]; $g.Anzahl++
+                if ($e.TimeCreated -lt $g.Erste) { $g.Erste = $e.TimeCreated }
+                if ($e.TimeCreated -gt $g.Letzte) { $g.Letzte = $e.TimeCreated }
+                if ($z.Ms -gt $g.MaxMillisekunden) { $g.MaxMillisekunden = $z.Ms }
+                # Benutzer nur zählen, die SID wird nicht übernommen
+                if ("$($e.UserId)" -match '^S-1-(5-21|12-1)-') { $benutzer[$k]["$($e.UserId)"] = 1; $g.AnzahlBenutzer = $benutzer[$k].Count }
+            }
+        }
+        $anzahl += $r.Anzahl
+        if ($r.Leer) {
+            # Null Ereignisse zählen nur, wenn es die Quelle auf diesem System gibt
+            try { $null = Get-WinEvent @ziel -ListProvider $q.Quelle }
+            catch { $eintrag.Gelesen = $false; $eintrag.Grund = 'Quelle auf diesem System nicht vorhanden' }
+        }
+        elseif ($r.Grund) {
+            $eintrag.Gelesen = $r.Grund -like 'Abgeschnitten*'; $eintrag.Grund = $r.Grund
+            $luecken += "$($q.Quelle): $($r.Grund)"
+        }
+    }
+
+    # Alle übrigen Warnungen und Fehler: nur Quelle, ID, Stufe und Anzahl
+    $fest = @{}; foreach ($q in $script:Ereignisliste) { foreach ($id in $q.Ids) { $fest["$($q.Quelle)|$id"] = 1 } }
+    foreach ($s in $staende.Values) {
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        if (-not $s.Lesbar) { continue }
+        Send-Fortschritt "Zählt Warnungen und Fehler in «$($s.Name)»"
+        $r = Read-Protokoll $ziel $s.Name '(Level=1 or Level=2 or Level=3)' $Tage $script:MaxWeitere {
+            param($e)
+            if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
+            $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
+            if (-not $weitere.Contains($k)) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0 } }
+            $weitere[$k].Anzahl++
+        }
+        if ($r.Grund) { $s.Grund = "Weitere Warnungen und Fehler: $($r.Grund)"; $luecken += "$($s.Name): $($r.Grund)" }
+    }
+    foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
+
+    $protokolle = @(foreach ($s in $staende.Values) {
+            $gelesen = $null
+            if ($s.Aeltester) {
+                $ab = $von; if ($s.Aeltester -gt $von) { $ab = $s.Aeltester }
+                $gelesen = [int](($jetzt - $ab).TotalDays * 10) / 10
+            }
+            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = $gelesen }
+        })
+    foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
+    $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach (Get-LetzterStart $ziel)
+        Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Weitere = @($weitere.Values) }
+    New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
+}
+
+# =====================================================================
+# Schreiben: nur in den Zielordner
+# =====================================================================
+
+function New-Arbeitsordner([string]$Pfad) { $null = New-Item -ItemType Directory -Path $Pfad }
+
+# Schreibt eine Datei in den eigenen Arbeitsordner. $Pfad ist relativ und nutzt Schrägstriche.
+function Write-Datei([string]$Pfad, $Inhalt) {
+    $ziel = Join-Path $script:Arbeit $Pfad
+    $ordner = Split-Path $ziel -Parent
+    if (-not (Test-Path -LiteralPath $ordner)) { New-Arbeitsordner $ordner }
+    Set-Content -LiteralPath $ziel -Value $Inhalt -Encoding UTF8
+}
+function Write-Json([string]$Pfad, $Daten) { Write-Datei $Pfad (ConvertTo-Json -InputObject $Daten -Depth 8) }
+
+# Entfernt nur den Ordner, den dieser Lauf selbst angelegt hat
+function Remove-Arbeitsordner {
+    if ($script:Arbeit -and (Test-Path -LiteralPath $script:Arbeit)) { Remove-Item -LiteralPath $script:Arbeit -Recurse }
+    $script:Arbeit = $null
+}
+
+# Freier Name im Zielordner: zuerst mit Datum, dann mit Uhrzeit, dann mit Nummer
+function Get-FreierName([string]$Zielordner, [string]$Name, [datetime]$Zeit, [string]$Endung) {
+    $tag = $Zeit.ToString('yyyy-MM-dd'); $namen = @("${Name}_$tag", "${Name}_${tag}_$($Zeit.ToString('HHmmss'))")
+    $namen += 2..99 | ForEach-Object { "$($namen[1])_$_" }
+    foreach ($n in $namen) { $pfad = Join-Path $Zielordner "$n.$Endung"; if (-not (Test-Path -LiteralPath $pfad)) { return $pfad } }
+    throw 'Kein freier Dateiname im Zielordner'
+}
+
+# Prüfsummen, ZIP und Testbericht. Vorhandene Dateien werden nie überschrieben.
+function Write-Paket([string]$Zielordner, [string]$System, [datetime]$Zeit, [string]$Bericht) {
+    $wurzel = (Get-Item -LiteralPath $script:Arbeit).FullName
+    $summen = foreach ($d in @(Get-ChildItem -LiteralPath $wurzel -Recurse -File)) {
+        (Get-FileHash -LiteralPath $d.FullName -Algorithm SHA256).Hash + '  ' + ($d.FullName.Substring($wurzel.Length + 1) -replace '\\', '/')
+    }
+    Write-Datei 'pruefsummen.txt' $summen
+    $zip = Get-FreierName $Zielordner $System $Zeit 'zip'
+    Compress-Archive -Path (Join-Path $wurzel '*') -DestinationPath $zip
+    $text = Get-FreierName $Zielordner 'Testbericht' $Zeit 'txt'
+    Set-Content -LiteralPath $text -Value $Bericht -Encoding UTF8
+    @{ Zip = $zip; Sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash; Testbericht = $text }
+}
+
+# =====================================================================
+# Lesen: Gruppenrichtlinien
+# =====================================================================
+
+function Read-Gpo([string]$System) {
+    try { Import-Module -Name GroupPolicy; $alle = @(Get-GPO -All) }
+    catch { return New-NichtGelesen (Get-Grund $_) }
+    $ok = 0; $gruende = @{}; $luecken = @()
+    foreach ($g in $alle) {
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        Send-Fortschritt "Liest Richtlinie $($ok + 1) von $($alle.Count)"
+        try {
+            $xml = Get-GpoBereinigt (Get-GPOReport -Guid $g.Id -ReportType Xml)
+            $null = [xml]$xml   # nur gültiges XML ablegen
+            Write-Datei "systeme/$System/gpo/$($g.Id).xml" $xml
+            $ok++
+        }
+        catch { $gruende[(Get-Grund $_)] = 1 }
+    }
+    if ($ok -lt $alle.Count) { $luecken += "$($alle.Count - $ok) von $($alle.Count) nicht lesbar: " + (@($gruende.Keys | Sort-Object) -join ', ') }
+    # Richtlinien ohne Leserecht fehlen in Get-GPO teils ohne Meldung. Die Ordner in SYSVOL zeigen die Lücke.
+    try {
+        $ordner = @(Get-ChildItem -Path "\\$env:USERDNSDOMAIN\SYSVOL\$env:USERDNSDOMAIN\Policies" -Directory | Where-Object { $_.Name -like '{*}' }).Count
+        if ($ordner -gt $alle.Count) { $luecken += "SYSVOL enthält $($ordner - $alle.Count) Ordner mehr als gelistete Richtlinien: Leserecht fehlt oder Ordner verwaist" }
+    }
+    catch { $luecken += 'Abgleich mit SYSVOL nicht möglich: ' + (Get-Grund $_) }
+    New-Ergebnis $null $ok @() ($luecken -join '. ')
+}
+
+# =====================================================================
+# Ablauf: ein Lauf vom Lesen bis zum ZIP
+# =====================================================================
+
+function Test-Administrator {
+    # Integritätsstufe «High» oder «System». Geht auch bei Constrained Language Mode.
+    try { [bool]("$(whoami /groups)" -match 'S-1-16-(12288|16384)\b') } catch { $false }
+}
+
+# Gleicher Name wie auf dem System selbst: ohne Domäne, gross. IP-Adressen bleiben.
+function Get-Systemname([string]$Name) {
+    if ($Name -match '^[\d.]+$') { return $Name }
+    ($Name -split '\.')[0].ToUpper()
+}
+
+function Get-Auftragsfehler([hashtable]$Auftrag) {
+    if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
+    foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." } }
+    ''
+}
+
+function Get-Schritte([hashtable]$Auftrag) {
+    $eigenes = Get-Systemname $env:COMPUTERNAME
+    if ($Auftrag.Modus -eq 'Verwaltungsserver') {
+        return @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+    }
+    $log = 'Gruppe «Ereignisprotokollleser» oder Administrator'
+    @{ System = $eigenes; Bereich = 'defender'; Recht = 'Lokaler Administrator'; Lesen = { Read-Defender } }
+    @{ System = $eigenes; Bereich = 'fslogix'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-FSLogix } }
+    @{ System = $eigenes; Bereich = 'version'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-Version } }
+    @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
+    $schon = @($eigenes)
+    foreach ($w in $Auftrag.Worker) {
+        $name = Get-Systemname $w
+        if ($schon -contains $name) { continue }
+        $schon += $name
+        @{ System = $name; Bereich = 'ereignis'; Computer = $w; Recht = "$log auf diesem Worker, Firewallregel «Remote-Ereignisprotokollverwaltung»"; Lesen = { Read-Ereignis $Auftrag.Tage $s.Computer } }
+    }
+}
+
+# Führt einen Schritt aus. Ein Fehler wird zum Grund und beendet den Lauf nicht.
+function Invoke-Bereich([hashtable]$Schritt, [scriptblock]$Aktion) {
+    $start = Get-Date
+    try { $e = & $Aktion } catch { $e = New-NichtGelesen (Get-Grund $_) }
+    foreach ($k in 'System', 'Bereich', 'Recht') { $e[$k] = $Schritt[$k] }
+    $e.Millisekunden = [int]((Get-Date) - $start).TotalMilliseconds
+    $e
+}
+
+function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sekunden) {
+    $b = @("Assessment Assistent, Sammler $script:Version, Testbericht ohne Namen und Werte", '')
+    $b += "Modus: $($Auftrag.Modus)"
+    $b += 'Als Administrator gestartet: ' + $(if ($Admin) { 'ja' } else { 'nein' })
+    $b += "PowerShell: $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" + $(if ($env:PROCESSOR_ARCHITEW6432) { ', 32 Bit auf 64-Bit-Windows (bitte 64 Bit verwenden)' })
+    $b += "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)"
+    try { $b += 'Execution Policy: ' + ((Get-ExecutionPolicy -List | ForEach-Object { "$($_.Scope)=$($_.ExecutionPolicy)" }) -join ', ') } catch { $b += 'Execution Policy: ' + (Get-Grund $_) }
+    $b += "Laufzeit: $Sekunden s"
+    $b += @('', 'Bereiche:'); $systeme = @()
+    foreach ($e in $Bereiche) {
+        if ($systeme -notcontains $e.System) { $systeme += $e.System }
+        $name = $e.Bereich; if ($systeme.Count -gt 1) { $name += ", Worker $($systeme.Count)" }
+        $b += "[$($e.Status)] ${name}: $($e.Anzahl) Einträge, $($e.Millisekunden) ms"
+        if ($e.Grund) { $b += "    Grund: $($e.Grund)" }
+        if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
+        if ($e.Bereich -ne 'ereignis' -or -not $e.Daten) { continue }
+        $b += "    Gewählt: $($e.Daten.TageGewaehlt) Tage. Tatsächlich lesbar:"
+        foreach ($p in $e.Daten.Protokolle) {
+            $t = 'leer'; if (-not $p.Lesbar) { $t = "nicht lesbar, $($p.Grund)" } elseif ($null -ne $p.TageGelesen) { $t = "$($p.TageGelesen) Tage" }
+            $b += "      $($p.Name): $t"
+        }
+        foreach ($q in $e.Daten.Quellen) { if ($q.Grund -and $q.Grund -ne 'Protokoll nicht vorhanden') { $b += "      $($q.Quelle): $($q.Grund)" } }
+    }
+    $text = $b -join "`r`n"
+    # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
+    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker)) {
+        if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
+    }
+    $text
+}
+
+# Der gemeinsame Ablauf für Fenster und Textmodus.
+# $Fortschritt erhält Bereich, Text und am Ende eines Schritts das Ergebnis. Antwortet er mit $true, wird abgebrochen.
+function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
+    $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}
+    $beginn = Get-Date; $admin = Test-Administrator; $bereiche = @()
+    $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss'))"
+    New-Arbeitsordner $script:Arbeit
+    try {
+        foreach ($s in @(Get-Schritte $Auftrag)) {
+            $script:Bereich = $s.Bereich
+            Send-Fortschritt 'Liest'
+            if (-not $script:Abbruch) {
+                $e = Invoke-Bereich $s $s.Lesen
+                if ($e.Daten) { Write-Json "systeme/$($e.System)/$($e.Bereich).json" $e.Daten }
+                $bereiche += $e
+                Send-Fortschritt '' $e
+            }
+            if ($script:Abbruch) { return @{ Abgebrochen = $true; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = $bereiche } }
+        }
+        $ende = Get-Date
+        Write-Json 'sammler.json' ([ordered]@{ Format = 1; Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
+        Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar } })
+        $bericht = Get-Testbericht $Auftrag $bereiche $admin ([int]($ende - $beginn).TotalSeconds)
+        Write-Datei 'protokoll.txt' $bericht
+        $paket = Write-Paket $Auftrag.Zielordner (Get-Systemname $env:COMPUTERNAME) $beginn $bericht
+        $paket.Abgebrochen = $false; $paket.Bereiche = $bereiche
+        $paket
+    }
+    finally { Remove-Arbeitsordner; $script:Melder = $null }
+}
+
+# =====================================================================
+# Texte für Fenster und Textmodus
+# =====================================================================
+
+function Get-Leseliste([string]$Modus) {
+    if ($Modus -eq 'Verwaltungsserver') {
+        return @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Kennwörter und Namen werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+    }
+    @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
+    @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
+    @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build und installierte Programme'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
+    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
+}
+
+function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
+    if ($Anzahl -eq 1) { return "1 $Eins" }
+    "$Anzahl $Viele"
+}
+
+# Ein Eintrag pro Bereich, auch wenn er von mehreren Workern stammt
+function Get-Zusammenfassung($Bereiche, [string]$Bereich) {
+    $alle = @($Bereiche | Where-Object { $_.Bereich -eq $Bereich })
+    $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
+    $r = @{ Status = 'Gelesen'; Grund = '' }
+    if ($gelesen.Count -eq 0) { $r.Status = 'Nicht gelesen' } elseif ($luecken.Count) { $r.Status = 'Teilweise gelesen' }
+    if ($alle.Count -eq 1) {
+        $r.Text = Get-Anzahltext $alle[0].Anzahl 'Eintrag' 'Einträge'
+        if ($luecken.Count) { $r.Grund = $alle[0].Grund; $r.Text = $r.Grund }
+        return $r
+    }
+    $r.Text = "von $($alle.Count) Workern"
+    if ($gelesen.Count -lt $alle.Count) { $r.Text = "von $($gelesen.Count) von $($alle.Count) Workern" }
+    $r.Grund = @($luecken | ForEach-Object { "$($_.System): $($_.Grund)" }) -join '. '
+    if ($r.Grund) { $r.Text += ". $($r.Grund)" }
+    $r
+}
+
+function Get-Abschluss([string]$Modus, $Bereiche) {
+    $luecken = @(foreach ($b in @(Get-Leseliste $Modus)) {
+            $z = Get-Zusammenfassung $Bereiche $b.Bereich
+            if ($z.Grund) { "$($b.Titel): $($z.Grund)" }
+        })
+    $r = @{ Titel = 'Fertig.'; Satz = 'Alle Bereiche wurden gelesen.' }
+    if ($luecken.Count) { $r.Satz = $luecken[0]; $r.Titel = 'Fertig. ' + $(if ($luecken.Count -eq 1) { 'Eine Angabe fehlt.' } else { "$($luecken.Count) Angaben fehlen." }) }
+    $r
+}
+
+# Mit -File übergibt Windows eine Liste als einen einzigen Text
+function Get-Workerliste([string[]]$Worker) { @("$($Worker -join ',')" -split '[,;\s]+' | Where-Object { $_ }) }
+
+# =====================================================================
+# Textmodus
+# =====================================================================
+
+function Show-Text([hashtable]$Auftrag) {
+    Write-Host ''
+    Write-Host "Assessment Assistent, Sammler $script:Version"
+    Write-Host 'Er ändert und installiert nichts und überträgt keine gesammelten Daten. Kein Internetzugriff.'
+    if (-not $Auftrag.Modus) {
+        switch (Read-Host 'Modus wählen: 1 Citrix-Worker, 2 Verwaltungsserver') { '1' { $Auftrag.Modus = 'Worker' } '2' { $Auftrag.Modus = 'Verwaltungsserver' } default { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return } }
+    }
+    $fehler = Get-Auftragsfehler $Auftrag
+    if ($fehler) { Write-Host $fehler; return }
+
+    Write-Host ''
+    Write-Host "Das wird auf $env:COMPUTERNAME gelesen:"
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+        Write-Host "  $($b.Titel): $($b.Beschreibung)"
+        Write-Host "      $($b.Quellen -join ', ')"
+    }
+    if ($Auftrag.Modus -eq 'Worker') {
+        Write-Host "  Ereignisse der letzten $($Auftrag.Tage) Tage"
+        if ($Auftrag.Worker.Count) { Write-Host "  Ereignisse auch von: $($Auftrag.Worker -join ', ')" }
+    }
+    Write-Host "Ausgabe: $($Auftrag.Zielordner)"
+    Write-Host ''
+    if ((Read-Host 'Mit J starten, alles andere bricht ab') -notmatch '^\s*[jJ]\s*$') { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return }
+
+    try {
+        $e = Start-Lesen $Auftrag {
+            param($Bereich, $Text, $Ergebnis)
+            if ($Ergebnis) { Write-Host ('  [{0}] {1}, {2}' -f $Ergebnis.Status, $Bereich, $Ergebnis.System) }
+            $false
+        }
+    }
+    catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_)"; return }
+
+    $ende = Get-Abschluss $Auftrag.Modus $e.Bereiche
+    Write-Host ''
+    Write-Host $ende.Titel
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+        $z = Get-Zusammenfassung $e.Bereiche $b.Bereich
+        Write-Host "  $($b.Titel): $($z.Status), $($z.Text)"
+    }
+    Write-Host ''
+    Write-Host 'Geben Sie dieses ZIP von Hand an fleXunite weiter. Es enthält Servernamen und Einstellungen.'
+    Write-Host "  $($e.Zip)"
+    Write-Host "  Prüfsumme (SHA-256): $($e.Sha256)"
+    Write-Host "  Testbericht ohne Namen und Werte: $($e.Testbericht)"
+}
+
+# =====================================================================
+# Fenster
+# =====================================================================
+
+function Get-Fensteraufbau {
+    @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="fleXunite Sammler" Width="900" Height="740" MinWidth="780" MinHeight="560" WindowStartupLocation="CenterScreen"
+        Background="#0B0E09" Foreground="#EDF1E8" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style x:Key="Fokus">
+      <Setter Property="Control.Template"><Setter.Value><ControlTemplate>
+        <Rectangle Margin="-3" Stroke="#EDF1E8" StrokeThickness="2" RadiusX="6" RadiusY="6"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="#47523C"/>
+      <Setter Property="Padding" Value="17,7"/><Setter Property="Margin" Value="12,0,0,0"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Rahmen" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Rahmen" Property="BorderBrush" Value="#92D93F"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Rahmen" Property="Opacity" Value="0.4"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Haupt" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="#92D93F"/><Setter Property="BorderBrush" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="Verweis" TargetType="Button">
+      <Setter Property="Foreground" Value="#92D93F"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" TextDecorations="Underline"/>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#92D93F"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <Border x:Name="Feld" Background="Transparent" Padding="18,7"><ContentPresenter VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Feld" Property="Background" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="#9AA58D"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <StackPanel Orientation="Horizontal" Background="Transparent">
+          <Border x:Name="Kasten" Width="18" Height="18" CornerRadius="3" BorderThickness="1" BorderBrush="#9AA58D" Background="Transparent">
+            <Path x:Name="Haken" Data="M 4,9 L 7,12 L 13,5" Stroke="#0A0E06" StrokeThickness="2" Visibility="Hidden"/>
+          </Border>
+          <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Kasten" Property="Background" Value="#92D93F"/><Setter TargetName="Kasten" Property="BorderBrush" Value="#92D93F"/><Setter TargetName="Haken" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="#141910"/><Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="BorderBrush" Value="#47523C"/><Setter Property="CaretBrush" Value="#EDF1E8"/><Setter Property="Padding" Value="5,2"/>
+    </Style>
+  </Window.Resources>
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Rectangle Grid.RowSpan="2" IsHitTestVisible="False">
+      <Rectangle.Fill><RadialGradientBrush Center="0.85,0" GradientOrigin="0.85,0" RadiusX="0.6" RadiusY="0.35"><GradientStop Color="#233414" Offset="0"/><GradientStop Color="#000B0E09" Offset="1"/></RadialGradientBrush></Rectangle.Fill>
+    </Rectangle>
+
+    <DockPanel Grid.Row="0" Margin="32,20,32,0">
+      <Image x:Name="Logo" DockPanel.Dock="Right" Width="129" VerticalAlignment="Top" Margin="24,4,0,0" AutomationProperties.Name="fleXunite"/>
+      <StackPanel>
+        <TextBlock x:Name="Titel" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Untertitel" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+        <StackPanel x:Name="Auswahl" Margin="0,10,0,0">
+          <Border BorderBrush="#92D93F" BorderThickness="1" CornerRadius="4" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="ModusVerwaltung" GroupName="Modus" Content="Verwaltungsserver"/>
+              <RadioButton x:Name="ModusWorker" GroupName="Modus" Content="Citrix-Worker"/>
+              <RadioButton GroupName="Modus" Content="Entra ID" IsEnabled="False" ToolTip="Folgt in einer späteren Version" ToolTipService.ShowOnDisabled="True"/>
+            </StackPanel>
+          </Border>
+          <StackPanel x:Name="Zeitraum" Margin="0,12,0,0">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Ereignisse der letzten" VerticalAlignment="Center"/>
+              <TextBox x:Name="Tage" Width="36" Margin="7,0" TextAlignment="Center" MaxLength="2" AutomationProperties.Name="Anzahl Tage"/>
+              <TextBlock Text="Tage" VerticalAlignment="Center" Margin="0,0,28,0"/>
+              <TextBlock x:Name="WorkerText" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <Button x:Name="WorkerAendern" Style="{StaticResource Verweis}" Content="ändern" VerticalAlignment="Center"/>
+            </StackPanel>
+            <StackPanel x:Name="WorkerFeld" Margin="0,10,0,0" Visibility="Collapsed">
+              <TextBlock Text="Namen weiterer Worker, mit Komma getrennt. Von ihnen werden nur Ereignisse gelesen." Foreground="#C6CEBB" Margin="0,0,0,4"/>
+              <TextBox x:Name="Worker" AutomationProperties.Name="Weitere Worker"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </DockPanel>
+
+    <ScrollViewer Grid.Row="1" Margin="32,20,32,0" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+        <Grid x:Name="Spaltenkopf" Margin="0,0,0,8">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="1" Text="Bereich" Foreground="#9AA58D"/>
+          <TextBlock x:Name="SpalteRechts" Grid.Column="2" Foreground="#9AA58D"/>
+        </Grid>
+        <StackPanel x:Name="Liste"/>
+        <TextBox x:Name="Bericht" Visibility="Collapsed" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap" Padding="12" AutomationProperties.Name="Testbericht"/>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Border Grid.Row="2" Margin="32,12,32,0" BorderBrush="#363F2D" BorderThickness="0,1,0,0" Padding="0,11,0,14">
+      <Grid>
+        <DockPanel x:Name="Zusage">
+          <TextBlock x:Name="KeinInternet" DockPanel.Dock="Right" Text="Kein Internetzugriff in diesem Modus"/>
+          <TextBlock FontWeight="SemiBold" Text="Ändert nichts      Installiert nichts      Überträgt keine gesammelten Daten"/>
+        </DockPanel>
+        <StackPanel x:Name="Weitergabe" Visibility="Collapsed">
+          <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Geben Sie dieses ZIP von Hand an fleXunite weiter."/><Run Text=" Es enthält Servernamen und Einstellungen."/></TextBlock>
+          <TextBox x:Name="ZipPfad" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas" Padding="0" Margin="0,3,0,0" TextWrapping="Wrap" AutomationProperties.Name="Pfad des ZIP"/>
+          <TextBlock Text="Prüfsumme (SHA-256)" Foreground="#9AA58D" Margin="0,8,0,0"/>
+          <TextBox x:Name="Pruefsumme" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontFamily="Consolas" Padding="0" AutomationProperties.Name="Prüfsumme"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Grid.Row="3" Background="#181D14" Padding="32,14">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="BerichtAnsehen" Content="Testbericht ansehen" Visibility="Collapsed"/>
+          <Button x:Name="Abbrechen" Content="Abbrechen"/>
+          <Button x:Name="Schliessen" Content="Schliessen" Visibility="Collapsed"/>
+          <Button x:Name="Starten" Style="{StaticResource Haupt}" Content="Lesen starten" IsEnabled="False"/>
+          <Button x:Name="OrdnerOeffnen" Style="{StaticResource Haupt}" Content="Ordner öffnen" Visibility="Collapsed"/>
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <CheckBox x:Name="Geprueft" Content="Ich habe die Liste geprüft."/>
+          <TextBlock x:Name="Meldung" Foreground="#FFBA4A" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </Grid>
+</Window>
+'@
+}
+
+# Eine Zeile der Liste: Kreis mit Linie, Bereich, rechts die Quellen oder der Stand
+function Get-Zeilenaufbau([hashtable]$Bereich, [bool]$Letzte) {
+    $linie = '<Rectangle Width="2" Fill="#363F2D" Margin="8,18,0,0" HorizontalAlignment="Left"/>'
+    if ($Letzte) { $linie = '' }
+    @"
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" MinHeight="76">
+  <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
+  $linie
+  <Border x:Name="Kreis" Width="18" Height="18" Margin="0,3,0,0" CornerRadius="9" BorderThickness="2" BorderBrush="#6F7D60" Background="#0B0E09" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <TextBlock x:Name="Zeichen" FontSize="10" FontWeight="Bold" Foreground="#0A0E06" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+  </Border>
+  <StackPanel Grid.Column="1" Margin="0,0,24,16">
+    <TextBlock Text="$($Bereich.Titel)" FontSize="17" FontWeight="SemiBold"/>
+    <TextBlock Text="$($Bereich.Beschreibung)" Foreground="#C6CEBB" TextWrapping="Wrap"/>
+  </StackPanel>
+  <Border x:Name="Quellen" Grid.Column="2" Background="#171D14" CornerRadius="3" Padding="10,7" Margin="0,0,0,12" VerticalAlignment="Top">
+    <TextBlock Text="$($Bereich.Quellen -join '&#10;')" FontFamily="Consolas" FontSize="12" LineHeight="19" Foreground="#DCE8C8" TextWrapping="Wrap"/>
+  </Border>
+  <StackPanel x:Name="Stand" Grid.Column="2" Margin="0,0,0,12" Visibility="Collapsed">
+    <TextBlock x:Name="Status" Text="Wartet" Foreground="#9AA58D" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock x:Name="Detail" TextWrapping="Wrap"/>
+    <Button x:Name="AlsAdmin" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0" Cursor="Hand" Background="Transparent" BorderThickness="0" Padding="0" Foreground="#92D93F">
+      <TextBlock Text="Als Administrator neu starten" TextDecorations="Underline"/>
+    </Button>
+  </StackPanel>
+</Grid>
+"@
+}
+
+function ConvertTo-Element([string]$Xaml) { [Windows.Markup.XamlReader]::Parse($Xaml) }
+
+# Scheitert ohne Desktop, ohne WPF und im Constrained Language Mode. Dann übernimmt der Textmodus.
+function New-Fenster {
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+    $f = ConvertTo-Element (Get-Fensteraufbau)
+    $bild = [Windows.Media.Imaging.BitmapImage]::new()
+    $bild.BeginInit(); $bild.StreamSource = [IO.MemoryStream]::new([Convert]::FromBase64String($script:Logo)); $bild.EndInit()
+    $f.FindName('Logo').Source = $bild
+    $f
+}
+
+function Get-Teil([string]$Name) { $script:Fenster.FindName($Name) }
+function Show-Teil($Teil, [bool]$Sichtbar) { $Teil.Visibility = $(if ($Sichtbar) { 'Visible' } else { 'Collapsed' }) }
+
+function Show-Liste {
+    $liste = Get-Teil 'Liste'; $liste.Children.Clear(); $script:Zeilen = @{}
+    $alle = @(Get-Leseliste $script:Auftrag.Modus)
+    foreach ($b in $alle) {
+        $zeile = ConvertTo-Element (Get-Zeilenaufbau $b ($b.Bereich -eq $alle[-1].Bereich))
+        $script:Zeilen[$b.Bereich] = @{ Zeile = $zeile; Titel = $b.Laufend }
+        $zeile.FindName('AlsAdmin').Add_Click({
+                try { Start-AlsAdministrator $script:Auftrag; $script:Fenster.Close() }
+                catch { (Get-Teil 'Meldung').Text = 'Der Neustart als Administrator wurde nicht erlaubt.' }
+            })
+        $null = $liste.Children.Add($zeile)
+    }
+}
+
+function Set-Modus([string]$Modus) {
+    $script:Auftrag.Modus = $Modus
+    Show-Liste
+    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker')
+    (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false
+}
+
+function Show-Workerzahl {
+    $n = @(Get-Workerliste (Get-Teil 'Worker').Text).Count
+    (Get-Teil 'WorkerText').Text = $(if ($n) { 'Ereignisse auch von ' + (Get-Anzahltext $n 'weiteren Worker' 'weiteren Workern') } else { 'Nur dieser Worker' })
+}
+
+function Show-Fenster([hashtable]$Auftrag) {
+    $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false
+    (Get-Teil 'Titel').Text = "Das wird auf $env:COMPUTERNAME gelesen"
+    (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
+    (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
+    (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
+    if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
+    (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -ne 'Worker')
+    Set-Modus $Auftrag.Modus
+    Show-Workerzahl
+
+    (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
+    (Get-Teil 'ModusVerwaltung').Add_Checked({ Set-Modus 'Verwaltungsserver' })
+    (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
+    (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
+    (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
+    (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
+    (Get-Teil 'Abbrechen').Add_Click({ if ($script:Laeuft) { Request-Abbruch } else { $script:Fenster.Close() } })
+    (Get-Teil 'Schliessen').Add_Click({ $script:Fenster.Close() })
+    (Get-Teil 'BerichtAnsehen').Add_Click({ Show-Bericht })
+    (Get-Teil 'OrdnerOeffnen').Add_Click({ Open-Zielordner $script:Auftrag.Zielordner })
+    $script:Fenster.Add_Closing({ param($Absender, $Angaben) if ($script:Laeuft) { $Angaben.Cancel = $true; Request-Abbruch } })
+    $script:Gezeigt = $true
+    $null = $script:Fenster.ShowDialog()
+}
+
+function Request-Abbruch {
+    $script:Wunsch = $true
+    (Get-Teil 'Abbrechen').IsEnabled = $false
+    (Get-Teil 'Untertitel').Text = 'Wird nach dem laufenden Schritt abgebrochen. Es wird kein ZIP geschrieben.'
+}
+
+# Zeichnet das Fenster neu und nimmt Klicks an, während derselbe Thread liest
+function Update-Fenster { $null = $script:Fenster.Dispatcher.Invoke([Action] {}, [Windows.Threading.DispatcherPriority]::Background) }
+
+function Set-Kreis($Zeile, [string]$Farbe, [string]$Zeichen) {
+    $k = $Zeile.FindName('Kreis'); $k.Background = $Farbe; $k.BorderBrush = $Farbe
+    $Zeile.FindName('Zeichen').Text = $Zeichen
+}
+
+function Show-Stand($Zeile, $Zusammenfassung) {
+    $farbe = '#92D93F'; $zeichen = [string][char]0x2713
+    if ($Zusammenfassung.Status -ne 'Gelesen') { $farbe = '#FFBA4A'; $zeichen = '!' }
+    Set-Kreis $Zeile $farbe $zeichen
+    $s = $Zeile.FindName('Status'); $s.Text = $Zusammenfassung.Status; $s.Foreground = $farbe
+    $Zeile.FindName('Detail').Text = $Zusammenfassung.Text
+}
+
+function Invoke-Fensterlauf {
+    $meldung = Get-Teil 'Meldung'; $meldung.Text = ''
+    $auftrag = $script:Auftrag; $tage = "$((Get-Teil 'Tage').Text)".Trim()
+    if ($auftrag.Modus -eq 'Worker') {
+        if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return }
+        $auftrag.Tage = [int]$tage
+        $auftrag.Worker = @(Get-Workerliste (Get-Teil 'Worker').Text)
+    }
+    $fehler = Get-Auftragsfehler $auftrag
+    if ($fehler) { $meldung.Text = $fehler; return }
+
+    Show-Teil (Get-Teil 'Auswahl') $false; Show-Teil (Get-Teil 'Geprueft') $false; Show-Teil (Get-Teil 'Starten') $false; Show-Teil (Get-Teil 'KeinInternet') $false
+    Show-Teil (Get-Teil 'Untertitel') $true
+    (Get-Teil 'SpalteRechts').Text = 'Stand'
+    foreach ($z in $script:Zeilen.Values) { Show-Teil $z.Zeile.FindName('Quellen') $false; Show-Teil $z.Zeile.FindName('Stand') $true }
+    $script:Laeuft = $true; $script:Fertig = @()
+    try { $e = Start-Lesen $auftrag { param($Bereich, $Text, $Ergebnis) Show-Fortschritt $Bereich $Text $Ergebnis; $script:Wunsch } }
+    catch { $e = $null; $meldung.Text = "Der Lauf ist gescheitert: $(Get-Grund $_)" }
+    $script:Laeuft = $false
+
+    Show-Teil (Get-Teil 'Abbrechen') $false; Show-Teil (Get-Teil 'Schliessen') $true
+    if (-not $e -or $e.Abgebrochen) {
+        (Get-Teil 'Titel').Text = 'Abgebrochen'
+        (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben. Es blieben keine Dateien zurück.'
+        return
+    }
+    $ende = Get-Abschluss $auftrag.Modus $e.Bereiche
+    (Get-Teil 'Titel').Text = $ende.Titel; (Get-Teil 'Untertitel').Text = $ende.Satz; (Get-Teil 'SpalteRechts').Text = 'Ergebnis'
+    (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256
+    $script:Testbericht = $e.Testbericht
+    Show-Teil (Get-Teil 'Zusage') $false; Show-Teil (Get-Teil 'Weitergabe') $true; Show-Teil (Get-Teil 'BerichtAnsehen') $true; Show-Teil (Get-Teil 'OrdnerOeffnen') $true
+    $defender = @($e.Bereiche | Where-Object { $_.Bereich -eq 'defender' -and $_.Status -eq 'teilweise' })
+    if ($defender.Count -and -not (Test-Administrator)) { Show-Teil $script:Zeilen['defender'].Zeile.FindName('AlsAdmin') $true }
+}
+
+function Show-Fortschritt([string]$Bereich, [string]$Text, $Ergebnis) {
+    $z = $script:Zeilen[$Bereich]
+    if ($Ergebnis) { $script:Fertig += $Ergebnis; Show-Stand $z.Zeile (Get-Zusammenfassung $script:Fertig $Bereich) }
+    else {
+        Set-Kreis $z.Zeile '#1D2A10' ''
+        $z.Zeile.FindName('Kreis').BorderBrush = '#92D93F'
+        $s = $z.Zeile.FindName('Status'); $s.Text = $Text; $s.Foreground = '#92D93F'
+        (Get-Teil 'Titel').Text = $z.Titel
+    }
+    if (-not $script:Wunsch) {
+        $n = @($script:Fertig | ForEach-Object { $_.Bereich } | Where-Object { $Ergebnis -or $_ -ne $Bereich } | Select-Object -Unique).Count
+        (Get-Teil 'Untertitel').Text = "$n von $($script:Zeilen.Count) Bereichen $(if ($n -eq 1) { 'ist' } else { 'sind' }) fertig. Bei Abbruch wird kein ZIP geschrieben."
+    }
+    Update-Fenster
+}
+
+function Show-Bericht {
+    $b = Get-Teil 'Bericht'; $zeigen = "$($b.Visibility)" -ne 'Visible'
+    if ($zeigen) { $b.Text = Get-Content -LiteralPath $script:Testbericht -Raw -Encoding UTF8 }
+    Show-Teil $b $zeigen; Show-Teil (Get-Teil 'Liste') (-not $zeigen); Show-Teil (Get-Teil 'Spaltenkopf') (-not $zeigen)
+    (Get-Teil 'BerichtAnsehen').Content = $(if ($zeigen) { 'Ergebnis ansehen' } else { 'Testbericht ansehen' })
+}
+
+# =====================================================================
+# Start
+# =====================================================================
+
+function Open-Zielordner([string]$Ordner) { Start-Process -FilePath 'explorer.exe' -ArgumentList "`"$Ordner`"" }
+
+# Startet den Sammler neu und lässt Windows nach Administratorrechten fragen.
+# Die Execution Policy bleibt, wie sie für diesen Aufruf gilt.
+function Start-AlsAdministrator([hashtable]$Auftrag) {
+    $argumente = '-NoProfile'
+    if ("$(Get-ExecutionPolicy -Scope Process)" -eq 'Bypass') { $argumente += ' -ExecutionPolicy Bypass' }
+    $argumente += " -File `"$script:Skript`" -Modus $($Auftrag.Modus) -Tage $($Auftrag.Tage)"
+    if ($Auftrag.Worker.Count) { $argumente += " -Worker $($Auftrag.Worker -join ',')" }
+    # Ein Rückstrich vor dem Anführungszeichen würde es aufheben
+    $argumente += " -Zielordner `"$($Auftrag.Zielordner -replace '(\\+)$', '$1$1')`""
+    Start-Process -FilePath 'powershell.exe' -ArgumentList $argumente -Verb RunAs
+}
+
+function Start-Sammler([hashtable]$Auftrag, [bool]$OhneFenster) {
+    if (-not $OhneFenster) {
+        $script:Gezeigt = $false
+        try { Show-Fenster $Auftrag; return }
+        catch {
+            if ($script:Gezeigt) { Write-Host "Das Fenster wurde mit einem Fehler beendet: $(Get-Grund $_)"; return }
+            Write-Host "Das Fenster startet nicht: $(Get-Grund $_). Weiter im Textmodus."
+        }
+    }
+    Show-Text $Auftrag
+}
+
+# fleXunite-Logo, PNG
+$script:Logo = @'
+iVBORw0KGgoAAAANSUhEUgAAAQQAAAA1CAMAAACQh2WEAAAAwFBMVEUAAAD///////+R2D7///////////+Y40GV3kD///////////+O1Tx//39/vz9//z6R2D6R2D+q/1X//wCP1T2S
+2UKqqlWU2kKS2EF/fwBVqlWT2kCW4TyR1z5/1Cp//wCK1jZmzDOVyjSS2D6/vz8A/wCS2ECT2kB/f39/1FV//1WZmTOPzzqZzGaW0kuZ4UWq1FWh70ai8UUAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAABRBstCAAAAQHRSTlMA/QT9ailL/fjQsZIzAgQEy7EDAUQ4A0ZuAgOaEXIGAhEFBowEAbLPAgYGBTAFEUYG//8AAAAAAAAAAAAAAAAAzSHT0AAA
+Ba1JREFUeNrtmtti2ygQhjEWkgWxnTb2JmnXyTbZds/H93+4FYjDAAMGS7bbbecqUmT49WmAmQFCrmC33VLbavk9uSNfpX2D8HlDoMD8O4UNrJ09XhBCpcp8U988YUBAmTNFhNqLIkAv
+N8b2+5uLQaBA5mQETb8AxqRnUH3RlEBYk5uVsWX3hnyXeXReCI3TPHFU8cViMoSltSyEtecJP5wDwinThGvoAhB+IzvL4FwQThtW/cUgbMluGC/OzgCBkrZR1la1wxaXgmAZdKOdB4L+
+pn2FbwAIvbZzQdjI6VMNg1tlP91Oh9DGEPgUCC341TQIzyiEH8m+UwxWO/I419refLYQyAs6FrQfDAyeZwtw2DgBNPTSEOLVx4Ow6m4Gz88x+DApqDn2wDEIoXy1nloIIHlIQdDrb7gO
+exCW3SqmMDCwY2EbJSxYEhOt+a7vxOP6LwMBCRcS8uUtO6zIEU8wyiKiA4TOzPgohQ3G4BQfoMdTHesJCRcI5Y/jSb+uaNz4QiFID2kFlwsIFy0F7QwQzIS/XCEUcD8gVHfoIh13bxzk
+ds2Xisa+h67di3hzAm2VmSVyvIJth/LH+wvU8CVS3hPwMcGwITpGAj4FOx90u2GNyM1G/j275nM/v+mZ9Qu4OjTYywjz6NB0KH/8iBUQKNKJACnm3WjG7yEF4wfdMGNuyUkQSJDfaFV+
+nIBCaOwIiv6tva0cwjCTiPhJHifa24jCB+0H4Rip8oQwtB9/UuAJo/7hhZLyKyBgjchmKE2shfKdnzabzZO9/t2fLSsgiLhzvYiVQsjIL4YAe+CDRUMOiQyl90tzTLbkRAh9YqyXzgnw
+f30oX0gzt7jQFq8OAzAwkKRYMwdjOaz1/+Xh/rA7oOtFHQQlr2lZC2ZHtR54ENgo376gMtVORj4tjhOcNzETcVA3Z6WjQxU5JBhUQtCZsZuZ2ghCMk7Iyi+NGN1VS0z0ZtUylIJfN8AY
+1EFoTTxo3lELgxBSEeMR+YW5g12Jehg58UyGJSmAbCKaD2ohcBetMDCcy7JIXL4w8oshmF/A7YkmPR4khQdXR+seyC9kEgRmFyEKx2EpBEx+a8dDEQRqxXglK5bL1rZrD8LzZhoECp7g
+1RBoVn4hBHth0wtpIhKY8YRpEDjix8UQjsgvhsAWGcMhzOoJM0FA7YwQfiUHzxOergmBXQeCjBT81WHz1UGQDLogTpB5hLS7LxWCvaCYJWvrSy9ivP6c0KTUl0HoQWRx1GzUvHw9PBxe
+x9xh+V7Z6/s9+flqEKZUm62YJusASC1N1Zo6l0d03b/35G3YcwOW9HZ2CAXyqyJGAfd+ma3/JWuqch74W1Mw08PeQaBRPu5Sg1khZOXX5g4LR9ATk60rv8CdaB9C73KdcA6bFUJWfikE
+G3gKtxMQ+PKjMltjlDXVra0vvOkQCMTLCLWL8vkgIFkkKr90B8p1ZucWlqiqIPXEd+tPCQgirBbwxYyegGxZxvJpOQRXmulbJmsQVr7Styb7W21IHeld0hMYrBu1rQgqqZMgqDIg50Fl
+iauqCZRfvhfphlVY8lMOB3agkDpSCoJL75C2p0Pwaoxp+RUbsolyrf5RvBcJayhpCJ42/TaTITTl1WbzzqUQ8Gb0b/xd6bCOlISAaGN0KgRK8W2ajPzyrXnks3HTdXg+4Q/iQ/iUghCc
+nOtZbcQYnVQJdbqPmJZfcT5BbpbC4cTdxmj+pMrgCf901u4BBHWG0t8XK4bQp6rNw+vyeC9SPi0S8t1mbutng5RFd8G2bi8aBo5M5M8sfST7v+6t/emdU1K7zapJvVHsq2Hh1rL8aO4e
+Lp469Yld6UE+LTnxkTnjYQ9NnHCYM3HugBacO5h8VDspP30EFL0LD4VUnF5bv3X2ETlSC1tMnlRBhdG8eOynsfwTDwKffKy37tud5zj7mTqbDOH/YF8yhP8A8E5d+O+eeggAAAAASUVO
+RK5CYII=
+'@
+
+$script:Skript = $PSCommandPath
+# Mit «.» geladen startet nichts. So laden die Tests das Skript.
+if ($MyInvocation.InvocationName -ne '.') {
+    Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner } $Textmodus
+}

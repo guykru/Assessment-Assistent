@@ -54,6 +54,32 @@ public sealed class BewerterTests
         Assert.Equal((Status.Erfuellt, "1", "", 0, 2), (e.Status, e.Gelesen, e.Grund, e.Betroffen, e.Geprueft));
     }
 
+    private static SystemDaten NurEreignisse(string name) => new(name, "Worker",
+        new Dictionary<string, Bereichsstand> { ["ereignis"] = new(Bereichsstand.Gelesen, "", []) },
+        new Dictionary<string, JsonElement> { ["ereignis"] = JsonDocument.Parse("{}").RootElement });
+
+    [Fact]
+    public void Nur_fuer_Ereignisse_gelesene_Worker_zaehlen_bei_anderen_Regeln_nicht_mit()
+    {
+        var e = Eines(Regel(), System("CTX-W001", 1), NurEreignisse("CTX-W002"));
+        Assert.Equal((Status.Erfuellt, "", 1), (e.Status, e.Grund, e.Geprueft));
+        Assert.Equal(["CTX-W001"], e.Einzeln.Select(x => x.System));
+    }
+
+    [Fact]
+    public void Fehlt_der_Bereich_auf_allen_Workern_bleibt_die_Regel_nicht_pruefbar()
+    {
+        var e = Eines(Regel(), NurEreignisse("CTX-W001"), NurEreignisse("CTX-W002"));
+        Assert.Equal((Status.NichtPruefbar, "2 Systeme nicht prüfbar: Bereich defender wurde nicht gelesen"), (e.Status, e.Grund));
+    }
+
+    [Fact]
+    public void Fehlt_der_Bereich_auf_einem_voll_gelesenen_Worker_bleibt_die_Luecke_sichtbar()
+    {
+        var ohne = new SystemDaten("CTX-W002", "Worker", new Dictionary<string, Bereichsstand> { ["version"] = new(Bereichsstand.Gelesen, "", []), ["ereignis"] = new(Bereichsstand.Gelesen, "", []) }, new Dictionary<string, JsonElement>());
+        Assert.Equal(Status.NichtPruefbar, Eines(Regel(), System("CTX-W001", 1), ohne).Status);
+    }
+
     [Fact]
     public void Nicht_anwendbar_nur_wenn_es_fuer_alle_gilt()
     {

@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -n "${ABBILD:-}" ]; then docker tag "$ABBILD" assessment-assistent:aktuell; else docker build -t assessment-assistent:aktuell .; fi
 
+sammler="$PWD/sammler/Sammler.ps1"
 ort=$(mktemp -d)
 cp docker/docker-compose.yml "$ort/"
 cd "$ort"
@@ -25,6 +26,8 @@ starte() {
 starte
 erwarte "Zustand" '"imContainer":true' "$(curl -s $url/api/zustand)"
 erwarte "Seite" 'Assessment Assistent' "$(curl -s $url/)"
+erwarte "Sammler liegt bei" "$(sha256sum "$sammler" | cut -c1-64 | tr a-f A-F)" "$(curl -s $url/api/sammler)"
+erwarte "Sammler-Paket" 200 "$(curl -s -o /dev/null -w '%{http_code}' $url/api/sammler/paket)"
 erwarte "Port nur am eigenen Gerät" '127.0.0.1:5090' "$(docker compose port app 8080)"
 erwarte "Akte anlegen" 'Muster AG' "$(curl -s -H 'Content-Type: application/json' -d '{"name":"Muster AG"}' $url/api/akten)"
 erwarte "Demo einschalten" 204 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/api/demo/ein)"

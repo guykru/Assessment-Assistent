@@ -5,6 +5,7 @@ using AssessmentAssistent.Api;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Sammler;
 using AssessmentAssistent.Start;
 using AssessmentAssistent.Updates;
 
@@ -79,6 +80,7 @@ builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
 builder.Services.AddTransient<Bearbeitungen>();
 builder.Services.AddTransient<Einstellungen>();
+builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
 
 var app = builder.Build();
 if (demo.Fortsetzen() is { } meldung) app.Logger.LogWarning("{Meldung}", meldung);
@@ -95,6 +97,7 @@ DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
+SammlerApi.Einbinden(app);
 UpdateApi.Einbinden(app);
 
 app.Run();

@@ -1,0 +1,36 @@
+﻿# Alles, was der Sammler aufrufen darf. Was hier fehlt, lässt den Test «Nur erlaubte Befehle» scheitern.
+@{
+    # Lesen vom System
+    Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-GPO', 'Get-GPOReport', 'Get-FileHash',
+        'Get-ExecutionPolicy', 'Get-Content', 'whoami')
+
+    # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
+    Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object', 'Where-Object', 'Select-Object', 'Sort-Object', 'Join-Path', 'Split-Path',
+        'Import-Module', 'ConvertTo-Json', 'Read-Host', 'Add-Type')
+
+    # Wirkung nach aussen: nur in den genannten Funktionen
+    NurIn           = @{
+        'New-Item'         = @('New-Arbeitsordner')
+        'Set-Content'      = @('Write-Datei', 'Write-Paket')
+        'Remove-Item'      = @('Remove-Arbeitsordner')
+        'Start-Process'    = @('Start-AlsAdministrator', 'Open-Zielordner')
+        'Compress-Archive' = @('Write-Paket')
+    }
+
+    # Berechnete Aufrufe (& $x): Funktion und Variable
+    Berechnet       = @{ 'Send-Fortschritt' = '$script:Melder'; 'Read-Protokoll' = '$Aktion'; 'Invoke-Bereich' = '$Aktion' }
+
+    # .NET: Typen, die als [Typ] oder mit New-Object vorkommen dürfen
+    Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch', 'regex', 'bool', 'byte', 'byte[]', 'uint16', 'uint32', 'uint64',
+        'long', 'datetime', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
+        # nur für das Fenster
+        'Windows.Markup.XamlReader', 'Windows.Media.Imaging.BitmapImage', 'Windows.Threading.DispatcherPriority', 'Action',
+        'IO.MemoryStream', 'Convert')
+
+    # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
+    Methoden        = @('[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+        'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
+        # nur für das Fenster
+        '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
+        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_Closing')
+}

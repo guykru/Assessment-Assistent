@@ -1,0 +1,342 @@
+﻿# Tests zum Sammler. Alle Namen, SIDs und Werte sind erfunden.
+# Start: pwsh -NoProfile -File Test-Sammler.ps1   (unter Windows auch mit powershell.exe)
+# Die Befehle von Windows sind durch Attrappen ersetzt. Das ersetzt keinen Lauf auf einem echten System.
+# Mit -ZipOrdner bleiben zwei ZIP liegen, die der Vertragstest der App liest.
+param([switch]$Eingeschraenkt, [string]$ZipOrdner)
+
+$ErrorActionPreference = 'Stop'
+$skript = Join-Path (Split-Path $PSScriptRoot -Parent) 'Sammler.ps1'
+# Module von Microsoft sind bei AppLocker und WDAC vertrauenswürdig und laufen voll. Hier nachgestellt, indem sie vor der Einschränkung geladen werden.
+Import-Module Microsoft.PowerShell.Archive
+Import-Module (Join-Path $PSScriptRoot 'Attrappen.psm1') -Force -Global -DisableNameChecking
+
+if (-not $Eingeschraenkt) {
+    # --- Nachweis «liest nur» am Quelltext ---
+    $liste = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'Befehle.psd1')
+    $q = Read-Quelltext (Get-Content -LiteralPath $skript -Raw -Encoding UTF8)
+    function Ohne([string]$Name, $Verstoesse) { $v = @($Verstoesse | Where-Object { $_ }); Pruefe ($Name + $(if ($v) { ': ' + ($v -join ' | ') })) ($v.Count -eq 0) }
+    Ohne 'Skript ohne Syntaxfehler' $q.Syntaxfehler
+    Ohne 'Nur erlaubte Befehle, schreibende nur beim Ausgeben' (Get-FremdeBefehle $q $liste)
+    Ohne 'Kein .NET-Aufruf ausserhalb der Liste' (Get-FremdeTypen $q $liste)
+    Ohne 'Syntax von 5.1' (Get-NeueSyntax $q)
+    Ohne 'BOM und CRLF' (Get-Schreibweise $skript)
+    Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
+    Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $liste.NurIn.Keys) -match 'System\.Net|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
+
+    Pruefe 'Meldungstexte werden nie gelesen' (-not (Find-Ast $q.Ast 'MemberExpressionAst' | Where-Object { "$($_.Member.Extent.Text)" -eq 'Message' }))
+
+    # --- Gegenprobe: Jede Prüfung muss einen Verstoss finden ---
+    $b = Read-Quelltext 'Set-ItemProperty HKLM:\X Y 1; $x = "a"; & $x; "a" > C:\b.txt; function Read-X { Set-Content a b }'
+    Pruefe 'Gegenprobe: Set-ItemProperty, & $x, Umleitung und Set-Content fallen auf' (@(Get-FremdeBefehle $b $liste).Count -eq 4)
+    $b = Read-Quelltext '[IO.File]::Delete("x"); $k.DeleteSubKeyTree("y"); New-Object Net.WebClient; Add-Type -TypeDefinition "class A{}"'
+    Pruefe 'Gegenprobe: Löschen über .NET, WebClient und eigener Code fallen auf' (@(Get-FremdeTypen $b $liste).Count -eq 5)
+    if ($PSVersionTable.PSVersion.Major -ge 7) {
+        $b = Read-Quelltext '$a ?? 1; ${a}?.b; a && b; $a ? 1 : 2; 1 | ForEach-Object -Parallel { 1 }'
+        Pruefe 'Gegenprobe: Syntax ab PowerShell 7 fällt auf' (@(Get-NeueSyntax $b).Count -eq 5)
+    }
+}
+
+if ($Eingeschraenkt) { $ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage' }
+. $skript
+Pruefe "Geladen mit «.» startet nichts ($($ExecutionContext.SessionState.LanguageMode))" ($script:Version -match '^\d+\.\d+$')
+
+# --- Bereinigen ---
+Pruefe 'Pfad: Benutzer ersetzt' ((Get-Bereinigt 'C:\Users\erika.muster\AppData\x.dll') -eq 'C:\Users\[Benutzer]\AppData\x.dll')
+Pruefe 'Pfad: Public und Platzhalter bleiben' ((Get-Bereinigt 'C:\Users\Public\x;C:\Users\*\y;C:\Users\%username%\z') -eq 'C:\Users\Public\x;C:\Users\*\y;C:\Users\%username%\z')
+Pruefe 'Pfad: eigener Benutzername auch ausserhalb von C:\Users' ((Get-Bereinigt 'D:\Profile\Erika.Muster\x') -eq 'D:\Profile\[Benutzer]\x')
+$env:USERNAME = 'Administrator'
+Pruefe 'Eingebaute Kontonamen bleiben stehen' ((Get-Bereinigt 'Must be an Administrator') -eq 'Must be an Administrator')
+$env:USERNAME = 'erika.muster'
+Pruefe 'SID: gleiche Person, gleiche Nummer' ((Get-Bereinigt 'S-1-5-21-1-2-3-1105 S-1-5-21-1-2-3-1105 S-1-5-21-1-2-3-1106') -eq 'Konto-1 Konto-1 Konto-2')
+Pruefe 'SID: Entra ID wird zur Nummer' ((Get-Bereinigt 'S-1-12-1-11-22-33-44') -eq 'Konto-3')
+Pruefe 'SID: eingebaute Gruppe bleibt erkennbar' ((Get-Bereinigt 'S-1-5-21-1-2-3-512') -eq 'S-1-5-21-Domaene-512')
+Pruefe 'Mailadresse' ((Get-Bereinigt 'an erika@muster.example gesendet') -eq 'an [Adresse] gesendet')
+$t = Get-Bereinigt 'type=azure,connectionString="DefaultEndpointsProtocol=https;AccountKey=GEHEIM/abc==;x"'
+Pruefe 'Speicherschlüssel in der Verbindungszeichenfolge' ($t -notmatch 'GEHEIM|abc' -and $t -match '^type=azure')
+Pruefe 'Speicherschlüssel allein' ((Get-Bereinigt 'AccountKey=GEHEIM==;SharedAccessSignature=sv=1&sig=GEHEIM2') -notmatch 'GEHEIM')
+Pruefe 'Dateiname ohne Pfad' ((Get-Dateiname 'C:\Users\erika.muster\beispiel.dll') -eq 'beispiel.dll' -and (Get-Dateiname $null) -eq '')
+
+$xml = Get-GpoBereinigt '<?xml version="1.0" encoding="utf-16"?><GPO xmlns="urn:a" xmlns:t="urn:t"><Owner><t:SID>S-1-5-21-1-2-3-1105</t:SID><t:Name xmlns="urn:z">GEHEIMDOM\hans.beispiel</t:Name></Owner><G><t:SID>S-1-5-21-1-2-3-512</t:SID><t:Name>GEHEIMDOM\Domain Admins</t:Name></G><Properties cpassword="GEHEIMPW" userName="hans.beispiel"/><FilterUser bool="AND" name="GEHEIMDOM\hans.beispiel" sid="S-1-5-21-1-2-3-1106"/><Members><Member name="GEHEIMDOM\hans.beispiel" action="ADD" sid=""/></Members><Task><Author>GEHEIMDOM\hans.beispiel</Author><UserId>GEHEIMDOM\hans.beispiel</UserId></Task><Task><UserId>NT AUTHORITY\System</UserId></Task><Pfad>D:\erika.muster\x</Pfad><Q210:Value xmlns:Q210="urn:q">1</Q210:Value></GPO>'
+Pruefe 'GPO: keine Kennwörter, Namen und Mitglieder' ($xml -notmatch 'GEHEIMPW|hans|erika|-1105|-1106')
+Pruefe 'GPO: Gruppen und Systemkonten bleiben' ($xml -match 'Domain Admins' -and $xml -match 'NT AUTHORITY\\System')
+Pruefe 'GPO: gültiges XML, als UTF-8 ausgewiesen' (([xml]$xml).GPO -and $xml -match 'encoding="utf-8"')
+$env:USERNAME = 'Owner'
+Pruefe 'GPO: Benutzername gleich einem Elementnamen zerstört das XML nicht' (([xml](Get-GpoBereinigt '<GPO><Owner Owner="1">x \Owner</Owner></GPO>')).GPO.Owner.Owner -eq '1')
+$env:USERNAME = 'erika.muster'
+
+$e = Get-Eigenschaften (New-Objekt @{ Liste = @('a'); Leer = $null; Zahl = [uint32]7; Schalter = $true; Zeit = [datetime]'2026-12-26T09:05:07'; Bytes = [byte[]](1, 2); PSPath = 'x'; CimClass = 'y'; ComputerID = 'GEHEIM' }) @('ComputerID')
+$j = ConvertTo-Json $e -Compress
+Pruefe 'Werte: Liste mit einem Eintrag bleibt Liste, Zahlen bleiben Zahlen' ($j -match '"Liste":\["a"\]' -and $j -match '"Zahl":7' -and $j -match '"Schalter":true' -and $j -match '"Leer":null')
+Pruefe 'Werte: Zeit, Bytes, ohne Verwaltungsfelder' ($j -match '"Zeit":"2026-12-26T09:05:07"' -and $j -match 'Bin.+2 Bytes' -and $j -notmatch 'PSPath|CimClass|GEHEIM')
+
+# --- Gründe ohne Inhalte ---
+function Grund([string]$Id, [string]$Kategorie, [string]$Text, [int]$Code) { Get-Grund (New-Fehler $Id $Kategorie (New-Ausnahme $Text $Code)) }
+Pruefe 'Grund: Zugriff verweigert' ((Grund 'x' 'NotSpecified' 'Zugriff auf SRV-GEHEIM01 verweigert' -2147024891) -eq 'Zugriff verweigert, Recht fehlt')
+Pruefe 'Grund: Defender-Dienst' ((Grund 'HRESULT 0x800106ba,Get-MpPreference' 'NotSpecified' 'x' 0) -match '^Defender-Dienst läuft nicht')
+Pruefe 'Grund: Modul fehlt' ((Grund 'Modules_ModuleNotFound,x' 'ResourceUnavailable' 'x' 0) -eq 'Modul fehlt')
+$g = Grund 'x SRV-GEHEIM01' 'NotSpecified' 'Fehler auf SRV-GEHEIM01' -2147023838
+Pruefe "Grund: unbekannter Fehler nur mit Art und Code ($g)" ($g -match '0x80070422' -and $g -notmatch 'GEHEIM')
+
+# --- Defender ---
+function Json($Wert) { ConvertTo-Json $Wert -Depth 8 -Compress }
+Set-Lage; $d = Read-Defender
+Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 5 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
+Pruefe 'Defender: Ausschluss bleibt Liste' ((Json $d.Daten) -match '"ExclusionPath":\["C:\\\\Users\\\\\[Benutzer\]')
+Set-Lage @{ Admin = $false }; $d = Read-Defender
+Pruefe 'Defender ohne Administrator: teilweise, Ausschlüsse nicht lesbar' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath' -and $d.Grund -match '^Ausschlüsse fehlen')
+Pruefe 'Defender ohne Administrator: Platzhalter steht nicht in den Daten' ((Json $d.Daten) -notmatch 'N/A|ExclusionPath' -and (Json $d.Daten) -match 'DisableRealtimeMonitoring')
+Set-Lage @{ ZustandAus = $true }; $d = Read-Defender
+Pruefe 'Defender: nur der Zustand fehlt' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Zustand' -and $d.Daten.Einstellungen)
+Set-Lage @{ DefenderAus = $true }; $d = Read-Defender
+Pruefe 'Defender aus: nicht gelesen' ($d.Status -eq 'nicht gelesen' -and $d.Grund -match 'Defender-Dienst' -and -not $d.Daten)
+
+# --- FSLogix ---
+Set-Lage; $f = Read-FSLogix; $j = Json $f.Daten
+Pruefe 'FSLogix: voller Schlüssel als Name, Liste bleibt Liste' ($f.Status -eq 'gelesen' -and $f.Daten['HKLM\SOFTWARE\FSLogix\Profiles'].Enabled -eq 1 -and $j -match '"VHDLocations":\[')
+Pruefe 'FSLogix: ohne Sitzungen, SIDs und Speicherschlüssel' ($j -notmatch 'Sessions|S-1-5-21-1|GEHEIM|erika' -and $j -match 'ObjectSpecific\\\\Konto-')
+Set-Lage @{ FslogixFehlt = $true }; $f = Read-FSLogix
+Pruefe 'FSLogix fehlt: nicht gelesen' ($f.Status -eq 'nicht gelesen' -and $f.Grund -eq 'FSLogix nicht installiert')
+Set-Lage @{ FslogixGesperrt = $true }; $f = Read-FSLogix
+Pruefe 'FSLogix: gesperrter Schlüssel steht in NichtLesbar' ($f.Status -eq 'teilweise' -and @($f.NichtLesbar) -contains 'HKLM\SOFTWARE\FSLogix\Profiles\ObjectSpecific' -and $f.Grund -match '^1 ')
+
+# --- Versionen ---
+Set-Lage; $v = Read-Version; $j = Json $v.Daten
+Pruefe 'Version: Windows mit vollem Build' ($v.Status -eq 'gelesen' -and $v.Daten.Windows.Build -eq '10.0.20348.2849' -and $v.Daten.Windows.InstallationType -eq 'Server')
+Pruefe 'Version: Gerät in der Domäne, nicht in Entra ID' ($v.Daten.Geraet.InDomaene -eq $true -and $v.Daten.Geraet.InEntra -eq $false)
+Pruefe 'Version: Office und Programme, ein Programm bleibt Liste' ($v.Daten.Office.VersionToReport -eq '16.0.17928.20000' -and $j -match '"Programme":\[\{' -and $v.Anzahl -eq 1)
+Pruefe 'Version: ohne Personen' ($j -notmatch 'erika|Registered|Email')
+Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
+Pruefe 'Version: Entra ID nicht lesbar heisst null, nicht «nein»' ($null -eq $v.Daten.Geraet.InEntra -and $v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Geraet/InEntra')
+Pruefe 'Version: ohne Office ein leeres Objekt' ((Json $v.Daten) -match '"Office":\{\}')
+Set-Lage
+
+# --- Ereignisse ---
+Set-Kultur 'de-DE'
+$e = Read-Ereignis 14 ''; $x = $e.Daten; $j = Json $x
+function Gruppe([int]$Id, [string]$Programm) { @($x.Gruppen | Where-Object { $_.Id -eq $Id -and ($_.Programm -eq $Programm -or -not $Programm) }) }
+$g = @(Gruppe 1000)
+Pruefe 'Absturz mit Programm, Modul und Code' ($e.Status -eq 'gelesen' -and $g.Count -eq 1 -and $g[0].Anzahl -eq 3 -and $g[0].Programm -eq 'OUTLOOK.EXE' -and $g[0].Modul -eq 'beispiel-addin.dll' -and $g[0].Code -eq '0xC0000005' -and $g[0].Stufe -eq 'Fehler' -and $g[0].Quelle -eq 'Application Error')
+$g = @(Gruppe 1026)
+Pruefe 'Text der .NET-Ausnahme: nur Programm und Ausnahmetyp' ($g[0].Programm -eq 'beispiel.exe' -and $g[0].Code -eq 'System.IO.FileNotFoundException')
+Pruefe 'Outlook 45: jedes Add-in mit Ladezeit' (@(Gruppe 45).Count -eq 2 -and @(Gruppe 45 'Beispiel.Addin')[0].MaxMillisekunden -eq 1200)
+Pruefe 'Outlook 63: nur Stufe Fehler' (@(Gruppe 63).Count -eq 1 -and @(Gruppe 63)[0].Anzahl -eq 1)
+Pruefe 'Profile 1511: zwei Benutzer, nur gezählt' (@(Gruppe 1511)[0].Anzahl -eq 2 -and @(Gruppe 1511)[0].AnzahlBenutzer -eq 2)
+Pruefe 'NETLOGON 5719: Code aus Binärdaten' (@(Gruppe 5719)[0].Code -eq '0xC00000E5')
+Pruefe 'Dienst pro Benutzer ohne Sitzungsanhang, 7009 an zweiter Stelle' (@(Gruppe 7031)[0].Programm -eq 'Beispieldienst' -and @(Gruppe 7009)[0].Programm -eq 'Zweitdienst')
+Pruefe 'Bluescreen mit Fehlercode' (@($x.Gruppen | Where-Object { $_.Quelle -like '*SystemErrorReporting' })[0].Code -eq '0x0000009f')
+$g = @(Gruppe 26 | ForEach-Object { $_.Textklasse })
+Pruefe 'FSLogix 26: bekannter Text oder «nicht eingeordnet»' ($g.Count -eq 2 -and $g -contains 'Gruppen-SIDs des Computers' -and $g -contains 'nicht eingeordnet')
+$w = @($x.Weitere | Where-Object { $_.Id -eq 1002 })
+Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 5)
+Pruefe 'Weitere: ohne Ereignisse der festen Liste' (-not @($x.Weitere | Where-Object { $_.Id -in 1000, 63, 5719 }))
+Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users')
+Pruefe 'Zeitraum: gewählt und voll gelesen' ($x.TageGewaehlt -eq 14 -and $x.Protokolle[0].TageGelesen -eq 14 -and $x.LetzterStart)
+$c = @($x.Quellen | Where-Object { $_.Quelle -eq 'Citrix Desktop Service' })
+Pruefe 'Unbekannter Anbieter: nicht gelesen statt null Ereignisse' ($c[0].Gelesen -eq $false -and $c[0].Grund -eq 'Quelle auf diesem System nicht vorhanden')
+Pruefe 'Quellen mit null Ereignissen gelten als gelesen' (@($x.Quellen | Where-Object { $_.Quelle -eq 'disk' })[0].Gelesen -eq $true)
+
+Set-Lage @{ AeltesterTage = 9 }; $x = (Read-Ereignis 14 '').Daten
+Pruefe 'Kurzer Zeitraum mit Punkt, auch bei deutscher Ländereinstellung' ($x.Protokolle[0].TageGelesen -ge 8.9 -and $x.Protokolle[0].TageGelesen -le 9.1 -and (Json $x) -match '"TageGelesen":(9|8\.9|9\.1)(\.0)?[,}]')
+Set-Lage @{ Gesperrt = @('System') }; $e = Read-Ereignis 14 ''; $x = $e.Daten
+Pruefe 'Fehlendes Recht gilt nicht als null Ereignisse' ($e.Status -eq 'teilweise' -and -not $x.Protokolle[1].Lesbar -and @($x.Quellen | Where-Object { $_.Protokoll -eq 'System' -and $_.Gelesen }).Count -eq 0 -and $e.Grund -match 'System')
+Set-Lage @{ LeeresLog = @('System') }; $e = Read-Ereignis 14 ''; $x = $e.Daten
+Pruefe 'Leeres Protokoll: lesbar, ohne Zeitraum, kein Fehler' ($e.Status -eq 'gelesen' -and $x.Protokolle[1].Lesbar -and $null -eq $x.Protokolle[1].TageGelesen)
+Set-Lage @{ LogFehlt = @('Microsoft-FSLogix-Apps/Operational') }; $e = Read-Ereignis 14 ''
+Pruefe 'FSLogix nicht installiert: Rest bleibt gelesen' ($e.Status -eq 'gelesen' -and @($e.Daten.Quellen | Where-Object { $_.Quelle -like '*FSLogix*' })[0].Grund -eq 'Protokoll nicht vorhanden')
+Set-Lage @{ Viele = $true }; $e = Read-Ereignis 14 ''
+Pruefe 'Grenze erreicht: teilweise, mit Grund' ($e.Status -eq 'teilweise' -and $e.Grund -match 'Abgeschnitten nach 5000 Einträgen')
+Set-Lage @{ NichtErreichbar = @('CTX-W003') }; $e = Read-Ereignis 14 'CTX-W003'
+Pruefe 'Weiterer Worker nicht erreichbar: nicht gelesen, ohne Namen im Grund' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match '^System nicht erreichbar' -and $e.Grund -notmatch 'CTX')
+$vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'CTX-W002'
+$neu = @(Get-Abfragen | Select-Object -Skip $vorher)
+Pruefe 'Weiterer Worker: jede Abfrage geht an diesen Worker' ($e.Status -eq 'gelesen' -and $e.Daten.LetzterStart -and @($neu | Where-Object { $_.Computer -ne 'CTX-W002' }).Count -eq 0)
+Pruefe 'Höchstens 30 Tage in jeder Abfrage' (@($neu | Where-Object { $_.XPath -match '<= (\d+)' -and [long]$Matches[1] -gt 2592000000 }).Count -eq 0)
+Set-Lage; Set-Kultur 'en-US'
+
+# --- Gruppenrichtlinien ---
+function Gpo([hashtable]$Lage) {
+    Set-Lage $Lage
+    $script:Arbeit = New-Testordner
+    $r = Read-Gpo 'SRV-V01'
+    $r.Dateien = @(Get-ChildItem (Join-Path $script:Arbeit 'systeme/SRV-V01/gpo') -File -ErrorAction SilentlyContinue)
+    $r
+}
+$g = Gpo @{}
+$xml = [xml](Get-Content -LiteralPath $g.Dateien[0].FullName -Raw -Encoding UTF8)
+Pruefe 'GPO: eine gültige XML-Datei pro Richtlinie, in UTF-8 und bereinigt' ($g.Status -eq 'gelesen' -and $g.Anzahl -eq 3 -and $g.Dateien.Count -eq 3 -and $xml.GPO.Name -like 'Härtung*' -and $xml.GPO.Properties.cpassword -eq '[entfernt]')
+$g = Gpo @{ GpoGesperrt = $true }
+Pruefe 'GPO: eine von drei gesperrt' ($g.Status -eq 'teilweise' -and $g.Dateien.Count -eq 2 -and $g.Grund -match '^1 von 3 nicht lesbar')
+$g = Gpo @{ Verwaist = 2 }
+Pruefe 'GPO: SYSVOL zeigt mehr Ordner als gelistet' ($g.Status -eq 'teilweise' -and $g.Grund -match 'SYSVOL enthält 2 Ordner mehr')
+$g = Gpo @{ SysvolGesperrt = $true }
+Pruefe 'GPO: Abgleich mit SYSVOL nicht möglich' ($g.Status -eq 'teilweise' -and $g.Grund -match '^Abgleich mit SYSVOL nicht möglich')
+$g = Gpo @{ ModulFehlt = $true }
+Pruefe 'GPO: Modul fehlt' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Modul fehlt' -and $g.Dateien.Count -eq 0)
+Set-Lage
+
+# --- Ganzer Lauf ---
+Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
+function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel) {
+    Set-Lage $Lage
+    if (-not $Ziel) { $Ziel = New-Testordner }
+    $r = Start-Lesen @{ Modus = $Modus; Tage = 14; Worker = $Worker; Zielordner = $Ziel } $Fortschritt
+    $r.Ziel = $Ziel; $r.Dateien = @(Get-ChildItem -LiteralPath $Ziel); $r.Alles = ''; $r.Text = ''
+    if ($r.Testbericht) { $r.Text = Get-Content -LiteralPath $r.Testbericht -Raw -Encoding UTF8 }
+    if ($r.Zip) {
+        $r.Aus = New-Testordner; Expand-Archive -LiteralPath $r.Zip -DestinationPath $r.Aus -Force
+        $r.Alles = @(Get-ChildItem -LiteralPath $r.Aus -Recurse -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+    }
+    $r
+}
+$geheim = 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1|RegisteredOwner'
+
+$w = Lauf 'Worker' @{} @('ctx-w002.geheim.test', 'CTX-W002', 'ctx-w001')
+Pruefe 'Lauf: genau ein ZIP und ein Testbericht, kein Arbeitsordner' ($w.Dateien.Count -eq 2 -and (Split-Path $w.Zip -Leaf) -match '^CTX-W001_\d{4}-\d\d-\d\d\.zip$' -and (Split-Path $w.Testbericht -Leaf) -match '^Testbericht_\d{4}-\d\d-\d\d\.txt$')
+Pruefe 'Lauf: Prüfsumme gehört zum ZIP' ($w.Sha256 -eq (Get-FileHash -LiteralPath $w.Zip).Hash)
+Pruefe 'Lauf: doppelte Worker und das eigene System nur einmal' (@($w.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' }).Count -eq 2)
+Pruefe 'ZIP ohne Personen, Schlüssel und Dokumentnamen' ($w.Alles -and $w.Alles -notmatch $geheim)
+$summen = @(Get-Content -LiteralPath (Join-Path $w.Aus 'pruefsummen.txt') -Encoding UTF8)
+$falsch = @($summen | Where-Object { $h, $n = $_ -split '  ', 2; (Get-FileHash -LiteralPath (Join-Path $w.Aus $n)).Hash -ne $h })
+Pruefe 'Prüfsummen für alle Dateien und richtig' ($summen.Count -eq @(Get-ChildItem -LiteralPath $w.Aus -Recurse -File).Count - 1 -and $falsch.Count -eq 0)
+Pruefe 'Testbericht ohne Namen und Werte' ($w.Text -and $w.Text -notmatch "$geheim|CTX-|OUTLOOK|beispiel|dateiserver|2849|muster")
+Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 5 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
+Pruefe 'Testbericht: weitere Worker nur als Nummer' ($w.Text -match '(?m)^\[gelesen\] ereignis, Worker 2:')
+$inhalt = Get-Content -LiteralPath $w.Zip -Raw
+$z = Lauf 'Worker' @{} @() $null $w.Ziel
+Pruefe 'Vorhandenes ZIP wird nicht überschrieben' ($z.Zip -ne $w.Zip -and (Get-Content -LiteralPath $w.Zip -Raw) -eq $inhalt -and $z.Dateien.Count -eq 4)
+
+$o = Lauf 'Worker' @{ Admin = $false; FslogixFehlt = $true; NichtErreichbar = @('CTX-W003') } @('CTX-W002', 'CTX-W003')
+Pruefe 'Lücken: Recht genannt, Grund genannt' ($o.Text -match '(?m)^\[teilweise\] defender' -and $o.Text -match 'Vermutlich nötig: Lokaler Administrator' -and $o.Text -match 'FSLogix nicht installiert')
+Pruefe 'Ein Worker nicht erreichbar, die übrigen bleiben gelesen' ((@($o.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' } | ForEach-Object { $_.Status }) -join ',') -eq 'gelesen,gelesen,nicht gelesen')
+
+$melder = { param($Bereich, $Text, $Ergebnis) [bool]$Ergebnis }
+$a = Lauf 'Worker' @{} @() $melder
+Pruefe 'Abbruch nach dem ersten Bereich: kein ZIP, kein Testbericht, kein Arbeitsordner' ($a.Abgebrochen -and $a.Dateien.Count -eq 0 -and @($a.Bereiche).Count -eq 1)
+
+function Read-Defender { throw 'Unerwartet auf GEHEIM' }
+$f = Lauf 'Worker' @{} @()
+Pruefe 'Fehler in einem Bereich beendet den Lauf nicht' ($f.Zip -and $f.Text -match '(?m)^\[nicht gelesen\] defender' -and $f.Text -match '(?m)^\[gelesen\] version' -and $f.Text -notmatch 'GEHEIM')
+
+$v = Lauf 'Verwaltungsserver' @{} @()
+Pruefe 'Verwaltungsserver: nur Gruppenrichtlinien, ohne Personen' (@($v.Bereiche).Count -eq 1 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
+
+Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
+# --- Textmodus ---
+function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }
+function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
+. $skript   # Read-Defender wieder herstellen
+foreach ($m in 'Worker', 'Verwaltungsserver') {
+    $a = Auftrag $m; Set-Lage @{ Antworten = @('n') }; $vorher = @(Get-Abfragen).Count
+    Show-Text $a; $t = Get-Ausgabe
+    Pruefe "Textmodus ${m}: ohne J wird nichts gelesen und nichts geschrieben" ((Dateien $a) -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and $t -match 'Es wurde nichts gelesen')
+    $alle = @(Get-Leseliste $m); $fehlt = @($alle | Where-Object { $t -notmatch [regex]::Escape($_.Beschreibung) -or $t -notmatch [regex]::Escape($_.Quellen[0]) })
+    Pruefe "Textmodus ${m}: zeigt die ganze Leseliste vor der Rückfrage" ($alle.Count -ge 1 -and $fehlt.Count -eq 0 -and $t -match 'ändert und installiert nichts')
+}
+$a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
+Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. Eine Angabe fehlt\.')
+$a = Auftrag ''; Set-Lage @{ Antworten = @('2', 'j') }
+Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus fragt nach dem Modus' ($a.Modus -eq 'Verwaltungsserver' -and (Dateien $a) -eq 2 -and $t -match 'Fertig\.')
+$a = Auftrag 'Worker'; $a.Zielordner = 'Z:\gibtsnicht'; Set-Lage @{ Antworten = @('J') }
+Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: falscher Zielordner wird gemeldet' ($t -match 'Zielordner existiert nicht')
+Pruefe 'Liste weiterer Worker auch als ein Text mit Komma' ((@(Get-Workerliste @('CTX-W002,CTX-W003', ' CTX-W004 ')) -join '|') -eq 'CTX-W002|CTX-W003|CTX-W004' -and @(Get-Workerliste @()).Count -eq 0)
+
+# --- Start ---
+function New-Fenster { throw 'kein WPF auf GEHEIM' }
+$a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('n') }
+Start-Sammler $a $false; $t = Get-Ausgabe
+Pruefe 'Startet das Fenster nicht, läuft der Textmodus und nennt den Grund' ($t -match 'Das Fenster startet nicht: ' -and $t -match 'Mit J starten' -and $t -notmatch 'GEHEIM')
+function New-Fenster { $script:Gestartet = $true; throw 'x' }
+$script:Gestartet = $false; Start-Sammler $a $true; $null = Get-Ausgabe
+Pruefe 'Textmodus gewählt: Es wird kein Fenster versucht' (-not $script:Gestartet)
+foreach ($t in 0, 31) { $ok = $false; try { & $skript -Tage $t -Textmodus } catch { $ok = $_.FullyQualifiedErrorId -match 'ParameterArgumentValidationError' }; Pruefe "Tage $t wird abgelehnt" $ok }
+
+function Show-Fenster { $script:Gezeigt = $true; throw 'mittendrin' }
+Start-Sammler $a $false; $t = Get-Ausgabe
+Pruefe 'Fehler im offenen Fenster startet keinen zweiten Lauf' ($t -match 'mit einem Fehler beendet' -and $t -notmatch 'Mit J starten')
+
+# --- Fenster ---
+. $skript
+$xaml = Get-Fensteraufbau; $x = [xml]$xaml
+$namen = @([regex]::Matches($xaml, 'x:Name="(\w+)"') | ForEach-Object { $_.Groups[1].Value })
+Pruefe 'Fenster: gültiges XML, Namen eindeutig' ($x.Window -and $namen.Count -gt 15 -and @($namen | Sort-Object -Unique).Count -eq $namen.Count)
+$zeile = Get-Zeilenaufbau (Get-Leseliste 'Worker')[0] $false; $z = [xml]$zeile
+Pruefe 'Fenster: Zeile eines Bereichs ist gültiges XML' ([bool]$z.Grid)
+if (-not $Eingeschraenkt) {
+    $gesucht = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Get-Teil' } | ForEach-Object { $_.CommandElements[1].Extent.Text -replace "^'|'$", '' } | Sort-Object -Unique)
+    Ohne 'Fenster enthält jeden gesuchten Namen' ($gesucht | Where-Object { $namen -notcontains $_ })
+    $gesucht = @([regex]::Matches((Get-Content -LiteralPath $skript -Raw -Encoding UTF8), "\.Zeile\.FindName\('(\w+)'\)") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { $zeile -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
+
+    # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
+    $orte = @{ 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo' }
+    $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
+        $text = $b.Quellen -join ' '
+        foreach ($c in Find-Ast $q.Ast 'CommandAst') {
+            $n = $c.GetCommandName()
+            if ($liste.Lesend -notcontains $n -or $n -eq 'Get-Date' -or $orte[$b.Bereich] -notcontains (Get-Funktion $c)) { continue }
+            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL') { "$($b.Bereich): $n" } }
+            elseif ($text -notmatch "$n\b") { "$($b.Bereich): $n" }
+        }
+    }
+    Ohne 'Leseliste nennt jeden lesenden Befehl' $luecken
+}
+
+if ($Eingeschraenkt) {
+    $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J') }
+    Start-Sammler $a $false; $t = Get-Ausgabe
+    Pruefe 'Constrained Language Mode: Textmodus statt Fenster, mit ZIP' ($t -match 'Das Fenster startet nicht' -and (Dateien $a) -eq 2)
+}
+else {
+    # Bedienung mit nachgestellten Elementen. Aussehen und echtes WPF prüft erst der Lauf auf Windows.
+    function New-Fenster { New-Element 'Fenster' }
+    function ConvertTo-Element([string]$Xaml) { New-Element 'Zeile' }
+    function Update-Fenster { $script:Untertitel += @((Teil 'Untertitel').Text); $null = $script:Fenster.Dispatcher.Invoke() }
+    function Klick([string]$Name, [string]$Art = 'Click') { & $script:Fenster.FindName($Name).Handler[$Art] }
+    function Teil([string]$Name) { $script:Fenster.FindName($Name) }
+    $a = Auftrag 'Worker'; Set-Lage @{ Admin = $false }; $script:Untertitel = @()
+    Show-Fenster $a
+    Pruefe 'Fenster: Titel, vier Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 4 -and (Teil 'Starten').IsEnabled -eq $false)
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
+    Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
+    Klick 'ModusVerwaltung' 'Checked'
+    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
+    Klick 'ModusWorker' 'Checked'
+    (Teil 'Tage').Text = '31'; Klick 'Starten'
+    Pruefe 'Fenster: 31 Tage werden abgelehnt' ((Teil 'Meldung').Text -match '1 bis 30' -and (Dateien $a) -eq 0)
+    (Teil 'Tage').Text = '7'; (Teil 'Worker').Text = 'CTX-W002; CTX-W003'; Klick 'Starten'
+    Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. Eine Angabe fehlt.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
+    Pruefe 'Fenster: Angaben kommen beim Lesen an' ($a.Tage -eq 7 -and $a.Worker.Count -eq 2 -and $script:Zeilen['ereignis'].Zeile.FindName('Detail').Text -eq 'von 3 Workern')
+    Pruefe 'Fenster: zeichnet sich während des Lesens neu' ($script:Fenster.Dispatcher.Zeichnet -ge 8)
+    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 4 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 4 Bereichen ist fertig*')
+    Pruefe 'Fenster: Neustart als Administrator wird angeboten' ($script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Visibility -eq 'Visible')
+    $null = Get-Prozesse
+    & $script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Handler['Click']; $p = @(Get-Prozesse)
+    Pruefe 'Neustart als Administrator mit gleichen Angaben' ($p.Count -eq 1 -and $p[0].Verb -eq 'RunAs' -and $p[0].Argumente -match '-Modus Worker -Tage 7 -Worker CTX-W002,CTX-W003 -Zielordner "' -and $script:Fenster.Offen -eq $false)
+    Klick 'BerichtAnsehen'
+    Pruefe 'Fenster: Testbericht im Fenster lesbar' ((Teil 'Bericht').Text -match 'Testbericht ohne Namen und Werte' -and (Teil 'Bericht').Visibility -eq 'Visible')
+    Klick 'OrdnerOeffnen'; $p = @(Get-Prozesse)
+    Pruefe 'Fenster: öffnet nur den Zielordner' ($p.Count -eq 1 -and $p[0].Datei -eq 'explorer.exe' -and $p[0].Argumente -match [regex]::Escape($a.Zielordner))
+
+    $a = Auftrag 'Worker'; Set-Lage
+    function Read-FSLogix { Klick 'Abbrechen'; New-NichtGelesen 'x' }
+    Show-Fenster $a; Klick 'Starten'
+    Pruefe 'Fenster: Abbruch während des Lesens schreibt nichts' ((Dateien $a) -eq 0 -and (Teil 'Titel').Text -eq 'Abgebrochen' -and $script:Fenster.Offen)
+    Klick 'Schliessen'
+    Pruefe 'Fenster: Schliessen' (-not $script:Fenster.Offen)
+    $a = Auftrag 'Worker'
+    function Read-FSLogix { $w = @{ Cancel = $false }; & $script:Fenster.Handler['Closing'] $null $w; $script:Gehalten = $w.Cancel; New-NichtGelesen 'x' }
+    Show-Fenster $a; Klick 'Starten'
+    Pruefe 'Fenster: Schliessen während des Lesens bricht zuerst sauber ab' ($script:Gehalten -and (Dateien $a) -eq 0)
+}
+
+if ($ZipOrdner) {
+    Copy-Item -LiteralPath $w.Zip -Destination (Join-Path $ZipOrdner 'worker.zip')
+    Copy-Item -LiteralPath $v.Zip -Destination (Join-Path $ZipOrdner 'verwaltungsserver.zip')
+}
+Remove-Testordner
+$stand = Get-Pruefstand
+Write-Pruefstand
+if ($stand.Fehler) { exit 1 }

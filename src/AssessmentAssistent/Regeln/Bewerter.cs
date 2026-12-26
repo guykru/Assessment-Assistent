@@ -28,7 +28,10 @@ public static class Bewerter
             "entra-id" => ("EntraId", "Entra ID"),
             _ => throw new ArgumentException($"Unbekanntes Ziel: {regel.GiltFuer}", nameof(regel)),
         };
-        Einzelergebnis[] einzeln = [.. systeme.Where(s => s.Modus == modus).Select(s => Pruefer.Pruefe(regel, s))];
+        SystemDaten[] passend = [.. systeme.Where(s => s.Modus == modus)];
+        // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.
+        if (regel.Bereich != Ereignis && passend.Any(s => !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
+        Einzelergebnis[] einzeln = [.. passend.Select(s => Pruefer.Pruefe(regel, s))];
         if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", $"ZIP «{name}» fehlt", 0, 0, einzeln);
 
         int Anzahl(Status s) => einzeln.Count(e => e.Status == s);
@@ -38,6 +41,9 @@ public static class Bewerter
         return new(regel, status, Werte(einzeln), Luecken(einzeln),
             Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln);
     }
+
+    private const string Ereignis = "ereignis";
+    private static bool NurEreignisse(SystemDaten s) => s.Bereiche.Count == 1 && s.Bereiche.ContainsKey(Ereignis);
 
     private static string Werte(Einzelergebnis[] einzeln)
     {

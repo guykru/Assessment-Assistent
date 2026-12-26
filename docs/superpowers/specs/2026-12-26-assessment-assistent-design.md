@@ -109,9 +109,16 @@ Der Sammler öffnet ein Fenster und hat zusätzlich einen Textmodus ohne Fenster
 - Danach: Ergebnis pro Bereich mit Grund, Pfad des ZIP, Prüfsumme, Testbericht
 - Der Textmodus zeigt dieselben Angaben und stellt dieselbe Rückfrage
 
+Bestätigt mit dem Teilplan B (26.12.2026):
+
+- Textmodus über den Startparameter `-Textmodus`, zusätzlich automatisch, wenn das Fenster nicht startet
+- Von weiteren Workern liest der Sammler nur Ereignisse, im Netz des Kunden. Nicht erreichbar heisst «nicht gelesen»
+- Neben der festen Liste zählt er alle übrigen Warnungen und Fehler aus denselben vier Protokollen, aber nur Quelle, ID, Stufe und Anzahl
+- Ein Abbruch wirkt nach dem laufenden Leseschritt
+- `Sammler-starten.cmd` umgeht die Execution Policy nur für diesen Aufruf, beim Paket «Kunde signiert selbst» nicht
+
 Offen:
 
-- Wie der Textmodus gewählt wird. Vorschlag: Startparameter, zusätzlich automatisch, wenn das Fenster nicht startet
 - Verhalten im Constrained Language Mode. Laut [Microsoft](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_language_modes) sind dort nur gelistete Typen erlaubt, Fenster-Typen fehlen in der Liste. Dass das Fenster dann nicht startet, ist eine Folgerung und noch zu testen
 
 ### Modi
