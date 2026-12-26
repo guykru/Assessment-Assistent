@@ -1,0 +1,99 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AssessmentAssistent.Akten;
+using AssessmentAssistent.Tests.Erfunden;
+using static AssessmentAssistent.Tests.Erfunden.Umgebungsmuster;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class UmgebungApiTests : IAsyncLifetime
+{
+    private readonly AppFactory _app = new();
+    private HttpClient _c = null!;
+
+    public Task InitializeAsync() { _c = _app.Client(); return Task.CompletedTask; }
+    public async Task DisposeAsync() => await _app.DisposeAsync();
+
+    private static string Version2016 => JsonDocument.Parse(Version("10.0.14393.1", name: "Windows Server 2016 Standard")).RootElement.GetProperty("version").GetRawText();
+    private static string Version2022 => JsonDocument.Parse(Version(mehr: ", \"Updates\": []")).RootElement.GetProperty("version").GetRawText();
+    private static readonly object Zertifikat = new { Zertifikate = new[] { new { Name = "ctx.example", Herausgeber = "Muster CA", GueltigBis = "2020-01-01T00:00:00", Zwecke = Array.Empty<string>(), SelbstSigniert = false } } };
+
+    private async Task<long> Akte(ZipBauer? zip)
+    {
+        var id = (await (await _c.PostAsJsonAsync("/api/akten", new { name = $"Muster {Guid.NewGuid():N}" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        if (zip is not null) await Importiere(id, zip);
+        return id;
+    }
+
+    private async Task Importiere(long id, ZipBauer zip, string frage = "") =>
+        (await _c.PostAsync($"/api/akten/{id}/import{frage}", new ByteArrayContent(zip.Bauen()))).EnsureSuccessStatusCode();
+
+    private Task<JsonElement> Hole(long id) => _c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/umgebung");
+    private Task<HttpResponseMessage> Waehle(long id, string name, bool an) => _c.PutAsJsonAsync($"/api/akten/{id}/auswertungen/{name}/bericht", new { imBericht = an });
+    private static string[] Luecken(JsonElement e, string name) => [.. e.GetProperty(name).GetProperty("luecken").EnumerateArray().Select(l => l.GetString()!)];
+
+    [Fact]
+    public async Task Altes_Zip_nennt_die_Luecke()
+    {
+        var e = await Hole(await Akte(new ZipBauer().Bereich("W1", "version", Version2016).Bereich("W2", "version", Version2016)));
+        Assert.Equal(2, e.GetProperty("worker").GetInt32());
+        foreach (var name in new[] { "zertifikate", "ballast" })
+        {
+            Assert.Equal(["Mit diesem Sammler nicht gelesen"], Luecken(e, name));
+            Assert.Equal(JsonValueKind.Null, e.GetProperty(name).GetProperty("inhalt").ValueKind);
+        }
+        Assert.Equal(["Mit diesem Sammler nicht gelesen"], Luecken(e, "teamsEdge"));
+        Assert.Equal(["Updates: mit diesem Sammler nicht gelesen"], Luecken(e, "unterschiede"));
+        Assert.Empty(Luecken(e, "supportende"));
+        Assert.Equal("Windows Server 2016", e.GetProperty("supportende").GetProperty("inhalt").GetProperty("zeilen")[0].GetProperty("produkt").GetString());
+    }
+
+    [Fact]
+    public async Task Nur_einzelne_Worker_ohne_Daten_werden_genannt()
+    {
+        var zip = new ZipBauer().Bereich("W1", "version", Version2022).Bereich("W1", "zertifikate", Zertifikat)
+            .Bereich("W2", "version", Version2022).Bereich("W2", "zertifikate", null, "nicht gelesen", "Zugriff verweigert").Bereich("W3", "version", Version2022).Bereich("W4", "ereignis", new { });
+        var e = await Hole(await Akte(zip));
+        Assert.Equal(["Mit diesem Sammler nicht gelesen: W3", "Zugriff verweigert: W2"], Luecken(e, "zertifikate"));
+        Assert.Equal("Abgelaufen", e.GetProperty("zertifikate").GetProperty("inhalt")[0].GetProperty("frist").GetString());
+        Assert.Equal(3, e.GetProperty("worker").GetInt32());
+    }
+
+    [Fact]
+    public async Task Ein_Worker_und_leere_Akte()
+    {
+        var e = await Hole(await Akte(new ZipBauer().Bereich("W1", "version", Version2022)));
+        Assert.Equal(JsonValueKind.Null, e.GetProperty("unterschiede").GetProperty("inhalt").ValueKind);
+        Assert.Equal(["Ein Vergleich braucht mindestens zwei Worker"], Luecken(e, "unterschiede"));
+        e = await Hole(await Akte(null));
+        Assert.Equal((0, JsonValueKind.Null), (e.GetProperty("worker").GetInt32(), e.GetProperty("supportende").GetProperty("inhalt").ValueKind));
+        Assert.Equal(HttpStatusCode.NotFound, (await _c.GetAsync("/api/akten/99/umgebung")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Abwahl_bleibt_nach_neuem_Import()
+    {
+        var zip = () => new ZipBauer().Bereich("W1", "version", Version2022);
+        var id = await Akte(zip());
+        bool An(JsonElement e, string name) => e.GetProperty(name).GetProperty("imBericht").GetBoolean();
+        Assert.True(An(await Hole(id), "teamsEdge"));
+        Assert.Equal(HttpStatusCode.NoContent, (await Waehle(id, "teams-edge", false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Waehle(id, "teams-edge", false)).StatusCode);
+        await Importiere(id, zip().Beginn("2026-12-27T09:00:00"), "?ersetzen=true");
+        var e = await Hole(id);
+        Assert.Equal((false, true), (An(e, "teamsEdge"), An(e, "ballast")));
+        await Waehle(id, "teams-edge", true);
+        Assert.True(An(await Hole(id), "teamsEdge"));
+    }
+
+    [Fact]
+    public async Task Unbekannte_Auswertung_und_abgeschlossene_Akte()
+    {
+        var id = await Akte(new ZipBauer().Bereich("W1", "version", Version2022));
+        Assert.Equal(HttpStatusCode.NotFound, (await Waehle(id, "erfunden", false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Waehle(99, "ballast", false)).StatusCode);
+        new Datenbank(Path.Combine(_app.Ordner, "akten.db")).Schreiben(v => v.Fuehre("UPDATE akte SET stand='Abgeschlossen'"));
+        Assert.Equal(HttpStatusCode.Conflict, (await Waehle(id, "ballast", false)).StatusCode);
+    }
+}

@@ -1,6 +1,7 @@
 *
 !src/
 !regeln/
+!listen/
 !demo/
 !sammler/
 **/bin/

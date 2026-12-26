@@ -99,8 +99,31 @@ function Get-MpComputerStatus { [CmdletBinding()] param()
     if ($script:lage.DefenderAus -or $script:lage.ZustandAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus' 0))) }
     New-Objekt @{ AMRunningMode = 'Normal'; AntivirusSignatureLastUpdated = (Get-Date); ComputerID = 'GEHEIM-ID' } }
 function Get-CimInstance { [CmdletBinding()] param($ClassName)
+    if ($ClassName -eq 'Win32_QuickFixEngineering') {
+        if ($script:lage.UpdatesGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
+        return 'KB5055526', 'KB5049983', 'File 1' | ForEach-Object { New-Objekt @{ HotFixID = $_; InstalledBy = 'GEHEIMDOM\erika.muster' } }
+    }
+    if ($ClassName -eq 'Win32_Service') {
+        if ($script:lage.DiensteGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
+        New-Objekt @{ Name = 'SysMain'; StartMode = 'Auto'; State = 'Running'; StartName = 'GEHEIMDOM\erika.muster'; PathName = 'C:\GEHEIM\x.exe -k' }
+        New-Objekt @{ Name = 'CDPUserSvc'; StartMode = 'Auto'; State = 'Stopped' }
+        New-Objekt @{ Name = 'CDPUserSvc_3f2a1'; StartMode = 'Auto'; State = 'Running' }
+        New-Objekt @{ Name = 'CDPUserSvc_4b7c2'; StartMode = 'Auto'; State = 'Stopped' }
+        return New-Objekt @{ Name = 'VSS'; StartMode = 'Manual'; State = 'Stopped' }
+    }
     if ($ClassName -eq 'Win32_ComputerSystem') { return New-Objekt @{ PartOfDomain = $true; UserName = 'GEHEIMDOM\erika.muster' } }
     New-Objekt @{ LastBootUpTime = (Get-Date).AddHours(-30) } }
+
+function Get-ScheduledTask { [CmdletBinding()] param($TaskPath, $TaskName)
+    $alle = @(@('\Microsoft\Windows\Defrag\', 'ScheduledDefrag', 'Ready'), @('\Microsoft\Windows\Maps\', 'MapsToastTask', 'Disabled'), @('\Microsoft\Windows\Shell\', 'IndexerAutomaticMaintenance', 'Running'),
+        @('\', 'Update-S-1-5-21-1-2-3-1105', 'Ready'), @('\Beispiel\', 'Lohnliste erika.muster', 'Ready'))
+    foreach ($a in $alle) { if ($a[0] -like $TaskPath) { New-Objekt @{ TaskPath = $a[0]; TaskName = $a[1]; State = $a[2]; Author = 'GEHEIMDOM\erika.muster' } } } }
+function Get-AppxPackage { [CmdletBinding()] param([switch]$AllUsers, $Name)
+    if ($AllUsers -and -not $script:lage.Admin) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
+    if ($Name -eq 'MSTeams' -and -not $script:lage.TeamsFehlt) { New-Objekt @{ Name = 'MSTeams'; Version = '24295.605.3225.8804'; InstallLocation = 'C:\GEHEIM'; PackageUserInformation = 'S-1-5-21-1-2-3-1105' } } }
+function New-Zertifikat([string]$Name, [string]$Aussteller, [int]$Tage, [string[]]$Zwecke) {
+    New-Objekt @{ Subject = $Name; Issuer = $Aussteller; NotAfter = (Get-Date).Date.AddDays($Tage); Thumbprint = 'GEHEIMABDRUCK'; HasPrivateKey = $true
+        EnhancedKeyUsageList = @($Zwecke | Where-Object { $_ } | ForEach-Object { New-Objekt @{ FriendlyName = 'x'; ObjectId = $_ } }) } }
 
 $script:registry = @{
     'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; RegisteredOwner = 'erika.muster' }
@@ -114,6 +137,9 @@ $script:registry = @{
     'HKLM:\SOFTWARE\FSLogix\Profiles\Sessions\S-1-5-21-1-2-3-1105' = @{ ProfilePath = 'C:\Users\erika.muster' }
     'HKLM:\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-1-2-3-1105' = @{ Enabled = 0 }
     'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' = $null
+    'HKLM:\SOFTWARE\Policies\Microsoft\Edge' = @{ StartupBoostEnabled = 0; HomepageLocation = 'https://GEHEIM.example' }
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
 function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
@@ -133,6 +159,13 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
         if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         New-Objekt @{ Name = 'PolicyDefinitions' }
         return 1..(3 + $script:lage.Verwaist) | ForEach-Object { New-Objekt @{ Name = "{$_$('0' * 7)-0000-0000-0000-000000000000}" } }
+    }
+    if ($p -like 'Cert:*') {
+        if ($script:lage.ZertifikateGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
+        New-Zertifikat 'CN=ctx-w001.muster.example, O="Muster, AG"' 'CN=Muster Aussteller, DC=muster' 40 '1.3.6.1.5.5.7.3.1', '1.3.6.1.5.5.7.3.2'
+        New-Zertifikat 'CN=erika@muster.example' 'CN=Muster Aussteller, DC=muster' 90 '1.3.6.1.5.5.7.3.2'
+        New-Zertifikat 'CN=Hans Beispiel, OU=GEHEIM' 'CN=Muster Aussteller, DC=muster' 90 '1.3.6.1.5.5.7.3.4'
+        return New-Zertifikat 'CN="Beispiel, selbst"' 'CN="Beispiel, selbst"' 900 @()
     }
     if ($p -notlike 'HKLM:*') { return Microsoft.PowerShell.Management\Get-ChildItem @PSBoundParameters }
     if ($p -like '*JoinInfo' -and $script:lage.EntraUnlesbar) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([Security.SecurityException]::new('gesperrt')))) }

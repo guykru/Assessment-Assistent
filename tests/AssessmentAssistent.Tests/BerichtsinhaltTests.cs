@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Ki;
@@ -10,6 +11,7 @@ namespace AssessmentAssistent.Tests;
 
 public sealed class BerichtsinhaltTests : IDisposable
 {
+    private static readonly Listen Mitgeliefert = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
     private readonly TestDatenbank _test = new();
     private readonly Bearbeitungen _b;
     private readonly long _id;
@@ -51,7 +53,7 @@ public sealed class BerichtsinhaltTests : IDisposable
         new Bewertungen(_test.Db).Bewerten(_id, satz ?? Satz);
     }
 
-    private Berichtsinhalt Sammle(Berichtsart art = Berichtsart.Voll) => new Berichtssammler(_test.Db, new KiHinweise(_test.Db, Satz, null!, new(), null!)).Sammle(_id, art);
+    private Berichtsinhalt Sammle(Berichtsart art = Berichtsart.Voll) => new Berichtssammler(_test.Db, new KiHinweise(_test.Db, Satz, null!, new(), null!), Mitgeliefert).Sammle(_id, art);
 
     private Berichtsbefund Befund(string id) => Sammle().Bereiche.SelectMany(b => b.Abweichungen).Single(b => b.RegelId == id);
 
@@ -206,6 +208,92 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Equal(seite, Sammle(Berichtsart.EineSeite).Pruefsumme()); // DEF-001 steht nicht auf der Seite
         _b.Speichern(_id, "DEF-002", "Anders", null, null);
         Assert.NotEqual(seite, Sammle(Berichtsart.EineSeite).Pruefsumme());
+    }
+
+    /// <summary>Zwei Worker mit Windows Server 2016, dessen Support am 12.01.2027 endet, und mit abweichenden Programmen.</summary>
+    private void BewerteUmgebung(string bewertetAm = "2026-12-26T11:00:00Z", int programme = 1, object? zertifikate = null)
+    {
+        object Version(int worker) => new
+        {
+            Windows = new { ProductName = "Windows Server 2016 Standard", Build = "10.0.14393.1", InstallationType = "Server" }, Office = new { }, Updates = Array.Empty<string>(),
+            Programme = Enumerable.Range(10, programme).Select(n => new { Name = $"Beispiel {n}", Version = $"{worker}.0", Hersteller = "Beispiel", Bit32 = false }),
+        };
+        var zip = new ZipBauer().Bereich("CTX-W001", "version", Version(1)).Bereich("CTX-W002", "version", Version(2));
+        if (zertifikate is not null) zip.Bereich("CTX-W001", "zertifikate", zertifikate).Bereich("CTX-W002", "zertifikate", null, "nicht gelesen", "Zugriff verweigert");
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        _test.Fuehre($"UPDATE bewertung SET am='{bewertetAm}'");
+    }
+
+    private Auswertungsteil Teil(string titel) => Sammle().Auswertungen!.Single(a => a.Titel == titel);
+
+    [Fact]
+    public void Abgewaehlte_Auswertung_fehlt_im_Bericht()
+    {
+        BewerteUmgebung();
+        var wahl = new Berichtswahl(_test.Db);
+        Assert.Equal(["Support-Ende", "Unterschiede zwischen den Workern", "Zertifikate", "Teams und Edge", "Möglicher Ballast"], Sammle().Auswertungen!.Select(a => a.Titel));
+        var vorher = Sammle().Pruefsumme();
+        wahl.Setze(_id, Berichtswahl.Supportende, false);
+        Assert.DoesNotContain(Sammle().Auswertungen!, a => a.Titel == "Support-Ende");
+        Assert.DoesNotContain(Sammle().Quellen, q => q.Contains("windows-server-release-info"));
+        Assert.NotEqual(vorher, Sammle().Pruefsumme());
+        foreach (var name in new[] { Berichtswahl.Unterschiede, Berichtswahl.Zertifikate, Berichtswahl.TeamsEdge, Berichtswahl.Ballast }) wahl.Setze(_id, name, false);
+        Assert.Null(Sammle().Auswertungen);
+    }
+
+    [Theory]
+    [InlineData("2026-12-26T11:00:00Z", "noch 17 Tage", "26.12.2026")]
+    [InlineData("2027-01-13T11:00:00Z", "abgelaufen", "13.01.2027")]
+    public void Stichtag_ist_das_Datum_der_Bewertung(string bewertetAm, string stand, string stichtag)
+    {
+        BewerteUmgebung(bewertetAm);
+        var teil = Teil("Support-Ende");
+        Assert.Equal(["Windows Server 2016 (Ende des erweiterten Supports)", "2", "12.01.2027", stand], teil.Zeilen[0].Take(4));
+        Assert.Contains("Stand am " + stichtag, teil.Fussnote);
+        Assert.Contains("Vorwarnung ab 365 Tagen, Erfahrungswert fleXunite.", teil.Fussnote);
+    }
+
+    [Fact]
+    public void Quellen_der_Termine_stehen_im_Verzeichnis()
+    {
+        BewerteUmgebung();
+        var i = Sammle();
+        var nummer = i.Quellen.ToList().FindIndex(q => q.Contains("windows-server-release-info")) + 1;
+        Assert.True(nummer > 0);
+        Assert.Equal($"[{nummer}], geprüft 25.12.2026", i.Auswertungen![0].Zeilen[0][4]);
+    }
+
+    [Fact]
+    public void Eine_Seite_bleibt_unveraendert()
+    {
+        Bewerte();
+        _b.Waehlen(_id, ["DEF-002"]);
+        var seite = Sammle(Berichtsart.EineSeite);
+        Assert.Null(seite.Auswertungen);
+        Assert.DoesNotContain("Auswertungen", JsonSerializer.Serialize(seite)); // Sonst gälten alle früher erstellten Seiten als veraltet
+        new Berichtswahl(_test.Db).Setze(_id, Berichtswahl.Ballast, false);
+        Assert.Equal(seite.Pruefsumme(), Sammle(Berichtsart.EineSeite).Pruefsumme());
+    }
+
+    [Fact]
+    public void Nicht_gelesene_Auswertung_steht_mit_Grund_im_Bericht()
+    {
+        BewerteUmgebung(zertifikate: new { Zertifikate = new[] { new { Name = "ctx.example", Herausgeber = "Muster CA", GueltigBis = "2027-01-04T00:00:00", Zwecke = Array.Empty<string>(), SelbstSigniert = false } } });
+        Assert.Equal(["Zugriff verweigert: CTX-W002"], Teil("Zertifikate").Luecken);
+        Assert.Equal(["ctx.example (ohne Einschränkung, Muster CA)", "1 (CTX-W001)", "04.01.2027, noch 9 Tage"], Teil("Zertifikate").Zeilen[0]);
+        var ballast = Teil("Möglicher Ballast");
+        Assert.Equal(["Mit diesem Sammler nicht gelesen"], ballast.Luecken);
+        Assert.Equal(("", 0, ""), (ballast.Einleitung, ballast.Zeilen.Count, ballast.Fussnote)); // Kein Satz, der nach «nichts gefunden» klingt
+    }
+
+    [Fact]
+    public void Viele_Unterschiede_sind_gekuerzt_und_das_steht_dabei()
+    {
+        BewerteUmgebung(programme: 25);
+        var teil = Teil("Unterschiede zwischen den Workern");
+        Assert.Equal(20, teil.Zeilen.Count);
+        Assert.Contains("5 weitere Unterschiede", teil.Fussnote);
     }
 
     [Fact]

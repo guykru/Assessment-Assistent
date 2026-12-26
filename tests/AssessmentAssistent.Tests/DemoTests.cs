@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
+using AssessmentAssistent.Import;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Regeln;
@@ -166,6 +168,7 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Equal(409, Assert.Throws<Abgelehnt>(_demo.Einschalten).Status);
     }
 
+    private static readonly Listen Mitgeliefert = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
     private static readonly string[] Echt = [.. Enumerable.Range(1, 20).Select(n => $"DEF-{n:000}"), .. Enumerable.Range(1, 15).Select(n => $"FSL-{n:000}")];
     private static readonly string[] OfficeContainer = ["FSL-013", "FSL-014", "FSL-015"]; // Die Demo-Kunden haben keinen
 
@@ -195,7 +198,7 @@ public abstract class DemoTestsBasis : IDisposable
     {
         _demo.Einschalten();
         var ki = new KiHinweise(_demo.Aktuell, DemoDaten.Regeln(), null!, new(), null!);
-        var sammler = new Berichtssammler(_demo.Aktuell, ki);
+        var sammler = new Berichtssammler(_demo.Aktuell, ki, Mitgeliefert);
         foreach (var akte in Kunden(_demo).Where(a => a.Stand is Aktenstand.BerichtBereit or Aktenstand.Abgeschlossen))
             foreach (var art in Enum.GetValues<Berichtsart>())
             {
@@ -212,6 +215,23 @@ public abstract class DemoTestsBasis : IDisposable
                 if (art == Berichtsart.EineSeite) Assert.Equal(1, d.NumberOfPages);
                 Assert.Equal("PK"u8.ToArray(), word[..2]);
             }
+    }
+
+    [Fact]
+    public void Demo_zeigt_alle_fuenf_Auswertungen()
+    {
+        _demo.Einschalten();
+        var id = Kunden(_demo).Single(a => a.Name == "Muster AG").Id;
+        var bild = Umgebungsbild.Berechne(new Importe(_demo.Aktuell).Daten(id), Mitgeliefert, new(), new(2026, 12, 26));
+        Assert.Contains(bild.Supportende.Inhalt!.Zeilen, z => z.Frist == Frist.Abgelaufen);
+        Assert.Contains(bild.Supportende.Inhalt!.Zeilen, z => z.Frist == Frist.Spaeter);
+        Assert.InRange(bild.Unterschiede.Inhalt!.Unterschiede.Count, 3, 20);
+        Assert.Contains(bild.Zertifikate.Inhalt!, z => z.Frist == Frist.Bald);
+        Assert.Contains(bild.TeamsEdge.Inhalt!.Voraussetzungen, v => v.Stand == Erfuellung.Fehlt);
+        Assert.NotEmpty(bild.TeamsEdge.Inhalt!.EdgeVersionen);
+        Assert.NotEmpty(bild.Ballast.Inhalt!.Dienste);
+        Assert.NotEmpty(bild.Ballast.Inhalt!.Aufgaben);
+        Assert.NotEmpty(bild.Ballast.Inhalt!.Autostarts);
     }
 
     [Fact]

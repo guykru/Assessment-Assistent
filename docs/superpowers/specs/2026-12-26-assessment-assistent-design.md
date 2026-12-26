@@ -299,7 +299,7 @@ Guy hat Variante B «Dossier» gewählt, für App und Berichte. Vorlagen: `docs/
 ## 11. Berichte
 
 - **Eine Seite mit drei Befunden:** je Befund Titel, Schwere in Worten, Begründung, Massnahme, Quelle. Dazu Datum der Daten und Regelstand.
-- **Voller Bericht:** alle Befunde nach Bereich, «nicht prüfbar» mit Grund, akzeptierte Abweichungen mit Begründung, Stabilität mit Zeitraum und Anzahl Worker, benutzte Schwellenwerte, Liste der Quellen.
+- **Voller Bericht:** alle Befunde nach Bereich, «nicht prüfbar» mit Grund, akzeptierte Abweichungen mit Begründung, Stabilität mit Zeitraum und Anzahl Worker, benutzte Schwellenwerte, Liste der Quellen. Dazu ein Kapitel «Umgebung und Betrieb» mit den Auswertungen aus Abschnitt 19, jede abwählbar (bestätigt).
 - Ausgabe als Word und PDF. Texte stammen aus den Regeln und vom Berater (bestätigt). Ein KI-Hinweis (Abschnitt 21) kommt nur hinein, wenn der Berater ihn übernimmt.
 
 ## 12. Etappen der ersten Version (Annahme)
@@ -412,12 +412,14 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 |---|---|---|---|
 | Worker untereinander vergleichen | Schon gelesene Versionen und Einstellungen, dazu Windows-Updates. Reine Auswertung in der App | Wie Modus «Worker» | Keine Herstellervorgabe. Ergebnis ist ein Hinweis, keine Abweichung (Annahme) |
 | Anmeldedauer in Phasen | Citrix Monitor Service: Brokering, HDX, Authentifizierung, Gruppenrichtlinien, Skripte, Profil, interaktive Sitzung. Ersatz ohne Citrix-Zugriff: nur Dauer der Gruppenrichtlinien aus dem Protokoll GroupPolicy/Operational | Leserolle in Citrix, z. B. Read Only Administrator | [Phasen, Citrix](https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2607-ltsr/director/troubleshoot-deployments/user-issues/user-logon.html), [Ereignisse 8001 und 5016, Microsoft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-vista/cc749336(v=ws.10)) |
-| Support-Ende | Gelesene Versionen gegen eine gepflegte Terminliste | Wie Modus «Worker» | Jeder Termin braucht Quelle und Prüfdatum wie eine Regel. Startliste aus dem IT-Dashboard, Belege offen |
+| Support-Ende | Gelesene Versionen gegen eine gepflegte Terminliste | Wie Modus «Worker» | Jeder Termin braucht Quelle und Prüfdatum wie eine Regel. 19 Termine belegt in `listen/support-ende.yaml`, Vorwarnung 365 Tage als «Erfahrungswert fleXunite» (bestätigt) |
 | Auslastung | Citrix Monitor Service, historische Werte für CPU, Speicher und Sitzungen | Wie Anmeldedauer | Eine Momentaufnahme entfällt, weil Citrix [Stundenwerte 30 Tage aufbewahrt](https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/director/data-retention.html) |
 | Unnötiger Ballast | Dienste, geplante Aufgaben, Autostarts des Computers | Wie Modus «Worker» | [Empfehlungen von Microsoft für VDI](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration), gilt für Server 2016 bis 2025 und Windows 10 und 11 |
 | FSLogix-Container | Freigabe der Container: Anzahl, Grösse, letzte Änderung, freier Platz | Leserecht auf die Freigabe | [Microsoft](https://learn.microsoft.com/en-us/fslogix/troubleshooting-container-size-space) empfiehlt einen Alarm unter 20 % freiem Platz |
-| Teams und Edge | Version aus den installierten Paketen, Richtlinien in der Registry, Version des VDA | Wie Modus «Worker» | [Voraussetzungen, Microsoft](https://learn.microsoft.com/en-us/microsoftteams/vdi-2). Prüfbar sind nur die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Quelle für Edge offen |
+| Teams und Edge | Version aus den installierten Paketen, Richtlinien in der Registry, Version des VDA | Wie Modus «Worker» | [Voraussetzungen, Microsoft](https://learn.microsoft.com/en-us/microsoftteams/vdi-2). Prüfbar sind nur die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Zu Edge nur Angaben, kein Urteil |
 | Zertifikate | Computerspeicher `Cert:\LocalMachine\My`: Ablaufdatum, Zweck, Herausgeber | Lesen des öffentlichen Teils | Ablauf in den nächsten 90 Tagen, Frist als «Erfahrungswert fleXunite» |
+
+**Stand:** Gebaut sind Worker-Vergleich, Support-Ende, Ballast, Teams und Edge, Zertifikate (Etappe 7). Anmeldedauer, Auslastung und FSLogix-Container folgen in Etappe 8.
 
 **Regeln dazu:**
 

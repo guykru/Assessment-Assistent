@@ -125,9 +125,37 @@ Pruefe 'Version: Gerät in der Domäne, nicht in Entra ID' ($v.Daten.Geraet.InDo
 Pruefe 'Version: Office und Programme, ein Programm bleibt Liste' ($v.Daten.Office.VersionToReport -eq '16.0.17928.20000' -and $j -match '"Programme":\[\{' -and $v.Anzahl -eq 1)
 Pruefe 'Version: ohne Personen' ($j -notmatch 'erika|Registered|Email')
 Pruefe 'Version: Office-Produkte einzeln' ($j -match '"ProductReleaseIds":\["O365ProPlusRetail","VisioProRetail"\]')
+Pruefe 'Version: Updates sortiert, nur KB-Nummern' ($j -match '"Updates":\["KB5049983","KB5055526"\]')
+Set-Lage @{ UpdatesGesperrt = $true }; $v = Read-Version
+Pruefe 'Updates nicht lesbar: Bereich version bleibt teilweise gelesen' ($v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Updates' -and -not $v.Daten.Contains('Updates') -and $v.Daten.Windows.Build)
 Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
 Pruefe 'Version: Entra ID nicht lesbar heisst null, nicht «nein»' ($null -eq $v.Daten.Geraet.InEntra -and $v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Geraet/InEntra')
 Pruefe 'Version: ohne Office ein leeres Objekt' ((Json $v.Daten) -match '"Office":\{\}')
+Set-Lage
+
+# --- Zertifikate, Teams, Edge, Ballast ---
+$z = Read-Zertifikate; $j = Json $z.Daten
+Pruefe 'Zertifikate: Name, Herausgeber, Ende, Zwecke' ($z.Status -eq 'gelesen' -and $z.Anzahl -eq 4 -and $z.Daten.Zertifikate[0].Name -eq 'ctx-w001.muster.example' -and $z.Daten.Zertifikate[0].Herausgeber -eq 'Muster Aussteller' -and $z.Daten.Zertifikate[0].GueltigBis -match '^\d{4}-\d\d-\d\dT' -and @($z.Daten.Zertifikate[0].Zwecke).Count -eq 2)
+Pruefe 'Zertifikate: nur öffentlicher Teil' ($j -notmatch 'GEHEIM|Thumbprint|PrivateKey' -and (Get-Content -LiteralPath $skript -Raw -Encoding UTF8) -notmatch 'PrivateKey|Thumbprint')
+Pruefe 'Zertifikate: Name einer Person wird bereinigt' ($z.Daten.Zertifikate[1].Name -eq '[Adresse]' -and $z.Daten.Zertifikate[2].Name -eq '[Person]' -and $j -notmatch 'erika|Hans')
+Pruefe 'Zertifikate: selbst signiert, Komma im Namen, ohne Zweck eine leere Liste' ($z.Daten.Zertifikate[3].SelbstSigniert -eq $true -and $z.Daten.Zertifikate[3].Name -eq 'Beispiel, selbst' -and $z.Daten.Zertifikate[0].SelbstSigniert -eq $false -and $j -match '"Zwecke":\[\]')
+Set-Lage @{ ZertifikateGesperrt = $true }; $z = Read-Zertifikate
+Pruefe 'Zertifikate: gesperrt heisst nicht gelesen' ($z.Status -eq 'nicht gelesen' -and $z.Grund -match 'Zugriff verweigert')
+
+Set-Lage; $t = Read-TeamsEdge; $j = Json $t.Daten
+Pruefe 'Teams und Edge: Version als Liste, nur die zwei Richtlinien' ($t.Status -eq 'gelesen' -and $j -eq '{"Teams":["24295.605.3225.8804"],"EdgeRichtlinien":{"StartupBoostEnabled":0}}')
+Set-Lage @{ TeamsFehlt = $true }
+Pruefe 'Teams nicht installiert: leere Liste, gelesen' ((Json (Read-TeamsEdge).Daten) -match '"Teams":\[\]')
+Set-Lage @{ Admin = $false }; $t = Read-TeamsEdge
+Pruefe 'Teams: ohne Administrator ein Grund, kein leerer Wert' ($t.Status -eq 'teilweise' -and @($t.NichtLesbar) -contains 'Teams' -and -not $t.Daten.Contains('Teams') -and $t.Grund -match '^Teams: ')
+
+Set-Lage; $b = Read-Ballast; $j = Json $b.Daten
+Pruefe 'Dienste pro Benutzer ohne Kennung' (@($b.Daten.Dienste | Where-Object { $_.Name -like 'CDPUserSvc*' }).Count -eq 1 -and @($b.Daten.Dienste | Where-Object { $_.Name -eq 'CDPUserSvc' })[0].Laeuft -eq $true -and $j -match '\{"Name":"VSS","Start":"Manual","Laeuft":false\}')
+Pruefe 'Aufgaben: nur unter \Microsoft\, nur aktive' ((@($b.Daten.Aufgaben) -join ',') -eq 'IndexerAutomaticMaintenance,ScheduledDefrag')
+Pruefe 'Autostart: nur Name und Dateiname' ((@($b.Daten.Autostarts | ForEach-Object { "$($_.Name)=$($_.Datei)" }) -join ',') -eq 'Erstes=erstes.exe,Zweites=zweites.exe')
+Pruefe 'Ballast ohne Konten, Pfade und Parameter' ($b.Status -eq 'gelesen' -and $j -notmatch 'GEHEIM|erika|Lohnliste')
+Set-Lage @{ DiensteGesperrt = $true }; $b = Read-Ballast
+Pruefe 'Dienste nicht lesbar: Rest bleibt gelesen' ($b.Status -eq 'teilweise' -and @($b.NichtLesbar) -contains 'Dienste' -and -not $b.Daten.Contains('Dienste') -and $b.Daten.Contains('Aufgaben'))
 Set-Lage
 
 # --- Ereignisse ---
@@ -257,7 +285,7 @@ foreach ($m in 'Worker', 'Verwaltungsserver') {
 }
 $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
 Show-Text $a; $t = Get-Ausgabe
-Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. Eine Angabe fehlt\.')
+Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. 2 Angaben fehlen\.')
 $a = Auftrag ''; Set-Lage @{ Antworten = @('2', 'j') }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus fragt nach dem Modus' ($a.Modus -eq 'Verwaltungsserver' -and (Dateien $a) -eq 2 -and $t -match 'Fertig\.')
@@ -294,13 +322,14 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { $zeile -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo' }
+    $orte = @{ 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo'
+        'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
         foreach ($c in Find-Ast $q.Ast 'CommandAst') {
             $n = $c.GetCommandName()
             if ($liste.Lesend -notcontains $n -or $n -eq 'Get-Date' -or $orte[$b.Bereich] -notcontains (Get-Funktion $c)) { continue }
-            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL') { "$($b.Bereich): $n" } }
+            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL|Cert:') { "$($b.Bereich): $n" } }
             elseif ($text -notmatch "$n\b") { "$($b.Bereich): $n" }
         }
     }
@@ -321,7 +350,7 @@ else {
     function Teil([string]$Name) { $script:Fenster.FindName($Name) }
     $a = Auftrag 'Worker'; Set-Lage @{ Admin = $false }; $script:Untertitel = @()
     Show-Fenster $a
-    Pruefe 'Fenster: Titel, vier Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 4 -and (Teil 'Starten').IsEnabled -eq $false)
+    Pruefe 'Fenster: Titel, sieben Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 7 -and (Teil 'Starten').IsEnabled -eq $false)
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
     Klick 'ModusVerwaltung' 'Checked'
@@ -330,10 +359,10 @@ else {
     (Teil 'Tage').Text = '31'; Klick 'Starten'
     Pruefe 'Fenster: 31 Tage werden abgelehnt' ((Teil 'Meldung').Text -match '1 bis 30' -and (Dateien $a) -eq 0)
     (Teil 'Tage').Text = '7'; (Teil 'Worker').Text = 'CTX-W002; CTX-W003'; Klick 'Starten'
-    Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. Eine Angabe fehlt.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
+    Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. 2 Angaben fehlen.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
     Pruefe 'Fenster: Angaben kommen beim Lesen an' ($a.Tage -eq 7 -and $a.Worker.Count -eq 2 -and $script:Zeilen['ereignis'].Zeile.FindName('Detail').Text -eq 'von 3 Workern')
     Pruefe 'Fenster: zeichnet sich während des Lesens neu' ($script:Fenster.Dispatcher.Zeichnet -ge 8)
-    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 4 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 4 Bereichen ist fertig*')
+    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 7 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 7 Bereichen ist fertig*')
     Pruefe 'Fenster: Neustart als Administrator wird angeboten' ($script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Visibility -eq 'Visible')
     $null = Get-Prozesse
     & $script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Handler['Click']; $p = @(Get-Prozesse)

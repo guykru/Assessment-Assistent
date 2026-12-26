@@ -299,6 +299,7 @@ public static class WordBericht
                 Bereich(b, umbruch || b.Abweichungen.Count > 0);
                 umbruch = b.Abweichungen.Count > 0;
             }
+            Auswertungen();
             Stabilitaet();
             Grundlagen();
         }
@@ -361,6 +362,26 @@ public static class WordBericht
             if (b.Luecken.Length > 0) Benannt("Lücken: ", b.Luecken);
             if (b.AkzeptiertWeil is { } weil) Benannt("Bewusst akzeptiert: ", weil);
             _body.Append(Absatz([Lauf(Berichtstexte.Herkunft(b), farbe: Leise, groesse: 9)], 80, 160, linie: true));
+        }
+
+        private void Auswertungen()
+        {
+            if (i.Auswertungen is not { } teile) return;
+            Ueberschrift(Berichtstexte.UmgebungTitel, neueSeite: true);
+            _body.Append(Absatz(Berichtstexte.UmgebungSatz, leise: true, mitNaechstem: true));
+            foreach (var a in teile)
+            {
+                Zwischentitel(a.Titel);
+                if (a.Einleitung.Length > 0) _body.Append(Absatz(a.Einleitung, leise: true, mitNaechstem: a.Zeilen.Count > 0));
+                foreach (var l in a.Luecken) _body.Append(Absatz(Berichtstexte.Luecke + l, mitNaechstem: a.Zeilen.Count > 0));
+                if (a.Zeilen.Count > 0)
+                {
+                    var breiten = Anteile(Berichtstexte.Spalten(a));
+                    // Ohne CantSplit, damit sehr hohe Zeilen umbrechen dürfen
+                    _body.Append(Tabelle(breiten, a.Zeilen.Select(z => new TableRow(z.Select((text, n) => Zelle(breiten[n], text)))).Prepend(Kopfzeile(breiten, [.. a.Spalten]))));
+                }
+                if (a.Fussnote.Length > 0) _body.Append(Absatz(a.Fussnote, 60, leise: true));
+            }
         }
 
         private void Stabilitaet()

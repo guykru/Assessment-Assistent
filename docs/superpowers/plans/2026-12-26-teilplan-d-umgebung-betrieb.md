@@ -63,7 +63,8 @@
 |---|---|
 | Windows Server | https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info |
 | Windows 10 und 11 | https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client |
-| Microsoft 365 Apps auf Servern, Office 2016 und 2019 | https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support |
+| Microsoft 365 Apps auf Servern, Sicherheitsupdates bis 10.10.2028 | https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support |
+| Office 2016, 2019 und LTSC 2021 | https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office |
 | Klassisches Teams, Ende 01.07.2025 | https://learn.microsoft.com/en-us/microsoftteams/teams-classic-client-end-of-availability |
 | Teams auf VDI | https://learn.microsoft.com/en-us/microsoftteams/vdi-2 |
 | Edge | https://learn.microsoft.com/en-us/deployedge/microsoft-edge-support-lifecycle |
@@ -119,7 +120,7 @@ public sealed record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList<Familie
 [Fact] void Alte_Pruefdaten_erscheinen_auf_der_Seite_Regeln()
 ```
 
-Termine: Windows Server 2016 (14393) 2027-01-12, 2019 (17763) 2029-01-09, 2022 (20348) 2031-10-14, 2025 (26100) 2034-11-14. Windows 11 Enterprise 23H2 2026-11-10, 24H2 2027-10-12, 25H2 2028-10-10, 26H1 2029-03-13, 26H2 2029-10-09. Windows 10 22H2 2025-10-14. Microsoft 365 Apps auf Server 2022 2026-10, auf Server 2025 2029-10. Office 2016 und 2019 2025-10-14. Klassisches Teams 2025-07-01. Citrix VDA 2203 LTSR 2027-03. LTSC-Ausgaben tragen denselben Build wie andere Windows-Versionen und stehen deshalb in den Familien «ohne belegten Termin», ebenso weitere Citrix-Versionen
+Termine: Windows Server 2016 (14393) 2027-01-12, 2019 (17763) 2029-01-09, 2022 (20348) 2031-10-14, 2025 (26100) 2034-11-14. Windows 11 Enterprise 23H2 2026-11-10, 24H2 2027-10-12, 25H2 2028-10-10, 26H1 2029-03-13, 26H2 2029-10-09. Windows 10 22H2 2025-10-14. Microsoft 365 Apps auf Server 2016 und 2019 2025-10-14, auf Server 2022 2026-10, auf Server 2025 2029-10. Office 2016 und 2019 2025-10-14, Office LTSC 2021 2026-10-13. Klassisches Teams 2025-07-01. Citrix VDA 2203 LTSR 2027-03. LTSC-Ausgaben tragen denselben Build wie andere Windows-Versionen und stehen deshalb in den Familien «ohne belegten Termin», ebenso weitere Citrix-Versionen
 
 - [ ] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --nologo --filter ListenTests`. Expected: FAIL
 - [ ] **Step 3: Umsetzen.** Namen der Dienste und Aufgaben wörtlich aus der Quelle

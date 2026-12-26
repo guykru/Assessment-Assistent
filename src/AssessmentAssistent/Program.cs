@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using AssessmentAssistent;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Api;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
@@ -56,11 +57,13 @@ catch (Abgelehnt e)
 var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(Programm.Ordner, "regeln");
 
 var regeln = RegelLader.Laden(regelordner);
+var listen = Listen.Laden(builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen"));
 var demo = new DemoModus(db, ordner);
 
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
 builder.Services.AddSingleton(umgebung);
 builder.Services.AddSingleton(demo);
+builder.Services.AddSingleton(listen);
 builder.Services.AddSingleton<Schreibsperre>();
 builder.Services.AddSingleton<Updatedienst>();
 builder.Services.AddSingleton(_ => new GitHubReleases(GitHubReleases.NeuerClient()));
@@ -86,6 +89,7 @@ builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
 builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddTransient<Berichtsliste>();
+builder.Services.AddTransient<Berichtswahl>();
 builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
 
@@ -108,6 +112,7 @@ BerichtApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
 EreignisApi.Einbinden(app);
+UmgebungApi.Einbinden(app);
 KiApi.Einbinden(app);
 EinstellungenApi.Einbinden(app);
 SammlerApi.Einbinden(app);

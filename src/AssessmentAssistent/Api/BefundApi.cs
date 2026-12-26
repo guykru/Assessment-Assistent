@@ -1,4 +1,5 @@
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Api;
@@ -21,11 +22,12 @@ public static class BefundApi
         akte.MapDelete("/befunde/{regelId}/akzeptiert", (long id, string regelId, Bearbeitungen b) => Erledigt(() => b.AkzeptierenAufheben(id, regelId)));
         akte.MapPut("/auswahl", (long id, AuswahlEingabe e, Bearbeitungen b) => Erledigt(() => b.Waehlen(id, e.RegelIds ?? [])));
 
-        app.MapGet("/api/regeln", (Regelsatz satz, Einstellungen einstellungen) => new
+        app.MapGet("/api/regeln", (Regelsatz satz, Listen listen, Einstellungen einstellungen) => new
         {
             satz.Stand,
             Anzahl = satz.Regeln.Count,
-            Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage),
+            Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage)
+                .Concat(listen.Veraltet(DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage)),
             einstellungen.Lesen().WarnfristTage,
             satz.Fehler,
         });

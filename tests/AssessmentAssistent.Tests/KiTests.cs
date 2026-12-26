@@ -53,6 +53,8 @@ public sealed class KiTests
             Environment.SetEnvironmentVariable(namen[2], "fremdes-token");
             Environment.SetEnvironmentVariable(namen[3], "X-Fremd: fremder-kopf");
             await Frage();
+            // Das SDK liest die Kopfzeilen nur einmal pro Prozess, darum zählt hier, dass der Dienst sie vorher entfernt
+            Assert.Null(Environment.GetEnvironmentVariable(namen[3]));
         }
         finally { foreach (var (n, w) in vorher) Environment.SetEnvironmentVariable(n, w); }
         var a = Assert.Single(_ki.Anfragen);

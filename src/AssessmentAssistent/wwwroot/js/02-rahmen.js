@@ -9,6 +9,7 @@ const SEITEN = [
   [/^\/akte\/(\d+)$/, seiteAkte],
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
   [/^\/akte\/(\d+)\/ereignisse$/, seiteEreignisse],
+  [/^\/akte\/(\d+)\/umgebung$/, seiteUmgebung],
   [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],
@@ -61,6 +62,12 @@ async function zeige() {
     titel.focus();
   }
   letzterPfad = pfad;
+  // Eine Zeile der Kundenakte führt zur passenden Karte
+  const karte = frage.has('karte') && document.getElementById('karte-' + frage.get('karte'));
+  if (karte) {
+    karte.focus({ preventScroll: true });
+    karte.closest('section').scrollIntoView();
+  }
 }
 
 /** Wechselt die Seite. Ist sie schon offen, wird sie neu gezeichnet. */

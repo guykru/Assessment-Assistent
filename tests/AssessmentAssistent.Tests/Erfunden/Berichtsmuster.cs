@@ -20,7 +20,16 @@ public static class Berichtsmuster
         new(befunde.Length, 0, 0, 1, 2, 0), [.. befunde.Take(3)],
         Bereiche(befunde, [Zeile("Heikler Ordner ist ausgenommen", "DEF-901", "2 Systeme nicht prüfbar: Administratorrechte nötig")], [Zeile("Heikler Dateityp ist ausgenommen", "DEF-902"), Zeile("Geplante Prüfung fehlt", "DEF-903")]),
         new(5, 14, 2, 9, [new("EVT-001", "Programm stürzt ab: OUTLOOK.EXE", Schwere.Hoch, "beispiel-addin.dll", 23, 4), new("EVT-004", "Temporäres Profil", Schwere.Mittel, "", 3, 3)], new()),
-        [new("Application Hang", 1002, 11, 2, "Das Programm reagiert nicht mehr (erfunden).", "Add-ins aktualisieren (erfunden).")], Quellen, false);
+        [new("Application Hang", 1002, 11, 2, "Das Programm reagiert nicht mehr (erfunden).", "Add-ins aktualisieren (erfunden).")], Quellen, false)
+        {
+            Auswertungen =
+            [
+                new("Support-Ende", "", ["Produkt", "Worker", "Termin", "Stand", "Quelle"], [["Windows Server 2016", "1 (CTX-W005)", "12.01.2027", "noch 17 Tage", "[1], geprüft 25.12.2026"], ["Windows Server 2022", "4", "14.10.2031", "noch 4 Jahre 10 Monate", "[1], geprüft 25.12.2026"]],
+                    "Vorwarnung ab 365 Tagen, Erfahrungswert fleXunite.", []),
+                new("Zertifikate", "", ["Name", "Worker", "Läuft ab"], [["ctx-w001.muster.example", "1 (CTX-W001)", "04.01.2027, noch 9 Tage"]], "Vorwarnung ab 90 Tagen.", ["Zugriff verweigert: CTX-W002"]),
+                new("Möglicher Ballast", "", [], [], "", ["Mit diesem Sammler nicht gelesen"]),
+            ],
+        };
 
     private static Regelzeile Zeile(string titel, string id, string grund = "") => new(titel, id, 1, new(2026, 12, 6), grund);
 

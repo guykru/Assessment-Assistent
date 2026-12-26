@@ -1,0 +1,187 @@
+using System.Net;
+using System.Net.Http.Json;
+using AssessmentAssistent.Auswertungen;
+using AssessmentAssistent.Regeln;
+using static AssessmentAssistent.Tests.Erfunden.Umgebungsmuster;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class UmgebungsauswertungTests
+{
+    private static readonly Listen Mitgeliefert = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
+    private static readonly DateOnly Heute = new(2026, 12, 26);
+    private const string M365 = """{ "ProductReleaseIds": ["O365ProPlusRetail"] }""";
+
+    private static Supportbild Support(DateOnly tag, params SystemDaten[] worker) => Supportende.Berechne(worker, Mitgeliefert, new(), tag);
+    private static SystemDaten Server2016(string name = "W1") => Worker(name, Version("10.0.14393.1", name: "Windows Server 2016 Standard"));
+
+    [Theory]
+    [InlineData("2027-01-12", 0, Frist.Bald)]
+    [InlineData("2027-01-13", -1, Frist.Abgelaufen)]
+    [InlineData("2026-01-12", 365, Frist.Bald)]
+    [InlineData("2026-01-11", 366, Frist.Spaeter)]
+    public void Am_letzten_Tag_noch_nicht_abgelaufen(string tag, int tage, Frist frist)
+    {
+        var z = Assert.Single(Support(DateOnly.Parse(tag, System.Globalization.CultureInfo.InvariantCulture), Server2016()).Zeilen);
+        Assert.Equal(("Windows Server 2016", tage, frist), (z.Produkt, z.Tage, z.Frist));
+    }
+
+    [Theory]
+    [InlineData(-1, false, "abgelaufen")]
+    [InlineData(0, false, "läuft heute ab")]
+    [InlineData(1, false, "noch 1 Tag")]
+    [InlineData(17, false, "noch 17 Tage")]
+    [InlineData(95, true, "noch rund 3 Monate")]
+    [InlineData(5, true, "noch rund 1 Monat")]
+    [InlineData(1753, false, "noch 4 Jahre 10 Monate")]
+    [InlineData(366, false, "noch 1 Jahr")]
+    public void Restzeit_in_Worten(int tage, bool ungefaehr, string text) => Assert.Equal(text, Fristen.Text(tage, ungefaehr));
+
+    [Fact]
+    public void Office_haengt_vom_Windows_ab()
+    {
+        var b = Support(Heute, Worker("W1", Version(office: M365)), Worker("W2", Version("10.0.26100.1", office: M365)), Worker("W3", Version("10.0.26100.1", "Client", "Windows 11 Enterprise", office: M365)));
+        Assert.Equal([("W1", 2026, Frist.Abgelaufen), ("W2", 2029, Frist.Spaeter)],
+            b.Zeilen.Where(z => z.Produkt.StartsWith("Microsoft 365", StringComparison.Ordinal)).Select(z => (Assert.Single(z.Worker), z.Termin.Jahr, z.Frist)));
+    }
+
+    [Fact]
+    public void Client_und_Server_mit_gleichem_Build_26100()
+    {
+        var b = Support(Heute, Worker("W1", Version("10.0.26100.1", "Server", "Windows Server 2025 Standard")), Worker("W2", Version("10.0.26100.1", "Client", "Windows 10 Enterprise")));
+        Assert.Equal([("Windows 11 24H2", "W2"), ("Windows Server 2025", "W1")], b.Zeilen.Select(z => (z.Produkt, Assert.Single(z.Worker))));
+    }
+
+    /// <summary>LTSC und Pro tragen denselben Build, haben aber andere Termine.</summary>
+    [Theory]
+    [InlineData("Windows 11 Enterprise LTSC 2024")]
+    [InlineData("Windows 11 Pro")]
+    public void Andere_Ausgabe_mit_gleichem_Build_bekommt_keinen_falschen_Termin(string name)
+    {
+        var b = Support(Heute, Worker("W1", Version("10.0.26100.1", "Client", name)));
+        Assert.Empty(b.Zeilen);
+        Assert.Contains(name, Assert.Single(b.OhneTermin));
+    }
+
+    [Fact]
+    public void Bekanntes_Produkt_ohne_Termin_wird_gemeldet()
+    {
+        const string vda = "Citrix Virtual Apps and Desktops 7 - Virtual Delivery Agent";
+        var b = Support(Heute, Worker("W1", Version(programme: string.Join(',', Programm(vda, "2203.0.3000.1"), Programm("Beispiel Viewer", "7")))), Worker("W2", Version(programme: Programm(vda, "2402.0.100.1"))));
+        Assert.Equal("Citrix VDA 2203 LTSR", Assert.Single(b.Zeilen, z => z.Termin.Programm is not null).Produkt);
+        Assert.Equal(["Citrix VDA 2402.0.100.1"], b.OhneTermin);
+    }
+
+    [Theory]
+    [InlineData("Microsoft Office Professional Plus 2019 - de-de", "Office 2019")]
+    [InlineData("Microsoft Office Standard 2016", "Office 2016")]
+    [InlineData("Microsoft Office LTSC Professional Plus 2021 - de-de", "Office LTSC 2021")]
+    [InlineData("Teams Machine-Wide Installer", "Klassisches Teams")]
+    public void Programme_werden_am_Namen_erkannt(string programm, string produkt) =>
+        Assert.Equal(produkt, Assert.Single(Support(Heute, Worker("W1", Version(programme: Programm(programm, "16.0")))).Zeilen, z => z.Termin.Programm is not null).Produkt);
+
+    private static SystemDaten MitZertifikat(string name, string zertifikat, string bis, string zwecke = "\"1.3.6.1.5.5.7.3.1\"") => Worker(name,
+        $$"""{ "zertifikate": { "Zertifikate": [{ "Name": "{{zertifikat}}", "Herausgeber": "Muster CA", "GueltigBis": "{{bis}}T23:59:59", "Zwecke": [{{zwecke}}], "SelbstSigniert": false }] } }""");
+
+    [Fact]
+    public void Zertifikat_abgelaufen_bald_spaeter()
+    {
+        var z = Zertifikate.Berechne([MitZertifikat("W1", "c", "2027-03-27"), MitZertifikat("W2", "b", "2027-03-26"), MitZertifikat("W3", "a", "2026-12-25", "\"1.2.3\"")], new(), Heute);
+        Assert.Equal([("a", Frist.Abgelaufen, "andere"), ("b", Frist.Bald, "Serverauthentifizierung"), ("c", Frist.Spaeter, "Serverauthentifizierung")], z.Select(x => (x.Name, x.Frist, x.Zweck)));
+    }
+
+    [Fact]
+    public void Gleiches_Zertifikat_auf_zwei_Workern_eine_Zeile() =>
+        Assert.Equal(["W1", "W2"], Assert.Single(Zertifikate.Berechne([MitZertifikat("W2", "a", "2027-01-01"), MitZertifikat("W1", "a", "2027-01-01")], new(), Heute)).Worker);
+
+    private static SystemDaten Teams(string name, string teams, string vda = "2402.0.1", string programme = "")
+    {
+        var v = Version(programme: Programm("Citrix 7 Virtual Delivery Agent", vda) + programme).Trim();
+        return Worker(name, v[..^1] + $$""", "teams-edge": { "Teams": [{{teams}}], "EdgeRichtlinien": {} } }""");
+    }
+
+    private static Voraussetzung Punkt(string anfang, params SystemDaten[] w) => Assert.Single(TeamsEdge.Berechne(w).Voraussetzungen, v => v.Text.StartsWith(anfang, StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("\"24295.605.3225.8804\"", Erfuellung.Erfuellt)]
+    [InlineData("\"3.99999.1.1\"", Erfuellung.Fehlt)]
+    [InlineData("\"3.1.1.1\", \"26032.1.1.1\"", Erfuellung.Erfuellt)]
+    public void Teams_Version_wird_als_Version_verglichen(string teams, Erfuellung stand) => Assert.Equal(stand, Punkt("Neues Teams", Teams("W1", teams)).Stand);
+
+    [Theory]
+    [InlineData("2203.0.3000.1", Erfuellung.Erfuellt)]
+    [InlineData("2305.0.0.1", Erfuellung.Erfuellt)]
+    [InlineData("2203.0.2000.1", Erfuellung.Fehlt)]
+    [InlineData("2212.0.0.1", Erfuellung.Fehlt)]
+    public void Vda_fuer_Teams(string vda, Erfuellung stand) => Assert.Equal(stand, Punkt("VDA", Teams("W1", "\"26032.1.1.1\"", vda)).Stand);
+
+    [Fact]
+    public void Kanaele_ab_Vda_2603_erfuellt_sonst_nicht_pruefbar()
+    {
+        Assert.Equal(Erfuellung.Erfuellt, Punkt("Kanäle", Teams("W1", "\"26032.1.1.1\"", "2603.0.0.1")).Stand);
+        var p = Punkt("Kanäle", Teams("W1", "\"26032.1.1.1\"", "2603.0.0.1"), Teams("W2", "\"26032.1.1.1\""));
+        Assert.Equal((Erfuellung.NichtPruefbar, "Richtlinie nicht gelesen"), (p.Stand, p.Grund));
+        Assert.Equal(["W2"], p.Worker);
+    }
+
+    [Fact]
+    public void Klassisches_Teams_und_nicht_gelesene_Version()
+    {
+        var alt = Worker("W2", Version(programme: Programm("Teams Machine-Wide Installer", "1.6")), ("teams-edge", NichtGelesen("Recht fehlt")));
+        Assert.Equal(["W2"], Punkt("Klassisches", Teams("W1", "\"26032.1.1.1\""), alt).Worker);
+        var p = Punkt("Neues Teams", Teams("W1", "\"26032.1.1.1\""), alt);
+        Assert.Equal((Erfuellung.NichtPruefbar, "Teams nicht gelesen"), (p.Stand, p.Grund));
+    }
+
+    /// <summary>Wer Teams nicht einsetzt, dem fehlt auch keine Voraussetzung.</summary>
+    [Fact]
+    public void Ohne_Teams_fehlt_keine_Voraussetzung()
+    {
+        var p = Assert.Single(TeamsEdge.Berechne([Teams("W1", "")]).Voraussetzungen);
+        Assert.Equal((Erfuellung.NichtPruefbar, "auf keinem Worker installiert"), (p.Stand, p.Grund));
+    }
+
+    [Fact]
+    public void Edge_nach_Hauptversion_und_Richtlinien_ohne_Urteil()
+    {
+        var b = TeamsEdge.Berechne([Teams("W1", "", programme: "," + Programm("Microsoft Edge", "143.0.1.2")), Teams("W2", "", programme: "," + Programm("Microsoft Edge", "143.0.9.9"))]);
+        Assert.Equal(["143"], b.EdgeVersionen.Select(e => e.Text));
+        Assert.Equal([("StartupBoostEnabled", "nicht gesetzt"), ("BackgroundModeEnabled", "nicht gesetzt")], b.EdgeRichtlinien.Select(r => (r.Merkmal, r.Meiste!.Text)));
+    }
+
+    [Fact]
+    public void Ballast_zaehlt_nur_laufende_oder_automatische_Dienste()
+    {
+        var b = Ballast.Berechne([Worker("W1", """
+            { "ballast": { "Dienste": [{ "Name": "SysMain", "Start": "Auto", "Laeuft": false }, { "Name": "WSearch", "Start": "Manual", "Laeuft": true }, { "Name": "VSS", "Start": "Manual", "Laeuft": false }, { "Name": "Beispiel", "Start": "Auto", "Laeuft": true }],
+              "Aufgaben": ["ScheduledDefrag", "Andere"], "Autostarts": [{ "Name": "Tray", "Datei": "tray.exe" }] } }
+            """)], Mitgeliefert.Ballast);
+        Assert.Equal(["SysMain", "WSearch"], b.Dienste.Select(d => d.Text));
+        Assert.Equal(["ScheduledDefrag"], b.Aufgaben.Select(d => d.Text));
+        Assert.Equal(["Tray (tray.exe)"], b.Autostarts.Select(d => d.Text));
+    }
+
+    [Fact]
+    public async Task Grenzwerte_lassen_sich_aendern_und_werden_geprueft()
+    {
+        await using var app = new AppFactory();
+        var c = app.Client();
+        Assert.Equal(new Grenzwerte(365, 90, 60, 85), await c.GetFromJsonAsync<Grenzwerte>("/api/einstellungen/grenzwerte"));
+        Assert.Equal(HttpStatusCode.NoContent, (await c.PutAsJsonAsync("/api/einstellungen/grenzwerte", new Grenzwerte(180, 30, 45, 100))).StatusCode);
+        Assert.Equal(new Grenzwerte(180, 30, 45, 100), await c.GetFromJsonAsync<Grenzwerte>("/api/einstellungen/grenzwerte"));
+        foreach (var falsch in new Grenzwerte[] { new(0), new(ZertifikatTage: 0), new(AnmeldungSekunden: 0), new(AuslastungProzent: 0), new(AuslastungProzent: 101), new(SupportTage: 36501) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await c.PutAsJsonAsync("/api/einstellungen/grenzwerte", falsch)).StatusCode);
+    }
+
+    private const string OhneBedeutung = """{ "version": { "Windows": 1, "Office": [], "Programme": [1, {}] }, "zertifikate": { "Zertifikate": [{ "Name": "a", "GueltigBis": "x" }, 3] }, "teams-edge": [], "ballast": { "Dienste": "a", "Aufgaben": {}, "Autostarts": [5] } }""";
+
+    [Fact]
+    public void Unerwartete_Daten_brechen_nichts_ab()
+    {
+        SystemDaten[] w = [Worker("W1", OhneBedeutung)];
+        Assert.Empty(Support(Heute, w).Zeilen);
+        Assert.Empty(Zertifikate.Berechne(w, new(), Heute));
+        Assert.Empty(TeamsEdge.Berechne(w).EdgeVersionen);
+        Assert.Empty(Ballast.Berechne(w, Mitgeliefert.Ballast).Dienste);
+    }
+}

@@ -29,6 +29,16 @@ fs.writeFileSync(datei, sammlerZip({ 'CTX-W001': system, 'CTX-W002': system }));
 const neuer = path.join(tmp, 'neuer.zip');
 fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27T09:00:00' }));
 
+// Zwei Worker mit 25 abweichenden Programmen und einem Zertifikat, dessen Name wie HTML aussieht
+const umgebungsdaten = i => ({
+  version: { Windows: { ProductName: 'Windows Server 2016 Standard', Build: '10.0.14393.1', InstallationType: 'Server' }, Office: {}, Updates: [],
+    Programme: Array.from({ length: 25 }, (_, n) => ({ Name: `Beispiel ${n + 10}`, Version: `${i}.0`, Hersteller: 'Beispiel', Bit32: false })) },
+  zertifikate: { Zertifikate: [{ Name: '<img src=q onerror=alert(4)>', Herausgeber: 'Muster CA', GueltigBis: '2020-01-01T00:00:00', Zwecke: ['1.3.6.1.5.5.7.3.1'], SelbstSigniert: false }] },
+  'teams-edge': { Teams: [i === 1 ? '26032.1.1.1' : '3.1.1.1'], EdgeRichtlinien: {} },
+});
+const umgebungszip = path.join(tmp, 'umgebung.zip');
+fs.writeFileSync(umgebungszip, sammlerZip({ 'CTX-W001': umgebungsdaten(1), 'CTX-W002': umgebungsdaten(2) }));
+
 // Nachgestellter KI-Dienst und nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
 const GITHUB = 'http://127.0.0.1:5099/';
 let schluesselGilt = true;
@@ -332,6 +342,52 @@ async function durchlauf(page, app) {
   await bild('ersetzen');
   await klick('Ersetzen');
   await text('In «Muster AG» ersetzt: CTX-W001.');
+
+  // Umgebung: Karte in der Kundenakte, Sprung zur Karte, Abwahl für den Bericht
+  await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
+  await page.getByLabel('Name des Kunden').fill('Umgebung AG');
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(umgebungszip);
+  await klick('Importieren');
+  await text('In «Umgebung AG» importiert: CTX-W001 und CTX-W002.');
+  await menue('Umgebung AG').click();
+  await titel('Umgebung AG');
+  const umgebung = page.getByRole('region', { name: 'Umgebung' }), auswertung = name => page.getByRole('region', { name, exact: true });
+  assert.deepEqual((await umgebung.locator('.zeile').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim().replace(/noch .*/, '')), ['Support-Ende Windows Server 2016 1 bald oder abgelaufen', 'Zertifikate 1 bald oder abgelaufen',
+    'Unterschiede zwischen den Workern 25', 'Teams und Edge 1 Voraussetzung fehlt', 'Möglicher Ballast nicht gelesen']);
+  await bild('umgebung-akte');
+  await schmal('umgebung-akte');
+  await umgebung.getByRole('link', { name: /^Möglicher Ballast/ }).click();
+  await titel('Umgebung');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'karte-ballast');
+  await auswertung('Möglicher Ballast').getByText('Mit diesem Sammler nicht gelesen.').waitFor();
+  await auswertung('Zertifikate').getByText('<img src=q onerror=alert(4)>').waitFor();
+  assert.equal(await page.locator('img[src="q"]').count(), 0);
+  const viele = auswertung('Unterschiede zwischen den Workern');
+  assert.equal(await viele.getByText('Beispiel 34').isVisible(), false);
+  await viele.getByText('5 weitere anzeigen').click();
+  await viele.getByText('Beispiel 34').waitFor();
+  assert.match(await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Neues Teams' }).innerText(), /fehlt auf 1 \(CTX-W002\)/);
+  const haken = auswertung('Zertifikate').getByLabel('Im vollen Bericht');
+  await Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), haken.uncheck()]);
+  await page.reload();
+  await titel('Umgebung');
+  assert.deepEqual([await haken.isChecked(), await auswertung('Support-Ende').getByLabel('Im vollen Bericht').isChecked()], [false, true]);
+  await schmal('umgebung');
+  await menue('Einstellungen').click();
+  const grenzen = auswertung('Schwellen für Auswertungen');
+  await grenzen.getByLabel('Zertifikate: Vorwarnung ab').fill('0');
+  await klick('Speichern', grenzen);
+  await grenzen.getByText('Jeder Schwellenwert muss mindestens 1 sein.').waitFor();
+  await grenzen.getByLabel('Zertifikate: Vorwarnung ab').fill('30');
+  await klick('Speichern', grenzen);
+  await grenzen.getByText('Gespeichert.').waitFor();
+  await menue('Umgebung AG').click();
+  await klick('Kunde löschen');
+  await klick('Endgültig löschen');
+  await titel('Wo stehen die Kunden?');
+  await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
+  await titel('ZIP importieren');
+  await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Muster AG' });
 
   // Fremde Datei
   await page.getByLabel('ZIP des Sammlers').setInputFiles(path.join(__dirname, 'package.json'));
