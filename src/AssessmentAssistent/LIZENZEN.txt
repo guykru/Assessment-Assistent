@@ -3,6 +3,7 @@ Lizenzen der Bestandteile von anderen Herstellern
 PDFsharp und MigraDoc 6.2.4, MIT, © 2005-2026 empira Software GmbH
   Nicht aktualisieren: Ab 6.5 gilt AGPL-3.0 oder eine bezahlte Lizenz.
 YamlDotNet, MIT, © Antoine Aubry und Mitwirkende
+Open XML SDK (DocumentFormat.OpenXml) 3.5.1, MIT, © .NET Foundation und Mitwirkende
 Microsoft.Data.Sqlite, System.Security.Cryptography.Pkcs und .ProtectedData, .NET, MIT, © Microsoft Corporation und .NET Foundation
 Anthropic SDK, Apache-2.0, © 2023 Anthropic, PBC.
 SQLitePCLRaw, Apache-2.0, © 2014-2024 SourceGear, LLC

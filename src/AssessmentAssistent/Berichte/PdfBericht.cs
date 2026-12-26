@@ -25,26 +25,41 @@ public static class PdfBericht
         }
     }
 
-    private static byte[] EineSeite(Berichtsinhalt i)
+    /// <summary>Die Schriftgrösse, mit der «Eine Seite» auf eine Seite passt. Lehnt ab, wenn es keine gibt.</summary>
+    public static double Groesse(Berichtsinhalt inhalt)
+    {
+        lock (Einzeln)
+        {
+            Schriften.Bereitstellen();
+            return Passend(inhalt).Groesse;
+        }
+    }
+
+    private static (PdfDocument Pdf, double Groesse) Passend(Berichtsinhalt i)
     {
         foreach (var groesse in Stufen)
         {
             var pdf = Setze(Seite(i, groesse));
-            if (pdf.PageCount > 1) continue;
-            Zeichne(pdf.Pages[0], g =>
-            {
-                Bild(g, "kopf.png", 0, 0, Breite, 149);
-                Bild(g, "logo-hell.png", Rand, 30, 110, 22.4);
-                Rechts(g, "Die Zweitmeinung", 9.5, 53);
-                var titel = Titelschrift(Berichtstexte.Titel(i), 24, 13);
-                g.DrawString(Kuerze(Berichtstexte.Titel(i), Nutzbreite, titel), titel, XBrushes.White, Rand, 100);
-                g.DrawString(Berichtstexte.Stand(i), Font(9.5), new XSolidBrush(Hell), Rand, 120);
-                g.DrawString(Berichtstexte.Fuss(i), Font(8.5), Pinsel(Leise), Rand, Hoehe - 24);
-            });
-            return Fertig(pdf, i);
+            if (pdf.PageCount == 1) return (pdf, groesse);
         }
         var laengster = i.Gewaehlt.MaxBy(b => b.Begruendung.Length + b.Massnahme.Length);
         throw new Abgelehnt(422, $"Die Texte passen nicht auf eine Seite. Am längsten ist «{laengster?.Titel}». Bitte dort kürzen.");
+    }
+
+    private static byte[] EineSeite(Berichtsinhalt i)
+    {
+        var (pdf, _) = Passend(i);
+        Zeichne(pdf.Pages[0], g =>
+        {
+            Bild(g, "kopf.png", 0, 0, Breite, 149);
+            Bild(g, "logo-hell.png", Rand, 30, 110, 22.4);
+            Rechts(g, "Die Zweitmeinung", 9.5, 53);
+            var titel = Titelschrift(Berichtstexte.Titel(i), 24, 13);
+            g.DrawString(Kuerze(Berichtstexte.Titel(i), Nutzbreite, titel), titel, XBrushes.White, Rand, 100);
+            g.DrawString(Berichtstexte.Stand(i), Font(9.5), new XSolidBrush(Hell), Rand, 120);
+            g.DrawString(Berichtstexte.Fuss(i), Font(8.5), Pinsel(Leise), Rand, Hoehe - 24);
+        });
+        return Fertig(pdf, i);
     }
 
     private static Document Seite(Berichtsinhalt i, double groesse)

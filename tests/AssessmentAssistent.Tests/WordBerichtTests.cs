@@ -1,0 +1,126 @@
+using AssessmentAssistent.Berichte;
+using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Tests.Erfunden;
+using DocumentFormat.OpenXml;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+using DocumentFormat.OpenXml.Wordprocessing;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class WordBerichtTests
+{
+    private static Berichtsinhalt Muster(Berichtsart art, params Berichtsbefund[] befunde)
+    {
+        if (befunde.Length == 0) befunde = [Berichtsmuster.Befund(1), Berichtsmuster.Befund(2, Schwere.Mittel) with { AkzeptiertWeil = "Ein anderer Dienst prüft." }, Berichtsmuster.Befund(3, Schwere.Tief)];
+        return art == Berichtsart.Voll ? Berichtsmuster.Voll(befunde) : Berichtsmuster.EineSeite(befunde);
+    }
+
+    private static T Oeffne<T>(Berichtsinhalt inhalt, Func<WordprocessingDocument, T> lies)
+    {
+        var datei = WordBericht.Erstelle(inhalt);
+        if (Environment.GetEnvironmentVariable("PDF_ABLEGEN") is { } ordner)
+            File.WriteAllBytes(Path.Combine(ordner, $"{inhalt.Art}-{inhalt.Gewaehlt.Count}-{inhalt.Demo}-{datei.Length}.docx"), datei);
+        using var d = WordprocessingDocument.Open(new MemoryStream(datei), false);
+        return lies(d);
+    }
+
+    private static string Text(Berichtsinhalt inhalt) => Oeffne(inhalt, d => string.Join("\n", d.MainDocumentPart!.Document!.Body!.Descendants<Paragraph>().Select(p => p.InnerText)));
+
+    private static void Gueltig(Berichtsinhalt inhalt) =>
+        Assert.Empty(Oeffne(inhalt, d => new OpenXmlValidator(FileFormatVersions.Microsoft365).Validate(d).Select(f => $"{f.Path?.XPath}: {f.Description}").ToArray()));
+
+    [Theory]
+    [InlineData(Berichtsart.EineSeite, false)]
+    [InlineData(Berichtsart.EineSeite, true)]
+    [InlineData(Berichtsart.Voll, false)]
+    [InlineData(Berichtsart.Voll, true)]
+    public void Datei_ist_gueltig(Berichtsart art, bool demo) => Gueltig(Muster(art) with { Demo = demo });
+
+    [Theory]
+    [InlineData(Berichtsart.EineSeite)]
+    [InlineData(Berichtsart.Voll)]
+    public void Word_und_PDF_sagen_dasselbe(Berichtsart art)
+    {
+        var inhalt = Muster(art);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(PdfBericht.Erstelle(inhalt));
+        string Dicht(string t) => t.Replace(" ", "").Replace("\n", "");
+        var texte = new[] { Dicht(string.Concat(pdf.GetPages().SelectMany(s => s.Letters).Select(b => b.Value))), Dicht(Text(inhalt)) };
+        List<string> aussagen = [Berichtstexte.Kurz(inhalt.Zahlen)];
+        foreach (var b in art == Berichtsart.Voll ? inhalt.Bereiche[0].Abweichungen : inhalt.Gewaehlt)
+            aussagen.AddRange([b.Titel, b.Begruendung, b.Massnahme, Berichtstexte.Wort(b.Schwere), Berichtstexte.Adresse(inhalt.Quellen[b.Quelle - 1]), Berichtstexte.Datum(b.GeprueftAm)]);
+        foreach (var (bereiche, umfang) in Berichtstexte.Gelesenes(inhalt)) aussagen.AddRange([bereiche, umfang]);
+        if (art == Berichtsart.Voll)
+        {
+            foreach (var b in inhalt.Bereiche[0].Abweichungen) aussagen.AddRange([Berichtstexte.Vorgabekopf(b), Berichtstexte.Betroffen(b), Berichtstexte.Herkunft(b), b.AkzeptiertWeil ?? ""]);
+            foreach (var b in inhalt.Bereiche) aussagen.AddRange([b.Name, Berichtstexte.Kopf(b), Berichtstexte.Aussage(b), .. b.NichtPruefbar.SelectMany(l => new[] { l.Titel, l.Grund }), .. b.Erfuellt]);
+            aussagen.AddRange([Berichtstexte.Kopf(inhalt.Stabilitaet!), Berichtstexte.Schwelle(inhalt.Schwellen), Berichtstexte.SoBewertet(inhalt), "auffällig in Verbindung mit beispiel-addin.dll",
+                "Application Hang, ID 1002 · 11-mal auf 2 Workern", inhalt.Ki[0].Ursache, inhalt.Ki[0].Empfehlung, Berichtstexte.KiHinweis]);
+        }
+        Assert.All(aussagen, a => Assert.All(texte, t => Assert.Contains(Dicht(a), t)));
+    }
+
+    [Theory]
+    [InlineData(Berichtsart.EineSeite)]
+    [InlineData(Berichtsart.Voll)]
+    public void Steuerzeichen_machen_die_Datei_nicht_kaputt(Berichtsart art)
+    {
+        var inhalt = Muster(art, Berichtsmuster.Befund(1) with { Titel = "Vor\u0007\u0000nach", Begruendung = "Eins\nZwei\uFFFF" }) with { Kunde = "A\u0001 & <B>" };
+        Gueltig(inhalt);
+        Assert.Contains("Vornach", Text(inhalt));
+    }
+
+    [Fact]
+    public void Text_mit_spitzen_Klammern_bleibt_Text()
+    {
+        var inhalt = Muster(Berichtsart.Voll, Berichtsmuster.Befund(1) with { Massnahme = "<w:p>Wert & «mehr»</w:p>" });
+        Assert.Contains("<w:p>Wert & «mehr»</w:p>", Text(inhalt));
+    }
+
+    [Theory]
+    [InlineData(Berichtsart.EineSeite)]
+    [InlineData(Berichtsart.Voll)]
+    public void Demo_traegt_das_Wasserzeichen_auch_auf_der_ersten_Seite(Berichtsart art)
+    {
+        static int Zeichen(Berichtsinhalt i) => Oeffne(i, d =>
+        {
+            var kopfzeilen = d.MainDocumentPart!.Document!.Body!.Descendants<HeaderReference>().ToArray();
+            Assert.NotEmpty(kopfzeilen);
+            return kopfzeilen.Count(h => ((HeaderPart)d.MainDocumentPart.GetPartById(h.Id!)).Header!.OuterXml.Contains("string=\"DEMO\"")) == kopfzeilen.Length ? kopfzeilen.Length : 0;
+        });
+        Assert.Equal(art == Berichtsart.Voll ? 2 : 1, Zeichen(Muster(art) with { Demo = true }));
+        Assert.Equal(0, Zeichen(Muster(art)));
+    }
+
+    [Fact]
+    public void Ueberschriften_sind_echte_Formatvorlagen() => Oeffne(Muster(Berichtsart.Voll), d =>
+    {
+        var haupt = d.MainDocumentPart!;
+        string[] Mit(string vorlage) => [.. haupt.Document!.Body!.Descendants<Paragraph>().Where(p => p.ParagraphProperties?.ParagraphStyleId?.Val == vorlage).Select(p => p.InnerText)];
+        Assert.Equal(["Übersicht", "Defender", "FSLogix", "Versionen", "Ereignisse", "Active Directory", "Entra ID", "Stabilität", "Grundlagen"], Mit("Heading1"));
+        Assert.Contains(Mit("Heading2"), t => t.StartsWith("Echtzeitschutz 1 ist ausgeschaltet"));
+        Assert.Equal(["heading 1", "heading 2"], haupt.StyleDefinitionsPart!.Styles!.Elements<Style>().Where(s => s.StyleId!.Value!.StartsWith("Heading")).Select(s => s.StyleName!.Val!.Value));
+        return 0;
+    });
+
+    [Fact]
+    public void Quellen_sind_echte_Links_und_Seitenzahlen_Felder() => Oeffne(Muster(Berichtsart.Voll), d =>
+    {
+        Assert.Contains(d.MainDocumentPart!.HyperlinkRelationships, l => l.Uri.ToString() == Berichtsmuster.Quellen[0]);
+        Assert.Contains(d.MainDocumentPart.FooterParts, f => f.Footer!.OuterXml.Contains("NUMPAGES"));
+        return 0;
+    });
+
+    [Fact]
+    public void Lange_Texte_auf_einer_Seite_sind_kleiner()
+    {
+        static string Groesse(Berichtsinhalt i) => Oeffne(i, d => d.MainDocumentPart!.StyleDefinitionsPart!.Styles!.DocDefaults!.Descendants<FontSize>().Single().Val!.Value!);
+        var warum = string.Concat(Enumerable.Repeat("Wort und ", 56));
+        Assert.Equal("20", Groesse(Muster(Berichtsart.EineSeite)));
+        Assert.Equal("17", Groesse(Muster(Berichtsart.EineSeite, [.. Enumerable.Range(1, 3).Select(n => Berichtsmuster.Befund(n, warum: warum))])));
+    }
+
+    [Fact]
+    public void Zu_lange_Texte_werden_auch_hier_abgelehnt() =>
+        Assert.Equal(422, Assert.Throws<Abgelehnt>(() => WordBericht.Erstelle(Muster(Berichtsart.EineSeite, Berichtsmuster.Befund(1, tun: new string('a', 9000))))).Status);
+}
