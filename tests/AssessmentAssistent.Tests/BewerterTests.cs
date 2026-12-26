@@ -6,7 +6,7 @@ namespace AssessmentAssistent.Tests;
 public sealed class BewerterTests
 {
     private static Regel Regel(string id = "DEF-001", Schwere schwere = Schwere.Hoch, string ziel = "citrix-worker") =>
-        new(id, "Titel", "defender", ziel, new(["defender/Wert"], Vergleich.Gleich, ["1"]), null, null, schwere,
+        new(id, "Titel", "defender", ziel, new(["defender/Wert"], Vergleich.Gleich, ["1"]), [], null, schwere,
             "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
 
     private static Regelsatz Satz(params Regel[] regeln) => new("1.0", regeln, []);
@@ -83,7 +83,7 @@ public sealed class BewerterTests
     [Fact]
     public void Nicht_anwendbar_nur_wenn_es_fuer_alle_gilt()
     {
-        var regel = Regel() with { NurWenn = new(["defender/Wert"], Vergleich.Gleich, ["1"]) };
+        var regel = Regel() with { NurWenn = [new(["defender/Wert"], Vergleich.Gleich, ["1"])] };
         Assert.Equal(Status.NichtAnwendbar, Eines(regel, System("W1", 0), System("W2", 0)).Status);
         Assert.Equal(Status.Erfuellt, Eines(regel, System("W1", 0), System("W2", 1)).Status);
     }

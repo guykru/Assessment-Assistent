@@ -11,21 +11,21 @@ public sealed class EinstellungsregelnTests
 
     // Feldnamen und Zahlenwerte wie von Get-MpPreference, Get-MpComputerStatus und aus der Registry
     private static Einzelergebnis Pruefe(string id, string einstellungen = "{}", string profile = "{}", string modus = "Normal", string echtzeit = "true",
-        string zustand = "", string odfc = "{}", string version = "{}") =>
+        string zustand = "", string odfc = "{}", string version = "{}", string odfcOhneRichtlinie = "{}") =>
         Pruefer.Pruefe(Regeln.Single(r => r.Id == id), new("CTX-W001", "Worker",
             new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.Gelesen, "", []), ["fslogix"] = new(Bereichsstand.Gelesen, "", []), ["version"] = new(Bereichsstand.Gelesen, "", []) },
             new Dictionary<string, JsonElement>
             {
                 ["defender"] = JsonDocument.Parse($$"""{ "Einstellungen": {{einstellungen}}, "Zustand": { "AMRunningMode": "{{modus}}", "RealTimeProtectionEnabled": {{echtzeit}} {{zustand}} } }""").RootElement,
-                ["fslogix"] = JsonDocument.Parse($$"""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": {{profile}}, "HKLM\\SOFTWARE\\Policies\\FSLogix\\ODFC": {{odfc}} }""").RootElement,
+                ["fslogix"] = JsonDocument.Parse($$"""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": {{profile}}, "HKLM\\SOFTWARE\\Policies\\FSLogix\\ODFC": {{odfc}}, "HKLM\\SOFTWARE\\FSLogix\\ODFC": {{odfcOhneRichtlinie}} }""").RootElement,
                 ["version"] = JsonDocument.Parse(version).RootElement,
             }));
 
     [Fact]
-    public void Vierzig_Regeln_laden()
+    public void Alle_Regeln_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal((20, 15, 5), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
+        Assert.Equal((20, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
     }
 
     [Fact]
@@ -136,7 +136,12 @@ public sealed class EinstellungsregelnTests
     [InlineData("FSL-011", """{ "Enabled": 1, "RedirectType": 1 }""", Status.Abweichend)]
     [InlineData("FSL-012", """{ "Enabled": 1 }""", Status.Erfuellt)]
     [InlineData("FSL-012", """{ "Enabled": 1, "VHDXSectorSize": 4096 }""", Status.Abweichend)]
-    public void FSLogix(string id, string profile, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile).Status);
+    public void FSLogix(string id, string profile, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile, version: """{ "Windows": { "Build": "10.0.20348.1" } }""").Status);
+
+    /// <summary>Laut Microsoft erst ab Windows Server 2019 nicht mehr nötig</summary>
+    [Fact]
+    public void Roaming_der_Suche_gilt_nicht_fuer_Server_2016() =>
+        Assert.Equal(Status.NichtAnwendbar, Pruefe("FSL-010", profile: """{ "Enabled": 1, "RoamSearch": 2 }""", version: """{ "Windows": { "Build": "10.0.14393.1" } }""").Status);
 
     [Theory]
     [InlineData("FSL-007", """{ "Enabled": 1 }""", "{}", Status.Erfuellt)]
@@ -153,6 +158,13 @@ public sealed class EinstellungsregelnTests
     public void OfficeContainer(string id, string profile, string odfc, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile, odfc: odfc).Status);
 
     [Theory]
+    [InlineData("FSL-007", """{ "Enabled": 1 }""", """{ "Enabled": 1 }""", Status.Abweichend)]
+    [InlineData("FSL-013", "{}", """{ "Enabled": 1, "VolumeType": "vhd" }""", Status.Abweichend)]
+    [InlineData("FSL-014", "{}", """{ "Enabled": 1, "ReAttachRetryCount": 60 }""", Status.Abweichend)]
+    [InlineData("FSL-015", "{}", """{ "Enabled": 1, "LockedRetryCount": 12 }""", Status.Abweichend)]
+    public void OfficeContainer_ohne_Richtlinie(string id, string profile, string odfc, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile, odfcOhneRichtlinie: odfc).Status);
+
+    [Theory]
     [InlineData("VER-001", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.14393.9784" } }""", Status.Abweichend)]
     [InlineData("VER-001", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.17763.9625" } }""", Status.Erfuellt)]
     [InlineData("VER-001", """{ "Windows": { "InstallationType": "Client", "Build": "10.0.14393.1" } }""", Status.NichtAnwendbar)]
@@ -161,18 +173,26 @@ public sealed class EinstellungsregelnTests
     [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise", "Build": "10.0.26100.1" } }""", Status.Erfuellt)] // Windows 11 nennt sich in der Registry «Windows 10»
     [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise LTSC 2021", "Build": "10.0.19044.1" } }""", Status.NichtAnwendbar)]
     [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows Server 2022 Standard", "Build": "10.0.20348.1" } }""", Status.NichtAnwendbar)]
-    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2022 Datacenter" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail", "VisioProRetail"] } }""", Status.Abweichend)]
-    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2019 Standard" }, "Office": { "ProductReleaseIds": "O365ProPlusRetail" } }""", Status.Abweichend)]
-    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2025 Datacenter" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"] } }""", Status.Erfuellt)]
-    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows 10 Enterprise" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"] } }""", Status.Erfuellt)]
-    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2022 Datacenter" }, "Office": { "ProductReleaseIds": ["ProPlus2024Volume"] } }""", Status.NichtAnwendbar)]
-    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2022 Datacenter" }, "Office": {} }""", Status.NichtAnwendbar)] // Kein Office installiert
+    [InlineData("VER-001", """{ "Windows": { "InstallationType": "Server Core", "Build": "10.0.14393.1" } }""", Status.Abweichend)]
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise N", "Build": "10.0.19045.1" } }""", Status.Abweichend)]
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Pro", "Build": "10.0.19045.1" } }""", Status.NichtAnwendbar)] // Pro hat eigene Termine, siehe VER-006
+    [InlineData("VER-006", """{ "Windows": { "ProductName": "Windows 10 Pro", "Build": "10.0.26100.1" } }""", Status.Abweichend)]
+    [InlineData("VER-006", """{ "Windows": { "ProductName": "Windows 11 Pro", "Build": "10.0.26200.1" } }""", Status.Erfuellt)]
+    [InlineData("VER-006", """{ "Windows": { "ProductName": "Windows 10 Enterprise", "Build": "10.0.26100.1" } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-003", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.20348.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail", "VisioProRetail"] } }""", Status.Abweichend)]
+    [InlineData("VER-003", """{ "Windows": { "InstallationType": "Server Core", "Build": "10.0.17763.1" }, "Office": { "ProductReleaseIds": "O365ProPlusRetail" } }""", Status.Abweichend)]
+    [InlineData("VER-003", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.26100.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail", "VisioProRetail"] } }""", Status.Erfuellt)]
+    [InlineData("VER-003", """{ "Windows": { "InstallationType": "Client", "Build": "10.0.19045.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail", "VisioProRetail"] } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2012 R2 Datacenter Evaluation", "InstallationType": "Server", "Build": "6.3.9600.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail", "VisioProRetail"] } }""", Status.Abweichend)]
+    [InlineData("VER-003", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.20348.1" }, "Office": { "ProductReleaseIds": ["ProPlus2024Volume"] } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-003", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.20348.1" }, "Office": {} }""", Status.NichtAnwendbar)] // Kein Office installiert
     [InlineData("VER-004", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "SharedComputerLicensing": "1" } }""", Status.Erfuellt)]
     [InlineData("VER-004", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "SharedComputerLicensing": "0" } }""", Status.Abweichend)]
     [InlineData("VER-004", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"] } }""", Status.NichtPruefbar)] // Kann per Richtlinie gesetzt sein, die der Sammler nicht liest
-    [InlineData("VER-005", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.19127.20264" } }""", Status.Abweichend)]
-    [InlineData("VER-005", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.20625.20254" } }""", Status.Erfuellt)]
-    [InlineData("VER-005", """{ "Office": { "ProductReleaseIds": ["ProPlus2021Volume"], "VersionToReport": "16.0.14332.1" } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-005", """{ "Windows": { "Build": "10.0.14393.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.19725.20000" } }""", Status.NichtAnwendbar)] // Bleibt auf Version 2602 und bekommt Sicherheitsupdates
+    [InlineData("VER-005", """{ "Windows": { "Build": "10.0.20348.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.19127.20264" } }""", Status.Abweichend)]
+    [InlineData("VER-005", """{ "Windows": { "Build": "10.0.20348.1" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.20625.20254" } }""", Status.Erfuellt)]
+    [InlineData("VER-005", """{ "Windows": { "Build": "10.0.20348.1" }, "Office": { "ProductReleaseIds": ["ProPlus2021Volume"], "VersionToReport": "16.0.14332.1" } }""", Status.NichtAnwendbar)]
     public void Versionen(string id, string version, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, version: version).Status);
 
     [Fact]

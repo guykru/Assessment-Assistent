@@ -2,11 +2,15 @@ id: FSL-014
 titel: Lange Wartezeit, wenn der Office-Container die Verbindung verliert
 bereich: fslogix
 gilt_fuer: citrix-worker
-pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/ReAttachRetryCount
+pfad:
+  - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/ReAttachRetryCount
+  - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/ReAttachRetryCount
 vergleich: hoechstens
 sollwert: 3
 nur_wenn:
-  pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+  pfad:
+    - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+    - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/Enabled
   vergleich: gleich
   sollwert: 1
   standardwert: 0

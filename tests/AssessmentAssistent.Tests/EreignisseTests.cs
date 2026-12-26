@@ -77,7 +77,7 @@ public sealed class EreignisseTests
 
     private static Worker W(int nr) => new($"CTX-W{nr:000}");
 
-    private static Regel Regel(Ereignisbedingung ereignis, string id = "EVT-001") => new(id, "Titel", "ereignis", "citrix-worker", null, null, null, Schwere.Hoch,
+    private static Regel Regel(Ereignisbedingung ereignis, string id = "EVT-001") => new(id, "Titel", "ereignis", "citrix-worker", null, [], null, Schwere.Hoch,
         "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), true, ereignis);
 
     private static Ereignisbedingung Bei(string quelle, int id, bool abEinem = false) => new([new(quelle, id)], abEinem, Zaehlweise.Summe, null);

@@ -28,7 +28,7 @@ public static class Ereignisse
     public static Ergebnis Pruefe(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
     {
         var b = regel.Ereignis ?? throw new ArgumentException("Keine Ereignisregel", nameof(regel));
-        var voraussetzung = worker.ToDictionary(s => s, s => regel.NurWenn is { } n ? Pruefer.Voraussetzung(n, s) : null);
+        var voraussetzung = worker.ToDictionary(s => s, s => Pruefer.Voraussetzung(regel.NurWenn, s));
         // Was vielleicht harmlos ist oder dessen Voraussetzung offen ist, zählt nicht als Befund, bleibt aber als Lücke sichtbar.
         var haeufungen = Haeufungen(b, worker.Where(s => voraussetzung[s] is null).SelectMany(s => Treffer(b, ausnahmen, s, zweifel: false)));
         Haeufung[] auffaellig = [.. haeufungen.Where(h => b.AbEinem || h.JeWorker.Count >= schwellen.MindestensWorker || h.Anzahl >= schwellen.MindestensAnzahl)];

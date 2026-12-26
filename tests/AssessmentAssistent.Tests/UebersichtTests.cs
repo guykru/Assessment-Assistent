@@ -21,10 +21,10 @@ public sealed class UebersichtTests : IDisposable
 
     public void Dispose() => _test.Dispose();
 
-    private static Regel Regel(string id, Schwere schwere, string pfad) => new(id, "Titel " + id, "defender", "citrix-worker", new([pfad], Vergleich.Gleich, ["1"]), null, null,
+    private static Regel Regel(string id, Schwere schwere, string pfad) => new(id, "Titel " + id, "defender", "citrix-worker", new([pfad], Vergleich.Gleich, ["1"]), [], null,
         schwere, "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
 
-    private static Regel Ereignisregel(string id, int ereignis, Schwere schwere) => new(id, "Titel " + id, "ereignis", "citrix-worker", null, null, null,
+    private static Regel Ereignisregel(string id, int ereignis, Schwere schwere) => new(id, "Titel " + id, "ereignis", "citrix-worker", null, [], null,
         schwere, "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false, new([new("Beispiel", ereignis)], true, Zaehlweise.Summe, null));
 
     /// <summary>R1 bis R3: 1 ist erfüllt, 0 weicht ab, fehlt ist «nicht prüfbar».</summary>

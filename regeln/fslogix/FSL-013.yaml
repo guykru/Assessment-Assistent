@@ -2,11 +2,15 @@ id: FSL-013
 titel: Office-Container werden im Format VHD angelegt
 bereich: fslogix
 gilt_fuer: citrix-worker
-pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/VolumeType
+pfad:
+  - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/VolumeType
+  - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/VolumeType
 vergleich: gleich
 sollwert: vhdx
 nur_wenn:
-  pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+  pfad:
+    - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+    - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/Enabled
   vergleich: gleich
   sollwert: 1
   standardwert: 0

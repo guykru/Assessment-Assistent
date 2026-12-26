@@ -17,10 +17,10 @@ public sealed class BerichtsinhaltTests : IDisposable
     private readonly long _id;
     private int _tag;
 
-    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", "citrix-worker", new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), null, null,
+    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", "citrix-worker", new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), [], null,
         schwere, $"Grund {nr}.", $"Schritt {nr}.", quelle, new(2026, 12, 6), false);
 
-    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", "citrix-worker", null, null, null, Schwere.Hoch, "Weil.", "Tun.",
+    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", "citrix-worker", null, [], null, Schwere.Hoch, "Weil.", "Tun.",
         "https://example.com/d", new(2026, 12, 26), false, new([new("Application Error", 1000)], false, Zaehlweise.Summe, null));
     private static readonly Regel Haenger = Absturz with { Id = "EVT-002", Titel = "Programm hängt", Ereignis = new([new("Application Hang", 1002)], true, Zaehlweise.Summe, null) };
 

@@ -75,10 +75,28 @@ public sealed class UmgebungsauswertungTests
     [Theory]
     [InlineData("Microsoft Office Professional Plus 2019 - de-de", "Office 2019")]
     [InlineData("Microsoft Office Standard 2016", "Office 2016")]
+    [InlineData("Microsoft Office Professional Plus 2013", "Office 2013")]
+    [InlineData("Microsoft Office Standard 2010", "Office 2010")]
     [InlineData("Microsoft Office LTSC Professional Plus 2021 - de-de", "Office LTSC 2021")]
     [InlineData("Teams Machine-Wide Installer", "Klassisches Teams")]
     public void Programme_werden_am_Namen_erkannt(string programm, string produkt) =>
         Assert.Equal(produkt, Assert.Single(Support(Heute, Worker("W1", Version(programme: Programm(programm, "16.0")))).Zeilen, z => z.Termin.Programm is not null).Produkt);
+
+    [Theory]
+    [InlineData("6.3.9600.1", "Server", "Windows Server 2012 R2 Standard")]
+    [InlineData("10.0.19044.1", "Client", "Windows 10 Enterprise")]
+    [InlineData("10.0.19044.1", "Client", "Windows 10 Pro")]
+    public void Aelter_als_alle_belegten_Versionen_ist_auffaellig(string build, string art, string name)
+    {
+        var b = Support(Heute, Worker("W1", Version(build, art, name)));
+        var a = Assert.Single(b.Aelter);
+        Assert.Contains(name, a.Text);
+        Assert.Equal(["W1"], a.Worker);
+        Assert.Empty(b.OhneTermin);
+    }
+
+    [Fact]
+    public void Ltsc_gilt_nicht_als_aelter() => Assert.Empty(Support(Heute, Worker("W1", Version("10.0.17763.1", "Client", "Windows 10 Enterprise LTSC 2019"))).Aelter);
 
     private static SystemDaten MitZertifikat(string name, string zertifikat, string bis, string zwecke = "\"1.3.6.1.5.5.7.3.1\"") => Worker(name,
         $$"""{ "zertifikate": { "Zertifikate": [{ "Name": "{{zertifikat}}", "Herausgeber": "Muster CA", "GueltigBis": "{{bis}}T23:59:59", "Zwecke": [{{zwecke}}], "SelbstSigniert": false }] } }""");
@@ -128,7 +146,11 @@ public sealed class UmgebungsauswertungTests
     public void Klassisches_Teams_und_nicht_gelesene_Version()
     {
         var alt = Worker("W2", Version(programme: Programm("Teams Machine-Wide Installer", "1.6")), ("teams-edge", NichtGelesen("Recht fehlt")));
-        Assert.Equal(["W2"], Punkt("Klassisches", Teams("W1", "\"26032.1.1.1\""), alt).Worker);
+        // Microsoft verlangt die Entfernung für die Optimierung nicht. Darum eine Angabe, keine Voraussetzung.
+        var bild = TeamsEdge.Berechne([Teams("W1", "\"26032.1.1.1\""), alt]);
+        Assert.DoesNotContain(bild.Voraussetzungen, v => v.Text.Contains("Klassisch", StringComparison.Ordinal));
+        Assert.Equal(("noch auf 1", "W2"), (bild.Klassisch!.Anzeige, Assert.Single(bild.Klassisch.Worker)));
+        Assert.Equal("nicht installiert", TeamsEdge.Berechne([Teams("W1", "\"26032.1.1.1\"")]).Klassisch!.Anzeige);
         var p = Punkt("Neues Teams", Teams("W1", "\"26032.1.1.1\""), alt);
         Assert.Equal((Erfuellung.NichtPruefbar, "Teams nicht gelesen"), (p.Stand, p.Grund));
     }
@@ -139,6 +161,13 @@ public sealed class UmgebungsauswertungTests
     {
         var p = Assert.Single(TeamsEdge.Berechne([Teams("W1", "")]).Voraussetzungen);
         Assert.Equal((Erfuellung.NichtPruefbar, "auf keinem Worker installiert"), (p.Stand, p.Grund));
+    }
+
+    [Fact]
+    public void Unlesbare_Version_von_Teams_heisst_nicht_dass_es_fehlt()
+    {
+        var p = Punkt("Neues Teams", Teams("W1", "\"unbekannt\""));
+        Assert.Equal((Erfuellung.NichtPruefbar, "Teams nicht gelesen"), (p.Stand, p.Grund));
     }
 
     [Fact]
