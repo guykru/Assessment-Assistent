@@ -38,7 +38,7 @@ const spaltenkopf = namen => h('thead', null, h('tr', null, namen.map(t => h('th
 /** Lange Tabellen zeigen zuerst den Anfang, der Rest klappt auf. */
 function tabelle(spalten, zeilen) {
   // Schmal steht jede Zeile als Block, die Spalte links davon
-  const teil = z => h('table', { class: spalten.length > 3 ? 'meldung stapel' : 'meldung' }, spaltenkopf(spalten), h('tbody', null, z.map(felder => h('tr', null, felder.map((f, i) => h('td', { 'data-spalte': spalten[i] }, h('div', null, f)))))));
+  const teil = z => h('table', { class: spalten.length > 2 ? 'meldung stapel' : 'meldung' }, spaltenkopf(spalten), h('tbody', null, z.map(felder => h('tr', null, felder.map((f, i) => h('td', { 'data-spalte': spalten[i] }, h('div', null, f)))))));
   const rest = zeilen.slice(HOECHSTENS_ZEILEN);
   return [teil(zeilen.slice(0, HOECHSTENS_ZEILEN)), rest.length > 0 && h('details', { class: 'meldung' }, h('summary', null, `${rest.length} weitere anzeigen`), teil(rest))];
 }
