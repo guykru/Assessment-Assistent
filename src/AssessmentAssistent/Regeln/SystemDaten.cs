@@ -1,0 +1,14 @@
+using System.Text.Json;
+
+namespace AssessmentAssistent.Regeln;
+
+/// <summary>Wie gut ein Bereich gelesen wurde: «gelesen», «teilweise» oder «nicht gelesen».</summary>
+/// <param name="NichtLesbar">Einstellungen, die der Sammler nicht sehen durfte, als Pfad innerhalb des Bereichs.</param>
+public sealed record Bereichsstand(string Status, string Grund, IReadOnlyList<string> NichtLesbar)
+{
+    public const string Gelesen = "gelesen", Teilweise = "teilweise", NichtGelesen = "nicht gelesen";
+}
+
+/// <summary>Alles, was der Sammler auf einem System gelesen hat. Schlüssel ist jeweils der Bereich, zum Beispiel «defender».</summary>
+public sealed record SystemDaten(string System, string Modus,
+    IReadOnlyDictionary<string, Bereichsstand> Bereiche, IReadOnlyDictionary<string, JsonElement> Daten);
