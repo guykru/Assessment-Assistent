@@ -1,0 +1,69 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.Json;
+
+namespace AssessmentAssistent.Start;
+
+public sealed class Systemzugriff(string datenordner, int port = Programm.Port) : ISystemzugriff
+{
+    // Kein Proxy: Die Anfrage bleibt auf dem Gerät.
+    private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { BaseAddress = new($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(3) };
+
+    public Startlage Pruefe()
+    {
+        // Zuerst belegen statt verbinden: Windows meldet einen freien Port erst nach etwa zwei Sekunden.
+        if (PortFrei()) return Startlage.Frei;
+        try
+        {
+            using var antwort = _http.Send(new HttpRequestMessage(HttpMethod.Get, "/api/zustand"));
+            using var strom = antwort.Content.ReadAsStream();
+            using var json = JsonDocument.Parse(strom);
+            if (Text(json, "app") != Programm.Kennung) return Startlage.FremdesProgramm;
+            return Text(json, "version") == Programm.Version ? Startlage.EigeneApp : Startlage.AndereVersion;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException)
+        {
+            return Startlage.FremdesProgramm;
+        }
+    }
+
+    private static string? Text(JsonDocument json, string name) =>
+        json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty(name, out var wert) && wert.ValueKind == JsonValueKind.String
+            ? wert.GetString() : null;
+
+    private bool PortFrei()
+    {
+        try
+        {
+            using var probe = new TcpListener(IPAddress.Loopback, port);
+            probe.Start();
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+    }
+
+    public void StarteDienst() => Process.Start(new ProcessStartInfo(
+        Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "AssessmentAssistent.exe" : "AssessmentAssistent"), "dienst")
+    {
+        // Nicht im Programmordner: Windows könnte ihn sonst bei einem Update nicht ersetzen.
+        WorkingDirectory = datenordner,
+        CreateNoWindow = true,
+    })?.Dispose();
+
+    public void BeendeAndere()
+    {
+        try { _http.Send(new HttpRequestMessage(HttpMethod.Post, "/api/beenden")).Dispose(); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+    }
+
+    public void OeffneBrowser(string adresse)
+    {
+        try { Process.Start(new ProcessStartInfo(adresse) { UseShellExecute = true })?.Dispose(); }
+        catch (Win32Exception) { } // Kein Browser eingerichtet: Die App läuft trotzdem
+    }
+}

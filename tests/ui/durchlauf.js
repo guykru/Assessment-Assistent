@@ -28,7 +28,7 @@ const neuer = path.join(tmp, 'neuer.zip');
 fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27T09:00:00' }));
 
 async function starte() {
-  const app = spawn('dotnet', [path.join(APP, 'bin/Release/net10.0/AssessmentAssistent.dll')],
+  const app = spawn('dotnet', [path.join(APP, 'bin/Release/net10.0/AssessmentAssistent.dll'), 'dienst'],
     { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = '';
   for (const s of [app.stdout, app.stderr]) s.on('data', d => { ausgabe += d; });
@@ -42,7 +42,7 @@ async function starte() {
   throw new Error('App startet nicht:\n' + ausgabe);
 }
 
-async function durchlauf(page) {
+async function durchlauf(page, app) {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
   const titel = t => page.getByRole('heading', { level: 1, name: t, exact: true }).waitFor();
   const text = t => page.getByText(t, { exact: true }).first().waitFor();
@@ -200,6 +200,20 @@ async function durchlauf(page) {
   await klick('Endgültig löschen');
   await titel('Wo stehen die Kunden?');
   await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).waitFor({ state: 'detached' });
+
+  // App beenden
+  await menue('App beenden').click();
+  await titel('App beenden?');
+  await bild('beenden');
+  await klick('Abbrechen');
+  await titel('Wo stehen die Kunden?');
+  await menue('App beenden').click();
+  await klick('App beenden');
+  await titel('Die App ist beendet');
+  await text('Dieses Fenster lässt sich schliessen. Zum Weiterarbeiten öffnen Sie die App wieder über ihr Symbol.');
+  assert.equal(await page.getByRole('navigation').getByRole('link').count(), 0);
+  for (let i = 0; i < 50 && app.exitCode === null; i++) await new Promise(r => setTimeout(r, 100));
+  assert.equal(app.exitCode, 0);
 }
 
 (async () => {
@@ -214,7 +228,7 @@ async function durchlauf(page) {
     page.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
     page.on('console', m => { if (/Content Security Policy/.test(m.text())) fehler.push(m.text()); });
     page.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url())) fehler.push('Fremde Adresse: ' + r.url()); });
-    try { await durchlauf(page); }
+    try { await durchlauf(page, app); }
     catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
     console.log('Durchlauf grün');

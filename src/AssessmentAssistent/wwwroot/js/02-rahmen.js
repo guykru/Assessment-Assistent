@@ -9,6 +9,7 @@ const SEITEN = [
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],
+  [/^\/beenden$/, seiteBeenden],
 ];
 
 async function zeichneRahmen(pfad = ort().pfad) {
@@ -16,12 +17,13 @@ async function zeichneRahmen(pfad = ort().pfad) {
   document.getElementById('band').replaceChildren(...(zustand.demo ? [h('b', null, 'DEMO'),
     h('span', null, 'Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.'),
     h('span', { class: 'dehnen' }), h('a', { href: '#/einstellungen?beenden' }, 'Demo-Modus beenden')] : []));
-  const eintrag = (text, ziel, aktiv = pfad === ziel) => h('a', { href: '#' + ziel, 'aria-current': aktiv && 'page' }, text);
+  const eintrag = (text, ziel, aktiv = pfad === ziel, art) => h('a', { href: '#' + ziel, class: art, 'aria-current': aktiv && 'page' }, text);
   document.getElementById('seitenleiste').replaceChildren(
     h('img', { src: 'bilder/logo-hell.png', alt: 'fleXunite' }),
     eintrag('Übersicht', '/'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
     ...(akten.length ? [h('p', null, 'Kunden')] : []),
-    ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))));
+    ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))),
+    eintrag('App beenden', '/beenden', pfad === '/beenden', 'unten'));
 }
 
 function ort() {

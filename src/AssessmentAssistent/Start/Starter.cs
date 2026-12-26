@@ -1,0 +1,65 @@
+using System.Net;
+
+namespace AssessmentAssistent.Start;
+
+public enum Startlage { Frei, EigeneApp, AndereVersion, FremdesProgramm }
+
+public interface ISystemzugriff
+{
+    Startlage Pruefe();
+    void StarteDienst();
+    void BeendeAndere();
+    void OeffneBrowser(string adresse);
+}
+
+/// <summary>Was beim Klick auf das Symbol geschieht: App im Hintergrund starten, falls sie nicht schon läuft, und den Browser öffnen.</summary>
+public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan warten)
+{
+    public int Ausfuehren()
+    {
+        var lage = system.Pruefe();
+        if (lage == Startlage.AndereVersion)
+        {
+            // Zum Beispiel nach dem Ersetzen der App auf dem Mac, während die alte noch läuft.
+            system.BeendeAndere();
+            lage = WarteAuf(Startlage.Frei);
+            if (lage == Startlage.AndereVersion) lage = Startlage.EigeneApp; // Etwa der Container: Er lässt sich nur von aussen beenden
+        }
+        if (lage == Startlage.Frei)
+        {
+            system.StarteDienst();
+            lage = WarteAuf(Startlage.EigeneApp);
+        }
+        if (lage == Startlage.EigeneApp)
+        {
+            system.OeffneBrowser(Programm.Adresse);
+            return 0;
+        }
+        system.OeffneBrowser(Fehlerseite(lage == Startlage.FremdesProgramm
+            ? $"Port {Programm.Port} ist durch ein anderes Programm belegt. Beenden Sie es und starten Sie die App noch einmal."
+            : $"Einzelheiten stehen in der Datei {Path.Combine(datenordner, Protokoll.Dateiname)}."));
+        return 1;
+    }
+
+    private Startlage WarteAuf(Startlage gewuenscht)
+    {
+        var ende = DateTime.UtcNow + warten;
+        while (true)
+        {
+            var lage = system.Pruefe();
+            if (lage == gewuenscht || DateTime.UtcNow > ende) return lage;
+            Thread.Sleep(20);
+        }
+    }
+
+    private string Fehlerseite(string grund)
+    {
+        var datei = Path.Combine(datenordner, "start-fehler.html");
+        File.WriteAllText(datei, $$"""
+            <!doctype html><html lang="de-CH"><meta charset="utf-8"><title>Assessment Assistent</title>
+            <style>body{background:#0B0E09;color:#EDF1E8;font:16px/1.5 sans-serif;max-width:40em;margin:15vh auto;padding:0 1em;overflow-wrap:anywhere}</style>
+            <h1>Die App startet nicht</h1><p>{{WebUtility.HtmlEncode(grund)}}</p></html>
+            """);
+        return datei;
+    }
+}

@@ -25,14 +25,16 @@ h2 { font-size: 17px; line-height: 1.3; font-weight: 600; }
 h3 { font-size: 16px; font-weight: 600; margin-top: 14px; }
 
 /* Seitenleiste */
-#seitenleiste { width: 216px; flex: none; overflow-y: auto; padding: 22px 20px; border-right: 1px solid #232B1B;
+#seitenleiste { width: 216px; flex: none; overflow-y: auto; display: flex; flex-direction: column; padding: 22px 20px; border-right: 1px solid #232B1B;
   background: radial-gradient(ellipse 90% 60% at 50% 45%, #1B2A0C 0%, #0B1105 45%, #000 80%); }
-#seitenleiste img { height: 34px; display: block; margin-bottom: 26px; }
+#seitenleiste > * { flex: none; }
+#seitenleiste img { height: 34px; align-self: flex-start; margin-bottom: 26px; }
 #seitenleiste a { display: block; padding: 7px 10px; margin: 0 -10px 4px; border-radius: 6px; color: #C4CDB9; text-decoration: none; overflow-wrap: anywhere; }
 #seitenleiste a:hover { color: #fff; }
 #seitenleiste a[aria-current] { background: var(--gewaehlt); color: #fff; font-weight: 600; box-shadow: inset 3px 0 var(--gruen); }
 #seitenleiste p { margin: 26px 0 4px; font-size: 12px; color: #8A957E; }
 #seitenleiste p ~ a { font-size: 13px; padding: 4px 10px; }
+#seitenleiste .unten { margin-top: auto; font-size: 13px; color: #8A957E; }
 
 /* Bausteine */
 #inhalt { flex: 1; min-width: 0; overflow-y: auto; padding: 26px 32px; }

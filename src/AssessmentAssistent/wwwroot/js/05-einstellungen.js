@@ -22,3 +22,18 @@ async function seiteEinstellungen(frage) {
       : knopf('Demo-Modus einschalten', e => versuche(ort, schalte('ein'), e.currentTarget), 'haupt')),
     ort));
 }
+
+/** Den Browser zu schliessen genügt nicht: Die App läuft im Hintergrund weiter. */
+async function seiteBeenden() {
+  const ort = h('div');
+  const beenden = async () => {
+    await api('beenden', 'POST');
+    for (const id of ['band', 'seitenleiste']) document.getElementById(id).replaceChildren();
+    document.title = 'Beendet · Assessment Assistent';
+    document.getElementById('inhalt').replaceChildren(h('h1', null, 'Die App ist beendet'),
+      h('p', { class: 'meldung' }, 'Dieses Fenster lässt sich schliessen. Zum Weiterarbeiten öffnen Sie die App wieder über ihr Symbol.'));
+  };
+  return h('div', null, h('h1', null, 'App beenden?'), h('section', { class: 'karte schmal' },
+    h('p', null, 'Alle Akten sind gespeichert.'),
+    h('div', { class: 'reihe meldung' }, knopf('App beenden', e => versuche(ort, beenden, e.currentTarget), 'haupt'), knopf('Abbrechen', () => gehe('/'))), ort));
+}
