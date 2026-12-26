@@ -2,5 +2,6 @@
 !src/
 !regeln/
 !demo/
+!sammler/
 **/bin/
 **/obj/

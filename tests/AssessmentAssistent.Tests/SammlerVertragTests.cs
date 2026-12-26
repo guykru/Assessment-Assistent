@@ -10,6 +10,13 @@ public sealed class SammlerZipsFactAttribute : FactAttribute
     public SammlerZipsFactAttribute() { if (string.IsNullOrEmpty(Ordner)) Skip = "SAMMLER_ZIPS fehlt, bitte tests/sammler.sh starten"; }
 }
 
+/// <summary>Braucht das ZIP eines echten Laufs aus tests/sammler-windows.ps1.</summary>
+public sealed class EchtesZipFactAttribute : FactAttribute
+{
+    public static string? Datei => Environment.GetEnvironmentVariable("SAMMLER_ECHT");
+    public EchtesZipFactAttribute() { if (string.IsNullOrEmpty(Datei)) Skip = "SAMMLER_ECHT fehlt, läuft nur mit tests/sammler-windows.ps1"; }
+}
+
 /// <summary>Der Vertrag zwischen Sammler und App: Was das Skript schreibt, muss die App lesen können.</summary>
 [Trait("Category", "Sammlervertrag")]
 public sealed class SammlerVertragTests
@@ -45,5 +52,20 @@ public sealed class SammlerVertragTests
         Assert.Equal("Verwaltungsserver", zip.Modus);
         Assert.Equal(["gpo"], Assert.Single(zip.Systeme).Bereiche.Keys);
         Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
+    }
+}
+
+[Trait("Category", "SammlerEcht")]
+public sealed class SammlerEchtTests
+{
+    [EchtesZipFact]
+    public void Zip_eines_echten_Laufs_laesst_sich_lesen()
+    {
+        using var s = File.OpenRead(EchtesZipFactAttribute.Datei!);
+        var zip = SammlerZip.Lesen(s);
+        Assert.Equal("Worker", zip.Modus);
+        var bereiche = Assert.Single(zip.Systeme).Bereiche;
+        Assert.Equal(["defender", "ereignis", "fslogix", "version"], bereiche.Keys.Order());
+        Assert.All(["defender", "ereignis", "version"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
     }
 }

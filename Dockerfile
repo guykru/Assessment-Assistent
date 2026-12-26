@@ -11,6 +11,7 @@ RUN dotnet restore src/AssessmentAssistent -a $TARGETARCH
 COPY src/ src/
 COPY regeln/ regeln/
 COPY demo/ demo/
+COPY sammler/ sammler/
 RUN dotnet publish src/AssessmentAssistent --no-restore -c Release -a $TARGETARCH --self-contained false -p:Version=$VERSION -o /app \
     # Diese Marke öffnet die App für alle Adressen des Containers, siehe Start/Umgebung.cs.
     && touch /app/im-container \

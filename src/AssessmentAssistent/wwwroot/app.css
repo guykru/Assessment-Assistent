@@ -56,6 +56,11 @@ input, select, textarea { font: inherit; color: inherit; background: var(--grund
 label > input, label > textarea, label > select { display: block; width: 100%; margin-top: 4px; font-weight: 400; }
 label.neben { margin: 0; font-weight: 400; display: flex; align-items: center; gap: 8px; }
 label.neben > select { width: auto; margin: 0; background: var(--flaeche); }
+label.wahl { font-weight: 400; display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+label.wahl > input { display: inline; width: auto; margin: 4px 0 0; accent-color: var(--gruen); }
+label.wahl .klein { display: block; }
+fieldset { border: 0; margin: 0; padding: 0; }
+legend { padding: 0; }
 textarea { resize: vertical; min-height: 84px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid #232A1C; overflow-wrap: anywhere; }

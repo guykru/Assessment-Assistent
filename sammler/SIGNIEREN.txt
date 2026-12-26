@@ -1,0 +1,21 @@
+﻿Sammler.ps1 selbst signieren
+============================
+
+Nötig, wenn bei Ihnen nur signierte Skripte laufen dürfen. Sie brauchen ein Zertifikat
+zur Codesignatur aus Ihrer eigenen PKI, dem die Zielsysteme vertrauen.
+
+  1. Prüfsumme vergleichen, bevor Sie signieren. Danach ändert sie sich.
+       Get-FileHash .\Sammler.ps1
+
+  2. Signieren:
+       $z = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object -First 1
+       Set-AuthenticodeSignature -FilePath .\Sammler.ps1 -Certificate $z -HashAlgorithm SHA256
+
+  3. Prüfen. Der Status muss «Valid» sein:
+       Get-AuthenticodeSignature .\Sammler.ps1
+
+Am Skript sonst nichts ändern, auch nicht nach dem Signieren.
+
+Die Startdatei Sammler-starten.cmd lässt sich nicht signieren. Ist sie gesperrt,
+starten Sie das Skript direkt:
+       powershell.exe -NoProfile -File .\Sammler.ps1

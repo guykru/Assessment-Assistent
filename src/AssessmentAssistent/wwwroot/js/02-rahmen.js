@@ -4,6 +4,7 @@
 const SEITEN = [
   [/^\/$/, seiteKunden],
   [/^\/kunde-neu$/, seiteNeuerKunde],
+  [/^\/sammler$/, seiteSammler],
   [/^\/import$/, seiteImport],
   [/^\/akte\/(\d+)$/, seiteAkte],
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
@@ -20,7 +21,7 @@ async function zeichneRahmen(pfad = ort().pfad) {
   const eintrag = (text, ziel, aktiv = pfad === ziel, art) => h('a', { href: '#' + ziel, class: art, 'aria-current': aktiv && 'page' }, text);
   document.getElementById('seitenleiste').replaceChildren(
     h('img', { src: 'bilder/logo-hell.png', alt: 'fleXunite' }),
-    eintrag('Übersicht', '/'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
+    eintrag('Übersicht', '/'), eintrag('Sammler', '/sammler'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
     ...(akten.length ? [h('p', null, 'Kunden')] : []),
     ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))),
     ...(zustand.imContainer ? [] : [eintrag('App beenden', '/beenden', pfad === '/beenden', 'unten')]));

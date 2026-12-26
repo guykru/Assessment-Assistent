@@ -159,6 +159,28 @@ async function durchlauf(page, app) {
   await klick('Importieren');
   await text('Das ist kein ZIP des Sammlers.');
 
+  // Sammler bereitstellen: Paket laden, Signatur ändern
+  const lade = async () => {
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Paket herunterladen' }).click()]);
+    assert.match(d.suggestedFilename(), /^fleXunite-Sammler-[\d.]+\.zip$/);
+    return fs.readFileSync(await d.path()).toString('latin1');
+  };
+  await page.getByRole('link', { name: 'Sammler', exact: true }).click();
+  await titel('Sammler bereitstellen');
+  await page.getByText('Unsigniert mit Prüfsumme.').waitFor();
+  assert.match(await page.locator('pre').first().textContent(), /^[0-9A-F]{64}$/);
+  await bild('sammler');
+  assert.ok(!(await lade()).includes('SIGNIEREN.txt'));
+  await page.getByRole('link', { name: 'Ändern', exact: true }).click();
+  await titel('Einstellungen');
+  assert.ok(await page.getByLabel('Zertifikat von fleXunite').isDisabled());
+  await page.getByLabel('Kunde signiert selbst').check();
+  await text('Gespeichert.');
+  await bild('signatur');
+  await page.getByRole('link', { name: 'Sammler', exact: true }).click();
+  await page.getByText('Kunde signiert selbst.').waitFor();
+  assert.ok((await lade()).includes('SIGNIEREN.txt'));
+
   // Regeln
   await page.getByRole('link', { name: 'Regeln', exact: true }).click();
   await titel('Regeln');
