@@ -1,0 +1,11 @@
+id: EVT-040
+titel: Schadsoftware erkannt
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-Windows Defender/1116
+ab: 1
+schwere: hoch
+begruendung: Defender hat Schadsoftware oder unerwünschte Software gefunden.
+massnahme: Fund und Ergebnis der Bereinigung im Schutzverlauf ansehen und klären, wie die Datei auf den Worker kam.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+geprueft_am: 2026-12-19

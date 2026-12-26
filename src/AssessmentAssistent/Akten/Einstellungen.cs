@@ -1,14 +1,9 @@
 using System.Text.Json;
+using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sammler;
 using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Akten;
-
-/// <summary>Alle Werte sind Erfahrungswerte von fleXunite, keine Vorgaben eines Herstellers.</summary>
-/// <param name="MindestensWorker">Gleicher Absturz auf so vielen Workern gilt als Muster.</param>
-/// <param name="MindestensAnzahl">So viele gleiche Abstürze im gelesenen Zeitraum gelten als Muster.</param>
-/// <param name="WarnfristTage">Ältere Prüfdaten von Regeln werden gemeldet.</param>
-public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
 
 public sealed class Einstellungen(Datenbank db)
 {

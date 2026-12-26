@@ -15,7 +15,9 @@ public static class DemoDaten
     private sealed record Bereich(JsonObject? Daten, string Status = Bereichsstand.Gelesen, string Grund = "", string[]? NichtLesbar = null);
     private sealed record Zip(string Modus, string Beginn, string[] Systeme, Dictionary<string, Bereich> Bereiche,
         Dictionary<string, Dictionary<string, JsonObject>>? Anders = null);
-    private sealed record Kunde(string Name, Zip[] Zips, Dictionary<string, string>? Akzeptiert = null, bool VorschlagWaehlen = false, bool Abschliessen = false);
+    private sealed record Kunde(string Name, Zip[] Zips, Dictionary<string, string>? Akzeptiert = null, bool VorschlagWaehlen = false, bool Abschliessen = false,
+        Hinweis[]? KiHinweise = null);
+    private sealed record Hinweis(string Quelle, int Id, string Ursache, string Empfehlung);
 
     private static readonly string Ordner = Path.Combine(Start.Programm.Ordner, "demo");
     private static readonly Lazy<Regelsatz> Beispielregeln = new(() => RegelLader.Laden(Path.Combine(Ordner, "regeln")));
@@ -37,6 +39,12 @@ public static class DemoDaten
             foreach (var (regelId, weil) in kunde.Akzeptiert ?? []) bearbeitungen.Akzeptieren(id, regelId, weil);
             if (kunde.VorschlagWaehlen)
                 bearbeitungen.Waehlen(id, [.. Bewerter.Vorschlag(ergebnisse, (kunde.Akzeptiert ?? []).Keys.ToHashSet()).Select(e => e.Regel.Id)]);
+            if (kunde.KiHinweise is { } hinweise)
+                demo.Schreiben(v =>
+                {
+                    foreach (var h in hinweise) KiHinweise.Speichern(v, id, new(h.Quelle, h.Id), new(h.Ursache, h.Empfehlung, "Erfundenes Beispiel"));
+                    return v.Fuehre("UPDATE akte SET ki_erlaubt=1 WHERE id=$1", id);
+                });
             if (kunde.Abschliessen) akten.SetzeStand(id, Aktenstand.Abgeschlossen);
         }
     }

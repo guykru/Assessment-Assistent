@@ -4,7 +4,8 @@ CREATE TABLE IF NOT EXISTS akte(
   name_schluessel TEXT NOT NULL UNIQUE,   -- Grossschreibung mit Umlauten, NOCASE von SQLite kennt nur ASCII
   stand TEXT NOT NULL,
   erstellt TEXT NOT NULL,
-  daten_vom TEXT);
+  daten_vom TEXT,
+  ki_erlaubt INTEGER NOT NULL DEFAULT 0);  -- Der Kunde hat KI-Hinweisen zugestimmt
 
 CREATE TABLE IF NOT EXISTS import(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -74,4 +75,16 @@ CREATE TABLE IF NOT EXISTS einstellung(
   schluessel TEXT PRIMARY KEY,
   wert TEXT NOT NULL);
 
-PRAGMA user_version = 1;
+CREATE TABLE IF NOT EXISTS ki_hinweis(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
+  quelle TEXT NOT NULL COLLATE NOCASE,
+  ereignis_id INTEGER NOT NULL,
+  ursache TEXT NOT NULL,
+  empfehlung TEXT NOT NULL,
+  modell TEXT NOT NULL,
+  am TEXT NOT NULL,
+  uebernommen INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(akte_id, quelle, ereignis_id));
+
+PRAGMA user_version = 2;

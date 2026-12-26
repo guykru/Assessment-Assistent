@@ -1,8 +1,11 @@
 #if DEBUG
+using AssessmentAssistent.Ki;
+using AssessmentAssistent.Start;
+
 namespace AssessmentAssistent.Updates;
 
 /// <summary>
-/// Für Prüfungen mit einem nachgestellten GitHub. Gibt es nur im Debug-Bau: In einer veröffentlichten App lassen sich
+/// Für Prüfungen mit einem nachgestellten GitHub und einem nachgestellten KI-Dienst. Gibt es nur im Debug-Bau: In einer veröffentlichten App lassen sich
 /// weder die Adresse noch der vertraute Schlüssel von aussen ändern.
 /// </summary>
 public static class Probe
@@ -12,6 +15,10 @@ public static class Probe
         if (angaben["Probe:Api"] is not { Length: > 0 } api) return;
         dienste.AddSingleton(quelle with { Api = new(api), Vertraute = [angaben["Probe:Schluessel"] ?? ""] });
         if (OperatingSystem.IsLinux()) dienste.AddSingleton<ISchluesselablage>(new ImSpeicher());
+        if (angaben["Probe:Ki"] is not { Length: > 0 } ki) return;
+        var ablage = new ImSpeicher();
+        dienste.AddKeyedSingleton<ISchluesselablage>(Schluesselart.Ki.Name, ablage);
+        dienste.AddSingleton<IKiDienst>(new KiDienst(KiDienst.NeuerClient(), ablage, new(ki)));
     }
 
     private sealed class ImSpeicher : ISchluesselablage

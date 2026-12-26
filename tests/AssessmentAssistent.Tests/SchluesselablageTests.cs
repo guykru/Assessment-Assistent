@@ -2,7 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using AssessmentAssistent.Updates;
+using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Tests;
 
@@ -66,7 +66,7 @@ public sealed class SchluesselablageTests
         try
         {
             var datei = Path.Combine(ordner.FullName, "github_schluessel");
-            var ablage = new Dateiablage(datei);
+            var ablage = new Dateiablage(datei, Schluesselart.GitHub);
             Assert.False(ablage.Vorhanden);
             Assert.Null(ablage.Lesen());
             File.WriteAllText(datei, Schluessel + "\n");
@@ -86,23 +86,35 @@ public sealed class SchluesselablageTests
         Assert.Equal(HttpStatusCode.Conflict, (await app.Client().PutAsJsonAsync("/api/updates/schluessel", new { schluessel = Schluessel })).StatusCode);
     }
 
-    /// <summary>Läuft nur unter Windows und auf dem Mac, dort mit der echten Ablage des Systems. Siehe pakete.yml.</summary>
     [Fact]
-    public void Ablage_des_Systems_speichert_und_liest()
+    public void Jeder_Dienst_nimmt_nur_seinen_Schluessel()
     {
+        Assert.Equal(NachgestellteKi.Schluessel, Schluesselart.Ki.Geprueft($" {NachgestellteKi.Schluessel}\n"));
+        foreach (var falsch in new[] { Schluessel, "sk-ant-kurz", "sk-ant-mit Abstand 12345678901234", NachgestellteKi.Schluessel + "\"", null })
+            Assert.StartsWith("Das ist kein Schlüssel von Anthropic.", Assert.Throws<Abgelehnt>(() => Schluesselart.Ki.Geprueft(falsch)).Message);
+        Assert.False(Schluesselart.GitHub.Gueltig(NachgestellteKi.Schluessel));
+    }
+
+    /// <summary>Läuft nur unter Windows und auf dem Mac, dort mit der echten Ablage des Systems. Siehe pakete.yml.</summary>
+    [Theory]
+    [InlineData("github", "github_pat_erster_Wert_1", Schluessel)]
+    [InlineData("ki", "sk-ant-erster_Wert-12345678", NachgestellteKi.Schluessel)]
+    public void Ablage_des_Systems_speichert_und_liest(string name, string erster, string wert)
+    {
+        var art = name == "ki" ? Schluesselart.Ki : Schluesselart.GitHub;
         if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS()) return;
         var ordner = Directory.CreateTempSubdirectory("aa-ablage-");
         try
         {
-            ISchluesselablage ablage = OperatingSystem.IsWindows() ? new Windowsablage(ordner.FullName) : new Schluesselbund("ch.flexunite.assessment-assistent.test");
+            ISchluesselablage ablage = OperatingSystem.IsWindows() ? new Windowsablage(ordner.FullName, art) : new Schluesselbund("ch.flexunite.assessment-assistent.test", art);
             ablage.Entfernen();
             Assert.False(ablage.Vorhanden);
             Assert.Null(ablage.Lesen());
-            ablage.Speichern("github_pat_erster_Wert_1");
-            ablage.Speichern(Schluessel);
+            ablage.Speichern(erster);
+            ablage.Speichern(wert);
             Assert.True(ablage.Vorhanden);
-            Assert.Equal(Schluessel, ablage.Lesen());
-            foreach (var datei in ordner.GetFiles()) Assert.DoesNotContain(Schluessel, File.ReadAllText(datei.FullName, Encoding.Latin1));
+            Assert.Equal(wert, ablage.Lesen());
+            foreach (var datei in ordner.GetFiles()) Assert.DoesNotContain(wert, File.ReadAllText(datei.FullName, Encoding.Latin1));
             if (OperatingSystem.IsWindows())
             {
                 File.WriteAllText(ordner.GetFiles().Single().FullName, "beschädigt");

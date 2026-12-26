@@ -1,0 +1,11 @@
+id: EVT-021
+titel: Bluescreen
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-WER-SystemErrorReporting/1001
+ab: 1
+schwere: hoch
+begruendung: Windows wurde mit einem schweren Fehler angehalten, alle Sitzungen auf dem Worker brechen ab.
+massnahme: Neue Treiber, Programme und Updates prüfen, einen verdächtigen Treiber zurücknehmen und sonst das Speicherabbild auswerten.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs
+geprueft_am: 2026-12-23

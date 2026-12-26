@@ -18,7 +18,7 @@ public sealed class BewerterTests
     private static SystemDaten Ungelesen(string name, string grund = "Modul fehlt") => new(name, "Worker",
         new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.NichtGelesen, grund, []) }, new Dictionary<string, JsonElement>());
 
-    private static Ergebnis Eines(Regel regel, params SystemDaten[] systeme) => Assert.Single(Bewerter.Bewerte(Satz(regel), systeme));
+    private static Ergebnis Eines(Regel regel, params SystemDaten[] systeme) => Assert.Single(Bewerter.Bewerte(Satz(regel), systeme, new()));
 
     private static Ergebnis Abweichung(string id, Schwere schwere) => new(Regel(id, schwere), Status.Abweichend, "0", "", 1, 1, []);
 
@@ -114,8 +114,8 @@ public sealed class BewerterTests
     {
         SystemDaten[] systeme = [System("W2", 0), Ungelesen("W3"), System("w1", 1), System("W10", 2)];
         var satz = Satz(Regel(), Regel("DEF-002"));
-        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(satz, systeme)),
-            JsonSerializer.Serialize(Bewerter.Bewerte(satz, [.. systeme.Reverse()])));
+        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(satz, systeme, new())),
+            JsonSerializer.Serialize(Bewerter.Bewerte(satz, [.. systeme.Reverse()], new())));
     }
 
     [Fact]

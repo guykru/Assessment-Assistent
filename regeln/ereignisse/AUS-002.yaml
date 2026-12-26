@@ -1,0 +1,8 @@
+# Server 2025 mit älteren Domänencontrollern: laut Microsoft erwartet und harmlos, solange die Anmeldung an der Domäne funktioniert.
+art: ausnahme
+id: AUS-002
+ereignis: NETLOGON/5719
+code: "0xC00000E5"
+nur_auf: server-2025
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/event-id-5719-when-netlogon-service-restarts
+geprueft_am: 2026-11-04

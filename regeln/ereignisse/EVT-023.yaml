@@ -1,0 +1,12 @@
+id: EVT-023
+titel: Dienst startet nicht
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Service Control Manager/7000, Service Control Manager/7001, Service Control Manager/7022]
+ab: schwelle
+zaehlweise: hoechste
+schwere: mittel
+begruendung: Ein Dienst scheitert beim Start, hängt oder wartet auf einen anderen Dienst.
+massnahme: Fehlertext, Abhängigkeiten und Dienstkonto auf dem Worker prüfen oder einen nicht benötigten Dienst im Image abschalten.
+quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc756310(v=ws.10)
+geprueft_am: 2026-10-20

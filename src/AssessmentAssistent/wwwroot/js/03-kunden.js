@@ -90,6 +90,7 @@ async function seiteAkte(_, id) {
   return h('div', null,
     h('div', { class: 'reihe' }, h('h1', null, akte.name), h('span', { class: 'dehnen' }),
       offen && verweis('ZIP importieren', `#/import?akte=${id}`, bewertet ? '' : 'haupt'),
+      bewertet && verweis('Ereignisse ansehen', `#/akte/${id}/ereignisse`),
       bewertet && verweis('Befunde ansehen', `#/akte/${id}/befunde`, 'haupt')),
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
     h('div', { class: 'karte schmal' },

@@ -1,0 +1,12 @@
+id: EVT-050
+titel: VDA kann sich bei keinem Delivery Controller registrieren
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Citrix Desktop Service/1001, Citrix Desktop Service/1017, Citrix Desktop Service/1022]
+ab: schwelle
+zaehlweise: hoechste
+schwere: hoch
+begruendung: Ein nicht registrierter Worker nimmt keine neuen Sitzungen an.
+massnahme: Vom Worker aus Delivery Controller und Domänencontroller prüfen, auch Port 3268 zum globalen Katalog.
+quelle: https://support.citrix.com/external/article/CTX133769/vda-registration-failure-with-event-id-1.html
+geprueft_am: 2026-12-17

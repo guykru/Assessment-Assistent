@@ -259,7 +259,7 @@ Der Sammler zählt ausgewählte Ereignisse der letzten 14 Tage (Annahme). «Gepr
 |---|---|---|---|---|
 | 1000 | Application Error | Programm abgestürzt, mit Programm und fehlerhaftem Modul. Für Outlook nach `OUTLOOK.EXE` filtern | hoch | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior) |
 | 1001 | Windows Error Reporting | Fehlerbericht zum Absturz, Ergänzung zu 1000. Nicht doppelt zählen | tief | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior) |
-| 1002 | Application Hang | Programm reagiert nicht mehr | hoch | noch prüfen |
+| 1002 | Application Hang | Programm reagiert nicht mehr | hoch | offen, keine Herstellerquelle gefunden |
 | 1026 | .NET Runtime | Absturz einer .NET-Anwendung mit Fehlerdetails | hoch | [geprüft](https://learn.microsoft.com/troubleshoot/developer/webapps/iis/site-behavior-performance/process-termination-crash) |
 | 45 | Outlook | Liste der geladenen Add-ins mit Ladezeit. Kein Fehler, zeigt aber langsame Add-ins | mittel | [geprüft](https://learn.microsoft.com/en-us/microsoft-365-apps/outlook/performance/log-entries-for-add-ins) |
 | 59 | Outlook | Outlook hat ein Add-in abgeschaltet, mit Grund | hoch | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/outlook/performance/add-ins-are-user-re-enabled-after-being-disabled) |
@@ -270,8 +270,8 @@ Der Sammler zählt ausgewählte Ereignisse der letzten 14 Tage (Annahme). «Gepr
 | ID | Protokoll / Quelle | Bedeutung | Priorität | Stand |
 |---|---|---|---|---|
 | 1511 | Anwendung / User Profiles Service | Anmeldung mit temporärem Profil, Änderungen gehen verloren | hoch | [geprüft](https://learn.microsoft.com/ko-kr/archive/technet-wiki/3571.windows-user-profiles-service-event-1511-windows-cannot-find-the-local-profile-and-is-logging-you-on-with-a-temporary-profile) |
-| 1530 | Anwendung / User Profiles Service | Registry-Datei des Profils beim Abmelden noch in Gebrauch, oft harmlos | tief | noch prüfen |
-| 1542 | Anwendung / User Profiles Service | Registry-Datei des Profils beschädigt | hoch | noch prüfen |
+| 1530 | Anwendung / User Profiles Service | Registry-Datei des Profils beim Abmelden noch in Gebrauch, oft harmlos | tief | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/event-1530-application-log) |
+| 1542 | Anwendung / User Profiles Service | Registry-Datei des Profils beschädigt | hoch | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/desktop-location-unavailable) |
 | 26 | Microsoft-FSLogix-Apps/Operational | Sammel-ID für viele verschiedene Fehler. **Der Text entscheidet, nicht die ID** | je nach Text | [geprüft](https://learn.microsoft.com/en-us/fslogix/troubleshooting-known-issues) |
 
 **Windows-System** (Protokoll: System)
@@ -279,8 +279,8 @@ Der Sammler zählt ausgewählte Ereignisse der letzten 14 Tage (Annahme). «Gepr
 | ID | Quelle | Bedeutung | Priorität | Stand |
 |---|---|---|---|---|
 | 41 | Kernel-Power | Neustart ohne sauberes Herunterfahren. Nennt nicht die Ursache | hoch | [geprüft](https://docs.microsoft.com/en-us/windows/client-management/troubleshoot-event-id-41-restart) |
-| 6008 | EventLog | Vorheriges Herunterfahren war unerwartet | hoch | noch prüfen |
-| 1001 | WER-SystemErrorReporting | Bluescreen mit Fehlercode | hoch | noch prüfen |
+| 6008 | EventLog | Vorheriges Herunterfahren war unerwartet | hoch | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs) |
+| 1001 | WER-SystemErrorReporting | Bluescreen mit Fehlercode | hoch | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs) |
 | 7031, 7034 | Service Control Manager | Dienst unerwartet beendet | hoch | [geprüft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/dd349369(v=ws.10)) |
 | 7000, 7001, 7022 | Service Control Manager | Dienst startet nicht, wegen Fehler, Abhängigkeit oder Hänger | mittel | [geprüft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc756310(v=ws.10)) |
 | 7009, 7011 | Service Control Manager | Dienst antwortet nicht rechtzeitig | mittel | [geprüft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/dd349427(v=ws.10)) |
@@ -288,7 +288,7 @@ Der Sammler zählt ausgewählte Ereignisse der letzten 14 Tage (Annahme). «Gepr
 | 1129 | GroupPolicy | Richtlinien nicht verarbeitet, kein Netz zum Domänencontroller | mittel | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance) |
 | 1058 | GroupPolicy | Richtliniendatei auf dem Domänencontroller nicht lesbar | hoch | [geprüft](https://technet.microsoft.com/en-us/library/dd392533(v=ws.10)) |
 | 5719 | NETLOGON | Domänencontroller nicht erreichbar | mittel | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/netlogon-event-id-5719-or-group-policy-event-1129) |
-| 153 / 55 | disk / Ntfs | Datenträgerzugriff wiederholt / Dateisystem beschädigt | hoch | noch prüfen |
+| 153 / 55 | disk / Ntfs | Datenträgerzugriff wiederholt / Dateisystem beschädigt | hoch | [geprüft](https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors) |
 
 **Defender** (Protokoll: Microsoft-Windows-Windows Defender/Operational, alle [geprüft](https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus))
 
@@ -309,6 +309,13 @@ Der Sammler zählt ausgewählte Ereignisse der letzten 14 Tage (Annahme). «Gepr
 | 1001 | Liste der Delivery Controller nicht erhalten | hoch | [geprüft](https://support.citrix.com/external/article/CTX133769/vda-registration-failure-with-event-id-1.html) |
 | 1002 | Keine Verbindung zu einem Delivery Controller | hoch | [geprüft](https://support.citrix.com/external/article/133768/intermittent-xendesktop-registration-fai.html) |
 | 1017, 1022 | Registrierung bei allen Delivery Controllern fehlgeschlagen | hoch | [geprüft](https://support.citrix.com/external/article/CTX133769/vda-registration-failure-with-event-id-1.html) |
+
+**Beim Schreiben der Regeln am 26.12.2026 aufgefallen:**
+
+- **7031 (offen):** Die verlinkte Seite belegt nur 7034. Eine allgemeine Herstellerseite zu 7031 fehlt, deshalb gibt es dazu keine Regel.
+- **63 mit Quelle «Microsoft Office 16» (offen):** Die Seite belegt 63 nur für Outlook.
+- **2004:** Eine alte Seite zu Windows Server 2008 nennt das [einen normalen Zustand](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc774731(v=ws.10)), die [aktuelle Anleitung](https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-memory-leaks) bei wiederholtem Auftreten einen Mangel an virtuellem Speicher. Die Regel gilt darum nur bei Häufung und mit Schwere «mittel».
+- **1118:** Laut Microsoft nicht kritisch, deshalb eine eigene Regel mit Schwere «tief».
 
 **Wichtige Fallen**
 

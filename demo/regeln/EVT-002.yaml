@@ -1,0 +1,11 @@
+id: DEMO-EVT-002
+titel: Outlook hat ein Add-in abgeschaltet
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Outlook/59
+ab: schwelle
+schwere: hoch
+begruendung: Ohne das Add-in fehlt den Benutzern eine Funktion. (Beispiel, keine geprüfte Regel)
+massnahme: Add-in aktualisieren und seine Startzeit prüfen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26

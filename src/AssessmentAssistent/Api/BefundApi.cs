@@ -25,7 +25,7 @@ public static class BefundApi
         {
             satz.Stand,
             Anzahl = satz.Regeln.Count,
-            Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage).Select(r => r.Id),
+            Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage),
             satz.Fehler,
         });
     }
@@ -34,11 +34,12 @@ public static class BefundApi
         Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen)
     {
         var akte = akten.Hole(id);
-        var alle = bearbeitungen.Befunde(id);
+        var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
         return new
         {
             akte.DatenVom,
-            bewertungen.Aktuelle(id)?.Regelstand,
+            bewertung?.Regelstand,
+            bewertung?.Schwellen,
             // Immer über alle Befunde, unabhängig vom Filter
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
                 g => Enum.GetValues<Status>().ToDictionary(s => s, s => g.Count(b => b.Ergebnis.Status == s))),
@@ -49,7 +50,7 @@ public static class BefundApi
                     && (string.IsNullOrEmpty(bereich) || b.Ergebnis.Regel.Bereich == bereich) && (akzeptiert is null || b.Akzeptiert == akzeptiert))
                 .Select(b => new
                 {
-                    b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln,
+                    b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
                 }),
         };

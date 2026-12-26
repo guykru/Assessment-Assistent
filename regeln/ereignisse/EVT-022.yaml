@@ -1,0 +1,11 @@
+id: EVT-022
+titel: Dienst unerwartet beendet
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Service Control Manager/7034
+ab: schwelle
+schwere: hoch
+begruendung: Der Dienst fehlt, und Windows hat keine Massnahme ausgeführt.
+massnahme: Den Dienst untersuchen und in seinen Eigenschaften unter «Wiederherstellung» festlegen, was bei einem Fehler geschieht.
+quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/dd349369(v=ws.10)
+geprueft_am: 2026-12-07

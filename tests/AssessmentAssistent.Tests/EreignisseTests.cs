@@ -1,0 +1,287 @@
+using System.Text.Json;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class EreignisseTests
+{
+    private const string Fehler = "Fehler", Absturz = "Application Error", Net = ".NET Runtime";
+
+    /// <summary>Ein erfundener Worker mit dem, was der Sammler über seine Ereignisse schreibt.</summary>
+    private sealed class Worker(string name)
+    {
+        private readonly List<object> _gruppen = [], _weitere = [];
+        private readonly List<(string Quelle, string Protokoll, int[] Ids, bool Gelesen, string Grund)> _quellen =
+        [
+            (Absturz, "Application", [1000], true, ""), (Net, "Application", [1026], true, ""), ("Windows Error Reporting", "Application", [1001], true, ""),
+            ("Microsoft-Windows-Kernel-Power", "System", [41], true, ""), ("EventLog", "System", [6008], true, ""), ("NETLOGON", "System", [5719], true, ""),
+            ("Microsoft-FSLogix-Apps", "FSLogix", [26], true, ""), ("Ntfs", "System", [55], true, ""), ("Microsoft-Windows-Ntfs", "System", [55], true, ""),
+        ];
+        private readonly Dictionary<string, double?> _tage = new() { ["Application"] = 14, ["System"] = 14, ["FSLogix"] = 14 };
+        private object? _version;
+
+        public Worker Gruppe(string quelle, int id, int anzahl, string programm = "", string modul = "", string code = "", string textklasse = "", string stufe = Fehler)
+        {
+            _gruppen.Add(new { Quelle = quelle, Id = id, Stufe = stufe, Programm = programm, Modul = modul, Code = code, Textklasse = textklasse, Anzahl = anzahl });
+            return this;
+        }
+
+        public Worker Weiteres(string quelle, int id, int anzahl, string stufe = Fehler)
+        {
+            _weitere.Add(new { Quelle = quelle, Id = id, Protokoll = "Application", Stufe = stufe, Anzahl = anzahl });
+            return this;
+        }
+
+        public Worker OhneQuelle(string quelle, string grund)
+        {
+            var i = _quellen.FindIndex(q => q.Quelle == quelle);
+            _quellen[i] = _quellen[i] with { Gelesen = false, Grund = grund };
+            return this;
+        }
+
+        public Worker Zeitraum(string protokoll, double? tage) { _tage[protokoll] = tage; return this; }
+
+        public Worker Geraet(bool? inEntra, bool? inDomaene) { _version = new { Geraet = new { InEntra = inEntra, InDomaene = inDomaene } }; return this; }
+        public Worker Windows(string build, string art = "Server") { _version = new { Windows = new { Build = build, InstallationType = art } }; return this; }
+
+        public SystemDaten Daten(bool umgekehrt = false)
+        {
+            if (umgekehrt) { _gruppen.Reverse(); _weitere.Reverse(); }
+            var bereiche = new Dictionary<string, Bereichsstand> { ["ereignis"] = new(Bereichsstand.Gelesen, "", []) };
+            var daten = new Dictionary<string, JsonElement>
+            {
+                ["ereignis"] = JsonSerializer.SerializeToElement(new
+                {
+                    TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
+                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = true, Grund = "", AeltesterEintrag = p.Value is null ? null : "2026-12-03T08:00:00", TageGelesen = p.Value }),
+                    Quellen = _quellen.Select(q => new { q.Quelle, q.Protokoll, q.Ids, q.Gelesen, q.Grund }),
+                    Gruppen = _gruppen, Weitere = _weitere,
+                }),
+            };
+            if (_version is not null) { bereiche["version"] = new(Bereichsstand.Gelesen, "", []); daten["version"] = JsonSerializer.SerializeToElement(_version); }
+            return new(name, "Worker", bereiche, daten);
+        }
+    }
+
+    private static Worker W(int nr) => new($"CTX-W{nr:000}");
+
+    private static Regel Regel(Ereignisbedingung ereignis, string id = "EVT-001") => new(id, "Titel", "ereignis", "citrix-worker", null, null, null, Schwere.Hoch,
+        "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), true, ereignis);
+
+    private static Ereignisbedingung Bei(string quelle, int id, bool abEinem = false) => new([new(quelle, id)], abEinem, Zaehlweise.Summe, null);
+    private static readonly Ereignisbedingung Neustart =
+        new([new("Microsoft-Windows-Kernel-Power", 41), new("EventLog", 6008)], false, Zaehlweise.Hoechste, null);
+
+    private static readonly Ausnahme[] Ausnahmen =
+    [
+        new("AUS-001", new("Microsoft-FSLogix-Apps", 26), null, "Gruppen-SIDs des Computers", Geraeteart.NurEntra, "https://example.com/a", new(2026, 12, 26)),
+        new("AUS-002", new("NETLOGON", 5719), "0xC00000E5", null, Geraeteart.Server2025, "https://example.com/b", new(2026, 12, 26)),
+    ];
+
+    private static Regelsatz Satz(params Regel[] regeln) => new("1.0", regeln, []) { Ausnahmen = Ausnahmen };
+
+    private static Ergebnis Eines(Ereignisbedingung b, params Worker[] worker) => Eines(b, new Schwellen(), worker);
+    private static Ergebnis Eines(Ereignisbedingung b, Schwellen schwellen, params Worker[] worker) =>
+        Assert.Single(Bewerter.Bewerte(Satz(Regel(b)), [.. worker.Select(w => w.Daten())], schwellen));
+
+    private static Worker Outlook(int nr, int anzahl, string modul = "beispiel-addin.dll", string code = "0xC0000005") =>
+        W(nr).Gruppe(Absturz, 1000, anzahl, "OUTLOOK.EXE", modul, code);
+
+    [Fact]
+    public void Drei_Worker_genuegen()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 1), Outlook(2, 1), Outlook(3, 1), W(4));
+        Assert.Equal((Status.Abweichend, 3, 4), (e.Status, e.Betroffen, e.Geprueft));
+        Assert.Equal("OUTLOOK.EXE, auffällig in Verbindung mit beispiel-addin.dll: 3-mal auf 3 Workern", e.Gelesen);
+        Assert.Equal([new("OUTLOOK.EXE", "beispiel-addin.dll", "0xC0000005", 3, 3)], e.Auffaellig!);
+        Assert.Equal([("CTX-W001", Status.Abweichend, "1-mal"), ("CTX-W002", Status.Abweichend, "1-mal"), ("CTX-W003", Status.Abweichend, "1-mal"), ("CTX-W004", Status.Erfuellt, "kein Ereignis")],
+            e.Einzeln.Select(x => (x.System, x.Status, x.Gelesen)));
+    }
+
+    [Fact]
+    public void Zehn_auf_einem_Worker_genuegen()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 10), W(2));
+        Assert.Equal((Status.Abweichend, 1, "OUTLOOK.EXE, auffällig in Verbindung mit beispiel-addin.dll: 10-mal auf 1 Worker"), (e.Status, e.Betroffen, e.Gelesen));
+    }
+
+    [Fact]
+    public void Darunter_kein_Befund()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 5), Outlook(2, 4));
+        Assert.Equal((Status.Erfuellt, 0, "9-mal auf 2 Workern, unter der Schwelle"), (e.Status, e.Betroffen, e.Gelesen));
+        Assert.Empty(e.Auffaellig!);
+    }
+
+    [Fact]
+    public void Ohne_Ereignis_erfuellt()
+    {
+        var e = Eines(Bei(Absturz, 1000), W(1), W(2));
+        Assert.Equal((Status.Erfuellt, "kein Ereignis", "", 2), (e.Status, e.Gelesen, e.Grund, e.Geprueft));
+    }
+
+    [Fact]
+    public void Andere_Module_zaehlen_nicht_zusammen()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 5, "a.dll"), Outlook(2, 5, "b.dll"));
+        Assert.Equal((Status.Erfuellt, "höchstens 5-mal auf 1 Worker, unter der Schwelle"), (e.Status, e.Gelesen));
+    }
+
+    [Fact]
+    public void Verschiedene_Codes_zaehlen_zusammen_und_der_haeufigste_steht_da()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 5, code: "0xC0000409"), Outlook(2, 3, code: "0xC0000005"), Outlook(3, 2, code: "0xC0000005"));
+        Assert.Equal([new("OUTLOOK.EXE", "beispiel-addin.dll", "0xC0000005", 10, 3)], e.Auffaellig!);
+    }
+
+    [Fact]
+    public void Geaenderte_Schwelle_gilt()
+    {
+        Assert.Equal(Status.Erfuellt, Eines(Bei(Absturz, 1000), Outlook(1, 5)).Status);
+        Assert.Equal(Status.Abweichend, Eines(Bei(Absturz, 1000), new Schwellen(MindestensAnzahl: 5), Outlook(1, 5)).Status);
+    }
+
+    [Fact]
+    public void Ab_einem_genuegt_ein_einziges() => Assert.Equal(Status.Abweichend, Eines(Bei("Ntfs", 55, abEinem: true), W(1).Gruppe("Ntfs", 55, 1), W(2)).Status);
+
+    [Fact]
+    public void Haeufigstes_zuerst_und_weitere_werden_genannt()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 12, "b.dll").Gruppe(Absturz, 1000, 20, "x.exe").Gruppe(Absturz, 1000, 12, "OUTLOOK.EXE", "a.dll"));
+        Assert.Equal(["x.exe", "OUTLOOK.EXE a.dll", "OUTLOOK.EXE b.dll"], e.Auffaellig!.Select(a => $"{a.Programm} {a.Modul}".Trim()));
+        Assert.Equal("x.exe: 20-mal auf 1 Worker und 2 weitere", e.Gelesen);
+    }
+
+    [Fact]
+    public void Kurzer_Zeitraum_steht_dabei()
+    {
+        var e = Eines(Bei(Absturz, 1000), W(1), W(2).Zeitraum("Application", 9.4), W(3).Zeitraum("System", 2));
+        Assert.Equal((Status.Erfuellt, "CTX-W002: gelesen 9 von 14 Tagen"), (e.Status, e.Grund));
+    }
+
+    [Fact]
+    public void Protokoll_nicht_lesbar()
+    {
+        var e = Eines(Bei(Absturz, 1000), W(1), W(2).OhneQuelle(Absturz, "Kein Zugriff"));
+        Assert.Equal((Status.NichtPruefbar, "1 System nicht prüfbar: Kein Zugriff", 1), (e.Status, e.Grund, e.Geprueft));
+    }
+
+    [Fact]
+    public void Bereich_nicht_gelesen()
+    {
+        var ohne = new SystemDaten("CTX-W002", "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new(Bereichsstand.NichtGelesen, "Kein Zugriff", []) }, new Dictionary<string, JsonElement>());
+        var e = Assert.Single(Bewerter.Bewerte(Satz(Regel(Bei(Absturz, 1000))), [W(1).Daten(), ohne], new()));
+        Assert.Equal((Status.NichtPruefbar, "1 System nicht prüfbar: Kein Zugriff"), (e.Status, e.Grund));
+    }
+
+    [Fact]
+    public void Treffer_trotz_Luecke()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, 10), W(2).OhneQuelle(Absturz, "Kein Zugriff"));
+        Assert.Equal((Status.Abweichend, "1 System nicht prüfbar: Kein Zugriff", 1, 1), (e.Status, e.Grund, e.Betroffen, e.Geprueft));
+    }
+
+    [Fact]
+    public void Fehlt_nur_eine_von_zwei_gleichwertigen_Quellen_ist_das_keine_Luecke()
+    {
+        const string fehlt = "Quelle auf diesem System nicht vorhanden";
+        var b = new Ereignisbedingung([new("Ntfs", 55), new("Microsoft-Windows-Ntfs", 55)], true, Zaehlweise.Summe, null);
+        Assert.Equal(Status.Erfuellt, Eines(b, W(1).OhneQuelle("Ntfs", fehlt)).Status);
+        Assert.Equal(Status.NichtPruefbar, Eines(b, W(1).OhneQuelle("Ntfs", fehlt).OhneQuelle("Microsoft-Windows-Ntfs", fehlt)).Status);
+        Assert.Equal(Status.NichtPruefbar, Eines(b, W(1).OhneQuelle("Ntfs", "Kein Zugriff")).Status);
+    }
+
+    [Fact]
+    public void Neustart_nicht_doppelt()
+    {
+        var e = Eines(Neustart, W(1).Gruppe("Microsoft-Windows-Kernel-Power", 41, 4, stufe: "Kritisch").Gruppe("EventLog", 6008, 4),
+            W(2).Gruppe("Microsoft-Windows-Kernel-Power", 41, 5, stufe: "Kritisch").Gruppe("EventLog", 6008, 5));
+        Assert.Equal((Status.Erfuellt, "9-mal auf 2 Workern, unter der Schwelle"), (e.Status, e.Gelesen));
+    }
+
+    [Fact]
+    public void Net_Absturz_nicht_doppelt()
+    {
+        var b = new Ereignisbedingung([new(Net, 1026)], true, Zaehlweise.Summe, new(Absturz, 1000));
+        var e = Eines(b, W(1).Gruppe(Absturz, 1000, 3, "beispiel.exe").Gruppe(Net, 1026, 3, "Beispiel.exe"), W(2).Gruppe(Net, 1026, 2, "beispiel.exe"));
+        Assert.Equal([new("beispiel.exe", "", "", 2, 1)], e.Auffaellig!);
+    }
+
+    private static IReadOnlyList<OhneRegel> Offen(Regelsatz satz, params Worker[] worker) => Ereignisse.OhneGeprueft(satz, [.. worker.Select(w => w.Daten())]);
+
+    [Fact]
+    public void Fehlerbericht_zaehlt_nicht()
+    {
+        var w = W(1).Gruppe("Windows Error Reporting", 1001, 30, stufe: "Information");
+        Assert.Empty(Offen(Satz(), w));
+        Assert.Equal(Status.Erfuellt, Eines(Bei(Absturz, 1000), w).Status);
+    }
+
+    [Fact]
+    public void Ohne_Regel_haeufigstes_zuerst()
+    {
+        var w1 = Outlook(1, 3).Weiteres("Application Hang", 1002, 4).Weiteres("B-Dienst", 1, 2).Weiteres("A-Dienst", 1, 2, "Warnung");
+        var w2 = W(2).Weiteres("Application Hang", 1002, 3);
+        Assert.Equal([new("Application Hang", 1002, Fehler, 7, 2), new("A-Dienst", 1, "Warnung", 2, 1), new("B-Dienst", 1, Fehler, 2, 1)], Offen(Satz(Regel(Bei(Absturz, 1000))), w1, w2));
+        // Entfällt eine Regel, erscheint ihr Ereignis von selbst
+        Assert.Contains(new(Absturz, 1000, Fehler, 3, 1), Offen(Satz(), w1, w2));
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, null, false)]
+    [InlineData(null, false, false)]
+    public void FSLogix_harmlos_nur_ohne_Domaene(bool? inEntra, bool? inDomaene, bool harmlos)
+    {
+        var w = W(1).Gruppe("Microsoft-FSLogix-Apps", 26, 5, textklasse: "Gruppen-SIDs des Computers").Geraet(inEntra, inDomaene);
+        Assert.Equal(harmlos ? 0 : 1, Offen(Satz(), w).Count);
+        Assert.Single(Offen(Satz(), W(1).Gruppe("Microsoft-FSLogix-Apps", 26, 5, textklasse: "nicht eingeordnet").Geraet(inEntra, inDomaene)));
+    }
+
+    [Theory]
+    [InlineData("10.0.26100.4000", "Server", "0xC00000E5", true)]
+    [InlineData("10.0.26100.4000", "Client", "0xC00000E5", false)]
+    [InlineData("10.0.20348.2849", "Server", "0xC00000E5", false)]
+    [InlineData("10.0.26100.4000", "Server", "0xC000005E", false)]
+    public void Netlogon_harmlos_nur_auf_2025(string build, string art, string code, bool harmlos)
+    {
+        var e = Eines(Bei("NETLOGON", 5719, abEinem: true), W(1).Gruppe("NETLOGON", 5719, 5, code: code).Windows(build, art));
+        Assert.Equal(harmlos ? Status.Erfuellt : Status.Abweichend, e.Status);
+    }
+
+    [Fact]
+    public void Reihenfolge_ist_egal()
+    {
+        Worker[] Neu() => [Outlook(1, 5, "a.dll", "1").Gruppe(Absturz, 1000, 5, "OUTLOOK.EXE", "a.dll", "2").Weiteres("X", 1, 2).Weiteres("Y", 1, 2),
+            Outlook(2, 10, "b.dll").Zeitraum("Application", 3), W(3).OhneQuelle(Absturz, "Kein Zugriff"), W(4).OhneQuelle(Absturz, "Anderer Grund")];
+        SystemDaten[] vor = [.. Neu().Select(w => w.Daten())], zurueck = [.. Neu().Select(w => w.Daten(umgekehrt: true)).Reverse()];
+        var satz = Satz(Regel(Bei(Absturz, 1000)));
+        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(satz, vor, new())), JsonSerializer.Serialize(Bewerter.Bewerte(satz, zurueck, new())));
+        Assert.Equal(Ereignisse.OhneGeprueft(satz, vor), Ereignisse.OhneGeprueft(satz, zurueck));
+        Assert.Equal(Ereignisse.Zeitraeume(vor), Ereignisse.Zeitraeume(zurueck));
+    }
+
+    [Fact]
+    public void Zeitraum_nennt_das_kuerzeste_Protokoll()
+    {
+        var z = Assert.Single(Ereignisse.Zeitraeume([W(1).Zeitraum("System", 9.4).Zeitraum("FSLogix", null).Daten()]));
+        Assert.Equal(new("CTX-W001", new(2026, 12, 3, 8, 0, 0), new(2026, 12, 24, 3, 10, 0), 9.4, 14), z);
+    }
+
+    /// <summary>PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.</summary>
+    [Fact]
+    public void Liste_mit_einem_Eintrag_ohne_Klammern()
+    {
+        var daten = JsonDocument.Parse("""
+            { "TageGewaehlt": 14, "LetzterStart": null, "Protokolle": { "Name": "Application", "Lesbar": true, "AeltesterEintrag": null, "TageGelesen": null },
+              "Quellen": { "Quelle": "Application Error", "Protokoll": "Application", "Ids": 1000, "Gelesen": true, "Grund": "" },
+              "Gruppen": { "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "x.exe", "Modul": "", "Code": "", "Textklasse": "", "Anzahl": 12 }, "Weitere": null }
+            """).RootElement;
+        var s = new SystemDaten("CTX-W001", "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new(Bereichsstand.Gelesen, "", []) }, new Dictionary<string, JsonElement> { ["ereignis"] = daten });
+        var e = Assert.Single(Bewerter.Bewerte(Satz(Regel(Bei(Absturz, 1000))), [s], new()));
+        Assert.Equal((Status.Abweichend, "x.exe: 12-mal auf 1 Worker"), (e.Status, e.Gelesen));
+        Assert.Equal([new(Absturz, 1000, Fehler, 12, 1)], Ereignisse.OhneGeprueft(Satz(), [s]));
+        Assert.Equal([new("CTX-W001", null, null, null, 14)], Ereignisse.Zeitraeume([s]));
+    }
+}

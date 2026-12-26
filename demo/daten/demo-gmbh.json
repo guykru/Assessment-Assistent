@@ -6,7 +6,8 @@
     "Bereiche": {
       "defender": { "Daten": { "Status": { "Manipulationsschutz": true, "Echtzeitschutz": true, "CloudSchutz": true }, "Ausschluesse": { "Container": true }, "Scan": { "BeimAnmelden": true }, "Signaturen": { "AlterInTagen": 1 } } },
       "fslogix": { "Daten": { "Profiles": { "Enabled": 1, "GroesseInMB": 40000, "CloudCache": 0 }, "Logging": { "AufbewahrungTage": 3 } } },
-      "version": { "Daten": { "FSLogix": "9.9.100", "CitrixVDA": "9.9.150", "Teams": "9.9.310" } }
+      "version": { "Daten": { "FSLogix": "9.9.100", "CitrixVDA": "9.9.150", "Teams": "9.9.310" } },
+      "ereignis": { "Daten": { "TageGewaehlt": 14, "LetzterStart": "2026-10-25T03:10:00", "Protokolle": [{ "Name": "Application", "Lesbar": true, "Grund": "", "AeltesterEintrag": "2026-09-30T08:00:00", "TageGelesen": 14 }], "Quellen": [{ "Quelle": "Application Error", "Protokoll": "Application", "Ids": [1000], "Gelesen": true, "Grund": "" }, { "Quelle": "Outlook", "Protokoll": "Application", "Ids": [59], "Gelesen": true, "Grund": "" }, { "Quelle": "Microsoft-Windows-User Profiles Service", "Protokoll": "Application", "Ids": [1511], "Gelesen": true, "Grund": "" }], "Gruppen": [], "Weitere": [] } }
     }
   }],
   "VorschlagWaehlen": true,
