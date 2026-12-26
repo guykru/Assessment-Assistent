@@ -12,7 +12,7 @@ public static class PdfBausteine
     /// <summary>Innenabstand der Spalte rechts vom grünen Strich.</summary>
     private const double Abstand = 12;
     /// <summary>Eine Tabellenzeile bricht nie um. Höhere Texte stehen deshalb als Absätze da, sonst wären sie abgeschnitten.</summary>
-    private const int HoechstensZeilen = 25;
+    public const int HoechstensZeilen = 25;
 
     public static readonly Color Schrift = new(0x12, 0x16, 0x0E), Leise = new(0x5C, 0x66, 0x52), Linie = new(0xDD, 0xE1, 0xD8), Gruen = new(0x92, 0xD9, 0x3F), Grau = new(0x8A, 0x95, 0x7E);
 
@@ -56,8 +56,24 @@ public static class PdfBausteine
         return teile;
     }
 
-    /// <summary>So viele Zeilen braucht der Text ungefähr.</summary>
-    public static int Zeilen(string text, double breite, XFont schrift) => Umbruch(text, breite, schrift).Sum(t => Math.Max(1, (int)Math.Ceiling(Messe(t, schrift) / breite * 1.05)));
+    /// <summary>So viele Zeilen braucht der Text in dieser Spalte.</summary>
+    public static int Zeilen(string text, double breite, XFont schrift)
+    {
+        using var g = XGraphics.CreateMeasureContext(new XSize(Breite, Hoehe), XGraphicsUnit.Point, XPageDirection.Downwards);
+        var (leer, zeilen) = (g.MeasureString(" ", schrift).Width, 0);
+        foreach (var teil in Umbruch(text, breite, schrift))
+        {
+            zeilen++;
+            var x = 0d;
+            foreach (var wort in teil.Split(' '))
+            {
+                var w = g.MeasureString(wort, schrift).Width;
+                if (x > 0 && x + w > breite) (zeilen, x) = (zeilen + 1, 0);
+                x += w + leer;
+            }
+        }
+        return zeilen;
+    }
 
     /// <summary>Setzt Text so in den Absatz, dass kein Wort über die Spalte hinausläuft.</summary>
     public static FormattedText Schreibe(this Paragraph p, string text, double breite, double groesse, bool fett = false, Color? farbe = null) =>
@@ -124,8 +140,7 @@ public static class PdfBausteine
     /// <summary>«Warum wichtig» und «Was zu tun ist» nebeneinander, sehr lange Texte untereinander.</summary>
     public static void Spaltenpaar(this Section s, string warum, string tun, double groesse)
     {
-        var halb = Nutzbreite / 2;
-        if (Math.Max(Zeilen(warum, halb - 14, Font(groesse)), Zeilen(tun, halb - Abstand - 6, Font(groesse))) > HoechstensZeilen)
+        if (!PaarPasst(warum, tun, groesse))
         {
             foreach (var (titel, text) in new[] { ("Warum wichtig", warum), ("Was zu tun ist", tun) })
             {
@@ -137,15 +152,25 @@ public static class PdfBausteine
             return;
         }
         var z = s.Tabelle(0.5, 0.5).Zeile(linie: false, innen: 1);
+        Paar(z.Cells[0], z.Cells[1], warum, tun, groesse);
+    }
+
+    private const double Links = Nutzbreite / 2 - 14, Rechts = Nutzbreite / 2 - Abstand - 6;
+
+    public static bool PaarPasst(string warum, string tun, double groesse) => Math.Max(Zeilen(warum, Links, Font(groesse)), Zeilen(tun, Rechts, Font(groesse))) <= HoechstensZeilen;
+
+    /// <summary>Zwei Zellen, je halb so breit wie die Seite, mit dem grünen Strich dazwischen.</summary>
+    public static void Paar(Cell links, Cell rechts, string warum, string tun, double groesse)
+    {
         void Fuelle(Cell c, string titel, string text, double breite)
         {
             c.AddParagraph().Schreibe(titel, breite, groesse, fett: true);
             c.AddParagraph().Schreibe(text, breite, groesse);
         }
-        Fuelle(z.Cells[0], "Warum wichtig", warum, halb - 14);
-        Fuelle(z.Cells[1], "Was zu tun ist", tun, halb - Abstand - 6);
-        z.Cells[1].Format.LeftIndent = Abstand;
-        (z.Cells[1].Borders.Left.Width, z.Cells[1].Borders.Left.Color) = (2.4, Gruen);
+        Fuelle(links, "Warum wichtig", warum, Links);
+        Fuelle(rechts, "Was zu tun ist", tun, Rechts);
+        rechts.Format.LeftIndent = Abstand;
+        (rechts.Borders.Left.Width, rechts.Borders.Left.Color) = (2.4, Gruen);
     }
 
     /// <summary>Ersetzt eine Zeile, die nicht passt, durch eine kürzere mit «…».</summary>

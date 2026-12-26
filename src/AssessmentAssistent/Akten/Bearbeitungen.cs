@@ -17,7 +17,7 @@ public sealed record Befund(Ergebnis Ergebnis, string Titel, string Begruendung,
 /// <summary>Bearbeitungen hängen an der Regel und nicht an der Bewertung. So überstehen sie eine neue Bewertung.</summary>
 public sealed class Bearbeitungen(Datenbank db)
 {
-    private const int HoechstensGewaehlt = 3;
+    private const int HoechstensGewaehlt = 3, LaengsterTitel = 200;
 
     /// <summary>Alle Befunde der letzten Bewertung, geordnet nach Regel-ID.</summary>
     public IReadOnlyList<Befund> Befunde(long akteId)
@@ -28,6 +28,7 @@ public sealed class Bearbeitungen(Datenbank db)
 
     public void Speichern(long akteId, string regelId, string? titel, string? begruendung, string? massnahme) => Aendern(akteId, v =>
     {
+        if (titel?.Trim().Length > LaengsterTitel) throw new Abgelehnt(400, $"Der Titel darf höchstens {LaengsterTitel} Zeichen haben.");
         var regel = Finde(v, akteId, regelId).Ergebnis.Regel;
         v.Fuehre("""
             INSERT INTO bearbeitung(akte_id, regel_id, titel, begruendung, massnahme) VALUES($1, $2, $3, $4, $5)
