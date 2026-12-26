@@ -19,10 +19,13 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    # Für Updates aus der App, siehe LIESMICH.md: beide Blöcke freischalten
+    # Für Updates aus der App und für KI-Hinweise, siehe LIESMICH.md: in beiden Blöcken freischalten, was gebraucht wird
     #secrets:
     #  - github_schluessel
+    #  - ki_schluessel
 
 #secrets:
 #  github_schluessel:
 #    file: ./github_schluessel.txt
+#  ki_schluessel:
+#    file: ./ki_schluessel.txt

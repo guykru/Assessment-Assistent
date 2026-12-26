@@ -27,7 +27,7 @@ public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, ISc
     public void SpeichereSchluessel(string? eingabe)
     {
         PruefeAblage();
-        ablage.Speichern(Schluesselablage.Geprueft(eingabe));
+        ablage.Speichern(Schluesselart.GitHub.Geprueft(eingabe));
     }
 
     public void EntferneSchluessel()

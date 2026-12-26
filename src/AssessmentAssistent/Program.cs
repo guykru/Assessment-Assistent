@@ -4,6 +4,7 @@ using AssessmentAssistent.Akten;
 using AssessmentAssistent.Api;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sammler;
 using AssessmentAssistent.Start;
@@ -62,10 +63,9 @@ builder.Services.AddSingleton<Schreibsperre>();
 builder.Services.AddSingleton<Updatedienst>();
 builder.Services.AddSingleton(_ => new GitHubReleases(GitHubReleases.NeuerClient()));
 builder.Services.AddSingleton(Updatequelle.Eigene(umgebung));
-builder.Services.AddSingleton<ISchluesselablage>(
-    OperatingSystem.IsWindows() ? new Windowsablage(ordner)
-    : OperatingSystem.IsMacOS() ? new Schluesselbund("ch.flexunite.assessment-assistent")
-    : new Dateiablage("/run/secrets/github_schluessel"));
+builder.Services.AddSingleton(Schluesselart.GitHub.Ablage(ordner));
+builder.Services.AddKeyedSingleton(Schluesselart.Ki.Name, Schluesselart.Ki.Ablage(ordner));
+builder.Services.AddSingleton<IKiDienst>(s => new KiDienst(KiDienst.NeuerClient(), s.GetRequiredKeyedService<ISchluesselablage>(Schluesselart.Ki.Name), KiDienst.Adresse));
 builder.Services.AddSingleton<IInstallierer>(
     OperatingSystem.IsWindows() ? new Windowsinstallierer()
     : OperatingSystem.IsMacOS() ? new Macinstallierer(AppContext.BaseDirectory)

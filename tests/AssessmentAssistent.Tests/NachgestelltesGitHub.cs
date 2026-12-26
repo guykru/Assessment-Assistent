@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Start;
 using AssessmentAssistent.Updates;
 
 namespace AssessmentAssistent.Tests;
@@ -89,7 +90,7 @@ public sealed class SchluesselImSpeicher : ISchluesselablage
     public bool Aenderbar { get; init; } = true;
     public bool Unlesbar { get; set; }
     public bool Vorhanden => Wert is not null;
-    public string? Lesen() => Unlesbar ? throw Schluesselablage.NichtLesbar() : Wert;
+    public string? Lesen() => Unlesbar ? throw Schluesselart.NichtLesbar() : Wert;
     public void Speichern(string schluessel) => Wert = schluessel;
     public void Entfernen() => Wert = null;
 }

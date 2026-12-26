@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Start;
 using AssessmentAssistent.Updates;
 
@@ -24,6 +25,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     public NachgestelltesGitHub GitHub { get; init; } = new();
     public string Installiert { get; init; } = "0.2.0";
     public SchluesselImSpeicher Ablage { get; init; } = new();
+    public NachgestellteKi Ki { get; init; } = new();
+    public SchluesselImSpeicher KiAblage { get; init; } = new();
     public NachgestellterInstallierer Installierer { get; } = new();
 
     public HttpClient Client() => CreateClient();
@@ -34,6 +37,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
             {
                 if (Umgebung is not null) s.AddSingleton(Umgebung);
                 s.AddSingleton(GitHub.Quelle(Installiert)).AddSingleton<ISchluesselablage>(Ablage).AddSingleton<IInstallierer>(Installierer)
+                    .AddKeyedSingleton<ISchluesselablage>(Schluesselart.Ki.Name, KiAblage)
+                    .AddSingleton<IKiDienst>(new KiDienst(new HttpClient(Ki, disposeHandler: false), KiAblage, KiDienst.Adresse))
                     .AddSingleton(new GitHubReleases(new HttpClient(GitHub, disposeHandler: false)));
             });
 

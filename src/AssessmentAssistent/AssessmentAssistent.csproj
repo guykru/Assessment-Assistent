@@ -16,6 +16,7 @@
     <InternalsVisibleTo Include="AssessmentAssistent.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />

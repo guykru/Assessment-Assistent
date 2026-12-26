@@ -38,5 +38,14 @@ Ein Container kann sich nicht selbst ersetzen. Die App lädt und prüft aber das
 
 1. Bei GitHub einen Leseschlüssel erstellen, siehe [UPDATES.md](https://github.com/guykru/Assessment-Assistent/blob/main/docs/UPDATES.md).
 2. Ihn als einzige Zeile in die Datei `github_schluessel.txt` neben `docker-compose.yml` schreiben. Die Datei ist nicht verschlüsselt, der Ordner gehört auch deshalb auf ein verschlüsseltes Laufwerk.
-3. In `docker-compose.yml` am Ende bei den Zeilen zu `secrets` das Zeichen `#` entfernen.
+3. In `docker-compose.yml` in beiden Blöcken das Zeichen `#` vor `secrets` und vor den Zeilen zu `github_schluessel` entfernen.
+4. `docker compose up -d`
+
+## KI-Hinweise zu Ereignissen
+
+Nur nötig, wenn die App zu Ereignissen ohne geprüfte Regel eine Vermutung holen soll. Sie überträgt auf Klick Quelle und ID des Ereignisses an Anthropic, sonst nichts aus der Akte.
+
+1. In der [Konsole von Anthropic](https://platform.claude.com/settings/keys) einen Schlüssel erstellen.
+2. Ihn als einzige Zeile in die Datei `ki_schluessel.txt` neben `docker-compose.yml` schreiben. Auch sie ist nicht verschlüsselt.
+3. In `docker-compose.yml` in beiden Blöcken das Zeichen `#` vor `secrets` und vor den Zeilen zu `ki_schluessel` entfernen.
 4. `docker compose up -d`

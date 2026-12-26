@@ -37,10 +37,13 @@ erwarte "Demo beenden" 204 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $ur
 erwarte "Akte ist noch da" 'Muster AG' "$(curl -s $url/api/akten)"
 test -f daten/akten.db
 erwarte "Ohne Leseschlüssel" '"schluesselVorhanden":false' "$(curl -s $url/api/updates)"
-# Wie in LIESMICH.md beschrieben, mit einem erfundenen Schlüssel
+erwarte "Ohne KI-Schlüssel" '"schluesselVorhanden":false' "$(curl -s $url/api/ki)"
+# Wie in LIESMICH.md beschrieben, mit erfundenen Schlüsseln
 echo github_pat_ERFUNDEN123 > github_schluessel.txt
-sed -i.alt 's/^\( *\)#\(secrets:\|  - github\|  github\|    file\)/\1\2/' docker-compose.yml
+echo sk-ant-ERFUNDEN-1234567890-1234 > ki_schluessel.txt
+sed -i.alt 's/^\( *\)#\(secrets:\|  - github\|  github\|  - ki_\|  ki_\|    file\)/\1\2/' docker-compose.yml
 starte
 erwarte "Leseschlüssel aus der Datei" '"schluesselVorhanden":true,"schluesselAenderbar":false' "$(curl -s $url/api/updates)"
+erwarte "KI-Schlüssel aus der Datei" '"schluesselVorhanden":true,"schluesselAenderbar":false' "$(curl -s $url/api/ki)"
 test ! -e daten/akten.db-wal
 echo "Container grün"
