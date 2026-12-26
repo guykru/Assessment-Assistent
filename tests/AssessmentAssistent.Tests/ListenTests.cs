@@ -127,7 +127,7 @@ public sealed class ListenTests : IDisposable
     {
         var l = Lade(Gueltig);
         Assert.Empty(l.Veraltet(new(2027, 6, 24), 180));
-        Assert.Equal(["SUP-001", "Liste Ballast"], l.Veraltet(new(2027, 6, 25), 180));
+        Assert.Equal(["SUP-001", "Liste Ballast", "Voraussetzungen Teams", "Quellen Betrieb"], l.Veraltet(new(2027, 6, 25), 180));
     }
 
     [Fact]

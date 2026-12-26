@@ -49,9 +49,10 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
         return new(termine.alle, termine.Item2, ballast);
     }
 
-    /// <summary>Einträge, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
+    /// <summary>Einträge und fest eingebaute Angaben, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
     public IReadOnlyList<string> Veraltet(DateOnly heute, int warnfristTage) =>
-        [.. Termine.Select(t => (t.Id, t.GeprueftAm)).Append(("Liste Ballast", Ballast.GeprueftAm)).Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Item1)];
+        [.. Termine.Select(t => (t.Id, t.GeprueftAm)).Concat([("Liste Ballast", Ballast.GeprueftAm), ("Voraussetzungen Teams", TeamsEdge.GeprueftAm), ("Quellen Betrieb", Betrieb.GeprueftAm)])
+            .Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Item1)];
 
     private static Termin LiesTermin(YamlMappingNode knoten)
     {

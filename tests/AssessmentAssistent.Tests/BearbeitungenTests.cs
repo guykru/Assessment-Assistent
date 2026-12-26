@@ -16,7 +16,7 @@ public sealed class BearbeitungenTests : IDisposable
     private int _tag;
 
     private static readonly Regelsatz Satz = new("1.0", [.. Enumerable.Range(1, 5).Select(i => new Regel($"DEF-00{i}", $"Titel {i}", "defender",
-        "citrix-worker", new([$"defender/R{i}"], Vergleich.Gleich, ["1"]), null, null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/quelle",
+        "citrix-worker", new([$"defender/R{i}"], Vergleich.Gleich, ["1"]), [], null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/quelle",
         new(2026, 12, 26), false))], []);
 
     public BearbeitungenTests()

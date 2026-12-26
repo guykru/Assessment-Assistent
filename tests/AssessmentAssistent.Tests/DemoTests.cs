@@ -210,7 +210,9 @@ public abstract class DemoTestsBasis : IDisposable
         foreach (var kunde in new[] { "Test AG", "Demo GmbH" })
         {
             Assert.All(Befunde(_demo, kunde).Where(b => Echt.Contains(b.Ergebnis.Regel.Id)), b => Assert.True(
-                OfficeContainer.Contains(b.Ergebnis.Regel.Id) ? b.Ergebnis.Status == Status.NichtAnwendbar : b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt,
+                OfficeContainer.Contains(b.Ergebnis.Regel.Id) ? b.Ergebnis.Status == Status.NichtAnwendbar
+                : kunde == "Test AG" && b.Ergebnis.Regel.Id == "FSL-010" ? b.Ergebnis.Status == Status.NichtPruefbar : // Dort ist die Windows-Version nicht gelesen
+                b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt,
                 $"{kunde}: {b.Ergebnis.Regel.Id}"));
         }
     }

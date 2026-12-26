@@ -37,14 +37,16 @@ const spaltenkopf = namen => h('thead', null, h('tr', null, namen.map(t => h('th
 
 /** Lange Tabellen zeigen zuerst den Anfang, der Rest klappt auf. */
 function tabelle(spalten, zeilen) {
-  const teil = z => h('table', { class: 'meldung' }, spaltenkopf(spalten), h('tbody', null, z.map(felder => h('tr', null, felder.map(f => h('td', null, f))))));
+  // Schmal steht jede Zeile als Block, die Spalte links davon
+  const teil = z => h('table', { class: spalten.length > 2 ? 'meldung stapel' : 'meldung' }, spaltenkopf(spalten), h('tbody', null, z.map(felder => h('tr', null, felder.map((f, i) => h('td', { 'data-spalte': spalten[i] }, h('div', null, f)))))));
   const rest = zeilen.slice(HOECHSTENS_ZEILEN);
   return [teil(zeilen.slice(0, HOECHSTENS_ZEILEN)), rest.length > 0 && h('details', { class: 'meldung' }, h('summary', null, `${rest.length} weitere anzeigen`), teil(rest))];
 }
 
-function supportende({ zeilen, ohneTermin }, u) {
-  return [zeilen.length ? tabelle(['Produkt', 'Worker', 'Termin', 'Stand', 'Quelle'], zeilen.map(z =>
-    [[z.produkt, z.termin.hinweis && h('div', { class: 'leise klein' }, z.termin.hinweis)], workertext(z.worker, u.worker), z.termin.anzeige, fristtext(z), herstellerquelle(z.termin)]))
+function supportende({ zeilen, ohneTermin, aelter }, u) {
+  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als alle belegten Versionen'), '']);
+  return [zeilen.length + zuAlt.length ? tabelle(['Produkt', 'Worker', 'Termin', 'Stand', 'Quelle'], zuAlt.concat(zeilen.map(z =>
+    [[z.produkt, z.termin.hinweis && h('div', { class: 'leise klein' }, z.termin.hinweis)], workertext(z.worker, u.worker), z.termin.anzeige, fristtext(z), herstellerquelle(z.termin)])))
     : h('p', { class: 'meldung' }, 'Kein Produkt mit belegtem Termin gefunden.'),
   ohneTermin.length > 0 && h('details', { class: 'leise klein meldung' }, h('summary', null, `${anzahl(ohneTermin.length, 'Produkt', 'Produkte')} ohne belegten Termin`), h('p', null, ohneTermin.join(' · '))),
   h('p', { class: 'leise klein meldung' }, `Vorwarnung ab ${anzahl(u.grenzwerte.supportTage, 'Tag', 'Tagen')}, Erfahrungswert fleXunite.`)];
@@ -65,11 +67,12 @@ function zertifikate(liste, u) {
   h('p', { class: 'leise klein meldung' }, `Vorwarnung ab ${anzahl(u.grenzwerte.zertifikatTage, 'Tag', 'Tagen')}, Erfahrungswert fleXunite.`)];
 }
 
-function teamsEdge({ voraussetzungen, edgeVersionen, edgeRichtlinien }, u) {
+function teamsEdge({ voraussetzungen, klassisch, edgeVersionen, edgeRichtlinien }, u) {
   const jeWert = werte => werte.map((w, i) => [i > 0 && ', ', `${w.text} auf ${workertext(w.worker, u.worker)}`]);
   return [tabelle(['Voraussetzung', 'Stand'], [
     ...voraussetzungen.map(v => [v.text, [h('span', { class: v.stand === 'Fehlt' && 'warnung' }, v.anzeige), v.stand !== 'Erfuellt' && v.worker.length > 0 && v.worker.length < u.worker && ` (${aufzaehlung(v.worker, 4)})`,
       v.stand === 'Fehlt' && v.grund && h('div', { class: 'leise klein' }, v.grund)]]),
+    ...(klassisch ? [['Klassisches Teams', [klassisch.anzeige, klassisch.worker.length > 0 && klassisch.worker.length < u.worker && ` (${aufzaehlung(klassisch.worker, 4)})`, h('div', { class: 'klein' }, herstellerquelle(u.quellen.klassisch))]]] : []),
     ...(edgeVersionen.length ? [['Edge', jeWert(edgeVersionen)]] : []),
     ...edgeRichtlinien.map(r => [`Edge: ${r.merkmal}`, jeWert([r.meiste, ...r.andere])])]),
   h('p', { class: 'leise klein meldung' }, 'Geprüft sind die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Zu Edge nur Angaben, kein Urteil. ', herstellerquelle(u.quellen.teams))];
@@ -87,12 +90,15 @@ function ballast(b, u) {
 }
 
 /** Eine Zeile einer Karte in der Kundenakte. @param fasse liefert [Wert, auffällig, Zusatz] */
-function aktenzeile(id, seite, name, titel, { luecken, inhalt }, fasse) {
-  const [wert, warnung, zusatz] = inhalt ? fasse(inhalt) : ['nicht gelesen', false, null];
+function aktenzeile(id, seite, name, titel, { luecken, kurz, inhalt }, fasse) {
+  const [wert, warnung, zusatz] = inhalt ? fasse(inhalt) : [kurz, false, null];
   return h('a', { class: 'zeile', href: `#/akte/${id}/${seite}?karte=${name}` },
     h('span', null, titel, zusatz && h('span', { class: 'leise klein' }, zusatz), inhalt && luecken.length > 0 && h('span', { class: 'leise klein' }, 'nicht alles gelesen')), ' ',
     h('span', { class: warnung ? 'warnung' : inhalt ? '' : 'leise' }, wert));
 }
+
+/** Statt der Karte, wenn die App die Auswertung nicht liefern konnte. Der Rest der Kundenakte bleibt benutzbar. */
+const ausgefallen = titel => h('section', { class: 'karte breit', 'aria-label': titel }, h('h2', null, titel), h('p', { class: 'leise meldung' }, 'Konnte nicht geladen werden. Bitte die Seite neu laden.'));
 
 /** Karte in der Kundenakte: je Auswertung eine Zeile, die zur passenden Karte führt. */
 function umgebungskarte(u, id) {
@@ -100,8 +106,8 @@ function umgebungskarte(u, id) {
   const faellig = liste => liste.filter(z => z.frist !== 'Spaeter');
   return h('section', { class: 'karte breit', 'aria-label': 'Umgebung' }, h('h2', null, h('a', { href: `#/akte/${id}/umgebung` }, 'Umgebung')), h('div', { class: 'zeilen' },
     zeile('supportende', 'Support-Ende', u.supportende, s => {
-      const f = faellig(s.zeilen);
-      return f.length ? [`${f.length} bald oder abgelaufen`, true, aufzaehlung(f.map(z => z.produkt), 4)] : ['nichts bald fällig', false, null];
+      const f = faellig(s.zeilen), alle = [...s.aelter.map(w => w.text), ...f.map(z => z.produkt)];
+      return alle.length ? [`${alle.length} ${s.aelter.length ? 'bald, abgelaufen oder zu alt' : 'bald oder abgelaufen'}`, true, aufzaehlung(alle, 4)] : ['nichts bald fällig', false, null];
     }),
     zeile('zertifikate', 'Zertifikate', u.zertifikate, liste => {
       const f = faellig(liste), naechstes = liste.find(z => z.tage >= 0);
@@ -121,7 +127,7 @@ function bereichGrenzwerte(g) {
   const zeile = (name, vor, nach) => h('label', { class: 'zahlfeld' }, h('span', null, vor), felder[name] = h('input', { type: 'number', min: 1, step: 1, value: g[name] }), h('span', { class: 'leise' }, nach));
   const speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
   return h('section', { class: 'karte schmal', 'aria-label': 'Schwellen für Auswertungen' }, h('h2', null, 'Schwellen für Auswertungen'),
-    h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite. Sie gelten sofort für alle Akten.'),
+    h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite. Bewertete Akten ändern sich erst mit «Neu bewerten».'),
     h('form', { novalidate: true, submit: e => {
       e.preventDefault();
       versuche(ort, async () => {

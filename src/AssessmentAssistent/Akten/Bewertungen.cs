@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using Microsoft.Data.Sqlite;
@@ -8,7 +9,8 @@ using Microsoft.Data.Sqlite;
 namespace AssessmentAssistent.Akten;
 
 /// <param name="RegelnSha256">Prüfsumme über den Inhalt aller Regeln. Der Regelstand allein ist nur ein Name.</param>
-public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string RegelnSha256, Schwellen Schwellen, IReadOnlyList<Ergebnis> Ergebnisse);
+/// <param name="Grenzwerte">Schwellen der Auswertungen. Leer bei Bewertungen von früher, dann gelten die Einstellungen.</param>
+public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string RegelnSha256, Schwellen Schwellen, Grenzwerte? Grenzwerte, IReadOnlyList<Ergebnis> Ergebnisse);
 
 /// <summary>Eine gespeicherte Bewertung ändert sich nie. Neue Regeln oder Schwellen wirken erst mit der nächsten.</summary>
 public sealed class Bewertungen(Datenbank db)
@@ -23,15 +25,15 @@ public sealed class Bewertungen(Datenbank db)
         var systeme = Importe.Daten(v, akteId);
         if (!systeme.Any(s => s.Modus == "Worker")) throw new Abgelehnt(409, "Für die Bewertung fehlt noch das ZIP «Worker».");
 
-        var (am, schwellen) = (DateTime.UtcNow, Einstellungen.Lesen(v));
+        var (am, schwellen, grenzwerte) = (DateTime.UtcNow, Einstellungen.Lesen(v), Einstellungen.Grenzwerte(v));
         var ergebnisse = Bewerter.Bewerte(satz, systeme, schwellen);
         var summe = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { satz.Regeln, satz.Ausnahmen }, Format)));
-        var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES($1, $2, $3, $4, $5)",
-            akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen));
+        var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen, grenzwerte) VALUES($1, $2, $3, $4, $5, $6)",
+            akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen), JsonSerializer.Serialize(grenzwerte));
         foreach (var e in ergebnisse)
             v.Fuehre("INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES($1, $2, $3)", id, e.Regel.Id, JsonSerializer.Serialize(e, Format));
         Bearbeitungen.Abgleichen(v, akteId);
-        return new Bewertung(id, am, satz.Stand, summe, schwellen, ergebnisse);
+        return new Bewertung(id, am, satz.Stand, summe, schwellen, grenzwerte, ergebnisse);
     }
 
     /// <summary>Die letzte Bewertung, geordnet nach Regel-ID.</summary>
@@ -42,8 +44,8 @@ public sealed class Bewertungen(Datenbank db)
     }
 
     internal static Bewertung? Aktuelle(SqliteConnection v, long akteId) =>
-        v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
-            r => new Bewertung(r.GetInt64(0), r.Zeit(1), r.GetString(2), r.GetString(3), JsonSerializer.Deserialize<Schwellen>(r.GetString(4))!,
+        v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen, grenzwerte FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
+            r => new Bewertung(r.GetInt64(0), r.Zeit(1), r.GetString(2), r.GetString(3), JsonSerializer.Deserialize<Schwellen>(r.GetString(4))!, r.IsDBNull(5) ? null : JsonSerializer.Deserialize<Grenzwerte>(r.GetString(5)),
                 v.Lies("SELECT inhalt FROM ergebnis WHERE bewertung_id=$1 ORDER BY regel_id",
                     e => JsonSerializer.Deserialize<Ergebnis>(e.GetString(0), Format)!, r.GetInt64(0))), akteId).SingleOrDefault();
 }

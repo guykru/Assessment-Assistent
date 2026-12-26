@@ -8,7 +8,7 @@ public sealed class PrueferTests
     private const string Pfad = "defender/Einstellungen/Wert";
 
     private static Regel RegelMit(Vergleich v, params string[] soll) => new("DEF-001", "Titel", "defender", "citrix-worker",
-        new([Pfad], v, soll), null, null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
+        new([Pfad], v, soll), [], null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
 
     private static SystemDaten Daten(string json, string status = Bereichsstand.Gelesen, string grund = "", params string[] nichtLesbar) =>
         new("CTX-W001", "Worker",
@@ -93,15 +93,28 @@ public sealed class PrueferTests
     [InlineData("\"Client\"", Status.NichtAnwendbar)]
     public void Nur_wenn_entscheidet_ueber_anwendbar(string art, Status erwartet)
     {
-        var regel = RegelMit(Vergleich.Gleich, "1") with { NurWenn = new(["defender/Art"], Vergleich.Gleich, ["Server"]) };
+        var regel = RegelMit(Vergleich.Gleich, "1") with { NurWenn = [new(["defender/Art"], Vergleich.Gleich, ["Server"])] };
         Assert.Equal(erwartet, Pruefer.Pruefe(regel, Daten($$"""{ "Art": {{art}}, "Einstellungen": { "Wert": 1 } }""")).Status);
     }
 
     [Fact]
     public void Unklares_nur_wenn_ist_nicht_pruefbar()
     {
-        var regel = RegelMit(Vergleich.Gleich, "1") with { NurWenn = new(["defender/Art"], Vergleich.Gleich, ["Server"]) };
+        var regel = RegelMit(Vergleich.Gleich, "1") with { NurWenn = [new(["defender/Art"], Vergleich.Gleich, ["Server"])] };
         Assert.Equal(Status.NichtPruefbar, Pruefer.Pruefe(regel, DatenMit("1")).Status);
+    }
+
+    [Theory]
+    [InlineData("1", "1", Status.Erfuellt)]
+    [InlineData("1", "0", Status.NichtAnwendbar)]
+    [InlineData("0", "1", Status.NichtAnwendbar)]
+    [InlineData("null", "0", Status.NichtAnwendbar)] // Trifft eine sicher nicht zu, ist die andere egal
+    [InlineData("null", "1", Status.NichtPruefbar)]
+    [InlineData("1", "null", Status.NichtPruefbar)]
+    public void Mehrere_Voraussetzungen_gelten_alle(string a, string b, Status erwartet)
+    {
+        var regel = RegelMit(Vergleich.Gleich, "1") with { NurWenn = [new(["defender/A"], Vergleich.Gleich, ["1"]), new(["defender/B"], Vergleich.Gleich, ["1"])] };
+        Assert.Equal(erwartet, Pruefer.Pruefe(regel, Daten($$"""{ "A": {{a}}, "B": {{b}}, "Einstellungen": { "Wert": 1 } }""")).Status);
     }
 
     [Theory]

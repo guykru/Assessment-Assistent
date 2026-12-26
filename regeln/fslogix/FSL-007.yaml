@@ -2,7 +2,9 @@ id: FSL-007
 titel: Office-Container läuft zusätzlich zum Profilcontainer
 bereich: fslogix
 gilt_fuer: citrix-worker
-pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+pfad:
+  - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+  - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/Enabled
 vergleich: gleich
 sollwert: 0
 standardwert: 0

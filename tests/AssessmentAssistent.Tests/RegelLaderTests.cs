@@ -54,7 +54,7 @@ public sealed class RegelLaderTests : IDisposable
         Assert.Equal([@"fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled"], r.Pruefung!.Pfade);
         Assert.Equal(["1"], r.Pruefung!.Sollwerte);
         Assert.Equal(new DateOnly(2026, 12, 26), r.GeprueftAm);
-        Assert.Null(r.NurWenn);
+        Assert.Empty(r.NurWenn);
         Assert.Null(r.Standardwert);
         Assert.False(r.Erfahrungswert);
     }
@@ -74,9 +74,28 @@ public sealed class RegelLaderTests : IDisposable
         var r = Assert.Single(Laden().Regeln);
         Assert.Equal("0", r.Standardwert);
         Assert.True(r.Erfahrungswert);
-        Assert.Equal(Vergleich.Enthaelt, r.NurWenn!.Vergleich);
-        Assert.Equal(["ServerDatacenter"], r.NurWenn.Sollwerte);
+        var b = Assert.Single(r.NurWenn);
+        Assert.Equal(Vergleich.Enthaelt, b.Vergleich);
+        Assert.Equal(["ServerDatacenter"], b.Sollwerte);
     }
+
+    [Fact]
+    public void Nur_wenn_darf_eine_Liste_sein()
+    {
+        Schreibe(Gueltig + """
+
+            nur_wenn:
+              - { pfad: version/Windows/A, vergleich: gleich, sollwert: 1 }
+              - { pfad: version/Windows/B, vergleich: mindestens, sollwert: 2, standardwert: 0 }
+            """);
+        Assert.Equal(["version/Windows/A", "version/Windows/B"], Assert.Single(Laden().Regeln).NurWenn.Select(b => Assert.Single(b.Pfade)));
+    }
+
+    [Theory]
+    [InlineData("nur_wenn: []")]
+    [InlineData("nur_wenn: [Server]")]
+    [InlineData("nur_wenn: Server")]
+    public void Unbrauchbares_nur_wenn(string zeile) { Schreibe(Gueltig + "\n" + zeile + "\n"); ErwarteFehler("nur_wenn braucht pfad, vergleich und sollwert"); }
 
     [Fact]
     public void Ohne_Quelle_wird_nicht_geladen() { Schreibe(Ohne("quelle")); ErwarteFehler("Quelle fehlt"); }
@@ -186,7 +205,7 @@ public sealed class RegelLaderTests : IDisposable
         Schreibe(Ereignisregel + "\n" + voraussetzung + "\n", "b.yaml");
         var satz = Laden();
         Assert.Empty(satz.Fehler);
-        Assert.All(satz.Regeln, r => Assert.Equal("0", r.NurWenn!.Standardwert));
+        Assert.All(satz.Regeln, r => Assert.Equal("0", Assert.Single(r.NurWenn).Standardwert));
     }
 
     [Theory]

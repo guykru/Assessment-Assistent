@@ -72,6 +72,34 @@ public sealed class UmgebungApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Fehlende_Angaben_werden_abgelehnt_statt_geraten()
+    {
+        var id = await Akte(new ZipBauer().Bereich("W1", "version", Version2022));
+        foreach (var (pfad, inhalt) in new (string, object)[] { ($"akten/{id}/auswertungen/ballast/bericht", new { }), ("einstellungen/grenzwerte", new { supportTage = 30 }), ("einstellungen/schwellen", new { mindestensWorker = 2 }) })
+            Assert.Equal(HttpStatusCode.BadRequest, (await _c.PutAsJsonAsync("/api/" + pfad, inhalt)).StatusCode);
+        Assert.True((await Hole(id)).GetProperty("ballast").GetProperty("imBericht").GetBoolean());
+        Assert.Equal(365, (await _c.GetFromJsonAsync<JsonElement>("/api/einstellungen/grenzwerte")).GetProperty("supportTage").GetInt32());
+    }
+
+    [Fact]
+    public async Task Seiten_nutzen_die_Schwellen_der_Bewertung()
+    {
+        var id = await Akte(new ZipBauer().Bereich("W1", "version", Version2016));
+        (await _c.PutAsJsonAsync("/api/einstellungen/grenzwerte", new Auswertungen.Grenzwerte(1, 1, 1, 1))).EnsureSuccessStatusCode();
+        async Task<int> Tage(string seite) => (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/{seite}")).GetProperty("grenzwerte").GetProperty("supportTage").GetInt32();
+        Assert.Equal((365, 365), (await Tage("umgebung"), await Tage("betrieb")));
+        (await _c.PostAsync($"/api/akten/{id}/bewerten", null)).EnsureSuccessStatusCode();
+        Assert.Equal((1, 1), (await Tage("umgebung"), await Tage("betrieb")));
+    }
+
+    [Fact]
+    public async Task Ein_einzelner_Worker_heisst_nicht_nicht_gelesen()
+    {
+        var e = await Hole(await Akte(new ZipBauer().Bereich("W1", "version", Version2022)));
+        Assert.Equal(("nur ein Worker", "nicht gelesen"), (e.GetProperty("unterschiede").GetProperty("kurz").GetString(), e.GetProperty("ballast").GetProperty("kurz").GetString()));
+    }
+
+    [Fact]
     public async Task Abwahl_bleibt_nach_neuem_Import()
     {
         var zip = () => new ZipBauer().Bereich("W1", "version", Version2022);

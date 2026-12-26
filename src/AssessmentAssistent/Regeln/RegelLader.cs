@@ -16,6 +16,8 @@ public static partial class RegelLader
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "geprueft_am"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
+    private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
+
     private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig("citrix-worker", "verwaltungsserver", "entra-id");
     private static readonly Dictionary<string, bool> JaNein = new() { ["true"] = true, ["false"] = false };
@@ -85,12 +87,15 @@ public static partial class RegelLader
 
         if (istAusnahme) return (null, LiesAusnahme(f, quelle, geprueftAm));
 
-        Bedingung? nurWenn = null;
+        Bedingung[] nurWenn = [];
         if (f.TryGetValue("nur_wenn", out var knoten))
         {
-            if (knoten is not YamlMappingNode m) throw new Ungueltig("nur_wenn braucht pfad, vergleich und sollwert");
-            var v = FelderVon(m, FelderNurWenn, "nur_wenn.");
-            nurWenn = LiesBedingung(v, "nur_wenn.") with { Standardwert = Text(v, "standardwert") };
+            nurWenn = [.. (knoten is YamlSequenceNode mehrere ? mehrere.Children : [knoten]).Select(k =>
+            {
+                var v = FelderVon(k as YamlMappingNode ?? throw new Ungueltig(NurWennForm), FelderNurWenn, "nur_wenn.");
+                return LiesBedingung(v, "nur_wenn.") with { Standardwert = Text(v, "standardwert") };
+            })];
+            if (nurWenn.Length == 0) throw new Ungueltig(NurWennForm);
         }
 
         var bereich = Wahl(f, "bereich", Bereiche);

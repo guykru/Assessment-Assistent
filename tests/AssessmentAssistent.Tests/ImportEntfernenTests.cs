@@ -20,7 +20,7 @@ public sealed class ImportEntfernenTests : IDisposable
     private readonly Bearbeitungen _bearbeitungen;
     private readonly long _id;
 
-    private static readonly Regelsatz Satz = new("0.4", [new("DEF-001", "Titel", "defender", "citrix-worker", new(["defender/Wert"], Vergleich.Gleich, ["1"]), null, null,
+    private static readonly Regelsatz Satz = new("0.4", [new("DEF-001", "Titel", "defender", "citrix-worker", new(["defender/Wert"], Vergleich.Gleich, ["1"]), [], null,
         Schwere.Hoch, "Weil.", "Tun.", "https://example.com/a", new(2026, 12, 6), false)], []);
 
     public ImportEntfernenTests()

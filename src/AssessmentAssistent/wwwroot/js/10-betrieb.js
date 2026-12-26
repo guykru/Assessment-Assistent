@@ -9,9 +9,7 @@ const speichermenge = (frei, gesamt) => gesamt >= 1024 ? `${dezimal(frei / 1024)
 
 async function seiteBetrieb(_, id) {
   const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/betrieb`)]);
-  const zeit = b.auslastung.inhalt ?? b.anmeldung.inhalt;
-  const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Betrieb'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
-    zeit?.von && h('span', { class: 'leise' }, `Citrix-Daten vom ${datum(zeit.von)} bis ${datum(zeit.bis)}`));
+  const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Betrieb'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)));
   if (!b.vorhanden) return h('div', null, kopf, h('div', { class: 'karte schmal' }, h('p', null, 'Dafür fehlt das ZIP «Verwaltungsserver».'),
     h('p', { class: 'leise' }, 'Beim Start des Sammlers gehören dazu der Name eines Delivery Controllers und die Freigabe der FSLogix-Container.')));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, b));
@@ -19,6 +17,9 @@ async function seiteBetrieb(_, id) {
     h('div', { class: 'spalten zwei' }, karte('anmeldung', 'Anmeldedauer', b.anmeldung, anmeldedauer), karte('container', 'FSLogix-Container', b.container, container)),
     karte('auslastung', 'Auslastung', b.auslastung, auslastung));
 }
+
+/** Jede Karte nennt ihren eigenen Zeitraum: Citrix behält Anmeldungen und Auslastung verschieden lang. */
+const zeitraum = x => x.von && x.bis && h('p', { class: 'leise klein' }, `Citrix-Daten vom ${datum(x.von)} bis ${datum(x.bis)}`);
 
 function anmeldedauer(a, { grenzwerte, quellen }) {
   const laengste = Math.max(...a.phasen.map(p => p.sekunden ?? 0));
@@ -28,7 +29,7 @@ function anmeldedauer(a, { grenzwerte, quellen }) {
     return h('div', { class: 'balken' }, h('span', null, p.name), p.sekunden === null ? h('span', { class: 'leise' }, 'keine Werte')
       : h('span', { class: 'bahn' }, laengste > 0 && strich, h('span', null, `${dezimal(p.sekunden)} s`)));
   };
-  return [h('p', { class: 'meldung' }, h('span', { class: 'kennzahl ' + (a.auffaellig ? 'warnung' : '') }, `${dezimal(a.median)} s`), ' ',
+  return [zeitraum(a), h('p', { class: 'meldung' }, h('span', { class: 'kennzahl ' + (a.auffaellig ? 'warnung' : '') }, `${dezimal(a.median)} s`), ' ',
     a.nurGruppenrichtlinien ? `für die Gruppenrichtlinien, mittlerer Worker, ${tausend(a.anzahl)} Anmeldungen` : `Median aus ${tausend(a.anzahl)} Anmeldungen`),
   h('p', { class: 'leise' }, a.langsamste10 !== null && `Jede zehnte dauert länger als ${dezimal(a.langsamste10)} s. `, a.laengste && ['Am längsten dauert: ', h('b', { class: 'hell' }, a.laengste), '.']),
   h('div', { class: 'meldung' }, a.phasen.map(balken)),
@@ -45,18 +46,18 @@ function container(c, { quellen }) {
     h('tbody', null, c.klassen.map(k => h('tr', null, h('td', null, k.name), h('td', { class: 'zahl' }, tausend(k.anzahl)))),
       h('tr', null, h('td', null, h('b', null, 'Alle Container')), h('td', { class: 'zahl' }, h('b', null, tausend(c.anzahl)))))),
   h('div', { class: 'zeilen' }, zeile('Ohne Änderung seit 90 Tagen', 'lange nicht benutzt', c.ohne90Tage),
-    c.verwaist === null ? zeile('Konto existiert nicht mehr', 'Das Verzeichnis hat nicht geantwortet', 'nicht geprüft')
+    c.verwaist !== null && c.keinesPruefbar ? zeile('Konto existiert nicht mehr', 'Kein Konto liess sich prüfen', 'nicht prüfbar') : c.verwaist === null ? zeile('Konto existiert nicht mehr', 'Das Verzeichnis hat nicht geantwortet', 'nicht geprüft')
       : zeile('Konto existiert nicht mehr', [`verwaist, zusammen ${dezimal(c.verwaistGB ?? 0)} GB`, c.kontoNichtPruefbar > 0 && `. Bei ${tausend(c.kontoNichtPruefbar)} nicht prüfbar`], c.verwaist)),
   h('p', { class: 'leise klein meldung' }, herstellerquelle(quellen.container), '. 90 Tage: Erfahrungswert fleXunite.')];
 }
 
-function auslastung({ gruppen, stunden }, { grenzwerte: { auslastungProzent: schwelle } }) {
+function auslastung({ gruppen, stunden, einzelplaetze, ...zeit }, { grenzwerte: { auslastungProzent: schwelle } }) {
   const wert = (z, worker) => z === null ? h('span', { class: 'leise' }, 'keine Werte') : [h('span', { class: z >= schwelle && 'warnung' }, prozent(z)), ` (${worker})`];
-  return [h('p', { class: 'legende leise klein' }, h('span', null, h('i', { class: 'hoch' }), 'höchster Wert eines Workers'), h('span', null, h('i', { class: 'mitte' }), 'Mittel aller Worker')),
+  return [zeitraum(zeit), h('p', { class: 'legende leise klein' }, h('span', null, h('i', { class: 'hoch' }), 'höchster Wert eines Workers'), h('span', null, h('i', { class: 'mitte' }), 'Mittel aller Worker')),
     h('div', { class: 'kurven' }, kurve('CPU', stunden.map(s => [s.cpuMax, s.cpuMittel]), schwelle), kurve('Speicher', stunden.map(s => [s.speicherMax, s.speicherMittel]), schwelle)),
     tabelle(['Bereitstellungsgruppe', 'Worker', 'Sitzungen je Worker, höchstens', 'CPU, höchster Stundenwert', 'Speicher, höchster Stundenwert'],
       gruppen.map(g => [g.name, g.worker, g.sitzungenMax ?? '', wert(g.cpuMax, g.cpuWorker), wert(g.speicherMax, g.speicherWorker)])),
-    h('p', { class: 'leise klein meldung' }, `Stundenwerte aus dem Citrix Monitor Service. Auffällig ab ${schwelle} %, Erfahrungswert fleXunite.`)];
+    h('p', { class: 'leise klein meldung' }, `Stundenwerte aus dem Citrix Monitor Service. ${einzelplaetze > 0 ? `Dazu ${anzahl(einzelplaetze, 'persönlicher Arbeitsplatz', 'persönliche Arbeitsplätze')}, nur gezählt. ` : ''}Auffällig ab ${schwelle} %, Erfahrungswert fleXunite.`)];
 }
 
 function svg(name, angaben, ...kinder) {
@@ -130,5 +131,5 @@ function betriebskarte(b, id) {
       return werte.length ? [`${prozent(werte[0][1])} in der Spitze`, werte[0][1] >= b.grenzwerte.auslastungProzent, `${werte[0][0]} auf ${werte[0][2]}`] : ['keine Werte', false, null];
     }),
     aktenzeile(id, 'betrieb', 'container', 'FSLogix-Container', b.container, c =>
-      [c.freiProzent === null ? 'freier Platz unbekannt' : freitext(c), c.wenigPlatz, `${tausend(c.anzahl)} Container, ${c.verwaist === null ? 'Konten nicht geprüft' : `${tausend(c.verwaist)} verwaist`}`])));
+      [c.freiProzent === null ? 'freier Platz unbekannt' : freitext(c), c.wenigPlatz, `${tausend(c.anzahl)} Container, ${c.verwaist === null ? 'Konten nicht geprüft' : c.keinesPruefbar ? 'Konten nicht prüfbar' : `${tausend(c.verwaist)} verwaist${c.kontoNichtPruefbar > 0 ? `, ${tausend(c.kontoNichtPruefbar)} nicht prüfbar` : ''}`}`])));
 }

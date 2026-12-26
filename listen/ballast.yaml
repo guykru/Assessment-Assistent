@@ -34,10 +34,10 @@ dienste:
   - XboxGipSvc
   - XboxNetApiSvc
 aufgaben:
-  - MNO
+  - MNO Metadata Parser # Quelle: «MNO». Zuordnung ist eine Annahme, offen
   - AnalyzeSystem
   - Cellular
-  - Compatibility
+  - Microsoft Compatibility Appraiser # Quelle: «Compatibility». Zuordnung ist eine Annahme, offen
   - Consolidator
   - Diagnostics
   - FamilySafetyMonitor

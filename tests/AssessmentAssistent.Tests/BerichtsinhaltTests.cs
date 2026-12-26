@@ -17,10 +17,10 @@ public sealed class BerichtsinhaltTests : IDisposable
     private readonly long _id;
     private int _tag;
 
-    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", "citrix-worker", new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), null, null,
+    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", "citrix-worker", new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), [], null,
         schwere, $"Grund {nr}.", $"Schritt {nr}.", quelle, new(2026, 12, 6), false);
 
-    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", "citrix-worker", null, null, null, Schwere.Hoch, "Weil.", "Tun.",
+    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", "citrix-worker", null, [], null, Schwere.Hoch, "Weil.", "Tun.",
         "https://example.com/d", new(2026, 12, 26), false, new([new("Application Error", 1000)], false, Zaehlweise.Summe, null));
     private static readonly Regel Haenger = Absturz with { Id = "EVT-002", Titel = "Programm hängt", Ereignis = new([new("Application Hang", 1002)], true, Zaehlweise.Summe, null) };
 
@@ -296,8 +296,60 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Contains("5 weitere Unterschiede", teil.Fussnote);
     }
 
+    /// <summary>Wie bei den Schwellen für Ereignisse: Eine bewertete Akte bleibt, wie sie ist, bis zur nächsten Bewertung.</summary>
+    [Fact]
+    public void Neue_Schwellen_gelten_erst_ab_der_naechsten_Bewertung()
+    {
+        BewerteUmgebung();
+        var vorher = Sammle().Pruefsumme();
+        new Einstellungen(_test.Db).SpeichereGrenzwerte(new(SupportTage: 5));
+        Assert.Equal(vorher, Sammle().Pruefsumme());
+        Assert.Equal(365, new Einstellungen(_test.Db).Grenzwerte(_id).SupportTage);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        Assert.Contains("Vorwarnung ab 5 Tagen", Teil("Support-Ende").Fussnote);
+    }
+
+    [Fact]
+    public void Viele_verschiedene_Werte_in_einer_Zelle_sind_gekuerzt()
+    {
+        var zip = new ZipBauer();
+        foreach (var n in Enumerable.Range(1, 30))
+            zip.Bereich($"CTX-W{n:000}", "version", new { Windows = new { }, Office = new { }, Updates = Array.Empty<string>(), Programme = new[] { new { Name = "Beispiel", Version = $"{n}.0", Hersteller = "Beispiel", Bit32 = false }, new { Name = "Microsoft Edge", Version = $"{100 + n}.0", Hersteller = "Beispiel", Bit32 = false } } })
+                .Bereich($"CTX-W{n:000}", "ballast", new { Dienste = Array.Empty<object>(), Aufgaben = Array.Empty<string>(), Autostarts = new[] { new { Name = $"Start {n}", Datei = "a.exe" } } })
+                .Bereich($"CTX-W{n:000}", "zertifikate", new { Zertifikate = Enumerable.Range(1, 3).Select(z => new { Name = $"c{n}-{z}.example", Herausgeber = "Muster CA", GueltigBis = "2027-01-04T00:00:00", Zwecke = Array.Empty<string>(), SelbstSigniert = false }) });
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        var zelle = Teil("Unterschiede zwischen den Workern").Zeilen.Single(z => z[0].Contains("Beispiel"))[2];
+        Assert.Equal(7, zelle.Split('\n').Length);
+        Assert.EndsWith(" weitere Werte", zelle);
+        Assert.EndsWith(" weitere", Teil("Teams und Edge").Zeilen.Single(z => z[0] == "Edge")[1]);
+        Assert.EndsWith(" und 10 weitere", Teil("Möglicher Ballast").Zeilen[2][1]);
+        Assert.Equal(40, Teil("Zertifikate").Zeilen.Count);
+        Assert.Contains("50 weitere Zertifikate, davon 50 bald oder abgelaufen, in der App auf der Seite «Umgebung».", Teil("Zertifikate").Fussnote);
+    }
+
+    [Fact]
+    public void Zu_altes_Windows_und_klassisches_Teams_stehen_im_Bericht()
+    {
+        var zip = new ZipBauer().Bereich("CTX-W001", "version", new { Windows = new { ProductName = "Windows Server 2008 R2 Standard", Build = "6.1.7601.1", InstallationType = "Server" }, Office = new { }, Updates = Array.Empty<string>(), Programme = new[] { new { Name = "Teams Machine-Wide Installer", Version = "1.0", Hersteller = "Beispiel", Bit32 = false } } });
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        var teil = Teil("Support-Ende");
+        Assert.Equal("", teil.Einleitung);
+        Assert.Equal(["Windows Server 2008 R2 Standard, Build 7601", "1", "kein belegter Termin", "älter als alle belegten Versionen", ""], teil.Zeilen[0]);
+        Assert.Contains(["Klassisches Teams", "noch auf 1"], Teil("Teams und Edge").Zeilen);
+        Assert.Contains(Sammle().Quellen, q => q.Contains("teams-classic-client-end-of-availability"));
+    }
+
+    [Fact]
+    public void Konten_die_alle_nicht_pruefbar_sind_heissen_nicht_null_verwaist()
+    {
+        BewerteBetrieb(new { Anzahl = 0, GroesseGB = 0 }, nichtPruefbar: 412);
+        Assert.Contains(["Konto existiert nicht mehr", "bei allen 412 nicht prüfbar"], Teil("FSLogix-Container").Zeilen);
+    }
+
     /// <summary>Betriebsdaten eines Verwaltungsservers. «verwaist» leer heisst: Das Verzeichnis hat nicht geantwortet.</summary>
-    private void BewerteBetrieb(object? verwaist, int gruppen = 1)
+    private void BewerteBetrieb(object? verwaist, int gruppen = 1, int nichtPruefbar = 3)
     {
         BewerteUmgebung(); // Ohne ZIP «Worker» gibt es keine Bewertung
         var zip = new ZipBauer().Modus("Verwaltungsserver").Bereich("MGMT-01", "citrix", new
@@ -305,7 +357,7 @@ public sealed class BerichtsinhaltTests : IDisposable
             Von = "2026-11-11T00:00:00", Bis = "2026-12-11T09:00:00", Verschluesselt = true,
             Anmeldung = new { Anzahl = 3412, MedianMs = 47000, P90Ms = 82000, Phasen = new object[] { new { Name = "Start der Maschine", Anzahl = 0, MedianMs = (int?)null }, new { Name = "Gruppenrichtlinien", Anzahl = 3380, MedianMs = 18600 } } },
             Worker = Enumerable.Range(1, gruppen).Select(n => new { Name = $"CTX-W{n:000}", Gruppe = $"Gruppe {n:00}", SitzungenMax = 31, CpuMax = 91, SpeicherMax = (int?)null, Stunden = Array.Empty<object>() }),
-        }).Bereich("MGMT-01", "container", new { Anzahl = 412, GroesseGB = 4100, Klassen = new { Bis5 = 161, Bis15 = 148, Bis30 = 84, Ueber30 = 19 }, Ohne90Tage = 58, Verwaist = verwaist, KontoNichtPruefbar = 3, FreiGB = 1638, GesamtGB = 8192 });
+        }).Bereich("MGMT-01", "container", new { Anzahl = 412, GroesseGB = 4100, Klassen = new { Bis5 = 161, Bis15 = 148, Bis30 = 84, Ueber30 = 19 }, Ohne90Tage = 58, Verwaist = verwaist, KontoNichtPruefbar = nichtPruefbar, FreiGB = 1638, GesamtGB = 8192 });
         new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
         new Bewertungen(_test.Db).Bewerten(_id, Satz);
     }

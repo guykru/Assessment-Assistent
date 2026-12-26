@@ -272,10 +272,20 @@ function Read-Version {
 # Lesen: Zertifikate, Teams und Edge, Dienste und Autostart
 # =====================================================================
 
-# Name aus «CN=…». Ohne CN gilt der ganze Text.
-function Get-Zertifikatname([string]$Text) {
-    if ($Text -match '(?i)(?:^|,\s*)CN=(?:"([^"]*)"|([^,]+))') { $Text = "$($Matches[1])$($Matches[2])".Trim() }
-    Get-Bereinigt $Text
+# Name aus «CN=…». Der ganze Text ohne CN kann Personen und Abteilungen nennen.
+function Get-Herausgeber([string]$Text) {
+    if ($Text -notmatch '(?i)(?:^|,\s*)CN=(?:"([^"]*)"|([^,]+))') { return '[Name]' }
+    Get-Bereinigt "$($Matches[1])$($Matches[2])".Trim()
+}
+
+# Nur Namen von Computern bleiben. «hans.beispiel» sieht fast gleich aus: Ohne Serverzweck zählt nur der eigene oder ein voller Name.
+function Get-Zertifikatname([string]$Text, [string[]]$Zwecke) {
+    $name = Get-Herausgeber $Text
+    if ($name -eq '[Adresse]') { return $name }
+    if ($Zwecke -contains '1.3.6.1.5.5.7.3.4') { return '[Person]' }
+    if ($name -notmatch '^[A-Za-z0-9*][A-Za-z0-9._*-]*$') { return '[Name]' }
+    if ($Zwecke -contains '1.3.6.1.5.5.7.3.1' -or $name -match '\..+\.' -or $name -eq $env:COMPUTERNAME) { return $name }
+    '[Name]'
 }
 
 # Nur der öffentliche Teil aus dem Speicher des Computers. Der Speicher der Benutzer bleibt unberührt.
@@ -283,10 +293,7 @@ function Read-Zertifikate {
     try {
         $liste = @(foreach ($z in @(Get-ChildItem -LiteralPath 'Cert:\LocalMachine\My')) {
                 $zwecke = @($z.EnhancedKeyUsageList | ForEach-Object { "$($_.ObjectId)" })
-                $name = Get-Zertifikatname $z.Subject
-                # Zertifikate für E-Mail lauten auf eine Person
-                if ($zwecke -contains '1.3.6.1.5.5.7.3.4' -and $name -ne '[Adresse]') { $name = '[Person]' }
-                [ordered]@{ Name = $name; Herausgeber = Get-Zertifikatname $z.Issuer; GueltigBis = Get-Einfach $z.NotAfter; Zwecke = $zwecke; SelbstSigniert = ("$($z.Subject)" -eq "$($z.Issuer)") }
+                [ordered]@{ Name = Get-Zertifikatname $z.Subject $zwecke; Herausgeber = Get-Herausgeber $z.Issuer; GueltigBis = Get-Einfach $z.NotAfter; Zwecke = $zwecke; SelbstSigniert = ("$($z.Subject)" -eq "$($z.Issuer)") }
             })
     }
     catch { return New-NichtGelesen (Get-Grund $_) }
@@ -312,11 +319,16 @@ function Read-TeamsEdge {
     New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
 }
 
-# Dateiname eines Befehls, ohne Pfad und Parameter
+# Dateiname eines Befehls, ohne Pfad und Parameter. Parameter enthalten Namen und Kennwörter: Was nicht eindeutig ein Pfad ist, bleibt weg.
 function Get-Befehlsdatei([string]$Befehl) {
-    if ($Befehl -match '^\s*"([^"]+)"') { return Get-Dateiname $Matches[1] }
-    if ($Befehl -match '(?i)^\s*(.+?\.(exe|com|cmd|bat|vbs|js|ps1|dll))(?=[\s,]|$)') { return Get-Dateiname $Matches[1] }
-    'nicht erkannt'
+    $endung = '\.(?:exe|com|cmd|bat|vbs|js|ps1|dll)'; $wort = '[^\s\\/:*?"<>|,]+'
+    $ordner = '(?:[A-Za-z]:|%\w+%|\\)(?:\\[^\\/:*?"<>|]+)*?\\'
+    $datei = ''
+    if ($Befehl -match "(?i)^\s*`"((?:$ordner[^\\/:*?`"<>|]+|$wort)$endung)`"") { $datei = $Matches[1] }
+    elseif ($Befehl -match "(?i)^\s*((?:$ordner)?$wort$endung)(?=[\s,]|$)") { $datei = $Matches[1] }
+    # Eine Endung mitten im Text heisst: Dahinter begannen schon die Parameter
+    if (-not $datei -or $datei -match "(?i)$endung[\s,]") { return 'nicht erkannt' }
+    Get-Dateiname $datei
 }
 
 function Read-Ballast {
@@ -669,10 +681,19 @@ function Read-Gpo([string]$System) {
 # Lesen: Citrix Monitor Service. Nur GET, nur zum Delivery Controller im Netz des Kunden
 # =====================================================================
 
-$script:MaxSeiten = 200
+$script:MaxSeiten = 1000
+$script:MaxWorker = 500
+$script:Guid = '^[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$'
 
 # Adressen von Citrix Cloud liegen im Internet
 function Test-CitrixCloud([string]$Name) { $Name -match '(^|\.)(cloud\.com|cloud\.us|citrix\.com|citrix\.jp|citrixworkspacesapi\.net)\.?$' }
+
+# Ein Name im Internet wäre sonst schnell getippt: nur kurze Namen, die eigene Domäne und private Adressen
+function Test-ImNetz([string]$Name) {
+    if ($Name -match '^(10|172\.(1[6-9]|2\d|3[01])|192\.168)(\.\d{1,3}){2,3}$' -and $Name -match '^\d+(\.\d+){3}$') { return $true }
+    if ($Name -notmatch '\.') { return ($Name -match '[A-Za-z]' -and $Name -notmatch '^0x[0-9a-f]+$') }
+    [bool]($env:USERDNSDOMAIN -and $Name.ToUpper().EndsWith(".$env:USERDNSDOMAIN".ToUpper()))
+}
 
 # Gilt nur für diesen Prozess: kein Umweg über einen Proxy, und TLS 1.2 auch auf älteren Systemen
 function Set-Direktverbindung {
@@ -713,7 +734,7 @@ function Get-Netzgrund($Fehler) {
 
 # Liest alle Seiten einer Liste. Was bis zu einem Fehler gelesen wurde, bleibt, zusammen mit dem Grund.
 function Get-CitrixListe([string]$Basis, [string]$Abfrage, [string]$Titel) {
-    $r = @{ Zeilen = @(); Grund = '' }; $seite = 0
+    $r = @{ Zeilen = @(); Grund = '' }; $seite = 0; $menge = $Abfrage -replace '\W.*$', ''
     while ($Abfrage) {
         if ($seite -ge $script:MaxSeiten) { $r.Grund = "${Titel}: abgeschnitten nach $seite Seiten, $($r.Zeilen.Count) Einträge gelesen"; break }
         $seite++
@@ -723,10 +744,9 @@ function Get-CitrixListe([string]$Basis, [string]$Abfrage, [string]$Titel) {
         $r.Zeilen += @($antwort.value)
         $weiter = "$($antwort.'@odata.nextLink')"; $Abfrage = ''
         if ($weiter) {
-            # Die Folgeseite wird immer beim gleichen Server abgefragt
-            $ziel = [regex]::Escape(($Basis -replace '^https?://', ''))
-            if ($weiter -match "^https?://$ziel(.+)$") { $Abfrage = $Matches[1] }
-            else { $r.Grund = "${Titel}: Folgeseite liegt auf einem anderen Server und wurde nicht gelesen" }
+            # Citrix nennt sich dort oft anders als angegeben. Gelesen wird nur der Teil nach «Data/», immer beim gleichen Server.
+            if ($weiter -match "^(?:https?://[^/?#]+/Citrix/Monitor/OData/v4/Data/)?($menge(?:\(\))?\?\S+)$") { $Abfrage = $Matches[1] }
+            else { $r.Grund = "${Titel}: Folgeseite nicht erkannt und nicht gelesen" }
         }
     }
     $r
@@ -751,6 +771,12 @@ function Get-Hoechster($Werte) {
     $h = $null
     foreach ($w in $Werte) { if ($null -ne $w -and ($null -eq $h -or $w -gt $h)) { $h = $w } }
     $h
+}
+
+# Früheste und späteste Zeit, in Ortszeit
+function Get-Spanne($Zeiten) {
+    $s = @($Zeiten | Sort-Object); if (-not $s.Count) { return $null, $null }
+    Get-Einfach $s[0].ToLocalTime(); Get-Einfach $s[-1].ToLocalTime()
 }
 
 # Mit Beginn und Ende, sonst eine fertige Dauer in Millisekunden
@@ -795,8 +821,11 @@ function Get-Workerstunden($Werte) {
     }
 }
 
+$script:NurImNetz = 'Der Delivery Controller muss im Netz des Kunden stehen. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben.'
+
 function Read-Citrix([string]$Controller) {
     if (Test-CitrixCloud $Controller) { return New-NichtGelesen 'Citrix Cloud liegt im Internet und wird nicht abgefragt' }
+    if (-not (Test-ImNetz $Controller)) { return New-NichtGelesen $script:NurImNetz }
     try { Set-Direktverbindung } catch { return New-NichtGelesen (Get-Grund $_) }
 
     # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
@@ -818,13 +847,14 @@ function Read-Citrix([string]$Controller) {
     $gruende = @(); $nicht = @(); $ohneFeld = @()
 
     # Gesamtdauer aus den Sitzungen, Phasen aus deren Verbindungen ohne Wiederverbindungen
-    $sitzungen = Get-CitrixListe $basis "Sessions?`$filter=StartDate%20ge%20$abText&`$select=LogOnDuration" 'Anmeldungen'
+    $sitzungen = Get-CitrixListe $basis "Sessions?`$filter=StartDate%20ge%20$abText&`$select=StartDate,LogOnDuration&`$orderby=StartDate%20desc" 'Anmeldungen'
     $gruende += $sitzungen.Grund
-    $dauern = @($sitzungen.Zeilen | ForEach-Object { $_.LogOnDuration } | Where-Object { $null -ne $_ -and $_ -ge 0 })
+    $gueltig = @($sitzungen.Zeilen | Where-Object { $null -ne $_.LogOnDuration -and $_.LogOnDuration -ge 0 })
+    $dauern = @($gueltig | ForEach-Object { $_.LogOnDuration }); $zeiten = @($gueltig | Where-Object { $_.StartDate } | ForEach-Object { [datetime]$_.StartDate })
     $bekannt = @($script:Phasen | Where-Object { @(Get-Phasenfelder $_ | Where-Object { $kennt['Connection'] -notcontains $_ }).Count -eq 0 })
     $felder = @('IsReconnect') + @($bekannt | ForEach-Object { Get-Phasenfelder $_ })
     $verbindungen = @{ Zeilen = @(); Grund = '' }
-    if (-not $script:Abbruch) { $verbindungen = Get-CitrixListe $basis "Connections?`$filter=CreatedDate%20ge%20$abText&`$select=$($felder -join ',')" 'Phasen der Anmeldung' }
+    if (-not $script:Abbruch) { $verbindungen = Get-CitrixListe $basis "Connections?`$filter=CreatedDate%20ge%20$abText&`$select=$($felder -join ',')&`$orderby=CreatedDate%20desc" 'Phasen der Anmeldung' }
     $gruende += $verbindungen.Grund
     $erste = @($verbindungen.Zeilen | Where-Object { $_.IsReconnect -ne $true })
     $phasen = @(foreach ($p in $script:Phasen) {
@@ -835,37 +865,55 @@ function Read-Citrix([string]$Controller) {
         })
     if ($ohneFeld.Count) { $gruende += "Diese Version von Citrix liefert keine Werte zu: $($ohneFeld -join ', ')" }
 
-    $namen = @{}; $gruppen = @{}; $proWorker = @{}
-    if (-not $script:Abbruch) {
-        $liste = Get-CitrixListe $basis 'Machines?$select=Id,DnsName,DesktopGroupId' 'Maschinen'; $gruende += $liste.Grund
-        foreach ($m in $liste.Zeilen) { $namen["$($m.Id)"] = $m }
+    # Nur Gruppen mit mehreren Sitzungen pro Maschine. Persönliche Arbeitsplätze heissen oft wie ihre Benutzer und werden nur gezählt.
+    $maschinen = @(); $einzeln = 0; $worker = @(); $gelesen = 0; $luecke = ''; $messzeiten = @()
+    if ($kennt['DesktopGroup'] -notcontains 'SessionSupport') { $luecke = 'Diese Version von Citrix nennt nicht, welche Gruppen mehrere Sitzungen erlauben. Worker nicht gelesen' }
+    elseif (-not $script:Abbruch) {
+        $aktiv = ''; if ($kennt['DesktopGroup'] -contains 'LifecycleState') { $aktiv = '$filter=LifecycleState%20eq%200&' }
+        $liste = Get-CitrixListe $basis "DesktopGroups?$aktiv`$select=Id,Name,SessionSupport" 'Bereitstellungsgruppen'; $luecke = $liste.Grund
+        $aktiv = ''; if ($kennt['Machine'] -contains 'LifecycleState') { $aktiv = '%20and%20LifecycleState%20eq%200' }
+        foreach ($g in $liste.Zeilen) {
+            if ("$($g.Id)" -notmatch $script:Guid) { continue }
+            $mehrere = "$($g.SessionSupport)" -in '2', 'MultiSession'; $felder = 'Id'; if ($mehrere) { $felder = 'Id,DnsName' }
+            $teil = Get-CitrixListe $basis "Machines?`$filter=DesktopGroupId%20eq%20$($g.Id)$aktiv&`$select=$felder" 'Maschinen'
+            if ($script:Abbruch) { break }
+            if ($teil.Grund) { $luecke = $teil.Grund }
+            if (-not $mehrere) { $einzeln += $teil.Zeilen.Count; continue }
+            foreach ($m in $teil.Zeilen) { if ($m.DnsName -and "$($m.Id)" -match $script:Guid) { $maschinen += @{ Id = "$($m.Id)"; Name = Get-Systemname "$($m.DnsName)"; Gruppe = Get-Bereinigt "$($g.Name)" } } }
+        }
     }
-    if (-not $script:Abbruch) {
-        $liste = Get-CitrixListe $basis 'DesktopGroups?$select=Id,Name' 'Bereitstellungsgruppen'; $gruende += $liste.Grund
-        foreach ($g in $liste.Zeilen) { $gruppen["$($g.Id)"] = Get-Bereinigt "$($g.Name)" }
-    }
-    if (-not $script:Abbruch) {
-        # Stunden, in denen die Maschine aus war, drücken sonst den Schnitt
-        $an = ''; if ($kennt['ResourceUtilizationSummary'] -contains 'UptimeInMinutes') { $an = '%20and%20UptimeInMinutes%20gt%200' }
-        $liste = Get-CitrixListe $basis "ResourceUtilizationSummary?`$filter=Granularity%20eq%2060%20and%20SummaryDate%20ge%20$abText$an&`$select=MachineId,SummaryDate,AvgPercentCpu,AvgUsedMemory,AvgTotalMemory,TotalSessionCount" 'Auslastung'
-        $gruende += $liste.Grund
-        foreach ($w in $liste.Zeilen) { $id = "$($w.MachineId)"; if (-not $proWorker.ContainsKey($id)) { $proWorker[$id] = @() }; $proWorker[$id] += $w }
+    # Stunden, in denen die Maschine aus war, drücken sonst den Schnitt
+    $an = ''; if ($kennt['ResourceUtilizationSummary'] -contains 'UptimeInMinutes') { $an = '%20and%20UptimeInMinutes%20gt%200' }
+    foreach ($m in @($maschinen | Sort-Object { $_.Name })) {
+        if ($script:Abbruch) { break }
+        $grund = "Grenze von $script:MaxWorker Workern erreicht"
+        if ($gelesen -lt $script:MaxWorker) {
+            $liste = Get-CitrixListe $basis "ResourceUtilizationSummary?`$filter=MachineId%20eq%20$($m.Id)%20and%20Granularity%20eq%2060%20and%20SummaryDate%20ge%20$abText$an&`$select=SummaryDate,AvgPercentCpu,AvgUsedMemory,AvgTotalMemory,TotalSessionCount" "Auslastung $($gelesen + 1) von $($maschinen.Count)"
+            $grund = $liste.Grund -replace '^[^:]*: ', ''
+        }
+        # Halb gelesene Worker sähen ruhiger aus, als sie sind
+        if ($grund) { $luecke = "Auslastung: $gelesen von $($maschinen.Count) Workern gelesen. $grund"; break }
+        $gelesen++
+        if (-not $liste.Zeilen.Count) { continue }
+        $messzeiten += @($liste.Zeilen | ForEach-Object { [datetime]$_.SummaryDate })
+        $stunden = @(Get-Workerstunden $liste.Zeilen)
+        $worker += [ordered]@{ Name = $m.Name; Gruppe = $m.Gruppe; SitzungenMax = Get-Hoechster @($liste.Zeilen | ForEach-Object { $_.TotalSessionCount })
+            CpuMax = Get-Hoechster @($stunden | ForEach-Object { $_.CpuMax }); SpeicherMax = Get-Hoechster @($stunden | ForEach-Object { $_.SpeicherMax }); Stunden = $stunden }
     }
     if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    $gruende += $luecke
 
-    $worker = @(foreach ($id in $proWorker.Keys) {
-            $m = $namen[$id]
-            if (-not $m.DnsName) { continue }
-            $stunden = @(Get-Workerstunden $proWorker[$id])
-            [ordered]@{ Name = Get-Systemname "$($m.DnsName)"; Gruppe = "$($gruppen["$($m.DesktopGroupId)"])"
-                SitzungenMax = Get-Hoechster @($proWorker[$id] | ForEach-Object { $_.TotalSessionCount })
-                CpuMax = Get-Hoechster @($stunden | ForEach-Object { $_.CpuMax }); SpeicherMax = Get-Hoechster @($stunden | ForEach-Object { $_.SpeicherMax }); Stunden = $stunden }
-        })
     $daten = [ordered]@{ Von = Get-Einfach $ab; Bis = Get-Einfach $jetzt; Verschluesselt = ($basis -like 'https:*') }
-    if ($dauern.Count) { $daten.Anmeldung = [ordered]@{ Anzahl = $dauern.Count; MedianMs = Get-Median $dauern; P90Ms = Get-P90 $dauern; Phasen = $phasen } }
+    # Citrix behält je nach Lizenz nur wenige Tage. Gezeigt wird, was wirklich gelesen wurde.
+    if ($messzeiten.Count) { $daten.AuslastungVon, $daten.AuslastungBis = Get-Spanne $messzeiten }
+    if ($einzeln) { $daten.Einzelplaetze = $einzeln }
+    if ($dauern.Count) { $von, $bis = Get-Spanne $zeiten; $daten.Anmeldung = [ordered]@{ Von = $von; Bis = $bis; Anzahl = $dauern.Count; MedianMs = Get-Median $dauern; P90Ms = Get-P90 $dauern; Phasen = $phasen } }
     else { $nicht += 'Anmeldung'; if (-not $sitzungen.Grund) { $gruende += 'Keine Anmeldungen in den letzten 30 Tagen' } }
-    if ($worker.Count) { $daten.Worker = @($worker | Sort-Object { $_.Name }) }
-    else { $nicht += 'Worker'; if (-not $liste.Grund) { $gruende += 'Keine Stundenwerte zur Auslastung gespeichert' } }
+    if ($worker.Count) { $daten.Worker = $worker }
+    else {
+        $nicht += 'Worker'
+        if (-not $luecke) { if ($einzeln -and -not $maschinen.Count) { $gruende += 'Nur persönliche Arbeitsplätze gefunden. Sie werden gezählt, ihre Auslastung wird nicht gelesen' } else { $gruende += 'Keine Stundenwerte zur Auslastung gespeichert' } }
+    }
     New-Ergebnis $daten ($dauern.Count + $worker.Count) $nicht (@($gruende | Where-Object { $_ }) -join '. ')
 }
 
@@ -881,13 +929,24 @@ function Test-Konto([string]$Sid) {
     catch { if ("$($_.FullyQualifiedErrorId)" -match 'IdentityNotMapped') { $false } else { throw } }
 }
 
+# Sucht im Verzeichnis selbst. «Translate» kann auch aus einem Zwischenspeicher von Windows antworten.
+function Find-Verzeichniskonto([string]$Sid) { $null -ne ([adsisearcher]"(objectSid=$Sid)").FindOne() }
+
+# Laufwerk und Freigabe stimmen nur überein, wenn die Angabe genau die Freigabe eines Servers ist
+function Get-Platzhindernis([string]$Freigabe) {
+    if ($Freigabe -match '^\\\\[^\\]+\\[^\\]+\\') { return 'Unterordner können auf einem anderen Laufwerk liegen. Bitte die Freigabe ohne Unterordner angeben' }
+    $server = @($Freigabe -split '\\')[2]
+    if ($server -in $env:USERDNSDOMAIN, $env:USERDOMAIN) { return 'Die Angabe ist ein Namensraum der Domäne. Bitte die Freigabe auf dem Server angeben' }
+    ''
+}
+
 function Get-Freigabeplatz([string]$Freigabe) {
     $l = (New-Object -ComObject Scripting.FileSystemObject).GetDrive(($Freigabe -replace '^(\\\\[^\\]+\\[^\\]+).*$', '$1'))
     @{ FreiGB = (Get-Zehntel ($l.AvailableSpace / 1GB)); GesamtGB = (Get-Zehntel ($l.TotalSize / 1GB)) }
 }
 
 # Das Verzeichnis antwortet nur dann verlässlich, wenn es das eigene Konto und das feste Konto «krbtgt» (502) kennt
-function Test-Verzeichnis([string]$Eigene) { (Test-Konto $Eigene) -and (Test-Konto ($Eigene -replace '-\d+$', '-502')) }
+function Test-Verzeichnis([string]$Eigene) { (Find-Verzeichniskonto $Eigene) -and (Find-Verzeichniskonto ($Eigene -replace '-\d+$', '-502')) }
 
 function Read-Container([string]$Freigabe) {
     $ebene = @($Freigabe); $dateien = @(); $gesperrt = 0; $gruende = @(); $nicht = @()
@@ -905,7 +964,7 @@ function Read-Container([string]$Freigabe) {
             foreach ($i in $inhalt) {
                 if ($i.PSIsContainer) { $naechste += $i.FullName }
                 elseif ($i.Name -match '\.vhdx?$') {
-                    $sid = ''; if ($i.FullName.Substring($Freigabe.Length) -match 'S-1-(5-21|12-1)(-\d+)+') { $sid = $Matches[0] }
+                    $sid = ''; if ($i.FullName.Substring($Freigabe.Length) -match '(?:^|[\\_])(S-1-5-21-\d+-\d+-\d+-\d+)(?=[\\_.]|$)') { $sid = $Matches[1] }
                     $dateien += @{ GB = $i.Length / 1GB; Zeit = $i.LastWriteTime; Sid = $sid }
                 }
             }
@@ -913,7 +972,7 @@ function Read-Container([string]$Freigabe) {
         $ebene = $naechste
     }
 
-    # Verwaist heisst: Konto der eigenen Domäne, das es nicht mehr gibt. Alles andere ist nicht prüfbar.
+    # Verwaist heisst: Konto der eigenen Domäne, das weder das Verzeichnis noch Windows kennt. Alles andere ist nicht prüfbar.
     $antwortet = $false; $domaene = ''; $gibtEs = @{}; $grund = ''
     try { $eigene = Get-EigeneSid; $domaene = $eigene -replace '\d+$', ''; $antwortet = Test-Verzeichnis $eigene } catch { $grund = Get-Grund $_ }
     $verwaist = @(); $unklar = 0; $nr = 0
@@ -923,7 +982,7 @@ function Read-Container([string]$Freigabe) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
         if (-not $antwortet -or -not $d.Sid -or -not "$($d.Sid)".StartsWith($domaene)) { $unklar++; continue }
         try {
-            if (-not $gibtEs.ContainsKey($d.Sid)) { $gibtEs[$d.Sid] = Test-Konto $d.Sid }
+            if (-not $gibtEs.ContainsKey($d.Sid)) { $gibtEs[$d.Sid] = (Find-Verzeichniskonto $d.Sid) -or (Test-Konto $d.Sid) }
             if (-not $gibtEs[$d.Sid]) { $verwaist += $d }
         }
         catch { $antwortet = $false; $unklar++; $grund = Get-Grund $_ }
@@ -939,14 +998,16 @@ function Read-Container([string]$Freigabe) {
     }
     $daten = [ordered]@{ Anzahl = $dateien.Count; GroesseGB = (Get-Zehntel $summe); Klassen = $klassen; Ohne90Tage = $alt; Verwaist = $null; KontoNichtPruefbar = $dateien.Count; FreiGB = $null; GesamtGB = $null }
     if ($gesperrt) { $gruende += "$gesperrt Ordner nicht lesbar"; $nicht += 'Ordner' }
+    if ($ebene.Count) { $gruende += "$($ebene.Count) tiefere Ordner nicht gelesen" }
     if (-not $dateien.Count) { $gruende += 'Keine Container auf der Freigabe gefunden' }
     if ($antwortet) {
         $summe = 0; foreach ($d in $verwaist) { $summe += $d.GB }
         $daten.Verwaist = [ordered]@{ Anzahl = $verwaist.Count; GroesseGB = (Get-Zehntel $summe) }; $daten.KontoNichtPruefbar = $unklar
     }
     else { $nicht += 'Verwaist'; $gruende += 'Konten nicht geprüft: Das Verzeichnis antwortet nicht' + $(if ($grund) { ". $grund" }) }
-    try { $platz = Get-Freigabeplatz $Freigabe; $daten.FreiGB = $platz.FreiGB; $daten.GesamtGB = $platz.GesamtGB }
-    catch { $nicht += 'FreiGB'; $gruende += 'Freier Platz: ' + (Get-Grund $_) }
+    $grund = Get-Platzhindernis $Freigabe
+    if (-not $grund) { try { $platz = Get-Freigabeplatz $Freigabe; $daten.FreiGB = $platz.FreiGB; $daten.GesamtGB = $platz.GesamtGB } catch { $grund = Get-Grund $_ } }
+    if ($grund) { $nicht += 'FreiGB'; $gruende += "Freier Platz nicht prüfbar: $grund" }
     New-Ergebnis $daten $dateien.Count $nicht ($gruende -join '. ')
 }
 
@@ -1007,6 +1068,7 @@ function Get-Auftragsfehler([hashtable]$Auftrag) {
     $c = $Auftrag.DeliveryController; $f = $Auftrag.Containerfreigabe
     if ($c -and $c -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,253}$') { return 'Beim Delivery Controller bitte nur den Namen angeben, zum Beispiel ddc01.firma.example.' }
     if ($c -and (Test-CitrixCloud $c)) { return 'Der Delivery Controller muss im Netz des Kunden stehen. Citrix Cloud liegt im Internet und wird nicht abgefragt.' }
+    if ($c -and -not (Test-ImNetz $c)) { return $script:NurImNetz }
     if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
     ''
 }

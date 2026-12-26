@@ -2,9 +2,10 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 40 Regeln zu Einstellungen und Versionen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 40 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
+- Danach geändert, neu zu bestätigen (**offen**): VER-001, VER-002, VER-003, VER-005, FSL-007, FSL-010, FSL-013 bis 015. Neu: VER-006
 - Regeln zu Ereignissen: **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
@@ -15,11 +16,14 @@ Weitere Grenzen:
 - DEF-018 nutzt 3 Tage als Erfahrungswert von fleXunite. Microsoft nennt keine Zahl.
 - DEF-020 sieht nur, ob die Regel eingetragen ist, nicht ob sie blockiert oder nur protokolliert. Auf Windows Server 2016 meldet sie eine Abweichung, obwohl es die Regel dort nicht gibt.
 - FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.
+- FSL-007 und FSL-013 bis 015 lesen zuerst `Policies\FSLogix\ODFC`, dann `FSLogix\ODFC`. Ob FSLogix den zweiten Ort auswertet, ist **offen**: Die Quelle nennt nur den ersten.
+- FSL-010 gilt ab Build 17763. Die Quelle nennt Windows 10 und 11 nur mit mehreren Sitzungen, die Regel unterscheidet das nicht.
 - FSL-013 bis 015 ergeben ohne gesetzten Wert «nicht prüfbar», weil die gelesene Seite keinen Standard für Office-Container nennt.
-- VER-002 lässt LTSC-Ausgaben aus und kennt kostenpflichtige Updates (ESU) nicht. Dass Windows 11 sich in der Registry «Windows 10» nennt, ist eine Annahme (**offen**, auf echtem System prüfen).
+- VER-002 und VER-006 lassen LTSC-Ausgaben und Testversionen (Evaluation) aus und kennen kostenpflichtige Updates (ESU) nicht. Dass Windows 11 sich in der Registry «Windows 10» nennt, ist eine Annahme (**offen**, auf echtem System prüfen).
 - VER-003 bis 005 gelten nur für das Produkt O365ProPlusRetail.
 - VER-004 ergibt ohne gesetzten Wert «nicht prüfbar». Eine Richtlinie liest der Sammler dafür nicht.
-- VER-001, 002, 003 und 005 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
+- VER-005 lässt Windows Server 2016 aus: Office bleibt dort auf Version 2602 und erhält Sicherheitsupdates.
+- VER-001, 002, 003, 005 und 006 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
 
 ```yaml
 id: FSL-001
@@ -44,6 +48,8 @@ nur_wenn:                   # sonst «nicht anwendbar»
   sollwert: PLATZHALTER
   standardwert: 0           # wahlfrei, wie oben
 ```
+
+`nur_wenn` darf auch eine Liste sein. Dann müssen alle Bedingungen zutreffen.
 
 ## Ereignisregeln
 

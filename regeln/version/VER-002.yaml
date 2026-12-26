@@ -1,5 +1,5 @@
 id: VER-002
-titel: Windows-Version erhält keine Updates mehr
+titel: Windows Enterprise oder Education erhält keine Updates mehr
 bereich: version
 gilt_fuer: citrix-worker
 pfad: version/Windows/Build
@@ -13,11 +13,13 @@ nur_wenn:
     - 'Windows 10 Enterprise multi-session'
     - 'Windows 10 Enterprise for Virtual Desktops'
     - 'Windows 10 Education'
-    - 'Windows 10 Pro'
+    - 'Windows 10 Enterprise N'
+    - 'Windows 10 Education N'
     - 'Windows 11 Enterprise'
     - 'Windows 11 Enterprise multi-session'
     - 'Windows 11 Education'
-    - 'Windows 11 Pro'
+    - 'Windows 11 Enterprise N'
+    - 'Windows 11 Education N'
 schwere: hoch
 begruendung: Windows 10 (Version 22H2) erhält seit dem 14. Oktober 2025 keine regulären Updates mehr, Windows 11 23H2 seit dem 10. November 2026.
 massnahme: Auf eine unterstützte Version von Windows 11 wechseln. Bei Windows 10 klären, ob kostenpflichtige Updates (ESU) bezogen werden.

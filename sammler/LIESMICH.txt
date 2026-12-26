@@ -25,9 +25,13 @@ Angaben auf dem Verwaltungsserver, beide freiwillig
                             Der Sammler fragt den Citrix Monitor Service im internen
                             Netz ab, nur lesend. Nötig ist in Citrix die Rolle
                             «Read Only Administrator». Citrix Cloud fragt er nicht ab.
+                            Geben Sie den kurzen Namen, einen Namen in der eigenen
+                            Domäne oder eine private IP-Adresse an.
+                            Persönliche Arbeitsplätze werden nur gezählt.
   Freigabe der Container    Zahlen zu den FSLogix-Containern: Anzahl, Grösse, letzte
                             Änderung, freier Platz. Nötig ist Leserecht auf die
-                            Freigabe und alle Ordner darin.
+                            Freigabe und alle Ordner darin. Der freie Platz ist nur
+                            bei \\server\freigabe lesbar, ohne Unterordner.
 
 Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14

@@ -108,7 +108,9 @@ async function seiteImport(frage) {
 }
 
 async function seiteAkte(_, id) {
-  const [{ karte, bereiche, stabilitaet }, b, importe, umgebung, betrieb] = await Promise.all(['uebersicht', 'befunde', 'importe', 'umgebung', 'betrieb'].map(teil => api(`akten/${id}/${teil}`)));
+  const [{ karte, bereiche, stabilitaet }, b, importe, umgebung, betrieb] = await Promise.all([...['uebersicht', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)),
+    ...['umgebung', 'betrieb'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
+  const betriebsteil = betrieb === null ? ausgefallen('Betrieb') : betrieb.vorhanden && betriebskarte(betrieb, id);
   const { akte, zahlen } = karte;
   const meldung = h('div'), offen = akte.stand !== 'Abgeschlossen', bewertet = b.regelstand !== null;
   const neuBewerten = e => versuche(meldung, async () => {
@@ -121,10 +123,11 @@ async function seiteAkte(_, id) {
   return h('div', null,
     h('div', { class: 'reihe' }, h('h1', null, akte.name), h('span', { class: 'dehnen' }),
       offen && verweis('ZIP importieren', `#/import?akte=${id}`, bewertet ? '' : 'haupt'),
+      !bewertet && betrieb?.vorhanden && verweis('Betrieb', `#/akte/${id}/betrieb`),
       bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Umgebung', `#/akte/${id}/umgebung`), verweis('Betrieb', `#/akte/${id}/betrieb`), verweis('Alle Befunde', `#/akte/${id}/befunde`), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')]),
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
-    bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), h('div', { class: 'spalten zwei' }, umgebung.worker > 0 && umgebungskarte(umgebung, id), betrieb.vorhanden && betriebskarte(betrieb, id))]
-      : h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'),
+    bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), h('div', { class: 'spalten zwei' }, umgebung === null ? ausgefallen('Umgebung') : umgebung.worker > 0 && umgebungskarte(umgebung, id), betriebsteil)]
+      : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'), betriebsteil],
     importe.length > 0 && importierteDaten(importe, akte, offen),
     h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
     meldung);

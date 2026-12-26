@@ -36,10 +36,12 @@
 
     # .NET: Typen, die nur in der genannten Funktion vorkommen dürfen
     TypenNurIn      = @{ 'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
-        'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto') }
+        'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto')
+        # Sucht ein Konto im Verzeichnis, nur lesend
+        'adsisearcher' = @('Find-Verzeichniskonto') }
 
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
-    Methoden        = @('StartsWith', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+    Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
         'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
         # nur für das Fenster

@@ -32,10 +32,10 @@ public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, stri
 public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
 
 /// <summary>Genau eines von «Pruefung» und «Ereignis» ist gesetzt.</summary>
-/// <param name="NurWenn">Trifft diese Bedingung nicht zu, ist die Regel «nicht anwendbar».</param>
+/// <param name="NurWenn">Trifft eine dieser Bedingungen nicht zu, ist die Regel «nicht anwendbar».</param>
 /// <param name="Standardwert">Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</param>
 /// <param name="Erfahrungswert">Der Sollwert stammt von fleXunite, nicht vom Hersteller.</param>
-public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung? Pruefung, Bedingung? NurWenn,
+public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung? Pruefung, IReadOnlyList<Bedingung> NurWenn,
     string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert,
     Ereignisbedingung? Ereignis = null);
 

@@ -167,12 +167,12 @@ function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
 # Freigabe mit FSLogix-Containern. Grösse in GB, Alter in Tagen.
 $script:freigabe = @(
     @('S-1-5-21-1-2-3-1105_erika.muster\Profile_erika.muster.VHDX', 5, 1), @('hans.beispiel_S-1-5-21-1-2-3-1106\Profile_hans.beispiel.vhdx', 15, 100), @('hans.beispiel_S-1-5-21-1-2-3-1106\ODFC_hans.beispiel.vhdx', 30, 100),
-    @('S-1-5-21-9-9-9-1200_GEHEIM\Profile_x.vhd', 31, 1), @('S-1-12-1-1-2-3-4_GEHEIM\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx.lock', 1, 1), @('GEHEIM Ordner\Tief\y.vhdx', 2, 1), @('GEHEIM Ordner\Tief\Tiefer\z.vhdx', 9, 1))
+    @('S-1-5-21-9-9-9-1200_GEHEIM\Profile_x.vhd', 31, 1), @('S-1-12-1-1-2-3-4_GEHEIM\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx.lock', 1, 1), @('GEHEIM Ordner\Tief\y.vhdx', 2, 1))
 function Get-Lage([string]$Name) { $script:lage[$Name] }
 function Get-Freigabeinhalt([string]$Pfad) {
     $relativ = $Pfad -replace '^\\\\files01\\fslogix\$\\?', ''; if ($relativ) { $relativ += '\' }
     $schon = @()
-    foreach ($f in $script:freigabe) {
+    foreach ($f in $script:freigabe + @($script:lage.Container | Where-Object { $_ } | ForEach-Object { , @($_, 9, 1) })) {
         if (-not $f[0].StartsWith($relativ)) { continue }
         $rest = $f[0].Substring($relativ.Length); $name = $rest -replace '\\.*$', ''
         if ($schon -contains $name) { continue }; $schon += $name
@@ -299,14 +299,17 @@ $script:citrixfelder = @{
     Session = 'SessionKey', 'StartDate', 'LogOnDuration', 'UserId', 'MachineId', 'CreatedDate'
     Connection = 'Id', 'ClientName', 'ClientAddress', 'IsReconnect', 'CreatedDate', 'BrokeringDuration', 'AuthenticationDuration', 'VMStartStartDate', 'VMStartEndDate', 'HdxStartDate', 'HdxEndDate', 'GpoStartDate', 'GpoEndDate',
         'LogOnScriptsStartDate', 'LogOnScriptsEndDate', 'ProfileLoadStartDate', 'ProfileLoadEndDate', 'InteractiveStartDate', 'InteractiveEndDate'
-    Machine = 'Id', 'DnsName', 'DesktopGroupId', 'AssociatedUserNames'
-    DesktopGroup = 'Id', 'Name'
+    Machine = 'Id', 'DnsName', 'DesktopGroupId', 'AssociatedUserNames', 'LifecycleState'
+    DesktopGroup = 'Id', 'Name', 'SessionSupport', 'IsRemotePC', 'LifecycleState'
     ResourceUtilizationSummary = 'SummaryDate', 'AvgPercentCpu', 'AvgUsedMemory', 'AvgTotalMemory', 'TotalSessionCount', 'UptimeInMinutes', 'Granularity', 'MachineId'
 }
 function Get-Citrixzeit([int]$TageZurueck, [string]$Uhrzeit) { (Get-Date).Date.AddDays(-1 * $TageZurueck).ToString('yyyy-MM-dd') + "T${Uhrzeit}Z" }
-function Get-Citrixdaten([string]$Menge) {
+# Maschinen und Gruppen tragen eine GUID
+$script:m = @{}; foreach ($n in 1..5) { $script:m[$n] = "11111111-0000-0000-0000-00000000000$n" }
+$script:g = @{}; foreach ($n in 1..2) { $script:g[$n] = "22222222-0000-0000-0000-00000000000$n" }
+function Get-Citrixdaten([string]$Menge, $c) {
     switch ($Menge) {
-        'Sessions' { foreach ($d in @(1..10 | ForEach-Object { $_ * 10000 }) + @($null, -5)) { @{ StartDate = (Get-Citrixzeit 3 '07:00:00'); LogOnDuration = $d; User = 'erika.muster' } } }
+        'Sessions' { foreach ($d in @(1..10 | ForEach-Object { $_ * 10000 }) + @($null, -5)) { @{ StartDate = (Get-Citrixzeit $(if ($d -eq 10000) { 5 } else { 3 }) '11:00:00'); LogOnDuration = $d; User = 'erika.muster' } } }
         'Connections' {
             $z = { param($s) Get-Citrixzeit 3 ('07:00:{0:00}.5' -f $s) }
             @{ IsReconnect = $false; BrokeringDuration = 1200; AuthenticationDuration = 1400; GpoStartDate = (& $z 10); GpoEndDate = (& $z 28); ClientName = 'GEHEIM-PC' }
@@ -314,12 +317,19 @@ function Get-Citrixdaten([string]$Menge) {
             @{ IsReconnect = $false; BrokeringDuration = -7; GpoStartDate = (& $z 30); GpoEndDate = (& $z 10) }
             @{ IsReconnect = $true; BrokeringDuration = 900000; GpoStartDate = (& $z 0); GpoEndDate = (& $z 59) }
         }
-        'Machines' { @{ Id = 'm1'; DnsName = 'ctx-w001.geheim.test'; DesktopGroupId = 'g1' }; @{ Id = 'm2'; DnsName = 'ctx-w002.geheim.test'; DesktopGroupId = 'g1' }; @{ Id = 'm3'; DnsName = 'ddc.geheim.test'; DesktopGroupId = $null } }
-        'DesktopGroups' { @{ Id = 'g1'; Name = 'Büro Standard' } }
+        'Machines' {
+            if (-not $c.NurPersoenlich) { @{ Id = $script:m[1]; DnsName = 'ctx-w001.geheim.test'; DesktopGroupId = $script:g[1] }; @{ Id = $script:m[2]; DnsName = 'ctx-w002.geheim.test'; DesktopGroupId = $script:g[1] } }
+            @{ Id = $script:m[3]; DnsName = 'ddc.geheim.test'; DesktopGroupId = $null }
+            if ($c.Persoenlich) { foreach ($n in 4, 5) { @{ Id = $script:m[$n]; DnsName = 'pc-hans.geheim.test'; DesktopGroupId = $script:g[2] } } }
+        }
+        'DesktopGroups' {
+            if (-not $c.NurPersoenlich) { @{ Id = $script:g[1]; Name = 'Büro Standard'; SessionSupport = $(if ($c.AlsText) { 'MultiSession' } else { 2 }); IsRemotePC = $false } }
+            if ($c.Persoenlich) { @{ Id = $script:g[2]; Name = 'PC von Hans'; SessionSupport = $(if ($c.AlsText) { 'SingleSession' } else { 1 }); IsRemotePC = $true } }
+        }
         'ResourceUtilizationSummary' {
-            foreach ($t in 3, 2) { @{ MachineId = 'm1'; SummaryDate = "$((Get-Date).Year - 1)-12-1${t}T08:00:00Z"; AvgPercentCpu = 40 + 10 * $t; AvgUsedMemory = 6GB; AvgTotalMemory = 8GB; TotalSessionCount = 10 * $t } }
-            @{ MachineId = 'm1'; SummaryDate = "$((Get-Date).Year - 1)-12-13T09:00:00Z"; AvgPercentCpu = 20; AvgUsedMemory = 4GB; AvgTotalMemory = 0; TotalSessionCount = 5 }
-            @{ MachineId = 'm2'; SummaryDate = "$((Get-Date).Year - 1)-12-13T09:00:00Z"; AvgPercentCpu = 33.4; AvgUsedMemory = 4GB; AvgTotalMemory = 8GB; TotalSessionCount = 7 }
+            foreach ($t in 3, 2) { @{ MachineId = $script:m[1]; SummaryDate = "$((Get-Date).Year - 1)-12-1${t}T08:00:00Z"; AvgPercentCpu = 40 + 10 * $t; AvgUsedMemory = 6GB; AvgTotalMemory = 8GB; TotalSessionCount = 10 * $t } }
+            @{ MachineId = $script:m[1]; SummaryDate = "$((Get-Date).Year - 1)-12-13T09:00:00Z"; AvgPercentCpu = 20; AvgUsedMemory = 4GB; AvgTotalMemory = 0; TotalSessionCount = 5 }
+            @{ MachineId = $script:m[2]; SummaryDate = "$((Get-Date).Year - 1)-12-13T09:00:00Z"; AvgPercentCpu = 33.4; AvgUsedMemory = 4GB; AvgTotalMemory = 8GB; TotalSessionCount = 7 }
         }
     }
 }
@@ -341,8 +351,11 @@ function Invoke-WebRequest { [CmdletBinding()] param($Uri, $Method, [switch]$Use
     }
     else {
         $menge = $weg -replace '^\w+ (\w+).*$', '$1'; $seite = 1; if ($weg -match 'skiptoken=(\d+)') { $seite = [int]$Matches[1] }
-        $antwort = @{ value = @(if (-not $c.Leer) { Get-Citrixdaten $menge }) }
-        if ($menge -eq 'Sessions' -and $seite -lt $c.Seiten) { $antwort['@odata.nextLink'] = ("$Uri" -replace '\?.*$', "?`$skiptoken=$($seite + 1)") -replace '//[^/]+/', $(if ($c.Fremd) { "//$($c.Fremd)/" } else { '$0' }) }
+        # Der echte Dienst filtert selbst
+        $nur = @{}; if ($weg -match '(MachineId|DesktopGroupId)%20eq%20([0-9a-f-]+)') { $nur[$Matches[1]] = $Matches[2] }
+        $antwort = @{ value = @(if (-not $c.Leer) { Get-Citrixdaten $menge $c | Where-Object { $z = $_; @($nur.Keys | Where-Object { $z[$_] -ne $nur[$_] }).Count -eq 0 } }) }
+        if ($menge -eq 'Sessions' -and $seite -lt $c.Seiten) { $antwort['@odata.nextLink'] = ("$Uri" -replace '\?.*$', "?`$skiptoken=$($seite + 1)") -replace $(if ($c.Relativ) { '^.*/' } else { '//[^/]+/' }), $(if ($c.Relativ) { '' } elseif ($c.Fremd) { "//$($c.Fremd)/" } else { '$0' })
+            if ($c.Unklar) { $antwort['@odata.nextLink'] = 'https://fremd.example/anderes?x=1' } }
         $t = $antwort | ConvertTo-Json -Depth 5
     }
     New-Objekt @{ StatusCode = 200; RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($t)) }

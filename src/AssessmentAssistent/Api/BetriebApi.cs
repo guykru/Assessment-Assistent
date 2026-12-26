@@ -11,10 +11,10 @@ public static class BetriebApi
     private static object Zeige(long id, Aktenablage akten, Importe importe, Einstellungen einstellungen, Berichtswahl wahl)
     {
         var akte = akten.Hole(id);
-        var grenzwerte = einstellungen.Grenzwerte();
+        var grenzwerte = einstellungen.Grenzwerte(id);
         var bild = Betriebsbild.Berechne(importe.Daten(id), grenzwerte);
         var ohne = wahl.Abgewaehlt(id);
-        object Mit<T>(string name, Auswertung<T> a) where T : class => new { ImBericht = !ohne.Contains(name), a.Luecken, a.Inhalt };
+        object Mit<T>(string name, Auswertung<T> a) where T : class => new { ImBericht = !ohne.Contains(name), a.Luecken, a.Kurz, a.Inhalt };
         return new
         {
             akte.DatenVom,

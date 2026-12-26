@@ -142,7 +142,13 @@ $z = Read-Zertifikate; $j = Json $z.Daten
 Pruefe 'Zertifikate: Name, Herausgeber, Ende, Zwecke' ($z.Status -eq 'gelesen' -and $z.Anzahl -eq 4 -and $z.Daten.Zertifikate[0].Name -eq 'ctx-w001.muster.example' -and $z.Daten.Zertifikate[0].Herausgeber -eq 'Muster Aussteller' -and $z.Daten.Zertifikate[0].GueltigBis -match '^\d{4}-\d\d-\d\dT' -and @($z.Daten.Zertifikate[0].Zwecke).Count -eq 2)
 Pruefe 'Zertifikate: nur öffentlicher Teil' ($j -notmatch 'GEHEIM|Thumbprint|PrivateKey' -and (Get-Content -LiteralPath $skript -Raw -Encoding UTF8) -notmatch 'PrivateKey|Thumbprint')
 Pruefe 'Zertifikate: Name einer Person wird bereinigt' ($z.Daten.Zertifikate[1].Name -eq '[Adresse]' -and $z.Daten.Zertifikate[2].Name -eq '[Person]' -and $j -notmatch 'erika|Hans')
-Pruefe 'Zertifikate: selbst signiert, Komma im Namen, ohne Zweck eine leere Liste' ($z.Daten.Zertifikate[3].SelbstSigniert -eq $true -and $z.Daten.Zertifikate[3].Name -eq 'Beispiel, selbst' -and $z.Daten.Zertifikate[0].SelbstSigniert -eq $false -and $j -match '"Zwecke":\[\]')
+Pruefe 'Zertifikate: selbst signiert, Text statt Computername wird ersetzt, ohne Zweck eine leere Liste' ($z.Daten.Zertifikate[3].SelbstSigniert -eq $true -and $z.Daten.Zertifikate[3].Name -eq '[Name]' -and $z.Daten.Zertifikate[3].Herausgeber -eq '[Name]' -and $z.Daten.Zertifikate[0].SelbstSigniert -eq $false -and $j -match '"Zwecke":\[\]')
+$server = @('1.3.6.1.5.5.7.3.1'); $client = @('1.3.6.1.5.5.7.3.2')
+$namen = @(@('CN=*.muster.example', $server, '*.muster.example'), @('CN=CTX-W001', @(), 'CTX-W001'), @('CN=intranet', $server, 'intranet'), @('CN=pc7.sub.muster.example', $client, 'pc7.sub.muster.example'),
+    @('CN=Hans Beispiel', $server, '[Name]'), @('CN=hans.beispiel', $client, '[Name]'), @('OU=Hans Beispiel, O=Muster', $server, '[Name]'))
+$falsch = @($namen | Where-Object { (Get-Zertifikatname $_[0] $_[1]) -ne $_[2] })
+Pruefe 'Zertifikate: nur Namen von Computern bleiben' ($falsch.Count -eq 0)
+Pruefe 'Zertifikate: Herausgeber behält seinen Namen, ohne CN keiner' ((Get-Herausgeber 'CN=Muster Aussteller 1, O=Muster') -eq 'Muster Aussteller 1' -and (Get-Herausgeber 'OU=Hans Beispiel') -eq '[Name]')
 Set-Lage @{ ZertifikateGesperrt = $true }; $z = Read-Zertifikate
 Pruefe 'Zertifikate: gesperrt heisst nicht gelesen' ($z.Status -eq 'nicht gelesen' -and $z.Grund -match 'Zugriff verweigert')
 
@@ -157,6 +163,11 @@ Set-Lage; $b = Read-Ballast; $j = Json $b.Daten
 Pruefe 'Dienste pro Benutzer ohne Kennung' (@($b.Daten.Dienste | Where-Object { $_.Name -like 'CDPUserSvc*' }).Count -eq 1 -and @($b.Daten.Dienste | Where-Object { $_.Name -eq 'CDPUserSvc' })[0].Laeuft -eq $true -and $j -match '\{"Name":"VSS","Start":"Manual","Laeuft":false\}')
 Pruefe 'Aufgaben: nur unter \Microsoft\, nur aktive' ((@($b.Daten.Aufgaben) -join ',') -eq 'IndexerAutomaticMaintenance,ScheduledDefrag')
 Pruefe 'Autostart: nur Name und Dateiname' ((@($b.Daten.Autostarts | ForEach-Object { "$($_.Name)=$($_.Datei)" }) -join ',') -eq 'Erstes=erstes.exe,Zweites=zweites.exe')
+$befehle = @(@('"C:\Program Files\Muster App\start.exe" -u hans', 'start.exe'), @('C:\GEHEIM Ordner\zweites.exe -p GEHEIM', 'zweites.exe'), @('%windir%\system32\tray.exe', 'tray.exe'), @('rundll32.exe muster.dll,Start', 'rundll32.exe'), @('\\srv\daten\start.cmd', 'start.cmd'),
+    @('cmd /c net use Z: \\srv\daten /user:FIRMA\hans.beispiel Sommer2026! & start.cmd', ''), @('powershell -File logon_hans.beispiel.ps1', ''), @('wscript //B //Nologo anmeldung.vbs hans.beispiel', ''),
+    @('"powershell.exe -File logon_hans.beispiel.ps1"', ''), @('C:\Muster\Meine App.exe -d \\srv\hans.beispiel.exe', ''), @('"C:\Muster\hans.beispiel"', ''), @('"C:\Muster\a.exe /user:FIRMA\hans.exe"', ''))
+$falsch = @($befehle | Where-Object { (Get-Befehlsdatei $_[0]) -ne $(if ($_[1]) { $_[1] } else { 'nicht erkannt' }) } | ForEach-Object { "$($_[0]) => $(Get-Befehlsdatei $_[0])" })
+Pruefe "Autostart: Dateiname nur bei eindeutigem Pfad $($falsch -join '; ')" ($falsch.Count -eq 0)
 Pruefe 'Ballast ohne Konten, Pfade und Parameter' ($b.Status -eq 'gelesen' -and $j -notmatch 'GEHEIM|erika|Lohnliste')
 Set-Lage @{ DiensteGesperrt = $true }; $b = Read-Ballast
 Pruefe 'Dienste nicht lesbar: Rest bleibt gelesen' ($b.Status -eq 'teilweise' -and @($b.NichtLesbar) -contains 'Dienste' -and -not $b.Daten.Contains('Dienste') -and $b.Daten.Contains('Aufgaben'))
@@ -237,7 +248,7 @@ if ($Eingeschraenkt) {
 }
 else {
     $c = Citrix @{}; $d = $c.Daten
-    Pruefe 'Citrix: gelesen, verschlüsselt, nur GET an den Controller' ($c.Status -eq 'gelesen' -and $d.Verschluesselt -eq $true -and $c.Anfragen.Count -eq 6 -and @($c.Anfragen | Where-Object { $_ -notlike 'Get https://ddc01.geheim.test/Citrix/Monitor/OData/v4/Data/*' }).Count -eq 0)
+    Pruefe 'Citrix: gelesen, verschlüsselt, nur GET an den Controller' ($c.Status -eq 'gelesen' -and $d.Verschluesselt -eq $true -and $c.Anfragen.Count -eq 7 -and @($c.Anfragen | Where-Object { $_ -notlike 'Get https://ddc01.geheim.test/Citrix/Monitor/OData/v4/Data/*' }).Count -eq 0)
     Pruefe 'Citrix: Abfragen nennen weder Benutzer noch Endgerät' (@($c.Anfragen | Where-Object { $_ -match 'User|Client' }).Count -eq 0 -and @($c.Anfragen | Where-Object { $_ -notmatch 'metadata|\$select=' }).Count -eq 0 -and $c.Json -notmatch 'erika|GEHEIM')
     $g = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Gruppenrichtlinien' })[0]; $k = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Brokering' })[0]; $s = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Start der Maschine' })[0]
     Pruefe 'Citrix: Median, P90 und Phasen; negative und leere Dauern zählen nicht' ($d.Anmeldung.Anzahl -eq 10 -and $d.Anmeldung.MedianMs -eq 55000 -and $d.Anmeldung.P90Ms -eq 90000 -and @($d.Anmeldung.Phasen).Count -eq 8 -and $g.Anzahl -eq 2 -and $g.MedianMs -eq 19000 -and $k.MedianMs -eq 1000 -and $s.Anzahl -eq 0 -and $null -eq $s.MedianMs)
@@ -248,23 +259,48 @@ else {
     Pruefe 'Citrix: UTC 08:00 zählt im Winter in Zürich zur Stunde 9' ($h.Anzahl -eq 2 -and $h.Cpu -eq 65 -and $h.CpuMax -eq 70 -and $h.Speicher -eq 75)
     Pruefe 'Citrix: Worker mit Gruppe und Höchstwerten, ohne Domäne' (@($d.Worker).Count -eq 2 -and $w1.Gruppe -eq 'Büro Standard' -and $w1.SitzungenMax -eq 30 -and $w1.CpuMax -eq 70 -and $w1.SpeicherMax -eq 75)
     Pruefe 'Citrix: Stunde ohne Angabe zum Speicher bleibt dort leer' ($null -eq @($w1.Stunden | Where-Object { $_.Stunde -ne $soll })[0].Speicher)
+    Pruefe 'Citrix: neueste zuerst, wirklich gelesener Zeitraum' (@($c.Anfragen -match 'Sessions\?.*orderby=StartDate%20desc').Count -eq 1 -and @($c.Anfragen -match 'Connections\?.*orderby=CreatedDate%20desc').Count -eq 1 -and
+        ([datetime]$d.Anmeldung.Bis - [datetime]$d.Anmeldung.Von).TotalDays -eq 2 -and $d.AuslastungVon -match '-12-12T' -and $d.AuslastungBis -match '-12-13T' -and $null -eq $d.Einzelplaetze)
+    Pruefe 'Citrix: Auslastung pro Worker abgefragt' (@($c.Anfragen -match 'ResourceUtilizationSummary\?.*MachineId%20eq%2011111111-').Count -eq 2)
+    foreach ($text in $false, $true) {
+        $c = Citrix @{ Persoenlich = $true; AlsText = $text }
+        Pruefe "Citrix: persönliche Arbeitsplätze nur gezählt, ohne Namen (Text: $text)" ($c.Status -eq 'gelesen' -and $c.Daten.Einzelplaetze -eq 2 -and @($c.Daten.Worker).Count -eq 2 -and $c.Json -notmatch 'hans' -and
+            @($c.Anfragen -match 'Machines.*DnsName').Count -eq 1 -and @($c.Anfragen -match 'MachineId%20eq').Count -eq 2)
+    }
+    $c = Citrix @{ Persoenlich = $true; NurPersoenlich = $true }
+    Pruefe 'Citrix: nur persönliche Arbeitsplätze ergibt keine Auslastung, mit Grund' ($c.Status -eq 'teilweise' -and $c.Daten.Einzelplaetze -eq 2 -and @($c.NichtLesbar) -contains 'Worker' -and $c.Grund -match 'persönliche Arbeitsplätze' -and @($c.Anfragen -match 'DnsName|ResourceUtil').Count -eq 0)
+    $c = Citrix @{ OhneFeld = 'SessionSupport' }
+    Pruefe 'Citrix: ohne Angabe zur Art der Gruppe wird kein Worker gelesen' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Worker' -and $c.Grund -match 'mehrere Sitzungen' -and @($c.Anfragen -match 'Machines|ResourceUtil').Count -eq 0)
+    $c = Citrix @{ Status = 500; Bei = 'eq%2011111111-0000-0000-0000-000000000002' }
+    Pruefe 'Citrix: nur vollständig gelesene Worker, danach Schluss' ($c.Status -eq 'teilweise' -and @($c.Daten.Worker).Count -eq 1 -and $c.Grund -match '1 von 2 Workern gelesen')
+    $alt = $script:MaxWorker; $script:MaxWorker = 1; $c = Citrix @{}; $script:MaxWorker = $alt
+    Pruefe 'Citrix: höchstens die erlaubte Zahl Worker, mit Grund' ($c.Status -eq 'teilweise' -and @($c.Daten.Worker).Count -eq 1 -and $c.Grund -match '1 von 2 Workern gelesen')
+    foreach ($n in 'ddc.fremd.example', '8.8.8.8', '134744072', '0x08080808', '172.32.0.1') {
+        $c = Citrix @{} $n
+        Pruefe "Citrix: $n liegt nicht sicher im Netz des Kunden, ohne Anfrage" ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 0 -and $c.Grund -match 'Netz des Kunden')
+    }
+    foreach ($n in 'ddc01', '10.1.2.3', '172.16.0.1', '192.168.1.1', 'DDC01.sub.GEHEIM.test') { $c = Citrix @{} $n; Pruefe "Citrix: $n wird abgefragt" ($c.Status -eq 'gelesen') }
     foreach ($n in 'kunde.cloud.com', 'api.cloud.com', 'X.CITRIX.com', 'citrix.com.') {
         $c = Citrix @{} $n
         Pruefe "Citrix: $n wird abgelehnt, ohne Anfrage" ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 0 -and $c.Grund -match 'Citrix Cloud')
     }
     $c = Citrix @{ Seiten = 3; Fremd = 'fremd.example' }
-    Pruefe 'Citrix: Folgeseite auf anderem Host wird nicht abgerufen, Bereich teilweise' ($c.Status -eq 'teilweise' -and @($c.Anfragen -match 'fremd').Count -eq 0 -and $c.Grund -match 'Folgeseite' -and $c.Daten.Anmeldung.Anzahl -eq 10)
+    Pruefe 'Citrix: Folgeseite mit anderem Servernamen wird beim eigenen Controller gelesen' ($c.Status -eq 'gelesen' -and @($c.Anfragen -match 'fremd').Count -eq 0 -and @($c.Anfragen -like 'Get https://ddc01.geheim.test/*Sessions?*skiptoken*').Count -eq 2 -and $c.Daten.Anmeldung.Anzahl -eq 30)
+    $c = Citrix @{ Seiten = 3; Relativ = $true }
+    Pruefe 'Citrix: Folgeseite ohne Servernamen' ($c.Status -eq 'gelesen' -and $c.Daten.Anmeldung.Anzahl -eq 30)
+    $c = Citrix @{ Seiten = 3; Unklar = $true }
+    Pruefe 'Citrix: unbekannte Folgeseite wird nicht abgerufen, Bereich teilweise' ($c.Status -eq 'teilweise' -and @($c.Anfragen -match 'fremd|anderes').Count -eq 0 -and $c.Grund -match 'Folgeseite' -and $c.Daten.Anmeldung.Anzahl -eq 10)
     $c = Citrix @{ Seiten = 3 }
     Pruefe 'Citrix: Folgeseiten werden gelesen' ($c.Status -eq 'gelesen' -and $c.Daten.Anmeldung.Anzahl -eq 30)
-    $script:MaxSeiten = 2; $c = Citrix @{ Seiten = 3 }; $script:MaxSeiten = 200
+    $alt = $script:MaxSeiten; $script:MaxSeiten = 2; $c = Citrix @{ Seiten = 3 }; $script:MaxSeiten = $alt
     Pruefe 'Citrix: höchstens die erlaubten Seiten, danach teilweise mit Zahl' ($c.Status -eq 'teilweise' -and $c.Daten.Anmeldung.Anzahl -eq 20 -and $c.Grund -match 'nach 2 Seiten')
-    $c = Citrix @{ Status = 429; Bei = 'Sessions'; Einmal = $true }; $c2 = Citrix @{ Status = 429; Bei = 'Sessions' }
+    $c = Citrix @{ Status = 429; Bei = 'Sessions\?'; Einmal = $true }; $c2 = Citrix @{ Status = 429; Bei = 'Sessions\?' }
     Pruefe 'Citrix: 429 wartet einmal, danach Grund' ($c.Status -eq 'gelesen' -and $c.Pausen.Count -eq 1 -and $c2.Pausen.Count -eq 1 -and $c2.Status -eq 'teilweise' -and $c2.Grund -match 'keine Abfragen mehr' -and @($c2.NichtLesbar) -contains 'Anmeldung' -and @($c2.Daten.Worker).Count -eq 2)
     foreach ($n in 401, 403) { $c = Citrix @{ Status = $n; Bei = '.' }; Pruefe "Citrix: $n ergibt «Leserolle in Citrix fehlt»" ($c.Status -eq 'nicht gelesen' -and $c.Grund -eq 'Leserolle in Citrix fehlt' -and $c.Anfragen.Count -eq 1) }
     $c = Citrix @{ Zertifikat = $true }
     Pruefe 'Citrix: Zertifikatsfehler führt nicht zu HTTP' ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 1 -and $c.Grund -match 'Zertifikat')
     $c = Citrix @{ OhneHttps = $true }
-    Pruefe 'Citrix: ohne HTTPS über HTTP, als unverschlüsselt vermerkt' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and @($c.Anfragen -like 'Get http://*').Count -eq 6)
+    Pruefe 'Citrix: ohne HTTPS über HTTP, als unverschlüsselt vermerkt' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and @($c.Anfragen -like 'Get http://*').Count -eq 7)
     $c = Citrix @{ OhneFeld = 'GpoEndDate' }; $g = @($c.Daten.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Gruppenrichtlinien' })[0]
     Pruefe 'Citrix: fehlendes Feld laut $metadata ergibt «keine Werte» für diese Phase' ($g.Anzahl -eq 0 -and $null -eq $g.MedianMs -and @($c.Anfragen -match 'GpoStartDate|GpoEndDate').Count -eq 0 -and @($c.NichtLesbar) -contains 'Anmeldung/Gruppenrichtlinien' -and $c.Status -eq 'teilweise')
     $c = Citrix @{ OhneFeld = 'UptimeInMinutes' }
@@ -278,7 +314,11 @@ Set-Lage
 # Konten und freier Platz kommen auf Windows aus dem Verzeichnis und von der Freigabe. Beides prüft erst der Lauf auf Windows.
 $kontoattrappe = {
     function Get-EigeneSid { 'S-1-5-21-1-2-3-1000' }
-    function Test-Konto([string]$Sid) { if (Get-Lage 'VerzeichnisWeg') { return $false }; $Sid -ne 'S-1-5-21-1-2-3-1106' }
+    # Wie Windows: antwortet auch ohne Verbindung aus dem Zwischenspeicher
+    function Test-Konto([string]$Sid) { $Sid -notin 'S-1-5-21-1-2-3-1106', 'S-1-5-21-1-2-3-1108' }
+    function Find-Verzeichniskonto([string]$Sid) {
+        if ((Get-Lage 'VerzeichnisWeg') -or ((Get-Lage 'VerzeichnisFaelltAus') -and $Sid -eq 'S-1-5-21-1-2-3-1106')) { throw 'GEHEIM' }
+        $Sid -notin 'S-1-5-21-1-2-3-1106', 'S-1-5-21-1-2-3-1107' }
     function Get-Freigabeplatz([string]$Freigabe) { if (Get-Lage 'PlatzUnlesbar') { throw 'GEHEIM' }; @{ FreiGB = 1100; GesamtGB = 8000 } }
 }
 . $kontoattrappe
@@ -289,6 +329,18 @@ Pruefe 'Container: verwaist nur bei Konto der eigenen Domäne, das sich nicht au
 Pruefe 'Container: SID aus Entra ID oder fremder Domäne zählt als nicht prüfbar' ($d.KontoNichtPruefbar -eq 4)
 Pruefe 'Container: ohne Änderung seit 90 Tagen, freier Platz' ($d.Ohne90Tage -eq 2 -and $d.FreiGB -eq 1100 -and $d.GesamtGB -eq 8000)
 Pruefe 'Container: weder Name noch SID noch Pfad im Ergebnis' ($c.Json -notmatch "erika|hans|GEHEIM|S-1-|files01|fslogix|Konto-\d")
+$c = Container @{ Container = 'hans_S-1-5-21-1-2-3-1105-2024\a.vhdx', 'Sicherung-S-1-5-21-1-2-3-1105-20261201\b.vhdx', 'x_S-1-5-21-1-2-3-11050000-1\b.vhdx' }
+Pruefe 'Container: SID mit angehängter Zahl ist nicht prüfbar statt verwaist' ($c.Daten.Verwaist.Anzahl -eq 2 -and $c.Daten.KontoNichtPruefbar -eq 7)
+$c = Container @{ Container = 'a_S-1-5-21-1-2-3-1107\a.vhdx', 'b_S-1-5-21-1-2-3-1108\b.vhdx' }
+Pruefe 'Container: verwaist nur, wenn Verzeichnis und Windows das Konto nicht kennen' ($c.Daten.Verwaist.Anzahl -eq 2)
+$c = Container @{ VerzeichnisFaelltAus = $true }
+Pruefe 'Container: Verzeichnis fällt unterwegs aus → nichts ist verwaist' ($c.Status -eq 'teilweise' -and $null -eq $c.Daten.Verwaist -and $c.Daten.KontoNichtPruefbar -eq 7)
+$c = Container @{ Container = 'GEHEIM Ordner\Tief\Tiefer\z.vhdx', 'GEHEIM Ordner\Tief\Auch\z.vhdx' }
+Pruefe 'Container: tiefere Ordner ergeben teilweise mit Anzahl' ($c.Status -eq 'teilweise' -and $c.Grund -match '^2 tiefere Ordner nicht gelesen' -and $c.Daten.Anzahl -eq 7 -and $c.Grund -notmatch 'GEHEIM')
+foreach ($p in '\\files01\fslogix$\GEHEIM Ordner', '\\files01.x\a\b', '\\geheim.test\profile', '\\GEHEIMDOM\profile') { Pruefe "Container: Platz bei Unterordner oder Namensraum nicht prüfbar, $($p.Length)" (Get-Platzhindernis $p) }
+Pruefe 'Container: Platz einer einfachen Freigabe ist prüfbar' (-not (Get-Platzhindernis '\\files01\fslogix$'))
+Set-Lage; $c = Read-Container '\\files01\fslogix$\GEHEIM Ordner'
+Pruefe 'Container: Unterordner als Freigabe lässt den freien Platz weg, mit Grund' ($c.Status -eq 'teilweise' -and $null -eq $c.Daten.FreiGB -and @($c.NichtLesbar) -contains 'FreiGB' -and $c.Grund -match 'ohne Unterordner')
 $c = Container @{ VerzeichnisWeg = $true }
 Pruefe 'Container: eigenes Konto nicht auflösbar → Verwaist ist null, Grund genannt' ($c.Status -eq 'teilweise' -and $c.Daten.Contains('Verwaist') -and $null -eq $c.Daten.Verwaist -and $c.Daten.KontoNichtPruefbar -eq 7 -and $c.Grund -match 'Verzeichnis' -and $c.Daten.Anzahl -eq 7)
 $c = Container @{ OrdnerGesperrt = $true }
@@ -365,8 +417,8 @@ Pruefe 'Verwaltungsserver: Richtlinien, Citrix und Container, ohne Personen' (@(
 
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
 function Angabe([string]$C, [string]$F) { Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); DeliveryController = $C; Containerfreigabe = $F } }
-$falsch = @(@('ddc01/x', ''), @('http://ddc01', ''), @('ddc01 x', ''), @('kunde.cloud.com', ''), @('', 'C:\Profile'), @('', '\\srv'), @('', '\\srv\a"b'), @('', '\\srv\a\..\b')) | Where-Object { -not (Angabe $_[0] $_[1]) }
-Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.muster.example' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
+$falsch = @(@('ddc01/x', ''), @('http://ddc01', ''), @('ddc01 x', ''), @('kunde.cloud.com', ''), @('ddc.fremd.example', ''), @('8.8.8.8', ''), @('', 'C:\Profile'), @('', '\\srv'), @('', '\\srv\a"b'), @('', '\\srv\a\..\b')) | Where-Object { -not (Angabe $_[0] $_[1]) }
+Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.geheim.test' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
 # --- Textmodus ---
 function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }
 function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }

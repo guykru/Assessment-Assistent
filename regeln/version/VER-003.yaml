@@ -2,23 +2,19 @@ id: VER-003
 titel: Microsoft 365 Apps laufen auf einem nicht mehr unterstützten Windows Server
 bereich: version
 gilt_fuer: citrix-worker
-pfad: version/Windows/ProductName
-vergleich: fehlt
-sollwert:
-  - 'Windows Server 2016 Standard'
-  - 'Windows Server 2016 Datacenter'
-  - 'Windows Server 2019 Standard'
-  - 'Windows Server 2019 Datacenter'
-  - 'Windows Server 2022 Standard'
-  - 'Windows Server 2022 Datacenter'
-  - 'Windows Server 2022 Datacenter Azure Edition'
+pfad: version/Windows/Build
+vergleich: mindestens
+sollwert: 10.0.26100
 nur_wenn:
-  pfad: version/Office/ProductReleaseIds
-  vergleich: enthaelt
-  sollwert: O365ProPlusRetail
-  standardwert: keine
+  - pfad: version/Office/ProductReleaseIds
+    vergleich: enthaelt
+    sollwert: O365ProPlusRetail
+    standardwert: keine
+  - pfad: version/Windows/InstallationType
+    vergleich: gleich
+    sollwert: [Server, Server Core]
 schwere: hoch
-begruendung: Microsoft unterstützt Microsoft 365 Apps nur während des Mainstream-Supports von Windows Server. Er endete für 2016 und 2019 im Oktober 2025 und für 2022 im Oktober 2026. Sicherheitsupdates folgen noch bis 10. Oktober 2028.
+begruendung: Microsoft unterstützt Microsoft 365 Apps nur während des Mainstream-Supports von Windows Server. Er endete für 2016 und 2019 im Oktober 2025 und für 2022 im Oktober 2026. Für diese drei folgen Sicherheitsupdates noch bis 10. Oktober 2028, ältere Versionen sind ganz ohne Support.
 massnahme: Wechsel auf Windows Server 2025 oder eine unterstützte Version von Windows 11 planen.
 quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
 geprueft_am: 2026-11-21

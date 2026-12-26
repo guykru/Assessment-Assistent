@@ -24,10 +24,7 @@ public static partial class Pruefer
         // Der Bereich der Regel kommt zuerst: Fehlt er ganz, sagt auch «nur_wenn» nichts Verlässliches.
         if (BereichFehlt(pruefung.Pfade[0], daten) is { } fehlt) return Ergebnis(Status.NichtPruefbar, "", fehlt);
 
-        if (regel.NurWenn is { } bedingung)
-        {
-            if (Voraussetzung(bedingung, daten) is var (zustand, hindernis)) return Ergebnis(zustand, "", hindernis);
-        }
+        if (Voraussetzung(regel.NurWenn, daten) is var (zustand, hindernis)) return Ergebnis(zustand, "", hindernis);
 
         var (status, gelesen, warum) = Bewerte(pruefung, regel.Standardwert, daten);
         return Ergebnis(status, gelesen, warum);
@@ -35,16 +32,14 @@ public static partial class Pruefer
         Einzelergebnis Ergebnis(Status s, string wert, string grund) => new(daten.System, s, wert, grund);
     }
 
-    /// <summary>Leer, wenn die Voraussetzung zutrifft. Sonst, warum die Regel keine Aussage macht.</summary>
-    internal static (Status Status, string Grund)? Voraussetzung(Bedingung nurWenn, SystemDaten daten)
+    /// <summary>Leer, wenn alle Voraussetzungen zutreffen. Sonst, warum die Regel keine Aussage macht.</summary>
+    internal static (Status Status, string Grund)? Voraussetzung(IReadOnlyList<Bedingung> nurWenn, SystemDaten daten)
     {
-        var (zutreffend, _, grund) = Bewerte(nurWenn, nurWenn.Standardwert, daten);
-        return zutreffend switch
-        {
-            Status.NichtPruefbar => (Status.NichtPruefbar, "Voraussetzung nicht prüfbar: " + grund),
-            Status.Abweichend => (Status.NichtAnwendbar, "Voraussetzung trifft nicht zu"),
-            _ => null,
-        };
+        var alle = nurWenn.Select(b => Bewerte(b, b.Standardwert, daten)).ToArray();
+        // Trifft eine sicher nicht zu, spielt eine Lücke bei den anderen keine Rolle
+        if (alle.Any(v => v.Status == Status.Abweichend)) return (Status.NichtAnwendbar, "Voraussetzung trifft nicht zu");
+        var offen = alle.Where(v => v.Status == Status.NichtPruefbar).ToArray();
+        return offen.Length == 0 ? null : (Status.NichtPruefbar, "Voraussetzung nicht prüfbar: " + offen[0].Grund);
     }
 
     private static (Status Status, string Gelesen, string Grund) Bewerte(Bedingung b, string? standard, SystemDaten daten)
