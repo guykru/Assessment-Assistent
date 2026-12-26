@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Regeln;
 
@@ -165,18 +166,67 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Equal(409, Assert.Throws<Abgelehnt>(_demo.Einschalten).Status);
     }
 
+    private static readonly string[] Bestaetigt = ["DEF-001", "DEF-002", "DEF-003", "DEF-004", "DEF-005", "DEF-006", "FSL-001", "FSL-002", "FSL-003", "FSL-004"];
+
     [Fact]
-    public void Beispielregeln_sind_gekennzeichnet()
+    public void Demo_nutzt_die_bestaetigten_Regeln()
+    {
+        var echt = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln.ToDictionary(r => r.Id);
+        var demo = DemoDaten.Regeln().Regeln.Where(r => r.Bereich is "defender" or "fslogix").ToArray();
+        Assert.Equal(Bestaetigt, demo.Select(r => r.Id));
+        Assert.All(demo, r => Assert.Equal((echt[r.Id].Titel, echt[r.Id].Quelle, echt[r.Id].GeprueftAm), (r.Titel, r.Quelle, r.GeprueftAm)));
+    }
+
+    [Fact]
+    public void Jede_bestaetigte_Regel_ist_in_der_Demo_pruefbar()
+    {
+        _demo.Einschalten();
+        foreach (var kunde in new[] { "Test AG", "Demo GmbH" })
+            Assert.All(Befunde(_demo, kunde).Where(b => Bestaetigt.Contains(b.Ergebnis.Regel.Id)), b => Assert.True(b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt, $"{kunde}: {b.Ergebnis.Regel.Id}"));
+    }
+
+    [Fact]
+    public void Jede_Demo_Akte_mit_Bewertung_ergibt_beide_Berichte()
+    {
+        _demo.Einschalten();
+        var ki = new KiHinweise(_demo.Aktuell, DemoDaten.Regeln(), null!, new(), null!);
+        var sammler = new Berichtssammler(_demo.Aktuell, ki);
+        foreach (var akte in Kunden(_demo).Where(a => a.Stand is Aktenstand.BerichtBereit or Aktenstand.Abgeschlossen))
+            foreach (var art in Enum.GetValues<Berichtsart>())
+            {
+                var inhalt = sammler.Sammle(akte.Id, art);
+                var (pdf, word) = (PdfBericht.Erstelle(inhalt), WordBericht.Erstelle(inhalt));
+                if (Environment.GetEnvironmentVariable("PDF_ABLEGEN") is { } ordner)
+                {
+                    File.WriteAllBytes(Path.Combine(ordner, inhalt.Dateiname("pdf")), pdf);
+                    File.WriteAllBytes(Path.Combine(ordner, inhalt.Dateiname("docx")), word);
+                }
+                Assert.StartsWith($"DEMO {akte.Name}", inhalt.Dateiname("pdf"));
+                using var d = UglyToad.PdfPig.PdfDocument.Open(pdf);
+                Assert.All(d.GetPages(), s => Assert.Contains("DEMO", string.Concat(s.Letters.Select(b => b.Value))));
+                if (art == Berichtsart.EineSeite) Assert.Equal(1, d.NumberOfPages);
+                Assert.Equal("PK"u8.ToArray(), word[..2]);
+            }
+    }
+
+    [Fact]
+    public void Demo_enthaelt_einen_uebernommenen_KiHinweis()
+    {
+        _demo.Einschalten();
+        var test = Kunden(_demo).Single(a => a.Name == "Test AG").Id;
+        var hinweis = Assert.Single(new KiHinweise(_demo.Aktuell, DemoDaten.Regeln(), null!, new(), null!).Offene(test), o => o.Hinweis is { Uebernommen: true }).Hinweis!;
+        Assert.Equal("Erfundenes Beispiel", hinweis.Modell);
+    }
+
+    [Fact]
+    public void Uebrige_Regeln_der_Demo_sind_als_Beispiel_gekennzeichnet()
     {
         var satz = DemoDaten.Regeln();
         Assert.Empty(satz.Fehler);
-        Assert.True(satz.Regeln.Count >= 12);
         Assert.Equal("Demo", satz.Stand);
-        Assert.All(satz.Regeln, r =>
-        {
-            Assert.StartsWith("DEMO-", r.Id);
-            Assert.EndsWith("(Beispiel, keine geprüfte Regel)", r.Begruendung);
-        });
+        var beispiele = satz.Regeln.Where(r => !Bestaetigt.Contains(r.Id)).ToArray();
+        Assert.Equal(["DEMO-EVT-001", "DEMO-EVT-002", "DEMO-EVT-003", "DEMO-VER-001", "DEMO-VER-002", "DEMO-VER-003"], beispiele.Select(r => r.Id));
+        Assert.All(beispiele, r => Assert.EndsWith("(Beispiel, keine geprüfte Regel)", r.Begruendung));
         Assert.Equal(["defender", "ereignis", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
     }
 
@@ -207,12 +257,12 @@ public abstract class DemoTestsBasis : IDisposable
 
         await Schalte("ein");
         Assert.True((await Hole("zustand")).GetProperty("demo").GetBoolean());
-        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() >= 12);
+        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 16);
         var muster = (await Hole("akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
         // Auch eine neue Bewertung in der Demo nutzt die Beispielregeln.
         (await c.PostAsync($"/api/akten/{muster}/bewerten", null)).EnsureSuccessStatusCode();
         Assert.All((await Hole($"akten/{muster}/befunde")).GetProperty("befunde").EnumerateArray(),
-            b => Assert.StartsWith("DEMO-", b.GetProperty("regel").GetProperty("id").GetString()));
+            b => Assert.Contains(b.GetProperty("regel").GetProperty("id").GetString(), DemoDaten.Regeln().Regeln.Select(r => r.Id)));
 
         await Schalte("zurueck");
         await Schalte("aus");

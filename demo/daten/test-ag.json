@@ -4,14 +4,20 @@
     "Modus": "Worker", "Beginn": "2026-12-11T10:15:00",
     "Systeme": ["VDA-101", "VDA-102", "VDA-103"],
     "Bereiche": {
-      "defender": { "Daten": { "Status": { "Manipulationsschutz": true, "Echtzeitschutz": true, "CloudSchutz": false }, "Ausschluesse": { "Container": false }, "Scan": { "BeimAnmelden": false }, "Signaturen": { "AlterInTagen": 5 } } },
-      "fslogix": { "Daten": { "Profiles": { "Enabled": 1, "GroesseInMB": 40000, "CloudCache": 1, "AnzahlOrte": 1, "LokalesProfilLoeschen": 1 }, "Logging": { "AufbewahrungTage": 14 } } },
+      "defender": { "Daten": { "Zustand": { "AMRunningMode": "Normal", "RealTimeProtectionEnabled": true }, "Einstellungen": { "MAPSReporting": 0, "ExclusionPath": [], "ExclusionExtension": [], "ExclusionProcess": [], "RandomizeScheduleTaskTimes": true } } },
+      "fslogix": { "Daten": { "HKLM\\SOFTWARE\\FSLogix\\Profiles": { "Enabled": 1, "VolumeType": "vhdx", "DeleteLocalProfileWhenVHDShouldApply": 0, "RoamIdentity": 0, "ReAttachRetryCount": 3 } } },
       "version": { "Status": "nicht gelesen", "Grund": "Abfrage der installierten Programme gesperrt" },
       "ereignis": { "Daten": { "TageGewaehlt": 14, "LetzterStart": "2026-12-09T03:10:00", "Protokolle": [{ "Name": "Application", "Lesbar": true, "Grund": "", "AeltesterEintrag": "2026-11-20T08:00:00", "TageGelesen": 14 }], "Quellen": [{ "Quelle": "Application Error", "Protokoll": "Application", "Ids": [1000], "Gelesen": true, "Grund": "" }, { "Quelle": "Outlook", "Protokoll": "Application", "Ids": [59], "Gelesen": true, "Grund": "" }, { "Quelle": "Microsoft-Windows-User Profiles Service", "Protokoll": "Application", "Ids": [1511], "Gelesen": true, "Grund": "" }], "Gruppen": [], "Weitere": [] } }
     },
     "Anders": {
-      "VDA-102": { "ereignis": { "Gruppen": [{ "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "OUTLOOK.EXE", "Modul": "beispiel-addin.dll", "Code": "0xC0000005", "Textklasse": "", "Anzahl": 2 }], "Weitere": [{ "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016, "Protokoll": "System", "Stufe": "Warnung", "Anzahl": 37 }] } }
+      "VDA-102": { "defender": { "Zustand": { "AMRunningMode": "Normal", "RealTimeProtectionEnabled": false } }, "ereignis": { "Gruppen": [{ "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "OUTLOOK.EXE", "Modul": "beispiel-addin.dll", "Code": "0xC0000005", "Textklasse": "", "Anzahl": 2 }], "Weitere": [{ "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016, "Protokoll": "System", "Stufe": "Warnung", "Anzahl": 37 }] } }
     }
+  }],
+  "KiHinweise": [{
+    "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016,
+    "Ursache": "Ein Dienst versucht, eine Komponente ohne passende Startberechtigung zu starten.",
+    "Empfehlung": "Prüfen, ob gleichzeitig ein Programm versagt. Sonst besteht meist kein Handlungsbedarf.",
+    "Uebernommen": true
   }],
   "VorschlagWaehlen": true
 }

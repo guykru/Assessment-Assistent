@@ -31,6 +31,9 @@ erwarte "Sammler-Paket" 200 "$(curl -s -o /dev/null -w '%{http_code}' $url/api/s
 erwarte "Port nur am eigenen Gerät" '127.0.0.1:5090' "$(docker compose port app 8080)"
 erwarte "Akte anlegen" 'Muster AG' "$(curl -s -H 'Content-Type: application/json' -d '{"name":"Muster AG"}' $url/api/akten)"
 erwarte "Demo einschalten" 204 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/api/demo/ein)"
+akte=$(curl -s $url/api/akten | grep -o '"id":[0-9]*,"name":"Test AG"' | grep -o '[0-9]*' | head -1)
+erwarte "PDF ohne Schriften des Systems" '%PDF' "$(curl -s -X POST "$url/api/akten/$akte/berichte/voll/pdf" | head -c 4)"
+erwarte "Word" 'PK' "$(curl -s -X POST "$url/api/akten/$akte/berichte/eine-seite/docx" | head -c 2)"
 starte --force-recreate
 erwarte "Demo ist nach dem Ersetzen noch an" '"demo":true' "$(curl -s $url/api/zustand)"
 erwarte "Demo beenden" 204 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/api/demo/aus)"

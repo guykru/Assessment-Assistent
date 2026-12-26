@@ -5,6 +5,10 @@ gilt_fuer: citrix-worker
 pfad: version/Teams
 vergleich: mindestens
 sollwert: 9.9.300
+nur_wenn:
+  pfad: version/TeamsInstalliert
+  vergleich: gleich
+  sollwert: true
 schwere: tief
 begruendung: Alte Versionen verlieren Funktionen. Die Nummer ist erfunden. (Beispiel, keine geprüfte Regel)
 massnahme: Teams im Basis-Image erneuern.
