@@ -1,7 +1,9 @@
 @echo off
 rem Startet den Wegwerf-Versuch des Sammlers (liest nur).
 rem Muss im gleichen Ordner liegen wie Sammler-Versuch.ps1.
-rem Aendert keine Execution Policy und fordert keine Administratorrechte an.
+rem Umgeht die Execution Policy nur fuer diesen einen Aufruf. Am System wird nichts geaendert.
+rem Eine per Gruppenrichtlinie gesetzte Execution Policy, AppLocker und WDAC gelten weiterhin.
+rem Fordert keine Administratorrechte an.
 setlocal
 title Assessment Assistent - Sammler (Versuch)
 
@@ -41,11 +43,11 @@ set "MODUS=Verwaltungsserver"
 
 :start
 echo.
-"%PS%" -NoProfile -File "%SKRIPT%" -Modus %MODUS%
+"%PS%" -NoProfile -ExecutionPolicy Bypass -File "%SKRIPT%" -Modus %MODUS%
 if errorlevel 1 (
     echo.
     echo Das Skript wurde blockiert oder mit einem Fehler beendet.
-    echo Bitte nur die Art der Blockade notieren, nichts umgehen.
+    echo Bitte die Art der Blockade notieren (Gruppenrichtlinie, AppLocker, WDAC).
 )
 
 :ende

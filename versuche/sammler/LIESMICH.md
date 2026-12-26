@@ -14,12 +14,12 @@ Zweck: herausfinden, was auf echten Systemen lesbar ist und welche Rechte nötig
 
 1. `Sammler-Versuch.ps1` und `Sammler-starten.cmd` in einen leeren Ordner auf **einem** Test-Worker kopieren.
 2. `Sammler-starten.cmd` doppelklicken, also **ohne** Administratorrechte, und den Modus wählen. Von Hand geht es auch:
-   `powershell.exe -NoProfile -File .\Sammler-Versuch.ps1 -Modus Worker`
+   `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Sammler-Versuch.ps1 -Modus Worker`
 3. Dasselbe mit Rechtsklick, «Als Administrator ausführen» wiederholen. Der Unterschied zeigt, welche Rechte nötig sind.
 4. Beides auf dem Verwaltungsserver mit dem Modus «Verwaltungsserver» wiederholen.
 5. Erst wenn das sauber lief, auf weitere Worker gehen.
 
-Startet das Skript nicht (Execution Policy, AppLocker, WDAC): nichts umgehen, nur die Art der Blockade notieren. Auch das ist ein Ergebnis. Eine Ausnahme bestimmt der Kunde.
+Die Startdatei umgeht die Execution Policy nur für diesen einen Aufruf, am System ändert sich nichts (Entscheid Guy, 26.12.2026). Eine per Gruppenrichtlinie gesetzte Execution Policy, AppLocker und WDAC gelten weiterhin. Startet das Skript deshalb nicht, nur die Art der Blockade notieren. Auch das ist ein Ergebnis. Eine Ausnahme bestimmt der Kunde.
 
 ## Was zurückkommt
 
