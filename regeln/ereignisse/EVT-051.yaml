@@ -1,0 +1,12 @@
+id: EVT-051
+titel: VDA verliert die Verbindung zu einem Delivery Controller
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Citrix Desktop Service/1002
+ab: schwelle
+nicht_neben: Citrix Desktop Service/1022
+schwere: hoch
+begruendung: Die Registrierung scheitert zeitweise, weil ein Delivery Controller nicht rechtzeitig antwortet.
+massnahme: Netz zwischen Worker und Delivery Controller prüfen, auch ob «Receive Window Auto-Tuning» auf beiden Seiten gleich eingestellt ist.
+quelle: https://support.citrix.com/external/article/133768/intermittent-xendesktop-registration-fai.html
+geprueft_am: 2026-12-26

@@ -1,0 +1,11 @@
+id: EVT-041
+titel: Aktion gegen Schadsoftware fehlgeschlagen
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Microsoft-Windows-Windows Defender/1008, Microsoft-Windows-Windows Defender/1119]
+ab: 1
+schwere: hoch
+begruendung: Defender konnte einen Fund nicht wie vorgesehen behandeln, der Worker ist möglicherweise nicht geschützt.
+massnahme: Signaturen aktualisieren, erneut scannen und prüfen, ob der Fund entfernt ist.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+geprueft_am: 2026-12-19

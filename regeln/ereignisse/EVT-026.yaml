@@ -1,0 +1,11 @@
+id: EVT-026
+titel: Dateisystem beschädigt
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Ntfs/55, Microsoft-Windows-Ntfs/55]
+ab: 1
+schwere: hoch
+begruendung: Dateien auf dem Laufwerk können unlesbar sein.
+massnahme: Das Laufwerk mit chkdsk prüfen lassen, dazu Datenträger, Controller und Treiber. Betrifft es das Image, das Image neu erstellen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
+geprueft_am: 2026-11-12

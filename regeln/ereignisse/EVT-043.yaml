@@ -1,0 +1,12 @@
+id: EVT-043
+titel: Echtzeitschutz ausgefallen oder ausgeschaltet
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Microsoft-Windows-Windows Defender/3002, Microsoft-Windows-Windows Defender/5001, Microsoft-Windows-Windows Defender/5008, Microsoft-Windows-Windows Defender/5010, Microsoft-Windows-Windows Defender/5012]
+ab: 1
+zaehlweise: hoechste
+schwere: hoch
+begruendung: Solange der Schutz fehlt, prüft Defender Dateien nicht oder nur teilweise.
+massnahme: Klären, ob ein anderer Virenschutz oder eine Richtlinie Defender abschaltet, sonst den Worker neu starten und vollständig scannen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+geprueft_am: 2026-12-19

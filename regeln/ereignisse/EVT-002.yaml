@@ -1,0 +1,12 @@
+id: EVT-002
+titel: .NET-Anwendung stürzt ab
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: .NET Runtime/1026
+ab: schwelle
+nicht_neben: Application Error/1000
+schwere: hoch
+begruendung: Die Anwendung behandelt einen eigenen Fehler nicht und wird beendet.
+massnahme: Den Fehler und die Aufrufliste im Ereignis auf dem Worker ansehen und dem Hersteller der Anwendung melden.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/site-behavior-performance/process-termination-crash
+geprueft_am: 2026-10-30

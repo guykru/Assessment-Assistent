@@ -1,0 +1,8 @@
+# Erwarteter Eintrag auf Geräten, die nur in Entra ID eingebunden sind. Laut Microsoft gefahrlos ignorierbar.
+art: ausnahme
+id: AUS-001
+ereignis: Microsoft-FSLogix-Apps/26
+textklasse: Gruppen-SIDs des Computers
+nur_auf: nur-entra
+quelle: https://learn.microsoft.com/en-us/fslogix/troubleshooting-known-issues
+geprueft_am: 2026-12-10

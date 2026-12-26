@@ -1,0 +1,11 @@
+id: EVT-044
+titel: Manipulationsschutz hat eine Änderung blockiert
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-Windows Defender/5013
+ab: schwelle
+schwere: mittel
+begruendung: Etwas versucht, geschützte Einstellungen von Defender zu ändern, zum Beispiel eine alte Richtlinie oder ein Skript.
+massnahme: Die im Ereignis genannte Einstellung ansehen und die Stelle finden, die sie ändern will.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+geprueft_am: 2026-12-19

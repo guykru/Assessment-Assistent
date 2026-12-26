@@ -1,0 +1,11 @@
+id: EVT-011
+titel: Profil beim Abmelden noch in Gebrauch
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-User Profiles Service/1530
+ab: schwelle
+schwere: tief
+begruendung: Ein Programm gibt das Profil beim Abmelden nicht frei, Windows schliesst es dann selbst.
+massnahme: Das im Ereignis genannte Programm untersuchen, das Verhalten von Windows selbst ist vorgesehen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/event-1530-application-log
+geprueft_am: 2026-11-17

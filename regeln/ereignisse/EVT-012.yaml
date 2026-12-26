@@ -1,0 +1,11 @@
+id: EVT-012
+titel: Registry-Datei des Profils lässt sich nicht laden
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-User Profiles Service/1542
+ab: 1
+schwere: hoch
+begruendung: Ohne diese Datei wird das Profil nicht richtig geladen.
+massnahme: Schreibschutz und Berechtigungen von NTUSER.DAT und UsrClass.dat im betroffenen Profil und im Standardprofil prüfen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/desktop-location-unavailable
+geprueft_am: 2026-11-30

@@ -1,0 +1,12 @@
+id: EVT-020
+titel: Unerwarteter Neustart
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]
+ab: schwelle
+zaehlweise: hoechste
+schwere: hoch
+begruendung: Der Worker wurde nicht sauber heruntergefahren, offene Sitzungen brechen dabei ab.
+massnahme: Prüfen, ob Hypervisor oder Provisioning die Worker hart ausschaltet, und nach Bluescreens und neuen Treibern suchen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs
+geprueft_am: 2026-12-23

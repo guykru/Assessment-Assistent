@@ -2,7 +2,7 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-Noch leer: Die ersten geprüften Regeln folgen aus der Regelrecherche (offen).
+`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. Die Aussagen sind an der Quelle nachgelesen, die fachliche Prüfung durch Guy ist **offen**. Regeln zu Defender, FSLogix und Versionen folgen aus der Regelrecherche (offen).
 
 ```yaml
 id: FSL-001
@@ -26,6 +26,36 @@ nur_wenn:                   # sonst «nicht anwendbar»
   vergleich: gleich
   sollwert: PLATZHALTER
 ```
+
+## Ereignisregeln
+
+Bei `bereich: ereignis` stehen statt `pfad`, `vergleich` und `sollwert` diese Felder:
+
+```yaml
+ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]   # Quelle/ID, eine oder mehrere
+ab: schwelle                # schwelle (Einstellungen der App) | 1 (ein einzelnes genügt)
+zaehlweise: hoechste        # wahlfrei. summe | hoechste: mehrere Ereignisse melden dasselbe Problem
+nicht_neben: Application Error/1000   # wahlfrei: zählt nicht, wenn dasselbe Programm dort schon vorkommt
+```
+
+- Die Schwelle ist immer ein Erfahrungswert von fleXunite, auch bei `ab: 1`.
+- Nur IDs verwenden, die der Sammler liest (`$script:Ereignisliste` in `sammler/Sammler.ps1`).
+- Forenbeiträge gelten nicht als Quelle, auch nicht auf learn.microsoft.com.
+- `geprueft_am` ist der Tag, von dem die gelesene Fassung der Seite stammt.
+
+Bekannte harmlose Ereignisse stehen als Ausnahme in einer eigenen Datei:
+
+```yaml
+art: ausnahme
+id: AUS-002
+ereignis: NETLOGON/5719
+code: "0xC00000E5"          # code oder textklasse ist Pflicht
+nur_auf: server-2025        # wahlfrei. server-2025 | nur-entra
+quelle: https://PLATZHALTER-HERSTELLERSEITE
+geprueft_am: 2026-12-26
+```
+
+## Hinweise
 
 - `pfad` und `sollwert` dürfen Listen sein. Von mehreren Pfaden zählt der erste vorhandene.
 - `anzahl` erwartet `3`, `<=3` oder `>=3`. Werte mit `>` am Anfang in Anführungszeichen setzen.
