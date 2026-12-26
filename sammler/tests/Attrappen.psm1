@@ -89,6 +89,7 @@ function Set-Lage([hashtable]$Neu) {
 }
 Set-Lage
 
+function whoami { if ($script:lage.Admin) { 'Mandatory Label\High S-1-16-12288' } else { 'Mandatory Label\Medium S-1-16-8192' } }
 function Get-MpPreference { [CmdletBinding()] param()
     if ($script:lage.DefenderAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus auf GEHEIM' 0))) }
     $pfade = @('C:\Users\erika.muster\Werkzeug'); if (-not $script:lage.Admin) { $pfade = @('N/A: Must be an administrator to view exclusions') }
@@ -115,17 +116,17 @@ $script:registry = @{
 }
 function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
-function Test-Path { [CmdletBinding()] param($Path, $LiteralPath)
+function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
     Microsoft.PowerShell.Management\Test-Path @PSBoundParameters }
-function Get-Item { [CmdletBinding()] param($LiteralPath)
+function Get-Item { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Force)
     if ($LiteralPath -like 'HKLM:*') { return New-Schluessel $LiteralPath }
     Microsoft.PowerShell.Management\Get-Item @PSBoundParameters }
 function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     if ((Get-Sichtbar) -notcontains $LiteralPath) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'fehlt' 0))) }
     $w = $script:registry[$LiteralPath]; if (-not $w) { return }
     $o = New-Objekt $w; $o | Add-Member PSPath $LiteralPath; $o }
-function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Recurse, [switch]$File, [switch]$Directory)
+function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Recurse, [switch]$File, [switch]$Directory, [switch]$Force, $Filter)
     $p = "$Path$LiteralPath"
     if ($p -like '\\*\SYSVOL\*') {
         if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }

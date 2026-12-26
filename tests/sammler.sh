@@ -7,5 +7,10 @@ version=7.6.11
 werkzeug="${TMPDIR:-/tmp}/sammler-pwsh-$version"
 [ -x "$werkzeug/pwsh" ] || dotnet tool install --tool-path "$werkzeug" PowerShell --version "$version" >/dev/null
 
-"$werkzeug/pwsh" -NoProfile -File sammler/tests/Test-Sammler.ps1
+zips=$(mktemp -d)
+trap 'rm -rf "$zips"' EXIT
+"$werkzeug/pwsh" -NoProfile -File sammler/tests/Test-Sammler.ps1 -ZipOrdner "$zips"
 "$werkzeug/pwsh" -NoProfile -File sammler/tests/Test-Sammler.ps1 -Eingeschraenkt
+
+# Vertrag: Die App liest, was das Skript geschrieben hat
+SAMMLER_ZIPS="$zips" dotnet test tests/AssessmentAssistent.Tests --filter Category=Sammlervertrag --nologo

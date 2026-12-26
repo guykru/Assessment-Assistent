@@ -480,6 +480,35 @@ function Write-Datei([string]$Pfad, $Inhalt) {
     if (-not (Test-Path -LiteralPath $ordner)) { New-Arbeitsordner $ordner }
     Set-Content -LiteralPath $ziel -Value $Inhalt -Encoding UTF8
 }
+function Write-Json([string]$Pfad, $Daten) { Write-Datei $Pfad (ConvertTo-Json -InputObject $Daten -Depth 8) }
+
+# Entfernt nur den Ordner, den dieser Lauf selbst angelegt hat
+function Remove-Arbeitsordner {
+    if ($script:Arbeit -and (Test-Path -LiteralPath $script:Arbeit)) { Remove-Item -LiteralPath $script:Arbeit -Recurse }
+    $script:Arbeit = $null
+}
+
+# Freier Name im Zielordner: zuerst mit Datum, dann mit Uhrzeit, dann mit Nummer
+function Get-FreierName([string]$Zielordner, [string]$Name, [datetime]$Zeit, [string]$Endung) {
+    $tag = $Zeit.ToString('yyyy-MM-dd'); $namen = @("${Name}_$tag", "${Name}_${tag}_$($Zeit.ToString('HHmmss'))")
+    $namen += 2..99 | ForEach-Object { "$($namen[1])_$_" }
+    foreach ($n in $namen) { $pfad = Join-Path $Zielordner "$n.$Endung"; if (-not (Test-Path -LiteralPath $pfad)) { return $pfad } }
+    throw 'Kein freier Dateiname im Zielordner'
+}
+
+# Prüfsummen, ZIP und Testbericht. Vorhandene Dateien werden nie überschrieben.
+function Write-Paket([string]$Zielordner, [string]$System, [datetime]$Zeit, [string]$Bericht) {
+    $wurzel = (Get-Item -LiteralPath $script:Arbeit).FullName
+    $summen = foreach ($d in @(Get-ChildItem -LiteralPath $wurzel -Recurse -File)) {
+        (Get-FileHash -LiteralPath $d.FullName -Algorithm SHA256).Hash + '  ' + ($d.FullName.Substring($wurzel.Length + 1) -replace '\\', '/')
+    }
+    Write-Datei 'pruefsummen.txt' $summen
+    $zip = Get-FreierName $Zielordner $System $Zeit 'zip'
+    Compress-Archive -Path (Join-Path $wurzel '*') -DestinationPath $zip
+    $text = Get-FreierName $Zielordner 'Testbericht' $Zeit 'txt'
+    Set-Content -LiteralPath $text -Value $Bericht -Encoding UTF8
+    @{ Zip = $zip; Sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash; Testbericht = $text }
+}
 
 # =====================================================================
 # Lesen: Gruppenrichtlinien
@@ -508,6 +537,117 @@ function Read-Gpo([string]$System) {
     }
     catch { $luecken += 'Abgleich mit SYSVOL nicht möglich: ' + (Get-Grund $_) }
     New-Ergebnis $null $ok @() ($luecken -join '. ')
+}
+
+# =====================================================================
+# Ablauf: ein Lauf vom Lesen bis zum ZIP
+# =====================================================================
+
+function Test-Administrator {
+    # Integritätsstufe «High» oder «System». Geht auch bei Constrained Language Mode.
+    try { [bool]("$(whoami /groups)" -match 'S-1-16-(12288|16384)\b') } catch { $false }
+}
+
+# Gleicher Name wie auf dem System selbst: ohne Domäne, gross. IP-Adressen bleiben.
+function Get-Systemname([string]$Name) {
+    if ($Name -match '^[\d.]+$') { return $Name }
+    ($Name -split '\.')[0].ToUpper()
+}
+
+function Get-Auftragsfehler([hashtable]$Auftrag) {
+    if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
+    foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." } }
+    ''
+}
+
+function Get-Schritte([hashtable]$Auftrag) {
+    $eigenes = Get-Systemname $env:COMPUTERNAME
+    if ($Auftrag.Modus -eq 'Verwaltungsserver') {
+        return @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+    }
+    $log = 'Gruppe «Ereignisprotokollleser» oder Administrator'
+    @{ System = $eigenes; Bereich = 'defender'; Recht = 'Lokaler Administrator'; Lesen = { Read-Defender } }
+    @{ System = $eigenes; Bereich = 'fslogix'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-FSLogix } }
+    @{ System = $eigenes; Bereich = 'version'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-Version } }
+    @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
+    $schon = @($eigenes)
+    foreach ($w in $Auftrag.Worker) {
+        $name = Get-Systemname $w
+        if ($schon -contains $name) { continue }
+        $schon += $name
+        @{ System = $name; Bereich = 'ereignis'; Computer = $w; Recht = "$log auf diesem Worker, Firewallregel «Remote-Ereignisprotokollverwaltung»"; Lesen = { Read-Ereignis $Auftrag.Tage $s.Computer } }
+    }
+}
+
+# Führt einen Schritt aus. Ein Fehler wird zum Grund und beendet den Lauf nicht.
+function Invoke-Bereich([hashtable]$Schritt, [scriptblock]$Aktion) {
+    $start = Get-Date
+    try { $e = & $Aktion } catch { $e = New-NichtGelesen (Get-Grund $_) }
+    foreach ($k in 'System', 'Bereich', 'Recht') { $e[$k] = $Schritt[$k] }
+    $e.Millisekunden = [int]((Get-Date) - $start).TotalMilliseconds
+    $e
+}
+
+function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sekunden) {
+    $b = @("Assessment Assistent, Sammler $script:Version, Testbericht ohne Namen und Werte", '')
+    $b += "Modus: $($Auftrag.Modus)"
+    $b += 'Als Administrator gestartet: ' + $(if ($Admin) { 'ja' } else { 'nein' })
+    $b += "PowerShell: $($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)" + $(if ($env:PROCESSOR_ARCHITEW6432) { ', 32 Bit auf 64-Bit-Windows (bitte 64 Bit verwenden)' })
+    $b += "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)"
+    try { $b += 'Execution Policy: ' + ((Get-ExecutionPolicy -List | ForEach-Object { "$($_.Scope)=$($_.ExecutionPolicy)" }) -join ', ') } catch { $b += 'Execution Policy: ' + (Get-Grund $_) }
+    $b += "Laufzeit: $Sekunden s"
+    $b += @('', 'Bereiche:'); $systeme = @()
+    foreach ($e in $Bereiche) {
+        if ($systeme -notcontains $e.System) { $systeme += $e.System }
+        $name = $e.Bereich; if ($systeme.Count -gt 1) { $name += ", Worker $($systeme.Count)" }
+        $b += "[$($e.Status)] ${name}: $($e.Anzahl) Einträge, $($e.Millisekunden) ms"
+        if ($e.Grund) { $b += "    Grund: $($e.Grund)" }
+        if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
+        if ($e.Bereich -ne 'ereignis' -or -not $e.Daten) { continue }
+        $b += "    Gewählt: $($e.Daten.TageGewaehlt) Tage. Tatsächlich lesbar:"
+        foreach ($p in $e.Daten.Protokolle) {
+            $t = 'leer'; if (-not $p.Lesbar) { $t = "nicht lesbar, $($p.Grund)" } elseif ($null -ne $p.TageGelesen) { $t = "$($p.TageGelesen) Tage" }
+            $b += "      $($p.Name): $t"
+        }
+        foreach ($q in $e.Daten.Quellen) { if ($q.Grund -and $q.Grund -ne 'Protokoll nicht vorhanden') { $b += "      $($q.Quelle): $($q.Grund)" } }
+    }
+    $text = $b -join "`r`n"
+    # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
+    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker)) {
+        if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
+    }
+    $text
+}
+
+# Der gemeinsame Ablauf für Fenster und Textmodus.
+# $Fortschritt erhält Bereich, Text und am Ende eines Schritts das Ergebnis. Antwortet er mit $true, wird abgebrochen.
+function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
+    $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}
+    $beginn = Get-Date; $admin = Test-Administrator; $bereiche = @()
+    $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss'))"
+    New-Arbeitsordner $script:Arbeit
+    try {
+        foreach ($s in @(Get-Schritte $Auftrag)) {
+            $script:Bereich = $s.Bereich
+            Send-Fortschritt 'Liest'
+            if (-not $script:Abbruch) {
+                $e = Invoke-Bereich $s $s.Lesen
+                if ($e.Daten) { Write-Json "systeme/$($e.System)/$($e.Bereich).json" $e.Daten }
+                $bereiche += $e
+                Send-Fortschritt '' $e
+            }
+            if ($script:Abbruch) { return @{ Abgebrochen = $true; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = $bereiche } }
+        }
+        $ende = Get-Date
+        Write-Json 'sammler.json' ([ordered]@{ Format = 1; Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
+        Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar } })
+        $bericht = Get-Testbericht $Auftrag $bereiche $admin ([int]($ende - $beginn).TotalSeconds)
+        Write-Datei 'protokoll.txt' $bericht
+        $paket = Write-Paket $Auftrag.Zielordner (Get-Systemname $env:COMPUTERNAME) $beginn $bericht
+        $paket.Abgebrochen = $false; $paket.Bereiche = $bereiche
+        $paket
+    }
+    finally { Remove-Arbeitsordner; $script:Melder = $null }
 }
 
 # =====================================================================

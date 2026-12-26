@@ -1,10 +1,13 @@
 ﻿# Tests zum Sammler. Alle Namen, SIDs und Werte sind erfunden.
 # Start: pwsh -NoProfile -File Test-Sammler.ps1   (unter Windows auch mit powershell.exe)
 # Die Befehle von Windows sind durch Attrappen ersetzt. Das ersetzt keinen Lauf auf einem echten System.
-param([switch]$Eingeschraenkt)
+# Mit -ZipOrdner bleiben zwei ZIP liegen, die der Vertragstest der App liest.
+param([switch]$Eingeschraenkt, [string]$ZipOrdner)
 
 $ErrorActionPreference = 'Stop'
 $skript = Join-Path (Split-Path $PSScriptRoot -Parent) 'Sammler.ps1'
+# Module von Microsoft sind bei AppLocker und WDAC vertrauenswürdig und laufen voll. Hier nachgestellt, indem sie vor der Einschränkung geladen werden.
+Import-Module Microsoft.PowerShell.Archive
 Import-Module (Join-Path $PSScriptRoot 'Attrappen.psm1') -Force -Global -DisableNameChecking
 
 if (-not $Eingeschraenkt) {
@@ -171,6 +174,57 @@ $g = Gpo @{ ModulFehlt = $true }
 Pruefe 'GPO: Modul fehlt' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Modul fehlt' -and $g.Dateien.Count -eq 0)
 Set-Lage
 
+# --- Ganzer Lauf ---
+Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
+function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel) {
+    Set-Lage $Lage
+    if (-not $Ziel) { $Ziel = New-Testordner }
+    $r = Start-Lesen @{ Modus = $Modus; Tage = 14; Worker = $Worker; Zielordner = $Ziel } $Fortschritt
+    $r.Ziel = $Ziel; $r.Dateien = @(Get-ChildItem -LiteralPath $Ziel); $r.Alles = ''; $r.Text = ''
+    if ($r.Testbericht) { $r.Text = Get-Content -LiteralPath $r.Testbericht -Raw -Encoding UTF8 }
+    if ($r.Zip) {
+        $r.Aus = New-Testordner; Expand-Archive -LiteralPath $r.Zip -DestinationPath $r.Aus -Force
+        $r.Alles = @(Get-ChildItem -LiteralPath $r.Aus -Recurse -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+    }
+    $r
+}
+$geheim = 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1|RegisteredOwner'
+
+$w = Lauf 'Worker' @{} @('ctx-w002.geheim.test', 'CTX-W002', 'ctx-w001')
+Pruefe 'Lauf: genau ein ZIP und ein Testbericht, kein Arbeitsordner' ($w.Dateien.Count -eq 2 -and (Split-Path $w.Zip -Leaf) -match '^CTX-W001_\d{4}-\d\d-\d\d\.zip$' -and (Split-Path $w.Testbericht -Leaf) -match '^Testbericht_\d{4}-\d\d-\d\d\.txt$')
+Pruefe 'Lauf: Prüfsumme gehört zum ZIP' ($w.Sha256 -eq (Get-FileHash -LiteralPath $w.Zip).Hash)
+Pruefe 'Lauf: doppelte Worker und das eigene System nur einmal' (@($w.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' }).Count -eq 2)
+Pruefe 'ZIP ohne Personen, Schlüssel und Dokumentnamen' ($w.Alles -and $w.Alles -notmatch $geheim)
+$summen = @(Get-Content -LiteralPath (Join-Path $w.Aus 'pruefsummen.txt') -Encoding UTF8)
+$falsch = @($summen | Where-Object { $h, $n = $_ -split '  ', 2; (Get-FileHash -LiteralPath (Join-Path $w.Aus $n)).Hash -ne $h })
+Pruefe 'Prüfsummen für alle Dateien und richtig' ($summen.Count -eq @(Get-ChildItem -LiteralPath $w.Aus -Recurse -File).Count - 1 -and $falsch.Count -eq 0)
+Pruefe 'Testbericht ohne Namen und Werte' ($w.Text -and $w.Text -notmatch "$geheim|CTX-|OUTLOOK|beispiel|dateiserver|2849|muster")
+Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 5 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
+Pruefe 'Testbericht: weitere Worker nur als Nummer' ($w.Text -match '(?m)^\[gelesen\] ereignis, Worker 2:')
+$inhalt = Get-Content -LiteralPath $w.Zip -Raw
+$z = Lauf 'Worker' @{} @() $null $w.Ziel
+Pruefe 'Vorhandenes ZIP wird nicht überschrieben' ($z.Zip -ne $w.Zip -and (Get-Content -LiteralPath $w.Zip -Raw) -eq $inhalt -and $z.Dateien.Count -eq 4)
+
+$o = Lauf 'Worker' @{ Admin = $false; FslogixFehlt = $true; NichtErreichbar = @('CTX-W003') } @('CTX-W002', 'CTX-W003')
+Pruefe 'Lücken: Recht genannt, Grund genannt' ($o.Text -match '(?m)^\[teilweise\] defender' -and $o.Text -match 'Vermutlich nötig: Lokaler Administrator' -and $o.Text -match 'FSLogix nicht installiert')
+Pruefe 'Ein Worker nicht erreichbar, die übrigen bleiben gelesen' ((@($o.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' } | ForEach-Object { $_.Status }) -join ',') -eq 'gelesen,gelesen,nicht gelesen')
+
+$melder = { param($Bereich, $Text, $Ergebnis) [bool]$Ergebnis }
+$a = Lauf 'Worker' @{} @() $melder
+Pruefe 'Abbruch nach dem ersten Bereich: kein ZIP, kein Testbericht, kein Arbeitsordner' ($a.Abgebrochen -and $a.Dateien.Count -eq 0 -and @($a.Bereiche).Count -eq 1)
+
+function Read-Defender { throw 'Unerwartet auf GEHEIM' }
+$f = Lauf 'Worker' @{} @()
+Pruefe 'Fehler in einem Bereich beendet den Lauf nicht' ($f.Zip -and $f.Text -match '(?m)^\[nicht gelesen\] defender' -and $f.Text -match '(?m)^\[gelesen\] version' -and $f.Text -notmatch 'GEHEIM')
+
+$v = Lauf 'Verwaltungsserver' @{} @()
+Pruefe 'Verwaltungsserver: nur Gruppenrichtlinien, ohne Personen' (@($v.Bereiche).Count -eq 1 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
+
+Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
+if ($ZipOrdner) {
+    Copy-Item -LiteralPath $w.Zip -Destination (Join-Path $ZipOrdner 'worker.zip')
+    Copy-Item -LiteralPath $v.Zip -Destination (Join-Path $ZipOrdner 'verwaltungsserver.zip')
+}
 Remove-Testordner
 $stand = Get-Pruefstand
 Write-Host "`n$($stand.Anzahl) Prüfungen, $($stand.Fehler) Fehler"

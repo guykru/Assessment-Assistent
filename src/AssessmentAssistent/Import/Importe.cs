@@ -64,12 +64,18 @@ public sealed class Importe(Datenbank db)
         return new(name, modus, bereiche, daten);
     }
 
+    /// <summary>Systeme, die das ZIP ersetzt. Der Name nennt Bereiche, die danach fehlen, zum Beispiel weil nur noch Ereignisse kommen.</summary>
     private static List<(long Id, string Name)> Ersetzte(SqliteConnection v, long akteId, ZipInhalt zip)
     {
-        var neu = zip.Systeme.Select(s => s.System).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return [.. v.Lies("SELECT s.id, s.name FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND i.modus=$2",
-                r => (Id: r.GetInt64(0), Name: r.GetString(1)), akteId, zip.Modus)
-            .Where(s => neu.Contains(s.Name)).OrderBy(s => s.Name, StringComparer.Ordinal)];
+        var neu = zip.Systeme.ToDictionary(s => s.System, s => s.Bereiche, StringComparer.OrdinalIgnoreCase);
+        var alte = v.Lies("SELECT s.id, s.name FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND i.modus=$2",
+            r => (Id: r.GetInt64(0), Name: r.GetString(1)), akteId, zip.Modus);
+        return [.. alte.Where(s => neu.ContainsKey(s.Name)).OrderBy(s => s.Name, StringComparer.Ordinal).Select(s =>
+        {
+            string[] ohne = [.. v.Lies("SELECT name FROM bereich WHERE system_id=$1", r => r.GetString(0), s.Id)
+                .Where(b => !neu[s.Name].ContainsKey(b)).Order(StringComparer.Ordinal)];
+            return (s.Id, ohne.Length == 0 ? s.Name : $"{s.Name} (danach ohne {string.Join(", ", ohne)})");
+        })];
     }
 
     private static void Speichern(SqliteConnection v, long akteId, ZipInhalt zip)

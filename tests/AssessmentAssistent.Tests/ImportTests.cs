@@ -91,6 +91,15 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
+    public void Rueckfrage_nennt_Bereiche_die_beim_Ersetzen_wegfallen()
+    {
+        Importiere(new ZipBauer().Bereich("CTX-W002", "version", new { }).Bereich("CTX-W002", "defender", new { }).Bereich("CTX-W002", "fslogix", new { })
+            .Bereich("CTX-W002", "ereignis", new { }).Bereich("CTX-W003", "defender", new { }));
+        var e = Assert.Throws<Abgelehnt>(() => Importiere(new ZipBauer().Bereich("CTX-W002", "ereignis", new { }).Bereich("CTX-W003", "defender", new { A = 1 })));
+        Assert.Equal(["CTX-W002 (danach ohne defender, fslogix, version)", "CTX-W003"], e.Ersetzt);
+    }
+
+    [Fact]
     public void Gleicher_Name_in_anderem_Modus_wird_nicht_ersetzt()
     {
         Importiere(Zip("Worker", 1, "SRV-01"));

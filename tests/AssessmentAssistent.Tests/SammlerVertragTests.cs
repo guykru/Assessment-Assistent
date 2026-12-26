@@ -1,0 +1,49 @@
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Tests;
+
+/// <summary>Braucht ZIP-Dateien aus tests/sammler.sh. Ohne sie wird der Test sichtbar übersprungen, nicht als bestanden gezählt.</summary>
+public sealed class SammlerZipsFactAttribute : FactAttribute
+{
+    public static string? Ordner => Environment.GetEnvironmentVariable("SAMMLER_ZIPS");
+    public SammlerZipsFactAttribute() { if (string.IsNullOrEmpty(Ordner)) Skip = "SAMMLER_ZIPS fehlt, bitte tests/sammler.sh starten"; }
+}
+
+/// <summary>Der Vertrag zwischen Sammler und App: Was das Skript schreibt, muss die App lesen können.</summary>
+[Trait("Category", "Sammlervertrag")]
+public sealed class SammlerVertragTests
+{
+    private static ZipInhalt Lies(string name)
+    {
+        using var s = File.OpenRead(Path.Combine(SammlerZipsFactAttribute.Ordner!, name));
+        return SammlerZip.Lesen(s);
+    }
+
+    [SammlerZipsFact]
+    public void Zip_des_Workers_laesst_sich_lesen()
+    {
+        var zip = Lies("worker.zip");
+        Assert.Equal(("Worker", 14, true), (zip.Modus, zip.Tage, zip.Administrator));
+        Assert.Equal(["CTX-W001", "CTX-W002"], zip.Systeme.Select(s => s.System));
+        Assert.Equal(["defender", "ereignis", "fslogix", "version"], zip.Systeme[0].Bereiche.Keys.Order());
+        Assert.Equal(["ereignis"], zip.Systeme[1].Bereiche.Keys);
+        Assert.All(zip.Systeme.SelectMany(s => s.Bereiche.Values), b => Assert.Equal(Bereichsstand.Gelesen, b.Status));
+
+        var w = zip.Systeme[0].Daten;
+        Assert.False(w["defender"].GetProperty("Einstellungen").GetProperty("DisableRealtimeMonitoring").GetBoolean());
+        Assert.Equal(1, w["fslogix"].GetProperty(@"HKLM\SOFTWARE\FSLogix\Profiles").GetProperty("Enabled").GetInt32());
+        Assert.Equal("10.0.20348.2849", w["version"].GetProperty("Windows").GetProperty("Build").GetString());
+        var absturz = w["ereignis"].GetProperty("Gruppen").EnumerateArray().Single(g => g.GetProperty("Id").GetInt32() == 1000);
+        Assert.Equal(("OUTLOOK.EXE", 3), (absturz.GetProperty("Programm").GetString(), absturz.GetProperty("Anzahl").GetInt32()));
+    }
+
+    [SammlerZipsFact]
+    public void Zip_des_Verwaltungsservers_laesst_sich_lesen()
+    {
+        var zip = Lies("verwaltungsserver.zip");
+        Assert.Equal("Verwaltungsserver", zip.Modus);
+        Assert.Equal(["gpo"], Assert.Single(zip.Systeme).Bereiche.Keys);
+        Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
+    }
+}
