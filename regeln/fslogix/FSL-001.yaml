@@ -10,6 +10,7 @@ nur_wenn:
   pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
   vergleich: gleich
   sollwert: 1
+  standardwert: 0
 schwere: mittel
 begruendung: Microsoft zieht VHDX vor, weil es grössere Container erlaubt und seltener beschädigt wird. Ohne Einstellung entsteht VHD.
 massnahme: VolumeType auf VHDX stellen. Die Einstellung gilt nur für neue Container, bestehende VHD-Dateien separat umwandeln.

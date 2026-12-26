@@ -28,21 +28,28 @@ public static class Ereignisse
     public static Ergebnis Pruefe(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
     {
         var b = regel.Ereignis ?? throw new ArgumentException("Keine Ereignisregel", nameof(regel));
-        var haeufungen = Haeufungen(b, worker.SelectMany(s => Treffer(b, ausnahmen, s)));
+        var voraussetzung = worker.ToDictionary(s => s, s => regel.NurWenn is { } n ? Pruefer.Voraussetzung(n, s) : null);
+        // Was vielleicht harmlos ist oder dessen Voraussetzung offen ist, zählt nicht als Befund, bleibt aber als Lücke sichtbar.
+        var haeufungen = Haeufungen(b, worker.Where(s => voraussetzung[s] is null).SelectMany(s => Treffer(b, ausnahmen, s, zweifel: false)));
         Haeufung[] auffaellig = [.. haeufungen.Where(h => b.AbEinem || h.JeWorker.Count >= schwellen.MindestensWorker || h.Anzahl >= schwellen.MindestensAnzahl)];
 
         Einzelergebnis[] einzeln = [.. worker.Select(s =>
         {
+            var offen = voraussetzung[s];
+            if (offen is { Status: Status.NichtAnwendbar }) return new Einzelergebnis(s.System, Status.NichtAnwendbar, "", offen.Value.Grund);
             var anzahl = Summe(auffaellig.Select(h => h.JeWorker.GetValueOrDefault(s.System)));
             if (anzahl > 0) return new Einzelergebnis(s.System, Status.Abweichend, $"{anzahl}-mal", "");
             if (Luecke(b, s) is { } grund) return new(s.System, Status.NichtPruefbar, "", grund);
+            if (offen is not null && Treffer(b, ausnahmen, s, zweifel: false).Any()) return new(s.System, Status.NichtPruefbar, "", offen.Value.Grund);
+            if (Treffer(b, ausnahmen, s, zweifel: true).Any()) return new(s.System, Status.NichtPruefbar, "", "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen");
             var darunter = Summe(haeufungen.Select(h => h.JeWorker.GetValueOrDefault(s.System)));
             return new(s.System, Status.Erfuellt, darunter > 0 ? $"{darunter}-mal" : KeinEreignis, "");
         })];
 
         int Zahl(Status s) => einzeln.Count(e => e.Status == s);
-        var status = auffaellig.Length > 0 ? Status.Abweichend : Zahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar : Status.Erfuellt;
-        var gruende = new[] { Bewerter.Luecken(einzeln) }.Concat(worker.Select(s => Verkuerzt(b, s))).Where(g => g.Length > 0);
+        var status = auffaellig.Length > 0 ? Status.Abweichend : Zahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar
+            : Zahl(Status.Erfuellt) > 0 ? Status.Erfuellt : Status.NichtAnwendbar;
+        var gruende = new[] { Bewerter.Luecken(einzeln) }.Concat(worker.Where(s => voraussetzung[s] is not { Status: Status.NichtAnwendbar }).Select(s => Verkuerzt(b, s))).Where(g => g.Length > 0);
         return new(regel, status, Gelesen(haeufungen, auffaellig), string.Join("; ", gruende), Zahl(Status.Abweichend), Zahl(Status.Abweichend) + Zahl(Status.Erfuellt), einzeln,
             [.. auffaellig.Select(h => new Auffaelligkeit(h.Programm, h.Modul, h.Code, h.Anzahl, h.JeWorker.Count))]);
     }
@@ -63,16 +70,18 @@ public static class Ereignisse
     {
         var geregelt = satz.Regeln.Where(r => r.Ereignis is not null).SelectMany(r => r.Ereignis!.Ereignisse).ToArray();
         return [.. worker.SelectMany(s => Gruppen(s, "Gruppen").Concat(Gruppen(s, "Weitere"))
-                .Where(g => Stufen.Contains(g.Stufe) && !geregelt.Any(e => Gleich(e, g.Ereignis)) && !satz.Ausnahmen.Any(a => Trifft(a, g, s))))
+                .Where(g => Stufen.Contains(g.Stufe) && !geregelt.Any(e => Gleich(e, g.Ereignis)) && !satz.Ausnahmen.Any(a => Trifft(a, g, s) == true)))
             .GroupBy(g => (Quelle: g.Ereignis.Quelle.ToUpperInvariant(), g.Ereignis.Id, g.Stufe))
             .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, Summe(g.Select(x => x.Anzahl)), g.Select(x => x.System).Distinct().Count()))
             .OrderByDescending(o => o.Anzahl).ThenBy(o => o.Quelle, StringComparer.Ordinal).ThenBy(o => o.Id).ThenBy(o => o.Stufe, StringComparer.Ordinal)];
     }
 
-    private static IEnumerable<Gruppe> Treffer(Ereignisbedingung b, IReadOnlyList<Ausnahme> ausnahmen, SystemDaten s)
+    /// <param name="zweifel">Nur Ereignisse, bei denen offen ist, ob eine Ausnahme zutrifft. Sonst nur die sicheren.</param>
+    private static IEnumerable<Gruppe> Treffer(Ereignisbedingung b, IReadOnlyList<Ausnahme> ausnahmen, SystemDaten s, bool zweifel)
     {
         Gruppe[] alle = [.. Gruppen(s, "Gruppen")];
-        return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis)) && !ausnahmen.Any(a => Trifft(a, g, s))
+        return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis)) && !ausnahmen.Any(a => Trifft(a, g, s) == true)
+            && ausnahmen.Any(a => Trifft(a, g, s) is null) == zweifel
             && !(b.NichtNeben is { } neben && alle.Any(n => Gleich(neben, n.Ereignis) && n.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase))));
     }
 
@@ -93,7 +102,7 @@ public static class Ereignisse
     {
         if (Pruefer.BereichFehlt(Bereich, s) is { } fehlt) return fehlt;
         string[] gruende = [.. b.Ereignisse.Select(e => QuelleVon(e, s) is not { } q ? $"{e.Quelle} {e.Id} wurde nicht gelesen"
-            : Wahr(q, "Gelesen") ? "" : Text(q, "Grund") is { Length: > 0 } g ? g : $"{e.Quelle} {e.Id} wurde nicht gelesen")];
+            : Wahr(q, "Gelesen") && !Text(q, "Grund").StartsWith("Abgeschnitten", StringComparison.Ordinal) ? "" : Text(q, "Grund") is { Length: > 0 } g ? g : $"{e.Quelle} {e.Id} wurde nicht gelesen")];
         return gruende.FirstOrDefault(g => g.Length > 0 && !NichtVorhanden.Contains(g)) ?? (gruende.Contains("") ? null : gruende[0]);
     }
 
@@ -102,7 +111,7 @@ public static class Ereignisse
     {
         if (!s.Daten.TryGetValue(Bereich, out var daten)) return "";
         var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
-        var tage = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name"))).Min(Tage);
+        var tage = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name"))).Min(p => Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null)); // Ein leeres Protokoll sagt nichts über die Tage davor
         var gewaehlt = Zahl(daten, "TageGewaehlt");
         return tage < gewaehlt ? $"{s.System}: gelesen {(int)tage} von {gewaehlt} Tagen" : "";
     }
@@ -119,18 +128,26 @@ public static class Ereignisse
 
     private static string Menge(Haeufung h) => $"{h.Anzahl}-mal auf {h.JeWorker.Count} {(h.JeWorker.Count == 1 ? "Worker" : "Workern")}";
 
-    private static bool Trifft(Ausnahme a, Gruppe g, SystemDaten s) => Gleich(a.Ereignis, g.Ereignis)
+    /// <summary>Leer, wenn alles passt, aber das Gerät nicht bekannt ist.</summary>
+    private static bool? Trifft(Ausnahme a, Gruppe g, SystemDaten s) =>
+        Gleich(a.Ereignis, g.Ereignis)
         && (a.Code is null || a.Code.Equals(g.Code, StringComparison.OrdinalIgnoreCase))
         && (a.Textklasse is null || a.Textklasse == g.Textklasse)
-        && (a.NurAuf is not { } art || IstArt(art, s));
+            ? a.NurAuf is { } art ? IstArt(art, s) : true : false;
 
-    /// <summary>Nur bei klarer Angabe wahr. Im Zweifel bleibt das Ereignis sichtbar.</summary>
-    private static bool IstArt(Geraeteart art, SystemDaten s)
+    private static bool? IstArt(Geraeteart art, SystemDaten s)
     {
-        if (!s.Daten.TryGetValue("version", out var version)) return false;
-        if (art == Geraeteart.NurEntra) return Feld(version, "Geraet") is { } g && Wahr(g, "InEntra") && Feld(g, "InDomaene")?.ValueKind == JsonValueKind.False;
+        if (!s.Daten.TryGetValue("version", out var version)) return null;
+        if (art == Geraeteart.NurEntra)
+        {
+            if (Feld(version, "Geraet") is not { } g) return null;
+            var (entra, domaene) = (Feld(g, "InEntra")?.ValueKind, Feld(g, "InDomaene")?.ValueKind);
+            if (entra == JsonValueKind.False || domaene == JsonValueKind.True) return false;
+            return entra is null || domaene is null ? null : true;
+        }
+        if (Feld(version, "Windows") is not { } w) return null;
         // Build 26100 heisst auch Windows 11 24H2.
-        return Feld(version, "Windows") is { } w && Text(w, "Build").StartsWith("10.0.26100.", StringComparison.Ordinal)
+        return Text(w, "Build").StartsWith("10.0.26100.", StringComparison.Ordinal)
             && Text(w, "InstallationType").StartsWith("Server", StringComparison.Ordinal);
     }
 

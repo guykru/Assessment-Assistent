@@ -27,9 +27,12 @@ nur_wenn:                   # sonst «nicht anwendbar»
   pfad: version/Windows/EditionID
   vergleich: gleich
   sollwert: PLATZHALTER
+  standardwert: 0           # wahlfrei, wie oben
 ```
 
 ## Ereignisregeln
+
+Offen: Die Quelle von EVT-010 ist eine archivierte Seite von Microsoft. Eine aktuelle Seite, die das Ereignis 1511 nennt, wurde am 26.12.2026 nicht gefunden.
 
 Bei `bereich: ereignis` stehen statt `pfad`, `vergleich` und `sollwert` diese Felder:
 
@@ -37,6 +40,7 @@ Bei `bereich: ereignis` stehen statt `pfad`, `vergleich` und `sollwert` diese Fe
 ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]   # Quelle/ID, eine oder mehrere
 ab: schwelle                # schwelle (Einstellungen der App) | 1 (ein einzelnes genügt)
 zaehlweise: hoechste        # wahlfrei. summe | hoechste: mehrere Ereignisse melden dasselbe Problem
+nur_wenn: ...               # wahlfrei, wie oben: Worker ohne die Voraussetzung zählen nicht
 nicht_neben: Application Error/1000   # wahlfrei: zählt nicht, wenn dasselbe Programm dort schon vorkommt
 ```
 

@@ -178,6 +178,17 @@ public sealed class RegelLaderTests : IDisposable
         Assert.All(satz.Regeln, r => Assert.True(r.Erfahrungswert));
     }
 
+    [Fact]
+    public void Voraussetzung_mit_Standardwert()
+    {
+        const string voraussetzung = "nur_wenn: { pfad: defender/Art, vergleich: gleich, sollwert: 1, standardwert: 0 }";
+        Schreibe(Gueltig.Replace("FSL-001", "FSL-009") + "\n" + voraussetzung + "\n");
+        Schreibe(Ereignisregel + "\n" + voraussetzung + "\n", "b.yaml");
+        var satz = Laden();
+        Assert.Empty(satz.Fehler);
+        Assert.All(satz.Regeln, r => Assert.Equal("0", r.NurWenn!.Standardwert));
+    }
+
     [Theory]
     [InlineData("ab: schwelle", "ab: schwelle\npfad: ereignis/Gruppen", "Feld pfad passt nicht zu einer Ereignisregel")]
     [InlineData("ab: schwelle", "ab: schwelle\nerfahrungswert: false", "Feld erfahrungswert passt nicht zu einer Ereignisregel")]

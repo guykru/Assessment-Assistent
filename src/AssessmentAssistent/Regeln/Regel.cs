@@ -5,7 +5,11 @@ public enum Schwere { Hoch, Mittel, Tief }
 public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl }
 
 /// <summary>Was geprüft wird. Von mehreren Pfaden zählt der erste, der in den Daten vorhanden ist.</summary>
-public sealed record Bedingung(IReadOnlyList<string> Pfade, Vergleich Vergleich, IReadOnlyList<string> Sollwerte);
+public sealed record Bedingung(IReadOnlyList<string> Pfade, Vergleich Vergleich, IReadOnlyList<string> Sollwerte)
+{
+    /// <summary>Nur bei «nur_wenn»: Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</summary>
+    public string? Standardwert { get; init; }
+}
 
 public sealed record EreignisId(string Quelle, int Id);
 

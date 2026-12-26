@@ -26,15 +26,25 @@ public static partial class Pruefer
 
         if (regel.NurWenn is { } bedingung)
         {
-            var (zutreffend, _, grund) = Bewerte(bedingung, null, daten);
-            if (zutreffend == Status.NichtPruefbar) return Ergebnis(Status.NichtPruefbar, "", "Voraussetzung nicht prüfbar: " + grund);
-            if (zutreffend == Status.Abweichend) return Ergebnis(Status.NichtAnwendbar, "", "Voraussetzung trifft nicht zu");
+            if (Voraussetzung(bedingung, daten) is var (zustand, hindernis)) return Ergebnis(zustand, "", hindernis);
         }
 
         var (status, gelesen, warum) = Bewerte(pruefung, regel.Standardwert, daten);
         return Ergebnis(status, gelesen, warum);
 
         Einzelergebnis Ergebnis(Status s, string wert, string grund) => new(daten.System, s, wert, grund);
+    }
+
+    /// <summary>Leer, wenn die Voraussetzung zutrifft. Sonst, warum die Regel keine Aussage macht.</summary>
+    internal static (Status Status, string Grund)? Voraussetzung(Bedingung nurWenn, SystemDaten daten)
+    {
+        var (zutreffend, _, grund) = Bewerte(nurWenn, nurWenn.Standardwert, daten);
+        return zutreffend switch
+        {
+            Status.NichtPruefbar => (Status.NichtPruefbar, "Voraussetzung nicht prüfbar: " + grund),
+            Status.Abweichend => (Status.NichtAnwendbar, "Voraussetzung trifft nicht zu"),
+            _ => null,
+        };
     }
 
     private static (Status Status, string Gelesen, string Grund) Bewerte(Bedingung b, string? standard, SystemDaten daten)

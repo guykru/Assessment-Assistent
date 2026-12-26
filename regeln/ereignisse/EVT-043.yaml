@@ -5,6 +5,11 @@ gilt_fuer: citrix-worker
 ereignis: [Microsoft-Windows-Windows Defender/3002, Microsoft-Windows-Windows Defender/5001, Microsoft-Windows-Windows Defender/5008, Microsoft-Windows-Windows Defender/5010, Microsoft-Windows-Windows Defender/5012]
 ab: 1
 zaehlweise: hoechste
+# Im passiven Modus schützt ein anderer Virenschutz: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-compatibility
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: [Normal, Not running]
 schwere: hoch
 begruendung: Solange der Schutz fehlt, prüft Defender Dateien nicht oder nur teilweise.
 massnahme: Klären, ob ein anderer Virenschutz oder eine Richtlinie Defender abschaltet, sonst den Worker neu starten und vollständig scannen.

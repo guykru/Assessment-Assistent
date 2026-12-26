@@ -115,6 +115,9 @@ public sealed class KiTests
     [InlineData("Microsoft-Windows-Security-Auditing", "IT AG", Quellenurteil.Bekannt)] // «it» steckt in «Security»
     [InlineData("Dienst-IT", "IT AG", Quellenurteil.Gesperrt)]
     [InlineData("Beispiel", "AG", Quellenurteil.Bestaetigen)]
+    [InlineData("Weber-Zeiterfassung", "Treuhand Weber & Partner AG", Quellenurteil.Gesperrt)] // Ein einzelnes Wort verrät den Kunden schon
+    [InlineData("WeberTime", "Treuhand Weber & Partner AG", Quellenurteil.Gesperrt)]
+    [InlineData("Beispiel-Fachanwendung", "Bank am Bach AG", Quellenurteil.Bestaetigen)]
     public void Quellen(string quelle, string kunde, Quellenurteil erwartet) =>
         Assert.Equal(erwartet, Quellenpruefung.Pruefe(quelle, kunde, ["CTX-W001"]));
 }
