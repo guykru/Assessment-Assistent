@@ -263,7 +263,18 @@ Eigenes Dashboard, unabhängig vom IT-Dashboard (Annahme). Die Skizzen für Star
 - Zeigt genau eine Akte, ohne Namen anderer Kunden und ohne Weg zur Startseite (Annahme).
 - Nur lesend: keine Bearbeitung, keine Einstellungen (Annahme).
 - Zeigt die gewählten drei Befunde und die Übersicht der Akte. Als bewusst akzeptiert markierte Abweichungen bleiben mit Begründung sichtbar (Annahme).
-- Gestaltung: offen bis zu den Mockups.
+- Gestaltung: wie Variante B, ohne Seitenleiste (Mockup `docs/mockups/app/B6-praesentation.png`, offen: Freigabe durch Guy).
+
+### Gestaltung (bestätigt am 26.12.2026)
+
+Guy hat Variante B «Dossier» gewählt, für App und Berichte. Vorlagen: `docs/mockups/app/` (alle Daten erfunden).
+
+- Dunkelblaue Seitenleiste mit Kundenliste. Sie zeigt alle Kundennamen, beim Kunden deshalb nur die Präsentationsansicht öffnen
+- Startseite als Spalten je Stand der Akte
+- Befundliste und Befund bearbeiten nebeneinander
+- Titelseite des vollen Berichts dunkelblau
+
+Offen: verbindliche Farben, Logo und Schriften von fleXunite. Bis dahin gelten Source Serif 4 und IBM Plex Sans (Annahme).
 
 ## 11. Berichte
 
