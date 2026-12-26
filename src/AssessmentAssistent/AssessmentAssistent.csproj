@@ -16,7 +16,7 @@
     <!-- Geprüfte Regeln liegen als einzelne Dateien neben dem Programm. -->
     <Content Include="..\..\regeln\**\*.yaml;..\..\regeln\STAND" LinkBase="regeln" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Erfundene Kunden und Beispielregeln, nur im Demo-Modus geladen. -->
-    <Content Include="..\..\demo\**\*.yaml;..\..\demo\**\*.json;..\..\demo\regeln\STAND" LinkBase="demo" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\demo\**\*.yaml;..\..\demo\**\*.json;..\..\demo\**\STAND" LinkBase="demo" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Akten\Schema.sql" LogicalName="Schema.sql" />

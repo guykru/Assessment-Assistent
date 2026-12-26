@@ -8,14 +8,18 @@ const SEITEN = [
   [/^\/akte\/(\d+)$/, seiteAkte],
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
   [/^\/regeln$/, seiteRegeln],
+  [/^\/einstellungen$/, seiteEinstellungen],
 ];
 
-async function zeichneSeitenleiste(pfad = ort().pfad) {
-  const akten = await api('akten');
+async function zeichneRahmen(pfad = ort().pfad) {
+  const [akten, zustand] = await Promise.all([api('akten'), api('zustand')]);
+  document.getElementById('band').replaceChildren(...(zustand.demo ? [h('b', null, 'DEMO'),
+    h('span', null, 'Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.'),
+    h('span', { class: 'dehnen' }), h('a', { href: '#/einstellungen?beenden' }, 'Demo-Modus beenden')] : []));
   const eintrag = (text, ziel, aktiv = pfad === ziel) => h('a', { href: '#' + ziel, 'aria-current': aktiv && 'page' }, text);
   document.getElementById('seitenleiste').replaceChildren(
     h('img', { src: 'bilder/logo-hell.png', alt: 'fleXunite' }),
-    eintrag('Übersicht', '/'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'),
+    eintrag('Übersicht', '/'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
     ...(akten.length ? [h('p', null, 'Kunden')] : []),
     ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))));
 }
@@ -35,7 +39,7 @@ async function zeige() {
   try {
     const [muster, bauen] = SEITEN.find(([m]) => m.test(pfad)) ?? [];
     if (!bauen) throw new Error('Diese Seite gibt es nicht.');
-    [seite] = await Promise.all([bauen(frage, ...pfad.match(muster).slice(1)), zeichneSeitenleiste(pfad)]);
+    [seite] = await Promise.all([bauen(frage, ...pfad.match(muster).slice(1)), zeichneRahmen(pfad)]);
   } catch (e) {
     seite = h('div', null, h('h1', null, 'Das hat nicht geklappt'), fehlertext(e.message));
   }

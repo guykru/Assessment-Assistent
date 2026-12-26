@@ -60,7 +60,7 @@ async function seiteImport(frage) {
         e.ersetzt.length > 0 && h('p', null, `${anzahl(e.ersetzt.length, 'System', 'Systeme')} ersetzt.`) || '',
         e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
         h('div', { class: 'reihe meldung' }, e.fehlendeModi.includes('Worker') ? verweis('Akte öffnen', `#/akte/${akte}`) : verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt')));
-      await zeichneSeitenleiste();
+      await zeichneRahmen();
     } catch (fehler) {
       const doppelt = fehler.antwort?.ersetzt;
       if (!doppelt) { kasten.replaceChildren(kopf, fehlertext(fehler.message)); return; }

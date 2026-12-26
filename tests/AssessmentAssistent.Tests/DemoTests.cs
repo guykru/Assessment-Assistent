@@ -166,6 +166,7 @@ public sealed class DemoTests : IDisposable
         var satz = DemoDaten.Regeln();
         Assert.Empty(satz.Fehler);
         Assert.True(satz.Regeln.Count >= 12);
+        Assert.Equal("Demo", satz.Stand);
         Assert.All(satz.Regeln, r =>
         {
             Assert.StartsWith("DEMO-", r.Id);

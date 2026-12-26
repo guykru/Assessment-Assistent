@@ -123,7 +123,7 @@ public sealed class BewertungenTests : IDisposable
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            TestDatenbank.SchliesseVerbindungen(new Datenbank(Path.Combine(daten, "akten.db")));
             Directory.Delete(daten, recursive: true);
         }
     }

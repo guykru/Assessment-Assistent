@@ -151,6 +151,45 @@ async function durchlauf(page) {
   await titel('Regeln');
   await page.getByText('Regelstand 0.1 · 5 Regeln').waitFor();
 
+  // Demo-Modus: einschalten, umsehen, zurücksetzen, beenden
+  const band = page.getByText('Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.');
+  const menue = name => page.getByRole('navigation').getByRole('link', { name, exact: true });
+  assert.equal(await band.count(), 0);
+  await menue('Einstellungen').click();
+  await titel('Einstellungen');
+  await bild('demo-aus');
+  await klick('Demo-Modus einschalten');
+  await titel('Wo stehen die Kunden?');
+  await band.waitFor();
+  assert.deepEqual(await page.locator('tbody tr').evaluateAll(z => z.map(r => r.cells[0].innerText + ': ' + r.cells[1].innerText)),
+    ['Beispiel AG: Import offen', 'Demo GmbH: Abgeschlossen', 'Muster AG: In Bewertung', 'Test AG: Bericht bereit']);
+  await bild('demo-start');
+  await menue('Muster AG').click();
+  await page.getByRole('link', { name: 'Befunde ansehen' }).click();
+  await titel('Befunde');
+  await band.waitFor();
+  await bild('demo-befunde');
+  await klick('Vorschlag übernehmen (3)');
+  await page.getByRole('button', { name: 'Als Befund 1 gewählt' }).waitFor();
+  await menue('Demo GmbH').click();
+  await titel('Demo GmbH');
+  assert.equal(await page.getByRole('button', { name: 'Neu bewerten' }).count(), 0, 'Abgeschlossene Akte ist gesperrt');
+  await menue('Einstellungen').click();
+  await titel('Einstellungen');
+  await band.waitFor();
+  await klick('Demo-Daten zurücksetzen');
+  await klick('Zurücksetzen');
+  await titel('Wo stehen die Kunden?');
+  await page.getByRole('row').filter({ hasText: 'Muster AG' }).filter({ hasText: 'In Bewertung' }).waitFor();
+  await page.getByRole('link', { name: 'Demo-Modus beenden' }).click();
+  await page.getByText('Alles, was in der Demo erfasst wurde, wird gelöscht.').waitFor();
+  await bild('demo-beenden');
+  await klick('Beenden');
+  await titel('Wo stehen die Kunden?');
+  await band.waitFor({ state: 'detached' });
+  await menue('Demo GmbH').waitFor({ state: 'detached' });
+  await page.getByRole('row').filter({ hasText: 'Muster AG' }).filter({ hasText: 'Bericht bereit' }).waitFor();
+
   // Löschen mit Rückfrage
   await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();
   await titel('Muster AG');

@@ -10,6 +10,12 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 body { height: 100vh; display: flex; flex-direction: column; background: var(--grund); color: var(--text); font: 14px/1.5 Inter, sans-serif; }
+
+/* Weiss: Rot, Orange, Blau und Grün haben schon eine Bedeutung */
+#band { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; min-height: 44px; padding: 8px 20px; background: #fff; color: var(--auf-gruen); }
+#band:empty { display: none; }
+#band b { border: 2px solid; border-radius: 4px; padding: 1px 8px; letter-spacing: .06em; }
+#band a { font-weight: 600; }
 #app { flex: 1; min-height: 0; display: flex; }
 a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--gruen); outline-offset: 2px; }
@@ -41,6 +47,7 @@ h3 { font-size: 16px; font-weight: 600; margin-top: 14px; }
 .knopf:hover { border-color: var(--gruen); }
 .knopf:disabled { opacity: .5; cursor: default; }
 .knopf.haupt, .knopf[aria-current] { background: var(--gruen); border-color: var(--gruen); color: var(--auf-gruen); font-weight: 600; }
+.knopf.hell { background: #fff; border-color: #fff; color: var(--auf-gruen); font-weight: 600; }
 .knopf.gefahr { background: var(--hoch); border-color: var(--hoch); color: #200500; font-weight: 600; }
 label { display: block; font-weight: 600; margin-top: 16px; }
 input, select, textarea { font: inherit; color: inherit; background: var(--grund); border: 1px solid var(--linie-stark); border-radius: 6px; padding: 7px 10px; }
@@ -80,7 +87,7 @@ th { font-weight: 400; font-size: 12px; color: var(--text-leise); }
 .befund { overflow-y: auto; display: flex; flex-direction: column; }
 .befund h2 { font-size: 26px; line-height: 1.25; margin: 8px 0 16px; overflow-wrap: anywhere; }
 .befund p { white-space: pre-line; overflow-wrap: anywhere; }
-.befund td:first-child { width: 120px; color: var(--text-leise); }
+.befund td:first-child { width: 180px; color: var(--text-leise); }
 .befund details { margin-top: 14px; }
 .befund summary { cursor: pointer; }
 .aktionen { margin-top: auto; padding-top: 22px; }

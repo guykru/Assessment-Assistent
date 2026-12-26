@@ -390,7 +390,7 @@ public sealed class Bearbeitungen(Datenbank db)
 
 - Schnittstelle: `PUT /api/akten/{id}/befunde/{regelId}`, `PUT` und `DELETE .../akzeptiert`, `PUT /api/akten/{id}/auswahl { regelIds }`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Text_ueberlebt_neue_Bewertung`
   - `Akzeptieren_braucht_Begruendung`: Leerer Text ergibt 400
   - `Nur_Abweichungen_sind_akzeptierbar`: Ein erfüllter Befund ergibt 409
@@ -398,10 +398,10 @@ public sealed class Bearbeitungen(Datenbank db)
   - `Hoechstens_drei_gewaehlt`: Vier IDs ergeben 400
   - `Akzeptierter_Befund_faellt_aus_der_Auswahl`
   - `Drei_gewaehlt_ergibt_Bericht_bereit`: Auch zwei oder einer, wenn es nicht mehr offene Abweichungen gibt. Wird die Auswahl geleert, gilt wieder `InBewertung`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Befunde bearbeiten, akzeptieren und auswählen`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Befunde bearbeiten, akzeptieren und auswählen`
 
 ### Task 10: Oberfläche für Kunden, Import und Befunde
 
@@ -413,35 +413,35 @@ public sealed class Bearbeitungen(Datenbank db)
 - Consumes: alle Schnittstellen aus Task 5 bis 9
 - Produces: Adressen `#/`, `#/akte/{id}`, `#/akte/{id}/befunde?status=&schwere=&bereich=`, `#/regeln`, `#/einstellungen`
 
-- [ ] **Step 1: Durchlauf schreiben.** Playwright mit erfundenem ZIP: Kunde «Muster AG» anlegen, ZIP importieren, Befundliste öffnen, nach «Defender» filtern, Text ändern, einen Befund akzeptieren, drei wählen, zuletzt den Kunden mit Rückfrage löschen. Prüfungen:
+- [x] **Step 1: Durchlauf schreiben.** Playwright mit erfundenem ZIP: Kunde «Muster AG» anlegen, ZIP importieren, Befundliste öffnen, nach «Defender» filtern, Text ändern, einen Befund akzeptieren, drei wählen, zuletzt den Kunden mit Rückfrage löschen. Prüfungen:
   - Die Kopfzeile zeigt «Daten vom 26.12.2026 · Regelstand 0.1»
   - Jeder Befund in der Liste trägt das Wort hoch, mittel oder tief
   - «Nicht prüfbar» steht als Filter mit Zahl da, auch bei 0
   - Ein Kunde namens `<img src=x onerror=alert(1)>` erscheint als Text
   - Keine Anfrage geht an einen anderen Host als `127.0.0.1`
-- [ ] **Step 2: Durchlauf starten.** `node tests/ui/durchlauf.js` → schlägt fehl, Seite fehlt
-- [ ] **Step 3: Umsetzen** nach `docs/mockups/app/B3-befundliste.png`. Seitenleiste wie dort. Startseite in dieser Etappe nur eine Kundenliste mit Stand, das Dashboard folgt in Etappe 6. Leere Startseite: ein Satz und «ZIP importieren». Text nur über `textContent`, nie `innerHTML`. Nach «Bewusst akzeptieren» fragt ein Feld nach der Begründung
-- [ ] **Step 4: Durchlauf starten** → grün. Bildschirmfoto der Befundliste neben das Mockup legen und vergleichen
-- [ ] **Step 5: Commit** `feat: Oberfläche für Kunden, Import und Befundliste`. Den Durchlauf in `test.yml` ergänzen
+- [x] **Step 2: Durchlauf starten.** `node tests/ui/durchlauf.js` → schlägt fehl, Seite fehlt
+- [x] **Step 3: Umsetzen** nach `docs/mockups/app/B3-befundliste.png`. Seitenleiste wie dort. Startseite in dieser Etappe nur eine Kundenliste mit Stand, das Dashboard folgt in Etappe 6. Leere Startseite: ein Satz und «ZIP importieren». Text nur über `textContent`, nie `innerHTML`. Nach «Bewusst akzeptieren» fragt ein Feld nach der Begründung
+- [x] **Step 4: Durchlauf starten** → grün. Bildschirmfoto der Befundliste neben das Mockup legen und vergleichen
+- [x] **Step 5: Commit** `feat: Oberfläche für Kunden, Import und Befundliste`. Den Durchlauf in `test.yml` ergänzen
 
 ### Task 11: Mockup Demo-Modus
 
 **Files:**
 - Create: `docs/mockups/app/demo-einstellungen.png`, `docs/mockups/app/demo-band.png`
 
-- [ ] **Step 1: Zwei Bilder erstellen:** Einstellungen, Bereich «Demo-Modus», ausgeschaltet und eingeschaltet, sowie die Befundliste mit Band. Texte:
+- [x] **Step 1: Zwei Bilder erstellen:** Einstellungen, Bereich «Demo-Modus», ausgeschaltet und eingeschaltet, sowie die Befundliste mit Band. Texte:
   - Band: «Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.» und der Link «Demo-Modus beenden»
   - Knöpfe: «Demo-Modus einschalten», «Demo-Daten zurücksetzen», «Demo-Modus beenden»
   - Rückfrage beim Beenden: «Demo-Modus beenden? Alles, was in der Demo erfasst wurde, wird gelöscht.»
-  - Die Farbe des Bands darf nicht mit Orange für «mittel» verwechselt werden
-- [ ] **Step 2: Guy per Karte zur Freigabe vorlegen.** Task 12 kann parallel laufen, Task 13 wartet auf die Freigabe
-- [ ] **Step 3: Commit** `docs: Mockup Demo-Modus`
+  - Das Band ist weiss (Entscheid Guy am 26.12.2026)
+- [x] **Step 2: Guy per Karte zur Freigabe vorlegen.** Task 12 kann parallel laufen, Task 13 wartet auf die Freigabe
+- [x] **Step 3: Commit** `docs: Mockup Demo-Modus`
 
 ### Task 12: Demo-Modus, Datenbank und Daten
 
 **Files:**
 - Create: `src/AssessmentAssistent/Demo/DemoModus.cs`, `src/AssessmentAssistent/Demo/DemoDaten.cs`, `src/AssessmentAssistent/Api/DemoApi.cs`, `demo/regeln/*.yaml` (mindestens 12 Beispielregeln: Defender, FSLogix, Versionen), `demo/daten/*.json`
-- Modify: `src/AssessmentAssistent/Program.cs`, `src/AssessmentAssistent/AssessmentAssistent.csproj` (Ordner `demo/` ins Programm einbetten)
+- Modify: `src/AssessmentAssistent/Program.cs`, `src/AssessmentAssistent/AssessmentAssistent.csproj` (Ordner `demo/` neben das Programm legen)
 - Test: `tests/AssessmentAssistent.Tests/DemoTests.cs`
 
 **Interfaces:**
@@ -455,7 +455,6 @@ public sealed class DemoModus(Datenbank echt, string datenordner)
     public Datenbank Aktuell { get; }
     public bool Aktiv { get; }
     public DateTime? Seit { get; }
-    public Datenbank Fuer(HttpContext ctx);   // bleibt während einer Anfrage dieselbe
     public void Fortsetzen();                 // beim Start der App
     public void Einschalten(); public void Zuruecksetzen(); public void Beenden();
 }
@@ -465,7 +464,7 @@ public static class DemoDaten { public static void Fuellen(Datenbank demo); publ
 - Schnittstelle: `GET /api/demo`, `POST /api/demo/ein`, `/api/demo/zurueck`, `/api/demo/aus`. `GET /api/zustand` meldet `demo`
 - Vorlage: `src/ReleaseMaster/DemoMode.cs`. Weglassen: Rollen, Audit-Trail, Links, Eintippen von «DEMO»
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Demo_laesst_echte_Daten_unberuehrt`: Echte Akte «Echt AG» anlegen, Hash über alle Tabellen ausser `einstellung` merken, einschalten, in der Demo eine Akte anlegen und eine löschen, beenden: Hash gleich, `/api/akten` zeigt nur «Echt AG»
   - `Demo_bringt_vier_Kunden`: Muster AG, Beispiel AG, Test AG, Demo GmbH mit den Ständen In Bewertung, Import offen, Bericht bereit, Abgeschlossen
   - `Demo_zeigt_alle_Ergebnisse`: Muster AG enthält jeden der vier Status und jede Schwere mindestens einmal
@@ -475,10 +474,10 @@ public static class DemoDaten { public static void Fuellen(Datenbank demo); publ
   - `Beispielregeln_nur_in_der_Demo`: Ausserhalb liefert `/api/regeln` keine Regel mit ID-Anfang `DEMO-`
   - `Beispielregeln_sind_gekennzeichnet`: Jede Begründung endet auf «(Beispiel, keine geprüfte Regel)»
   - `Zuruecksetzen_stellt_den_Anfang_wieder_her`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** `DemoDaten` baut aus `demo/daten` ZIP-Dateien im Format 1 und schickt sie durch `SammlerZip.Lesen` und `Importe.Importieren`. Der Merker «Demo an seit» steht in `einstellung` der echten Datenbank, das ist die einzige Änderung dort. Die Demo-Datenbank ohne Verbindungspool öffnen, damit Windows sie löschen kann. Alle Dienste erhalten die Datenbank über `DemoModus.Fuer`
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Demo-Modus mit eigener Datenbank und erfundenen Daten`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** `DemoDaten` baut aus `demo/daten` ZIP-Dateien im Format 1 und schickt sie durch `SammlerZip.Lesen` und `Importe.Importieren`. Der Merker «Demo an seit» steht in `einstellung` der echten Datenbank, das ist die einzige Änderung dort. Die Demo-Datenbank ohne Verbindungspool öffnen, damit Windows sie löschen kann. Datenbank und Regeln werden je Anfrage festgelegt, laufende Anfragen behalten ihre
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Demo-Modus mit eigener Datenbank und erfundenen Daten`
 
 ### Task 13: Demo-Modus in der Oberfläche
 
@@ -489,11 +488,11 @@ public static class DemoDaten { public static void Fuellen(Datenbank demo); publ
 **Interfaces:**
 - Consumes: `/api/demo` aus Task 12, freigegebenes Mockup aus Task 11
 
-- [ ] **Step 1: Durchlauf ergänzen:** Unter Einstellungen einschalten, das Band steht auf Startseite, Befundliste und Einstellungen, Muster AG öffnen, zurücksetzen, beenden. Danach ist das Band weg und die echte Kundenliste wieder da
-- [ ] **Step 2: Durchlauf starten** → schlägt fehl
-- [ ] **Step 3: Umsetzen** nach dem Mockup. Nach jedem Umschalten zur Startseite wechseln und neu laden
-- [ ] **Step 4: Alle Tests und den Durchlauf starten** → grün
-- [ ] **Step 5: Commit** `feat: Demo-Modus in den Einstellungen`. `README.md` mit Start der App ergänzen (`dotnet run --project src/AssessmentAssistent`, dann `http://127.0.0.1:5090`). Pull Request für Etappe 3
+- [x] **Step 1: Durchlauf ergänzen:** Unter Einstellungen einschalten, das Band steht auf Startseite, Befundliste und Einstellungen, Muster AG öffnen, zurücksetzen, beenden. Danach ist das Band weg und die echte Kundenliste wieder da
+- [x] **Step 2: Durchlauf starten** → schlägt fehl
+- [x] **Step 3: Umsetzen** nach dem Mockup. Nach jedem Umschalten zur Startseite wechseln und neu laden
+- [x] **Step 4: Alle Tests und den Durchlauf starten** → grün
+- [x] **Step 5: Commit** `feat: Demo-Modus in den Einstellungen`. `README.md` mit Start der App ergänzen (`dotnet run --project src/AssessmentAssistent`, dann `http://127.0.0.1:5090`). Pull Request für Etappe 3
 
 ---
 
