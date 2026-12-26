@@ -92,7 +92,7 @@ public sealed class DemoModus(Datenbank echt, string datenordner)
     private Datenbank? Vorhandene()
     {
         if (Dateien().Order(StringComparer.Ordinal).LastOrDefault() is not { } datei) return null;
-        var demo = new Datenbank(datei) { IstDemo = true };
+        var demo = new Datenbank(datei) { IstDemo = true, Journal = Echt.Journal };
         demo.Anlegen();
         return Merker(demo, VollstaendigMerker) is null ? null : demo;
     }
@@ -100,7 +100,7 @@ public sealed class DemoModus(Datenbank echt, string datenordner)
     private Datenbank Bauen()
     {
         Directory.CreateDirectory(_ordner);
-        var demo = new Datenbank(Path.Combine(_ordner, $"demo-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}.db")) { IstDemo = true };
+        var demo = new Datenbank(Path.Combine(_ordner, $"demo-{DateTime.UtcNow:yyyyMMdd-HHmmss-fffffff}.db")) { IstDemo = true, Journal = Echt.Journal };
         try
         {
             demo.Anlegen();
@@ -124,7 +124,7 @@ public sealed class DemoModus(Datenbank echt, string datenordner)
 
     private static void Loeschen(string datei)
     {
-        foreach (var f in new[] { datei, datei + "-wal", datei + "-shm" })
+        foreach (var f in new[] { datei, datei + "-wal", datei + "-shm", datei + "-journal" })
         {
             try { File.Delete(f); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }

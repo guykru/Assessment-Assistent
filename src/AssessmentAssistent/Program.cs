@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json.Serialization;
 using AssessmentAssistent;
 using AssessmentAssistent.Akten;
@@ -20,8 +19,10 @@ if (args is [])
 var neben = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [.. args.Where(a => a != "dienst")], ContentRootPath = neben });
 
+var umgebung = Umgebung.Lesen(AppContext.BaseDirectory);
+
 // Nur vom eigenen Gerät erreichbar. Die feste Angabe geht einer Adresse aus der Umgebung vor.
-builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, Programm.Port));
+builder.WebHost.ConfigureKestrel(k => k.Listen(umgebung.Lauscht));
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true); // damit jede Ablehnung eine Meldung trägt
@@ -31,7 +32,7 @@ Datenordner.Anlegen(ordner);
 var protokoll = new Protokoll(ordner);
 if (args.Contains("dienst")) AppDomain.CurrentDomain.UnhandledException += (_, e) => protokoll.Schreibe("Die App ist abgebrochen.", e.ExceptionObject as Exception);
 builder.Logging.AddProvider(protokoll);
-var db = new Datenbank(Path.Combine(ordner, "akten.db"));
+var db = new Datenbank(Path.Combine(ordner, "akten.db")) { Journal = umgebung.Journal };
 db.Anlegen();
 
 var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(AppContext.BaseDirectory, "regeln");
@@ -40,6 +41,7 @@ var regeln = RegelLader.Laden(regelordner);
 var demo = new DemoModus(db, ordner);
 
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
+builder.Services.AddSingleton(umgebung);
 builder.Services.AddSingleton(demo);
 builder.Services.AddScoped(_ => demo.Aktuell);
 builder.Services.AddScoped(s => s.GetRequiredService<Datenbank>().IstDemo ? DemoDaten.Regeln() : regeln);

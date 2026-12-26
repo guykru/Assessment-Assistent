@@ -23,7 +23,7 @@ async function zeichneRahmen(pfad = ort().pfad) {
     eintrag('Übersicht', '/'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
     ...(akten.length ? [h('p', null, 'Kunden')] : []),
     ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))),
-    eintrag('App beenden', '/beenden', pfad === '/beenden', 'unten'));
+    ...(zustand.imContainer ? [] : [eintrag('App beenden', '/beenden', pfad === '/beenden', 'unten')]));
 }
 
 function ort() {

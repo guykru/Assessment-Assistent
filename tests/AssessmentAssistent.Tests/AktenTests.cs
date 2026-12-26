@@ -65,12 +65,16 @@ public sealed class AktenTests : IDisposable
         Assert.Equal(Aktenstand.Abgeschlossen, _akten.Finde(a.Id)!.Stand);
     }
 
-    [Fact]
-    public void Loeschen_entfernt_alles()
+    [Theory]
+    [InlineData("wal")]
+    [InlineData("truncate")]
+    public void Loeschen_entfernt_alles(string journal)
     {
-        var a = _akten.Anlegen("CTX-GEHEIM Kunde");
-        var andere = _akten.Anlegen("Muster AG");
-        _test.Fuehre($"""
+        using var test = new TestDatenbank(journal);
+        var akten = new Aktenablage(test.Db);
+        var a = akten.Anlegen("CTX-GEHEIM Kunde");
+        var andere = akten.Anlegen("Muster AG");
+        test.Fuehre($"""
             INSERT INTO import(id, akte_id, modus, sha256, beginn, tage, administrator, importiert) VALUES(1, {a.Id}, 'Worker', 'CTX-GEHEIM', '', 14, 1, '');
             INSERT INTO system(id, import_id, name) VALUES(1, 1, 'CTX-GEHEIM');
             INSERT INTO bereich(system_id, name, status, grund, nicht_lesbar) VALUES(1, 'CTX-GEHEIM', '', '', '');
@@ -81,11 +85,11 @@ public sealed class AktenTests : IDisposable
             INSERT INTO auswahl(akte_id, platz, regel_id) VALUES({a.Id}, 1, 'CTX-GEHEIM');
             """);
 
-        _akten.Loeschen(a.Id);
+        akten.Loeschen(a.Id);
 
-        foreach (var tabelle in _test.Tabellen().Except(["akte", "einstellung"])) Assert.Equal(0, _test.Zahl($"SELECT COUNT(*) FROM {tabelle}"));
-        Assert.Equal([andere], _akten.Alle());
-        foreach (var datei in Directory.GetFiles(Path.GetDirectoryName(_test.Db.Datei)!))
+        foreach (var tabelle in test.Tabellen().Except(["akte", "einstellung"])) Assert.Equal(0, test.Zahl($"SELECT COUNT(*) FROM {tabelle}"));
+        Assert.Equal([andere], akten.Alle());
+        foreach (var datei in Directory.GetFiles(Path.GetDirectoryName(test.Db.Datei)!))
         {
             using var s = new FileStream(datei, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var m = new MemoryStream();

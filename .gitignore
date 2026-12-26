@@ -11,5 +11,6 @@ TestResults/
 *.db
 *.db-wal
 *.db-shm
+*.db-journal
 Sammler_*.zip
 Testbericht_ohne_Inhalte_*.txt

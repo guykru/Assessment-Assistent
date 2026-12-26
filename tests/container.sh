@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Prüft den Container: nur vom eigenen Gerät erreichbar, Daten überstehen ein neues Abbild.
+# Mit ABBILD=<Name> gegen ein vorhandenes Abbild, sonst wird es gebaut.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [ -n "${ABBILD:-}" ]; then docker tag "$ABBILD" assessment-assistent:aktuell; else docker build -t assessment-assistent:aktuell .; fi
+
+ort=$(mktemp -d)
+cp docker/docker-compose.yml "$ort/"
+cd "$ort"
+mkdir daten
+echo "BENUTZER=$(id -u):$(id -g)" > .env
+trap 'status=$?; [ $status = 0 ] || docker compose logs; docker compose down; rm -rf "$ort"; exit $status' EXIT
+
+url=http://127.0.0.1:5090
+erwarte() { # erwarte <Beschreibung> <Text> <Ausgabe>
+  if [[ "$3" == *"$2"* ]]; then echo "ok: $1"; else echo "FEHLER: $1, erhalten: $3"; exit 1; fi
+}
+starte() {
+  docker compose up -d "$@"
+  for _ in $(seq 60); do curl -sf $url/api/zustand > /dev/null && return; sleep 0.5; done
+  echo "FEHLER: Die App antwortet nicht"; exit 1
+}
+
+starte
+erwarte "Zustand" '"imContainer":true' "$(curl -s $url/api/zustand)"
+erwarte "Seite" 'Assessment Assistent' "$(curl -s $url/)"
+erwarte "Port nur am eigenen Gerät" '127.0.0.1:5090' "$(docker compose port app 8080)"
+erwarte "Akte anlegen" 'Muster AG' "$(curl -s -H 'Content-Type: application/json' -d '{"name":"Muster AG"}' $url/api/akten)"
+erwarte "Demo einschalten" 204 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/api/demo/ein)"
+starte --force-recreate
+erwarte "Demo ist nach dem Ersetzen noch an" '"demo":true' "$(curl -s $url/api/zustand)"
+erwarte "Demo beenden" 204 "$(curl -s -o /dev/null -w '%{http_code}' -X POST $url/api/demo/aus)"
+erwarte "Akte ist noch da" 'Muster AG' "$(curl -s $url/api/akten)"
+test -f daten/akten.db
+test ! -e daten/akten.db-wal
+echo "Container grün"

@@ -7,9 +7,11 @@ public static class ProgrammApi
 {
     public static void Einbinden(WebApplication app)
     {
-        app.MapGet("/api/zustand", (DemoModus demo) => new { bereit = true, demo = demo.Aktiv, app = Programm.Kennung, version = Programm.Version });
-        app.MapPost("/api/beenden", (HttpContext ctx, IHostApplicationLifetime leben) =>
+        app.MapGet("/api/zustand", (DemoModus demo, Umgebung umgebung) =>
+            new { bereit = true, demo = demo.Aktiv, app = Programm.Kennung, version = Programm.Version, umgebung.ImContainer });
+        app.MapPost("/api/beenden", (HttpContext ctx, Umgebung umgebung, IHostApplicationLifetime leben) =>
         {
+            if (umgebung.ImContainer) throw new Abgelehnt(409, "Der Container lässt sich nur mit «docker compose stop» beenden.");
             // Erst nach der Antwort, sonst sieht die Seite einen Abbruch.
             ctx.Response.OnCompleted(() => { leben.StopApplication(); return Task.CompletedTask; });
             return Results.StatusCode(StatusCodes.Status202Accepted);

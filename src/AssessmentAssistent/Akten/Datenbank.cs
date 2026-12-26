@@ -11,11 +11,13 @@ public sealed class Datenbank(string datei)
     /// <summary>Datenbank des Demo-Modus. Ohne Pool, damit Windows die Datei nach dem Beenden löschen kann.</summary>
     public bool IstDemo { get; init; }
 
+    /// <summary>Wie SQLite unfertige Schreibschritte absichert: «wal» oder «truncate», siehe Umgebung.</summary>
+    public string Journal { get; init; } = "wal";
+
     public void Anlegen()
     {
         using var schema = new StreamReader(typeof(Datenbank).Assembly.GetManifestResourceStream("Schema.sql")!);
         using var v = Verbinde(SqliteOpenMode.ReadWriteCreate);
-        v.Fuehre("PRAGMA journal_mode=WAL");
         v.Fuehre(schema.ReadToEnd());
     }
 
@@ -27,6 +29,8 @@ public sealed class Datenbank(string datei)
     {
         var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo, ForeignKeys = true }.ToString());
         v.Open();
+        // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
+        if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
         v.Fuehre("PRAGMA secure_delete=ON");
         return v;
     }

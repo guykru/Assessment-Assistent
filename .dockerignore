@@ -1,0 +1,6 @@
+*
+!src/
+!regeln/
+!demo/
+**/bin/
+**/obj/
