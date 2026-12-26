@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>ch.flexunite.assessment-assistent</string>
+  <key>CFBundleName</key><string>Assessment Assistent</string>
+  <key>CFBundleDisplayName</key><string>Assessment Assistent</string>
+  <key>CFBundleExecutable</key><string>AssessmentAssistent</string>
+  <key>CFBundleIconFile</key><string>AssessmentAssistent</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleShortVersionString</key><string>@VERSION@</string>
+  <key>CFBundleVersion</key><string>@VERSION@</string>
+  <key>CFBundleDevelopmentRegion</key><string>de</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <!-- Kein Symbol im Dock: Die Oberfläche ist der Browser. -->
+  <key>LSUIElement</key><true/>
+</dict>
+</plist>

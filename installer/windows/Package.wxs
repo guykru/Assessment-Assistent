@@ -1,0 +1,54 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Nur für den angemeldeten Benutzer, ohne Administratorrechte.
+       UpgradeCode nie ändern, sonst erkennt Windows Updates nicht mehr als dasselbe Produkt. -->
+  <Package Name="Assessment Assistent" Manufacturer="fleXunite" Version="$(var.Version)" Language="1031"
+           UpgradeCode="c1d7a0f4-52be-4d0b-9a3e-6f1e0b8c7d25" Scope="perUser">
+    <!-- Ersetzt die alte Version in einem Zug. Scheitert etwas, stellt Windows sie wieder her. -->
+    <MajorUpgrade DowngradeErrorMessage="Es ist bereits eine neuere Version von Assessment Assistent installiert." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="Symbol" SourceFile="$(sys.SOURCEFILEDIR)..\symbole\AssessmentAssistent.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Symbol" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- NEUSTART=1 startet die App auch nach einer stillen Installation (/qn). -->
+    <Property Id="NEUSTART" Secure="yes" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="AssessmentAssistent">
+          <Component Id="Programm">
+            <File Id="ProgrammExe" Source="$(var.PublishDir)\AssessmentAssistent.exe" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="Startmenue" Guid="5b0e4c7e-0c0a-4f5e-8f57-2d3a9b61e4c8">
+        <Shortcut Id="StartmenueEintrag" Name="Assessment Assistent" Target="[INSTALLFOLDER]AssessmentAssistent.exe" WorkingDirectory="INSTALLFOLDER" Icon="Symbol" />
+        <RegistryValue Root="HKCU" Key="Software\fleXunite\Assessment Assistent" Name="Startmenue" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- Die Akten in %LOCALAPPDATA%\AssessmentAssistent gehören nicht zum Paket und bleiben auch nach dem Entfernen liegen. -->
+    <ComponentGroup Id="Dateien" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\AssessmentAssistent.exe" />
+        <Exclude Files="$(var.PublishDir)\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <!-- Die laufende App beendet sich selbst, bevor Windows ihre Dateien ersetzt oder entfernt. -->
+    <CustomAction Id="AppBeenden" Directory="INSTALLFOLDER" ExeCommand="&quot;[INSTALLFOLDER]AssessmentAssistent.exe&quot; beenden" Execute="immediate" Return="ignore" />
+    <CustomAction Id="AppStarten" FileRef="ProgrammExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="AppBeenden" Before="InstallValidate" Condition="Installed OR WIX_UPGRADE_DETECTED" />
+      <Custom Action="AppStarten" After="InstallFinalize" Condition="NOT REMOVE~=&quot;ALL&quot; AND (UILevel &gt; 2 OR NEUSTART = 1)" />
+    </InstallExecuteSequence>
+
+    <Feature Id="Alles" Title="Assessment Assistent">
+      <ComponentRef Id="Programm" />
+      <ComponentRef Id="Startmenue" />
+      <ComponentGroupRef Id="Dateien" />
+    </Feature>
+  </Package>
+</Wix>

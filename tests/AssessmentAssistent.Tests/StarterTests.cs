@@ -22,10 +22,13 @@ public sealed class StarterTests : IDisposable
         public Startlage Pruefe() => lagen[Math.Min(_naechste++, lagen.Length - 1)];
         public void StarteDienst() => Ablauf.Add("dienst");
         public void BeendeAndere() => Ablauf.Add("beenden");
+        public void WarteAufEnde() => Ablauf.Add("warten");
         public void OeffneBrowser(string adresse) => Ablauf.Add(adresse);
     }
 
     private int Starte(Nachgestellt system) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150)).Ausfuehren();
+
+    private int Beende(Nachgestellt system) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150)).Beenden();
 
     private string Fehlerseite(Nachgestellt system)
     {
@@ -81,6 +84,37 @@ public sealed class StarterTests : IDisposable
         var system = new Nachgestellt(Startlage.Frei);
         Assert.Equal(1, Starte(system));
         Assert.Contains(Path.Combine(_ordner, "app.log"), Fehlerseite(system));
+    }
+
+    [Fact]
+    public void Beenden_wartet_bis_der_Port_frei_ist()
+    {
+        var system = new Nachgestellt(Startlage.EigeneApp, Startlage.EigeneApp, Startlage.Frei);
+        Assert.Equal(0, Beende(system));
+        Assert.Equal(["beenden", "warten"], system.Ablauf);
+    }
+
+    [Theory]
+    [InlineData(Startlage.Frei)]
+    [InlineData(Startlage.FremdesProgramm)]
+    public void Beenden_ohne_laufende_App(Startlage lage)
+    {
+        var system = new Nachgestellt(lage);
+        Assert.Equal(0, Beende(system));
+        Assert.Empty(system.Ablauf);
+    }
+
+    [Fact]
+    public void App_laesst_sich_nicht_beenden() => Assert.Equal(1, Beende(new Nachgestellt(Startlage.EigeneApp)));
+
+    [Fact]
+    public void Seiten_und_Regeln_liegen_neben_dem_Programm_oder_im_Mac_Paket()
+    {
+        var programm = Directory.CreateDirectory(Path.Combine(_ordner, "Contents", "MacOS")).FullName;
+        Assert.Equal(programm, Programm.FindeOrdner(programm));
+        var ressourcen = Directory.CreateDirectory(Path.Combine(_ordner, "Contents", "Resources")).FullName;
+        Directory.CreateDirectory(Path.Combine(ressourcen, "wwwroot"));
+        Assert.Equal(ressourcen, Programm.FindeOrdner(programm));
     }
 
     [Fact]

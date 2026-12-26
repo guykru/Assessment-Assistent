@@ -17,7 +17,7 @@ public static class DemoDaten
         Dictionary<string, Dictionary<string, JsonObject>>? Anders = null);
     private sealed record Kunde(string Name, Zip[] Zips, Dictionary<string, string>? Akzeptiert = null, bool VorschlagWaehlen = false, bool Abschliessen = false);
 
-    private static readonly string Ordner = Path.Combine(AppContext.BaseDirectory, "demo");
+    private static readonly string Ordner = Path.Combine(Start.Programm.Ordner, "demo");
     private static readonly Lazy<Regelsatz> Beispielregeln = new(() => RegelLader.Laden(Path.Combine(Ordner, "regeln")));
 
     public static Regelsatz Regeln() => Beispielregeln.Value;

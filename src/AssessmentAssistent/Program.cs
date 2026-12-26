@@ -7,16 +7,17 @@ using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Start;
 
-// Ohne Angabe ist es der Klick auf das Symbol. Mit «dienst» läuft die App selbst.
-if (args is [])
+// Ohne Angabe ist es der Klick auf das Symbol. Mit «dienst» läuft die App selbst, «beenden» ruft das Setup von Windows auf.
+if (args is [] or ["beenden"])
 {
     var daten = Environment.GetEnvironmentVariable("Datenordner") is { Length: > 0 } d ? d : Datenordner.Standard();
     Datenordner.Anlegen(daten);
-    return new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20)).Ausfuehren();
+    var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20));
+    return args is [] ? starter.Ausfuehren() : starter.Beenden();
 }
 
 // Installiert liegen die Seiten neben dem Programm, beim Entwickeln im Projektordner.
-var neben = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null;
+var neben = Directory.Exists(Path.Combine(Programm.Ordner, "wwwroot")) ? Programm.Ordner : null;
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = [.. args.Where(a => a != "dienst")], ContentRootPath = neben });
 
 var umgebung = Umgebung.Lesen(AppContext.BaseDirectory);
@@ -35,7 +36,7 @@ builder.Logging.AddProvider(protokoll);
 var db = new Datenbank(Path.Combine(ordner, "akten.db")) { Journal = umgebung.Journal };
 db.Anlegen();
 
-var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(AppContext.BaseDirectory, "regeln");
+var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(Programm.Ordner, "regeln");
 
 var regeln = RegelLader.Laden(regelordner);
 var demo = new DemoModus(db, ordner);

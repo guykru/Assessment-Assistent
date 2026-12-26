@@ -61,6 +61,16 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
     }
 
+    /// <summary>Der Port ist etwas früher frei als die Programmdatei. Das Setup kann sie erst danach ersetzen.</summary>
+    public void WarteAufEnde()
+    {
+        using var ich = Process.GetCurrentProcess();
+        var ende = DateTime.UtcNow.AddSeconds(10);
+        foreach (var anderer in Process.GetProcessesByName(ich.ProcessName))
+            using (anderer)
+                if (anderer.Id != ich.Id && anderer.SessionId == ich.SessionId && ende > DateTime.UtcNow) anderer.WaitForExit(ende - DateTime.UtcNow);
+    }
+
     public void OeffneBrowser(string adresse)
     {
         try { Process.Start(new ProcessStartInfo(adresse) { UseShellExecute = true })?.Dispose(); }

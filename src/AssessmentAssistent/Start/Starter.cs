@@ -9,6 +9,7 @@ public interface ISystemzugriff
     Startlage Pruefe();
     void StarteDienst();
     void BeendeAndere();
+    void WarteAufEnde();
     void OeffneBrowser(string adresse);
 }
 
@@ -39,6 +40,16 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
             ? $"Port {Programm.Port} ist durch ein anderes Programm belegt. Beenden Sie es und starten Sie die App noch einmal."
             : $"Einzelheiten stehen in der Datei {Path.Combine(datenordner, Protokoll.Dateiname)}."));
         return 1;
+    }
+
+    /// <summary>Gibt 0 zurück, sobald keine eigene App mehr läuft.</summary>
+    public int Beenden()
+    {
+        if (system.Pruefe() is Startlage.Frei or Startlage.FremdesProgramm) return 0;
+        system.BeendeAndere();
+        if (WarteAuf(Startlage.Frei) != Startlage.Frei) return 1;
+        system.WarteAufEnde();
+        return 0;
     }
 
     private Startlage WarteAuf(Startlage gewuenscht)
