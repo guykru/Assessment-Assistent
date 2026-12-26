@@ -18,7 +18,11 @@
   <ItemGroup>
     <PackageReference Include="Anthropic" Version="13.25.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- Nie aktualisieren: Ab 6.5 gilt AGPL-3.0 oder eine bezahlte Lizenz, siehe LIZENZEN.txt. -->
+    <PackageReference Include="PDFsharp-MigraDoc" Version="[6.2.4]" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
+    <!-- Ersetzt 8.0.1 aus PDFsharp, zu dem es Sicherheitsmeldungen gibt. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
@@ -32,5 +36,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Akten\Schema.sql" LogicalName="Schema.sql" />
+    <EmbeddedResource Include="Berichte\Dateien\*.ttf;Berichte\Dateien\*.png" LogicalName="%(Filename)%(Extension)" />
+    <Content Include="LIZENZEN.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
