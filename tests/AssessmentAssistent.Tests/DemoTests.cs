@@ -8,14 +8,19 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Tests;
 
-public sealed class DemoTests : IDisposable
+/// <summary>Auf dem eigenen Gerät und im Container schreibt SQLite verschieden, deshalb läuft alles zweimal.</summary>
+public sealed class DemoTests() : DemoTestsBasis("wal");
+public sealed class DemoImContainerTests() : DemoTestsBasis("truncate");
+
+public abstract class DemoTestsBasis : IDisposable
 {
-    private readonly TestDatenbank _test = new();
+    private readonly TestDatenbank _test;
     private readonly string _ordner;
     private readonly DemoModus _demo;
 
-    public DemoTests()
+    protected DemoTestsBasis(string journal)
     {
+        _test = new(journal);
         _ordner = Path.GetDirectoryName(_test.Db.Datei)!;
         _demo = Neu();
     }

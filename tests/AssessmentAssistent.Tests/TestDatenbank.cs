@@ -8,9 +8,9 @@ public sealed class TestDatenbank : IDisposable
 {
     private readonly string _ordner = Directory.CreateTempSubdirectory("aa-db-").FullName;
 
-    public TestDatenbank()
+    public TestDatenbank(string journal = "wal")
     {
-        Db = new Datenbank(Path.Combine(_ordner, "akten.db"));
+        Db = new Datenbank(Path.Combine(_ordner, "akten.db")) { Journal = journal };
         Db.Anlegen();
     }
 

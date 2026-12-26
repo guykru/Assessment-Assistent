@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "AssessmentAssistent": {
+      "commandName": "Project",
+      "commandLineArgs": "dienst"
+    }
+  }
+}

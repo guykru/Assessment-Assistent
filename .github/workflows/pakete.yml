@@ -1,0 +1,113 @@
+name: Pakete
+
+# Baut und prüft die Pakete für Windows, Mac und Docker. Mac-Minuten kosten rund zehnmal so viel wie Linux,
+# deshalb nicht bei jedem Pull Request: von Hand, oder mit dem Label «pakete» am Pull Request.
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: 0.1.${{ github.run_number }}
+  # Nur für die Prüfung, dass ein Update die Akten behält
+  VERSION_NEU: 99.0.${{ github.run_number }}
+
+jobs:
+  windows:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Setup bauen
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet tool install --global wix --version 5.0.2
+          foreach ($v in $env:VERSION, $env:VERSION_NEU) {
+            dotnet publish src/AssessmentAssistent -c Release -r win-x64 --self-contained -p:Version=$v -o "publish\$v"
+            wix build installer/windows/Package.wxs -arch x64 -culture de-DE -d "PublishDir=$PWD\publish\$v" -d "Version=$v" -o "msi\AssessmentAssistent-$v.msi"
+          }
+
+      - name: Installieren, aktualisieren, entfernen
+        run: tests/paket-windows.ps1 -Alt "$PWD\msi\AssessmentAssistent-$env:VERSION.msi" -Neu "$PWD\msi\AssessmentAssistent-$env:VERSION_NEU.msi" -VersionAlt $env:VERSION -VersionNeu $env:VERSION_NEU
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: msi/AssessmentAssistent-${{ env.VERSION }}.msi
+          retention-days: 7
+
+  mac:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
+    # Beide Pakete auf dem Intel-Runner: Runner mit Apple-Chip sind bei GitHub knapp (Erfahrung aus Release Master, Dezember 2026).
+    # Das Paket für den Apple-Chip ist damit gebaut und signiert, aber nicht gestartet.
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Apps bauen
+        run: |
+          installer/mac/bauen.sh x64 "$VERSION" zip
+          installer/mac/bauen.sh arm64 "$VERSION" zip
+
+      - name: Pakete prüfen
+        run: |
+          tests/paket-mac.sh "zip/AssessmentAssistent-$VERSION-mac-x64.zip" "$VERSION" x86_64
+          tests/paket-mac.sh "zip/AssessmentAssistent-$VERSION-mac-arm64.zip" "$VERSION" arm64
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: zip/*.zip
+          retention-days: 7
+
+  docker:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Abbilder bauen
+        run: |
+          mkdir abbild
+          for arch in amd64 arm64; do
+            docker buildx build --platform "linux/$arch" --build-arg "VERSION=$VERSION" -t assessment-assistent:aktuell \
+              -o "type=docker,dest=$PWD/abbild/bild.tar" .
+            gzip -c abbild/bild.tar > "abbild/AssessmentAssistent-$VERSION-docker-$arch.tar.gz"
+            rm abbild/bild.tar
+          done
+
+      - name: Container prüfen
+        run: |
+          docker load -i "abbild/AssessmentAssistent-$VERSION-docker-amd64.tar.gz"
+          ABBILD=assessment-assistent:aktuell tests/container.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker
+          path: |
+            abbild/*.tar.gz
+            docker/docker-compose.yml
+            docker/LIESMICH.md
+          retention-days: 7

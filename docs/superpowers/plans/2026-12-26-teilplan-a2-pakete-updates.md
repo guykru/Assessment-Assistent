@@ -29,6 +29,7 @@
 |---|---|---|
 | Windows | MSI pro Benutzer nach `%LOCALAPPDATA%\Programs\AssessmentAssistent`, x64 | Kein Administrator nötig, Windows ersetzt alte Versionen selbst und kehrt bei Fehlern zurück |
 | Mac | `Assessment Assistent.app` als ZIP, je eine Datei für Apple-Chip und Intel | In den Ordner «Programme» ziehen genügt. Dieselbe Datei dient für Updates |
+| Mac-Aufbau | Programm als eine Datei, Seiten und Regeln unter `Contents/Resources` | Jede Datei neben dem Programm braucht eine Signatur |
 | Beenden | «App beenden» unten in der Seitenleiste | Die App läuft unsichtbar im Hintergrund weiter, wenn man nur den Browser schliesst |
 | Docker-Abbild | Datei im Release, geladen mit `docker load` | Kein zweiter Zugang nötig, derselbe Leseschlüssel genügt |
 | Datenbank im Container | Journal `TRUNCATE` statt `WAL` | `WAL` braucht gemeinsamen Speicher zwischen Prozessen. Ob das auf eingebundenen Ordnern von Docker Desktop zuverlässig geht, ist nicht belegt |
@@ -76,18 +77,18 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
 - `POST /api/beenden` antwortet 202 und beendet danach die App
 - Aufruf: ohne Argument gilt der Starter, `dienst` startet den Webserver. `dotnet run` nutzt über `launchSettings.json` weiterhin `dienst`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Freier_Port_startet_den_Dienst_und_oeffnet_den_Browser`: Reihenfolge `StarteDienst`, warten bis `EigeneApp`, `OeffneBrowser("http://127.0.0.1:5090")`
   - `Laufende_App_oeffnet_nur_den_Browser`: `StarteDienst` wird nicht gerufen
   - `Fremdes_Programm_auf_dem_Port`: Der Browser öffnet die Datei `start-fehler.html` im Datenordner mit «Port 5090 ist durch ein anderes Programm belegt.»
   - `Dienst_kommt_nicht_hoch`: Nach der Wartezeit öffnet sich dieselbe Seite mit dem Ort des Protokolls
   - `Beenden_stoppt_die_App`: nach `POST /api/beenden` ist `ApplicationStopping` ausgelöst
   - `Beenden_von_fremder_Seite_wird_abgelehnt`: fremder `Origin` ergibt 403
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** `Pruefe` fragt `/api/zustand` mit 1 Sekunde Wartezeit und vergleicht `app`. `StarteDienst` startet dieselbe Programmdatei mit `dienst`, losgelöst vom Starter. Protokoll nach `app.log` im Datenordner, höchstens 1 MB, ohne Kundennamen
-- [ ] **Step 4: Durchlauf ergänzen:** «App beenden», Rückfrage, danach Seite «Die App ist beendet. Dieses Fenster lässt sich schliessen.»
-- [ ] **Step 5: Tests und Durchlauf** → grün
-- [ ] **Step 6: Commit** `feat: App per Symbol starten und beenden`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** `Pruefe` fragt `/api/zustand` mit 1 Sekunde Wartezeit und vergleicht `app`. `StarteDienst` startet dieselbe Programmdatei mit `dienst`, losgelöst vom Starter. Protokoll nach `app.log` im Datenordner, höchstens 1 MB, ohne Kundennamen
+- [x] **Step 4: Durchlauf ergänzen:** «App beenden», Rückfrage, danach Seite «Die App ist beendet. Dieses Fenster lässt sich schliessen.»
+- [x] **Step 5: Tests und Durchlauf** → grün
+- [x] **Step 6: Commit** `feat: App per Symbol starten und beenden`
 
 ### Task 2: Container
 
@@ -100,17 +101,17 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
 - Produces: `public sealed record Umgebung(bool ImContainer) { public static Umgebung Lesen(string programmordner); }`. `ImContainer` gilt nur, wenn die Datei `im-container` neben dem Programm liegt. Das Dockerfile legt sie an
 - Im Container: hört auf alle Adressen, Port 8080, Daten unter `/data`, Journal `TRUNCATE`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Variable_allein_oeffnet_nichts`: Mit `DOTNET_RUNNING_IN_CONTAINER=true` und `ASPNETCORE_URLS=http://0.0.0.0:80`, aber ohne Datei, bleibt es bei `127.0.0.1:5090`
   - `Marke_neben_dem_Programm`: Mit Datei gilt `ImContainer`
   - `Beenden_im_Container`: 409
   - `Journal_im_Container`: `PRAGMA journal_mode` liefert `truncate`, sonst `wal`
   - `Loeschen_entfernt_alles` läuft zusätzlich mit Journal `TRUNCATE`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** `docker-compose.yml`: Port `127.0.0.1:5090:8080`, Ordner `./daten:/data`, `read_only`, `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`, Abbild `assessment-assistent:aktuell`. Benutzer ohne root. `LIESMICH.md` in wenigen Schritten, mit der Warnung, die Freigabe `127.0.0.1` nicht zu ändern, und dem Hinweis auf den verschlüsselten Laptop
-- [ ] **Step 4: `tests/container.sh` schreiben:** Abbild bauen, mit compose starten, Seite über `127.0.0.1:5090` laden, Demo einschalten, Container neu erstellen, Demo ist noch an. Der Port ist nur an `127.0.0.1` gebunden. Läuft in GitHub Actions, in dieser Umgebung gibt es keinen Docker-Dienst
-- [ ] **Step 5: Test laufen lassen** → grün
-- [ ] **Step 6: Commit** `feat: App als Docker-Container`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** `docker-compose.yml`: Port `127.0.0.1:5090:8080`, Ordner `./daten:/data`, `read_only`, `tmpfs: /tmp`, `cap_drop: ALL`, `no-new-privileges`, Abbild `assessment-assistent:aktuell`. Benutzer ohne root. `LIESMICH.md` in wenigen Schritten, mit der Warnung, die Freigabe `127.0.0.1` nicht zu ändern, und dem Hinweis auf den verschlüsselten Laptop
+- [x] **Step 4: `tests/container.sh` schreiben:** Abbild bauen, mit compose starten, Seite über `127.0.0.1:5090` laden, Demo einschalten, Container neu erstellen, Demo ist noch an. Der Port ist nur an `127.0.0.1` gebunden. Läuft in GitHub Actions, in dieser Umgebung gibt es keinen Docker-Dienst
+- [x] **Step 5: Test laufen lassen** → grün
+- [x] **Step 6: Commit** `feat: App als Docker-Container`
 
 ### Task 3: Installationspakete
 
@@ -121,22 +122,22 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
 **Interfaces:**
 - Produces: `AssessmentAssistent-<v>.msi`, `AssessmentAssistent-<v>-mac-arm64.zip`, `AssessmentAssistent-<v>-mac-x64.zip`, `AssessmentAssistent-<v>-docker-amd64.tar.gz`, `AssessmentAssistent-<v>-docker-arm64.tar.gz`
 
-- [ ] **Step 1: Windows.** `Scope="perUser"`, fester `UpgradeCode`, `MajorUpgrade`, Verknüpfung im Startmenü, `NEUSTART=1` startet die App nach der Installation. Vor dem Ersetzen beendet das Setup eine laufende App. Kein Löschen von `%LOCALAPPDATA%\AssessmentAssistent`
-- [ ] **Step 2: Mac.** `LSUIElement` gesetzt (kein Symbol im Dock), Kennung `ch.flexunite.assessment-assistent`, alle Programmdateien ad hoc signiert, danach die ganze App. ZIP mit `ditto`, damit Rechte und Signatur erhalten bleiben
-- [ ] **Step 3: Commit** `feat: Installationspakete für Windows und Mac`
+- [x] **Step 1: Windows.** `Scope="perUser"`, fester `UpgradeCode`, `MajorUpgrade`, Verknüpfung im Startmenü, `NEUSTART=1` startet die App nach der Installation. Vor dem Ersetzen beendet das Setup eine laufende App. Kein Löschen von `%LOCALAPPDATA%\AssessmentAssistent`
+- [x] **Step 2: Mac.** `LSUIElement` gesetzt (kein Symbol im Dock), Kennung `ch.flexunite.assessment-assistent`, alle Programmdateien ad hoc signiert, danach die ganze App. ZIP mit `ditto`, damit Rechte und Signatur erhalten bleiben
+- [x] **Step 3: Commit** `feat: Installationspakete für Windows und Mac`
 
 ### Task 4: Automatischer Bau
 
 **Files:**
-- Create: `.github/workflows/release.yml`, `tests/paket-windows.ps1`, `tests/paket-mac.sh`
+- Create: `.github/workflows/pakete.yml`, `tests/paket-windows.ps1`, `tests/paket-mac.sh`
 
-- [ ] **Step 1: Ablauf schreiben.** Auslöser: Tag `v*` und Start von Hand. Von Hand entstehen nur Dateien zum Testen, kein Release. Mac- und Windows-Rechner laufen nicht bei jedem Pull Request, das spart Kosten
+- [x] **Step 1: Ablauf schreiben.** Auslöser: Start von Hand oder Label `pakete` am Pull Request, es entstehen nur Dateien zum Testen. Der Tag `v*` und das Release folgen in Task 6, damit nie etwas ohne Signatur veröffentlicht wird. Mac- und Windows-Rechner laufen nicht bei jedem Pull Request, das spart Kosten
 - [ ] **Step 2: Pakete auf dem Zielsystem prüfen**
   - Windows: installieren ohne Administratorrechte, starten, `/api/zustand` antwortet mit der Version, Akte anlegen, nächste Version darüber installieren, Akte ist noch da, deinstallieren, Datenordner ist noch da
   - Mac: ZIP entpacken, `codesign --verify --deep --strict`, starten, `/api/zustand` antwortet, beenden
   - Container: `tests/container.sh`
 - [ ] **Step 3: Von Hand starten** → alle drei Prüfungen grün. Dateien herunterladen und Guy geben
-- [ ] **Step 4: README ergänzen:** Installation für Mac, Windows und Docker, mit den Warnungen beim ersten Start
+- [x] **Step 4: README ergänzen:** Installation für Mac, Windows und Docker, mit den Warnungen beim ersten Start
 - [ ] **Step 5: Commit** `ci: Pakete für Windows, Mac und Docker bauen`, Pull Request für Etappe 3b
 
 ---
@@ -151,7 +152,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
 
 **Files:**
 - Create: `src/AssessmentAssistent/Updates/Signatur.cs`, `src/AssessmentAssistent/Updates/Schluessel.cs` (öffentlicher Teil), `docs/UPDATES.md`
-- Modify: `.github/workflows/release.yml`
+- Modify: `.github/workflows/pakete.yml`
 - Test: `tests/AssessmentAssistent.Tests/SignaturTests.cs`
 
 **Interfaces:**
@@ -188,7 +189,7 @@ public static class Signatur { public static string Signiere(string pfad, string
   - `Schluessel_steht_nirgends`: Nach Speichern, fehlgeschlagener Suche und Fehlermeldung kommt der Wert in keiner Antwort, keiner Datei des Datenordners und nicht im Protokoll vor
   - `Unzulaessige_Zeichen`: Leerzeichen, Zeilenumbruch und Anführungszeichen ergeben 400, die Meldung wiederholt die Eingabe nicht
   - `Nicht_mehr_lesbar`: «Der gespeicherte Schlüssel ist nicht lesbar. Bitte neu eintragen.»
-  - Nur auf dem jeweiligen System: `Windows_speichert_und_liest`, `Mac_speichert_und_liest`. Sie laufen in `release.yml`
+  - Nur auf dem jeweiligen System: `Windows_speichert_und_liest`, `Mac_speichert_und_liest`. Sie laufen in `pakete.yml`
 - [ ] **Step 2: Test laufen lassen** → schlägt fehl
 - [ ] **Step 3: Umsetzen**
 - [ ] **Step 4: Test laufen lassen** → grün
@@ -257,7 +258,7 @@ public sealed class Updatedienst(HttpClient http, ISchluesselablage schluessel, 
 
 - [ ] **Step 1:** Nach Guys Freigabe Tag `v0.2.0` setzen. Guy installiert diese Version von Hand
 - [ ] **Step 2:** Tag `v0.2.1` setzen. Guy klickt in der App auf «Nach Updates suchen» und «Jetzt aktualisieren»
-- [ ] **Step 3:** In `release.yml` läuft derselbe Weg auf Windows und Mac ohne Guy: alte Version installieren, Akte anlegen, Update aus einer nachgestellten Quelle, neue Version antwortet, Akte ist da
+- [ ] **Step 3:** In `pakete.yml` läuft derselbe Weg auf Windows und Mac ohne Guy: alte Version installieren, Akte anlegen, Update aus einer nachgestellten Quelle, neue Version antwortet, Akte ist da
 
 ---
 
