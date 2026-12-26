@@ -350,7 +350,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 - Schriftliche Erlaubnis des Kunden einholen, bevor der Sammler läuft, auch auf Testsystemen (bestätigt).
 - Keine echten Kundendaten in Repository, Tests, Screenshots oder Chats (bestätigt).
 - Die Startseite zeigt alle Kundennamen. Beim Kunden nur die Präsentationsansicht öffnen.
-- **Personen in AD und Entra ID (offen, vor der Regelrecherche zu entscheiden):** Vorschlag: Das ZIP enthält Zählwerte, Einstellungen sowie Namen von Rollen und Gruppen, aber keine Namen von Personen. Konten erscheinen als Nummern. Die Zuordnung von Nummer zu Konto schreibt der Sammler in eine eigene Datei, die beim Kunden bleibt.
+- **Personen in AD und Entra ID (bestätigt, Guy, 26.12.2026):** Das ZIP und der volle Bericht nennen die Namen der betroffenen Konten. Eine Liste aller Benutzer entsteht nicht. Kennwörter liest der Sammler nie aus. «Eine Seite» nennt nur die Anzahl, Namen gehen nie an den KI-Dienst (Annahme). Die schriftliche Erlaubnis des Kunden muss die Kontonamen nennen (Annahme). Für alle anderen Bereiche gilt weiterhin: keine Namen von Personen.
 
 ## 15. Wiederverwendung
 
@@ -364,9 +364,9 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 
 | Punkt | Zu klären bis |
 |---|---|
-| Personen in AD und Entra ID: Nummern statt Namen (Abschnitt 14) | Vor der Regelrecherche |
-| Entra ID: Das Microsoft Graph PowerShell SDK läuft laut [Microsoft](https://learn.microsoft.com/powershell/microsoftgraph/installation) ab Windows PowerShell 5.1 mit .NET Framework 4.7.2. Offen bleiben Mindestversion des Moduls und Leserechte | Regelrecherche |
-| Anzahl Regeln für AD und Entra ID | Regelrecherche |
+| Personen in AD und Entra ID | Erledigt am 26.12.2026: Namen kommen ins ZIP (Abschnitt 14) |
+| Entra ID: Das Microsoft Graph PowerShell SDK läuft laut [Microsoft](https://learn.microsoft.com/powershell/microsoftgraph/installation) ab Windows PowerShell 5.1 mit .NET Framework 4.7.2. Leserechte belegt: `Policy.Read.All`, `RoleManagement.Read.Directory`, Rolle «Globaler Leser». Offen: Mindestversion des Moduls, Verhalten ohne ausdrücklich angeforderte Rechte | Test an einem Mandanten |
+| Anzahl Regeln für AD und Entra ID | Erledigt am 26.12.2026: je 15, von Guy bestätigt. Einzelheiten im Teilplan E |
 | Ereignis-IDs mit «noch prüfen» | Regelrecherche |
 | Zusage des Kunden für die Testsysteme, schriftliche Erlaubnis | Vor dem Versuch mit dem Sammler |
 | Schriftstück zum Nutzungsrecht von fleXunite, Wortlaut des Urheberhinweises | Vor dem ersten Lauf beim Kunden |

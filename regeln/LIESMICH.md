@@ -4,8 +4,7 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 
 `ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
-- 40 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
-- Danach geändert, neu zu bestätigen (**offen**): VER-001, VER-002, VER-003, VER-005, FSL-007, FSL-010, FSL-013 bis 015. Neu: VER-006
+- 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
 - Regeln zu Ereignissen: **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
