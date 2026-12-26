@@ -21,7 +21,7 @@ public static class Ereignisse
     /// <summary>Alle Treffer mit gleichem Programm und gleichem Modul. Anzahl je Worker.</summary>
     private sealed record Haeufung(string Programm, string Modul, string Code, IReadOnlyDictionary<string, int> JeWorker)
     {
-        public int Anzahl => JeWorker.Values.Sum();
+        public int Anzahl => Summe(JeWorker.Values);
     }
 
     /// <param name="worker">Alle Worker der Akte, nach Name geordnet.</param>
@@ -33,10 +33,10 @@ public static class Ereignisse
 
         Einzelergebnis[] einzeln = [.. worker.Select(s =>
         {
-            var anzahl = auffaellig.Sum(h => h.JeWorker.GetValueOrDefault(s.System));
+            var anzahl = Summe(auffaellig.Select(h => h.JeWorker.GetValueOrDefault(s.System)));
             if (anzahl > 0) return new Einzelergebnis(s.System, Status.Abweichend, $"{anzahl}-mal", "");
             if (Luecke(b, s) is { } grund) return new(s.System, Status.NichtPruefbar, "", grund);
-            var darunter = haeufungen.Sum(h => h.JeWorker.GetValueOrDefault(s.System));
+            var darunter = Summe(haeufungen.Select(h => h.JeWorker.GetValueOrDefault(s.System)));
             return new(s.System, Status.Erfuellt, darunter > 0 ? $"{darunter}-mal" : KeinEreignis, "");
         })];
 
@@ -65,7 +65,7 @@ public static class Ereignisse
         return [.. worker.SelectMany(s => Gruppen(s, "Gruppen").Concat(Gruppen(s, "Weitere"))
                 .Where(g => Stufen.Contains(g.Stufe) && !geregelt.Any(e => Gleich(e, g.Ereignis)) && !satz.Ausnahmen.Any(a => Trifft(a, g, s))))
             .GroupBy(g => (Quelle: g.Ereignis.Quelle.ToUpperInvariant(), g.Ereignis.Id, g.Stufe))
-            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, g.Sum(x => x.Anzahl), g.Select(x => x.System).Distinct().Count()))
+            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, Summe(g.Select(x => x.Anzahl)), g.Select(x => x.System).Distinct().Count()))
             .OrderByDescending(o => o.Anzahl).ThenBy(o => o.Quelle, StringComparer.Ordinal).ThenBy(o => o.Id).ThenBy(o => o.Stufe, StringComparer.Ordinal)];
     }
 
@@ -79,12 +79,12 @@ public static class Ereignisse
     private static Haeufung[] Haeufungen(Ereignisbedingung b, IEnumerable<Gruppe> treffer) =>
         [.. treffer.GroupBy(g => (g.Programm.ToUpperInvariant(), g.Modul.ToUpperInvariant())).Select(h => new Haeufung(
                 Erster(h.Select(g => g.Programm)), Erster(h.Select(g => g.Modul)),
-                h.Where(g => g.Code.Length > 0).GroupBy(g => g.Code, StringComparer.Ordinal).OrderByDescending(c => c.Sum(g => g.Anzahl)).ThenBy(c => c.Key, StringComparer.Ordinal)
+                h.Where(g => g.Code.Length > 0).GroupBy(g => g.Code, StringComparer.Ordinal).OrderByDescending(c => Summe(c.Select(g => g.Anzahl))).ThenBy(c => c.Key, StringComparer.Ordinal)
                     .FirstOrDefault()?.Key ?? "",
                 h.GroupBy(g => g.System).ToDictionary(w => w.Key, w =>
                 {
-                    var jeEreignis = w.GroupBy(g => g.Ereignis).Select(e => e.Sum(g => g.Anzahl));
-                    return b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Max() : jeEreignis.Sum();
+                    var jeEreignis = w.GroupBy(g => g.Ereignis).Select(e => Summe(e.Select(g => g.Anzahl)));
+                    return b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Max() : Summe(jeEreignis);
                 })))
             .OrderByDescending(h => h.Anzahl).ThenBy(h => h.Programm, StringComparer.Ordinal).ThenBy(h => h.Modul, StringComparer.Ordinal)];
 
@@ -133,6 +133,9 @@ public static class Ereignisse
         return Feld(version, "Windows") is { } w && Text(w, "Build").StartsWith("10.0.26100.", StringComparison.Ordinal)
             && Text(w, "InstallationType").StartsWith("Server", StringComparison.Ordinal);
     }
+
+    /// <summary>Bleibt bei der grössten Zahl stehen: Ein Zähler aus einem ZIP darf die Bewertung nicht abbrechen.</summary>
+    private static int Summe(IEnumerable<int> zahlen) => (int)Math.Min(int.MaxValue, zahlen.Sum(z => (long)z));
 
     private static bool Gleich(EreignisId a, EreignisId b) => a.Id == b.Id && a.Quelle.Equals(b.Quelle, StringComparison.OrdinalIgnoreCase);
 

@@ -284,4 +284,12 @@ public sealed class EreignisseTests
         Assert.Equal([new(Absturz, 1000, Fehler, 12, 1)], Ereignisse.OhneGeprueft(Satz(), [s]));
         Assert.Equal([new("CTX-W001", null, null, null, 14)], Ereignisse.Zeitraeume([s]));
     }
+
+    [Fact]
+    public void Riesige_Anzahl_laeuft_nicht_ueber()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, int.MaxValue).Gruppe(Absturz, 1000, int.MaxValue, "x.exe"), Outlook(2, int.MaxValue));
+        Assert.Equal((Status.Abweichend, int.MaxValue), (e.Status, e.Auffaellig![0].Anzahl));
+        Assert.Equal(int.MaxValue, Assert.Single(Offen(Satz(), W(1).Weiteres("X", 1, int.MaxValue), W(2).Weiteres("X", 1, int.MaxValue))).Anzahl);
+    }
 }

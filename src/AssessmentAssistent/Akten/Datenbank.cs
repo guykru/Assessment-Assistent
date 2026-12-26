@@ -9,7 +9,15 @@ public sealed class Datenbank(string datei)
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
     private const int Schemastand = 3;
 
+    /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
+    internal const string HalbeSicherung = "sicherung-neu.db";
+
+    private const string BereinigenOffen = "bereinigen_offen";
+
     public string Datei { get; } = datei;
+
+    /// <summary>Unterscheidet die echten Akten und jeden Aufbau der Demo, siehe <see cref="Bestandswache"/>.</summary>
+    public string Kennung => IstDemo ? Path.GetFileNameWithoutExtension(Datei) : "echt";
 
     /// <summary>Datenbank des Demo-Modus. Ohne Pool, damit Windows die Datei nach dem Beenden löschen kann.</summary>
     public bool IstDemo { get; init; }
@@ -36,12 +44,12 @@ public sealed class Datenbank(string datei)
     /// </summary>
     public void Sichern(string version)
     {
-        var neu = Path.Combine(Ordner, "neue-sicherung.db");
+        var neu = Path.Combine(Ordner, HalbeSicherung);
         File.Delete(neu);
         try
         {
             using (var v = Oeffnen()) v.Fuehre("VACUUM INTO $1", neu);
-            EntferneSicherung();
+            foreach (var alt in Sicherungen().Where(d => d != neu)) File.Delete(alt);
             File.Move(neu, Path.Combine(Ordner, $"sicherung-{version}.db"));
         }
         catch
@@ -53,13 +61,15 @@ public sealed class Datenbank(string datei)
 
     public void EntferneSicherung()
     {
-        foreach (var datei in Directory.GetFiles(Ordner, "sicherung-*.db")) File.Delete(datei);
+        foreach (var datei in Sicherungen()) File.Delete(datei);
     }
+
+    private string[] Sicherungen() => Directory.GetFiles(Ordner, "sicherung-*.db");
 
     /// <summary>Nach 14 Tagen hat sich die neue Version bewährt.</summary>
     public void EntferneAlteSicherung()
     {
-        if (Directory.GetFiles(Ordner, "sicherung-*.db").Any(d => File.GetLastWriteTimeUtc(d) < DateTime.UtcNow.AddDays(-14))) EntferneSicherung();
+        if (Sicherungen().Any(d => File.GetLastWriteTimeUtc(d) < DateTime.UtcNow.AddDays(-14))) EntferneSicherung();
     }
 
     private string Ordner => Path.GetDirectoryName(Datei)!;
@@ -70,7 +80,7 @@ public sealed class Datenbank(string datei)
     /// <summary>Gelöschtes wird überschrieben: Kundendaten dürfen nicht in freien Seiten der Datei liegen bleiben.</summary>
     private SqliteConnection Verbinde(SqliteOpenMode modus)
     {
-        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true }.ToString());
+        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true, DefaultTimeout = 5 }.ToString());
         v.Open();
         // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
         if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
@@ -96,12 +106,32 @@ public sealed class Datenbank(string datei)
         return ergebnis;
     }
 
-    /// <summary>Baut die Datei neu auf und leert das Protokoll daneben. Nötig nach dem Löschen von Kundendaten.</summary>
+    /// <summary>
+    /// Baut die Datei neu auf und leert das Protokoll daneben. Nötig nach dem Löschen von Kundendaten.
+    /// Verhindert das gerade ein anderer Zugriff oder ein voller Datenträger, geschieht es beim nächsten Start.
+    /// </summary>
     public void Bereinigen()
     {
         using var v = Oeffnen();
-        v.Fuehre("VACUUM");
-        v.Fuehre("PRAGMA wal_checkpoint(TRUNCATE)");
+        try
+        {
+            v.Fuehre("INSERT OR REPLACE INTO einstellung(schluessel, wert) VALUES($1, 'ja')", BereinigenOffen);
+            v.Fuehre("VACUUM");
+            if (!LeereProtokoll()) return;
+            v.Fuehre("DELETE FROM einstellung WHERE schluessel=$1", BereinigenOffen);
+            LeereProtokoll();
+        }
+        catch (SqliteException) { }
+
+        // Die erste Spalte ist 1, wenn noch jemand liest.
+        bool LeereProtokoll() => v.Lies("PRAGMA wal_checkpoint(TRUNCATE)", r => r.GetInt64(0)).Single() == 0;
+    }
+
+    public void HoleBereinigenNach()
+    {
+        bool offen;
+        using (var v = Oeffnen()) offen = v.Lies("SELECT 1 FROM einstellung WHERE schluessel=$1", r => r.GetInt64(0), BereinigenOffen).Count > 0;
+        if (offen) Bereinigen();
     }
 }
 

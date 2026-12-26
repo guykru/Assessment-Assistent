@@ -22,7 +22,8 @@ public sealed class NurLokal(RequestDelegate weiter)
             return;
         }
 
-        ctx.Response.Headers.ContentSecurityPolicy = "default-src 'self'";
+        ctx.Response.Headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'";
+        ctx.Response.Headers.XFrameOptions = "DENY"; // Keine fremde Seite darf die App einrahmen und Klicks unterschieben
         await weiter(ctx);
     }
 

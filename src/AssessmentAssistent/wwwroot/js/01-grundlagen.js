@@ -12,6 +12,9 @@ function h(name, angaben, ...kinder) {
   return el;
 }
 
+/** Aus welchem Datenbestand diese Seite stammt. Steht fest, bis sie neu geladen wird, siehe Bestandswache.cs. */
+let bestand = null;
+
 /** Fragt die App. Bei einer Ablehnung trägt der Fehler die Meldung und die Antwort. */
 async function anfrage(pfad, methode = 'GET', inhalt) {
   const datei = inhalt instanceof Blob;
@@ -19,7 +22,7 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
   try {
     antwort = await fetch('/api/' + pfad, {
       method: methode,
-      headers: inhalt === undefined || datei ? {} : { 'Content-Type': 'application/json' },
+      headers: { ...(bestand && { 'X-Bestand': bestand }), ...(inhalt !== undefined && !datei && { 'Content-Type': 'application/json' }) },
       body: inhalt === undefined || datei ? inhalt : JSON.stringify(inhalt),
     });
   } catch {
@@ -27,6 +30,11 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
   }
   if (antwort.ok) return antwort;
   const daten = await antwort.json().catch(() => null);
+  if (daten?.veraltet && methode === 'GET') {
+    // Noch nichts ist verloren: Die Seite zeigt gleich den neuen Bestand.
+    location.reload();
+    return new Promise(() => {});
+  }
   throw Object.assign(new Error(daten?.fehler ?? 'Das hat nicht geklappt.'), { antwort: daten });
 }
 

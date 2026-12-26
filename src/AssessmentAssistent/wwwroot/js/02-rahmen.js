@@ -70,4 +70,5 @@ function gehe(adresse) {
 }
 
 window.addEventListener('hashchange', zeige);
-zeige();
+// Antwortet die App nicht, meldet das die Seite selbst.
+api('zustand').then(z => { bestand = z.bestand; }, () => {}).then(zeige);
