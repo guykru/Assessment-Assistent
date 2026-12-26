@@ -1,0 +1,65 @@
+using Microsoft.Data.Sqlite;
+
+namespace AssessmentAssistent.Akten;
+
+public enum Aktenstand { ImportOffen, InBewertung, BerichtBereit, Abgeschlossen }
+
+/// <param name="DatenVom">Beginn der ältesten geltenden Sammlung, in der Ortszeit des gelesenen Systems.</param>
+public sealed record Akte(long Id, string Name, Aktenstand Stand, DateTime Erstellt, DateTime? DatenVom);
+
+public sealed class Aktenablage(Datenbank db)
+{
+    private const int LaengsterName = 200;
+    private const string Spalten = "SELECT id, name, stand, erstellt, daten_vom FROM akte";
+
+    public Akte Anlegen(string name)
+    {
+        name = name?.Trim() ?? "";
+        if (name.Length == 0) throw new Abgelehnt(400, "Bitte einen Namen eingeben.");
+        if (name.Length > LaengsterName) throw new Abgelehnt(400, $"Der Name darf höchstens {LaengsterName} Zeichen haben.");
+        var erstellt = DateTime.UtcNow;
+        try
+        {
+            using var v = db.Oeffnen();
+            var id = v.Einfuegen("INSERT INTO akte(name, name_schluessel, stand, erstellt) VALUES($1, $2, $3, $4)",
+                name, name.ToUpperInvariant(), nameof(Aktenstand.ImportOffen), erstellt.AlsText());
+            return new(id, name, Aktenstand.ImportOffen, erstellt, null);
+        }
+        catch (SqliteException e) when (e.SqliteExtendedErrorCode == 2067) // UNIQUE verletzt
+        {
+            throw new Abgelehnt(409, "Diesen Kunden gibt es schon.");
+        }
+    }
+
+    public IReadOnlyList<Akte> Alle()
+    {
+        using var v = db.Oeffnen();
+        return v.Lies(Spalten + " ORDER BY name_schluessel", Zeile);
+    }
+
+    public Akte? Finde(long id)
+    {
+        using var v = db.Oeffnen();
+        return v.Lies(Spalten + " WHERE id=$1", Zeile, id).SingleOrDefault();
+    }
+
+    public Akte Hole(long id) => Finde(id) ?? throw Unbekannt();
+
+    public void SetzeStand(long id, Aktenstand stand)
+    {
+        using var v = db.Oeffnen();
+        if (v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2", stand.ToString(), id) == 0) throw Unbekannt();
+    }
+
+    public void Loeschen(long id)
+    {
+        using (var v = db.Oeffnen())
+            if (v.Fuehre("DELETE FROM akte WHERE id=$1", id) == 0) throw Unbekannt();
+        db.Bereinigen();
+    }
+
+    private static Abgelehnt Unbekannt() => new(404, "Diese Akte gibt es nicht.");
+
+    private static Akte Zeile(SqliteDataReader r) =>
+        new(r.GetInt64(0), r.GetString(1), Enum.Parse<Aktenstand>(r.GetString(2)), r.Zeit(3), r.IsDBNull(4) ? null : r.Zeit(4));
+}
