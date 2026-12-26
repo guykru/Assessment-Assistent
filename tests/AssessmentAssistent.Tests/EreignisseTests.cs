@@ -18,7 +18,7 @@ public sealed class EreignisseTests
             ("Microsoft-FSLogix-Apps", "FSLogix", [26], true, ""), ("Ntfs", "System", [55], true, ""), ("Microsoft-Windows-Ntfs", "System", [55], true, ""),
         ];
         private readonly Dictionary<string, double?> _tage = new() { ["Application"] = 14, ["System"] = 14, ["FSLogix"] = 14 };
-        private object? _version;
+        private object? _version, _defender;
 
         public Worker Gruppe(string quelle, int id, int anzahl, string programm = "", string modul = "", string code = "", string textklasse = "", string stufe = Fehler)
         {
@@ -32,12 +32,23 @@ public sealed class EreignisseTests
             return this;
         }
 
+        public Worker Quelle(string quelle, int id) { _quellen.Add((quelle, "Application", [id], true, "")); return this; }
+
         public Worker OhneQuelle(string quelle, string grund)
         {
             var i = _quellen.FindIndex(q => q.Quelle == quelle);
             _quellen[i] = _quellen[i] with { Gelesen = false, Grund = grund };
             return this;
         }
+
+        public Worker Abgeschnitten(string quelle)
+        {
+            var i = _quellen.FindIndex(q => q.Quelle == quelle);
+            _quellen[i] = _quellen[i] with { Grund = "Abgeschnitten nach 5000 Einträgen" };
+            return this;
+        }
+
+        public Worker Defender(string modus) { _defender = new { Zustand = new { AMRunningMode = modus } }; return this; }
 
         public Worker Zeitraum(string protokoll, double? tage) { _tage[protokoll] = tage; return this; }
 
@@ -59,6 +70,7 @@ public sealed class EreignisseTests
                 }),
             };
             if (_version is not null) { bereiche["version"] = new(Bereichsstand.Gelesen, "", []); daten["version"] = JsonSerializer.SerializeToElement(_version); }
+            if (_defender is not null) { bereiche["defender"] = new(Bereichsstand.Gelesen, "", []); daten["defender"] = JsonSerializer.SerializeToElement(_defender); }
             return new(name, "Worker", bereiche, daten);
         }
     }
@@ -283,5 +295,59 @@ public sealed class EreignisseTests
         Assert.Equal((Status.Abweichend, "x.exe: 12-mal auf 1 Worker"), (e.Status, e.Gelesen));
         Assert.Equal([new(Absturz, 1000, Fehler, 12, 1)], Ereignisse.OhneGeprueft(Satz(), [s]));
         Assert.Equal([new("CTX-W001", null, null, null, 14)], Ereignisse.Zeitraeume([s]));
+    }
+
+    [Fact]
+    public void Abgeschnittene_Quelle_ohne_Muster_ist_keine_Entwarnung()
+    {
+        var e = Eines(Bei(Absturz, 1000), W(1).Abgeschnitten(Absturz), W(2));
+        Assert.Equal((Status.NichtPruefbar, "1 System nicht prüfbar: Abgeschnitten nach 5000 Einträgen"), (e.Status, e.Grund));
+        Assert.Equal(Status.Abweichend, Eines(Bei(Absturz, 1000), Outlook(1, 10).Abgeschnitten(Absturz)).Status);
+    }
+
+    [Fact]
+    public void Leeres_Protokoll_reicht_null_Tage_zurueck()
+    {
+        var e = Eines(Bei(Absturz, 1000), W(1).Zeitraum("Application", null));
+        Assert.Equal((Status.Erfuellt, "CTX-W001: gelesen 0 von 14 Tagen"), (e.Status, e.Grund));
+    }
+
+    /// <summary>Von weiteren Workern liest der Sammler nur Ereignisse, also nicht, ob das Gerät ein Server 2025 ist.</summary>
+    [Fact]
+    public void Vielleicht_harmlos_ist_kein_Befund()
+    {
+        var netlogon = Bei("NETLOGON", 5719, abEinem: true);
+        var e = Eines(netlogon, W(1), W(2).Gruppe("NETLOGON", 5719, 5, code: "0xC00000E5"));
+        Assert.Equal((Status.NichtPruefbar, 0, "1 System nicht prüfbar: Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen"), (e.Status, e.Betroffen, e.Grund));
+        Assert.Equal(Status.Abweichend, Eines(netlogon, W(2).Gruppe("NETLOGON", 5719, 5, code: "0xC000005E")).Status);
+        Assert.Single(Offen(Satz(), W(2).Gruppe("NETLOGON", 5719, 5, code: "0xC00000E5")));
+    }
+
+    [Theory]
+    [InlineData("Passive Mode", Status.NichtAnwendbar)]
+    [InlineData("EDR Block Mode", Status.NichtAnwendbar)]
+    [InlineData("Normal", Status.Abweichend)]
+    [InlineData("Not running", Status.Abweichend)]
+    [InlineData(null, Status.NichtPruefbar)]
+    public void Defender_aus_zaehlt_nicht_neben_einem_anderen_Virenschutz(string? modus, Status erwartet)
+    {
+        const string quelle = "Microsoft-Windows-Windows Defender";
+        var regel = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln.Single(r => r.Id == "EVT-043");
+        var (mit, ohne) = (W(1).Gruppe(quelle, 5001, 1), W(1));
+        foreach (var w in new[] { mit, ohne })
+        {
+            foreach (var id in new[] { 3002, 5001, 5008, 5010, 5012 }) w.Quelle(quelle, id);
+            if (modus is not null) w.Defender(modus);
+        }
+        Assert.Equal(erwartet, Assert.Single(Bewerter.Bewerte(Satz(regel), [mit.Daten()], new())).Status);
+        Assert.Equal(erwartet == Status.NichtAnwendbar ? erwartet : Status.Erfuellt, Assert.Single(Bewerter.Bewerte(Satz(regel), [ohne.Daten()], new())).Status);
+    }
+
+    [Fact]
+    public void Riesige_Anzahl_laeuft_nicht_ueber()
+    {
+        var e = Eines(Bei(Absturz, 1000), Outlook(1, int.MaxValue).Gruppe(Absturz, 1000, int.MaxValue, "x.exe"), Outlook(2, int.MaxValue));
+        Assert.Equal((Status.Abweichend, int.MaxValue), (e.Status, e.Auffaellig![0].Anzahl));
+        Assert.Equal(int.MaxValue, Assert.Single(Offen(Satz(), W(1).Weiteres("X", 1, int.MaxValue), W(2).Weiteres("X", 1, int.MaxValue))).Anzahl);
     }
 }

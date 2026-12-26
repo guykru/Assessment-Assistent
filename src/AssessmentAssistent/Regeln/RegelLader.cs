@@ -12,9 +12,9 @@ public static partial class RegelLader
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
          "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
-    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "nur_wenn"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "geprueft_am"];
-    private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert"];
+    private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
     private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig("citrix-worker", "verwaltungsserver", "entra-id");
@@ -89,7 +89,8 @@ public static partial class RegelLader
         if (f.TryGetValue("nur_wenn", out var knoten))
         {
             if (knoten is not YamlMappingNode m) throw new Ungueltig("nur_wenn braucht pfad, vergleich und sollwert");
-            nurWenn = LiesBedingung(FelderVon(m, FelderNurWenn, "nur_wenn."), "nur_wenn.");
+            var v = FelderVon(m, FelderNurWenn, "nur_wenn.");
+            nurWenn = LiesBedingung(v, "nur_wenn.") with { Standardwert = Text(v, "standardwert") };
         }
 
         var bereich = Wahl(f, "bereich", Bereiche);

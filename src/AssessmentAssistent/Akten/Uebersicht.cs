@@ -23,12 +23,27 @@ public sealed record Kundenkarte(Akte Akte, Zahlen? Zahlen, Schritt Naechster, i
 
 /// <param name="Zahlen">Leer, wenn es zu diesem Bereich keine bewertete Regel gibt.</param>
 /// <param name="Gelesen">Mindestens ein System lieferte Daten zu diesem Bereich.</param>
-public sealed record Bereichszeile(string Bereich, Zahlen? Zahlen, bool Gelesen);
+/// <param name="Teilweise">So viele Systeme sind nur teilweise gelesen.</param>
+public sealed record Bereichszeile(string Bereich, Zahlen? Zahlen, bool Gelesen, int Teilweise = 0);
 
 public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, string Modul, int Anzahl, int Worker);
 
 /// <param name="KuerzereWorker">Worker, deren Protokolle weniger weit zurückreichen als gewählt.</param>
-public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen);
+/// <param name="NichtPruefbar">So viele Regeln zu Ereignissen liessen sich nicht prüfen.</param>
+/// <param name="OhneAussage">Keine einzige Regel zu Ereignissen liess sich prüfen. «Nichts gefunden» wäre dann falsch.</param>
+public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen, int NichtPruefbar = 0, bool OhneAussage = false)
+{
+    /// <summary>Was neben den gefundenen Häufungen offen bleibt, sonst leer.</summary>
+    public string Offen => NichtPruefbar == 0 ? "" : $"{NichtPruefbar} {(NichtPruefbar == 1 ? "Regel zu Ereignissen liess" : "Regeln zu Ereignissen liessen")} sich nicht prüfen.";
+
+    /// <summary>Der Satz, wenn es keine Häufung gibt. App und Berichte sagen dasselbe.</summary>
+    public string Ruhig => this switch
+    {
+        { OhneAussage: true, NichtPruefbar: 0 } => "Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.",
+        { OhneAussage: true } => "Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage.",
+        _ => $"Keine Häufung über der Schwelle gefunden{(NichtPruefbar > 0 ? ", aber " + Offen : ".")}",
+    };
+}
 
 /// <summary>Zahlen für Startseite und Kundenakte. Rechnet nichts neu, sondern zählt die gespeicherte Bewertung.</summary>
 public sealed class Uebersicht(Datenbank db)
@@ -48,19 +63,21 @@ public sealed class Uebersicht(Datenbank db)
         [.. AlleBereiche.Select(bereich =>
         {
             Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
-            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => s.Daten.ContainsKey(bereich)));
+            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => s.Daten.ContainsKey(bereich)),
+                systeme.Count(s => s.Daten.ContainsKey(bereich) && s.Bereiche[bereich].Status == Bereichsstand.Teilweise));
         })];
 
     internal static Stabilitaet? Stabilitaet(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, Schwellen? schwellen)
     {
         var zeitraeume = Ereignisse.Zeitraeume([.. systeme.Where(s => s.Modus == "Worker")]);
         if (schwellen is null || zeitraeume.Count == 0) return null;
+        Status[] geprueft = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == Ereignisse.Bereich).Select(b => b.Ergebnis.Status)];
         Zeitraum[] kurz = [.. zeitraeume.Where(z => z.TageGelesen < z.TageGewaehlt)];
         return new(zeitraeume.Count, zeitraeume.Max(z => z.TageGewaehlt), kurz.Length, kurz.Min(z => z.TageGelesen),
             [.. befunde.SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => (b.Ergebnis.Regel, b.Titel, a)))
                 .OrderBy(x => x.Regel.Schwere).ThenByDescending(x => x.a.Anzahl).ThenBy(x => x.Regel.Id, StringComparer.Ordinal).Take(3)
                 .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.Regel.Schwere, x.a.Modul, x.a.Anzahl, x.a.Worker))],
-            schwellen);
+            schwellen, geprueft.Count(s => s == Status.NichtPruefbar), !geprueft.Any(s => s is Status.Erfuellt or Status.Abweichend));
     }
 
     private static Kundenkarte Karte(SqliteConnection v, Akte akte)

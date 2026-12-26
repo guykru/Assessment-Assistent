@@ -46,7 +46,8 @@ function Get-KontoNummer([string]$Sid) {
 }
 
 # Diese Kontonamen nennen keine Person und kommen in Texten von Windows vor
-$script:Allgemein = 'Administrator', 'Administrators', 'Admin', 'User', 'Benutzer', 'System', 'Service', 'Guest', 'Gast', 'Default', 'Public'
+$script:Allgemein = 'Administrator', 'Administrators', 'Admin', 'User', 'Benutzer', 'System', 'Service', 'Guest', 'Gast', 'Default', 'Public',
+    'Temp', 'Tmp', 'Java', 'Citrix', 'FSLogix', 'Microsoft', 'Windows', 'Office', 'Outlook', 'Teams', 'Edge', 'Chrome', 'Defender', 'Software', 'Program', 'Profile', 'Profiles', 'Data', 'Daten', 'Apps', 'Install', 'Test', 'Demo'
 
 # Im XML dürfen Element- und Attributnamen nicht ersetzt werden, auch wenn ein Konto gleich heisst
 function Get-OhneEigenenNamen([string]$Text, [switch]$InXml) {
@@ -57,7 +58,7 @@ function Get-OhneEigenenNamen([string]$Text, [switch]$InXml) {
     $Text -replace "(?i)(?<!\w)$n(?!\w)", '[Benutzer]'
 }
 
-function Get-OhneKonten([string]$Text) {
+function Get-OhneKonten([string]$Text, [switch]$InXml) {
     foreach ($m in [regex]::Matches($Text, 'S-1-(5-21|12-1)(-\d+)+')) {
         $sid = $m.Value
         if ($sid -match '^S-1-5-21-\d+-\d+-\d+-(\d{1,3})$') { $ersatz = 'S-1-5-21-Domaene-' + $Matches[1] }
@@ -67,8 +68,14 @@ function Get-OhneKonten([string]$Text) {
     $Text = $Text -replace '(?i)(\\Users\\)(?!Public\\|Default\\|All Users\\|[%*])[^\\/:*?"<>|;,]+', '$1[Benutzer]'
     $Text = $Text -replace '[\w.+-]+@[\w-]+(\.[\w-]+)+', '[Adresse]'
     # FSLogix Cloud Cache kann Speicherschlüssel enthalten
+    if ($InXml) {
+        # Nur bis zum Ende des Attributs oder Elements, damit das XML gültig bleibt
+        $Text = $Text -replace '(?i)\b(connectionString|AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=\s*"[^"]*"', '$1="[entfernt]"'
+        $Text = $Text -replace '(?i)(connectionString\s*=)(?!\s*")[^<"]*', '$1[entfernt]'
+        return $Text -replace '(?i)\b(AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=(?!\s*")\s*(&amp;|[^;&\s"<>])+', '$1=[entfernt]'
+    }
     $Text = $Text -replace '(?is)(connectionString\s*=).*', '$1[entfernt]'
-    $Text -replace '(?i)\b(AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=[^;&\s]+', '$1=[entfernt]'
+    $Text -replace '(?i)\b(AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=\s*[^;&\s]+', '$1=[entfernt]'
 }
 
 function Get-Bereinigt([string]$Text) {
@@ -78,12 +85,22 @@ function Get-Bereinigt([string]$Text) {
 
 function Get-Dateiname($Wert) { (Get-Bereinigt "$Wert") -replace '^.*[\\/]', '' }
 
-# Berichte von Get-GPOReport: Kennwörter und Personen entfernen, eingebaute Gruppen behalten
+# Namen von Werten, die ein Geheimnis oder ein Anmeldekonto enthalten, zum Beispiel für die automatische Anmeldung
+$script:Geheim = 'passw|pwd|kennwort|secret|credential|DefaultUserName|DefaultDomainName'
+
+# Berichte von Get-GPOReport: bekannte Kennwort- und Namensfelder entfernen, eingebaute Gruppen behalten
 function Get-GpoBereinigt([string]$Xml) {
-    $Xml = $Xml -replace '(?i)\b(cpassword|userName|runAs|accountName|password)="[^"]+"', '$1="[entfernt]"'
-    $Xml = $Xml -replace '(<(?:\w+:)?(?:FilterUser|Member)\b[^>]*?\bname=")[^"]*', '$1[entfernt]'
+    $Xml = $Xml -replace '(?i)\b(cpassword|userName|runAs|accountName|password|fullName|description|newName|args|arguments)="[^"]+"', '$1="[entfernt]"'
+    # Registrywerte stehen als Attribute oder als Elemente da. «$im» sind ganze Attribute innerhalb derselben Klammer.
+    $im = '[^<>"]*(?:"[^"]*"[^<>"]*)*?'; $name = '\b(?:name|key|valueName)="[^"]*(?:' + $script:Geheim + ')[^"]*"'
+    $Xml = $Xml -replace "(?i)(<$im$name$im\bvalue=`")[^`"]*", '$1[entfernt]'
+    $Xml = $Xml -replace "(?i)(<$im\bvalue=`")[^`"]*(`"$im$name)", '$1[entfernt]$2'
+    $Xml = $Xml -replace ('(?i)(<(?:\w+:)?Name>[^<]*(?:' + $script:Geheim + ')[^<]*</(?:\w+:)?Name>\s*(?:<(?:\w+:)?(?:State|Type)>[^<]*</(?:\w+:)?(?:State|Type)>\s*)*<(?:\w+:)?(?:String|Value|SettingString)>)[^<]+'), '$1[entfernt]'
+    # Parameter von Skripten und Aufgaben enthalten oft Konto und Kennwort
+    $Xml = $Xml -replace '(<(?:\w+:)?(?:Parameters|Arguments)(?:\s[^<>"]*(?:"[^"]*"[^<>"]*)*)?(?<!/)>)[^<]+', '$1[entfernt]'
+    $Xml = $Xml -replace '(<(?:\w+:)?(?:FilterUser|Member|User)\b[^>]*?\bname=")[^"]*', '$1[entfernt]'
     $Xml = $Xml -replace '(<(?:\w+:)?(?:Author|UserId|RunAs)\b[^>/]*>)(?!NT AUTHORITY\\|S-1-5-\d+<)[^<]+', '$1[entfernt]'
-    $Xml = Get-OhneEigenenNamen (Get-OhneKonten $Xml) -InXml
+    $Xml = Get-OhneEigenenNamen (Get-OhneKonten $Xml -InXml) -InXml
     # Name direkt nach einer ersetzten SID
     $Xml = $Xml -replace '(<(?:\w+:)?SID\b[^>]*>Konto-\d+</(?:\w+:)?SID>\s*<(?:\w+:)?Name\b[^>]*>)[^<]*', '$1[entfernt]'
     $Xml -replace '(<\?xml[^>]*encoding=")[^"]*', '$1utf-8'
@@ -98,12 +115,13 @@ function Get-Einfach($Wert) {
 }
 
 $script:Verwaltungsfelder = 'PSPath', 'PSParentPath', 'PSChildName', 'PSDrive', 'PSProvider', 'PSComputerName', 'PSShowComputerName'
-function Get-Eigenschaften($Objekt, [string[]]$Ohne) {
+# Binärwerte aus der Registry können SIDs enthalten. Mit -Zahlenliste gelten kurze als Liste von Zahlen, zum Beispiel die Stufen der ASR-Regeln.
+function Get-Eigenschaften($Objekt, [string[]]$Ohne, [switch]$Zahlenliste) {
     $r = [ordered]@{}
     foreach ($p in $Objekt.PSObject.Properties) {
         if ($p.Name -like 'Cim*' -or $script:Verwaltungsfelder -contains $p.Name -or $Ohne -contains $p.Name) { continue }
         $v = $p.Value
-        if ($v -is [byte[]]) { $r[$p.Name] = 'Binärwert, ' + $v.Length + ' Bytes' }
+        if ($v -is [byte[]] -and -not ($Zahlenliste -and $v.Length -le 64)) { $r[$p.Name] = 'Binärwert, ' + $v.Length + ' Bytes' }
         elseif ($v -is [array]) { $r[$p.Name] = @($v | ForEach-Object { Get-Einfach $_ }) }
         else { $r[$p.Name] = Get-Einfach $v }
     }
@@ -149,7 +167,7 @@ function Read-Defender {
     $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
     foreach ($teil in 'Einstellungen', 'Zustand') {
         try {
-            if ($teil -eq 'Einstellungen') { $alle = Get-Eigenschaften (Get-MpPreference) @('ComputerID') }
+            if ($teil -eq 'Einstellungen') { $alle = Get-Eigenschaften (Get-MpPreference) @('ComputerID') -Zahlenliste }
             else { $alle = Get-Eigenschaften (Get-MpComputerStatus) @('ComputerID') }
         }
         catch { $nicht += $teil; $gruende += Get-Grund $_; continue }
@@ -189,7 +207,7 @@ function Read-FSLogix {
     if ($nicht.Count) { $grund = "$($nicht.Count) Registry-Schlüssel nicht lesbar" }
     New-Ergebnis $daten $anzahl $nicht $grund
 }
-function Get-Schluesselname([string]$Name) { (Get-Bereinigt $Name) -replace '^(HKEY_LOCAL_MACHINE|HKLM:)', 'HKLM' }
+function Get-Schluesselname([string]$Name) { (Get-OhneKonten $Name) -replace '^(HKEY_LOCAL_MACHINE|HKLM:)', 'HKLM' }
 
 function Read-Version {
     $nicht = @(); $gruende = @()
@@ -395,7 +413,11 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
         }
         $luecken += "${p}: $($s.Grund)"
     }
-    if (-not @($staende.Values | Where-Object { $_.Lesbar })) { return New-NichtGelesen ($luecken -join '. ') }
+    $lesbar = @($staende.Values | Where-Object { $_.Lesbar })
+    if (-not $lesbar) { return New-NichtGelesen ($luecken -join '. ') }
+    # Ein Worker kann als Name und als Adresse in der Liste stehen. Das neuste Ereignis nennt seinen Namen, ältere evtl. noch den des Images.
+    $heisst = ''
+    if ($Computer) { try { $heisst = Get-Systemname (Get-WinEvent @ziel -LogName $lesbar[0].Name -MaxEvents 1).MachineName } catch { $heisst = '' } }
 
     foreach ($q in $script:Ereignisliste) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
@@ -464,7 +486,9 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
     $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach (Get-LetzterStart $ziel)
         Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Weitere = @($weitere.Values) }
-    New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
+    $e = New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
+    $e.Heisst = $heisst
+    $e
 }
 
 # =====================================================================
@@ -556,7 +580,8 @@ function Get-Systemname([string]$Name) {
 
 function Get-Auftragsfehler([hashtable]$Auftrag) {
     if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
-    foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." } }
+    foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." }
+        if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." } }
     ''
 }
 
@@ -584,6 +609,7 @@ function Invoke-Bereich([hashtable]$Schritt, [scriptblock]$Aktion) {
     $start = Get-Date
     try { $e = & $Aktion } catch { $e = New-NichtGelesen (Get-Grund $_) }
     foreach ($k in 'System', 'Bereich', 'Recht') { $e[$k] = $Schritt[$k] }
+    if ($e.Heisst) { $e.System = $e.Heisst }
     $e.Millisekunden = [int]((Get-Date) - $start).TotalMilliseconds
     $e
 }
@@ -632,6 +658,8 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
             Send-Fortschritt 'Liest'
             if (-not $script:Abbruch) {
                 $e = Invoke-Bereich $s $s.Lesen
+                # Derselbe Worker unter einem zweiten Namen zählt nur einmal
+                if (@($bereiche | Where-Object { $_.System -eq $e.System -and $_.Bereich -eq $e.Bereich })) { continue }
                 if ($e.Daten) { Write-Json "systeme/$($e.System)/$($e.Bereich).json" $e.Daten }
                 $bereiche += $e
                 Send-Fortschritt '' $e
@@ -656,7 +684,7 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
 
 function Get-Leseliste([string]$Modus) {
     if ($Modus -eq 'Verwaltungsserver') {
-        return @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Kennwörter und Namen werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        return @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
     }
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }

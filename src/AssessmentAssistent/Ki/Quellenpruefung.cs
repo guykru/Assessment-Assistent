@@ -18,9 +18,12 @@ public static class Quellenpruefung
     public static Quellenurteil Pruefe(string quelle, string kunde, IEnumerable<string> systeme)
     {
         var woerter = Woerter(quelle);
-        if (Kommt(Woerter(kunde).Where(w => !Rechtsformen.Contains(w))) || systeme.Any(s => Kommt(Woerter(s)))) return Quellenurteil.Gesperrt;
-        return quelle.StartsWith("Microsoft-", StringComparison.OrdinalIgnoreCase) || quelle.StartsWith("Citrix", StringComparison.OrdinalIgnoreCase) || Bekannte.Contains(quelle)
-            ? Quellenurteil.Bekannt : Quellenurteil.Bestaetigen;
+        string[][] namen = [[.. Woerter(kunde).Where(w => !Rechtsformen.Contains(w))], .. systeme.Select(Woerter)];
+        if (namen.Any(Kommt)) return Quellenurteil.Gesperrt;
+        if (quelle.StartsWith("Microsoft-", StringComparison.OrdinalIgnoreCase) || quelle.StartsWith("Citrix", StringComparison.OrdinalIgnoreCase) || Bekannte.Contains(quelle))
+            return Quellenurteil.Bekannt;
+        // Bei einem eigenen Programm verrät schon ein einzelnes Wort des Namens den Kunden. Bei Windows wäre es Zufall, etwa «Print».
+        return namen.SelectMany(n => n).Any(w => w.Length >= 4 && Kommt([w])) ? Quellenurteil.Gesperrt : Quellenurteil.Bestaetigen;
 
         // Ein kurzer Name wie «IT» steckt zufällig in vielen Wörtern und zählt nur als eigenes Wort.
         bool Kommt(IEnumerable<string> name) => string.Concat(name) is { Length: > 0 } n && (n.Length < 4 ? woerter.Contains(n) : string.Concat(woerter).Contains(n));

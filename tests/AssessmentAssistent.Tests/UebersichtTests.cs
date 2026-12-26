@@ -28,7 +28,9 @@ public sealed class UebersichtTests : IDisposable
         schwere, "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false, new([new("Beispiel", ereignis)], true, Zaehlweise.Summe, null));
 
     /// <summary>R1 bis R3: 1 ist erfüllt, 0 weicht ab, fehlt ist «nicht prüfbar».</summary>
-    private void Bewerte(object defender, params (string Worker, double Tage)[] ereignisse)
+    private void Bewerte(object defender, params (string Worker, double Tage)[] ereignisse) => Bewerte(defender, _ => true, 90, ereignisse);
+
+    private void Bewerte(object defender, Func<int, bool> lesbar, int anzahl, params (string Worker, double Tage)[] ereignisse)
     {
         var zip = new ZipBauer().Bereich("CTX-W001", "defender", defender);
         foreach (var (worker, tage) in ereignisse)
@@ -36,8 +38,8 @@ public sealed class UebersichtTests : IDisposable
             {
                 TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
                 Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = tage } },
-                Quellen = new[] { new { Quelle = "Beispiel", Protokoll = "Application", Ids = new[] { 1, 2, 3, 4 }, Gelesen = true, Grund = "" } },
-                Gruppen = new[] { (1, 5), (2, 7), (3, 90), (4, 6) }.Select(g => new { Quelle = "Beispiel", Id = g.Item1, Stufe = "Fehler", Programm = $"p{g.Item1}.exe", Modul = "m.dll", Code = "", Textklasse = "", Anzahl = g.Item2 }),
+                Quellen = Enumerable.Range(1, 4).Select(id => new { Quelle = "Beispiel", Protokoll = "Application", Ids = new[] { id }, Gelesen = lesbar(id), Grund = lesbar(id) ? "" : "Zugriff verweigert" }),
+                Gruppen = new[] { (1, 5), (2, 7), (3, 90), (4, 6) }.Where(_ => anzahl > 0).Select(g => new { Quelle = "Beispiel", Id = g.Item1, Stufe = "Fehler", Programm = $"p{g.Item1}.exe", Modul = "m.dll", Code = "", Textklasse = "", Anzahl = g.Item2 }),
                 Weitere = Array.Empty<object>(),
             });
         new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
@@ -114,6 +116,25 @@ public sealed class UebersichtTests : IDisposable
         Bewerte(new { R1 = 1 }, ("CTX-W001", 14), ("CTX-W002", 9), ("CTX-W003", 14), ("CTX-W004", 9), ("CTX-W005", 14));
         var s = _u.Stabilitaet(_id)!;
         Assert.Equal((5, 2, 9d), (s.Worker, s.KuerzereWorker, s.KuerzesteTage));
+    }
+
+    [Theory]
+    [InlineData(4, 0, false)]
+    [InlineData(1, 3, false)]
+    [InlineData(0, 4, true)]
+    public void Nicht_lesbare_Protokolle_zaehlen_nicht_als_ruhig(int lesbare, int nichtPruefbar, bool ohneAussage)
+    {
+        Bewerte(new { R1 = 1 }, id => id <= lesbare, 0, ("CTX-W001", 14));
+        var s = _u.Stabilitaet(_id)!;
+        Assert.Equal((0, nichtPruefbar, ohneAussage), (s.Oben.Count, s.NichtPruefbar, s.OhneAussage));
+    }
+
+    [Fact]
+    public void Teilweise_gelesene_Systeme_sind_gezaehlt()
+    {
+        var zip = new ZipBauer().Bereich("CTX-W001", "defender", new { R1 = 1 }, "teilweise", "Rechte fehlen", "R2").Bereich("CTX-W002", "defender", new { R1 = 1 });
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        Assert.Equal([1, 0, 0, 0, 0, 0], _u.Bereiche(_id).Select(b => b.Teilweise));
     }
 
     [Fact]

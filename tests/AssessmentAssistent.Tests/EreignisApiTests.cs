@@ -49,6 +49,16 @@ public sealed class EreignisApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Leere_Liste_sagt_warum()
+    {
+        var id = (await (await _c.PostAsJsonAsync("/api/akten", new { name = "Muster AG" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        var gesperrt = new { TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00", Protokolle = Array.Empty<object>(), Gruppen = Array.Empty<object>(), Weitere = Array.Empty<object>(),
+            Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = false, Grund = "Zugriff verweigert" } } };
+        (await _c.PostAsync($"/api/akten/{id}/import", new ByteArrayContent(new ZipBauer().Bereich("CTX-W001", "ereignis", gesperrt).Bauen()))).EnsureSuccessStatusCode();
+        Assert.Equal("Die Ereignisse liessen sich nicht prüfen. Zur Stabilität gibt es keine Aussage.", (await Hole($"akten/{id}/ereignisse")).GetProperty("stabilitaet").GetProperty("ruhig").GetString());
+    }
+
+    [Fact]
     public async Task Geaenderter_Titel_und_Akzeptiert_erscheinen_auch_hier()
     {
         var id = await Akte();

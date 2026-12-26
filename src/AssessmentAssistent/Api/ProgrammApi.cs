@@ -1,4 +1,4 @@
-using AssessmentAssistent.Demo;
+using AssessmentAssistent.Akten;
 using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Api;
@@ -7,8 +7,8 @@ public static class ProgrammApi
 {
     public static void Einbinden(WebApplication app)
     {
-        app.MapGet("/api/zustand", (DemoModus demo, Umgebung umgebung) =>
-            new { bereit = true, demo = demo.Aktiv, app = Programm.Kennung, version = Programm.Version, umgebung.ImContainer });
+        app.MapGet("/api/zustand", (Datenbank db, Umgebung umgebung) =>
+            new { bereit = true, demo = db.IstDemo, bestand = db.Kennung, app = Programm.Kennung, version = Programm.Version, umgebung.ImContainer });
         app.MapPost("/api/beenden", (HttpContext ctx, Umgebung umgebung, IHostApplicationLifetime leben) =>
         {
             if (umgebung.ImContainer) throw new Abgelehnt(409, "Der Container lässt sich nur mit «docker compose stop» beenden.");

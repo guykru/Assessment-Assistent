@@ -12,6 +12,9 @@ function h(name, angaben, ...kinder) {
   return el;
 }
 
+/** Aus welchem Datenbestand diese Seite stammt. Steht fest, bis sie neu geladen wird, siehe Bestandswache.cs. */
+let bestand = null;
+
 /** Fragt die App. Bei einer Ablehnung trägt der Fehler die Meldung und die Antwort. */
 async function anfrage(pfad, methode = 'GET', inhalt) {
   const datei = inhalt instanceof Blob;
@@ -19,7 +22,7 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
   try {
     antwort = await fetch('/api/' + pfad, {
       method: methode,
-      headers: inhalt === undefined || datei ? {} : { 'Content-Type': 'application/json' },
+      headers: { ...(bestand && { 'X-Bestand': bestand }), ...(inhalt !== undefined && !datei && { 'Content-Type': 'application/json' }) },
       body: inhalt === undefined || datei ? inhalt : JSON.stringify(inhalt),
     });
   } catch {
@@ -27,6 +30,11 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
   }
   if (antwort.ok) return antwort;
   const daten = await antwort.json().catch(() => null);
+  if (daten?.veraltet && methode === 'GET') {
+    // Noch nichts ist verloren: Die Seite zeigt gleich den neuen Bestand.
+    location.reload();
+    return new Promise(() => {});
+  }
   throw Object.assign(new Error(daten?.fehler ?? 'Das hat nicht geklappt.'), { antwort: daten });
 }
 
@@ -43,6 +51,11 @@ const datum = text => text ? text.slice(0, 10).split('-').reverse().join('.') : 
 /** Zeitpunkte der App sind Weltzeit. Gezeigt wird der Tag, der hier gilt. */
 const tag = text => new Date(text).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+/** «A, B und C». Lange Listen enden mit «und 7 weitere». */
+function aufzaehlung(namen, hoechstens = 10) {
+  const teile = namen.length > hoechstens ? [...namen.slice(0, hoechstens - 1), `${namen.length - hoechstens + 1} weitere`] : namen;
+  return teile.length < 2 ? teile.join('') : `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}`;
+}
 
 const knopf = (text, tun, art = '') => h('button', { type: 'button', class: 'knopf ' + art, click: tun }, text);
 const verweis = (text, adresse, art = '') => h('a', { href: adresse, class: 'knopf ' + art }, text);

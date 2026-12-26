@@ -66,6 +66,7 @@ public sealed class EinstellungsregelnTests
     [Theory]
     [InlineData("FSL-001", """{ "Enabled": 1 }""", Status.Abweichend)]
     [InlineData("FSL-001", """{ "Enabled": 1, "VolumeType": "VHDX" }""", Status.Erfuellt)]
+    [InlineData("FSL-001", """{ "VolumeType": "VHD" }""", Status.NichtAnwendbar)] // Ohne «Enabled» sind Profilcontainer laut Microsoft aus
     [InlineData("FSL-002", """{ "Enabled": 1 }""", Status.Abweichend)]
     [InlineData("FSL-002", """{ "Enabled": 1, "DeleteLocalProfileWhenVHDShouldApply": 1 }""", Status.Erfuellt)]
     [InlineData("FSL-003", """{ "Enabled": 1 }""", Status.Erfuellt)]
@@ -77,4 +78,8 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Ausgeschaltete_Profilcontainer_ergeben_keinen_Befund() =>
         Assert.All(Regeln.Where(r => r.Bereich == "fslogix"), r => Assert.Equal(Status.NichtAnwendbar, Pruefe(r.Id, profile: """{ "Enabled": 0 }""").Status));
+
+    [Fact]
+    public void Nicht_eingerichtete_Profilcontainer_ergeben_keinen_Befund() =>
+        Assert.All(Regeln.Where(r => r.Bereich == "fslogix"), r => Assert.Equal(Status.NichtAnwendbar, Pruefe(r.Id, profile: "{}").Status));
 }

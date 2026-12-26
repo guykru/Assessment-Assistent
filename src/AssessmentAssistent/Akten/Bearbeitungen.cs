@@ -78,6 +78,14 @@ public sealed class Bearbeitungen(Datenbank db)
             akteId, nameof(Aktenstand.InBewertung), nameof(Aktenstand.BerichtBereit));
     }
 
+    /// <summary>Löscht den gemerkten Wert jeder Annahme, die nicht mehr gilt. Er stammt vielleicht aus einem entfernten Import. Die Begründung bleibt.</summary>
+    internal static void VergissAlteWerte(SqliteConnection v, long akteId)
+    {
+        var gueltig = Befunde(v, akteId).Where(b => b.Akzeptiert).Select(b => b.Ergebnis.Regel.Id).ToHashSet();
+        foreach (var regel in v.Lies("SELECT regel_id FROM bearbeitung WHERE akte_id=$1", r => r.GetString(0), akteId).Where(r => !gueltig.Contains(r)))
+            v.Fuehre("UPDATE bearbeitung SET akzeptiert_bei_wert=NULL WHERE akte_id=$1 AND regel_id=$2", akteId, regel);
+    }
+
     /// <summary>Sperrt die Akte oder öffnet sie wieder. Danach gilt der Stand, der sich aus der Auswahl ergibt.</summary>
     public void Abschliessen(long akteId, bool ja) => db.Schreiben(v =>
     {

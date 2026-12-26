@@ -15,12 +15,16 @@ public enum Berichtsart { EineSeite, Voll }
 public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich, Schwere Schwere, string Begruendung, string Massnahme, string Gelesen, string Vorgabe,
     bool Erfahrungswert, int Betroffen, int Geprueft, IReadOnlyList<string> Systeme, string Luecken, string? AkzeptiertWeil, int Quelle, DateOnly GeprueftAm);
 
-public sealed record Luecke(string Titel, string Grund);
+/// <summary>Eine Regel ohne Abweichung. Auch «erfüllt» und «nicht prüfbar» lassen sich nur mit ID und Quelle nachprüfen.</summary>
+/// <param name="Quelle">Nummer in den Quellen des Berichts, ab 1.</param>
+/// <param name="Grund">Nur bei «nicht prüfbar».</param>
+public sealed record Regelzeile(string Titel, string RegelId, int Quelle, DateOnly GeprueftAm, string Grund = "");
 
 /// <param name="Umfang">Zum Beispiel «5 Worker», «3 von 5 Workern» oder «nicht gelesen».</param>
 /// <param name="Zahlen">Leer, wenn es zu diesem Bereich keine bewertete Regel gibt.</param>
-public sealed record Berichtsbereich(string Name, bool Gelesen, string Umfang, Zahlen? Zahlen, IReadOnlyList<Berichtsbefund> Abweichungen, IReadOnlyList<Luecke> NichtPruefbar,
-    IReadOnlyList<string> Erfuellt, IReadOnlyList<string> NichtAnwendbar);
+/// <param name="Einschraenkungen">Welche Systeme warum nicht oder nur teilweise gelesen sind. Auf «Eine Seite» leer.</param>
+public sealed record Berichtsbereich(string Name, bool Gelesen, string Umfang, Zahlen? Zahlen, IReadOnlyList<Berichtsbefund> Abweichungen, IReadOnlyList<Regelzeile> NichtPruefbar,
+    IReadOnlyList<Regelzeile> Erfuellt, IReadOnlyList<Regelzeile> NichtAnwendbar, IReadOnlyList<string> Einschraenkungen);
 
 /// <summary>Eine ungeprüfte Vermutung der KI, die der Berater übernommen hat.</summary>
 public sealed record KiAbsatz(string Quelle, int Id, int Anzahl, int Worker, string Ursache, string Empfehlung);
@@ -60,11 +64,17 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
         if (!voll && auswahl.Count == 0 && befunde.Any(b => b.Offen)) throw new Abgelehnt(409, "Bitte zuerst Befunde wählen.");
 
         var quellen = new List<string>();
+        int Nummer(Regel regel)
+        {
+            var nummer = quellen.IndexOf(regel.Quelle) + 1;
+            if (nummer == 0) { quellen.Add(regel.Quelle); nummer = quellen.Count; }
+            return nummer;
+        }
+        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel), b.Ergebnis.Regel.GeprueftAm, b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund) : "");
         Berichtsbefund Setze(Befund b)
         {
             var regel = b.Ergebnis.Regel;
-            var nummer = quellen.IndexOf(regel.Quelle) + 1;
-            if (nummer == 0) { quellen.Add(regel.Quelle); nummer = quellen.Count; }
+            var nummer = Nummer(regel);
             return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
                 Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
@@ -78,8 +88,8 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
             Befund[] Mit(Status s) => voll ? [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == z.Bereich && b.Ergebnis.Status == s)] : [];
             return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme), z.Zahlen,
                 [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(Setze)],
-                [.. Mit(Status.NichtPruefbar).Select(b => new Luecke(Sauber(b.Titel), Sauber(b.Ergebnis.Grund)))],
-                [.. Mit(Status.Erfuellt).Select(b => Sauber(b.Titel))], [.. Mit(Status.NichtAnwendbar).Select(b => Sauber(b.Titel))]);
+                [.. Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
+                voll ? Einschraenkungen(z.Bereich, systeme) : []);
         })];
         Berichtsbefund[] gewaehlt = [.. auswahl.Select(id => Setze(befunde.Single(b => b.Ergebnis.Regel.Id == id)))];
 
@@ -98,17 +108,27 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
         SystemDaten[] alle = [.. systeme.Where(s => s.Bereiche.ContainsKey(bereich))];
         var gelesen = alle.Count(s => s.Daten.ContainsKey(bereich));
         if (gelesen == 0) return "nicht gelesen";
-        if (bereich == "entra") return "gelesen";
+        var teilweise = alle.Count(s => s.Daten.ContainsKey(bereich) && s.Bereiche[bereich].Status == Bereichsstand.Teilweise);
+        if (bereich == "entra") return teilweise > 0 ? "teilweise gelesen" : "gelesen";
         var (eins, viele, dativ) = alle.All(s => s.Modus == "Worker") ? ("Worker", "Worker", "Workern") : ("System", "Systeme", "Systemen");
-        return gelesen < alle.Length ? $"{gelesen} von {alle.Length} {dativ}" : $"{gelesen} {(gelesen == 1 ? eins : viele)}";
+        return (gelesen < alle.Length ? $"{gelesen} von {alle.Length} {dativ}" : $"{gelesen} {(gelesen == 1 ? eins : viele)}")
+            + (teilweise == 0 ? "" : gelesen == 1 ? ", nur teilweise gelesen" : $", davon {teilweise} nur teilweise gelesen");
     }
+
+    private const int HoechstensGenannt = 5;
+
+    /// <summary>Gleiche Gründe stehen einmal da, mit den Namen der Systeme.</summary>
+    private static string[] Einschraenkungen(string bereich, IReadOnlyList<SystemDaten> systeme) =>
+        [.. systeme.Where(s => s.Bereiche.TryGetValue(bereich, out var b) && b.Status != Bereichsstand.Gelesen && b.Grund.Length > 0).GroupBy(s => s.Bereiche[bereich].Grund)
+            .Select(g => $"{(g.Count() > HoechstensGenannt ? $"{g.Count()} Systeme" : string.Join(", ", g.Select(s => s.System)))}: {Sauber(g.Key)}")];
 
     /// <summary>Entfernt Zeichen, die Word und PDF nicht kennen. Texte aus Ereignissen und eingefügte Texte können sie enthalten.</summary>
     internal static string Sauber(string text)
     {
         var rein = new System.Text.StringBuilder(text.Length);
         foreach (var r in text.ReplaceLineEndings("\n").EnumerateRunes())
-            if (r.Value == '\t') rein.Append(' ');
+            if (r.Value is '\t' or 0x1680 or 0x3000) rein.Append(' ');
+            else if (System.Text.Rune.GetUnicodeCategory(r) == System.Globalization.UnicodeCategory.Format || r.Value is 0x200B or (>= 0xFE00 and <= 0xFE0F)) continue; // unsichtbar
             else if (r.Value == '\n' || !(System.Text.Rune.IsControl(r) || r.Value is 0xFFFE or 0xFFFF)) rein.Append(r);
         return rein.ToString();
     }

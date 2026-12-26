@@ -44,6 +44,7 @@ var db = new Datenbank(Path.Combine(ordner, "akten.db")) { Journal = umgebung.Jo
 try
 {
     db.Anlegen();
+    db.HoleBereinigenNach();
 }
 catch (Abgelehnt e)
 {
@@ -93,6 +94,7 @@ if (demo.Fortsetzen() is { } meldung) app.Logger.LogWarning("{Meldung}", meldung
 app.Services.GetRequiredService<Updatedienst>().NachStart();
 app.UseMiddleware<NurLokal>();
 app.UseMiddleware<Fehlermeldungen>();
+app.UseMiddleware<Bestandswache>();
 app.UseMiddleware<Schreibwache>();
 app.UseDefaultFiles();
 // Der Browser fragt immer nach: Nach einem Update darf keine alte Seite übrig bleiben.

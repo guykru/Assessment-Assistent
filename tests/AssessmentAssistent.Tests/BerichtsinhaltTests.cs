@@ -136,11 +136,52 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Fact]
+    public void Auch_Regeln_ohne_Abweichung_nennen_ID_und_Quelle()
+    {
+        Bewerte(new { R1 = 1, R2 = 1, R3 = 1 }, Satz with { Regeln = [Satz.Regeln[0], Satz.Regeln[2], Satz.Regeln[3]] });
+        var i = Sammle();
+        var (erfuellt, luecke) = (Assert.Single(i.Bereiche[0].Erfuellt, r => r.RegelId == "DEF-001"), Assert.Single(i.Bereiche[0].NichtPruefbar));
+        Assert.Equal(("Titel 1", "https://example.com/a", new DateOnly(2026, 12, 6)), (erfuellt.Titel, i.Quellen[erfuellt.Quelle - 1], erfuellt.GeprueftAm));
+        Assert.Equal(("DEF-004", "https://example.com/c"), (luecke.RegelId, i.Quellen[luecke.Quelle - 1]));
+    }
+
+    [Fact]
+    public void Teilweise_gelesen_steht_mit_Grund_da()
+    {
+        var zip = new ZipBauer().Bereich("CTX-W001", "defender", new { R1 = 0 }, "teilweise", "Rechte fehlen", "R2").Bereich("CTX-W002", "defender", new { R1 = 0 }, "teilweise", "Rechte fehlen", "R2")
+            .Bereich("CTX-W003", "defender", new { R1 = 0 }).Bereich("CTX-W001", "fslogix", null, "nicht gelesen", "FSLogix fehlt");
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        var i = Sammle();
+        Assert.Equal("3 Worker, davon 2 nur teilweise gelesen", i.Bereiche[0].Umfang);
+        Assert.Equal(["CTX-W001, CTX-W002: Rechte fehlen"], i.Bereiche[0].Einschraenkungen);
+        Assert.Equal(["CTX-W001: FSLogix fehlt"], i.Bereiche[1].Einschraenkungen);
+        Assert.Contains(("Defender", "gelesen: 3 Worker, davon 2 nur teilweise gelesen"), Berichtstexte.Gelesenes(i));
+        _b.Waehlen(_id, ["DEF-001"]);
+        Assert.All(Sammle(Berichtsart.EineSeite).Bereiche, b => Assert.Empty(b.Einschraenkungen));
+    }
+
+    [Theory]
+    [InlineData("gelesen", "gelesen")]
+    [InlineData("teilweise", "teilweise gelesen")]
+    public void Entra_nennt_keine_Zahl(string status, string erwartet)
+    {
+        Bewerte();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(new ZipBauer().Modus("EntraId").Bereich("mandant", "entra", new { A = 1 }, status, status == "gelesen" ? "" : "Recht fehlt").Bauen())), true);
+        Assert.Contains(("Entra ID", erwartet), Berichtstexte.Gelesenes(Sammle()));
+    }
+
+    [Theory]
+    [InlineData("a\u200Bb\u00ADc\uFEFFd", "abcd")]
+    [InlineData("a\u2028b\u3000c", "a\nb c")]
+    public void Unsichtbare_Zeichen_fallen_weg(string text, string erwartet) => Assert.Equal(erwartet, Berichtssammler.Sauber(text));
+
+    [Fact]
     public void Gleiche_Quelle_erhaelt_eine_Nummer()
     {
         Bewerte();
         var i = Sammle();
-        Assert.Equal(["https://example.com/b", "https://example.com/a", "https://example.com/d"], i.Quellen);
+        Assert.Equal(["https://example.com/b", "https://example.com/a", "https://example.com/c", "https://example.com/d"], i.Quellen);
         Assert.Equal([1, 2, 2], i.Bereiche[0].Abweichungen.Select(b => b.Quelle));
     }
 

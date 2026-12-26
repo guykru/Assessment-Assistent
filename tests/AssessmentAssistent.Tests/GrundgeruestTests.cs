@@ -45,7 +45,8 @@ public sealed class GrundgeruestTests(AppFactory app) : IClassFixture<AppFactory
     public async Task Seite_darf_nur_eigene_Inhalte_laden()
     {
         var antwort = await app.Client().GetAsync("/api/zustand");
-        Assert.Equal("default-src 'self'", antwort.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("default-src 'self'; frame-ancestors 'none'", antwort.Headers.GetValues("Content-Security-Policy").Single());
+        Assert.Equal("DENY", antwort.Headers.GetValues("X-Frame-Options").Single());
     }
 
     [Fact]

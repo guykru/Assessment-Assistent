@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
@@ -21,7 +22,45 @@ public static class PdfBericht
         lock (Einzeln)
         {
             Schriften.Bereitstellen();
+            PruefeZeichen(inhalt);
             return inhalt.Art == Berichtsart.EineSeite ? EineSeite(inhalt) : Voll(inhalt);
+        }
+    }
+
+    /// <summary>Zeichen, die Inter nicht hat, wären im PDF leere Kästchen. Word nimmt dafür eine andere Schrift.</summary>
+    private static void PruefeZeichen(Berichtsinhalt i)
+    {
+        if (i.Art == Berichtsart.EineSeite) i = i with { Gewaehlt = [.. i.Gewaehlt.Select(b => b with { Gelesen = "", Vorgabe = "", Luecken = "", AkzeptiertWeil = null })] }; // Steht dort nicht
+        static IEnumerable<string> Texte(JsonElement e) => e.ValueKind switch
+        {
+            JsonValueKind.String => [e.GetString()!],
+            JsonValueKind.Array => e.EnumerateArray().SelectMany(Texte),
+            JsonValueKind.Object => e.EnumerateObject().SelectMany(p => Texte(p.Value)),
+            _ => [],
+        };
+        foreach (var text in Texte(JsonSerializer.SerializeToElement(i)))
+            foreach (var zeichen in text.EnumerateRunes())
+                if (zeichen.Value != '\n' && !Schriften.Kann(zeichen))
+                    throw new Abgelehnt(422, $"Das Zeichen «{zeichen}» lässt sich im PDF nicht darstellen. Es steht in «{(text.Length > 80 ? text[..80] + "…" : text)}». Bitte ersetzen oder den Bericht als Word-Datei erstellen.");
+    }
+
+    /// <summary>Titel von «Eine Seite», für PDF und Word gleich umbrochen.</summary>
+    public static (double Groesse, IReadOnlyList<string> Zeilen) Titel(Berichtsinhalt i)
+    {
+        lock (Einzeln)
+        {
+            Schriften.Bereitstellen();
+            return Titelzeilen(i.Kunde, Berichtstexte.Titelende(i), Nutzbreite, 24, 14, 12);
+        }
+    }
+
+    /// <summary>Ob «Warum wichtig» und «Was zu tun ist» nebeneinander Platz haben.</summary>
+    public static bool Nebeneinander(string warum, string tun, double groesse)
+    {
+        lock (Einzeln)
+        {
+            Schriften.Bereitstellen();
+            return PaarPasst(warum, tun, groesse);
         }
     }
 
@@ -54,8 +93,8 @@ public static class PdfBericht
             Bild(g, "kopf.png", 0, 0, Breite, 149);
             Bild(g, "logo-hell.png", Rand, 30, 110, 22.4);
             Rechts(g, "Die Zweitmeinung", 9.5, 53);
-            var titel = Titelschrift(Berichtstexte.Titel(i), 24, 13);
-            g.DrawString(Kuerze(Berichtstexte.Titel(i), Nutzbreite, titel), titel, XBrushes.White, Rand, 100);
+            var (titelgroesse, titel) = Titel(i);
+            Titelblock(g, titel, titelgroesse, Rand, 100);
             g.DrawString(Berichtstexte.Stand(i), Font(9.5), new XSolidBrush(Hell), Rand, 120);
             g.DrawString(Berichtstexte.Fuss(i), Font(8.5), Pinsel(Leise), Rand, Hoehe - 24);
         });
@@ -76,7 +115,7 @@ public static class PdfBericht
             p.Format.Borders.DistanceFromBottom = 9;
             p.Schreibe($"{b.Bereich} · Quelle: ", Nutzbreite, groesse * 0.9, farbe: Leise);
             p.Verweise(i.Quellen[b.Quelle - 1], Berichtstexte.Adresse(i.Quellen[b.Quelle - 1]), Nutzbreite, groesse * 0.9);
-            p.Schreibe($", geprüft am {Berichtstexte.Datum(b.GeprueftAm)}", Nutzbreite, groesse * 0.9, farbe: Leise);
+            p.Schreibe(Berichtstexte.Pruefdatum(b.RegelId, b.GeprueftAm), Nutzbreite, groesse * 0.9, farbe: Leise);
         }
         if (i.Gewaehlt.Count == 0)
         {
@@ -136,8 +175,8 @@ public static class PdfBericht
         Bild(g, "titel.png", 0, 0, Breite, Hoehe);
         Bild(g, "logo-hell.png", 48, 48, 147, 30);
         g.DrawString("Vertraulich", Font(9.5), new XSolidBrush(Hell), new XRect(48, 50, Breite - 96, 12), XStringFormats.TopRight);
-        var kunde = Titelschrift(i.Kunde, 58, 16);
-        g.DrawString(Kuerze(i.Kunde, Breite - 96, kunde), kunde, XBrushes.White, 48, 315);
+        var (groesse, kunde) = Titelzeilen(i.Kunde, "", Breite - 96, 58, 34, 16);
+        Titelblock(g, kunde, groesse, 48, 315);
         g.DrawString("Assessment der Citrix- und", Font(22), Pinsel(Gruen), 48, 358);
         g.DrawString("Microsoft-Umgebung", Font(22), Pinsel(Gruen), 48, 387);
         g.DrawString(i.Artname, Font(11.5), new XSolidBrush(Hell), 48, 422);
@@ -252,16 +291,21 @@ public static class PdfBericht
                 {
                     var z = t.Zeile();
                     Zelle(z, 0, l.Titel, breiten[0]);
+                    z.Cells[0].AddParagraph().Schreibe(Berichtstexte.Herkunft(l), breiten[0] * Nutzbreite - 8, Klein, farbe: Leise);
                     Zelle(z, 1, l.Grund, breiten[1]);
                 }
             }
-            foreach (var l in lang) Benannt(s, l.Titel + ": ", l.Grund);
+            foreach (var l in lang)
+            {
+                Benannt(s, l.Titel + ": ", l.Grund);
+                Text(s, Berichtstexte.Herkunft(l), leise: true);
+            }
         }
         Liste(s, "Erfüllt", Berichtstexte.ErfuelltSatz, b.Erfuellt);
         Liste(s, "Nicht anwendbar", Berichtstexte.NichtAnwendbarSatz, b.NichtAnwendbar);
     }
 
-    private static void Liste(Section s, string titel, string satz, IReadOnlyList<string> punkte)
+    private static void Liste(Section s, string titel, string satz, IReadOnlyList<Regelzeile> punkte)
     {
         if (punkte.Count == 0) return;
         Zwischentitel(s, titel);
@@ -270,7 +314,8 @@ public static class PdfBericht
         {
             var p = s.Absatz(0, 1.5);
             (p.Format.LeftIndent, p.Format.FirstLineIndent) = (10, -10);
-            p.Schreibe("•  " + punkt, Nutzbreite - 12, Normal);
+            p.Schreibe("•  " + punkt.Titel + "  ", Nutzbreite - 12, Normal);
+            p.Schreibe(Berichtstexte.Herkunft(punkt), Nutzbreite - 12, Klein, farbe: Leise);
         }
     }
 
@@ -357,7 +402,7 @@ public static class PdfBericht
         else
         {
             Text(s, Berichtstexte.Kopf(st), leise: true, mitNaechstem: true);
-            if (st.Oben.Count == 0) Text(s, Berichtstexte.OhneHaeufung);
+            if (st.Oben.Count == 0) Text(s, st.Ruhig);
             else
             {
                 double[] breiten = [0.64, 0.14, 0.11, 0.11];
@@ -372,6 +417,7 @@ public static class PdfBericht
                     Zelle(z, 3, h.Worker.ToString(), breiten[3]);
                 }
             }
+            if (st.Oben.Count > 0 && st.NichtPruefbar > 0) Text(s, st.Offen, 5);
             Text(s, Berichtstexte.Schwelle(st.Schwellen), 5, leise: true);
         }
         if (i.Ki.Count == 0) return;
@@ -407,6 +453,7 @@ public static class PdfBericht
             Zelle(z, 0, bereiche, 0.4);
             Zelle(z, 1, umfang, 0.6);
         }
+        foreach (var satz in Berichtstexte.Einschraenkungen(i)) Text(s, satz, 3, leise: true);
         Zwischentitel(s, "So wurde bewertet");
         Text(s, Berichtstexte.SoBewertet(i));
         if (i.Quellen.Count == 0) return;
@@ -475,11 +522,10 @@ public static class PdfBericht
     private static void Rechts(XGraphics g, string text, double groesse, double y) =>
         g.DrawString(text, Font(groesse), new XSolidBrush(Hell), new XRect(Rand, y - groesse, Nutzbreite, groesse * 1.3), XStringFormats.TopRight);
 
-    /// <summary>Grösste Schrift, mit der die Zeile passt.</summary>
-    private static XFont Titelschrift(string text, double groesse, double kleinste)
+    /// <param name="unten">Grundlinie der letzten Zeile.</param>
+    private static void Titelblock(XGraphics g, IReadOnlyList<string> zeilen, double groesse, double x, double unten)
     {
-        while (groesse > kleinste && Messe(text, Font(groesse, fett: true)) > Nutzbreite) groesse--;
-        return Font(groesse, fett: true);
+        for (var n = 0; n < zeilen.Count; n++) g.DrawString(zeilen[n], Font(groesse, fett: true), XBrushes.White, x, unten - (zeilen.Count - 1 - n) * groesse * 1.2);
     }
 
     private static XSolidBrush Pinsel(Color c) => new(XColor.FromArgb((int)c.R, (int)c.G, (int)c.B));

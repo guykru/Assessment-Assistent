@@ -47,6 +47,13 @@ Pruefe 'Pfad: eigener Benutzername auch ausserhalb von C:\Users' ((Get-Bereinigt
 $env:USERNAME = 'Administrator'
 Pruefe 'Eingebaute Kontonamen bleiben stehen' ((Get-Bereinigt 'Must be an Administrator') -eq 'Must be an Administrator')
 $env:USERNAME = 'erika.muster'
+foreach ($n in 'temp', 'java', 'fslogix', 'citrix') {
+    $env:USERNAME = $n
+    Pruefe "Konto «$n» nennt keine Person und verfälscht keine Werte" ((Get-Bereinigt "C:\$n\$n.exe") -eq "C:\$n\$n.exe" -and (Get-Schluesselname 'HKEY_LOCAL_MACHINE\SOFTWARE\FSLogix\Profiles') -eq 'HKLM\SOFTWARE\FSLogix\Profiles')
+}
+$env:USERNAME = 'profiles'
+Pruefe 'Namen von Registry-Schlüsseln bleiben, wie sie sind' ((Get-Schluesselname 'HKEY_LOCAL_MACHINE\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-9-9-9-1999') -match '^HKLM\\SOFTWARE\\FSLogix\\Profiles\\ObjectSpecific\\Konto-\d+$')
+$env:USERNAME = 'erika.muster'; $script:Konten = @{}
 Pruefe 'SID: gleiche Person, gleiche Nummer' ((Get-Bereinigt 'S-1-5-21-1-2-3-1105 S-1-5-21-1-2-3-1105 S-1-5-21-1-2-3-1106') -eq 'Konto-1 Konto-1 Konto-2')
 Pruefe 'SID: Entra ID wird zur Nummer' ((Get-Bereinigt 'S-1-12-1-11-22-33-44') -eq 'Konto-3')
 Pruefe 'SID: eingebaute Gruppe bleibt erkennbar' ((Get-Bereinigt 'S-1-5-21-1-2-3-512') -eq 'S-1-5-21-Domaene-512')
@@ -60,6 +67,17 @@ $xml = Get-GpoBereinigt '<?xml version="1.0" encoding="utf-16"?><GPO xmlns="urn:
 Pruefe 'GPO: keine Kennwörter, Namen und Mitglieder' ($xml -notmatch 'GEHEIMPW|hans|erika|-1105|-1106')
 Pruefe 'GPO: Gruppen und Systemkonten bleiben' ($xml -match 'Domain Admins' -and $xml -match 'NT AUTHORITY\\System')
 Pruefe 'GPO: gültiges XML, als UTF-8 ausgewiesen' (([xml]$xml).GPO -and $xml -match 'encoding="utf-8"')
+function Gueltig([string]$X) { $r = Get-GpoBereinigt $X; try { $null = [xml]$r; $r } catch { 'UNGUELTIG ' + $r } }
+$x = Gueltig '<GPO><Registry name="DefaultPassword"><Properties action="U" key="SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" name="DefaultPassword" type="REG_SZ" value="GEHEIM1"/></Registry><Properties value="GEHEIM2" name="DefaultUserName" key="a>b"/><Properties name="Schwelle" value="42"/></GPO>'
+Pruefe 'GPO: Registrywerte mit Kennwort und Anmeldename geleert, andere bleiben' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match 'value="42"')
+$x = Gueltig '<GPO xmlns:q="urn:q"><q:Value><q:Name>DefaultPassword</q:Name><q:String>GEHEIM1</q:String></q:Value><q:EditText><q:Name>Proxy-Kennwort</q:Name><q:State>Enabled</q:State><q:Value>GEHEIM2</q:Value></q:EditText><q:Account><q:Name>MinimumPasswordLength</q:Name><q:SettingNumber>12</q:SettingNumber></q:Account></GPO>'
+Pruefe 'GPO: Kennwörter in Elementen geleert, Kennwortrichtlinie bleibt' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match '<q:SettingNumber>12<')
+$x = Gueltig '<GPO><Script><Command>anmelden.cmd</Command><Parameters>-Konto hans -Kennwort GEHEIM1</Parameters></Script><Exec><Arguments xmlns="http://a/b">/p GEHEIM2</Arguments></Exec><Properties args="/p GEHEIM3" appName="x"/><Parameters/><Rest>bleibt</Rest></GPO>'
+Pruefe 'GPO: Parameter von Skripten und Aufgaben entfernt' ($x -notmatch 'UNGUELTIG|GEHEIM|hans' -and $x -match 'anmelden.cmd' -and $x -match '<Rest>bleibt<')
+$x = Gueltig '<GPO><User clsid="{1}" name="hans.beispiel" image="2"><Properties action="U" newName="hans.neu" fullName="Hans Beispiel" description="Aushilfe Hans" userName="hans.beispiel"/></User><User><Enabled>true</Enabled></User></GPO>'
+Pruefe 'GPO: lokale Benutzer ohne Namen und Beschreibung' ($x -notmatch 'UNGUELTIG|hans|Aushilfe' -and $x -match 'image="2"' -and $x -match '<Enabled>true<')
+$x = Gueltig '<GPO><A password="GEHEIM1" connectionString="Server=x;pwd=GEHEIM2"/><B>Server=x;pwd=GEHEIM3&amp;GEHEIM4;Timeout=5</B><C>connectionString=&quot;AccountKey=GEHEIM5&quot;</C><D>bleibt</D></GPO>'
+Pruefe 'GPO: Bereinigen von Kennwörtern lässt gültiges XML zurück' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match 'Timeout=5' -and $x -match '<D>bleibt</D>')
 $env:USERNAME = 'Owner'
 Pruefe 'GPO: Benutzername gleich einem Elementnamen zerstört das XML nicht' (([xml](Get-GpoBereinigt '<GPO><Owner Owner="1">x \Owner</Owner></GPO>')).GPO.Owner.Owner -eq '1')
 $env:USERNAME = 'erika.muster'
@@ -80,7 +98,8 @@ Pruefe "Grund: unbekannter Fehler nur mit Art und Code ($g)" ($g -match '0x80070
 # --- Defender ---
 function Json($Wert) { ConvertTo-Json $Wert -Depth 8 -Compress }
 Set-Lage; $d = Read-Defender
-Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 5 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
+Pruefe 'Defender: Stufen der ASR-Regeln als Zahlen' ((Json $d.Daten) -match '"AttackSurfaceReductionRules_Actions":\[1,2,0\]')
+Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 6 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
 Pruefe 'Defender: Ausschluss bleibt Liste' ((Json $d.Daten) -match '"ExclusionPath":\["C:\\\\Users\\\\\[Benutzer\]')
 Set-Lage @{ Admin = $false }; $d = Read-Defender
 Pruefe 'Defender ohne Administrator: teilweise, Ausschlüsse nicht lesbar' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath' -and $d.Grund -match '^Ausschlüsse fehlen')
@@ -195,11 +214,14 @@ Pruefe 'Lauf: genau ein ZIP und ein Testbericht, kein Arbeitsordner' ($w.Dateien
 Pruefe 'Lauf: Prüfsumme gehört zum ZIP' ($w.Sha256 -eq (Get-FileHash -LiteralPath $w.Zip).Hash)
 Pruefe 'Lauf: doppelte Worker und das eigene System nur einmal' (@($w.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' }).Count -eq 2)
 Pruefe 'ZIP ohne Personen, Schlüssel und Dokumentnamen' ($w.Alles -and $w.Alles -notmatch $geheim)
+$n = Lauf 'Worker' @{ Heisst = @{ '10.0.0.2' = 'CTX-W002.geheim.test'; '10.0.0.1' = 'ctx-w001.geheim.test' } } @('CTX-W002', '10.0.0.2', '10.0.0.1', '10.0.0.9')
+Pruefe 'Lauf: gleicher Worker als Name und als Adresse zählt nur einmal' ((@($n.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' } | ForEach-Object { $_.System }) -join ',') -eq 'CTX-W001,CTX-W002,10.0.0.9')
+foreach ($l in 'localhost', '127.0.0.1', 'LOCALHOST.geheim.test') { Pruefe "Auftrag: $l wird abgelehnt" ((Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @($l) }) -match 'dieses System') }
 $summen = @(Get-Content -LiteralPath (Join-Path $w.Aus 'pruefsummen.txt') -Encoding UTF8)
 $falsch = @($summen | Where-Object { $h, $n = $_ -split '  ', 2; (Get-FileHash -LiteralPath (Join-Path $w.Aus $n)).Hash -ne $h })
 Pruefe 'Prüfsummen für alle Dateien und richtig' ($summen.Count -eq @(Get-ChildItem -LiteralPath $w.Aus -Recurse -File).Count - 1 -and $falsch.Count -eq 0)
 Pruefe 'Testbericht ohne Namen und Werte' ($w.Text -and $w.Text -notmatch "$geheim|CTX-|OUTLOOK|beispiel|dateiserver|2849|muster")
-Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 5 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
+Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 6 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
 Pruefe 'Testbericht: weitere Worker nur als Nummer' ($w.Text -match '(?m)^\[gelesen\] ereignis, Worker 2:')
 $inhalt = Get-Content -LiteralPath $w.Zip -Raw
 $z = Lauf 'Worker' @{} @() $null $w.Ziel

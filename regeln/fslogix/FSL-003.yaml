@@ -10,6 +10,7 @@ nur_wenn:
   pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
   vergleich: gleich
   sollwert: 1
+  standardwert: 0
 schwere: hoch
 begruendung: Microsoft empfiehlt, Anmeldedaten nicht mitzunehmen. Auf Geräten in Entra ID oder mit Intune darf die Einstellung nicht aktiv sein.
 massnahme: Einmalige Anmeldung (Single Sign-on) zu Microsoft 365 einrichten und danach RoamIdentity auf 0 stellen.
