@@ -443,7 +443,8 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 - Im Demo-Modus gesperrt, wie in Release Master
 - Ein Container kann sich nicht selbst ersetzen. In Docker zeigt die App die neue Version und den Befehl zum Aktualisieren (Annahme)
 
-**Offen bis Etappe 3b:** Weg des Docker-Abbilds auf das Gerät. Vorschlag: als Datei im Release, damit derselbe Schlüssel genügt.
+- Vor dem Löschen eines Kunden entstandene Sicherungen darf es danach nicht mehr geben: Die App hält höchstens eine und entfernt sie beim Löschen, sonst nach 14 Tagen (Annahme)
+- Das Docker-Abbild kommt als Datei im Release auf das Gerät, damit derselbe Schlüssel genügt (Annahme)
 
 ## 21. KI-Hinweise zu Ereignissen (bestätigt am 26.12.2026)
 
