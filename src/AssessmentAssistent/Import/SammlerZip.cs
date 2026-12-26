@@ -1,0 +1,169 @@
+using System.Buffers;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Import;
+
+/// <param name="Dateien">Alle Dateien ausser der Liste der Prüfsummen, Pfade mit Schrägstrich.</param>
+public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int Tage, bool Administrator,
+    IReadOnlyList<SystemDaten> Systeme, IReadOnlyDictionary<string, byte[]> Dateien);
+
+/// <summary>
+/// Liest ein ZIP des Sammlers, Format 1. Alles bleibt im Speicher, nichts wird entpackt.
+/// Die Prüfsummen zeigen Übertragungsfehler. Gegen absichtliche Änderungen schützen sie nicht.
+/// </summary>
+public static class SammlerZip
+{
+    private const int Format = 1;
+    private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
+    public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
+    private static readonly string[] Staende = [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen];
+
+    public static ZipInhalt Lesen(Stream zip, long maxBytes = 500_000_000, int maxDateien = 20_000)
+    {
+        var rest = maxBytes;
+        var roh = LiesAlles(zip, ref rest);
+        var dateien = Entpacken(roh, maxBytes, maxDateien);
+        if (!dateien.ContainsKey("sammler.json") || !dateien.Remove(Summenliste, out var liste)) throw KeinSammlerZip();
+        PruefeSummen(dateien, liste);
+
+        var kopf = Json(dateien, "sammler.json");
+        var (modus, beginn, tage, admin) = Auswerten("sammler.json", () =>
+        {
+            if (kopf.GetProperty("Format").GetInt32() > Format)
+                throw new Abgelehnt(400, "Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.");
+            var m = kopf.GetProperty("Modus").GetString();
+            return Modi.Contains(m) ? (m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
+                : throw new FormatException();
+        });
+        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus), dateien);
+    }
+
+    private static Dictionary<string, byte[]> Entpacken(byte[] roh, long maxBytes, int maxDateien)
+    {
+        try
+        {
+            using var archiv = new ZipArchive(new MemoryStream(roh), ZipArchiveMode.Read);
+            if (archiv.Entries.Count > maxDateien) throw ZuGross();
+            var dateien = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            foreach (var eintrag in archiv.Entries)
+            {
+                var pfad = Pfad(eintrag.FullName);
+                if (pfad.EndsWith('/')) continue; // Ordner
+                using var s = eintrag.Open();
+                if (!dateien.TryAdd(pfad, LiesAlles(s, ref maxBytes))) throw UnzulaessigerPfad();
+            }
+            return dateien;
+        }
+        catch (InvalidDataException) { throw KeinSammlerZip(); }
+    }
+
+    /// <summary>Zählt die gelesenen Bytes selbst: Die Grössenangabe im ZIP kann falsch sein.</summary>
+    private static byte[] LiesAlles(Stream s, ref long rest)
+    {
+        using var ziel = new MemoryStream();
+        var puffer = ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            int n;
+            while ((n = s.Read(puffer)) > 0)
+            {
+                if ((rest -= n) < 0) throw ZuGross();
+                ziel.Write(puffer, 0, n);
+            }
+        }
+        finally { ArrayPool<byte>.Shared.Return(puffer); }
+        return ziel.ToArray();
+    }
+
+    // Compress-Archive schreibt unter PowerShell 5.1 umgekehrte Schrägstriche.
+    private static string Pfad(string name)
+    {
+        var pfad = name.Replace('\\', '/');
+        return pfad.StartsWith('/') || pfad.Contains(':') || pfad.Split('/').Contains("..") ? throw UnzulaessigerPfad() : pfad;
+    }
+
+    private static void PruefeSummen(Dictionary<string, byte[]> dateien, byte[] liste)
+    {
+        var offen = new HashSet<string>(dateien.Keys, StringComparer.OrdinalIgnoreCase);
+        using var zeilen = new StreamReader(new MemoryStream(liste), Encoding.UTF8);
+        while (zeilen.ReadLine() is { } zeile)
+        {
+            if (string.IsNullOrWhiteSpace(zeile)) continue;
+            if (zeile.Split("  ", 2) is not [var summe, var name]) throw NichtLesbar(Summenliste);
+            var pfad = Pfad(name.Trim());
+            if (!dateien.TryGetValue(pfad, out var inhalt)) throw new Abgelehnt(400, $"Die Datei {pfad} fehlt im ZIP. {NichtImportiert}");
+            if (!summe.Equals(Convert.ToHexString(SHA256.HashData(inhalt)), StringComparison.OrdinalIgnoreCase))
+                throw new Abgelehnt(400, $"Die Prüfsumme von {pfad} stimmt nicht. {NichtImportiert}");
+            offen.Remove(pfad);
+        }
+        if (offen.Count > 0) throw new Abgelehnt(400, $"Für {offen.Order(StringComparer.Ordinal).First()} fehlt die Prüfsumme. {NichtImportiert}");
+    }
+
+    private static List<SystemDaten> LiesSysteme(Dictionary<string, byte[]> dateien, string modus)
+    {
+        const string datei = "bereiche.json";
+        var json = Json(dateien, datei);
+        var zeilen = Auswerten(datei, () => Eintraege(json).Select(e => (
+            System: PflichtText(e, "System"), Bereich: PflichtText(e, "Bereich"),
+            Stand: new Bereichsstand(PflichtText(e, "Status") is var s && Staende.Contains(s) ? s : throw new FormatException(),
+                Wahl(e, "Grund")?.GetString() ?? "",
+                [.. Wahl(e, "NichtLesbar") is { } n ? Eintraege(n).Select(x => x.GetString() ?? throw new FormatException()) : []]))).ToList());
+        if (zeilen.Count == 0) throw NichtLesbar(datei);
+
+        var systeme = new List<SystemDaten>();
+        foreach (var gruppe in zeilen.GroupBy(z => z.System, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var bereiche = new Dictionary<string, Bereichsstand>();
+            var daten = new Dictionary<string, JsonElement>();
+            foreach (var (_, bereich, stand) in gruppe)
+            {
+                if (!bereiche.TryAdd(bereich, stand)) throw NichtLesbar(datei);
+                var pfad = DatenPfad(gruppe.Key, bereich);
+                if (stand.Status != Bereichsstand.NichtGelesen && dateien.ContainsKey(pfad)) daten[bereich] = Json(dateien, pfad);
+            }
+            systeme.Add(new(gruppe.Key, modus, bereiche, daten));
+        }
+        return systeme;
+    }
+
+    // Eine Liste mit einem Eintrag schreibt PowerShell 5.1 teils ohne Klammern.
+    private static IEnumerable<JsonElement> Eintraege(JsonElement e) => e.ValueKind == JsonValueKind.Array ? e.EnumerateArray() : [e];
+
+    private static JsonElement? Wahl(JsonElement e, string feld) =>
+        e.TryGetProperty(feld, out var wert) && wert.ValueKind != JsonValueKind.Null ? wert : null;
+
+    private static string PflichtText(JsonElement e, string feld) =>
+        e.GetProperty(feld).GetString() is { Length: > 0 } text ? text : throw new FormatException();
+
+    private static JsonElement Json(Dictionary<string, byte[]> dateien, string pfad)
+    {
+        if (!dateien.TryGetValue(pfad, out var bytes)) throw NichtLesbar(pfad);
+        return Auswerten(pfad, () => Json(bytes));
+    }
+
+    /// <summary>Set-Content -Encoding UTF8 stellt unter PowerShell 5.1 ein BOM voran.</summary>
+    internal static JsonElement Json(byte[] bytes)
+    {
+        var inhalt = bytes.AsMemory();
+        if (inhalt.Span.StartsWith(Encoding.UTF8.Preamble)) inhalt = inhalt[Encoding.UTF8.Preamble.Length..];
+        using var d = JsonDocument.Parse(inhalt);
+        return d.RootElement.Clone();
+    }
+
+    internal static string DatenPfad(string system, string bereich) => $"systeme/{system}/{bereich}.json";
+
+    private static T Auswerten<T>(string datei, Func<T> lesen)
+    {
+        try { return lesen(); }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { throw NichtLesbar(datei); }
+    }
+
+    private static Abgelehnt NichtLesbar(string datei) => new(400, $"Die Datei {datei} im ZIP ist nicht lesbar. {NichtImportiert}");
+    private static Abgelehnt KeinSammlerZip() => new(400, "Das ist kein ZIP des Sammlers.");
+    private static Abgelehnt ZuGross() => new(400, "Das ZIP ist zu gross. Es wurde nicht importiert.");
+    private static Abgelehnt UnzulaessigerPfad() => new(400, "Das ZIP enthält einen unzulässigen Pfad. Es wurde nicht importiert.");
+}

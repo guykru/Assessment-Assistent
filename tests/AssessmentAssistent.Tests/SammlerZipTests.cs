@@ -1,0 +1,126 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Tests.Erfunden;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class SammlerZipTests
+{
+    private static ZipBauer Worker() => new ZipBauer()
+        .Bereich("CTX-W001", "defender", new { Einstellungen = new { Wert = 1 } })
+        .Bereich("CTX-W002", "defender", new { Einstellungen = new { Wert = 0 } }, "teilweise", "Administratorrechte fehlen", "Einstellungen/ExclusionPath");
+
+    private static ZipInhalt Lies(ZipBauer b) => SammlerZip.Lesen(new MemoryStream(b.Bauen()));
+
+    private static string Fehler(byte[] zip, long maxBytes = 500_000_000, int maxDateien = 20_000)
+    {
+        var e = Assert.Throws<Abgelehnt>(() => SammlerZip.Lesen(new MemoryStream(zip), maxBytes, maxDateien));
+        Assert.Equal(400, e.Status);
+        return e.Message;
+    }
+
+    private static int Wert(SystemDaten s) => s.Daten["defender"].GetProperty("Einstellungen").GetProperty("Wert").GetInt32();
+
+    [Fact]
+    public void Gueltiges_ZIP()
+    {
+        var bytes = Worker().Bauen();
+        var z = SammlerZip.Lesen(new MemoryStream(bytes));
+        Assert.Equal(("Worker", new DateTime(2026, 12, 26, 9, 0, 0), 14, true), (z.Modus, z.Beginn, z.Tage, z.Administrator));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)), z.Sha256);
+        Assert.Equal(["CTX-W001", "CTX-W002"], z.Systeme.Select(s => s.System));
+        Assert.All(z.Systeme, s => Assert.Equal("Worker", s.Modus));
+        Assert.Equal([1, 0], z.Systeme.Select(Wert));
+        var stand = z.Systeme[1].Bereiche["defender"];
+        Assert.Equal((Bereichsstand.Teilweise, "Administratorrechte fehlen"), (stand.Status, stand.Grund));
+        Assert.Equal(["Einstellungen/ExclusionPath"], stand.NichtLesbar);
+        Assert.Contains("systeme/CTX-W001/defender.json", z.Dateien.Keys);
+        Assert.DoesNotContain("pruefsummen.txt", z.Dateien.Keys);
+    }
+
+    [Fact]
+    public void Beginn_bleibt_die_Ortszeit_des_Systems() =>
+        Assert.Equal(new DateTime(2026, 12, 26, 9, 0, 0), Lies(Worker().Beginn("2026-12-26T09:00:00+05:00")).Beginn);
+
+    [Fact]
+    public void Falsche_Pruefsumme() =>
+        Assert.Equal("Die Prüfsumme von systeme/CTX-W001/defender.json stimmt nicht. Das ZIP wurde nicht importiert.",
+            Fehler(Worker().Verfaelscht("systeme/CTX-W001/defender.json").Bauen()));
+
+    [Fact]
+    public void Datei_ohne_Pruefsumme() =>
+        Assert.Equal("Für extra.txt fehlt die Prüfsumme. Das ZIP wurde nicht importiert.",
+            Fehler(Worker().Datei("extra.txt", "x").OhneSumme("extra.txt").Bauen()));
+
+    [Fact]
+    public void Pruefsumme_ohne_Datei() =>
+        Assert.Equal("Die Datei weg.json fehlt im ZIP. Das ZIP wurde nicht importiert.", Fehler(Worker().NurSumme("weg.json").Bauen()));
+
+    [Fact]
+    public void JSON_mit_BOM() => Assert.Equal(1, Wert(Lies(Worker().MitBom()).Systeme[0]));
+
+    [Fact]
+    public void Pfade_mit_Rueckstrich() => Assert.Equal(1, Wert(Lies(Worker().MitRueckstrich()).Systeme[0]));
+
+    [Fact]
+    public void Einzelner_Bereich_ohne_Liste()
+    {
+        // ConvertTo-Json macht unter PowerShell 5.1 aus einer Liste mit einem Eintrag ein einzelnes Objekt.
+        var z = Lies(new ZipBauer().Bereich("CTX-W001", "defender", new { Einstellungen = new { Wert = 1 } })
+            .Datei("bereiche.json", """{ "System": "CTX-W001", "Bereich": "defender", "Status": "gelesen", "Grund": null, "NichtLesbar": "Einstellungen/X" }"""));
+        Assert.Equal(["Einstellungen/X"], Assert.Single(z.Systeme).Bereiche["defender"].NichtLesbar);
+    }
+
+    [Theory]
+    [InlineData("../x")]
+    [InlineData("a/../../x")]
+    [InlineData("/x")]
+    [InlineData("C:\\x")]
+    public void Pfad_nach_aussen(string pfad) =>
+        Assert.Equal("Das ZIP enthält einen unzulässigen Pfad. Es wurde nicht importiert.", Fehler(Worker().Datei(pfad, "x").Bauen()));
+
+    [Fact]
+    public void Neueres_Format() =>
+        Assert.Equal("Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.", Fehler(Worker().Format(2).Bauen()));
+
+    [Fact]
+    public void Kein_Sammler_ZIP()
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true)) zip.CreateEntry("bild.png");
+        Assert.Equal("Das ist kein ZIP des Sammlers.", Fehler(ms.ToArray()));
+        Assert.Equal("Das ist kein ZIP des Sammlers.", Fehler(Encoding.UTF8.GetBytes("Nur Text")));
+        Assert.Equal("Das ist kein ZIP des Sammlers.", Fehler([]));
+    }
+
+    [Theory]
+    [InlineData("sammler.json", "{ kaputt")]
+    [InlineData("sammler.json", "[]")]
+    [InlineData("sammler.json", """{ "Format": 1, "Modus": "Drucker", "Beginn": "2026-12-26T09:00:00", "Administrator": true, "Tage": 14 }""")]
+    [InlineData("sammler.json", """{ "Format": 1, "Modus": "Worker", "Administrator": true, "Tage": 14 }""")]
+    [InlineData("bereiche.json", """[{ "System": "CTX-W001" }]""")]
+    [InlineData("bereiche.json", """[{ "System": "CTX-W001", "Bereich": "defender", "Status": "vielleicht" }]""")]
+    [InlineData("bereiche.json", "[]")]
+    [InlineData("systeme/CTX-W001/defender.json", "{ kaputt")]
+    public void Unlesbare_Angaben_werden_genannt(string pfad, string inhalt) =>
+        Assert.Equal($"Die Datei {pfad} im ZIP ist nicht lesbar. Das ZIP wurde nicht importiert.", Fehler(Worker().Datei(pfad, inhalt).Bauen()));
+
+    [Fact]
+    public void Zu_gross()
+    {
+        const string meldung = "Das ZIP ist zu gross. Es wurde nicht importiert.";
+        Assert.Equal(meldung, Fehler(Worker().Datei("gross.txt", new string('x', 100_000)).Bauen(), maxBytes: 50_000));
+        Assert.Equal(meldung, Fehler(Worker().Bauen(), maxDateien: 3));
+    }
+
+    [Fact]
+    public void Nicht_gelesen_bleibt_sichtbar()
+    {
+        var s = Assert.Single(Lies(new ZipBauer().Bereich("CTX-W001", "fslogix", null, "nicht gelesen", "FSLogix nicht installiert")).Systeme);
+        Assert.Equal(("nicht gelesen", "FSLogix nicht installiert"), (s.Bereiche["fslogix"].Status, s.Bereiche["fslogix"].Grund));
+        Assert.Empty(s.Daten);
+    }
+}

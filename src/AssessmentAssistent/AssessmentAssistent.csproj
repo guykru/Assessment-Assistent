@@ -8,10 +8,15 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.14" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- Geprüfte Regeln liegen als einzelne Dateien neben dem Programm. -->
     <Content Include="..\..\regeln\**\*.yaml;..\..\regeln\STAND" LinkBase="regeln" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Akten\Schema.sql" LogicalName="Schema.sql" />
   </ItemGroup>
 </Project>

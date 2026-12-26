@@ -1,0 +1,51 @@
+using AssessmentAssistent.Akten;
+using Microsoft.Data.Sqlite;
+
+namespace AssessmentAssistent.Tests;
+
+/// <summary>Eine leere Datenbank in einem eigenen Ordner, der nach dem Test verschwindet.</summary>
+public sealed class TestDatenbank : IDisposable
+{
+    private readonly string _ordner = Directory.CreateTempSubdirectory("aa-db-").FullName;
+
+    public TestDatenbank()
+    {
+        Db = new Datenbank(Path.Combine(_ordner, "akten.db"));
+        Db.Anlegen();
+    }
+
+    public Datenbank Db { get; }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(_ordner, recursive: true);
+    }
+
+    public void Fuehre(string sql)
+    {
+        using var v = Db.Oeffnen();
+        using var b = v.CreateCommand();
+        b.CommandText = sql;
+        b.ExecuteNonQuery();
+    }
+
+    public long Zahl(string sql)
+    {
+        using var v = Db.Oeffnen();
+        using var b = v.CreateCommand();
+        b.CommandText = sql;
+        return (long)b.ExecuteScalar()!;
+    }
+
+    public IReadOnlyList<string> Tabellen()
+    {
+        using var v = Db.Oeffnen();
+        using var b = v.CreateCommand();
+        b.CommandText = "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'";
+        using var r = b.ExecuteReader();
+        var namen = new List<string>();
+        while (r.Read()) namen.Add(r.GetString(0));
+        return namen;
+    }
+}
