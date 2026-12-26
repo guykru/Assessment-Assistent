@@ -42,6 +42,19 @@ public sealed class ListenTests : IDisposable
 
     private static Listen Mitgeliefert() => Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
 
+    /// <summary>Ohne die Listen startet die App nicht. Die Pakete zählen ihre Ordner einzeln auf.</summary>
+    [Theory]
+    [InlineData("Dockerfile", "COPY {0}/ {0}/")]
+    [InlineData(".dockerignore", "!{0}/")]
+    [InlineData("installer/mac/bauen.sh", "$bau/programm/{0}\"")]
+    public void Jedes_Paket_enthaelt_alle_mitgelieferten_Ordner(string datei, string eintrag)
+    {
+        var wurzel = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(wurzel.FullName, "Dockerfile"))) wurzel = wurzel.Parent!;
+        var text = File.ReadAllText(Path.Combine(wurzel.FullName, datei));
+        foreach (var ordner in new[] { "regeln", "listen", "demo", "sammler" }) Assert.Contains(string.Format(eintrag, ordner), text);
+    }
+
     [Fact]
     public void Termin_nur_mit_Monat_endet_am_letzten_Tag()
     {
