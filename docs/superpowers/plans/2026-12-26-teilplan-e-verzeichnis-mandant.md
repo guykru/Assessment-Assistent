@@ -35,7 +35,7 @@
 | Zustimmung des Kunden | Leseliste, Kurzanleitung und die Seite «Sammler bereitstellen» sagen, dass Namen ins ZIP kommen. Active Directory lässt sich abwählen | Der Kunde entscheidet vor dem Start |
 | Lange Listen | Höchstens 500 Namen je Befund im ZIP, 50 im Bericht, die Anzahl stimmt immer | Unbenutzte Konten können Tausende sein |
 | Zugriff auf Active Directory | LDAP mit `[adsisearcher]`, ohne Modul | Läuft ohne zusätzliche Werkzeuge. Der Typ ist laut Microsoft auch im Constrained Language Mode erlaubt |
-| Umfang Active Directory | Die Domäne des Servers. Organisations- und Schema-Admins aus der Stammdomäne | Mehrere Domänen: je Domäne einmal auf einem Server dort starten |
+| Umfang Active Directory | Die Domäne des Kontos, das den Sammler startet (meist auch die des Servers). Organisations- und Schema-Admins aus der Stammdomäne | Mehrere Domänen: je Domäne einmal auf einem Server dort starten |
 | Unbenutzte Konten | Erst ab 104 Tagen gemeldet | Das Verzeichnis führt die letzte Anmeldung bis zu 14 Tage verzögert nach. So stimmt «seit 90 Tagen» sicher |
 | Geschützte Benutzer | Mitglieder von «Protected Users» gelten bei AD-011 als nicht delegierbar, ab Funktionsebene 2012 R2 | Microsoft sperrt die Delegierung für sie |
 | Leserechte in Entra ID | `Policy.Read.All` und `RoleManagement.Read.Directory`, Rolle «Globaler Leser» | Reicht laut Microsoft für alle Abfragen, auch für PIM |

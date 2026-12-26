@@ -48,6 +48,24 @@ function vorgabe({ vergleich, sollwerte }) {
   return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: sollwerte.length ? `ohne ${ohne}` : 'nicht gesetzt', Anzahl: `Anzahl ${oder}` }[vergleich];
 }
 
+// Der letzte Teil des Pfads ist bei Active Directory allein nicht verständlich
+const FELD = { KrbtgtTage: 'Alter in Tagen', Computerkontingent: 'Computer pro Benutzer', GastAktiv: 'Konto Gast aktiv', Mindestlaenge: 'Mindestlänge' };
+function feldname(pfad) {
+  const teile = pfad.split('/'), letzter = teile.pop();
+  return letzter === 'Anzahl' ? (teile[1] === 'Richtlinien' ? 'Richtlinien' : 'Konten') : FELD[letzter] ?? letzter;
+}
+
+const NAMEN_SOFORT = 20;
+
+/** Betroffene Konten, untereinander. Lange Listen klappen auf. */
+function namenzeile(x) {
+  if (!x.einzelheiten?.length) return '';
+  const zeilen = namen => namen.map(n => h('div', null, n)), rest = x.einzelheiten.slice(NAMEN_SOFORT), fehlen = x.einzelheitenGesamt - x.einzelheiten.length;
+  return h('tr', null, h('td', null, 'Namen'), h('td', { colspan: 2, class: 'namen' }, zeilen(x.einzelheiten.slice(0, NAMEN_SOFORT)),
+    rest.length > 0 && h('details', null, h('summary', null, `${rest.length} weitere anzeigen`), zeilen(rest)),
+    fehlen > 0 && h('div', { class: 'leise' }, `und ${fehlen} weitere, die das ZIP nicht nennt`)));
+}
+
 /** Was gelesen wurde und was gilt: bei einer Einstellung der Wert, bei einer Ereignisregel die Häufungen. */
 function gelesenes(x, b) {
   const kopf = (...texte) => h('thead', null, h('tr', null, texte.map(t => h('th', { scope: 'col' }, t))));
@@ -55,7 +73,7 @@ function gelesenes(x, b) {
     x.grund && h('tr', null, h('td', null, 'Lücken'), h('td', { colspan: 2 }, x.grund))];
   if (x.regel.pruefung)
     return h('table', null, kopf('', 'Gelesen', x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'), h('tbody', null,
-      h('tr', null, h('td', null, x.regel.pruefung.pfade[0].split('/').pop()), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))), systeme));
+      h('tr', null, h('td', null, feldname(x.regel.pruefung.pfade[0])), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))), namenzeile(x), systeme));
   return h('div', null,
     x.auffaellig?.length ? h('table', { class: 'haeufungen' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf('Worker'))),
       h('tbody', null, x.auffaellig.map(a => h('tr', null, h('td', null, a.programm || a.modul || x.titel, a.programm && a.modul && h('div', { class: 'leise klein' }, `auffällig in Verbindung mit ${a.modul}`),

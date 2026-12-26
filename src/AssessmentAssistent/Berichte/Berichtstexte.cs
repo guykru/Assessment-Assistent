@@ -93,6 +93,9 @@ public static class Berichtstexte
     /// <summary>Nennt die Systeme, wenn es nicht alle sind und die Liste kurz ist. Sonst stehen sie darunter, siehe <see cref="Systeme"/>.</summary>
     public static string Betroffen(Berichtsbefund b) => $"{b.Betroffen} von {Anzahl(b.Geprueft, "geprüften System", "geprüften Systemen")}{(Knapp(b) ? ": " + string.Join(", ", b.Systeme) : "")}";
     public static string? Systeme(Berichtsbefund b) => b.Betroffen == b.Geprueft || Knapp(b) ? null : string.Join(", ", b.Systeme);
+    /// <summary>Betroffene Konten in einer Zeile, sonst null.</summary>
+    public static string? Namen(Berichtsbefund b) => b.Einzelheiten is not { Count: > 0 } namen ? null
+        : string.Join(", ", namen) + (b.WeitereEinzelheiten > 0 ? $" und {b.WeitereEinzelheiten} weitere" : "");
     private static bool Knapp(Berichtsbefund b) => b.Betroffen < b.Geprueft && b.Systeme.Count is > 0 and <= 5;
     public static string Herkunft(Berichtsbefund b) => Herkunft(b.RegelId, b.Quelle, b.GeprueftAm);
     public static string Herkunft(Regelzeile r) => Herkunft(r.RegelId, r.Quelle, r.GeprueftAm);

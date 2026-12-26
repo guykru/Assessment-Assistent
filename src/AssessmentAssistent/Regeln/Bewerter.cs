@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -11,6 +12,11 @@ namespace AssessmentAssistent.Regeln;
 public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string Grund, int Betroffen, int Geprueft,
     IReadOnlyList<Einzelergebnis> Einzeln, IReadOnlyList<Auffaelligkeit>? Auffaellig = null, IReadOnlyList<string>? Einzelheiten = null)
 {
+    /// <summary>Volle Anzahl der Einzelheiten. Der Sammler kürzt lange Listen, die Zahl daneben stimmt trotzdem.</summary>
+    public int EinzelheitenGesamt => Einzelheiten is not { } liste ? 0
+        : Math.Max(liste.Count, Regel.Pruefung?.Pfade[0].EndsWith("/Anzahl", StringComparison.Ordinal) == true
+            ? Einzeln.Sum(e => int.TryParse(e.Gelesen, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0) : 0);
+
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
     public string Merkmal => Einzelheiten is not { Count: > 0 } liste ? Gelesen

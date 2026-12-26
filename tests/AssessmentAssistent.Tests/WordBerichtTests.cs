@@ -37,6 +37,10 @@ public sealed class WordBerichtTests
     [InlineData(Berichtsart.Voll, true)]
     public void Datei_ist_gueltig(Berichtsart art, bool demo) => Gueltig(Muster(art) with { Demo = demo });
 
+    [Fact]
+    public void Befund_nennt_die_Konten() => Assert.Contains("Namen: a.beispiel, svc-sql und 7 weitere",
+        Text(Muster(Berichtsart.Voll, Berichtsmuster.Befund(1) with { Einzelheiten = ["a.beispiel", "svc-sql"], WeitereEinzelheiten = 7 })));
+
     [Theory]
     [InlineData(Berichtsart.EineSeite)]
     [InlineData(Berichtsart.Voll)]

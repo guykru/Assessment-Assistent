@@ -15,7 +15,17 @@ public enum Berichtsart { EineSeite, Voll }
 /// <param name="AkzeptiertWeil">Nur gesetzt, solange die Annahme gilt.</param>
 /// <param name="Quelle">Nummer in den Quellen des Berichts, ab 1.</param>
 public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich, Schwere Schwere, string Begruendung, string Massnahme, string Gelesen, string Vorgabe,
-    bool Erfahrungswert, int Betroffen, int Geprueft, IReadOnlyList<string> Systeme, string Luecken, string? AkzeptiertWeil, int Quelle, DateOnly GeprueftAm);
+    bool Erfahrungswert, int Betroffen, int Geprueft, IReadOnlyList<string> Systeme, string Luecken, string? AkzeptiertWeil, int Quelle, DateOnly GeprueftAm)
+{
+    /// <summary>Betroffene Konten, höchstens <see cref="HoechstensNamen"/>. Nie auf «Eine Seite». Fehlen sie, fehlt auch das Feld: So behalten ältere Berichte ihre Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Einzelheiten { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int WeitereEinzelheiten { get; init; }
+
+    public const int HoechstensNamen = 50;
+}
 
 /// <summary>Eine Regel ohne Abweichung. Auch «erfüllt» und «nicht prüfbar» lassen sich nur mit ID und Quelle nachprüfen.</summary>
 /// <param name="Quelle">Nummer in den Quellen des Berichts, ab 1.</param>
@@ -81,11 +91,13 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         {
             var regel = b.Ergebnis.Regel;
             var nummer = Nummer(regel.Quelle);
+            string[]? namen = voll && b.Ergebnis is { Status: Status.Abweichend, Einzelheiten: { Count: > 0 } liste } ? [.. liste.Take(Berichtsbefund.HoechstensNamen).Select(Sauber)] : null;
             return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
                 Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
                 voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
-                voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm);
+                voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm)
+            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : b.Ergebnis.EinzelheitenGesamt - namen.Length };
         }
 
         // «Eine Seite» trägt nur, was darauf steht. Sonst gälte sie nach jeder anderen Änderung als veraltet.
@@ -94,7 +106,8 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             Befund[] Mit(Status s) => voll ? [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == z.Bereich && b.Ergebnis.Status == s)] : [];
             return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme), z.Zahlen,
                 [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(Setze)],
-                [.. Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
+                // Fehlt das ganze Verzeichnis, sagt das ein Satz. Jede Regel einzeln zu nennen, hilft niemandem.
+                [.. z.Bereich is "ad" or "entra" && !z.Gelesen ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
                 voll ? Einschraenkungen(z.Bereich, systeme) : []);
         })];
         Berichtsbefund[] gewaehlt = [.. auswahl.Select(id => Setze(befunde.Single(b => b.Ergebnis.Regel.Id == id)))];

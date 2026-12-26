@@ -294,6 +294,17 @@ public sealed class PdfBerichtTests
     public void Akzeptiertes_nennt_die_Begruendung() =>
         Enthaelt("Bewusst akzeptiert: Ein anderer Dienst prüft.", string.Concat(Lies(Voll(Berichtsmuster.Befund(1) with { AkzeptiertWeil = "Ein anderer Dienst prüft." }))));
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(50)]
+    public void Befund_nennt_die_Konten(int anzahl)
+    {
+        string[] konten = [.. Enumerable.Range(1, anzahl).Select(i => $"svc-dienst-mit-langem-namen-{i:00} (deaktiviert)")];
+        var text = string.Concat(Lies(Voll(Berichtsmuster.Befund(1) with { Einzelheiten = konten, WeitereEinzelheiten = 7 })));
+        Enthaelt("Namen: svc-dienst-mit-langem-namen-01 (deaktiviert), ", text);
+        Enthaelt(konten[^1] + " und 7 weitere", text);
+    }
+
     [Fact]
     public void Befund_nennt_Werte_Systeme_Luecken_und_Quelle()
     {

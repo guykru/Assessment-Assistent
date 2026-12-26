@@ -92,6 +92,67 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Equal(("Ab 3 Workern oder 10-mal", true), (Befund("EVT-001").Vorgabe, Befund("EVT-001").Erfahrungswert));
     }
 
+    private static Regel AdRegel(string id, string pfad) => new(id, "Titel " + id, "ad", "verwaltungsserver", new([$"ad/{pfad}/Anzahl"], Vergleich.Gleich, ["0"]), [], null,
+        Schwere.Hoch, "Weil.", "Tun.", "https://example.com/ad", new(2026, 12, 26), false, Einzelheiten: $"ad/{pfad}/Namen");
+
+    private static readonly Regelsatz MitAd = Satz with { Regeln = [.. Satz.Regeln, AdRegel("AD-010", "Konten/Spn"), AdRegel("AD-012", "Konten/Unbenutzt")] };
+
+    private static string[] Konten(int n) => [.. Enumerable.Range(1, n).Select(i => $"konto{i:000}")];
+
+    private void BewerteMitAd(int anzahl, string[] namen, string status = "gelesen")
+    {
+        var zip = new ZipBauer().Modus("Verwaltungsserver").Beginn("2026-12-26T09:30:00")
+            .Bereich("MGMT-01", "ad", status == "nicht gelesen" ? null : new { Domaene = "muster.example", Konten = new { Spn = new { Anzahl = anzahl, Namen = namen }, Unbenutzt = new { Anzahl = 0, Namen = Array.Empty<string>() } } }, status, status == "gelesen" ? "" : "Bitte mit einem Konto der Domäne starten").Bauen();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
+        Bewerte(satz: MitAd);
+    }
+
+    [Fact]
+    public void Voller_Bericht_nennt_die_Konten()
+    {
+        BewerteMitAd(2, ["svc-sql", "a.beispiel\u0007"]);
+        Assert.Equal(["a.beispiel", "svc-sql"], Befund("AD-010").Einzelheiten!);
+        Assert.Equal("a.beispiel, svc-sql", Berichtstexte.Namen(Befund("AD-010")));
+        Assert.DoesNotContain("Einzelheiten", JsonSerializer.Serialize(Befund("DEF-001"))); // Sonst gälten alle früher erstellten Berichte als veraltet
+    }
+
+    [Fact]
+    public void Eine_Seite_nennt_keine_Kontonamen()
+    {
+        BewerteMitAd(2, ["a.beispiel", "svc-sql"]);
+        _b.Waehlen(_id, ["AD-010"]);
+        var seite = Sammle(Berichtsart.EineSeite);
+        Assert.Equal("2", Assert.Single(seite.Gewaehlt).Gelesen);
+        Assert.DoesNotContain("beispiel", JsonSerializer.Serialize(seite));
+        Assert.Contains("beispiel", JsonSerializer.Serialize(Sammle()));
+    }
+
+    [Theory]
+    [InlineData(50, 50, 50, 0)]
+    [InlineData(62, 62, 50, 12)]
+    [InlineData(1200, 500, 50, 1150)] // Der Sammler kürzt die Namen auf 500, die Zahl stimmt trotzdem
+    public void Lange_Listen_sind_gekuerzt_und_nennen_die_volle_Anzahl(int anzahl, int imZip, int genannt, int weitere)
+    {
+        BewerteMitAd(anzahl, Konten(imZip));
+        var b = Befund("AD-010");
+        Assert.Equal((genannt, weitere), (b.Einzelheiten!.Count, b.WeitereEinzelheiten));
+        if (weitere > 0) Assert.EndsWith($"konto050 und {weitere} weitere", Berichtstexte.Namen(b));
+        else Assert.EndsWith("konto050", Berichtstexte.Namen(b));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Fehlendes_Active_Directory_ist_ein_Satz(bool gescheitert)
+    {
+        if (gescheitert) BewerteMitAd(0, [], "nicht gelesen"); else Bewerte(satz: MitAd);
+        var bereich = Sammle().Bereiche.Single(b => b.Name == "Active Directory");
+        Assert.Empty(bereich.NichtPruefbar);
+        Assert.Equal(2, bereich.Zahlen!.NichtPruefbar);
+        Assert.Equal("Dieser Bereich wurde nicht gelesen und ist nicht beurteilt.", Berichtstexte.Aussage(bereich));
+        Assert.Equal(gescheitert ? ["MGMT-01: Bitte mit einem Konto der Domäne starten"] : [], bereich.Einschraenkungen);
+    }
+
     [Fact]
     public void Texte_des_Beraters_gehen_vor()
     {

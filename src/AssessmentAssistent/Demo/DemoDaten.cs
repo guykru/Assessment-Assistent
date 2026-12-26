@@ -9,7 +9,7 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Demo;
 
-/// <summary>Erfundene Kunden aus dem Ordner «demo» neben dem Programm. Für Defender und FSLogix gelten die bestätigten Regeln, für den Rest erfundene Beispiele.</summary>
+/// <summary>Erfundene Kunden aus dem Ordner «demo» neben dem Programm. Für Active Directory, Defender und FSLogix gelten die bestätigten Regeln, für den Rest erfundene Beispiele.</summary>
 public static class DemoDaten
 {
     private sealed record Bereich(JsonObject? Daten, string Status = Bereichsstand.Gelesen, string Grund = "", string[]? NichtLesbar = null);
@@ -23,7 +23,7 @@ public static class DemoDaten
     private static readonly Lazy<Regelsatz> Satz = new(() =>
     {
         var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
-        Regelsatz[] teile = [beispiele, .. new[] { "defender", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
+        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
         return beispiele with { Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });
 

@@ -125,7 +125,7 @@ Offen:
 
 | Modus | Läuft auf | Liest | Stand |
 |---|---|---|---|
-| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory | bestätigt, AD in diesem Modus ist Annahme |
+| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory (abwählbar) | bestätigt |
 | Worker | Citrix-Worker, Ereignisse auf mehreren Workern | Defender, FSLogix, Versionen, Ereignisprotokolle | bestätigt |
 | Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten | bestätigt |
 
@@ -143,7 +143,7 @@ Die App führt die ZIP-Dateien aller Modi in einer Akte zusammen (Annahme).
 | Citrix-Betrieb | Citrix Monitor Service auf dem Delivery Controller, nur GET | Braucht eine Leserolle in Citrix. Ohne Namen des Delivery Controllers «nicht gelesen» |
 | FSLogix-Container | Freigabe der Container | Braucht ein Leserecht auf die Freigabe. Ins ZIP gelangen nur Zahlen |
 | Dauer der Gruppenrichtlinien | Protokoll GroupPolicy/Operational, Ereignisse 8001 und 5016 | Auf einem Worker, Ersatz ohne Citrix |
-| Lokales AD | Vorhandene Bordmittel für Active Directory, nur lesend | Genaue Abfragen folgen aus den Regeln (offen bis zur Regelrecherche) |
+| Lokales AD | LDAP-Suche mit Bordmitteln von Windows, dazu Suche nach Kennwörtern in den Richtlinien in SYSVOL, nur lesend | Domäne des Kontos, das den Sammler startet. Abwählbar. Namen nur von auffälligen Konten |
 | Entra ID | Offizielles PowerShell-Modul von Microsoft, falls installiert | Fehlt es, ist der Bereich «nicht gelesen». Der Sammler installiert es nicht |
 
 Offen zu Entra ID, zu klären mit Herstellerquellen in der Regelrecherche:
