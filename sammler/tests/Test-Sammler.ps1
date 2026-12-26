@@ -150,6 +150,28 @@ Pruefe 'Weiterer Worker: jede Abfrage geht an diesen Worker' ($e.Status -eq 'gel
 Pruefe 'Höchstens 30 Tage in jeder Abfrage' (@($neu | Where-Object { $_.XPath -match '<= (\d+)' -and [long]$Matches[1] -gt 2592000000 }).Count -eq 0)
 Set-Lage; Set-Kultur 'en-US'
 
+# --- Gruppenrichtlinien ---
+function Gpo([hashtable]$Lage) {
+    Set-Lage $Lage
+    $script:Arbeit = New-Testordner
+    $r = Read-Gpo 'SRV-V01'
+    $r.Dateien = @(Get-ChildItem (Join-Path $script:Arbeit 'systeme/SRV-V01/gpo') -File -ErrorAction SilentlyContinue)
+    $r
+}
+$g = Gpo @{}
+$xml = [xml](Get-Content -LiteralPath $g.Dateien[0].FullName -Raw -Encoding UTF8)
+Pruefe 'GPO: eine gültige XML-Datei pro Richtlinie, in UTF-8 und bereinigt' ($g.Status -eq 'gelesen' -and $g.Anzahl -eq 3 -and $g.Dateien.Count -eq 3 -and $xml.GPO.Name -like 'Härtung*' -and $xml.GPO.Properties.cpassword -eq '[entfernt]')
+$g = Gpo @{ GpoGesperrt = $true }
+Pruefe 'GPO: eine von drei gesperrt' ($g.Status -eq 'teilweise' -and $g.Dateien.Count -eq 2 -and $g.Grund -match '^1 von 3 nicht lesbar')
+$g = Gpo @{ Verwaist = 2 }
+Pruefe 'GPO: SYSVOL zeigt mehr Ordner als gelistet' ($g.Status -eq 'teilweise' -and $g.Grund -match 'SYSVOL enthält 2 Ordner mehr')
+$g = Gpo @{ SysvolGesperrt = $true }
+Pruefe 'GPO: Abgleich mit SYSVOL nicht möglich' ($g.Status -eq 'teilweise' -and $g.Grund -match '^Abgleich mit SYSVOL nicht möglich')
+$g = Gpo @{ ModulFehlt = $true }
+Pruefe 'GPO: Modul fehlt' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Modul fehlt' -and $g.Dateien.Count -eq 0)
+Set-Lage
+
+Remove-Testordner
 $stand = Get-Pruefstand
 Write-Host "`n$($stand.Anzahl) Prüfungen, $($stand.Fehler) Fehler"
 if ($stand.Fehler) { exit 1 }

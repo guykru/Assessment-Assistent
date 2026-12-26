@@ -468,6 +468,49 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
 }
 
 # =====================================================================
+# Schreiben: nur in den Zielordner
+# =====================================================================
+
+function New-Arbeitsordner([string]$Pfad) { $null = New-Item -ItemType Directory -Path $Pfad }
+
+# Schreibt eine Datei in den eigenen Arbeitsordner. $Pfad ist relativ und nutzt Schrägstriche.
+function Write-Datei([string]$Pfad, $Inhalt) {
+    $ziel = Join-Path $script:Arbeit $Pfad
+    $ordner = Split-Path $ziel -Parent
+    if (-not (Test-Path -LiteralPath $ordner)) { New-Arbeitsordner $ordner }
+    Set-Content -LiteralPath $ziel -Value $Inhalt -Encoding UTF8
+}
+
+# =====================================================================
+# Lesen: Gruppenrichtlinien
+# =====================================================================
+
+function Read-Gpo([string]$System) {
+    try { Import-Module -Name GroupPolicy; $alle = @(Get-GPO -All) }
+    catch { return New-NichtGelesen (Get-Grund $_) }
+    $ok = 0; $gruende = @{}; $luecken = @()
+    foreach ($g in $alle) {
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        Send-Fortschritt "Liest Richtlinie $($ok + 1) von $($alle.Count)"
+        try {
+            $xml = Get-GpoBereinigt (Get-GPOReport -Guid $g.Id -ReportType Xml)
+            $null = [xml]$xml   # nur gültiges XML ablegen
+            Write-Datei "systeme/$System/gpo/$($g.Id).xml" $xml
+            $ok++
+        }
+        catch { $gruende[(Get-Grund $_)] = 1 }
+    }
+    if ($ok -lt $alle.Count) { $luecken += "$($alle.Count - $ok) von $($alle.Count) nicht lesbar: " + (@($gruende.Keys | Sort-Object) -join ', ') }
+    # Richtlinien ohne Leserecht fehlen in Get-GPO teils ohne Meldung. Die Ordner in SYSVOL zeigen die Lücke.
+    try {
+        $ordner = @(Get-ChildItem -Path "\\$env:USERDNSDOMAIN\SYSVOL\$env:USERDNSDOMAIN\Policies" -Directory | Where-Object { $_.Name -like '{*}' }).Count
+        if ($ordner -gt $alle.Count) { $luecken += "SYSVOL enthält $($ordner - $alle.Count) Ordner mehr als gelistete Richtlinien: Leserecht fehlt oder Ordner verwaist" }
+    }
+    catch { $luecken += 'Abgleich mit SYSVOL nicht möglich: ' + (Get-Grund $_) }
+    New-Ergebnis $null $ok @() ($luecken -join '. ')
+}
+
+# =====================================================================
 # Start
 # =====================================================================
 

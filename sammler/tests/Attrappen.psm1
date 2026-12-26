@@ -9,6 +9,10 @@ function Pruefe([string]$Name, $Bedingung) {
 }
 function Get-Pruefstand { @{ Anzahl = $script:anzahl; Fehler = $script:fehler } }
 
+$script:basis = Join-Path ([IO.Path]::GetTempPath()) ('sammlertest_' + [guid]::NewGuid().ToString('N'))
+function New-Testordner { (Microsoft.PowerShell.Management\New-Item -ItemType Directory -Path (Join-Path $script:basis ([guid]::NewGuid().ToString('N')))).FullName }
+function Remove-Testordner { Microsoft.PowerShell.Management\Remove-Item -LiteralPath $script:basis -Recurse -Force }
+
 # --- Prüfungen am Quelltext des Sammlers ---
 
 function Read-Quelltext([string]$Text) {
@@ -79,7 +83,8 @@ function New-Ausnahme([string]$Text, [int]$Code) { [Runtime.InteropServices.COME
 $script:lage = @{}
 function Set-Lage([hashtable]$Neu) {
     $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OfficeFehlt = $false
-        Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; Viele = $false; NichtErreichbar = @() }
+        Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; Viele = $false; NichtErreichbar = @()
+        ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false }
     if ($Neu) { foreach ($k in $Neu.Keys) { $script:lage[$k] = $Neu[$k] } }
 }
 Set-Lage
@@ -122,6 +127,11 @@ function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     $o = New-Objekt $w; $o | Add-Member PSPath $LiteralPath; $o }
 function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Recurse, [switch]$File, [switch]$Directory)
     $p = "$Path$LiteralPath"
+    if ($p -like '\\*\SYSVOL\*') {
+        if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
+        New-Objekt @{ Name = 'PolicyDefinitions' }
+        return 1..(3 + $script:lage.Verwaist) | ForEach-Object { New-Objekt @{ Name = "{$_$('0' * 7)-0000-0000-0000-000000000000}" } }
+    }
     if ($p -notlike 'HKLM:*') { return Microsoft.PowerShell.Management\Get-ChildItem @PSBoundParameters }
     if ($p -like '*JoinInfo' -and $script:lage.EntraUnlesbar) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([Security.SecurityException]::new('gesperrt')))) }
     foreach ($k in Get-Sichtbar) {
@@ -193,5 +203,13 @@ function Get-WinEvent {
     if (-not $treffer) { $PSCmdlet.ThrowTerminatingError($nichts) }
     $treffer
 }
+
+# --- Gruppenrichtlinien ---
+function Import-Module { [CmdletBinding()] param($Name)
+    if ($script:lage.ModulFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Modules_ModuleNotFound' 'ResourceUnavailable' ([IO.FileNotFoundException]::new('Modul auf SRV-GEHEIM01 fehlt')))) } }
+function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object { New-Objekt @{ Id = "$_$('0' * 7)-0000-0000-0000-000000000000"; DisplayName = "GPO $_" } } }
+function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
+    if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
+    "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/></GPO>" }
 
 Export-ModuleMember -Function *
