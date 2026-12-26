@@ -181,7 +181,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 | Betrieb | Lokal auf Mac und Windows, erreichbar nur vom eigenen Gerät | bestätigt (Punkt 3), Bindung nur an das eigene Gerät ist Annahme |
 | Benutzer | Nur fleXunite, keine Anmeldung, keine Rollen | bestätigt (Punkt 2) |
 | Akte | Pro Kunde eine eigene Akte, vollständig löschbar | bestätigt |
-| PDF | PDFsharp | bestätigt |
+| PDF | PDFsharp, fest auf 6.2.x (MIT). Ab 6.5 gilt AGPL-3.0 oder eine bezahlte Lizenz | bestätigt, Version ist Annahme |
 | Word | Open XML SDK | Annahme |
 
 **Ansichten:** Dashboard (Startseite), Kundenakte, Import, Befundliste, Befund bearbeiten, Bericht, Präsentationsansicht, Einstellungen.
