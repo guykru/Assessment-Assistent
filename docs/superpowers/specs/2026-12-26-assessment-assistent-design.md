@@ -93,6 +93,20 @@ Der Vergleich ist reine Logik ohne KI (bestätigt). Die App läuft ohne Netzwerk
 
 **Präzisierung der Regel «sendet nichts» (bestätigt mit der Freigabe):** Im Modus «Entra ID» stellt der Sammler lesende Abfragen an Microsoft. Er sendet dabei keine gesammelten Daten, weder an fleXunite noch an Dritte. In allen anderen Modi baut er keine Verbindung ins Internet auf.
 
+### Bedienung
+
+Der Sammler öffnet ein Fenster und hat zusätzlich einen Textmodus ohne Fenster (bestätigt 26.12.2026). Vorlage: `docs/mockups/sammler-gui/`.
+
+- Vor dem Start: Modus, Zeitraum, weitere Worker und die Leseliste mit den Quellen. Gestartet wird erst nach Bestätigung
+- Während des Lesens: Stand pro Bereich, Abbruch jederzeit, dann ohne ZIP (Annahme)
+- Danach: Ergebnis pro Bereich mit Grund, Pfad des ZIP, Prüfsumme, Testbericht
+- Der Textmodus zeigt dieselben Angaben und stellt dieselbe Rückfrage
+
+Offen:
+
+- Wie der Textmodus gewählt wird. Vorschlag: Startparameter, zusätzlich automatisch, wenn das Fenster nicht startet
+- Verhalten im Constrained Language Mode. Laut [Microsoft](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_language_modes) sind dort nur gelistete Typen erlaubt, Fenster-Typen fehlen in der Liste. Dass das Fenster dann nicht startet, ist eine Folgerung und noch zu testen
+
 ### Modi
 
 | Modus | Läuft auf | Liest | Stand |
