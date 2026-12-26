@@ -274,6 +274,43 @@ else {
 }
 Set-Lage
 
+# --- FSLogix-Container ---
+# Konten und freier Platz kommen auf Windows aus dem Verzeichnis und von der Freigabe. Beides prüft erst der Lauf auf Windows.
+$kontoattrappe = {
+    function Get-EigeneSid { 'S-1-5-21-1-2-3-1000' }
+    function Test-Konto([string]$Sid) { if (Get-Lage 'VerzeichnisWeg') { return $false }; $Sid -ne 'S-1-5-21-1-2-3-1106' }
+    function Get-Freigabeplatz([string]$Freigabe) { if (Get-Lage 'PlatzUnlesbar') { throw 'GEHEIM' }; @{ FreiGB = 1100; GesamtGB = 8000 } }
+}
+. $kontoattrappe
+function Container([hashtable]$Lage) { Set-Lage $Lage; $r = Read-Container '\\files01\fslogix$'; $r.Json = Json $r.Daten; $r }
+$c = Container @{}; $d = $c.Daten
+Pruefe 'Container: Klassen, Grenzen 5, 15 und 30 GB gehören zur kleineren Klasse' ($c.Status -eq 'gelesen' -and $d.Anzahl -eq 7 -and $d.GroesseGB -eq 85 -and $d.Klassen.Bis5 -eq 4 -and $d.Klassen.Bis15 -eq 1 -and $d.Klassen.Bis30 -eq 1 -and $d.Klassen.Ueber30 -eq 1)
+Pruefe 'Container: verwaist nur bei Konto der eigenen Domäne, das sich nicht auflösen lässt' ($d.Verwaist.Anzahl -eq 2 -and $d.Verwaist.GroesseGB -eq 45)
+Pruefe 'Container: SID aus Entra ID oder fremder Domäne zählt als nicht prüfbar' ($d.KontoNichtPruefbar -eq 4)
+Pruefe 'Container: ohne Änderung seit 90 Tagen, freier Platz' ($d.Ohne90Tage -eq 2 -and $d.FreiGB -eq 1100 -and $d.GesamtGB -eq 8000)
+Pruefe 'Container: weder Name noch SID noch Pfad im Ergebnis' ($c.Json -notmatch "erika|hans|GEHEIM|S-1-|files01|fslogix|Konto-\d")
+$c = Container @{ VerzeichnisWeg = $true }
+Pruefe 'Container: eigenes Konto nicht auflösbar → Verwaist ist null, Grund genannt' ($c.Status -eq 'teilweise' -and $c.Daten.Contains('Verwaist') -and $null -eq $c.Daten.Verwaist -and $c.Daten.KontoNichtPruefbar -eq 7 -and $c.Grund -match 'Verzeichnis' -and $c.Daten.Anzahl -eq 7)
+$c = Container @{ OrdnerGesperrt = $true }
+Pruefe 'Container: gesperrte Ordner ergeben teilweise mit Anzahl' ($c.Status -eq 'teilweise' -and $c.Grund -match '^1 Ordner nicht lesbar' -and $c.Daten.Anzahl -eq 5 -and $c.Grund -notmatch 'hans')
+$c = Container @{ PlatzUnlesbar = $true }
+Pruefe 'Container: freier Platz nicht lesbar lässt die Zählung stehen' ($c.Status -eq 'teilweise' -and $null -eq $c.Daten.FreiGB -and $c.Daten.Anzahl -eq 7 -and $c.Grund -match 'Freier Platz' -and $c.Grund -notmatch 'GEHEIM')
+$c = Container @{ FreigabeGesperrt = $true }
+Pruefe 'Container: Freigabe gesperrt heisst nicht gelesen' ($c.Status -eq 'nicht gelesen' -and $c.Grund -eq 'Zugriff verweigert, Recht fehlt')
+$script:Melder = { $script:Meldungen++; $script:Meldungen -ge 2 }; $script:Meldungen = 0; $script:Abbruch = $false
+$c = Container @{}; $script:Melder = $null; $script:Abbruch = $false
+Pruefe 'Container: Abbruch wirkt auch mitten im Zählen' ($c.Status -eq 'nicht gelesen' -and $c.Grund -eq 'Abgebrochen' -and $script:Meldungen -eq 2)
+
+# --- Anmeldung aus den Gruppenrichtlinien ---
+Set-Lage; $a = Read-Anmeldung 14; $j = Json $a.Daten
+Pruefe 'Anmeldung: Dauer aus 8001, Erweiterungen nur von Anmeldungen' ($a.Status -eq 'gelesen' -and $a.Daten.Anzahl -eq 3 -and $a.Daten.MedianMs -eq 20000 -and $a.Daten.TageGelesen -eq 14 -and @($a.Daten.Erweiterungen).Count -eq 1 -and $a.Daten.Erweiterungen[0].Name -eq 'Ordnerumleitung' -and $a.Daten.Erweiterungen[0].MedianMs -eq 2000)
+Pruefe 'Anmeldung: nur Dauer und Name der Erweiterung, kein Benutzer' ($j -notmatch 'erika|GEHEIM|S-1-|25537BA6')
+Set-Lage @{ Gesperrt = @('Microsoft-Windows-GroupPolicy/Operational') }; $a = Read-Anmeldung 14
+Pruefe 'Anmeldung: fehlendes Recht heisst nicht gelesen' ($a.Status -eq 'nicht gelesen' -and $a.Grund)
+Set-Lage @{ LeeresLog = @('Microsoft-Windows-GroupPolicy/Operational') }; $a = Read-Anmeldung 14
+Pruefe 'Anmeldung: keine Anmeldung ist keine Dauer null' ($a.Status -eq 'teilweise' -and $null -eq $a.Daten.MedianMs -and $a.Grund -match 'Keine Anmeldung')
+Set-Lage
+
 # --- Ganzer Lauf ---
 Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
 function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel) {

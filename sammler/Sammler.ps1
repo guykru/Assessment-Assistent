@@ -382,7 +382,7 @@ $script:Ereignisliste = @(
 
 # Meldet den laufenden Schritt. Fenster und Textmodus setzen $script:Melder.
 # Antwortet der Melder mit $true, bricht der Lauf nach diesem Schritt ab.
-$script:Melder = $null; $script:Abbruch = $false
+$script:Melder = $null; $script:Abbruch = $false; $script:Bereich = ''
 function Send-Fortschritt([string]$Text, $Ergebnis) {
     if ($script:Melder -and (& $script:Melder $script:Bereich $Text $Ergebnis) -eq $true) { $script:Abbruch = $true }
 }
@@ -405,6 +405,14 @@ function Get-Protokollstand([string]$Name, [hashtable]$Ziel) {
         else { $r.Grund = 'Einträge nicht lesbar, vermutlich fehlt ein Recht' }
     }
     $r
+}
+
+# So viele der gewählten Tage deckt das Protokoll ab. Leer ohne Einträge.
+function Get-TageGelesen($Stand, [int]$Tage) {
+    if (-not $Stand.Aeltester) { return $null }
+    $jetzt = Get-Date; $ab = $jetzt.AddDays(-1 * $Tage)
+    if ($Stand.Aeltester -gt $ab) { $ab = $Stand.Aeltester }
+    [int](($jetzt - $ab).TotalDays * 10) / 10
 }
 
 function Get-LetzterStart([hashtable]$Ziel) {
@@ -567,12 +575,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
 
     $protokolle = @(foreach ($s in $staende.Values) {
-            $gelesen = $null
-            if ($s.Aeltester) {
-                $ab = $von; if ($s.Aeltester -gt $von) { $ab = $s.Aeltester }
-                $gelesen = [int](($jetzt - $ab).TotalDays * 10) / 10
-            }
-            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = $gelesen }
+            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage }
         })
     foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
     $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach (Get-LetzterStart $ziel)
@@ -671,7 +674,8 @@ function Set-Direktverbindung {
 
 # Einzige Stelle mit Netzzugriff
 function Get-CitrixSeite([string]$Basis, [string]$Abfrage) {
-    $direkt = @{}; if ($PSVersionTable.PSVersion.Major -ge 6) { $direkt.NoProxy = $true }
+    # Ab PowerShell 6 zwei eigene Schalter. Die Anmeldung mit dem Windows-Konto schickt auch über HTTP kein Kennwort.
+    $direkt = @{}; if ($PSVersionTable.PSVersion.Major -ge 6) { $direkt = @{ NoProxy = $true; AllowUnencryptedAuthentication = ($Basis -like 'http:*') } }
     foreach ($versuch in 1, 2) {
         try { $r = Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt; break }
         catch {
@@ -720,10 +724,11 @@ function Get-CitrixListe([string]$Basis, [string]$Abfrage, [string]$Titel) {
     $r
 }
 
+function Get-Zehntel($Zahl) { [long]($Zahl * 10) / 10 }
 function Get-Median($Werte) {
     $s = @($Werte | Sort-Object)
     if (-not $s.Count) { return $null }
-    $m = [int][math]::Floor($s.Count / 2)
+    $m = ($s.Count - $s.Count % 2) / 2
     if ($s.Count % 2) { return [long]$s[$m] }
     [long](($s[$m - 1] + $s[$m]) / 2)
 }
@@ -731,7 +736,8 @@ function Get-Median($Werte) {
 function Get-P90($Werte) {
     $s = @($Werte | Sort-Object)
     if (-not $s.Count) { return $null }
-    [long]$s[[int][math]::Ceiling($s.Count * 0.9) - 1]
+    # Aufrunden ohne [math], das der Constrained Language Mode sperrt
+    $n = $s.Count * 9 + 9; [long]$s[($n - $n % 10) / 10 - 1]
 }
 function Get-Hoechster($Werte) {
     $h = $null
@@ -801,7 +807,7 @@ function Read-Citrix([string]$Controller) {
 
     $jetzt = Get-Date; $ab = $jetzt.Date.AddDays(-30)
     $abText = $ab.ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ss') + 'Z'
-    $gruende = @(); $nicht = @()
+    $gruende = @(); $nicht = @(); $ohneFeld = @()
 
     # Gesamtdauer aus den Sitzungen, Phasen aus deren Verbindungen ohne Wiederverbindungen
     $sitzungen = Get-CitrixListe $basis "Sessions?`$filter=StartDate%20ge%20$abText&`$select=LogOnDuration" 'Anmeldungen'
@@ -816,9 +822,10 @@ function Read-Citrix([string]$Controller) {
     $phasen = @(foreach ($p in $script:Phasen) {
             $ms = @()
             if (@($bekannt | ForEach-Object { $_.Name }) -contains $p.Name) { $ms = @(Get-Phasendauern $p $erste) }
-            else { $nicht += "Anmeldung/$($p.Name)"; $gruende += "$($p.Name): diese Version von Citrix liefert keine Werte" }
+            else { $nicht += "Anmeldung/$($p.Name)"; $ohneFeld += $p.Name }
             [ordered]@{ Name = $p.Name; Anzahl = $ms.Count; MedianMs = Get-Median $ms }
         })
+    if ($ohneFeld.Count) { $gruende += "Diese Version von Citrix liefert keine Werte zu: $($ohneFeld -join ', ')" }
 
     $namen = @{}; $gruppen = @{}; $proWorker = @{}
     if (-not $script:Abbruch) {
@@ -852,6 +859,118 @@ function Read-Citrix([string]$Controller) {
     if ($worker.Count) { $daten.Worker = @($worker | Sort-Object { $_.Name }) }
     else { $nicht += 'Worker'; if (-not $liste.Grund) { $gruende += 'Citrix hat keine Stundenwerte zur Auslastung gespeichert' } }
     New-Ergebnis $daten ($dauern.Count + $worker.Count) $nicht (@($gruende | Where-Object { $_ }) -join '. ')
+}
+
+# =====================================================================
+# Lesen: FSLogix-Container auf der Freigabe. Nur Zahlen, nie Namen, SIDs oder Pfade
+# =====================================================================
+
+function Get-EigeneSid { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
+
+# Sagt, ob es zu einer SID ein Konto gibt. Jeder andere Fehler als «unbekannt» bricht ab.
+function Test-Konto([string]$Sid) {
+    try { $null = ([Security.Principal.SecurityIdentifier]$Sid).Translate([Security.Principal.NTAccount]); $true }
+    catch { if ("$($_.FullyQualifiedErrorId)" -match 'IdentityNotMapped') { $false } else { throw } }
+}
+
+function Get-Freigabeplatz([string]$Freigabe) {
+    $l = (New-Object -ComObject Scripting.FileSystemObject).GetDrive(($Freigabe -replace '^(\\\\[^\\]+\\[^\\]+).*$', '$1'))
+    @{ FreiGB = (Get-Zehntel ($l.AvailableSpace / 1GB)); GesamtGB = (Get-Zehntel ($l.TotalSize / 1GB)) }
+}
+
+# Das Verzeichnis antwortet nur dann verlässlich, wenn es das eigene Konto und das feste Konto «krbtgt» (502) kennt
+function Test-Verzeichnis([string]$Eigene) { (Test-Konto $Eigene) -and (Test-Konto ($Eigene -replace '-\d+$', '-502')) }
+
+function Read-Container([string]$Freigabe) {
+    $ebene = @($Freigabe); $dateien = @(); $gesperrt = 0; $gruende = @(); $nicht = @()
+    # Direkt in der Freigabe und in höchstens zwei Ebenen von Ordnern
+    foreach ($tiefe in 0, 1, 2) {
+        $naechste = @(); $nr = 0
+        foreach ($o in $ebene) {
+            $nr++
+            if ($nr % 50 -eq 1) { Send-Fortschritt "Zählt Container, bisher $($dateien.Count)" }
+            if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+            $fehler = @()
+            if ($tiefe -eq 0) { try { $inhalt = @(Get-ChildItem -LiteralPath $o -Force) } catch { return New-NichtGelesen (Get-Grund $_) } }
+            else { $inhalt = @(Get-ChildItem -LiteralPath $o -Force -ErrorAction SilentlyContinue -ErrorVariable fehler) }
+            if (@($fehler).Count) { $gesperrt++ }
+            foreach ($i in $inhalt) {
+                if ($i.PSIsContainer) { $naechste += $i.FullName }
+                elseif ($i.Name -match '\.vhdx?$') {
+                    $sid = ''; if ($i.FullName.Substring($Freigabe.Length) -match 'S-1-(5-21|12-1)(-\d+)+') { $sid = $Matches[0] }
+                    $dateien += @{ GB = $i.Length / 1GB; Zeit = $i.LastWriteTime; Sid = $sid }
+                }
+            }
+        }
+        $ebene = $naechste
+    }
+
+    # Verwaist heisst: Konto der eigenen Domäne, das es nicht mehr gibt. Alles andere ist nicht prüfbar.
+    $antwortet = $false; $domaene = ''; $gibtEs = @{}; $grund = ''
+    try { $eigene = Get-EigeneSid; $domaene = $eigene -replace '\d+$', ''; $antwortet = Test-Verzeichnis $eigene } catch { $grund = Get-Grund $_ }
+    $verwaist = @(); $unklar = 0; $nr = 0
+    foreach ($d in $dateien) {
+        $nr++
+        if ($nr % 50 -eq 1) { Send-Fortschritt "Prüft Konten, $nr von $($dateien.Count)" }
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        if (-not $antwortet -or -not $d.Sid -or -not "$($d.Sid)".StartsWith($domaene)) { $unklar++; continue }
+        try {
+            if (-not $gibtEs.ContainsKey($d.Sid)) { $gibtEs[$d.Sid] = Test-Konto $d.Sid }
+            if (-not $gibtEs[$d.Sid]) { $verwaist += $d }
+        }
+        catch { $antwortet = $false; $unklar++; $grund = Get-Grund $_ }
+    }
+    # Fiel das Verzeichnis unterwegs aus, sähe jedes Konto verwaist aus
+    if ($antwortet) { try { $antwortet = Test-Verzeichnis $eigene } catch { $antwortet = $false; $grund = Get-Grund $_ } }
+
+    $klassen = [ordered]@{ Bis5 = 0; Bis15 = 0; Bis30 = 0; Ueber30 = 0 }; $summe = 0; $alt = 0; $grenze = (Get-Date).AddDays(-90)
+    foreach ($d in $dateien) {
+        $summe += $d.GB; if ($d.Zeit -lt $grenze) { $alt++ }
+        $k = 'Ueber30'; if ($d.GB -le 5) { $k = 'Bis5' } elseif ($d.GB -le 15) { $k = 'Bis15' } elseif ($d.GB -le 30) { $k = 'Bis30' }
+        $klassen[$k]++
+    }
+    $daten = [ordered]@{ Anzahl = $dateien.Count; GroesseGB = (Get-Zehntel $summe); Klassen = $klassen; Ohne90Tage = $alt; Verwaist = $null; KontoNichtPruefbar = $dateien.Count; FreiGB = $null; GesamtGB = $null }
+    if ($gesperrt) { $gruende += "$gesperrt Ordner nicht lesbar"; $nicht += 'Ordner' }
+    if (-not $dateien.Count) { $gruende += 'Keine Container auf der Freigabe gefunden' }
+    if ($antwortet) {
+        $summe = 0; foreach ($d in $verwaist) { $summe += $d.GB }
+        $daten.Verwaist = [ordered]@{ Anzahl = $verwaist.Count; GroesseGB = (Get-Zehntel $summe) }; $daten.KontoNichtPruefbar = $unklar
+    }
+    else { $nicht += 'Verwaist'; $gruende += 'Konten nicht geprüft: Das Verzeichnis antwortet nicht' + $(if ($grund) { ". $grund" }) }
+    try { $platz = Get-Freigabeplatz $Freigabe; $daten.FreiGB = $platz.FreiGB; $daten.GesamtGB = $platz.GesamtGB }
+    catch { $nicht += 'FreiGB'; $gruende += 'Freier Platz: ' + (Get-Grund $_) }
+    New-Ergebnis $daten $dateien.Count $nicht ($gruende -join '. ')
+}
+
+# =====================================================================
+# Lesen: Dauer der Gruppenrichtlinien bei der Anmeldung
+# =====================================================================
+
+$script:LogGpo = 'Microsoft-Windows-GroupPolicy/Operational'
+
+function Read-Anmeldung([int]$Tage) {
+    $stand = Get-Protokollstand $script:LogGpo @{}
+    if (-not $stand.Lesbar) { return New-NichtGelesen $stand.Grund }
+    $anbieter = "Provider[@Name='Microsoft-Windows-GroupPolicy'] and "
+    # 8001: Richtlinien bei der Anmeldung eines Benutzers fertig, Sekunden an erster Stelle. Der Benutzer steht an dritter und wird nie gelesen.
+    $laeufe = @{}; $gesamt = @{ Ms = @() }
+    $r = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=8001)" $Tage $script:MaxProQuelle {
+        param($e) $laeufe["$($e.ActivityId)"] = $true; $gesamt.Ms += [long](Get-Feld $e 0) * 1000
+    }
+    # 5016: eine Erweiterung fertig, Millisekunden an erster, Name an dritter Stelle. Nur Läufe einer Anmeldung zählen.
+    $erweiterungen = @{}
+    $r2 = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=5016)" $Tage $script:MaxWeitere {
+        param($e)
+        if (-not $laeufe.ContainsKey("$($e.ActivityId)")) { return }
+        $n = Get-Bereinigt "$(Get-Feld $e 2)"
+        if (-not $erweiterungen.ContainsKey($n)) { $erweiterungen[$n] = @() }
+        $erweiterungen[$n] += [long](Get-Feld $e 0)
+    }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    $gruende = @($r.Grund, $r2.Grund | Where-Object { $_ }); if (-not $gesamt.Ms.Count -and -not $r.Grund) { $gruende += 'Keine Anmeldung im Zeitraum' }
+    $liste = @(foreach ($n in $erweiterungen.Keys) { [ordered]@{ Name = $n; Anzahl = $erweiterungen[$n].Count; MedianMs = Get-Median $erweiterungen[$n] } })
+    New-Ergebnis ([ordered]@{ TageGelesen = Get-TageGelesen $stand $Tage; Anzahl = $gesamt.Ms.Count; MedianMs = Get-Median $gesamt.Ms
+            Erweiterungen = @($liste | Sort-Object { -1 * $_.MedianMs }) }) $gesamt.Ms.Count @() ($gruende -join '. ')
 }
 
 # =====================================================================

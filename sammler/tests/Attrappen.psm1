@@ -164,8 +164,28 @@ function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     if ((Get-Sichtbar) -notcontains $LiteralPath) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'fehlt' 0))) }
     $w = $script:registry[$LiteralPath]; if (-not $w) { return }
     $o = New-Objekt $w; $o | Add-Member PSPath $LiteralPath; $o }
+# Freigabe mit FSLogix-Containern. Grösse in GB, Alter in Tagen.
+$script:freigabe = @(
+    @('S-1-5-21-1-2-3-1105_erika.muster\Profile_erika.muster.VHDX', 5, 1), @('hans.beispiel_S-1-5-21-1-2-3-1106\Profile_hans.beispiel.vhdx', 15, 100), @('hans.beispiel_S-1-5-21-1-2-3-1106\ODFC_hans.beispiel.vhdx', 30, 100),
+    @('S-1-5-21-9-9-9-1200_GEHEIM\Profile_x.vhd', 31, 1), @('S-1-12-1-1-2-3-4_GEHEIM\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx.lock', 1, 1), @('GEHEIM Ordner\Tief\y.vhdx', 2, 1), @('GEHEIM Ordner\Tief\Tiefer\z.vhdx', 9, 1))
+function Get-Lage([string]$Name) { $script:lage[$Name] }
+function Get-Freigabeinhalt([string]$Pfad) {
+    $relativ = $Pfad -replace '^\\\\files01\\fslogix\$\\?', ''; if ($relativ) { $relativ += '\' }
+    $schon = @()
+    foreach ($f in $script:freigabe) {
+        if (-not $f[0].StartsWith($relativ)) { continue }
+        $rest = $f[0].Substring($relativ.Length); $name = $rest -replace '\\.*$', ''
+        if ($schon -contains $name) { continue }; $schon += $name
+        New-Objekt @{ Name = $name; FullName = "$($Pfad.TrimEnd('\'))\$name"; PSIsContainer = $rest.Contains('\'); Length = [long]($f[1] * 1GB); LastWriteTime = (Get-Date).AddDays(-1 * $f[2]) }
+    }
+}
 function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Recurse, [switch]$File, [switch]$Directory, [switch]$Force, $Filter)
     $p = "$Path$LiteralPath"
+    if ($p -like '\\files01\*') {
+        if ($script:lage.FreigabeGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+        if ($script:lage.OrdnerGesperrt -and $p -like '*hans*') { $PSCmdlet.WriteError((New-Fehler 'DirUnauthorizedAccessError' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))); return }
+        return Get-Freigabeinhalt $p
+    }
     if ($p -like '\\*\SYSVOL\*') {
         if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         New-Objekt @{ Name = 'PolicyDefinitions' }
@@ -216,6 +236,14 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 7031 'Service Control Manager' @('Beispieldienst_1a2b3c', '1'); New-Ereignis 7009 'Service Control Manager' @('30000', 'Zweitdienst')
         New-Ereignis 1001 'Microsoft-Windows-WER-SystemErrorReporting' @('0x0000009f (0x1, 0x2, 0x3, 0x4)', 'C:\GEHEIM.dmp')
         New-Ereignis 6005 'EventLog' @() 4 '' 30
+    }
+    if ($Log -like '*GroupPolicy/Operational') {
+        # Drei Anmeldungen. Die letzte 5016 gehört zu einer Aktualisierung im Hintergrund.
+        foreach ($i in 1..3) {
+            $e = New-Ereignis 8001 'Microsoft-Windows-GroupPolicy' @([uint32](10 * $i), [uint32]0, 'GEHEIMDOM\erika.muster', [uint32]0, $false) 4 'S-1-5-21-1-2-3-1105'; $e | Add-Member ActivityId "a$i"; $e
+            $e = New-Ereignis 5016 'Microsoft-Windows-GroupPolicy' @([uint32](1000 * $i), [uint32]0, 'Ordnerumleitung', '{25537BA6-77A8-11D2-9B6C-0000F8080861}') 4; $e | Add-Member ActivityId "a$i"; $e
+        }
+        $e = New-Ereignis 5016 'Microsoft-Windows-GroupPolicy' @([uint32]99000, [uint32]0, 'Registrierung', '{x}') 4; $e | Add-Member ActivityId 'b'; $e
     }
     if ($Log -like '*FSLogix*') {
         New-Ereignis 26 'Microsoft-FSLogix-Apps' @("Failed to get computer's group SIDs")
@@ -295,12 +323,14 @@ function Get-Citrixdaten([string]$Menge) {
         }
     }
 }
-function Invoke-WebRequest { [CmdletBinding()] param($Uri, $Method, [switch]$UseBasicParsing, [switch]$UseDefaultCredentials, $MaximumRedirection, $TimeoutSec, [switch]$NoProxy)
+function Invoke-WebRequest { [CmdletBinding()] param($Uri, $Method, [switch]$UseBasicParsing, [switch]$UseDefaultCredentials, $MaximumRedirection, $TimeoutSec, [switch]$NoProxy, [switch]$AllowUnencryptedAuthentication)
     $script:anfragen += "$Method $Uri"
     $c = $script:lage.Citrix; if (-not $c) { $c = @{} }
     $weg = "$Uri" -replace '^(https?)://[^/]+/Citrix/Monitor/OData/v4/Data/', '$1 '
     $fehler = $null
     if ($c.OhneHttps -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'ConnectFailure') }
+    # Ab PowerShell 6 verlangt der echte Befehl das ausdrücklich
+    if ($Uri -like 'http:*' -and $PSVersionTable.PSVersion.Major -ge 6 -and -not $AllowUnencryptedAuthentication) { $fehler = [Webfehler]::new(0, 'Unverschluesselt') }
     if ($c.Zertifikat -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'TrustFailure') }
     if ($c.Status -and $weg -match $c.Bei) { if (-not $c.Einmal -or -not $c.Gemeldet) { $c.Gemeldet = $true; $fehler = [Webfehler]::new($c.Status, 'ProtocolError') } }
     if ($fehler) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'WebCmdletWebResponseException' 'InvalidOperation' $fehler)) }

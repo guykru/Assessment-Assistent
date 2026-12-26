@@ -18,6 +18,8 @@
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
         'Start-Sleep'      = @('Get-CitrixSeite')
+        # Liest den freien Platz einer Freigabe ohne besondere Rechte
+        'New-Object'       = @('Get-Freigabeplatz')
     }
 
     # Berechnete Aufrufe (& $x): Funktion und Variable
@@ -25,16 +27,19 @@
 
     # .NET: Typen, die als [Typ] oder mit New-Object vorkommen dürfen
     Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch', 'regex', 'bool', 'byte', 'byte[]', 'uint16', 'uint32', 'uint64',
-        'long', 'math', 'datetime', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
+        'long', 'datetime', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
         # nur für das Fenster
         'Windows.Markup.XamlReader', 'Windows.Media.Imaging.BitmapImage', 'Windows.Threading.DispatcherPriority', 'Action',
-        'IO.MemoryStream', 'Convert')
+        'IO.MemoryStream', 'Convert',
+        # nur für den freien Platz der Freigabe
+        'Scripting.FileSystemObject')
 
     # .NET: Typen, die nur in der genannten Funktion vorkommen dürfen
-    TypenNurIn      = @{ 'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite') }
+    TypenNurIn      = @{ 'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
+        'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto') }
 
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
-    Methoden        = @('[math]::Floor', '[math]::Ceiling', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+    Methoden        = @('StartsWith', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
         'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
         # nur für das Fenster
