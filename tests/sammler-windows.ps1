@@ -43,12 +43,27 @@ try {
 }
 finally { Remove-Item -LiteralPath $ziel -Recurse -Force }
 
+# 2b. Verwaltungsserver mit einer Freigabe auf diesem Rechner. Ohne Verzeichnis darf nichts als verwaist gelten.
+. "$wurzel\sammler\Sammler.ps1"
+$ordner = Join-Path ([IO.Path]::GetTempPath()) "container-$([guid]::NewGuid().ToString('N'))"
+$null = New-Item -ItemType Directory -Path "$ordner\S-1-5-21-1-2-3-1105_beispiel" -Force
+try {
+    Set-Content -LiteralPath "$ordner\S-1-5-21-1-2-3-1105_beispiel\Profile_beispiel.vhdx" -Value 'x'
+    $c = Read-Container ("\\localhost\" + $ordner.Substring(0, 1) + '$' + $ordner.Substring(2))
+    Pruefe "Container gezählt, freier Platz gelesen ($($c.Grund))" ($c.Daten.Anzahl -eq 1 -and $c.Daten.FreiGB -gt 0 -and $null -eq $c.Daten.Verwaist)
+    Pruefe 'Eigenes Konto wird gefunden, ein erfundenes nicht' ((Test-Konto (Get-EigeneSid)) -and -not (Test-Konto 'S-1-5-21-1-2-3-1105'))
+    $c = Read-Citrix 'localhost'
+    Pruefe "Citrix fehlt hier und gilt als nicht gelesen ($($c.Grund))" ($c.Status -eq 'nicht gelesen' -and $c.Grund -notmatch 'Anderer Fehler')
+}
+catch { Pruefe "Verwaltungsserver: $($_.Exception.Message)" $false }
+finally { Remove-Item -LiteralPath $ordner -Recurse -Force }
+
 # 3. Das Fenster lässt sich mit dem echten WPF aufbauen. Gezeigt wird es nicht.
 try {
     . "$wurzel\sammler\Sammler.ps1"
     $script:Fenster = New-Fenster
     foreach ($m in 'Worker', 'Verwaltungsserver') {
-        $script:Auftrag = @{ Modus = $m; Tage = 14; Worker = @(); Zielordner = $PWD.Path }
+        $script:Auftrag = @{ Modus = $m; Tage = 14; Worker = @(); Zielordner = $PWD.Path; DeliveryController = 'ddc01'; Containerfreigabe = '\\files01\x' }
         Set-Modus $m
         Pruefe "Fenster lässt sich aufbauen, $m" ((Get-Teil 'Liste').Children.Count -eq @(Get-Leseliste $m).Count)
     }

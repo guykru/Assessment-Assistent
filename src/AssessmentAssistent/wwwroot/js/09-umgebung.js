@@ -86,14 +86,17 @@ function ballast(b, u) {
     h('p', { class: 'leise klein meldung' }, herstellerquelle(q))];
 }
 
+/** Eine Zeile einer Karte in der Kundenakte. @param fasse liefert [Wert, auffällig, Zusatz] */
+function aktenzeile(id, seite, name, titel, { luecken, inhalt }, fasse) {
+  const [wert, warnung, zusatz] = inhalt ? fasse(inhalt) : ['nicht gelesen', false, null];
+  return h('a', { class: 'zeile', href: `#/akte/${id}/${seite}?karte=${name}` },
+    h('span', null, titel, zusatz && h('span', { class: 'leise klein' }, zusatz), inhalt && luecken.length > 0 && h('span', { class: 'leise klein' }, 'nicht alles gelesen')), ' ',
+    h('span', { class: warnung ? 'warnung' : inhalt ? '' : 'leise' }, wert));
+}
+
 /** Karte in der Kundenakte: je Auswertung eine Zeile, die zur passenden Karte führt. */
 function umgebungskarte(u, id) {
-  const zeile = (name, titel, { luecken, inhalt }, fasse) => {
-    const [wert, warnung, zusatz] = inhalt ? fasse(inhalt) : ['nicht gelesen', false, null];
-    return h('a', { class: 'zeile', href: `#/akte/${id}/umgebung?karte=${name}` },
-      h('span', null, titel, zusatz && h('span', { class: 'leise klein' }, zusatz), inhalt && luecken.length > 0 && h('span', { class: 'leise klein' }, 'nicht alles gelesen')), ' ',
-      h('span', { class: warnung ? 'warnung' : inhalt ? '' : 'leise' }, wert));
-  };
+  const zeile = (name, titel, a, fasse) => aktenzeile(id, 'umgebung', name, titel, a, fasse);
   const faellig = liste => liste.filter(z => z.frist !== 'Spaeter');
   return h('section', { class: 'karte breit', 'aria-label': 'Umgebung' }, h('h2', null, h('a', { href: `#/akte/${id}/umgebung` }, 'Umgebung')), h('div', { class: 'zeilen' },
     zeile('supportende', 'Support-Ende', u.supportende, s => {
@@ -128,5 +131,6 @@ function bereichGrenzwerte(g) {
         ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
       }, speichern);
     } }, zeile('supportTage', 'Support-Ende: Vorwarnung ab', 'Tagen'), zeile('zertifikatTage', 'Zertifikate: Vorwarnung ab', 'Tagen'),
+      zeile('anmeldungSekunden', 'Anmeldung: auffällig ab', 'Sekunden'), zeile('auslastungProzent', 'CPU und Speicher: auffällig ab', 'Prozent'),
       h('div', { class: 'reihe meldung' }, speichern)), ort);
 }

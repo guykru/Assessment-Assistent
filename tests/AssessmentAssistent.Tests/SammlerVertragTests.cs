@@ -33,7 +33,7 @@ public sealed class SammlerVertragTests
         var zip = Lies("worker.zip");
         Assert.Equal(("Worker", 14, true), (zip.Modus, zip.Tage, zip.Administrator));
         Assert.Equal(["CTX-W001", "CTX-W002"], zip.Systeme.Select(s => s.System));
-        Assert.Equal(["ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate"], zip.Systeme[0].Bereiche.Keys.Order());
+        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate"], zip.Systeme[0].Bereiche.Keys.Order());
         Assert.Equal(["ereignis"], zip.Systeme[1].Bereiche.Keys);
         Assert.All(zip.Systeme.SelectMany(s => s.Bereiche.Values), b => Assert.Equal(Bereichsstand.Gelesen, b.Status));
 
@@ -43,6 +43,7 @@ public sealed class SammlerVertragTests
         Assert.Equal("10.0.20348.2849", w["version"].GetProperty("Windows").GetProperty("Build").GetString());
         var absturz = w["ereignis"].GetProperty("Gruppen").EnumerateArray().Single(g => g.GetProperty("Id").GetInt32() == 1000);
         Assert.Equal(("OUTLOOK.EXE", 3), (absturz.GetProperty("Programm").GetString(), absturz.GetProperty("Anzahl").GetInt32()));
+        Assert.Equal(20000, w["anmeldung"].GetProperty("MedianMs").GetInt64());
     }
 
     [SammlerZipsFact]
@@ -50,7 +51,10 @@ public sealed class SammlerVertragTests
     {
         var zip = Lies("verwaltungsserver.zip");
         Assert.Equal("Verwaltungsserver", zip.Modus);
-        Assert.Equal(["gpo"], Assert.Single(zip.Systeme).Bereiche.Keys);
+        var system = Assert.Single(zip.Systeme);
+        Assert.Equal(["citrix", "container", "gpo"], system.Bereiche.Keys.Order());
+        Assert.Equal(55000, system.Daten["citrix"].GetProperty("Anmeldung").GetProperty("MedianMs").GetInt64());
+        Assert.Equal(2, system.Daten["container"].GetProperty("Verwaist").GetProperty("Anzahl").GetInt32());
         Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
     }
 }
@@ -65,7 +69,7 @@ public sealed class SammlerEchtTests
         var zip = SammlerZip.Lesen(s);
         Assert.Equal("Worker", zip.Modus);
         var bereiche = Assert.Single(zip.Systeme).Bereiche;
-        Assert.Equal(["ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate"], bereiche.Keys.Order());
+        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate"], bereiche.Keys.Order());
         Assert.All(["ballast", "defender", "ereignis", "teams-edge", "version", "zertifikate"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
     }
 }

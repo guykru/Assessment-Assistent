@@ -11,7 +11,7 @@ public static class Berichtstexte
     public const string UmgebungTitel = "Umgebung und Betrieb", UmgebungSatz = "Auswertungen der gelesenen Daten. Sie zählen in keiner Übersicht mit.", Luecke = "Lücke: ";
 
     /// <summary>Breite der Spalten einer Auswertung, für PDF und Word.</summary>
-    public static double[] Spalten(Auswertungsteil a) => a.Spalten.Count switch { 5 => [0.34, 0.17, 0.14, 0.15, 0.2], 3 => [0.4, 0.25, 0.35], _ => [0.35, 0.65] };
+    public static double[] Spalten(Auswertungsteil a) => a.Spalten.Count switch { 5 when a.Titel == "Auslastung" => [0.25, 0.1, 0.17, 0.24, 0.24], 5 => [0.34, 0.17, 0.14, 0.15, 0.2], 3 => [0.4, 0.25, 0.35], _ => [0.35, 0.65] };
 
     public static string Datum(DateTime d) => d.ToString("dd.MM.yyyy");
     public static string Datum(DateOnly d) => d.ToString("dd.MM.yyyy");

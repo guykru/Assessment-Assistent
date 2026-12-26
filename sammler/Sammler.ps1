@@ -3,7 +3,8 @@
     Assessment Assistent, Sammler. Liest nur.
 .DESCRIPTION
     Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten.
-    Er baut keine Verbindung ins Internet auf. Er schreibt nur in den Zielordner:
+    Er baut keine Verbindung ins Internet auf. Betriebsdaten von Citrix fragt er im
+    internen Netz beim Delivery Controller ab, nur lesend. Er schreibt nur in den Zielordner:
       1. ein ZIP mit den gelesenen Daten. Sie geben es selbst von Hand weiter.
       2. einen Testbericht ohne Namen und Werte.
     Vor dem Start zeigt er, was er liest, und wartet auf Ihre Bestätigung.
@@ -13,6 +14,11 @@
     Zeitraum der Ereignisse, 1 bis 30 Tage. Standard 14.
 .PARAMETER Worker
     Namen weiterer Worker. Von ihnen werden nur Ereignisse gelesen.
+.PARAMETER DeliveryController
+    Name eines Delivery Controllers, nur im Modus Verwaltungsserver. Ohne Angabe wird Citrix nicht gelesen.
+.PARAMETER Containerfreigabe
+    Freigabe der FSLogix-Container, zum Beispiel \\server\freigabe$, nur im Modus Verwaltungsserver.
+    Ohne Angabe werden keine Container gezählt.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -25,13 +31,15 @@ param(
     [ValidateSet('Worker', 'Verwaltungsserver')][string]$Modus,
     [ValidateRange(1, 30)][int]$Tage = 14,
     [string[]]$Worker,
+    [string]$DeliveryController,
+    [string]$Containerfreigabe,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.1'
+$script:Version = '1.2'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -382,7 +390,7 @@ $script:Ereignisliste = @(
 
 # Meldet den laufenden Schritt. Fenster und Textmodus setzen $script:Melder.
 # Antwortet der Melder mit $true, bricht der Lauf nach diesem Schritt ab.
-$script:Melder = $null; $script:Abbruch = $false
+$script:Melder = $null; $script:Abbruch = $false; $script:Bereich = ''
 function Send-Fortschritt([string]$Text, $Ergebnis) {
     if ($script:Melder -and (& $script:Melder $script:Bereich $Text $Ergebnis) -eq $true) { $script:Abbruch = $true }
 }
@@ -405,6 +413,14 @@ function Get-Protokollstand([string]$Name, [hashtable]$Ziel) {
         else { $r.Grund = 'Einträge nicht lesbar, vermutlich fehlt ein Recht' }
     }
     $r
+}
+
+# So viele der gewählten Tage deckt das Protokoll ab. Leer ohne Einträge.
+function Get-TageGelesen($Stand, [int]$Tage) {
+    if (-not $Stand.Aeltester) { return $null }
+    $jetzt = Get-Date; $ab = $jetzt.AddDays(-1 * $Tage)
+    if ($Stand.Aeltester -gt $ab) { $ab = $Stand.Aeltester }
+    [int](($jetzt - $ab).TotalDays * 10) / 10
 }
 
 function Get-LetzterStart([hashtable]$Ziel) {
@@ -567,12 +583,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
 
     $protokolle = @(foreach ($s in $staende.Values) {
-            $gelesen = $null
-            if ($s.Aeltester) {
-                $ab = $von; if ($s.Aeltester -gt $von) { $ab = $s.Aeltester }
-                $gelesen = [int](($jetzt - $ab).TotalDays * 10) / 10
-            }
-            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = $gelesen }
+            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage }
         })
     foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
     $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach (Get-LetzterStart $ziel)
@@ -655,6 +666,322 @@ function Read-Gpo([string]$System) {
 }
 
 # =====================================================================
+# Lesen: Citrix Monitor Service. Nur GET, nur zum Delivery Controller im Netz des Kunden
+# =====================================================================
+
+$script:MaxSeiten = 200
+
+# Adressen von Citrix Cloud liegen im Internet
+function Test-CitrixCloud([string]$Name) { $Name -match '(^|\.)(cloud\.com|cloud\.us|citrix\.com|citrix\.jp|citrixworkspacesapi\.net)\.?$' }
+
+# Gilt nur für diesen Prozess: kein Umweg über einen Proxy, und TLS 1.2 auch auf älteren Systemen
+function Set-Direktverbindung {
+    [Net.WebRequest]::DefaultWebProxy = $null
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+}
+
+# Einzige Stelle mit Netzzugriff
+function Get-CitrixSeite([string]$Basis, [string]$Abfrage) {
+    # Ab PowerShell 6 zwei eigene Schalter. Die Anmeldung mit dem Windows-Konto schickt auch über HTTP kein Kennwort.
+    $direkt = @{}; if ($PSVersionTable.PSVersion.Major -ge 6) { $direkt = @{ NoProxy = $true; AllowUnencryptedAuthentication = ($Basis -like 'http:*') } }
+    foreach ($versuch in 1, 2) {
+        try { $r = Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt; break }
+        catch {
+            if ($versuch -eq 2 -or $_.Exception.Response.StatusCode -ne 429) { throw }
+            Start-Sleep -Seconds 10
+        }
+    }
+    if ($r.StatusCode -ne 200) { throw 'MaximumRedirectExceeded' }
+    # Windows PowerShell liest ohne Angabe des Servers nicht als UTF-8. Umlaute gingen sonst verloren.
+    [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) -replace '^\uFEFF', ''
+}
+
+function Get-Netzgrund($Fehler) {
+    $code = 0; if ($Fehler.Exception.Response.StatusCode) { $code = [int]$Fehler.Exception.Response.StatusCode }
+    $art = "$($Fehler.FullyQualifiedErrorId) $($Fehler.Exception.Status) $($Fehler.Exception.HttpRequestError)"
+    if ($code -in 401, 403) { return 'Leserolle in Citrix fehlt' }
+    if ($code -eq 404) { return 'Citrix Monitor Service auf diesem System nicht vorhanden' }
+    if ($code -eq 429) { return 'Der Delivery Controller nimmt vorübergehend keine Abfragen mehr an' }
+    if (($code -ge 300 -and $code -lt 400) -or $art -match 'MaximumRedirect') { return 'Der Delivery Controller leitet um. Umleitungen werden nicht verfolgt' }
+    if ($code) { return "Der Delivery Controller meldet Fehler $code" }
+    if ($art -match 'TrustFailure|SecureChannel|SecureConnection') { return 'Dem Zertifikat des Delivery Controllers wird nicht vertraut' }
+    if ($art -match 'NameResolution') { return 'Delivery Controller nicht gefunden' }
+    if ($art -match 'ConnectFailure|ConnectionError') { return 'Delivery Controller nicht erreichbar' }
+    if ($art -match 'Timeout') { return 'Delivery Controller antwortet nicht rechtzeitig' }
+    Get-Grund $Fehler
+}
+
+# Liest alle Seiten einer Liste. Was bis zu einem Fehler gelesen wurde, bleibt, zusammen mit dem Grund.
+function Get-CitrixListe([string]$Basis, [string]$Abfrage, [string]$Titel) {
+    $r = @{ Zeilen = @(); Grund = '' }; $seite = 0
+    while ($Abfrage) {
+        if ($seite -ge $script:MaxSeiten) { $r.Grund = "${Titel}: abgeschnitten nach $seite Seiten, $($r.Zeilen.Count) Einträge gelesen"; break }
+        $seite++
+        Send-Fortschritt "Liest $Titel, Seite $seite"
+        if ($script:Abbruch) { break }
+        try { $antwort = ConvertFrom-Json (Get-CitrixSeite $Basis $Abfrage) } catch { $r.Grund = "${Titel}: $(Get-Netzgrund $_)"; break }
+        $r.Zeilen += @($antwort.value)
+        $weiter = "$($antwort.'@odata.nextLink')"; $Abfrage = ''
+        if ($weiter) {
+            # Die Folgeseite wird immer beim gleichen Server abgefragt
+            $ziel = [regex]::Escape(($Basis -replace '^https?://', ''))
+            if ($weiter -match "^https?://$ziel(.+)$") { $Abfrage = $Matches[1] }
+            else { $r.Grund = "${Titel}: Folgeseite liegt auf einem anderen Server und wurde nicht gelesen" }
+        }
+    }
+    $r
+}
+
+function Get-Zehntel($Zahl) { [long]($Zahl * 10) / 10 }
+function Get-Median($Werte) {
+    $s = @($Werte | Sort-Object)
+    if (-not $s.Count) { return $null }
+    $m = ($s.Count - $s.Count % 2) / 2
+    if ($s.Count % 2) { return [long]$s[$m] }
+    [long](($s[$m - 1] + $s[$m]) / 2)
+}
+# Wert, den neun von zehn nicht überschreiten
+function Get-P90($Werte) {
+    $s = @($Werte | Sort-Object)
+    if (-not $s.Count) { return $null }
+    # Aufrunden ohne [math], das der Constrained Language Mode sperrt
+    $n = $s.Count * 9 + 9; [long]$s[($n - $n % 10) / 10 - 1]
+}
+function Get-Hoechster($Werte) {
+    $h = $null
+    foreach ($w in $Werte) { if ($null -ne $w -and ($null -eq $h -or $w -gt $h)) { $h = $w } }
+    $h
+}
+
+# Mit Beginn und Ende, sonst eine fertige Dauer in Millisekunden
+$script:Phasen = @(
+    @{ Name = 'Brokering'; Dauer = 'BrokeringDuration' }
+    @{ Name = 'Start der Maschine'; Feld = 'VMStart' }
+    @{ Name = 'HDX-Verbindung'; Feld = 'Hdx' }
+    @{ Name = 'Authentifizierung'; Dauer = 'AuthenticationDuration' }
+    @{ Name = 'Gruppenrichtlinien'; Feld = 'Gpo' }
+    @{ Name = 'Anmeldeskripte'; Feld = 'LogOnScripts' }
+    @{ Name = 'Profil laden'; Feld = 'ProfileLoad' }
+    @{ Name = 'Interaktive Sitzung'; Feld = 'Interactive' }
+)
+function Get-Phasenfelder($Phase) { if ($Phase.Dauer) { $Phase.Dauer } else { "$($Phase.Feld)StartDate"; "$($Phase.Feld)EndDate" } }
+function Get-Phasendauern($Phase, $Verbindungen) {
+    $von, $bis = @(Get-Phasenfelder $Phase)
+    foreach ($v in $Verbindungen) {
+        $ms = $v.$von
+        if ($bis) { $ms = $null; if ($v.$von -and $v.$bis) { $ms = ([datetime]$v.$bis - [datetime]$v.$von).TotalMilliseconds } }
+        if ($null -ne $ms -and $ms -ge 0) { [long]$ms }
+    }
+}
+
+function Get-Workerstunden($Werte) {
+    $proStunde = @{}
+    foreach ($w in $Werte) {
+        # Citrix liefert UTC
+        $h = ([datetime]$w.SummaryDate).ToLocalTime().Hour
+        $speicher = $null; if ($null -ne $w.AvgUsedMemory -and $w.AvgTotalMemory -gt 0) { $speicher = 100 * $w.AvgUsedMemory / $w.AvgTotalMemory }
+        if (-not $proStunde.ContainsKey($h)) { $proStunde[$h] = @() }
+        $proStunde[$h] += @{ Cpu = $w.AvgPercentCpu; Speicher = $speicher }
+    }
+    foreach ($h in @($proStunde.Keys | Sort-Object)) {
+        $r = [ordered]@{ Stunde = $h; Anzahl = $proStunde[$h].Count }
+        foreach ($art in 'Cpu', 'Speicher') {
+            $zahlen = @($proStunde[$h] | ForEach-Object { $_[$art] } | Where-Object { $null -ne $_ })
+            $summe = 0; foreach ($z in $zahlen) { $summe += $z }
+            $r[$art] = $null; $r["${art}Max"] = $null
+            if ($zahlen.Count) { $r[$art] = [int]($summe / $zahlen.Count); $r["${art}Max"] = [int](Get-Hoechster $zahlen) }
+        }
+        $r
+    }
+}
+
+function Read-Citrix([string]$Controller) {
+    if (Test-CitrixCloud $Controller) { return New-NichtGelesen 'Citrix Cloud liegt im Internet und wird nicht abgefragt' }
+    try { Set-Direktverbindung } catch { return New-NichtGelesen (Get-Grund $_) }
+
+    # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
+    $basis = "https://$Controller/Citrix/Monitor/OData/v4/Data/"; $schema = $null
+    try {
+        try { $schema = [xml](Get-CitrixSeite $basis '$metadata') }
+        catch {
+            if ((Get-Netzgrund $_) -ne 'Delivery Controller nicht erreichbar') { throw }
+            $basis = $basis -replace '^https', 'http'
+            $schema = [xml](Get-CitrixSeite $basis '$metadata')
+        }
+    }
+    catch { return New-NichtGelesen (Get-Netzgrund $_) }
+    $kennt = @{}
+    foreach ($s in $schema.Edmx.DataServices.Schema) { foreach ($t in $s.EntityType) { if ($t.Name) { $kennt[$t.Name] = @($t.Property | ForEach-Object { $_.Name }) } } }
+
+    $jetzt = Get-Date; $ab = $jetzt.Date.AddDays(-30)
+    $abText = $ab.ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ss') + 'Z'
+    $gruende = @(); $nicht = @(); $ohneFeld = @()
+
+    # Gesamtdauer aus den Sitzungen, Phasen aus deren Verbindungen ohne Wiederverbindungen
+    $sitzungen = Get-CitrixListe $basis "Sessions?`$filter=StartDate%20ge%20$abText&`$select=LogOnDuration" 'Anmeldungen'
+    $gruende += $sitzungen.Grund
+    $dauern = @($sitzungen.Zeilen | ForEach-Object { $_.LogOnDuration } | Where-Object { $null -ne $_ -and $_ -ge 0 })
+    $bekannt = @($script:Phasen | Where-Object { @(Get-Phasenfelder $_ | Where-Object { $kennt['Connection'] -notcontains $_ }).Count -eq 0 })
+    $felder = @('IsReconnect') + @($bekannt | ForEach-Object { Get-Phasenfelder $_ })
+    $verbindungen = @{ Zeilen = @(); Grund = '' }
+    if (-not $script:Abbruch) { $verbindungen = Get-CitrixListe $basis "Connections?`$filter=CreatedDate%20ge%20$abText&`$select=$($felder -join ',')" 'Phasen der Anmeldung' }
+    $gruende += $verbindungen.Grund
+    $erste = @($verbindungen.Zeilen | Where-Object { $_.IsReconnect -ne $true })
+    $phasen = @(foreach ($p in $script:Phasen) {
+            $ms = @()
+            if (@($bekannt | ForEach-Object { $_.Name }) -contains $p.Name) { $ms = @(Get-Phasendauern $p $erste) }
+            else { $nicht += "Anmeldung/$($p.Name)"; $ohneFeld += $p.Name }
+            [ordered]@{ Name = $p.Name; Anzahl = $ms.Count; MedianMs = Get-Median $ms }
+        })
+    if ($ohneFeld.Count) { $gruende += "Diese Version von Citrix liefert keine Werte zu: $($ohneFeld -join ', ')" }
+
+    $namen = @{}; $gruppen = @{}; $proWorker = @{}
+    if (-not $script:Abbruch) {
+        $liste = Get-CitrixListe $basis 'Machines?$select=Id,DnsName,DesktopGroupId' 'Maschinen'; $gruende += $liste.Grund
+        foreach ($m in $liste.Zeilen) { $namen["$($m.Id)"] = $m }
+    }
+    if (-not $script:Abbruch) {
+        $liste = Get-CitrixListe $basis 'DesktopGroups?$select=Id,Name' 'Bereitstellungsgruppen'; $gruende += $liste.Grund
+        foreach ($g in $liste.Zeilen) { $gruppen["$($g.Id)"] = Get-Bereinigt "$($g.Name)" }
+    }
+    if (-not $script:Abbruch) {
+        # Stunden, in denen die Maschine aus war, drücken sonst den Schnitt
+        $an = ''; if ($kennt['ResourceUtilizationSummary'] -contains 'UptimeInMinutes') { $an = '%20and%20UptimeInMinutes%20gt%200' }
+        $liste = Get-CitrixListe $basis "ResourceUtilizationSummary?`$filter=Granularity%20eq%2060%20and%20SummaryDate%20ge%20$abText$an&`$select=MachineId,SummaryDate,AvgPercentCpu,AvgUsedMemory,AvgTotalMemory,TotalSessionCount" 'Auslastung'
+        $gruende += $liste.Grund
+        foreach ($w in $liste.Zeilen) { $id = "$($w.MachineId)"; if (-not $proWorker.ContainsKey($id)) { $proWorker[$id] = @() }; $proWorker[$id] += $w }
+    }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+
+    $worker = @(foreach ($id in $proWorker.Keys) {
+            $m = $namen[$id]
+            if (-not $m.DnsName) { continue }
+            $stunden = @(Get-Workerstunden $proWorker[$id])
+            [ordered]@{ Name = Get-Systemname "$($m.DnsName)"; Gruppe = "$($gruppen["$($m.DesktopGroupId)"])"
+                SitzungenMax = Get-Hoechster @($proWorker[$id] | ForEach-Object { $_.TotalSessionCount })
+                CpuMax = Get-Hoechster @($stunden | ForEach-Object { $_.CpuMax }); SpeicherMax = Get-Hoechster @($stunden | ForEach-Object { $_.SpeicherMax }); Stunden = $stunden }
+        })
+    $daten = [ordered]@{ Von = Get-Einfach $ab; Bis = Get-Einfach $jetzt; Verschluesselt = ($basis -like 'https:*') }
+    if ($dauern.Count) { $daten.Anmeldung = [ordered]@{ Anzahl = $dauern.Count; MedianMs = Get-Median $dauern; P90Ms = Get-P90 $dauern; Phasen = $phasen } }
+    else { $nicht += 'Anmeldung'; if (-not $sitzungen.Grund) { $gruende += 'Keine Anmeldungen in den letzten 30 Tagen' } }
+    if ($worker.Count) { $daten.Worker = @($worker | Sort-Object { $_.Name }) }
+    else { $nicht += 'Worker'; if (-not $liste.Grund) { $gruende += 'Keine Stundenwerte zur Auslastung gespeichert' } }
+    New-Ergebnis $daten ($dauern.Count + $worker.Count) $nicht (@($gruende | Where-Object { $_ }) -join '. ')
+}
+
+# =====================================================================
+# Lesen: FSLogix-Container auf der Freigabe. Nur Zahlen, nie Namen, SIDs oder Pfade
+# =====================================================================
+
+function Get-EigeneSid { [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }
+
+# Sagt, ob es zu einer SID ein Konto gibt. Jeder andere Fehler als «unbekannt» bricht ab.
+function Test-Konto([string]$Sid) {
+    try { $null = ([Security.Principal.SecurityIdentifier]$Sid).Translate([Security.Principal.NTAccount]); $true }
+    catch { if ("$($_.FullyQualifiedErrorId)" -match 'IdentityNotMapped') { $false } else { throw } }
+}
+
+function Get-Freigabeplatz([string]$Freigabe) {
+    $l = (New-Object -ComObject Scripting.FileSystemObject).GetDrive(($Freigabe -replace '^(\\\\[^\\]+\\[^\\]+).*$', '$1'))
+    @{ FreiGB = (Get-Zehntel ($l.AvailableSpace / 1GB)); GesamtGB = (Get-Zehntel ($l.TotalSize / 1GB)) }
+}
+
+# Das Verzeichnis antwortet nur dann verlässlich, wenn es das eigene Konto und das feste Konto «krbtgt» (502) kennt
+function Test-Verzeichnis([string]$Eigene) { (Test-Konto $Eigene) -and (Test-Konto ($Eigene -replace '-\d+$', '-502')) }
+
+function Read-Container([string]$Freigabe) {
+    $ebene = @($Freigabe); $dateien = @(); $gesperrt = 0; $gruende = @(); $nicht = @()
+    # Direkt in der Freigabe und in höchstens zwei Ebenen von Ordnern
+    foreach ($tiefe in 0, 1, 2) {
+        $naechste = @(); $nr = 0
+        foreach ($o in $ebene) {
+            $nr++
+            if ($nr % 50 -eq 1) { Send-Fortschritt "Zählt Container, bisher $($dateien.Count)" }
+            if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+            $fehler = @()
+            if ($tiefe -eq 0) { try { $inhalt = @(Get-ChildItem -LiteralPath $o -Force) } catch { return New-NichtGelesen (Get-Grund $_) } }
+            else { $inhalt = @(Get-ChildItem -LiteralPath $o -Force -ErrorAction SilentlyContinue -ErrorVariable fehler) }
+            if (@($fehler).Count) { $gesperrt++ }
+            foreach ($i in $inhalt) {
+                if ($i.PSIsContainer) { $naechste += $i.FullName }
+                elseif ($i.Name -match '\.vhdx?$') {
+                    $sid = ''; if ($i.FullName.Substring($Freigabe.Length) -match 'S-1-(5-21|12-1)(-\d+)+') { $sid = $Matches[0] }
+                    $dateien += @{ GB = $i.Length / 1GB; Zeit = $i.LastWriteTime; Sid = $sid }
+                }
+            }
+        }
+        $ebene = $naechste
+    }
+
+    # Verwaist heisst: Konto der eigenen Domäne, das es nicht mehr gibt. Alles andere ist nicht prüfbar.
+    $antwortet = $false; $domaene = ''; $gibtEs = @{}; $grund = ''
+    try { $eigene = Get-EigeneSid; $domaene = $eigene -replace '\d+$', ''; $antwortet = Test-Verzeichnis $eigene } catch { $grund = Get-Grund $_ }
+    $verwaist = @(); $unklar = 0; $nr = 0
+    foreach ($d in $dateien) {
+        $nr++
+        if ($nr % 50 -eq 1) { Send-Fortschritt "Prüft Konten, $nr von $($dateien.Count)" }
+        if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+        if (-not $antwortet -or -not $d.Sid -or -not "$($d.Sid)".StartsWith($domaene)) { $unklar++; continue }
+        try {
+            if (-not $gibtEs.ContainsKey($d.Sid)) { $gibtEs[$d.Sid] = Test-Konto $d.Sid }
+            if (-not $gibtEs[$d.Sid]) { $verwaist += $d }
+        }
+        catch { $antwortet = $false; $unklar++; $grund = Get-Grund $_ }
+    }
+    # Fiel das Verzeichnis unterwegs aus, sähe jedes Konto verwaist aus
+    if ($antwortet) { try { $antwortet = Test-Verzeichnis $eigene } catch { $antwortet = $false; $grund = Get-Grund $_ } }
+
+    $klassen = [ordered]@{ Bis5 = 0; Bis15 = 0; Bis30 = 0; Ueber30 = 0 }; $summe = 0; $alt = 0; $grenze = (Get-Date).AddDays(-90)
+    foreach ($d in $dateien) {
+        $summe += $d.GB; if ($d.Zeit -lt $grenze) { $alt++ }
+        $k = 'Ueber30'; if ($d.GB -le 5) { $k = 'Bis5' } elseif ($d.GB -le 15) { $k = 'Bis15' } elseif ($d.GB -le 30) { $k = 'Bis30' }
+        $klassen[$k]++
+    }
+    $daten = [ordered]@{ Anzahl = $dateien.Count; GroesseGB = (Get-Zehntel $summe); Klassen = $klassen; Ohne90Tage = $alt; Verwaist = $null; KontoNichtPruefbar = $dateien.Count; FreiGB = $null; GesamtGB = $null }
+    if ($gesperrt) { $gruende += "$gesperrt Ordner nicht lesbar"; $nicht += 'Ordner' }
+    if (-not $dateien.Count) { $gruende += 'Keine Container auf der Freigabe gefunden' }
+    if ($antwortet) {
+        $summe = 0; foreach ($d in $verwaist) { $summe += $d.GB }
+        $daten.Verwaist = [ordered]@{ Anzahl = $verwaist.Count; GroesseGB = (Get-Zehntel $summe) }; $daten.KontoNichtPruefbar = $unklar
+    }
+    else { $nicht += 'Verwaist'; $gruende += 'Konten nicht geprüft: Das Verzeichnis antwortet nicht' + $(if ($grund) { ". $grund" }) }
+    try { $platz = Get-Freigabeplatz $Freigabe; $daten.FreiGB = $platz.FreiGB; $daten.GesamtGB = $platz.GesamtGB }
+    catch { $nicht += 'FreiGB'; $gruende += 'Freier Platz: ' + (Get-Grund $_) }
+    New-Ergebnis $daten $dateien.Count $nicht ($gruende -join '. ')
+}
+
+# =====================================================================
+# Lesen: Dauer der Gruppenrichtlinien bei der Anmeldung
+# =====================================================================
+
+$script:LogGpo = 'Microsoft-Windows-GroupPolicy/Operational'
+
+function Read-Anmeldung([int]$Tage) {
+    $stand = Get-Protokollstand $script:LogGpo @{}
+    if (-not $stand.Lesbar) { return New-NichtGelesen $stand.Grund }
+    $anbieter = "Provider[@Name='Microsoft-Windows-GroupPolicy'] and "
+    # 8001: Richtlinien bei der Anmeldung eines Benutzers fertig, Sekunden an erster Stelle. Der Benutzer steht an dritter und wird nie gelesen.
+    $laeufe = @{}; $gesamt = @{ Ms = @() }
+    $r = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=8001)" $Tage $script:MaxProQuelle {
+        param($e) $laeufe["$($e.ActivityId)"] = $true; $gesamt.Ms += [long](Get-Feld $e 0) * 1000
+    }
+    # 5016: eine Erweiterung fertig, Millisekunden an erster, Name an dritter Stelle. Nur Läufe einer Anmeldung zählen.
+    $erweiterungen = @{}
+    $r2 = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=5016)" $Tage $script:MaxWeitere {
+        param($e)
+        if (-not $laeufe.ContainsKey("$($e.ActivityId)")) { return }
+        $n = Get-Bereinigt "$(Get-Feld $e 2)"
+        if (-not $erweiterungen.ContainsKey($n)) { $erweiterungen[$n] = @() }
+        $erweiterungen[$n] += [long](Get-Feld $e 0)
+    }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    $gruende = @($r.Grund, $r2.Grund | Where-Object { $_ }); if (-not $gesamt.Ms.Count -and -not $r.Grund) { $gruende += 'Keine Anmeldung im Zeitraum' }
+    $liste = @(foreach ($n in $erweiterungen.Keys) { [ordered]@{ Name = $n; Anzahl = $erweiterungen[$n].Count; MedianMs = Get-Median $erweiterungen[$n] } })
+    New-Ergebnis ([ordered]@{ TageGelesen = Get-TageGelesen $stand $Tage; Anzahl = $gesamt.Ms.Count; MedianMs = Get-Median $gesamt.Ms
+            Erweiterungen = @($liste | Sort-Object { -1 * $_.MedianMs }) }) $gesamt.Ms.Count @() ($gruende -join '. ')
+}
+
+# =====================================================================
 # Ablauf: ein Lauf vom Lesen bis zum ZIP
 # =====================================================================
 
@@ -669,17 +996,28 @@ function Get-Systemname([string]$Name) {
     ($Name -split '\.')[0].ToUpper()
 }
 
+# Leerzeichen am Rand und Rückstriche am Ende gehören nicht zum Namen
+function Get-Angabe([string]$Text) { $Text.Trim() -replace '\\+$', '' }
+
 function Get-Auftragsfehler([hashtable]$Auftrag) {
     if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
     foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." }
         if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." } }
+    if ($Auftrag.Modus -ne 'Verwaltungsserver') { return '' }
+    $c = $Auftrag.DeliveryController; $f = $Auftrag.Containerfreigabe
+    if ($c -and $c -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,253}$') { return 'Beim Delivery Controller bitte nur den Namen angeben, zum Beispiel ddc01.firma.example.' }
+    if ($c -and (Test-CitrixCloud $c)) { return 'Der Delivery Controller muss im Netz des Kunden stehen. Citrix Cloud liegt im Internet und wird nicht abgefragt.' }
+    if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
     ''
 }
 
 function Get-Schritte([hashtable]$Auftrag) {
     $eigenes = Get-Systemname $env:COMPUTERNAME
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
-        return @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+        @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+        if ($Auftrag.DeliveryController) { @{ System = $eigenes; Bereich = 'citrix'; Recht = 'Rolle «Read Only Administrator» in Citrix'; Lesen = { Read-Citrix $Auftrag.DeliveryController } } }
+        if ($Auftrag.Containerfreigabe) { @{ System = $eigenes; Bereich = 'container'; Recht = 'Leserecht auf die Freigabe und alle Ordner der Container'; Lesen = { Read-Container $Auftrag.Containerfreigabe } } }
+        return
     }
     $log = 'Gruppe «Ereignisprotokollleser» oder Administrator'
     @{ System = $eigenes; Bereich = 'defender'; Recht = 'Lokaler Administrator'; Lesen = { Read-Defender } }
@@ -688,6 +1026,7 @@ function Get-Schritte([hashtable]$Auftrag) {
     @{ System = $eigenes; Bereich = 'zertifikate'; Recht = 'Leserecht auf den Zertifikatspeicher des Computers'; Lesen = { Read-Zertifikate } }
     @{ System = $eigenes; Bereich = 'teams-edge'; Recht = 'Lokaler Administrator'; Lesen = { Read-TeamsEdge } }
     @{ System = $eigenes; Bereich = 'ballast'; Recht = 'Lokaler Administrator'; Lesen = { Read-Ballast } }
+    @{ System = $eigenes; Bereich = 'anmeldung'; Recht = $log; Lesen = { Read-Anmeldung $Auftrag.Tage } }
     @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
     $schon = @($eigenes)
     foreach ($w in $Auftrag.Worker) {
@@ -708,6 +1047,12 @@ function Invoke-Bereich([hashtable]$Schritt, [scriptblock]$Aktion) {
     $e
 }
 
+# Volle Angabe und kurzer Servername, für die letzte Sicherung im Testbericht
+function Get-Angabenamen([hashtable]$Auftrag) {
+    $c = "$($Auftrag.DeliveryController)"; $f = "$($Auftrag.Containerfreigabe)"
+    $c; $f; @($c -split '\.')[0]; @($f -replace '^\\\\', '' -split '[\\.]')[0]
+}
+
 function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sekunden) {
     $b = @("Assessment Assistent, Sammler $script:Version, Testbericht ohne Namen und Werte", '')
     $b += "Modus: $($Auftrag.Modus)"
@@ -722,7 +1067,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
         $name = $e.Bereich; if ($systeme.Count -gt 1) { $name += ", Worker $($systeme.Count)" }
         $b += "[$($e.Status)] ${name}: $($e.Anzahl) Einträge, $($e.Millisekunden) ms"
         if ($e.Grund) { $b += "    Grund: $($e.Grund)" }
-        if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
+        if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|rolle|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
         if ($e.Bereich -ne 'ereignis' -or -not $e.Daten) { continue }
         $b += "    Gewählt: $($e.Daten.TageGewaehlt) Tage. Tatsächlich lesbar:"
         foreach ($p in $e.Daten.Protokolle) {
@@ -733,7 +1078,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     }
     $text = $b -join "`r`n"
     # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
-    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker)) {
+    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker) + @(Get-Angabenamen $Auftrag)) {
         if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
     }
     $text
@@ -776,9 +1121,13 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
 # Texte für Fenster und Textmodus
 # =====================================================================
 
-function Get-Leseliste([string]$Modus) {
+# Ohne Auftrag die ganze Liste, sonst nur, was dieser Lauf liest
+function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     if ($Modus -eq 'Verwaltungsserver') {
-        return @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
+        if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
+        return
     }
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
@@ -786,6 +1135,7 @@ function Get-Leseliste([string]$Modus) {
     @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
+    @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016' }
     @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
@@ -812,8 +1162,8 @@ function Get-Zusammenfassung($Bereiche, [string]$Bereich) {
     $r
 }
 
-function Get-Abschluss([string]$Modus, $Bereiche) {
-    $luecken = @(foreach ($b in @(Get-Leseliste $Modus)) {
+function Get-Abschluss([hashtable]$Auftrag, $Bereiche) {
+    $luecken = @(foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
             $z = Get-Zusammenfassung $Bereiche $b.Bereich
             if ($z.Grund) { "$($b.Titel): $($z.Grund)" }
         })
@@ -836,18 +1186,26 @@ function Show-Text([hashtable]$Auftrag) {
     if (-not $Auftrag.Modus) {
         switch (Read-Host 'Modus wählen: 1 Citrix-Worker, 2 Verwaltungsserver') { '1' { $Auftrag.Modus = 'Worker' } '2' { $Auftrag.Modus = 'Verwaltungsserver' } default { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return } }
     }
+    if ($Auftrag.Modus -eq 'Verwaltungsserver') {
+        if (-not $Auftrag.DeliveryController) { $Auftrag.DeliveryController = Get-Angabe (Read-Host 'Delivery Controller (leer: Citrix wird nicht gelesen)') }
+        if (-not $Auftrag.Containerfreigabe) { $Auftrag.Containerfreigabe = Get-Angabe (Read-Host 'Freigabe der Container, zum Beispiel \\server\freigabe$ (leer: Container werden nicht gelesen)') }
+    }
     $fehler = Get-Auftragsfehler $Auftrag
     if ($fehler) { Write-Host $fehler; return }
 
     Write-Host ''
     Write-Host "Das wird auf $env:COMPUTERNAME gelesen:"
-    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
         Write-Host "  $($b.Titel): $($b.Beschreibung)"
         Write-Host "      $($b.Quellen -join ', ')"
     }
     if ($Auftrag.Modus -eq 'Worker') {
         Write-Host "  Ereignisse der letzten $($Auftrag.Tage) Tage"
         if ($Auftrag.Worker.Count) { Write-Host "  Ereignisse auch von: $($Auftrag.Worker -join ', ')" }
+    }
+    if ($Auftrag.Modus -eq 'Verwaltungsserver') {
+        if ($Auftrag.DeliveryController) { Write-Host "  Delivery Controller: $($Auftrag.DeliveryController)" }
+        if ($Auftrag.Containerfreigabe) { Write-Host "  Freigabe der Container: $($Auftrag.Containerfreigabe)" }
     }
     Write-Host "Ausgabe: $($Auftrag.Zielordner)"
     Write-Host ''
@@ -862,10 +1220,10 @@ function Show-Text([hashtable]$Auftrag) {
     }
     catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_)"; return }
 
-    $ende = Get-Abschluss $Auftrag.Modus $e.Bereiche
+    $ende = Get-Abschluss $Auftrag $e.Bereiche
     Write-Host ''
     Write-Host $ende.Titel
-    foreach ($b in @(Get-Leseliste $Auftrag.Modus)) {
+    foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
         $z = Get-Zusammenfassung $e.Bereiche $b.Bereich
         Write-Host "  $($b.Titel): $($z.Status), $($z.Text)"
     }
@@ -974,6 +1332,16 @@ function Get-Fensteraufbau {
               <TextBox x:Name="Worker" AutomationProperties.Name="Weitere Worker"/>
             </StackPanel>
           </StackPanel>
+          <Grid x:Name="Verwaltung" Margin="0,12,0,0" Visibility="Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBlock Text="Delivery Controller" VerticalAlignment="Center" Margin="0,0,24,0"/>
+            <TextBox x:Name="Controller" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Delivery Controller"/>
+            <TextBlock Grid.Column="2" Text="leer: Citrix wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <TextBlock Grid.Row="2" Text="Freigabe der Container" VerticalAlignment="Center" Margin="0,0,24,0"/>
+            <TextBox x:Name="Freigabe" Grid.Row="2" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Freigabe der Container"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="leer: Container werden nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+          </Grid>
         </StackPanel>
       </StackPanel>
     </DockPanel>
@@ -1071,7 +1439,7 @@ function Show-Teil($Teil, [bool]$Sichtbar) { $Teil.Visibility = $(if ($Sichtbar)
 
 function Show-Liste {
     $liste = Get-Teil 'Liste'; $liste.Children.Clear(); $script:Zeilen = @{}
-    $alle = @(Get-Leseliste $script:Auftrag.Modus)
+    $alle = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag)
     foreach ($b in $alle) {
         $zeile = ConvertTo-Element (Get-Zeilenaufbau $b ($b.Bereich -eq $alle[-1].Bereich))
         $script:Zeilen[$b.Bereich] = @{ Zeile = $zeile; Titel = $b.Laufend }
@@ -1086,8 +1454,15 @@ function Show-Liste {
 function Set-Modus([string]$Modus) {
     $script:Auftrag.Modus = $Modus
     Show-Liste
-    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker')
+    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver')
     (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false
+}
+
+# Ein ausgefülltes oder geleertes Feld ändert die Liste. Dann muss sie neu geprüft werden.
+function Update-Angaben {
+    $vorher = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count
+    $script:Auftrag.DeliveryController = Get-Angabe (Get-Teil 'Controller').Text; $script:Auftrag.Containerfreigabe = Get-Angabe (Get-Teil 'Freigabe').Text
+    if (@(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count -ne $vorher) { Set-Modus $script:Auftrag.Modus }
 }
 
 function Show-Workerzahl {
@@ -1101,6 +1476,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
     (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
     (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
+    (Get-Teil 'Controller').Text = "$($Auftrag.DeliveryController)"; (Get-Teil 'Freigabe').Text = "$($Auftrag.Containerfreigabe)"
     if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
     (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -ne 'Worker')
     Set-Modus $Auftrag.Modus
@@ -1109,6 +1485,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
     (Get-Teil 'ModusVerwaltung').Add_Checked({ Set-Modus 'Verwaltungsserver' })
     (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
+    (Get-Teil 'Controller').Add_TextChanged({ Update-Angaben }); (Get-Teil 'Freigabe').Add_TextChanged({ Update-Angaben })
     (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
     (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
@@ -1151,6 +1528,7 @@ function Invoke-Fensterlauf {
         $auftrag.Tage = [int]$tage
         $auftrag.Worker = @(Get-Workerliste (Get-Teil 'Worker').Text)
     }
+    else { Update-Angaben }
     $fehler = Get-Auftragsfehler $auftrag
     if ($fehler) { $meldung.Text = $fehler; return }
 
@@ -1169,7 +1547,7 @@ function Invoke-Fensterlauf {
         (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben. Es blieben keine Dateien zurück.'
         return
     }
-    $ende = Get-Abschluss $auftrag.Modus $e.Bereiche
+    $ende = Get-Abschluss $auftrag $e.Bereiche
     (Get-Teil 'Titel').Text = $ende.Titel; (Get-Teil 'Untertitel').Text = $ende.Satz; (Get-Teil 'SpalteRechts').Text = 'Ergebnis'
     (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256
     $script:Testbericht = $e.Testbericht
@@ -1214,6 +1592,9 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
     if ("$(Get-ExecutionPolicy -Scope Process)" -eq 'Bypass') { $argumente += ' -ExecutionPolicy Bypass' }
     $argumente += " -File `"$script:Skript`" -Modus $($Auftrag.Modus) -Tage $($Auftrag.Tage)"
     if ($Auftrag.Worker.Count) { $argumente += " -Worker $($Auftrag.Worker -join ',')" }
+    $verwaltung = $Auftrag.Modus -eq 'Verwaltungsserver'
+    if ($verwaltung -and $Auftrag.DeliveryController) { $argumente += " -DeliveryController $($Auftrag.DeliveryController)" }
+    if ($verwaltung -and $Auftrag.Containerfreigabe) { $argumente += " -Containerfreigabe `"$($Auftrag.Containerfreigabe)`"" }
     # Ein Rückstrich vor dem Anführungszeichen würde es aufheben
     $argumente += " -Zielordner `"$($Auftrag.Zielordner -replace '(\\+)$', '$1$1')`""
     Start-Process -FilePath 'powershell.exe' -ArgumentList $argumente -Verb RunAs
@@ -1256,5 +1637,6 @@ RK5CYII=
 $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($MyInvocation.InvocationName -ne '.') {
-    Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner } $Textmodus
+    Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
+        DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe } $Textmodus
 }

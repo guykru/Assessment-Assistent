@@ -88,6 +88,28 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Contains(befunde, b => b.Ergebnis.Betroffen > 0 && b.Ergebnis.Betroffen < b.Ergebnis.Geprueft);
     }
 
+    private Betriebsbild Betrieb(string kunde) => Betriebsbild.Berechne(new Importe(_demo.Aktuell).Daten(Kunden(_demo).Single(a => a.Name == kunde).Id), new());
+
+    [Fact]
+    public void Demo_zeigt_alle_Betriebsdaten()
+    {
+        _demo.Einschalten();
+        var b = Betrieb("Muster AG");
+        Assert.Equal((false, 47.0, "Gruppenrichtlinien"), (b.Anmeldung.Inhalt!.NurGruppenrichtlinien, b.Anmeldung.Inhalt.Median, b.Anmeldung.Inhalt.Laengste));
+        Assert.Equal((91.0, 24), (b.Auslastung.Inhalt!.Gruppen.Max(g => g.CpuMax), b.Auslastung.Inhalt.Stunden.Count(s => s.CpuMax is not null)));
+        Assert.Equal((412, true, 17), (b.Container.Inhalt!.Anzahl, b.Container.Inhalt.WenigPlatz, b.Container.Inhalt.Verwaist));
+    }
+
+    [Fact]
+    public void Demo_zeigt_auch_eine_Akte_ohne_Citrix()
+    {
+        _demo.Einschalten();
+        var b = Betrieb("Test AG");
+        Assert.True(b.Anmeldung.Inhalt!.NurGruppenrichtlinien);
+        Assert.Null(b.Auslastung.Inhalt);
+        Assert.NotEmpty(b.Anmeldung.Luecken);
+    }
+
     [Fact]
     public void Demo_ueberlebt_Neustart()
     {

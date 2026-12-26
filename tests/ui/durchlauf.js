@@ -39,6 +39,16 @@ const umgebungsdaten = i => ({
 const umgebungszip = path.join(tmp, 'umgebung.zip');
 fs.writeFileSync(umgebungszip, sammlerZip({ 'CTX-W001': umgebungsdaten(1), 'CTX-W002': umgebungsdaten(2) }));
 
+// Betriebsdaten eines Verwaltungsservers. In der Nacht sind die Worker aus, dort bleibt die Kurve leer.
+const stunden = spitze => Array.from({ length: 24 }, (_, h) => ({ Stunde: h, Anzahl: 20, Cpu: 20, CpuMax: h === 9 ? spitze : 30, Speicher: 40, SpeicherMax: 52 })).filter(s => s.Stunde > 5 && s.Stunde !== 12);
+const betriebszip = path.join(tmp, 'betrieb.zip');
+fs.writeFileSync(betriebszip, sammlerZip({ 'MGMT-01': {
+  citrix: { Von: '2026-11-26T00:00:00', Bis: '2026-12-26T09:00:00', Verschluesselt: true,
+    Anmeldung: { Anzahl: 3412, MedianMs: 47000, P90Ms: 82000, Phasen: [{ Name: 'Brokering', Anzahl: 3412, MedianMs: 1200 }, { Name: 'Start der Maschine', Anzahl: 0, MedianMs: null }, { Name: 'Gruppenrichtlinien', Anzahl: 3380, MedianMs: 18600 }] },
+    Worker: [{ Name: 'CTX-W001', Gruppe: '<img src=b onerror=alert(5)>', SitzungenMax: 31, CpuMax: 91, SpeicherMax: 52, Stunden: stunden(91) }, { Name: 'CTX-W002', Gruppe: 'Büro Grafik', SitzungenMax: 6, CpuMax: 44, SpeicherMax: 52, Stunden: stunden(44) }] },
+  container: { Anzahl: 412, GroesseGB: 4100, Klassen: { Bis5: 161, Bis15: 148, Bis30: 84, Ueber30: 19 }, Ohne90Tage: 58, Verwaist: null, KontoNichtPruefbar: 412, FreiGB: 1638, GesamtGB: 8192 },
+} }, { modus: 'Verwaltungsserver' }));
+
 // Nachgestellter KI-Dienst und nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
 const GITHUB = 'http://127.0.0.1:5099/';
 let schluesselGilt = true;
@@ -373,15 +383,57 @@ async function durchlauf(page, app) {
   await titel('Umgebung');
   assert.deepEqual([await haken.isChecked(), await auswertung('Support-Ende').getByLabel('Im vollen Bericht').isChecked()], [false, true]);
   await schmal('umgebung');
+
+  // Betrieb: zweites ZIP zum selben Kunden, Karte in der Kundenakte, Kurven mit Lücke, Werte je Stunde
+  await menue('Umgebung AG').click();
+  await titel('Umgebung AG');
+  await page.getByRole('link', { name: 'Betrieb', exact: true }).first().click();
+  await page.getByText('Dafür fehlt das ZIP «Verwaltungsserver».').waitFor();
+  await menue('Umgebung AG').click();
+  await page.getByRole('link', { name: 'ZIP importieren' }).last().click();
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(betriebszip);
+  await klick('Importieren');
+  await text('In «Umgebung AG» importiert: MGMT-01.');
+  await menue('Umgebung AG').click();
+  await titel('Umgebung AG');
+  const betrieb = page.getByRole('region', { name: 'Betrieb' });
+  assert.deepEqual((await betrieb.locator('.zeile').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Anmeldedauer am längsten: Gruppenrichtlinien, 18,6 s 47 s', 'Auslastung CPU auf CTX-W001 91 % in der Spitze', 'FSLogix-Container 412 Container, Konten nicht geprüft 19 % frei']);
+  await bild('betrieb-akte');
+  await schmal('betrieb-akte');
+  await betrieb.getByRole('link', { name: /^Auslastung/ }).click();
+  await titel('Betrieb');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'karte-auslastung');
+  await text('Citrix-Daten vom 26.11.2026 bis 26.12.2026');
+  await auswertung('Anmeldedauer').getByText('Median aus 3’412 Anmeldungen').waitFor();
+  await auswertung('Anmeldedauer').getByText('keine Werte').waitFor();
+  await auswertung('FSLogix-Container').getByText('unter 20 %', { exact: true }).waitFor();
+  const last = auswertung('Auslastung'), cpu = last.getByRole('slider', { name: 'CPU nach Stunde des Tages' });
+  // Um 12 Uhr fehlen Werte: zwei Stücke statt einer durchgezogenen Linie
+  assert.equal(await cpu.locator('polyline.hoch').count(), 2);
+  assert.equal(await page.locator('img[src="b"]').count(), 0);
+  await cpu.focus();
+  assert.equal(await cpu.getAttribute('aria-valuetext'), '9 Uhr: höchster Wert 91 %, Mittel 20 %');
+  for (const taste of ['ArrowRight', 'ArrowRight', 'ArrowRight']) await page.keyboard.press(taste);
+  await last.getByText('12 Uhr: keine Werte').waitFor();
+  const flaeche = await cpu.boundingBox();
+  await page.mouse.move(flaeche.x + flaeche.width * 0.95, flaeche.y + flaeche.height / 2);
+  await last.getByText('23 Uhr: höchster Wert 30 %, Mittel 20 %').waitFor();
+  assert.match(await last.getByRole('row').filter({ hasText: 'CTX-W001' }).innerText(), /31\s+91 % \(CTX-W001\)\s+52 % \(CTX-W001\)/);
+  await bild('betrieb');
+  await schmal('betrieb');
   await menue('Einstellungen').click();
   const grenzen = auswertung('Schwellen für Auswertungen');
   await grenzen.getByLabel('Zertifikate: Vorwarnung ab').fill('0');
   await klick('Speichern', grenzen);
   await grenzen.getByText('Jeder Schwellenwert muss mindestens 1 sein.').waitFor();
   await grenzen.getByLabel('Zertifikate: Vorwarnung ab').fill('30');
+  await grenzen.getByLabel('Anmeldung: auffällig ab').fill('40');
+  await grenzen.getByLabel('CPU und Speicher: auffällig ab').fill('95');
   await klick('Speichern', grenzen);
   await grenzen.getByText('Gespeichert.').waitFor();
   await menue('Umgebung AG').click();
+  await betrieb.waitFor();
+  assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['47 s', '19 % frei']);
   await klick('Kunde löschen');
   await klick('Endgültig löschen');
   await titel('Wo stehen die Kunden?');

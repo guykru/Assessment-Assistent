@@ -296,6 +296,90 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Contains("5 weitere Unterschiede", teil.Fussnote);
     }
 
+    /// <summary>Betriebsdaten eines Verwaltungsservers. «verwaist» leer heisst: Das Verzeichnis hat nicht geantwortet.</summary>
+    private void BewerteBetrieb(object? verwaist, int gruppen = 1)
+    {
+        BewerteUmgebung(); // Ohne ZIP «Worker» gibt es keine Bewertung
+        var zip = new ZipBauer().Modus("Verwaltungsserver").Bereich("MGMT-01", "citrix", new
+        {
+            Von = "2026-11-11T00:00:00", Bis = "2026-12-11T09:00:00", Verschluesselt = true,
+            Anmeldung = new { Anzahl = 3412, MedianMs = 47000, P90Ms = 82000, Phasen = new object[] { new { Name = "Start der Maschine", Anzahl = 0, MedianMs = (int?)null }, new { Name = "Gruppenrichtlinien", Anzahl = 3380, MedianMs = 18600 } } },
+            Worker = Enumerable.Range(1, gruppen).Select(n => new { Name = $"CTX-W{n:000}", Gruppe = $"Gruppe {n:00}", SitzungenMax = 31, CpuMax = 91, SpeicherMax = (int?)null, Stunden = Array.Empty<object>() }),
+        }).Bereich("MGMT-01", "container", new { Anzahl = 412, GroesseGB = 4100, Klassen = new { Bis5 = 161, Bis15 = 148, Bis30 = 84, Ueber30 = 19 }, Ohne90Tage = 58, Verwaist = verwaist, KontoNichtPruefbar = 3, FreiGB = 1638, GesamtGB = 8192 });
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+    }
+
+    [Fact]
+    public void Bericht_nennt_Zeitraum_und_Anzahl_Anmeldungen()
+    {
+        BewerteBetrieb(new { Anzahl = 17, GroesseGB = 212 });
+        Assert.Equal(["Anmeldedauer", "Auslastung", "FSLogix-Container"], Sammle().Auswertungen!.Skip(5).Select(a => a.Titel));
+        var anmeldung = Teil("Anmeldedauer");
+        Assert.Equal("Median 47 s aus 3’412 Anmeldungen vom 11.11.2026 bis 11.12.2026. Jede zehnte dauert länger als 82 s. Am längsten dauert: Gruppenrichtlinien.", anmeldung.Einleitung);
+        Assert.Equal([["Start der Maschine", "keine Werte"], ["Gruppenrichtlinien", "18,6 s"]], anmeldung.Zeilen);
+        Assert.Equal(["Gruppe 01", "1", "31", "91 % (CTX-W001), auffällig", "keine Werte"], Teil("Auslastung").Zeilen[0]);
+        Assert.Contains("vom 11.11.2026 bis 11.12.2026", Teil("Auslastung").Einleitung);
+    }
+
+    [Fact]
+    public void Bericht_sagt_dass_Phasen_sich_ueberlappen()
+    {
+        BewerteBetrieb(null);
+        var i = Sammle();
+        Assert.Contains("Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer.", Teil("Anmeldedauer").Fussnote);
+        Assert.Contains(i.Quellen, q => q.Contains("user-logon"));
+        Assert.Contains(i.Quellen, q => q.Contains("troubleshooting-container-size-space"));
+    }
+
+    [Fact]
+    public void Eigene_Schwellen_heissen_Erfahrungswert_fleXunite()
+    {
+        BewerteBetrieb(null);
+        Assert.Contains("Auffällig ab 60 s, Erfahrungswert fleXunite.", Teil("Anmeldedauer").Fussnote);
+        Assert.Contains("Auffällig ab 85 %, Erfahrungswert fleXunite.", Teil("Auslastung").Fussnote);
+        Assert.Contains("90 Tage: Erfahrungswert fleXunite.", Teil("FSLogix-Container").Fussnote);
+        Assert.Contains("Microsoft empfiehlt unter 20 % einen Alarm", Teil("FSLogix-Container").Fussnote);
+    }
+
+    [Fact]
+    public void Nicht_gepruefte_Konten_heissen_im_Bericht_nicht_verwaist()
+    {
+        BewerteBetrieb(null);
+        var teil = Teil("FSLogix-Container");
+        Assert.Equal("19 % frei, 1,6 von 8 TB. Weniger als 20 %.", teil.Einleitung);
+        Assert.Contains(["Konto existiert nicht mehr", "nicht geprüft, das Verzeichnis hat nicht geantwortet"], teil.Zeilen);
+        Assert.Contains(["Ohne Änderung seit 90 Tagen (lange nicht benutzt)", "58"], teil.Zeilen);
+    }
+
+    [Fact]
+    public void Verwaiste_Container_stehen_mit_Groesse_im_Bericht()
+    {
+        BewerteBetrieb(new { Anzahl = 17, GroesseGB = 212 });
+        Assert.Contains(["Konto existiert nicht mehr (verwaist)", "17, zusammen 212 GB. Bei 3 nicht prüfbar"], Teil("FSLogix-Container").Zeilen);
+    }
+
+    [Fact]
+    public void Viele_Gruppen_sind_gekuerzt_und_verweisen_auf_die_Seite_Betrieb()
+    {
+        BewerteBetrieb(null, gruppen: 23);
+        Assert.Equal(20, Teil("Auslastung").Zeilen.Count);
+        Assert.Contains("3 weitere Bereitstellungsgruppen in der App auf der Seite «Betrieb».", Teil("Auslastung").Fussnote);
+    }
+
+    [Fact]
+    public void Abgewaehlte_Betriebsauswertung_fehlt_im_Bericht()
+    {
+        BewerteBetrieb(null);
+        var wahl = new Berichtswahl(_test.Db);
+        wahl.Setze(_id, Berichtswahl.Container, false);
+        Assert.Equal(["Anmeldedauer", "Auslastung"], Sammle().Auswertungen!.Skip(5).Select(a => a.Titel));
+        Assert.DoesNotContain(Sammle().Quellen, q => q.Contains("fslogix/troubleshooting"));
+        wahl.Setze(_id, Berichtswahl.Anmeldung, false);
+        wahl.Setze(_id, Berichtswahl.Auslastung, false);
+        Assert.Equal(5, Sammle().Auswertungen!.Count);
+    }
+
     [Fact]
     public void Ohne_Bewertung_gibt_es_keinen_Bericht() => Abgelehnt("Zuerst das ZIP «Worker» importieren.", () => Sammle());
 

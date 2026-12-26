@@ -5,8 +5,9 @@ namespace AssessmentAssistent.Akten;
 /// <summary>Welche Auswertungen im vollen Bericht stehen. Gespeichert ist nur die Abwahl: Neue Auswertungen stehen von selbst darin.</summary>
 public sealed class Berichtswahl(Datenbank db)
 {
-    public const string Supportende = "supportende", Unterschiede = "unterschiede", Zertifikate = "zertifikate", TeamsEdge = "teams-edge", Ballast = "ballast";
-    private static readonly HashSet<string> Namen = [Supportende, Unterschiede, Zertifikate, TeamsEdge, Ballast];
+    public const string Supportende = "supportende", Unterschiede = "unterschiede", Zertifikate = "zertifikate", TeamsEdge = "teams-edge", Ballast = "ballast",
+        Anmeldung = "anmeldung", Auslastung = "auslastung", Container = "container";
+    private static readonly HashSet<string> Namen = [Supportende, Unterschiede, Zertifikate, TeamsEdge, Ballast, Anmeldung, Auslastung, Container];
 
     public IReadOnlySet<string> Abgewaehlt(long akteId) => db.Lesen(v => Abgewaehlt(v, akteId));
 

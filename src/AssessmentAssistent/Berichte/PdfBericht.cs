@@ -227,7 +227,7 @@ public static class PdfBericht
     {
         var t = s.Tabelle(anteile);
         var z = t.Zeile();
-        (z.HeadingFormat, z.KeepWith) = (true, 1);
+        z.HeadingFormat = true; // Kein KeepWith: Damit zählte die erste Zeile zum Kopf und stünde nach jedem Umbruch noch einmal da
         for (var i = 0; i < kopf.Length; i++) z.Cells[i].AddParagraph().Schreibe(kopf[i], anteile[i] * Nutzbreite - 8, Klein, farbe: Leise);
         return t;
     }

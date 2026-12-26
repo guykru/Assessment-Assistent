@@ -125,7 +125,7 @@ Offen:
 
 | Modus | Läuft auf | Liest | Stand |
 |---|---|---|---|
-| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), lokales Active Directory | bestätigt, AD in diesem Modus ist Annahme |
+| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory | bestätigt, AD in diesem Modus ist Annahme |
 | Worker | Citrix-Worker, Ereignisse auf mehreren Workern | Defender, FSLogix, Versionen, Ereignisprotokolle | bestätigt |
 | Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten | bestätigt |
 
@@ -140,6 +140,9 @@ Die App führt die ZIP-Dateien aller Modi in einer Akte zusammen (Annahme).
 | FSLogix | Registry unter `HKLM\SOFTWARE\FSLogix` und `HKLM\SOFTWARE\Policies\FSLogix` | Auf einem Worker |
 | Versionen | Registry (installierte Programme, Windows-Build) | Auf einem Worker |
 | Ereignisprotokolle | `Get-WinEvent`, gefiltert nach der Liste in Abschnitt 9 | Nur Zählwerte und bereinigte Angaben |
+| Citrix-Betrieb | Citrix Monitor Service auf dem Delivery Controller, nur GET | Braucht eine Leserolle in Citrix. Ohne Namen des Delivery Controllers «nicht gelesen» |
+| FSLogix-Container | Freigabe der Container | Braucht ein Leserecht auf die Freigabe. Ins ZIP gelangen nur Zahlen |
+| Dauer der Gruppenrichtlinien | Protokoll GroupPolicy/Operational, Ereignisse 8001 und 5016 | Auf einem Worker, Ersatz ohne Citrix |
 | Lokales AD | Vorhandene Bordmittel für Active Directory, nur lesend | Genaue Abfragen folgen aus den Regeln (offen bis zur Regelrecherche) |
 | Entra ID | Offizielles PowerShell-Modul von Microsoft, falls installiert | Fehlt es, ist der Bereich «nicht gelesen». Der Sammler installiert es nicht |
 
@@ -369,8 +372,8 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 | Schriftstück zum Nutzungsrecht von fleXunite, Wortlaut des Urheberhinweises | Vor dem ersten Lauf beim Kunden |
 | Code-Signing-Zertifikat: Anbieter, Kosten | Vor dem ersten Kunden mit strengen Richtlinien |
 | Zugriff auf Release Master und IT-Dashboard | Erledigt am 26.12.2026, beide sind öffentlich lesbar |
-| Zugriff auf den Citrix Monitor Service, genaue Feldnamen, Citrix DaaS (Abschnitt 19) | Vor Etappe 8 |
-| Schwellen für Auslastung, Anmeldedauer und Containergrösse | Vor Etappe 8 |
+| Citrix Monitor Service: Abfragen nach Dokumentation gebaut und mit Attrappen geprüft, noch nie an einer echten Citrix-Umgebung gelaufen. Dort zu klären: Bedeutung von `TotalSessionCount` je Stunde (Annahme: Sitzungen auf dem Worker) | Erster Lauf beim Kunden |
+| Schwellen für Auslastung (85 %) und Anmeldedauer (60 s) | Erledigt am 26.12.2026, bestätigt als «Erfahrungswert fleXunite», in den Einstellungen änderbar. Freier Platz der Container: 20 %, Empfehlung von Microsoft |
 | KI-Hinweise: Umgang mit verräterischen Quellennamen (Abschnitt 21) | Teilplan für Etappe 5 |
 | Markenabklärung zum Namen | Vor dem Marktauftritt |
 
@@ -419,7 +422,7 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 | Teams und Edge | Version aus den installierten Paketen, Richtlinien in der Registry, Version des VDA | Wie Modus «Worker» | [Voraussetzungen, Microsoft](https://learn.microsoft.com/en-us/microsoftteams/vdi-2). Prüfbar sind nur die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Zu Edge nur Angaben, kein Urteil |
 | Zertifikate | Computerspeicher `Cert:\LocalMachine\My`: Ablaufdatum, Zweck, Herausgeber | Lesen des öffentlichen Teils | Ablauf in den nächsten 90 Tagen, Frist als «Erfahrungswert fleXunite» |
 
-**Stand:** Gebaut sind Worker-Vergleich, Support-Ende, Ballast, Teams und Edge, Zertifikate (Etappe 7). Anmeldedauer, Auslastung und FSLogix-Container folgen in Etappe 8.
+**Stand:** Alle acht Auswertungen sind gebaut (Etappen 7 und 8), auf den Seiten «Umgebung» und «Betrieb» und im vollen Bericht.
 
 **Regeln dazu:**
 

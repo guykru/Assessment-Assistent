@@ -11,4 +11,8 @@ public sealed record Bereichsstand(string Status, string Grund, IReadOnlyList<st
 
 /// <summary>Alles, was der Sammler auf einem System gelesen hat. Schlüssel ist jeweils der Bereich, zum Beispiel «defender».</summary>
 public sealed record SystemDaten(string System, string Modus,
-    IReadOnlyDictionary<string, Bereichsstand> Bereiche, IReadOnlyDictionary<string, JsonElement> Daten);
+    IReadOnlyDictionary<string, Bereichsstand> Bereiche, IReadOnlyDictionary<string, JsonElement> Daten)
+{
+    /// <summary>Wann der Sammler gelesen hat. Als Text sortierbar.</summary>
+    public string Beginn { get; init; } = "";
+}

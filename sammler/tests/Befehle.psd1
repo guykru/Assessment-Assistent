@@ -6,7 +6,7 @@
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
     Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object', 'Where-Object', 'Select-Object', 'Sort-Object', 'Join-Path', 'Split-Path',
-        'Import-Module', 'ConvertTo-Json', 'Read-Host', 'Add-Type')
+        'Import-Module', 'ConvertTo-Json', 'ConvertFrom-Json', 'Read-Host', 'Add-Type')
 
     # Wirkung nach aussen: nur in den genannten Funktionen
     NurIn           = @{
@@ -15,6 +15,11 @@
         'Remove-Item'      = @('Remove-Arbeitsordner')
         'Start-Process'    = @('Start-AlsAdministrator', 'Open-Zielordner')
         'Compress-Archive' = @('Write-Paket')
+        # Nur GET an den Delivery Controller im Netz des Kunden
+        'Invoke-WebRequest' = @('Get-CitrixSeite')
+        'Start-Sleep'      = @('Get-CitrixSeite')
+        # Liest den freien Platz einer Freigabe ohne besondere Rechte
+        'New-Object'       = @('Get-Freigabeplatz')
     }
 
     # Berechnete Aufrufe (& $x): Funktion und Variable
@@ -25,12 +30,19 @@
         'long', 'datetime', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
         # nur für das Fenster
         'Windows.Markup.XamlReader', 'Windows.Media.Imaging.BitmapImage', 'Windows.Threading.DispatcherPriority', 'Action',
-        'IO.MemoryStream', 'Convert')
+        'IO.MemoryStream', 'Convert',
+        # nur für den freien Platz der Freigabe
+        'Scripting.FileSystemObject')
+
+    # .NET: Typen, die nur in der genannten Funktion vorkommen dürfen
+    TypenNurIn      = @{ 'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
+        'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto') }
 
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
-    Methoden        = @('[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+    Methoden        = @('StartsWith', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+        'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
         'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
         # nur für das Fenster
         '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
-        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_Closing')
+        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')
 }
