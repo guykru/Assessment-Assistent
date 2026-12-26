@@ -8,6 +8,7 @@ const SEITEN = [
   [/^\/import$/, seiteImport],
   [/^\/akte\/(\d+)$/, seiteAkte],
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
+  [/^\/akte\/(\d+)\/ereignisse$/, seiteEreignisse],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],
   [/^\/beenden$/, seiteBeenden],

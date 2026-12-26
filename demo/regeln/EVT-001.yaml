@@ -1,0 +1,11 @@
+id: DEMO-EVT-001
+titel: Programm stürzt ab
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Application Error/1000
+ab: schwelle
+schwere: hoch
+begruendung: Ein Absturz kostet die Benutzer nicht gespeicherte Arbeit. (Beispiel, keine geprüfte Regel)
+massnahme: Beteiligtes Modul aktualisieren und auf einem Worker prüfen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26

@@ -177,7 +177,21 @@ public abstract class DemoTestsBasis : IDisposable
             Assert.StartsWith("DEMO-", r.Id);
             Assert.EndsWith("(Beispiel, keine geprüfte Regel)", r.Begruendung);
         });
-        Assert.Equal(["defender", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
+        Assert.Equal(["defender", "ereignis", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
+    }
+
+    [Fact]
+    public void Muster_AG_zeigt_Ereignisse()
+    {
+        _demo.Einschalten();
+        var absturz = Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == "DEMO-EVT-001").Ergebnis;
+        Assert.Equal([new("OUTLOOK.EXE", "beispiel-addin.dll", "0xC0000005", 23, 4)], absturz.Auffaellig!);
+        Assert.All(["DEMO-EVT-002", "DEMO-EVT-003"], id => Assert.Equal(Status.Abweichend, Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == id).Ergebnis.Status));
+
+        var worker = new Import.Importe(_demo.Aktuell).Daten(Kunden(_demo).Single(a => a.Name == "Muster AG").Id);
+        Assert.Equal([14, 9, 9, 14, 14], Ereignisse.Zeitraeume(worker).Select(z => (int)z.TageGelesen!));
+        Assert.Equal([new("Microsoft-Windows-DistributedCOM", 10016, "Warnung", 412, 5), new("Application Hang", 1002, "Fehler", 7, 2), new("Beispiel-Fachanwendung", 300, "Fehler", 4, 1)],
+            Ereignisse.OhneGeprueft(DemoDaten.Regeln(), worker));
     }
 
     [Fact]

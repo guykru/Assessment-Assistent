@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 const { spawn } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
-const { sammlerZip } = require('./zip-erzeugen');
+const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
@@ -22,7 +22,8 @@ regel('DEF-003', 'Erfundener Befund drei', 'defender', 'C', 'tief');
 regel('FSL-001', 'Erfundener Befund vier', 'fslogix', 'A', 'hoch');
 regel('FSL-002', 'Erfundener Befund fünf', 'fslogix', 'B', 'mittel');
 
-const system = { defender: { A: 0, B: 0, C: 0 }, fslogix: { A: 0, B: 1 } };
+const system = { defender: { A: 0, B: 0, C: 0 }, fslogix: { A: 0, B: 1 },
+  ereignis: ereignisse([['<img src=x onerror=alert(1)>', 300, 'Fehler', 4], ['Beispiel-Fachanwendung', 7, 'Warnung', 2]]) };
 const datei = path.join(tmp, 'worker.zip');
 fs.writeFileSync(datei, sammlerZip({ 'CTX-W001': system, 'CTX-W002': system }));
 const neuer = path.join(tmp, 'neuer.zip');
@@ -137,6 +138,26 @@ async function durchlauf(page, app) {
   await page.reload();
   await page.getByRole('button', { name: 'Als Befund 3 gewählt' }).waitFor();
 
+  // Ereignisse: Eine Quelle mit HTML erscheint als Text
+  await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();
+  await page.getByRole('link', { name: 'Ereignisse ansehen' }).click();
+  await titel('Ereignisse');
+  await text('2 Worker · 14 Tage gewählt');
+  await text('Nichts Auffälliges.');
+  assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2']);
+  assert.equal(await page.locator('img[src="x"]').count(), 0);
+
+  // Schwellen für Ereignisse
+  await page.getByRole('link', { name: 'Einstellungen', exact: true }).click();
+  const schwellen = page.getByRole('region', { name: 'Schwellen für Ereignisse' });
+  await schwellen.getByLabel('oder insgesamt mindestens').fill('0');
+  await klick('Speichern', schwellen);
+  await text('Jeder Schwellenwert muss mindestens 1 sein.');
+  await schwellen.getByLabel('oder insgesamt mindestens').fill('20');
+  await klick('Speichern', schwellen);
+  await schwellen.getByText('Gespeichert.').waitFor();
+  await bild('schwellen');
+
   // Startseite zeigt den Stand
   await page.getByRole('link', { name: 'Übersicht' }).click();
   await titel('Wo stehen die Kunden?');
@@ -194,13 +215,14 @@ async function durchlauf(page, app) {
   await titel('Einstellungen');
   await bild('demo-aus');
 
+  const updates = page.getByRole('region', { name: 'Updates' });
   // Updates: Schlüssel eintragen, suchen, abgelaufener Schlüssel
   await page.getByLabel('Leseschlüssel von GitHub').fill('mit Abstand');
-  await klick('Speichern');
+  await klick('Speichern', updates);
   await page.getByText('Das ist kein Leseschlüssel von GitHub.').waitFor();
   await page.getByLabel('Leseschlüssel von GitHub').fill('github_pat_ERFUNDEN123');
   await bild('updates-schluessel');
-  await klick('Speichern');
+  await klick('Speichern', updates);
   await text('Leseschlüssel gespeichert');
   assert.equal(await page.getByLabel('Leseschlüssel von GitHub').count(), 0);
   assert.ok(!(await page.content()).includes('ERFUNDEN123'));
@@ -245,8 +267,20 @@ async function durchlauf(page, app) {
   await titel('Befunde');
   await band.waitFor();
   await bild('demo-befunde');
+  await menue('Muster AG').click();
+  await page.getByRole('link', { name: 'Ereignisse ansehen' }).click();
+  await titel('Ereignisse');
+  await text('2 Worker reichen weniger weit zurück');
+  await text('Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite');
+  assert.match(await page.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /auffällig in Verbindung mit beispiel-addin\.dll\s+23\s+4/);
+  await bild('demo-ereignisse');
+  await page.getByRole('link', { name: 'Outlook hat ein Add-in abgeschaltet' }).click();
+  await titel('Befunde');
+  await page.getByRole('heading', { level: 2, name: 'Outlook hat ein Add-in abgeschaltet' }).waitFor();
+  assert.match(await page.getByRole('region', { name: 'Befund' }).getByRole('row').filter({ hasText: 'Beispiel.Addin' }).innerText(), /Beispiel\.Addin\s+6\s+3/);
+  await bild('demo-ereignisbefund');
   await klick('Vorschlag übernehmen (3)');
-  await page.getByRole('button', { name: 'Als Befund 1 gewählt' }).waitFor();
+  await liste.getByText('Befund 1 ✓').waitFor();
   await menue('Demo GmbH').click();
   await titel('Demo GmbH');
   assert.equal(await page.getByRole('button', { name: 'Neu bewerten' }).count(), 0, 'Abgeschlossene Akte ist gesperrt');

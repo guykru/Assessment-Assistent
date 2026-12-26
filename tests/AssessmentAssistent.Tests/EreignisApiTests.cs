@@ -1,0 +1,105 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AssessmentAssistent.Tests.Erfunden;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class EreignisApiTests : IAsyncLifetime
+{
+    private readonly AppFactory _app = new();
+    private HttpClient _c = null!;
+
+    public Task InitializeAsync() { _c = _app.Client(); return Task.CompletedTask; }
+    public async Task DisposeAsync() => await _app.DisposeAsync();
+
+    private static object Daten(int abstuerze) => new
+    {
+        TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
+        Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 14 } },
+        Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" } },
+        Gruppen = new[] { new { Quelle = "Application Error", Id = 1000, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "beispiel-addin.dll", Code = "0xC0000005", Textklasse = "", Anzahl = abstuerze } },
+        Weitere = new[] { new { Quelle = "Beispiel-Fachanwendung", Id = 300, Protokoll = "Application", Stufe = "Fehler", Anzahl = 4 } },
+    };
+
+    private async Task<long> Akte(string modus = "Worker")
+    {
+        var akte = await (await _c.PostAsJsonAsync("/api/akten", new { name = "Muster AG" })).Content.ReadFromJsonAsync<JsonElement>();
+        var id = akte.GetProperty("id").GetInt64();
+        var zip = new ZipBauer().Modus(modus).Bereich("CTX-W001", "ereignis", Daten(5)).Bereich("CTX-W002", "ereignis", Daten(6)).Bauen();
+        (await _c.PostAsync($"/api/akten/{id}/import", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        return id;
+    }
+
+    private Task<JsonElement> Hole(string pfad) => _c.GetFromJsonAsync<JsonElement>("/api/" + pfad);
+    private Task<HttpResponseMessage> Schwellen(object eingabe) => _c.PutAsJsonAsync("/api/einstellungen/schwellen", eingabe);
+
+    [Fact]
+    public async Task Seite_zeigt_Auffaelliges_und_Ereignisse_ohne_Regel()
+    {
+        var e = await Hole($"akten/{await Akte()}/ereignisse");
+        Assert.Equal(["CTX-W001", "CTX-W002"], e.GetProperty("zeitraeume").EnumerateArray().Select(z => z.GetProperty("system").GetString()));
+        Assert.Equal((3, 10), (e.GetProperty("schwellen").GetProperty("mindestensWorker").GetInt32(), e.GetProperty("schwellen").GetProperty("mindestensAnzahl").GetInt32()));
+        var a = Assert.Single(e.GetProperty("auffaellig").EnumerateArray());
+        Assert.Equal(("EVT-001", "Programm stürzt ab", "Hoch", "OUTLOOK.EXE", "beispiel-addin.dll", 11, 2), (a.GetProperty("regelId").GetString(), a.GetProperty("titel").GetString(),
+            a.GetProperty("schwere").GetString(), a.GetProperty("programm").GetString(), a.GetProperty("modul").GetString(), a.GetProperty("anzahl").GetInt32(), a.GetProperty("worker").GetInt32()));
+        var o = Assert.Single(e.GetProperty("ohneRegel").EnumerateArray());
+        Assert.Equal(("Beispiel-Fachanwendung", 300, "Fehler", 8, 2), (o.GetProperty("quelle").GetString(), o.GetProperty("id").GetInt32(), o.GetProperty("stufe").GetString(),
+            o.GetProperty("anzahl").GetInt32(), o.GetProperty("worker").GetInt32()));
+    }
+
+    [Fact]
+    public async Task Geaenderter_Titel_und_Akzeptiert_erscheinen_auch_hier()
+    {
+        var id = await Akte();
+        (await _c.PutAsJsonAsync($"/api/akten/{id}/befunde/EVT-001", new { titel = "Eigener Titel" })).EnsureSuccessStatusCode();
+        (await _c.PutAsJsonAsync($"/api/akten/{id}/befunde/EVT-001/akzeptiert", new { weil = "Bekannt." })).EnsureSuccessStatusCode();
+        var a = Assert.Single((await Hole($"akten/{id}/ereignisse")).GetProperty("auffaellig").EnumerateArray());
+        Assert.Equal(("Eigener Titel", true), (a.GetProperty("titel").GetString(), a.GetProperty("akzeptiert").GetBoolean()));
+    }
+
+    [Fact]
+    public async Task Neue_Schwellen_wirken_erst_mit_neuer_Bewertung()
+    {
+        var id = await Akte();
+        var vorher = (await Hole($"akten/{id}/ereignisse")).GetRawText();
+        Assert.Equal(HttpStatusCode.NoContent, (await Schwellen(new { mindestensWorker = 4, mindestensAnzahl = 20 })).StatusCode);
+        var s = await Hole("einstellungen/schwellen");
+        Assert.Equal((4, 20, 180), (s.GetProperty("mindestensWorker").GetInt32(), s.GetProperty("mindestensAnzahl").GetInt32(), s.GetProperty("warnfristTage").GetInt32()));
+        Assert.Equal(vorher, (await Hole($"akten/{id}/ereignisse")).GetRawText());
+
+        (await _c.PostAsync($"/api/akten/{id}/bewerten", null)).EnsureSuccessStatusCode();
+        var neu = await Hole($"akten/{id}/ereignisse");
+        Assert.Equal(4, neu.GetProperty("schwellen").GetProperty("mindestensWorker").GetInt32());
+        Assert.Equal(0, neu.GetProperty("auffaellig").GetArrayLength());
+        var befunde = await Hole($"akten/{id}/befunde");
+        Assert.Equal(20, befunde.GetProperty("schwellen").GetProperty("mindestensAnzahl").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(0, 10)]
+    [InlineData(3, 0)]
+    [InlineData(-1, 10)]
+    public async Task Unsinnige_Schwellen_ergeben_400(int worker, int anzahl)
+    {
+        var a = await Schwellen(new { mindestensWorker = worker, mindestensAnzahl = anzahl });
+        Assert.Equal(HttpStatusCode.BadRequest, a.StatusCode);
+        Assert.Equal("Jeder Schwellenwert muss mindestens 1 sein.", (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fehler").GetString());
+    }
+
+    [Fact]
+    public async Task Befund_einer_Ereignisregel_nennt_die_Haeufungen()
+    {
+        var b = (await Hole($"akten/{await Akte()}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == "EVT-001");
+        Assert.Equal("OUTLOOK.EXE", Assert.Single(b.GetProperty("auffaellig").EnumerateArray()).GetProperty("programm").GetString());
+    }
+
+    [Fact]
+    public async Task Ohne_Worker_bleibt_alles_leer()
+    {
+        var e = await Hole($"akten/{await Akte("Verwaltungsserver")}/ereignisse");
+        Assert.Equal(JsonValueKind.Null, e.GetProperty("schwellen").ValueKind);
+        Assert.All(["zeitraeume", "auffaellig", "ohneRegel"], f => Assert.Equal(0, e.GetProperty(f).GetArrayLength()));
+        Assert.Equal(HttpStatusCode.NotFound, (await _c.GetAsync("/api/akten/99/ereignisse")).StatusCode);
+    }
+}

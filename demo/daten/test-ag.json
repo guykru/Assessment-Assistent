@@ -6,7 +6,11 @@
     "Bereiche": {
       "defender": { "Daten": { "Status": { "Manipulationsschutz": true, "Echtzeitschutz": true, "CloudSchutz": false }, "Ausschluesse": { "Container": false }, "Scan": { "BeimAnmelden": false }, "Signaturen": { "AlterInTagen": 5 } } },
       "fslogix": { "Daten": { "Profiles": { "Enabled": 1, "GroesseInMB": 40000, "CloudCache": 1, "AnzahlOrte": 1, "LokalesProfilLoeschen": 1 }, "Logging": { "AufbewahrungTage": 14 } } },
-      "version": { "Status": "nicht gelesen", "Grund": "Abfrage der installierten Programme gesperrt" }
+      "version": { "Status": "nicht gelesen", "Grund": "Abfrage der installierten Programme gesperrt" },
+      "ereignis": { "Daten": { "TageGewaehlt": 14, "LetzterStart": "2026-12-09T03:10:00", "Protokolle": [{ "Name": "Application", "Lesbar": true, "Grund": "", "AeltesterEintrag": "2026-11-20T08:00:00", "TageGelesen": 14 }], "Quellen": [{ "Quelle": "Application Error", "Protokoll": "Application", "Ids": [1000], "Gelesen": true, "Grund": "" }, { "Quelle": "Outlook", "Protokoll": "Application", "Ids": [59], "Gelesen": true, "Grund": "" }, { "Quelle": "Microsoft-Windows-User Profiles Service", "Protokoll": "Application", "Ids": [1511], "Gelesen": true, "Grund": "" }], "Gruppen": [], "Weitere": [] } }
+    },
+    "Anders": {
+      "VDA-102": { "ereignis": { "Gruppen": [{ "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "OUTLOOK.EXE", "Modul": "beispiel-addin.dll", "Code": "0xC0000005", "Textklasse": "", "Anzahl": 2 }], "Weitere": [{ "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016, "Protokoll": "System", "Stufe": "Warnung", "Anzahl": 37 }] } }
     }
   }],
   "VorschlagWaehlen": true

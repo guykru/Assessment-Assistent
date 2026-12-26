@@ -46,7 +46,7 @@ function bereichUpdates(stand, demo) {
         h('a', { href: 'https://github.com/guykru/Assessment-Assistent/blob/main/docs/UPDATES.md', target: '_blank', rel: 'noreferrer' }, 'So erstellen Sie ihn')),
       h('div', { class: 'reihe meldung' }, knopf('Speichern', e => versuche(ort, neuZeichnen(() => api('updates/schluessel', 'PUT', { schluessel: feld.value })), e.currentTarget), 'haupt')));
   }
-  return h('section', { class: 'karte schmal' },
+  return h('section', { class: 'karte schmal', 'aria-label': 'Updates' },
     h('div', { class: 'reihe' }, h('h2', null, 'Updates'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, `Installiert: Version ${stand.version}`)),
     stand.letztesErgebnis && h('p', { class: 'meldung' }, h('b', null, stand.letztesErgebnis)), fund, inhalt, ort);
 }
@@ -65,7 +65,7 @@ async function warteAufNeustart(alte) {
 }
 
 async function seiteEinstellungen(frage) {
-  const [demo, updates, sammler] = await Promise.all([api('demo'), api('updates'), api('sammler')]);
+  const [demo, updates, sammler, schwellen] = await Promise.all([api('demo'), api('updates'), api('sammler'), api('einstellungen/schwellen')]);
   const ort = h('div');
   // Nach dem Umschalten gibt es die offene Akte nicht mehr, deshalb immer zurück zur Startseite.
   const schalte = was => async () => { await api('demo/' + was, 'POST'); gehe('/'); };
@@ -73,7 +73,7 @@ async function seiteEinstellungen(frage) {
   const zurueck = () => rueckfrage(ort, 'Demo-Daten zurücksetzen?', 'Alles, was in der Demo erfasst wurde, wird durch den Anfangsstand ersetzt.', 'Zurücksetzen', schalte('zurueck'), 'hell');
   if (demo.aktiv && frage.has('beenden')) beenden();
 
-  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
+  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichSchwellen(schwellen), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
     h('div', { class: 'reihe' }, h('h2', null, 'Demo-Modus'), h('span', { class: 'dehnen' }),
       demo.aktiv ? h('b', null, `Eingeschaltet seit ${zeitpunkt(demo.seit)}`) : h('span', { class: 'leise' }, 'Ausgeschaltet')),
     h('p', { class: 'meldung' }, demo.aktiv

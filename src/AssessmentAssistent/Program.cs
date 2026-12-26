@@ -97,6 +97,8 @@ DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
+EreignisApi.Einbinden(app);
+EinstellungenApi.Einbinden(app);
 SammlerApi.Einbinden(app);
 UpdateApi.Einbinden(app);
 

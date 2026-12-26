@@ -47,6 +47,22 @@ function vorgabe({ vergleich, sollwerte }) {
   return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: 'nicht gesetzt', Anzahl: `Anzahl ${oder}` }[vergleich];
 }
 
+/** Was gelesen wurde und was gilt: bei einer Einstellung der Wert, bei einer Ereignisregel die Häufungen. */
+function gelesenes(x, b) {
+  const kopf = (...texte) => h('thead', null, h('tr', null, texte.map(t => h('th', { scope: 'col' }, t))));
+  const systeme = [h('tr', null, h('td', null, 'Betroffen'), h('td', { colspan: 2 }, `${x.betroffen} von ${anzahl(x.geprueft, 'geprüften System', 'geprüften Systemen')}`)),
+    x.grund && h('tr', null, h('td', null, 'Lücken'), h('td', { colspan: 2 }, x.grund))];
+  if (x.regel.pruefung)
+    return h('table', null, kopf('', 'Gelesen', x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'), h('tbody', null,
+      h('tr', null, h('td', null, x.regel.pruefung.pfade[0].split('/').pop()), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))), systeme));
+  return h('div', null,
+    x.auffaellig?.length ? h('table', { class: 'haeufungen' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf('Worker'))),
+      h('tbody', null, x.auffaellig.map(a => h('tr', null, h('td', null, a.programm || a.modul || x.titel, a.programm && a.modul && h('div', { class: 'leise klein' }, `auffällig in Verbindung mit ${a.modul}`),
+        a.code && h('div', { class: 'leise klein' }, `Code ${a.code}`)), zahlfeld(a.anzahl), zahlfeld(a.worker))))) : '',
+    h('table', null, h('tbody', null, !x.auffaellig?.length && h('tr', null, h('td', null, 'Gelesen'), h('td', { colspan: 2 }, x.gelesen || '–')),
+      h('tr', null, h('td', null, 'Auffällig'), h('td', { colspan: 2 }, `${x.regel.ereignis.abEinem ? 'Schon ab einem Ereignis' : schwellentext(b.schwellen)}, Erfahrungswert fleXunite`)), systeme)));
+}
+
 function befund(x, akte, b) {
   const pfad = `akten/${akte.id}/befunde/${encodeURIComponent(x.regel.id)}`;
   const kasten = h('section', { class: 'karte befund', 'aria-label': 'Befund' });
@@ -63,11 +79,7 @@ function befund(x, akte, b) {
     kasten.replaceChildren(
       h('div', { class: 'reihe' }, schwere(x.regel.schwere), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}`)),
       h('h2', null, x.titel),
-      h('table', null, h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col' }, 'Gelesen'), h('th', { scope: 'col' }, x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'))),
-        h('tbody', null,
-          h('tr', null, h('td', null, x.regel.pruefung.pfade[0].split('/').pop()), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))),
-          h('tr', null, h('td', null, 'Betroffen'), h('td', { colspan: 2 }, `${x.betroffen} von ${anzahl(x.geprueft, 'geprüften System', 'geprüften Systemen')}`)),
-          x.grund && h('tr', null, h('td', null, 'Lücken'), h('td', { colspan: 2 }, x.grund)))),
+      gelesenes(x, b),
       x.einzeln.length > 0 ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',
       h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung),

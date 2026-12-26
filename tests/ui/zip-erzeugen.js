@@ -31,6 +31,14 @@ function zip(dateien) {
   return Buffer.concat([...teile, liste, schluss]);
 }
 
+/** Was der Sammler über Ereignisse schreibt. @param weitere [Quelle, ID, Stufe, Anzahl] */
+exports.ereignisse = (weitere, tage = 14) => ({
+  TageGewaehlt: 14, LetzterStart: '2026-12-24T03:10:00',
+  Protokolle: [{ Name: 'Application', Lesbar: true, Grund: '', AeltesterEintrag: '2026-12-03T08:00:00', TageGelesen: tage }],
+  Quellen: [], Gruppen: [],
+  Weitere: weitere.map(([Quelle, Id, Stufe, Anzahl]) => ({ Quelle, Id, Protokoll: 'Application', Stufe, Anzahl })),
+});
+
 /** @param systeme { Systemname: { Bereich: Daten } }, null heisst «nicht gelesen» */
 exports.sammlerZip = (systeme, { modus = 'Worker', beginn = '2026-12-26T09:00:00' } = {}) => {
   const bereiche = [];
