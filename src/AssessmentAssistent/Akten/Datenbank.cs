@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    private const int Schemastand = 2;
+    private const int Schemastand = 3;
 
     public string Datei { get; } = datei;
 
@@ -76,6 +76,14 @@ public sealed class Datenbank(string datei)
         if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
         v.Fuehre("PRAGMA secure_delete=ON");
         return v;
+    }
+
+    /// <summary>Liest alles aus einem einzigen Stand, auch wenn daneben geschrieben wird.</summary>
+    public T Lesen<T>(Func<SqliteConnection, T> arbeit)
+    {
+        using var v = Oeffnen();
+        using var t = v.BeginTransaction(deferred: true);
+        return arbeit(v);
     }
 
     /// <summary>Führt mehrere Schreibschritte ganz oder gar nicht aus.</summary>

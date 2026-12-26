@@ -5,14 +5,14 @@ const RANG = Object.keys(SCHWERE);
 async function seiteBefunde(frage, id) {
   const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/befunde`)]);
   const status = STATUS[frage.get('status')] ? frage.get('status') : 'Abweichend';
-  const bereich = frage.get('bereich') ?? '', stufe = frage.get('schwere') ?? '';
+  const bereich = frage.get('bereich') ?? '', stufe = frage.get('schwere') ?? '', akzeptiert = frage.get('akzeptiert') ?? '';
   const adresse = neu => {
-    const f = new URLSearchParams(Object.entries({ status, bereich, schwere: stufe, ...neu }).filter(([, w]) => w));
+    const f = new URLSearchParams(Object.entries({ status, bereich, schwere: stufe, akzeptiert, ...neu }).filter(([, w]) => w));
     return `/akte/${id}/befunde?${f}`;
   };
 
   // Die Zahlen auf den Knöpfen zählen dieselbe Liste, die ein Klick zeigt.
-  const imFilter = b.befunde.filter(x => (!bereich || x.regel.bereich === bereich) && (!stufe || x.regel.schwere === stufe));
+  const imFilter = b.befunde.filter(x => (!bereich || x.regel.bereich === bereich) && (!stufe || x.regel.schwere === stufe) && (!akzeptiert || x.akzeptiert));
   const sichtbar = imFilter.filter(x => x.status === status)
     .sort((x, y) => RANG.indexOf(x.regel.schwere) - RANG.indexOf(y.regel.schwere) || (x.regel.id < y.regel.id ? -1 : 1));
   const aktiv = sichtbar.find(x => x.regel.id === frage.get('befund')) ?? sichtbar[0];
@@ -27,7 +27,7 @@ async function seiteBefunde(frage, id) {
     h('div', { class: 'reihe filter' },
       h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(STATUS).map(([s, text]) =>
         h('a', { class: 'knopf', href: '#' + adresse({ status: s }), 'aria-current': s === status && 'true' }, `${text} ${imFilter.filter(x => x.status === s).length}`))),
-      h('span', { class: 'dehnen' }), auswahlfeld('Schwere', 'schwere', stufe, SCHWERE), auswahlfeld('Bereich', 'bereich', bereich, bereiche)),
+      h('span', { class: 'dehnen' }), akzeptiert && verweis('Nur bewusst akzeptierte ✕', '#' + adresse({ akzeptiert: '' })), auswahlfeld('Schwere', 'schwere', stufe, SCHWERE), auswahlfeld('Bereich', 'bereich', bereich, bereiche)),
     h('div', { class: 'zweispaltig' },
       sichtbar.length ? h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b)))
         : h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')),

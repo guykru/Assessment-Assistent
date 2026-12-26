@@ -1,0 +1,218 @@
+using System.Text.Json;
+using AssessmentAssistent.Akten;
+using AssessmentAssistent.Berichte;
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Ki;
+using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Tests.Erfunden;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class BerichtsinhaltTests : IDisposable
+{
+    private readonly TestDatenbank _test = new();
+    private readonly Bearbeitungen _b;
+    private readonly long _id;
+    private int _tag;
+
+    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", "citrix-worker", new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), null, null,
+        schwere, $"Grund {nr}.", $"Schritt {nr}.", quelle, new(2026, 12, 6), false);
+
+    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", "citrix-worker", null, null, null, Schwere.Hoch, "Weil.", "Tun.",
+        "https://example.com/d", new(2026, 12, 26), false, new([new("Application Error", 1000)], false, Zaehlweise.Summe, null));
+    private static readonly Regel Haenger = Absturz with { Id = "EVT-002", Titel = "Programm hängt", Ereignis = new([new("Application Hang", 1002)], true, Zaehlweise.Summe, null) };
+
+    private static readonly Regelsatz Satz = new("0.3", [Regel(1, Schwere.Tief, "https://example.com/a"), Regel(2, Schwere.Hoch, "https://example.com/b"), Regel(3, Schwere.Mittel, "https://example.com/a"),
+        Regel(4, Schwere.Mittel, "https://example.com/c"), Absturz], []);
+
+    public BerichtsinhaltTests()
+    {
+        _b = new(_test.Db);
+        _id = new Aktenablage(_test.Db).Anlegen("Muster AG").Id;
+    }
+
+    public void Dispose() => _test.Dispose();
+
+    private static object Ereignisse => new
+    {
+        TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
+        Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 9 } },
+        Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" }, new { Quelle = "Application Hang", Protokoll = "Application", Ids = new[] { 1002 }, Gelesen = true, Grund = "" } },
+        Gruppen = new[] { new { Quelle = "Application Error", Id = 1000, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "beispiel-addin.dll", Code = "", Textklasse = "", Anzahl = 12 },
+            new { Quelle = "Application Hang", Id = 1002, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "", Code = "", Textklasse = "", Anzahl = 11 } },
+        Weitere = new[] { new { Quelle = "Beispiel-Dienst", Id = 7, Protokoll = "System", Stufe = "Warnung", Anzahl = 3 } },
+    };
+
+    private void Bewerte(object? defender = null, Regelsatz? satz = null)
+    {
+        var zip = new ZipBauer().Beginn($"2026-12-{++_tag:00}T09:00:00").Bereich("CTX-W001", "defender", defender ?? new { R1 = 0, R2 = 0, R3 = 0 })
+            .Bereich("CTX-W002", "defender", new { R1 = 1, R2 = 0, R3 = 1 }).Bereich("CTX-W002", "fslogix", null, "nicht gelesen", "FSLogix fehlt").Bereich("CTX-W001", "ereignis", Ereignisse).Bauen();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
+        new Bewertungen(_test.Db).Bewerten(_id, satz ?? Satz);
+    }
+
+    private Berichtsinhalt Sammle(Berichtsart art = Berichtsart.Voll) => new Berichtssammler(_test.Db, new KiHinweise(_test.Db, Satz, null!, new(), null!)).Sammle(_id, art);
+
+    private Berichtsbefund Befund(string id) => Sammle().Bereiche.SelectMany(b => b.Abweichungen).Single(b => b.RegelId == id);
+
+    private void Hinweis(string quelle, int id, bool uebernommen)
+    {
+        _test.Db.Schreiben(v => KiHinweise.Speichern(v, _id, new(quelle, id), new KiAntwort("Ursache " + quelle, "Empfehlung", "Claude Opus 5.6")));
+        if (uebernommen) _test.Fuehre($"UPDATE ki_hinweis SET uebernommen=1 WHERE quelle='{quelle}'");
+    }
+
+    private static void Abgelehnt(string meldung, Action a)
+    {
+        var e = Assert.Throws<Abgelehnt>(a);
+        Assert.Equal((409, meldung), (e.Status, e.Message));
+    }
+
+    [Fact]
+    public void Bereiche_und_Befunde_sind_geordnet()
+    {
+        Bewerte();
+        var i = Sammle();
+        Assert.Equal(["Defender", "FSLogix", "Versionen", "Ereignisse", "Active Directory", "Entra ID"], i.Bereiche.Select(b => b.Name));
+        Assert.Equal(["DEF-002", "DEF-003", "DEF-001"], i.Bereiche[0].Abweichungen.Select(b => b.RegelId));
+        Assert.Equal(["2 Worker", "nicht gelesen", "nicht gelesen", "1 Worker", "nicht gelesen", "nicht gelesen"], i.Bereiche.Select(b => b.Umfang));
+        Assert.Equal("Titel 4", Assert.Single(i.Bereiche[0].NichtPruefbar).Titel);
+        Assert.StartsWith("2 Systeme nicht prüfbar: ", i.Bereiche[0].NichtPruefbar[0].Grund);
+        Assert.Equal(("0.3", new Zahlen(2, 1, 1, 1, 0, 0), 1, 9d), (i.Regelstand, i.Zahlen, i.Stabilitaet!.Worker, i.Stabilitaet.KuerzesteTage));
+    }
+
+    [Fact]
+    public void Befund_nennt_Wert_Vorgabe_und_Systeme()
+    {
+        Bewerte();
+        var b = Befund("DEF-001");
+        Assert.Equal(("1 oder 2", false, 1, 2), (b.Vorgabe, b.Erfahrungswert, b.Betroffen, b.Geprueft));
+        Assert.Equal(["CTX-W001"], b.Systeme);
+        Assert.Equal(("Ab 3 Workern oder 10-mal", true), (Befund("EVT-001").Vorgabe, Befund("EVT-001").Erfahrungswert));
+    }
+
+    [Fact]
+    public void Texte_des_Beraters_gehen_vor()
+    {
+        Bewerte();
+        _b.Speichern(_id, "DEF-001", "Eigener Titel", null, "Eigener\u0007 Schritt.\r\nZweite Zeile.");
+        var b = Befund("DEF-001");
+        Assert.Equal(("Eigener Titel", "Grund 1.", "Eigener Schritt.\nZweite Zeile."), (b.Titel, b.Begruendung, b.Massnahme));
+    }
+
+    [Fact]
+    public void Akzeptierte_Abweichung_steht_mit_Begruendung_drin()
+    {
+        Bewerte();
+        _b.Akzeptieren(_id, "DEF-001", "Anderswo geregelt.");
+        Assert.Equal("Anderswo geregelt.", Befund("DEF-001").AkzeptiertWeil);
+        Assert.Equal(1, Sammle().Zahlen.Akzeptiert);
+    }
+
+    [Fact]
+    public void Geaenderter_Wert_hebt_die_Annahme_im_Bericht_auf()
+    {
+        Bewerte();
+        _b.Akzeptieren(_id, "DEF-001", "Anderswo geregelt.");
+        Bewerte(new { R1 = 9, R2 = 0, R3 = 0 });
+        Assert.Null(Befund("DEF-001").AkzeptiertWeil);
+    }
+
+    [Fact]
+    public void Nur_uebernommene_KiHinweise_kommen_hinein()
+    {
+        Bewerte();
+        Hinweis("Application Hang", 1002, true);
+        Hinweis("Beispiel-Dienst", 7, false);
+        Assert.Equal(new KiAbsatz("Application Hang", 1002, 11, 1, "Ursache Application Hang", "Empfehlung"), Assert.Single(Sammle().Ki));
+    }
+
+    [Fact]
+    public void KiHinweis_zu_inzwischen_geprueftem_Ereignis_fehlt()
+    {
+        Bewerte();
+        Hinweis("Application Hang", 1002, true);
+        Bewerte(satz: Satz with { Regeln = [.. Satz.Regeln, Haenger] });
+        Assert.Empty(Sammle().Ki);
+    }
+
+    [Fact]
+    public void Gleiche_Quelle_erhaelt_eine_Nummer()
+    {
+        Bewerte();
+        var i = Sammle();
+        Assert.Equal(["https://example.com/b", "https://example.com/a", "https://example.com/d"], i.Quellen);
+        Assert.Equal([1, 2, 2], i.Bereiche[0].Abweichungen.Select(b => b.Quelle));
+    }
+
+    [Fact]
+    public void Gleicher_Stand_ergibt_gleiche_Pruefsumme()
+    {
+        Bewerte();
+        var vorher = Sammle().Pruefsumme();
+        Assert.Equal(vorher, Sammle().Pruefsumme());
+        new Bewertungen(_test.Db).Bewerten(_id, Satz); // nur der Zeitpunkt ist neu
+        Assert.Equal(vorher, Sammle().Pruefsumme());
+    }
+
+    [Fact]
+    public void Neuer_Text_ergibt_andere_Pruefsumme()
+    {
+        Bewerte();
+        _b.Waehlen(_id, ["DEF-002"]);
+        var (voll, seite) = (Sammle().Pruefsumme(), Sammle(Berichtsart.EineSeite).Pruefsumme());
+        _b.Speichern(_id, "DEF-001", "Anders", null, null);
+        Assert.NotEqual(voll, Sammle().Pruefsumme());
+        Assert.Equal(seite, Sammle(Berichtsart.EineSeite).Pruefsumme()); // DEF-001 steht nicht auf der Seite
+        _b.Speichern(_id, "DEF-002", "Anders", null, null);
+        Assert.NotEqual(seite, Sammle(Berichtsart.EineSeite).Pruefsumme());
+    }
+
+    [Fact]
+    public void Ohne_Bewertung_gibt_es_keinen_Bericht() => Abgelehnt("Zuerst das ZIP «Worker» importieren.", () => Sammle());
+
+    [Fact]
+    public void Eine_Seite_braucht_gewaehlte_Befunde()
+    {
+        Bewerte();
+        Abgelehnt("Bitte zuerst Befunde wählen.", () => Sammle(Berichtsart.EineSeite));
+    }
+
+    [Fact]
+    public void Eine_Seite_zeigt_die_Auswahl_in_der_Reihenfolge_und_keine_Systeme()
+    {
+        Bewerte();
+        _b.Waehlen(_id, ["DEF-001", "DEF-002"]);
+        var i = Sammle(Berichtsart.EineSeite);
+        Assert.Equal(["DEF-001", "DEF-002"], i.Gewaehlt.Select(b => b.RegelId));
+        Assert.DoesNotContain("CTX-W", JsonSerializer.Serialize(i));
+        Assert.Equal("https://example.com/b", i.Quellen[i.Gewaehlt[1].Quelle - 1]);
+    }
+
+    [Fact]
+    public void Eine_Seite_ohne_offene_Abweichung_geht()
+    {
+        Bewerte(new { R1 = 1, R2 = 1, R3 = 1 }, Satz with { Regeln = [Satz.Regeln[0], Satz.Regeln[2], Satz.Regeln[3]] });
+        var i = Sammle(Berichtsart.EineSeite);
+        Assert.Empty(i.Gewaehlt);
+        Assert.Equal(1, i.Zahlen.NichtPruefbar);
+    }
+
+    [Theory]
+    [InlineData("Muster AG", false, "Muster AG - Voller Bericht - 2026-12-26.pdf")]
+    [InlineData("A/B: <C>", false, "A_B_ _C_ - Voller Bericht - 2026-12-26.pdf")]
+    [InlineData("Muster AG", true, "DEMO Muster AG - Voller Bericht - 2026-12-26.pdf")]
+    public void Dateiname(string kunde, bool demo, string erwartet) => Assert.Equal(erwartet, new Berichtsinhalt(Berichtsart.Voll, kunde, new(2026, 12, 26, 9, 0, 0), "0.3", default, new(),
+        new(0, 0, 0, 0, 0, 0), [], [], null, [], [], demo).Dateiname("pdf"));
+
+    [Theory]
+    [InlineData(Vergleich.Gleich, "a oder b oder c oder d")]
+    [InlineData(Vergleich.Mindestens, "mindestens a oder b oder c oder d")]
+    [InlineData(Vergleich.Hoechstens, "höchstens a oder b oder c oder d")]
+    [InlineData(Vergleich.Enthaelt, "enthält a, b, c, d")]
+    [InlineData(Vergleich.Fehlt, "ohne a, b, c und 1 weitere")]
+    [InlineData(Vergleich.Anzahl, "Anzahl a oder b oder c oder d")]
+    public void Vorgabe_in_den_Worten_der_Oberflaeche(Vergleich vergleich, string erwartet) => Assert.Equal(erwartet, Vorgabetext.Aus(new(["x"], vergleich, ["a", "b", "c", "d"])));
+
+    [Fact]
+    public void Vorgabe_ohne_Sollwert() => Assert.Equal("nicht gesetzt", Vorgabetext.Aus(new(["x"], Vergleich.Fehlt, [])));
+}

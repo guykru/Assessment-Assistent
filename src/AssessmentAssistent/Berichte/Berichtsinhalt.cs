@@ -1,0 +1,115 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using AssessmentAssistent.Akten;
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Berichte;
+
+public enum Berichtsart { EineSeite, Voll }
+
+/// <param name="Erfahrungswert">Die Vorgabe stammt von fleXunite, nicht vom Hersteller.</param>
+/// <param name="Systeme">Betroffene Systeme. Auf «Eine Seite» leer.</param>
+/// <param name="AkzeptiertWeil">Nur gesetzt, solange die Annahme gilt.</param>
+/// <param name="Quelle">Nummer in den Quellen des Berichts, ab 1.</param>
+public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich, Schwere Schwere, string Begruendung, string Massnahme, string Gelesen, string Vorgabe,
+    bool Erfahrungswert, int Betroffen, int Geprueft, IReadOnlyList<string> Systeme, string Luecken, string? AkzeptiertWeil, int Quelle, DateOnly GeprueftAm);
+
+public sealed record Luecke(string Titel, string Grund);
+
+/// <param name="Umfang">Zum Beispiel «5 Worker», «3 von 5 Workern» oder «nicht gelesen».</param>
+/// <param name="Zahlen">Leer, wenn es zu diesem Bereich keine bewertete Regel gibt.</param>
+public sealed record Berichtsbereich(string Name, bool Gelesen, string Umfang, Zahlen? Zahlen, IReadOnlyList<Berichtsbefund> Abweichungen, IReadOnlyList<Luecke> NichtPruefbar,
+    IReadOnlyList<string> Erfuellt, IReadOnlyList<string> NichtAnwendbar);
+
+/// <summary>Eine ungeprüfte Vermutung der KI, die der Berater übernommen hat.</summary>
+public sealed record KiAbsatz(string Quelle, int Id, int Anzahl, int Worker, string Ursache, string Empfehlung);
+
+/// <summary>Alles, was in einem Bericht steht. PDF und Word setzen nur diesen Inhalt um.</summary>
+public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime DatenVom, string Regelstand, DateTime BewertetAm, Schwellen Schwellen, Zahlen Zahlen,
+    IReadOnlyList<Berichtsbefund> Gewaehlt, IReadOnlyList<Berichtsbereich> Bereiche, Stabilitaet? Stabilitaet, IReadOnlyList<KiAbsatz> Ki, IReadOnlyList<string> Quellen, bool Demo)
+{
+    private const int LaengsterName = 100;
+
+    public string Artname => Art == Berichtsart.EineSeite ? "Eine Seite" : "Voller Bericht";
+
+    /// <summary>Ändert sich mit jeder Aussage des Berichts. Eine neue Bewertung mit gleichem Ergebnis zählt nicht als Änderung.</summary>
+    public string Pruefsumme() => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this with { BewertetAm = default })));
+
+    public string Dateiname(string endung)
+    {
+        // Was Windows in Dateinamen nicht erlaubt, unabhängig vom System, auf dem die App läuft.
+        var name = string.Concat(Kunde.Take(LaengsterName).Select(z => char.IsControl(z) || char.IsSurrogate(z) || "\\/:*?\"<>|".Contains(z) ? '_' : z));
+        return $"{(Demo ? "DEMO " : "")}{name} - {Artname} - {DatenVom:yyyy-MM-dd}.{endung}";
+    }
+}
+
+public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
+{
+    private static readonly Dictionary<string, string> Namen = new()
+    {
+        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
+    };
+
+    public Berichtsinhalt Sammle(long akteId, Berichtsart art) => db.Lesen(v =>
+    {
+        var akte = Aktenablage.Hole(v, akteId);
+        var bewertung = Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren.");
+        var (befunde, systeme, auswahl) = (Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bearbeitungen.Gewaehlt(v, akteId));
+        var voll = art == Berichtsart.Voll;
+        if (!voll && auswahl.Count == 0 && befunde.Any(b => b.Offen)) throw new Abgelehnt(409, "Bitte zuerst Befunde wählen.");
+
+        var quellen = new List<string>();
+        Berichtsbefund Setze(Befund b)
+        {
+            var regel = b.Ergebnis.Regel;
+            var nummer = quellen.IndexOf(regel.Quelle) + 1;
+            if (nummer == 0) { quellen.Add(regel.Quelle); nummer = quellen.Count; }
+            return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
+                Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
+                b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
+                voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
+                voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm);
+        }
+
+        // «Eine Seite» trägt nur, was darauf steht. Sonst gälte sie nach jeder anderen Änderung als veraltet.
+        Berichtsbereich[] bereiche = [.. Uebersicht.Bereiche(befunde, systeme).Select(z =>
+        {
+            Befund[] Mit(Status s) => voll ? [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == z.Bereich && b.Ergebnis.Status == s)] : [];
+            return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme), z.Zahlen,
+                [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(Setze)],
+                [.. Mit(Status.NichtPruefbar).Select(b => new Luecke(Sauber(b.Titel), Sauber(b.Ergebnis.Grund)))],
+                [.. Mit(Status.Erfuellt).Select(b => Sauber(b.Titel))], [.. Mit(Status.NichtAnwendbar).Select(b => Sauber(b.Titel))]);
+        })];
+        Berichtsbefund[] gewaehlt = [.. auswahl.Select(id => Setze(befunde.Single(b => b.Ergebnis.Regel.Id == id)))];
+
+        var stabilitaet = Uebersicht.Stabilitaet(befunde, systeme, bewertung.Schwellen);
+        if (stabilitaet is not null)
+            stabilitaet = stabilitaet with { Oben = voll ? [.. stabilitaet.Oben.Select(h => h with { Text = Sauber(h.Text), Modul = Sauber(h.Modul) })] : [] };
+
+        return new Berichtsinhalt(art, Sauber(akte.Name), akte.DatenVom!.Value, bewertung.Regelstand, bewertung.Am, bewertung.Schwellen, Zahlen.Aus(befunde), gewaehlt, bereiche, stabilitaet,
+            voll ? [.. ki.Offene(v, akteId).Where(o => o.Hinweis is { Uebernommen: true })
+                .Select(o => new KiAbsatz(Sauber(o.Quelle), o.Id, o.Anzahl, o.Worker, Sauber(o.Hinweis!.Ursache), Sauber(o.Hinweis.Empfehlung)))] : [],
+            quellen, db.IstDemo);
+    });
+
+    private static string Umfang(string bereich, IReadOnlyList<SystemDaten> systeme)
+    {
+        SystemDaten[] alle = [.. systeme.Where(s => s.Bereiche.ContainsKey(bereich))];
+        var gelesen = alle.Count(s => s.Daten.ContainsKey(bereich));
+        if (gelesen == 0) return "nicht gelesen";
+        if (bereich == "entra") return "gelesen";
+        var (eins, viele, dativ) = alle.All(s => s.Modus == "Worker") ? ("Worker", "Worker", "Workern") : ("System", "Systeme", "Systemen");
+        return gelesen < alle.Length ? $"{gelesen} von {alle.Length} {dativ}" : $"{gelesen} {(gelesen == 1 ? eins : viele)}";
+    }
+
+    /// <summary>Entfernt Zeichen, die Word und PDF nicht kennen. Texte aus Ereignissen und eingefügte Texte können sie enthalten.</summary>
+    internal static string Sauber(string text)
+    {
+        var rein = new System.Text.StringBuilder(text.Length);
+        foreach (var r in text.ReplaceLineEndings("\n").EnumerateRunes())
+            if (r.Value == '\t') rein.Append(' ');
+            else if (r.Value == '\n' || !(System.Text.Rune.IsControl(r) || r.Value is 0xFFFE or 0xFFFF)) rein.Append(r);
+        return rein.ToString();
+    }
+}

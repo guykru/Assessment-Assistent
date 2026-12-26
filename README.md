@@ -15,7 +15,8 @@ Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.
 - **Updates:** Einstellungen, «Updates». Einrichtung des Leseschlüssels: [docs/UPDATES.md](docs/UPDATES.md)
 - **Akten:** `akten.db` im Ordner `AssessmentAssistent`, unter Windows in `%LOCALAPPDATA%`, auf dem Mac in `~/Library/Application Support`. Sie bleiben, auch wenn die App entfernt wird
 - **Demo-Modus:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
-- **Regeln:** Geprüft sind bisher die Regeln zu Ereignissen, siehe `regeln/LIESMICH.md`. Regeln zu Einstellungen folgen
+- **Regeln:** Bisher 25 Regeln zu Ereignissen und 10 zu Defender und FSLogix, siehe `regeln/LIESMICH.md`. Weitere folgen
+- **Berichte:** «Eine Seite» für das erste Gespräch und «Voller Bericht», je als PDF und als Word. Sie entstehen auf Klick und bleiben nicht in der App. Schriften und Bibliotheken: [LIZENZEN.txt](src/AssessmentAssistent/LIZENZEN.txt)
 - **KI-Hinweise:** Zu Ereignissen ohne geprüfte Regel holt die App auf Klick eine Vermutung von Claude (Anthropic). Übertragen werden nur Quelle und ID, erst nach Zustimmung des Kunden. Der Schlüssel aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys) kommt unter Einstellungen, «KI-Hinweise», verschlüsselt auf das Gerät. Jeder Hinweis kostet Guthaben, rund 3 US-Cent (eigene Schätzung)
 - **Startet die App nicht:** Der Grund steht in `app.log` im Ordner mit den Akten
 

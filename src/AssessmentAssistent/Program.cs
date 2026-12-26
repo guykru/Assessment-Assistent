@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using AssessmentAssistent;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Api;
+using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Ki;
@@ -79,8 +80,11 @@ builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
 builder.Services.AddTransient<Bearbeitungen>();
+builder.Services.AddTransient<Uebersicht>();
 builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
+builder.Services.AddTransient<Berichtssammler>();
+builder.Services.AddTransient<Berichtsliste>();
 builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
 
@@ -97,6 +101,8 @@ app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = a => a.Context.Re
 ProgrammApi.Einbinden(app);
 DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
+UebersichtApi.Einbinden(app);
+BerichtApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
 EreignisApi.Einbinden(app);

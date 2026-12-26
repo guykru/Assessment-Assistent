@@ -400,7 +400,7 @@ Vorbild ist Release Master (`src/ReleaseMaster/DemoMode.cs`, `Api/DemoApi.cs`, `
 - Akten-Export und Einlesen sind in der Demo gesperrt, damit keine erfundene Akte in den echten Bestand gelangt
 - Auch die Präsentationsansicht zeigt das Band
 
-**Inhalt:** Muster AG, Beispiel AG, Test AG und Demo GmbH in allen vier Ständen, wie in den Mockups. Alles ist erfunden. Bis geprüfte Regeln vorliegen, nutzt die Demo eigene Beispielregeln. Sie sind als «Beispiel, keine geprüfte Regel» gekennzeichnet und werden ausserhalb der Demo nie geladen.
+**Inhalt:** Muster AG, Beispiel AG, Test AG und Demo GmbH in allen vier Ständen, wie in den Mockups. Alles ist erfunden. Für Defender und FSLogix nutzt die Demo seit Etappe 6 die bestätigten Regeln, für Versionen und Ereignisse eigene Beispielregeln. Diese sind als «Beispiel, keine geprüfte Regel» gekennzeichnet und werden ausserhalb der Demo nie geladen.
 
 ## 19. Weitere Auswertungen (Umfang bestätigt am 26.12.2026)
 

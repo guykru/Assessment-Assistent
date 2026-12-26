@@ -4,9 +4,9 @@
     "Modus": "Worker", "Beginn": "2026-10-28T08:45:00",
     "Systeme": ["TS-01", "TS-02"],
     "Bereiche": {
-      "defender": { "Daten": { "Status": { "Manipulationsschutz": true, "Echtzeitschutz": true, "CloudSchutz": true }, "Ausschluesse": { "Container": true }, "Scan": { "BeimAnmelden": true }, "Signaturen": { "AlterInTagen": 1 } } },
-      "fslogix": { "Daten": { "Profiles": { "Enabled": 1, "GroesseInMB": 40000, "CloudCache": 0 }, "Logging": { "AufbewahrungTage": 3 } } },
-      "version": { "Daten": { "FSLogix": "9.9.100", "CitrixVDA": "9.9.150", "Teams": "9.9.310" } },
+      "defender": { "Daten": { "Zustand": { "AMRunningMode": "Normal", "RealTimeProtectionEnabled": true }, "Einstellungen": { "MAPSReporting": 2, "ExclusionPath": [], "ExclusionExtension": [], "ExclusionProcess": ["powershell.exe"], "RandomizeScheduleTaskTimes": true } } },
+      "fslogix": { "Daten": { "HKLM\\SOFTWARE\\FSLogix\\Profiles": { "Enabled": 1, "VolumeType": "vhd", "DeleteLocalProfileWhenVHDShouldApply": 1, "RoamIdentity": 0, "ReAttachRetryCount": 60 } } },
+      "version": { "Daten": { "FSLogix": "9.9.100", "CitrixVDA": "9.9.150", "TeamsInstalliert": true, "Teams": "9.9.310" } },
       "ereignis": { "Daten": { "TageGewaehlt": 14, "LetzterStart": "2026-10-25T03:10:00", "Protokolle": [{ "Name": "Application", "Lesbar": true, "Grund": "", "AeltesterEintrag": "2026-09-30T08:00:00", "TageGelesen": 14 }], "Quellen": [{ "Quelle": "Application Error", "Protokoll": "Application", "Ids": [1000], "Gelesen": true, "Grund": "" }, { "Quelle": "Outlook", "Protokoll": "Application", "Ids": [59], "Gelesen": true, "Grund": "" }, { "Quelle": "Microsoft-Windows-User Profiles Service", "Protokoll": "Application", "Ids": [1511], "Gelesen": true, "Grund": "" }], "Gruppen": [], "Weitere": [] } }
     }
   }],

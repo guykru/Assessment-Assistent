@@ -8,12 +8,12 @@ function h(name, angaben, ...kinder) {
     if (typeof wert === 'function') el.addEventListener(k, wert);
     else el.setAttribute(k, wert === true ? '' : wert);
   }
-  el.append(...kinder.flat().filter(k => k !== null && k !== undefined && k !== false));
+  el.append(...kinder.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false));
   return el;
 }
 
 /** Fragt die App. Bei einer Ablehnung trägt der Fehler die Meldung und die Antwort. */
-async function api(pfad, methode = 'GET', inhalt) {
+async function anfrage(pfad, methode = 'GET', inhalt) {
   const datei = inhalt instanceof Blob;
   let antwort;
   try {
@@ -25,10 +25,12 @@ async function api(pfad, methode = 'GET', inhalt) {
   } catch {
     throw new Error('Die App antwortet nicht. Läuft sie noch?');
   }
+  if (antwort.ok) return antwort;
   const daten = await antwort.json().catch(() => null);
-  if (!antwort.ok) throw Object.assign(new Error(daten?.fehler ?? 'Das hat nicht geklappt.'), { antwort: daten });
-  return daten;
+  throw Object.assign(new Error(daten?.fehler ?? 'Das hat nicht geklappt.'), { antwort: daten });
 }
+
+const api = async (pfad, methode, inhalt) => (await anfrage(pfad, methode, inhalt)).json().catch(() => null);
 
 const STAND = { ImportOffen: 'Import offen', InBewertung: 'In Bewertung', BerichtBereit: 'Bericht bereit', Abgeschlossen: 'Abgeschlossen' };
 const STATUS = { Abweichend: 'Abweichend', Erfuellt: 'Erfüllt', NichtPruefbar: 'Nicht prüfbar', NichtAnwendbar: 'Nicht anwendbar' };
@@ -38,6 +40,8 @@ const MODUS = { Worker: 'Worker', Verwaltungsserver: 'Verwaltungsserver', EntraI
 
 /** «2026-12-26T09:00:00» wird «26.12.2026», ohne Umrechnung in eine andere Zeitzone. */
 const datum = text => text ? text.slice(0, 10).split('-').reverse().join('.') : '';
+/** Zeitpunkte der App sind Weltzeit. Gezeigt wird der Tag, der hier gilt. */
+const tag = text => new Date(text).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 
 const knopf = (text, tun, art = '') => h('button', { type: 'button', class: 'knopf ' + art, click: tun }, text);

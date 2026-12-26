@@ -83,7 +83,7 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         return new(offen.Quelle, offen.Id);
     }
 
-    private IReadOnlyList<OffenesEreignis> Offene(SqliteConnection v, long akteId)
+    internal IReadOnlyList<OffenesEreignis> Offene(SqliteConnection v, long akteId)
     {
         var akte = Aktenablage.Hole(v, akteId);
         if (Bewertungen.Aktuelle(v, akteId) is not { } bewertung) return [];

@@ -60,6 +60,13 @@ public sealed class BearbeitungenTests : IDisposable
         Assert.False(Befund("DEF-001").Bearbeitet);
     }
 
+    [Fact]
+    public void Titel_hat_hoechstens_200_Zeichen()
+    {
+        Abgelehnt(400, () => _b.Speichern(_id, "DEF-001", new string('a', 201), null, null));
+        _b.Speichern(_id, "DEF-001", new string('a', 200), null, null);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("  ")]

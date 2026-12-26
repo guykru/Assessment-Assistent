@@ -9,7 +9,7 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Demo;
 
-/// <summary>Erfundene Kunden und Beispielregeln aus dem Ordner «demo» neben dem Programm.</summary>
+/// <summary>Erfundene Kunden aus dem Ordner «demo» neben dem Programm. Für Defender und FSLogix gelten die bestätigten Regeln, für den Rest erfundene Beispiele.</summary>
 public static class DemoDaten
 {
     private sealed record Bereich(JsonObject? Daten, string Status = Bereichsstand.Gelesen, string Grund = "", string[]? NichtLesbar = null);
@@ -17,12 +17,17 @@ public static class DemoDaten
         Dictionary<string, Dictionary<string, JsonObject>>? Anders = null);
     private sealed record Kunde(string Name, Zip[] Zips, Dictionary<string, string>? Akzeptiert = null, bool VorschlagWaehlen = false, bool Abschliessen = false,
         Hinweis[]? KiHinweise = null);
-    private sealed record Hinweis(string Quelle, int Id, string Ursache, string Empfehlung);
+    private sealed record Hinweis(string Quelle, int Id, string Ursache, string Empfehlung, bool Uebernommen = false);
 
     private static readonly string Ordner = Path.Combine(Start.Programm.Ordner, "demo");
-    private static readonly Lazy<Regelsatz> Beispielregeln = new(() => RegelLader.Laden(Path.Combine(Ordner, "regeln")));
+    private static readonly Lazy<Regelsatz> Satz = new(() =>
+    {
+        var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
+        Regelsatz[] teile = [beispiele, .. new[] { "defender", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
+        return beispiele with { Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
+    });
 
-    public static Regelsatz Regeln() => Beispielregeln.Value;
+    public static Regelsatz Regeln() => Satz.Value;
 
     /// <summary>Legt die Kunden an. Die Daten nehmen denselben Weg wie ein echtes ZIP.</summary>
     public static void Fuellen(Datenbank demo)
@@ -43,6 +48,7 @@ public static class DemoDaten
                 demo.Schreiben(v =>
                 {
                     foreach (var h in hinweise) KiHinweise.Speichern(v, id, new(h.Quelle, h.Id), new(h.Ursache, h.Empfehlung, "Erfundenes Beispiel"));
+                    foreach (var h in hinweise.Where(h => h.Uebernommen)) v.Fuehre("UPDATE ki_hinweis SET uebernommen=1 WHERE akte_id=$1 AND quelle=$2 AND ereignis_id=$3", id, h.Quelle, h.Id);
                     return v.Fuehre("UPDATE akte SET ki_erlaubt=1 WHERE id=$1", id);
                 });
             if (kunde.Abschliessen) akten.SetzeStand(id, Aktenstand.Abgeschlossen);
