@@ -7,6 +7,9 @@ version=7.6.11
 werkzeug="${TMPDIR:-/tmp}/sammler-pwsh-$version"
 [ -x "$werkzeug/pwsh" ] || dotnet tool install --tool-path "$werkzeug" PowerShell --version "$version" >/dev/null
 
+# Ein Test rechnet UTC in Ortszeit um
+export TZ=Europe/Zurich
+
 zips=$(mktemp -d)
 trap 'rm -rf "$zips"' EXIT
 "$werkzeug/pwsh" -NoProfile -File sammler/tests/Test-Sammler.ps1 -ZipOrdner "$zips"

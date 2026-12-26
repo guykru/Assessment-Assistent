@@ -655,6 +655,206 @@ function Read-Gpo([string]$System) {
 }
 
 # =====================================================================
+# Lesen: Citrix Monitor Service. Nur GET, nur zum Delivery Controller im Netz des Kunden
+# =====================================================================
+
+$script:MaxSeiten = 200
+
+# Adressen von Citrix Cloud liegen im Internet
+function Test-CitrixCloud([string]$Name) { $Name -match '(^|\.)(cloud\.com|cloud\.us|citrix\.com|citrix\.jp|citrixworkspacesapi\.net)\.?$' }
+
+# Gilt nur für diesen Prozess: kein Umweg über einen Proxy, und TLS 1.2 auch auf älteren Systemen
+function Set-Direktverbindung {
+    [Net.WebRequest]::DefaultWebProxy = $null
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+}
+
+# Einzige Stelle mit Netzzugriff
+function Get-CitrixSeite([string]$Basis, [string]$Abfrage) {
+    $direkt = @{}; if ($PSVersionTable.PSVersion.Major -ge 6) { $direkt.NoProxy = $true }
+    foreach ($versuch in 1, 2) {
+        try { $r = Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt; break }
+        catch {
+            if ($versuch -eq 2 -or $_.Exception.Response.StatusCode -ne 429) { throw }
+            Start-Sleep -Seconds 10
+        }
+    }
+    if ($r.StatusCode -ne 200) { throw 'MaximumRedirectExceeded' }
+    # Windows PowerShell liest ohne Angabe des Servers nicht als UTF-8. Umlaute gingen sonst verloren.
+    [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) -replace '^\uFEFF', ''
+}
+
+function Get-Netzgrund($Fehler) {
+    $code = 0; if ($Fehler.Exception.Response.StatusCode) { $code = [int]$Fehler.Exception.Response.StatusCode }
+    $art = "$($Fehler.FullyQualifiedErrorId) $($Fehler.Exception.Status) $($Fehler.Exception.HttpRequestError)"
+    if ($code -in 401, 403) { return 'Leserolle in Citrix fehlt' }
+    if ($code -eq 404) { return 'Citrix Monitor Service auf diesem System nicht vorhanden' }
+    if ($code -eq 429) { return 'Citrix nimmt vorübergehend keine Abfragen mehr an' }
+    if (($code -ge 300 -and $code -lt 400) -or $art -match 'MaximumRedirect') { return 'Der Delivery Controller leitet um. Umleitungen werden nicht verfolgt' }
+    if ($code) { return "Citrix meldet Fehler $code" }
+    if ($art -match 'TrustFailure|SecureChannel|SecureConnection') { return 'Dem Zertifikat des Delivery Controllers wird nicht vertraut' }
+    if ($art -match 'NameResolution') { return 'Delivery Controller nicht gefunden' }
+    if ($art -match 'ConnectFailure|ConnectionError') { return 'Delivery Controller nicht erreichbar' }
+    if ($art -match 'Timeout') { return 'Delivery Controller antwortet nicht rechtzeitig' }
+    Get-Grund $Fehler
+}
+
+# Liest alle Seiten einer Liste. Was bis zu einem Fehler gelesen wurde, bleibt, zusammen mit dem Grund.
+function Get-CitrixListe([string]$Basis, [string]$Abfrage, [string]$Titel) {
+    $r = @{ Zeilen = @(); Grund = '' }; $seite = 0
+    while ($Abfrage) {
+        if ($seite -ge $script:MaxSeiten) { $r.Grund = "${Titel}: abgeschnitten nach $seite Seiten, $($r.Zeilen.Count) Einträge gelesen"; break }
+        $seite++
+        Send-Fortschritt "Liest $Titel, Seite $seite"
+        if ($script:Abbruch) { break }
+        try { $antwort = ConvertFrom-Json (Get-CitrixSeite $Basis $Abfrage) } catch { $r.Grund = "${Titel}: $(Get-Netzgrund $_)"; break }
+        $r.Zeilen += @($antwort.value)
+        $weiter = "$($antwort.'@odata.nextLink')"; $Abfrage = ''
+        if ($weiter) {
+            # Die Folgeseite wird immer beim gleichen Server abgefragt
+            $ziel = [regex]::Escape(($Basis -replace '^https?://', ''))
+            if ($weiter -match "^https?://$ziel(.+)$") { $Abfrage = $Matches[1] }
+            else { $r.Grund = "${Titel}: Folgeseite liegt auf einem anderen Server und wurde nicht gelesen" }
+        }
+    }
+    $r
+}
+
+function Get-Median($Werte) {
+    $s = @($Werte | Sort-Object)
+    if (-not $s.Count) { return $null }
+    $m = [int][math]::Floor($s.Count / 2)
+    if ($s.Count % 2) { return [long]$s[$m] }
+    [long](($s[$m - 1] + $s[$m]) / 2)
+}
+# Wert, den neun von zehn nicht überschreiten
+function Get-P90($Werte) {
+    $s = @($Werte | Sort-Object)
+    if (-not $s.Count) { return $null }
+    [long]$s[[int][math]::Ceiling($s.Count * 0.9) - 1]
+}
+function Get-Hoechster($Werte) {
+    $h = $null
+    foreach ($w in $Werte) { if ($null -ne $w -and ($null -eq $h -or $w -gt $h)) { $h = $w } }
+    $h
+}
+
+# Mit Beginn und Ende, sonst eine fertige Dauer in Millisekunden
+$script:Phasen = @(
+    @{ Name = 'Brokering'; Dauer = 'BrokeringDuration' }
+    @{ Name = 'Start der Maschine'; Feld = 'VMStart' }
+    @{ Name = 'HDX-Verbindung'; Feld = 'Hdx' }
+    @{ Name = 'Authentifizierung'; Dauer = 'AuthenticationDuration' }
+    @{ Name = 'Gruppenrichtlinien'; Feld = 'Gpo' }
+    @{ Name = 'Anmeldeskripte'; Feld = 'LogOnScripts' }
+    @{ Name = 'Profil laden'; Feld = 'ProfileLoad' }
+    @{ Name = 'Interaktive Sitzung'; Feld = 'Interactive' }
+)
+function Get-Phasenfelder($Phase) { if ($Phase.Dauer) { $Phase.Dauer } else { "$($Phase.Feld)StartDate"; "$($Phase.Feld)EndDate" } }
+function Get-Phasendauern($Phase, $Verbindungen) {
+    $von, $bis = @(Get-Phasenfelder $Phase)
+    foreach ($v in $Verbindungen) {
+        $ms = $v.$von
+        if ($bis) { $ms = $null; if ($v.$von -and $v.$bis) { $ms = ([datetime]$v.$bis - [datetime]$v.$von).TotalMilliseconds } }
+        if ($null -ne $ms -and $ms -ge 0) { [long]$ms }
+    }
+}
+
+function Get-Workerstunden($Werte) {
+    $proStunde = @{}
+    foreach ($w in $Werte) {
+        # Citrix liefert UTC
+        $h = ([datetime]$w.SummaryDate).ToLocalTime().Hour
+        $speicher = $null; if ($null -ne $w.AvgUsedMemory -and $w.AvgTotalMemory -gt 0) { $speicher = 100 * $w.AvgUsedMemory / $w.AvgTotalMemory }
+        if (-not $proStunde.ContainsKey($h)) { $proStunde[$h] = @() }
+        $proStunde[$h] += @{ Cpu = $w.AvgPercentCpu; Speicher = $speicher }
+    }
+    foreach ($h in @($proStunde.Keys | Sort-Object)) {
+        $r = [ordered]@{ Stunde = $h; Anzahl = $proStunde[$h].Count }
+        foreach ($art in 'Cpu', 'Speicher') {
+            $zahlen = @($proStunde[$h] | ForEach-Object { $_[$art] } | Where-Object { $null -ne $_ })
+            $summe = 0; foreach ($z in $zahlen) { $summe += $z }
+            $r[$art] = $null; $r["${art}Max"] = $null
+            if ($zahlen.Count) { $r[$art] = [int]($summe / $zahlen.Count); $r["${art}Max"] = [int](Get-Hoechster $zahlen) }
+        }
+        $r
+    }
+}
+
+function Read-Citrix([string]$Controller) {
+    if (Test-CitrixCloud $Controller) { return New-NichtGelesen 'Citrix Cloud liegt im Internet und wird nicht abgefragt' }
+    try { Set-Direktverbindung } catch { return New-NichtGelesen (Get-Grund $_) }
+
+    # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
+    $basis = "https://$Controller/Citrix/Monitor/OData/v4/Data/"; $schema = $null
+    try {
+        try { $schema = [xml](Get-CitrixSeite $basis '$metadata') }
+        catch {
+            if ((Get-Netzgrund $_) -ne 'Delivery Controller nicht erreichbar') { throw }
+            $basis = $basis -replace '^https', 'http'
+            $schema = [xml](Get-CitrixSeite $basis '$metadata')
+        }
+    }
+    catch { return New-NichtGelesen (Get-Netzgrund $_) }
+    $kennt = @{}
+    foreach ($s in $schema.Edmx.DataServices.Schema) { foreach ($t in $s.EntityType) { if ($t.Name) { $kennt[$t.Name] = @($t.Property | ForEach-Object { $_.Name }) } } }
+
+    $jetzt = Get-Date; $ab = $jetzt.Date.AddDays(-30)
+    $abText = $ab.ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ss') + 'Z'
+    $gruende = @(); $nicht = @()
+
+    # Gesamtdauer aus den Sitzungen, Phasen aus deren Verbindungen ohne Wiederverbindungen
+    $sitzungen = Get-CitrixListe $basis "Sessions?`$filter=StartDate%20ge%20$abText&`$select=LogOnDuration" 'Anmeldungen'
+    $gruende += $sitzungen.Grund
+    $dauern = @($sitzungen.Zeilen | ForEach-Object { $_.LogOnDuration } | Where-Object { $null -ne $_ -and $_ -ge 0 })
+    $bekannt = @($script:Phasen | Where-Object { @(Get-Phasenfelder $_ | Where-Object { $kennt['Connection'] -notcontains $_ }).Count -eq 0 })
+    $felder = @('IsReconnect') + @($bekannt | ForEach-Object { Get-Phasenfelder $_ })
+    $verbindungen = @{ Zeilen = @(); Grund = '' }
+    if (-not $script:Abbruch) { $verbindungen = Get-CitrixListe $basis "Connections?`$filter=CreatedDate%20ge%20$abText&`$select=$($felder -join ',')" 'Phasen der Anmeldung' }
+    $gruende += $verbindungen.Grund
+    $erste = @($verbindungen.Zeilen | Where-Object { $_.IsReconnect -ne $true })
+    $phasen = @(foreach ($p in $script:Phasen) {
+            $ms = @()
+            if (@($bekannt | ForEach-Object { $_.Name }) -contains $p.Name) { $ms = @(Get-Phasendauern $p $erste) }
+            else { $nicht += "Anmeldung/$($p.Name)"; $gruende += "$($p.Name): diese Version von Citrix liefert keine Werte" }
+            [ordered]@{ Name = $p.Name; Anzahl = $ms.Count; MedianMs = Get-Median $ms }
+        })
+
+    $namen = @{}; $gruppen = @{}; $proWorker = @{}
+    if (-not $script:Abbruch) {
+        $liste = Get-CitrixListe $basis 'Machines?$select=Id,DnsName,DesktopGroupId' 'Maschinen'; $gruende += $liste.Grund
+        foreach ($m in $liste.Zeilen) { $namen["$($m.Id)"] = $m }
+    }
+    if (-not $script:Abbruch) {
+        $liste = Get-CitrixListe $basis 'DesktopGroups?$select=Id,Name' 'Bereitstellungsgruppen'; $gruende += $liste.Grund
+        foreach ($g in $liste.Zeilen) { $gruppen["$($g.Id)"] = Get-Bereinigt "$($g.Name)" }
+    }
+    if (-not $script:Abbruch) {
+        # Stunden, in denen die Maschine aus war, drücken sonst den Schnitt
+        $an = ''; if ($kennt['ResourceUtilizationSummary'] -contains 'UptimeInMinutes') { $an = '%20and%20UptimeInMinutes%20gt%200' }
+        $liste = Get-CitrixListe $basis "ResourceUtilizationSummary?`$filter=Granularity%20eq%2060%20and%20SummaryDate%20ge%20$abText$an&`$select=MachineId,SummaryDate,AvgPercentCpu,AvgUsedMemory,AvgTotalMemory,TotalSessionCount" 'Auslastung'
+        $gruende += $liste.Grund
+        foreach ($w in $liste.Zeilen) { $id = "$($w.MachineId)"; if (-not $proWorker.ContainsKey($id)) { $proWorker[$id] = @() }; $proWorker[$id] += $w }
+    }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+
+    $worker = @(foreach ($id in $proWorker.Keys) {
+            $m = $namen[$id]
+            if (-not $m.DnsName) { continue }
+            $stunden = @(Get-Workerstunden $proWorker[$id])
+            [ordered]@{ Name = Get-Systemname "$($m.DnsName)"; Gruppe = "$($gruppen["$($m.DesktopGroupId)"])"
+                SitzungenMax = Get-Hoechster @($proWorker[$id] | ForEach-Object { $_.TotalSessionCount })
+                CpuMax = Get-Hoechster @($stunden | ForEach-Object { $_.CpuMax }); SpeicherMax = Get-Hoechster @($stunden | ForEach-Object { $_.SpeicherMax }); Stunden = $stunden }
+        })
+    $daten = [ordered]@{ Von = Get-Einfach $ab; Bis = Get-Einfach $jetzt; Verschluesselt = ($basis -like 'https:*') }
+    if ($dauern.Count) { $daten.Anmeldung = [ordered]@{ Anzahl = $dauern.Count; MedianMs = Get-Median $dauern; P90Ms = Get-P90 $dauern; Phasen = $phasen } }
+    else { $nicht += 'Anmeldung'; if (-not $sitzungen.Grund) { $gruende += 'Keine Anmeldungen in den letzten 30 Tagen' } }
+    if ($worker.Count) { $daten.Worker = @($worker | Sort-Object { $_.Name }) }
+    else { $nicht += 'Worker'; if (-not $liste.Grund) { $gruende += 'Citrix hat keine Stundenwerte zur Auslastung gespeichert' } }
+    New-Ergebnis $daten ($dauern.Count + $worker.Count) $nicht (@($gruende | Where-Object { $_ }) -join '. ')
+}
+
+# =====================================================================
 # Ablauf: ein Lauf vom Lesen bis zum ZIP
 # =====================================================================
 

@@ -21,7 +21,11 @@ if (-not $Eingeschraenkt) {
     Ohne 'Syntax von 5.1' (Get-NeueSyntax $q)
     Ohne 'BOM und CRLF' (Get-Schreibweise $skript)
     Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
-    Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $liste.NurIn.Keys) -match 'System\.Net|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
+    $frei = @($liste.NurIn.Keys | Where-Object { $_ -ne 'Invoke-WebRequest' -or ($liste.NurIn[$_] -join ',') -ne 'Get-CitrixSeite' })
+    Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $frei) -match '\bNet\.|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
+    $b = Read-Quelltext 'function Get-CitrixSeite { Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Post -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt }; irm x'
+    $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-WebRequest' }).Count
+    Pruefe 'Netz: Invoke-WebRequest nur in Get-CitrixSeite, nur GET, ohne Umleitung' ($n -eq 1 -and @(Get-FremdeAnfragen $q).Count -eq 0 -and @(Get-FremdeAnfragen $b).Count -eq 2)
 
     Pruefe 'Meldungstexte werden nie gelesen' (-not (Find-Ast $q.Ast 'MemberExpressionAst' | Where-Object { "$($_.Member.Extent.Text)" -eq 'Message' }))
 
@@ -220,6 +224,54 @@ $g = Gpo @{ SysvolGesperrt = $true }
 Pruefe 'GPO: Abgleich mit SYSVOL nicht möglich' ($g.Status -eq 'teilweise' -and $g.Grund -match '^Abgleich mit SYSVOL nicht möglich')
 $g = Gpo @{ ModulFehlt = $true }
 Pruefe 'GPO: Modul fehlt' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Modul fehlt' -and $g.Dateien.Count -eq 0)
+Set-Lage
+
+# --- Citrix ---
+function Citrix([hashtable]$Citrix, [string]$Controller = 'ddc01.geheim.test') {
+    Set-Lage @{ Citrix = $Citrix }; $null = Get-Anfragen; $null = Get-Pausen
+    $r = Read-Citrix $Controller; $r.Anfragen = @(Get-Anfragen); $r.Pausen = @(Get-Pausen); $r.Json = Json $r.Daten; $r
+}
+if ($Eingeschraenkt) {
+    $c = Citrix @{}
+    Pruefe 'Citrix: Constrained Language Mode heisst nicht gelesen, ohne Anfrage' ($c.Status -eq 'nicht gelesen' -and $c.Grund -match 'Constrained' -and $c.Anfragen.Count -eq 0)
+}
+else {
+    $c = Citrix @{}; $d = $c.Daten
+    Pruefe 'Citrix: gelesen, verschlüsselt, nur GET an den Controller' ($c.Status -eq 'gelesen' -and $d.Verschluesselt -eq $true -and $c.Anfragen.Count -eq 6 -and @($c.Anfragen | Where-Object { $_ -notlike 'Get https://ddc01.geheim.test/Citrix/Monitor/OData/v4/Data/*' }).Count -eq 0)
+    Pruefe 'Citrix: Abfragen nennen weder Benutzer noch Endgerät' (@($c.Anfragen | Where-Object { $_ -match 'User|Client' }).Count -eq 0 -and @($c.Anfragen | Where-Object { $_ -notmatch 'metadata|\$select=' }).Count -eq 0 -and $c.Json -notmatch 'erika|GEHEIM')
+    $g = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Gruppenrichtlinien' })[0]; $k = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Brokering' })[0]; $s = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Start der Maschine' })[0]
+    Pruefe 'Citrix: Median, P90 und Phasen; negative und leere Dauern zählen nicht' ($d.Anmeldung.Anzahl -eq 10 -and $d.Anmeldung.MedianMs -eq 55000 -and $d.Anmeldung.P90Ms -eq 90000 -and @($d.Anmeldung.Phasen).Count -eq 8 -and $g.Anzahl -eq 2 -and $g.MedianMs -eq 19000 -and $k.MedianMs -eq 1000 -and $s.Anzahl -eq 0 -and $null -eq $s.MedianMs)
+    $w1 = @($d.Worker | Where-Object { $_.Name -eq 'CTX-W001' })[0]
+    # 08:00 UTC ist im Winter in Zürich 9 Uhr. Auf einem Testgerät in einer anderen Zeitzone gilt deren Stunde.
+    $soll = ([datetime]'2026-12-13T08:00:00Z').ToLocalTime().Hour; if ("$env:TZ" -eq 'Europe/Zurich') { $soll = 9 }
+    $h = @($w1.Stunden | Where-Object { $_.Stunde -eq $soll })[0]
+    Pruefe 'Citrix: UTC 08:00 zählt im Winter in Zürich zur Stunde 9' ($h.Anzahl -eq 2 -and $h.Cpu -eq 65 -and $h.CpuMax -eq 70 -and $h.Speicher -eq 75)
+    Pruefe 'Citrix: Worker mit Gruppe und Höchstwerten, ohne Domäne' (@($d.Worker).Count -eq 2 -and $w1.Gruppe -eq 'Büro Standard' -and $w1.SitzungenMax -eq 30 -and $w1.CpuMax -eq 70 -and $w1.SpeicherMax -eq 75)
+    Pruefe 'Citrix: Stunde ohne Angabe zum Speicher bleibt dort leer' ($null -eq @($w1.Stunden | Where-Object { $_.Stunde -ne $soll })[0].Speicher)
+    foreach ($n in 'kunde.cloud.com', 'api.cloud.com', 'X.CITRIX.com', 'citrix.com.') {
+        $c = Citrix @{} $n
+        Pruefe "Citrix: $n wird abgelehnt, ohne Anfrage" ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 0 -and $c.Grund -match 'Citrix Cloud')
+    }
+    $c = Citrix @{ Seiten = 3; Fremd = 'fremd.example' }
+    Pruefe 'Citrix: Folgeseite auf anderem Host wird nicht abgerufen, Bereich teilweise' ($c.Status -eq 'teilweise' -and @($c.Anfragen -match 'fremd').Count -eq 0 -and $c.Grund -match 'Folgeseite' -and $c.Daten.Anmeldung.Anzahl -eq 10)
+    $c = Citrix @{ Seiten = 3 }
+    Pruefe 'Citrix: Folgeseiten werden gelesen' ($c.Status -eq 'gelesen' -and $c.Daten.Anmeldung.Anzahl -eq 30)
+    $script:MaxSeiten = 2; $c = Citrix @{ Seiten = 3 }; $script:MaxSeiten = 200
+    Pruefe 'Citrix: höchstens die erlaubten Seiten, danach teilweise mit Zahl' ($c.Status -eq 'teilweise' -and $c.Daten.Anmeldung.Anzahl -eq 20 -and $c.Grund -match 'nach 2 Seiten')
+    $c = Citrix @{ Status = 429; Bei = 'Sessions'; Einmal = $true }; $c2 = Citrix @{ Status = 429; Bei = 'Sessions' }
+    Pruefe 'Citrix: 429 wartet einmal, danach Grund' ($c.Status -eq 'gelesen' -and $c.Pausen.Count -eq 1 -and $c2.Pausen.Count -eq 1 -and $c2.Status -eq 'teilweise' -and $c2.Grund -match 'keine Abfragen mehr' -and @($c2.NichtLesbar) -contains 'Anmeldung' -and @($c2.Daten.Worker).Count -eq 2)
+    foreach ($n in 401, 403) { $c = Citrix @{ Status = $n; Bei = '.' }; Pruefe "Citrix: $n ergibt «Leserolle in Citrix fehlt»" ($c.Status -eq 'nicht gelesen' -and $c.Grund -eq 'Leserolle in Citrix fehlt' -and $c.Anfragen.Count -eq 1) }
+    $c = Citrix @{ Zertifikat = $true }
+    Pruefe 'Citrix: Zertifikatsfehler führt nicht zu HTTP' ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 1 -and $c.Grund -match 'Zertifikat')
+    $c = Citrix @{ OhneHttps = $true }
+    Pruefe 'Citrix: ohne HTTPS über HTTP, als unverschlüsselt vermerkt' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and @($c.Anfragen -like 'Get http://*').Count -eq 6)
+    $c = Citrix @{ OhneFeld = 'GpoEndDate' }; $g = @($c.Daten.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Gruppenrichtlinien' })[0]
+    Pruefe 'Citrix: fehlendes Feld laut $metadata ergibt «keine Werte» für diese Phase' ($g.Anzahl -eq 0 -and $null -eq $g.MedianMs -and @($c.Anfragen -match 'GpoStartDate|GpoEndDate').Count -eq 0 -and @($c.NichtLesbar) -contains 'Anmeldung/Gruppenrichtlinien' -and $c.Status -eq 'teilweise')
+    $c = Citrix @{ OhneFeld = 'UptimeInMinutes' }
+    Pruefe 'Citrix: ältere Version ohne Betriebszeit bleibt lesbar' ($c.Status -eq 'gelesen' -and @($c.Anfragen -match 'Uptime').Count -eq 0)
+    $c = Citrix @{ Leer = $true }
+    Pruefe 'Citrix: ohne Werte ist nichts «in Ordnung», sondern teilweise' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Anmeldung' -and @($c.NichtLesbar) -contains 'Worker' -and -not $c.Daten.Contains('Worker'))
+}
 Set-Lage
 
 # --- Ganzer Lauf ---

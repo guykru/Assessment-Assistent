@@ -45,7 +45,11 @@ function Get-FremdeBefehle($Quelltext, $Liste) {
 }
 function Get-FremdeTypen($Quelltext, $Liste) {
     foreach ($art in 'TypeExpressionAst', 'TypeConstraintAst', 'AttributeAst') {
-        foreach ($t in Find-Ast $Quelltext.Ast $art) { if ($Liste.Typen -notcontains $t.TypeName.FullName) { $t.TypeName.FullName } }
+        foreach ($t in Find-Ast $Quelltext.Ast $art) {
+            $n = $t.TypeName.FullName
+            if ($Liste.TypenNurIn.ContainsKey($n)) { if ($Liste.TypenNurIn[$n] -notcontains (Get-Funktion $t)) { "$n in «$(Get-Funktion $t)»" } }
+            elseif ($Liste.Typen -notcontains $n) { $n }
+        }
     }
     foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
         if ($c.GetCommandName() -eq 'New-Object' -and $Liste.Typen -notcontains "$($c.CommandElements[-1].Extent.Text)") { $c.Extent.Text }
@@ -56,6 +60,13 @@ function Get-FremdeTypen($Quelltext, $Liste) {
         $name = "$($m.Member.Extent.Text)"
         if ($statisch) { $name = "$($m.Expression.Extent.Text)::$name" }
         if ($Liste.Methoden -notcontains $name) { $name }
+    }
+}
+# Die einzige Stelle mit Netzzugriff steht wörtlich fest: nur GET, ohne Umleitung
+function Get-FremdeAnfragen($Quelltext) {
+    $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
+    foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
+        if ($c.GetCommandName() -match '^(Invoke-(WebRequest|RestMethod)|iwr|irm|curl|wget|Start-BitsTransfer)$' -and ($c.Extent.Text -ne $fest -or (Get-Funktion $c) -ne 'Get-CitrixSeite')) { $c.Extent.Text }
     }
 }
 function Get-NeueSyntax($Quelltext) {
@@ -249,6 +260,63 @@ function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object {
 function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
     if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
     "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/></GPO>" }
+
+# --- Citrix Monitor Service ---
+class Webfehler : Exception { $Response; $Status; Webfehler([int]$Code, [string]$Status) : base('GEHEIM Meldung des Servers') { $this.Status = $Status; if ($Code) { $this.Response = [pscustomobject]@{ StatusCode = $Code } } } }
+$script:anfragen = @(); $script:pausen = @()
+function Get-Anfragen { $a = $script:anfragen; $script:anfragen = @(); $a }
+function Get-Pausen { $a = $script:pausen; $script:pausen = @(); $a }
+function Start-Sleep { [CmdletBinding()] param($Seconds) $script:pausen += $Seconds }
+$script:citrixfelder = @{
+    Session = 'SessionKey', 'StartDate', 'LogOnDuration', 'UserId', 'MachineId', 'CreatedDate'
+    Connection = 'Id', 'ClientName', 'ClientAddress', 'IsReconnect', 'CreatedDate', 'BrokeringDuration', 'AuthenticationDuration', 'VMStartStartDate', 'VMStartEndDate', 'HdxStartDate', 'HdxEndDate', 'GpoStartDate', 'GpoEndDate',
+        'LogOnScriptsStartDate', 'LogOnScriptsEndDate', 'ProfileLoadStartDate', 'ProfileLoadEndDate', 'InteractiveStartDate', 'InteractiveEndDate'
+    Machine = 'Id', 'DnsName', 'DesktopGroupId', 'AssociatedUserNames'
+    DesktopGroup = 'Id', 'Name'
+    ResourceUtilizationSummary = 'SummaryDate', 'AvgPercentCpu', 'AvgUsedMemory', 'AvgTotalMemory', 'TotalSessionCount', 'UptimeInMinutes', 'Granularity', 'MachineId'
+}
+function Get-Citrixzeit([int]$TageZurueck, [string]$Uhrzeit) { (Get-Date).Date.AddDays(-1 * $TageZurueck).ToString('yyyy-MM-dd') + "T${Uhrzeit}Z" }
+function Get-Citrixdaten([string]$Menge) {
+    switch ($Menge) {
+        'Sessions' { foreach ($d in @(1..10 | ForEach-Object { $_ * 10000 }) + @($null, -5)) { @{ StartDate = (Get-Citrixzeit 3 '07:00:00'); LogOnDuration = $d; User = 'erika.muster' } } }
+        'Connections' {
+            $z = { param($s) Get-Citrixzeit 3 ('07:00:{0:00}.5' -f $s) }
+            @{ IsReconnect = $false; BrokeringDuration = 1200; AuthenticationDuration = 1400; GpoStartDate = (& $z 10); GpoEndDate = (& $z 28); ClientName = 'GEHEIM-PC' }
+            @{ IsReconnect = $false; BrokeringDuration = 800; AuthenticationDuration = $null; GpoStartDate = (& $z 10); GpoEndDate = (& $z 30) }
+            @{ IsReconnect = $false; BrokeringDuration = -7; GpoStartDate = (& $z 30); GpoEndDate = (& $z 10) }
+            @{ IsReconnect = $true; BrokeringDuration = 900000; GpoStartDate = (& $z 0); GpoEndDate = (& $z 59) }
+        }
+        'Machines' { @{ Id = 'm1'; DnsName = 'ctx-w001.geheim.test'; DesktopGroupId = 'g1' }; @{ Id = 'm2'; DnsName = 'ctx-w002.geheim.test'; DesktopGroupId = 'g1' }; @{ Id = 'm3'; DnsName = 'ddc.geheim.test'; DesktopGroupId = $null } }
+        'DesktopGroups' { @{ Id = 'g1'; Name = 'Büro Standard' } }
+        'ResourceUtilizationSummary' {
+            foreach ($t in 3, 2) { @{ MachineId = 'm1'; SummaryDate = "$((Get-Date).Year - 1)-12-1${t}T08:00:00Z"; AvgPercentCpu = 40 + 10 * $t; AvgUsedMemory = 6GB; AvgTotalMemory = 8GB; TotalSessionCount = 10 * $t } }
+            @{ MachineId = 'm1'; SummaryDate = "$((Get-Date).Year - 1)-12-13T09:00:00Z"; AvgPercentCpu = 20; AvgUsedMemory = 4GB; AvgTotalMemory = 0; TotalSessionCount = 5 }
+            @{ MachineId = 'm2'; SummaryDate = "$((Get-Date).Year - 1)-12-13T09:00:00Z"; AvgPercentCpu = 33.4; AvgUsedMemory = 4GB; AvgTotalMemory = 8GB; TotalSessionCount = 7 }
+        }
+    }
+}
+function Invoke-WebRequest { [CmdletBinding()] param($Uri, $Method, [switch]$UseBasicParsing, [switch]$UseDefaultCredentials, $MaximumRedirection, $TimeoutSec, [switch]$NoProxy)
+    $script:anfragen += "$Method $Uri"
+    $c = $script:lage.Citrix; if (-not $c) { $c = @{} }
+    $weg = "$Uri" -replace '^(https?)://[^/]+/Citrix/Monitor/OData/v4/Data/', '$1 '
+    $fehler = $null
+    if ($c.OhneHttps -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'ConnectFailure') }
+    if ($c.Zertifikat -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'TrustFailure') }
+    if ($c.Status -and $weg -match $c.Bei) { if (-not $c.Einmal -or -not $c.Gemeldet) { $c.Gemeldet = $true; $fehler = [Webfehler]::new($c.Status, 'ProtocolError') } }
+    if ($fehler) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'WebCmdletWebResponseException' 'InvalidOperation' $fehler)) }
+    if ($weg -like '*$metadata') {
+        $t = '<?xml version="1.0"?><edmx:Edmx xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx"><edmx:DataServices><Schema xmlns="http://docs.oasis-open.org/odata/ns/edm">'
+        foreach ($k in $script:citrixfelder.Keys) { $t += "<EntityType Name=`"$k`">"; foreach ($f in $script:citrixfelder[$k]) { if ($f -ne $c.OhneFeld) { $t += "<Property Name=`"$f`"/>" } }; $t += '</EntityType>' }
+        $t += '</Schema></edmx:DataServices></edmx:Edmx>'
+    }
+    else {
+        $menge = $weg -replace '^\w+ (\w+).*$', '$1'; $seite = 1; if ($weg -match 'skiptoken=(\d+)') { $seite = [int]$Matches[1] }
+        $antwort = @{ value = @(if (-not $c.Leer) { Get-Citrixdaten $menge }) }
+        if ($menge -eq 'Sessions' -and $seite -lt $c.Seiten) { $antwort['@odata.nextLink'] = ("$Uri" -replace '\?.*$', "?`$skiptoken=$($seite + 1)") -replace '//[^/]+/', $(if ($c.Fremd) { "//$($c.Fremd)/" } else { '$0' }) }
+        $t = $antwort | ConvertTo-Json -Depth 5
+    }
+    New-Objekt @{ StatusCode = 200; RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($t)) }
+}
 
 # --- Eingaben, Prozesse und Fenster ---
 $script:ausgabe = @(); $script:prozesse = @()
