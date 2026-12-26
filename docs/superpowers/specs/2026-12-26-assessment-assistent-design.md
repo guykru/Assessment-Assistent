@@ -1,0 +1,331 @@
+# Assessment Assistent: Konzept der ersten Version
+
+Stand: 26.12.2026 · Status: zur Freigabe vorgelegt · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
+
+**Kennzeichnung:** «bestätigt» = von Guy am 26.12.2026 entschieden oder in der Startanleitung als bestätigt geführt. «Annahme» = Vorschlag, gilt mit der Freigabe dieses Konzepts als angenommen. «offen» = noch zu klären, mit Angabe bis wann.
+
+---
+
+## 1. Zweck
+
+Der Assessment Assistent macht aus einer Citrix- und Microsoft-Umgebung in kurzer Zeit belegte Feststellungen. Ein Sammler liest beim Kunden nur lesend, eine lokale App bei fleXunite vergleicht mit Herstellervorgaben und erzeugt:
+
+- eine Seite mit drei Befunden für «Die Zweitmeinung» (bestätigt)
+- den vollen Bericht für das Festpreis-Assessment (bestätigt)
+
+Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt). Die Regelsammlung ist der eigentliche Wert und bleibt privat (bestätigt).
+
+## 2. Ziele, Nicht-Ziele, Scheitern
+
+### Ziele der ersten Version
+
+- Vier Prüfbereiche: Defender und FSLogix auf Citrix-Workern, lokales Active Directory, Entra ID (bestätigt, Punkt 4)
+- Regeln für Einstellungen, jede mit öffentlicher Herstellerquelle und Prüfdatum
+- Ereignisprotokolle auswerten: Abstürze, Office-Add-ins, Profile, Dienste, Defender, Citrix VDA
+- Import, Dashboard, Befundliste, Präsentationsansicht, eine Seite, voller Bericht als Word und PDF
+- Akte als Datei an einen Kollegen übergeben (bestätigt, Punkt 3)
+- Gleiche Eingabe, gleicher Regelstand und gleiche Einstellungen ergeben immer das gleiche Ergebnis
+
+### Nicht in der ersten Version
+
+- Copilot, Virtualization Exit
+- Zugang für Kunden, gemeinsamer Server, Abo-Vergleich zwischen Durchläufen
+- KI-Texte
+- Automatisches Beheben von Abweichungen
+
+### Was das Projekt scheitern liesse
+
+- Ein falscher Befund beim Kunden, auch durch harmlose Ereignisse, die schlimm aussehen. Lieber «nicht prüfbar» als geraten.
+- Ein Skript, das der Kunde aus Sicherheitsgründen nicht starten will.
+- Eine Regelsammlung, die niemand aktuell hält.
+- Eine erste Version, die wegen ihres Umfangs nie fertig wird. Deshalb die Etappen in Abschnitt 12.
+
+## 3. Entscheide vom 26.12.2026
+
+| Nr. | Frage | Entscheid | Stand |
+|---|---|---|---|
+| 1 | Bauweise | Sammler und lokale App (Variante A) | bestätigt |
+| 2 | Wer bedient die App | Nur fleXunite. Der Kunde startet höchstens den Sammler | bestätigt |
+| 3 | Betrieb | Eigener Laptop, dazu Akten-Export als Datei. Kein Server | bestätigt |
+| 4 | Inhalt Version 1 | Defender, FSLogix, lokales AD und Entra ID | bestätigt |
+| 5 | Signatur des Sammlers | In den Einstellungen wählbar: «Zertifikat von fleXunite», «Kunde signiert selbst», «unsigniert mit Prüfsumme». Standard vorerst «unsigniert mit Prüfsumme» | bestätigt |
+| 6 | Testumgebung | Kein eigenes Labor. Test auf den Testsystemen eines Kunden, nicht in dessen Produktion | bestätigt, Zusage des Kunden offen |
+| 7 | Eigentum | Das Werkzeug gehört Guy. fleXunite erhält ein schriftliches Nutzungsrecht | bestätigt, Schriftstück offen |
+| 8 | Name | Kurze Websuche fand kein gleichnamiges Produkt. Markenregister nicht geprüft | offen bis vor dem Marktauftritt |
+| 9 | Dashboard | Für den Berater, dazu eine Präsentationsansicht für das Kundengespräch | bestätigt |
+| 10 | Schwelle für Ereignisse | Gleicher Absturz auf mindestens 3 Workern oder 10-mal in 14 Tagen, in den Einstellungen änderbar | bestätigt |
+| 11 | Zeitraum der Ereignisse | Standard 14 Tage, beim Start des Sammlers änderbar, höchstens 30 Tage | bestätigt |
+| Zusatz | Entra ID lesen | Mit dem offiziellen PowerShell-Modul von Microsoft, wenn es beim Kunden schon installiert ist | bestätigt |
+
+Abweichungen von der Startanleitung: Punkt 4 (dort war Entra ID ausgeschlossen), Punkt 6 (dort war eine Kundenumgebung ausgeschlossen), Punkt 9 (Präsentationsansicht war für später vorgesehen).
+
+## 4. Geprüfte Varianten
+
+| Variante | Vorteil | Nachteil | Entscheid |
+|---|---|---|---|
+| **A. Sammler und lokale App** | Daten bleiben bei fleXunite, Verlauf pro Kunde, später abofähig | Mehr Aufwand als B | **Gewählt (bestätigt)** |
+| B. Nur PowerShell mit HTML-Bericht | Am schnellsten fertig | Kein Verlauf, Befunde schlecht bearbeitbar, Regelsammlung läge beim Kunden offen | Verworfen |
+| C. Cloud-Portal | Bequem für ein Abo | Hosting heikler Kundendaten, hohe Hürde bei Banken | Verworfen |
+
+Grund für A: Nur diese Variante hält Kundendaten und Regelsammlung bei fleXunite und erlaubt später den Vergleich pro Quartal.
+
+## 5. Ablauf
+
+```
+Beim Kunden                          Laptop von fleXunite
+Sammler.ps1  -->  ZIP je Modus  -->  Assessment Assistent  -->  1 Seite mit 3 Befunden
+nur lesend        einsehbar          Import, Vergleich          Voller Bericht (Word, PDF)
+                                     Akte pro Kunde             Präsentationsansicht
+```
+
+Der Vergleich ist reine Logik ohne KI (bestätigt). Die App läuft ohne Netzwerkzugriff nach aussen (Annahme).
+
+## 6. Sammler
+
+### Grundsätze
+
+- Eine lesbare `.ps1`-Datei, lauffähig mit Windows PowerShell 5.1 (bestätigt)
+- Der Sammler ändert und installiert nichts (bestätigt)
+- Er überträgt keine gesammelten Daten. Das ZIP bleibt lokal, der Kunde gibt es von Hand weiter (bestätigt)
+- Er zeigt vor dem Start, was gelesen wird, und fragt nach (bestätigt)
+- Er schreibt ein ZIP mit JSON- und XML-Dateien, Protokoll und Prüfsummen (bestätigt)
+- Was nicht lesbar ist, steht als «nicht gelesen» mit Grund im ZIP (bestätigt)
+
+**Präzisierung der Regel «sendet nichts» (Annahme, bitte mit der Freigabe bestätigen):** Im Modus «Entra ID» stellt der Sammler lesende Abfragen an Microsoft. Er sendet dabei keine gesammelten Daten, weder an fleXunite noch an Dritte. In allen anderen Modi baut er keine Verbindung ins Internet auf.
+
+### Modi
+
+| Modus | Läuft auf | Liest | Stand |
+|---|---|---|---|
+| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), lokales Active Directory | bestätigt, AD in diesem Modus ist Annahme |
+| Worker | Citrix-Worker, Ereignisse auf mehreren Workern | Defender, FSLogix, Versionen, Ereignisprotokolle | bestätigt |
+| Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten | bestätigt |
+
+Die App führt die ZIP-Dateien aller Modi in einer Akte zusammen (Annahme).
+
+### Quellen pro Bereich
+
+| Bereich | Vorgesehene Quelle | Hinweis |
+|---|---|---|
+| Gruppenrichtlinien | `Get-GPOReport` (XML) | Braucht das Modul GroupPolicy |
+| Defender | `Get-MpPreference`, `Get-MpComputerStatus` | Ausschlüsse sind nur mit Administratorrechten sichtbar |
+| FSLogix | Registry unter `HKLM\SOFTWARE\FSLogix` und `HKLM\SOFTWARE\Policies\FSLogix` | Auf einem Worker |
+| Versionen | Registry (installierte Programme, Windows-Build) | Auf einem Worker |
+| Ereignisprotokolle | `Get-WinEvent`, gefiltert nach der Liste in Abschnitt 9 | Nur Zählwerte und bereinigte Angaben |
+| Lokales AD | Vorhandene Bordmittel für Active Directory, nur lesend | Genaue Abfragen folgen aus den Regeln (offen bis zur Regelrecherche) |
+| Entra ID | Offizielles PowerShell-Modul von Microsoft, falls installiert | Fehlt es, ist der Bereich «nicht gelesen». Der Sammler installiert es nicht |
+
+Offen zu Entra ID, zu klären mit Herstellerquellen in der Regelrecherche:
+
+- welches Modul und welche Mindestversion, und ob es unter Windows PowerShell 5.1 läuft
+- welche Leserolle das Konto des Kunden braucht und ob der Mandant die Anmeldung erst freigeben muss
+- Die Anmeldung erfolgt interaktiv durch den Kunden. Der Sammler speichert keine Anmeldedaten und keine Tokens (Annahme)
+
+### Zeitraum der Ereignisse
+
+Standard 14 Tage, beim Start änderbar, höchstens 30 Tage (bestätigt). Der Sammler schreibt den gewählten Zeitraum, pro Worker den ältesten Eintrag und den letzten Start ins ZIP. Die App zeigt den echten Zeitraum und rechnet nicht hoch (Annahme).
+
+### Signatur und Bereitstellung
+
+Die App stellt das Sammler-Paket bereit. Die Einstellung «Signatur» bestimmt die Form (bestätigt):
+
+| Einstellung | Paket | Hinweis |
+|---|---|---|
+| Unsigniert mit Prüfsumme (Standard) | Skript und SHA-256-Prüfsumme | Läuft nicht bei AllSigned, AppLocker oder WDAC |
+| Kunde signiert selbst | Skript, Prüfsumme und Kurzanleitung zum Signieren mit der PKI des Kunden | Der Sammler ist dafür lesbar und unverändert zu halten |
+| Zertifikat von fleXunite | Signiertes Skript | Erst wählbar, wenn ein Zertifikat beschafft ist (offen: Anbieter, Kosten) |
+
+Die App signiert nicht selbst und enthält keinen Schlüssel. Die signierte Fassung entsteht beim Erstellen einer Programmversion und wird mit der App ausgeliefert (Annahme).
+
+### Stolpersteine, früh testen
+
+Execution Policy, AppLocker oder WDAC, Constrained Language Mode, fehlende Signatur, fehlende Module, fehlende Rechte.
+
+### Testbericht ohne Inhalte
+
+Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat oder Repository gehören, schreibt der Sammler zusätzlich einen Testbericht ohne Inhalte: pro Bereich «gelesen» oder «nicht gelesen», Grund, fehlende Rechte, Laufzeit, Anzahl Einträge. Keine Servernamen, keine Werte, keine Kontonamen. Nur dieser Testbericht darf in die Entwicklung zurückfliessen (Annahme).
+
+## 7. App
+
+| Punkt | Festlegung | Stand |
+|---|---|---|
+| Technik | .NET 10, ASP.NET Core, SQLite, Oberfläche im Browser | Annahme, gleich wie Release Master |
+| Betrieb | Lokal auf Mac und Windows, erreichbar nur vom eigenen Gerät | bestätigt (Punkt 3), Bindung nur an das eigene Gerät ist Annahme |
+| Benutzer | Nur fleXunite, keine Anmeldung, keine Rollen | bestätigt (Punkt 2) |
+| Akte | Pro Kunde eine eigene Akte, vollständig löschbar | bestätigt |
+| PDF | PDFsharp | bestätigt |
+| Word | Open XML SDK | Annahme |
+
+**Ansichten:** Dashboard (Startseite), Kundenakte, Import, Befundliste, Befund bearbeiten, Bericht, Präsentationsansicht, Einstellungen.
+
+**Stände einer Akte:** Import offen, In Bewertung, Bericht bereit, Abgeschlossen.
+
+### Import
+
+- Prüft die Prüfsummen im ZIP. Stimmen sie nicht, wird nicht importiert.
+- Ordnet das ZIP über den Modus einer Akte zu. Fehlende Modi zeigt die Akte als fehlend an.
+- Bereiche mit «nicht gelesen» führen bei den betroffenen Regeln zum Ergebnis «nicht prüfbar».
+
+### Akten-Export (bestätigt, Punkt 3)
+
+- Eine Akte lässt sich als eine Datei ausgeben und auf einem anderen Laptop einlesen: Rohdaten, Ergebnisse, Bearbeitungen, benutzter Regelstand und benutzte Einstellungen.
+- Die Datei ist mit einem Passwort verschlüsselt und trägt eine Prüfsumme (Annahme).
+- Beim Einlesen einer schon vorhandenen Akte fragt die App nach: ersetzen oder abbrechen. Kein Zusammenführen (Annahme).
+
+### Einstellungen
+
+- Signatur des Sammlers (Abschnitt 6)
+- Schwellenwerte für Ereignisse (Abschnitt 9)
+- Warnfrist für alte Regeln, Standard 180 Tage (Annahme)
+
+Jede Akte speichert, mit welchem Regelstand und welchen Einstellungen sie bewertet wurde. Ändern sich Einstellungen, bleibt eine bewertete Akte unverändert, bis der Berater sie neu bewertet (Annahme).
+
+### Urheberhinweis
+
+Urheber ist Guy, fleXunite nutzt das Werkzeug (bestätigt, Punkt 7). Genaue Schreibweise des Hinweises in Skript, App und Bericht: offen, zusammen mit dem Schriftstück zum Nutzungsrecht, vor dem ersten Lauf beim Kunden.
+
+## 8. Regeln
+
+Regeln liegen als einzelne Dateien im Ordner `regeln/`, getrennt vom Programm (bestätigt). Aufbau, die Werte sind Platzhalter:
+
+```yaml
+id: FSL-001
+titel: Kurzer Titel der Regel
+bereich: fslogix            # fslogix | defender | version | ereignis | ad | entra
+gilt_fuer: citrix-worker
+pfad: Name der gelesenen Einstellung
+vergleich: gleich           # gleich | mindestens | enthaelt | fehlt | anzahl
+sollwert: PLATZHALTER
+schwere: hoch               # hoch | mittel | tief
+begruendung: Warum das wichtig ist, in einem Satz
+massnahme: Was zu tun ist, in einem Satz
+quelle: https://PLATZHALTER-HERSTELLERSEITE
+geprueft_am: 2026-12-26
+```
+
+- Ohne `quelle` und `geprueft_am` wird eine Regel nicht geladen (bestätigt).
+- Ist `geprueft_am` älter als die Warnfrist, warnt die App (Annahme).
+- Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
+- Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
+
+**Umfang:** 30 bis 40 Regeln für Defender und FSLogix (bestätigt). Anzahl für lokales AD und Entra ID: offen bis zur Regelrecherche, Vorschlag je 10 bis 15.
+
+**Ergebnisse:** erfüllt, abweichend, nicht prüfbar, nicht anwendbar. Abweichungen kann der Berater mit Begründung als bewusst akzeptiert markieren (bestätigt).
+
+**Die drei Befunde:** Die App sortiert nach Schwere und schlägt drei vor. Der Berater wählt und formuliert (bestätigt). Bei gleicher Schwere entscheidet die Regel-ID, damit der Vorschlag wiederholbar ist (Annahme).
+
+## 9. Ereignisprotokolle
+
+Massgebend ist die Liste der Ereignisse in der Startanleitung, Teil E, mit Quelle und Stand je ID. Einträge mit «noch prüfen» werden erst zu Regeln, wenn eine Herstellerquelle vorliegt (bestätigt durch die feste Regel).
+
+**Schwelle (bestätigt, Punkt 10):** Ein Ereignis wird zum Befund, wenn der gleiche Absturz auf mindestens 3 Workern auftritt oder 10-mal im gelesenen Zeitraum. Beide Werte sind in den Einstellungen änderbar und im Befund als «Erfahrungswert fleXunite» ausgewiesen. Anpassung nach dem ersten Test.
+
+**Fallen, die das Programm behandeln muss:**
+
+- Non-persistente Worker: Der echte Zeitraum steht immer neben jeder Zahl. Ist er kürzer als der gewählte Zeitraum, weist die Akte darauf hin.
+- FSLogix-ID 26: Der Text entscheidet, nicht die ID. Der bekannte Fehler zu Gruppen-SIDs auf Geräten, die nur in Entra ID eingebunden sind, zählt nicht.
+- NETLOGON 5719: Den Fehlercode mitlesen. Code 0xC00000E5 auf Server 2025 mit älteren Domänencontrollern zählt nicht.
+- Ereignis 1001 (Windows Error Reporting) nicht zusätzlich zu 1000 zählen.
+- Fehlerhaftes Modul ist nicht gleich Ursache: Die App schreibt «auffällig in Verbindung mit», nicht «verursacht durch».
+
+**Datenschutz (bestätigt):** Benutzernamen durch Nummern ersetzen, Pfade kürzen. Das Protokoll «Microsoft Office Alerts» nicht lesen.
+
+## 10. Dashboard und Präsentationsansicht
+
+Eigenes Dashboard, unabhängig vom IT-Dashboard (Annahme). Die Skizzen für Startseite und Kundenakte in der Startanleitung, Teil D, gelten als Ausgangslage. Die Bereiche AD und Entra ID kommen in der Kundenakte als weitere Zeilen dazu. Sichtbare Neuerungen werden zuerst als Mockup gezeigt (bestätigt).
+
+**Regeln für die Anzeige (bestätigt):**
+
+- Jede Zahl ist anklickbar und öffnet die passend gefilterte Befundliste.
+- «Nicht prüfbar» steht immer sichtbar daneben.
+- Keine Gesamtnote in Prozent.
+- Schwere immer mit Wort, nicht nur mit Farbe.
+- Datum der Daten und Regelstand stehen immer oben.
+- Bei der Stabilität stehen Zeitraum und Anzahl Worker immer dabei.
+- Leere Startseite: ein Satz und der Knopf «ZIP importieren».
+
+**Präsentationsansicht (bestätigt, Punkt 9):**
+
+- Zeigt genau eine Akte, ohne Namen anderer Kunden und ohne Weg zur Startseite (Annahme).
+- Nur lesend: keine Bearbeitung, keine Einstellungen (Annahme).
+- Zeigt die gewählten drei Befunde und die Übersicht der Akte. Als bewusst akzeptiert markierte Abweichungen bleiben mit Begründung sichtbar (Annahme).
+- Gestaltung: offen bis zu den Mockups.
+
+## 11. Berichte
+
+- **Eine Seite mit drei Befunden:** je Befund Titel, Schwere in Worten, Begründung, Massnahme, Quelle. Dazu Datum der Daten und Regelstand.
+- **Voller Bericht:** alle Befunde nach Bereich, «nicht prüfbar» mit Grund, akzeptierte Abweichungen mit Begründung, Stabilität mit Zeitraum und Anzahl Worker, benutzte Schwellenwerte, Liste der Quellen.
+- Ausgabe als Word und PDF. Texte stammen aus den Regeln und vom Berater, nicht von einer KI (bestätigt).
+
+## 12. Etappen der ersten Version (Annahme)
+
+Die erste Version ist mit vier Bereichen und Präsentationsansicht deutlich grösser als in der Startanleitung. Sie wird in Etappen gebaut, pro Etappe ein Branch und ein Pull Request. Nach Etappe 5 gelingt ein voller Durchlauf für Defender und FSLogix.
+
+1. Regelformat und Vergleich
+2. Import und Akte
+3. Befundliste und Befund bearbeiten
+4. Ereignisprotokolle
+5. Dashboard, eine Seite, voller Bericht
+6. Lokales Active Directory
+7. Entra ID
+8. Präsentationsansicht
+9. Akten-Export, Einstellungen, Installer
+
+Der Sammler wächst mit: Modus «Worker» und Gruppenrichtlinien vor Etappe 2, AD vor Etappe 6, Entra ID vor Etappe 7.
+
+## 13. Test und Abnahme
+
+- **Automatische Tests** laufen nur mit erfundenen Daten: erfundene ZIP-Dateien für jeden Modus, auch mit «nicht gelesen», kurzen Zeiträumen und fehlerhaften Prüfsummen (bestätigt durch die feste Regel).
+- **Test des Sammlers** auf den Testsystemen eines Kunden, nach schriftlicher Erlaubnis (bestätigt, Punkt 6). Zusage des Kunden: offen.
+- Von dort gelangt nur der Testbericht ohne Inhalte zurück in die Entwicklung. Die ZIP-Dateien wertet Guy allein aus.
+- **Risiko dieses Wegs:** Fehler des Sammlers zeigen sich erstmals bei einem Kunden. Deshalb läuft der Sammler dort zuerst auf einem einzelnen Testsystem, bevor er auf mehrere Worker geht (Annahme).
+
+**Fertig ist die erste Version, wenn**
+
+- [ ] der Sammler auf den Testsystemen in allen Modi läuft und nachweislich nichts ändert
+- [ ] jede Regel eine Quelle hat und fachlich geprüft ist
+- [ ] ein Durchlauf vom ZIP bis zum Bericht ohne Handarbeit an Dateien gelingt
+- [ ] alle Befunde aus dem Test von Hand bestätigt sind
+- [ ] eine Kundenakte vollständig gelöscht werden kann
+- [ ] eine Akte exportiert und auf einem zweiten Gerät eingelesen werden kann
+
+## 14. Datenschutz und Sicherheit
+
+- Das ZIP enthält heikle Angaben: Servernamen, Richtlinien, Sicherheitsausnahmen, Angaben zu Verzeichnis und Mandant.
+- Kundendaten nur auf verschlüsselten Laptops speichern (bestätigt).
+- Aufbewahrungsfrist und Löschung mit dem Kunden schriftlich regeln (bestätigt).
+- Schriftliche Erlaubnis des Kunden einholen, bevor der Sammler läuft, auch auf Testsystemen (bestätigt).
+- Keine echten Kundendaten in Repository, Tests, Screenshots oder Chats (bestätigt).
+- Die Startseite zeigt alle Kundennamen. Beim Kunden nur die Präsentationsansicht öffnen.
+- **Personen in AD und Entra ID (offen, vor der Regelrecherche zu entscheiden):** Vorschlag: Das ZIP enthält Zählwerte, Einstellungen sowie Namen von Rollen und Gruppen, aber keine Namen von Personen. Konten erscheinen als Nummern. Die Zuordnung von Nummer zu Konto schreibt der Sammler in eine eigene Datei, die beim Kunden bleibt.
+
+## 15. Wiederverwendung
+
+| Quelle | Übernehmen | Stand |
+|---|---|---|
+| Release Master | Versiegelung, Nachweis-Paket, Inventar-Vergleich, PDF-Archiv, Installer. Kopieren und verkleinern, keine gemeinsame Bibliothek | Annahme. Der Code war für dieses Konzept nicht einsehbar, Zugriff vor dem Plan nötig |
+| IT-Dashboard | Soll-Stände und Lebenszyklus-Termine | Annahme, ebenfalls nicht eingesehen |
+| Defender-Perf-Analyzer | Erfahrung mit PowerShell und Defender | Code nicht angesehen |
+
+## 16. Offene Punkte
+
+| Punkt | Zu klären bis |
+|---|---|
+| Präzisierung der Regel «sendet nichts» für Entra ID (Abschnitt 6) | Freigabe dieses Konzepts |
+| Personen in AD und Entra ID: Nummern statt Namen (Abschnitt 14) | Vor der Regelrecherche |
+| Microsoft-Modul für Entra ID: welches, Version, Rechte, PowerShell 5.1 | Regelrecherche |
+| Anzahl Regeln für AD und Entra ID | Regelrecherche |
+| Ereignis-IDs mit «noch prüfen» | Regelrecherche |
+| Zusage des Kunden für die Testsysteme, schriftliche Erlaubnis | Vor dem Versuch mit dem Sammler |
+| Schriftstück zum Nutzungsrecht von fleXunite, Wortlaut des Urheberhinweises | Vor dem ersten Lauf beim Kunden |
+| Code-Signing-Zertifikat: Anbieter, Kosten | Vor dem ersten Kunden mit strengen Richtlinien |
+| Zugriff auf Release Master und IT-Dashboard | Vor dem Umsetzungsplan |
+| Markenabklärung zum Namen | Vor dem Marktauftritt |
+
+## 17. Dem Umsetzenden überlassen
+
+- Aufbau der Datenbank und der Projektmappe
+- Format der Dateien im ZIP, solange sie lesbar und mit Prüfsummen versehen sind
+- Format und Verschlüsselungsverfahren der Exportdatei
+- Aufteilung des Sammlers in Funktionen, solange es eine einzelne lesbare Datei bleibt
+- Wahl der Testwerkzeuge
