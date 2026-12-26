@@ -1,0 +1,12 @@
+id: DEMO-DEF-002
+titel: Ausschlüsse für Profil-Container fehlen
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Ausschluesse/Container
+vergleich: gleich
+sollwert: true
+schwere: hoch
+begruendung: Der Virenschutz prüft die Profil-Dateien bei jedem Zugriff. Das kann Anmeldungen verlangsamen. (Beispiel, keine geprüfte Regel)
+massnahme: Ausschlüsse setzen und auf einem Worker testen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26

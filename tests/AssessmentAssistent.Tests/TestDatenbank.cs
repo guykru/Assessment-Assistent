@@ -18,8 +18,15 @@ public sealed class TestDatenbank : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        SchliesseVerbindungen(Db);
         Directory.Delete(_ordner, recursive: true);
+    }
+
+    /// <summary>Nur für diese Datei: ClearAllPools träfe auch die Datenbanken der Tests, die gleichzeitig laufen.</summary>
+    public static void SchliesseVerbindungen(Datenbank db)
+    {
+        using var v = db.Oeffnen();
+        SqliteConnection.ClearPool(v);
     }
 
     public void Fuehre(string sql)

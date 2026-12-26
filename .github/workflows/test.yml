@@ -26,6 +26,14 @@ jobs:
       - name: Tests
         run: dotnet test tests/AssessmentAssistent.Tests -c Release
 
+      - name: Durchlauf im Browser
+        run: |
+          dotnet build src/AssessmentAssistent -c Release
+          cd tests/ui
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node durchlauf.js
+
       - name: Pakete auf Sicherheitsmeldungen prüfen
         run: |
           dotnet list src/AssessmentAssistent package --vulnerable --include-transitive | tee vulnerable.txt

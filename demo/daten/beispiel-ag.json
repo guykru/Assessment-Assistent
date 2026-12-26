@@ -1,0 +1,8 @@
+{
+  "Name": "Beispiel AG",
+  "Zips": [{
+    "Modus": "Verwaltungsserver", "Beginn": "2026-12-24T14:30:00",
+    "Systeme": ["DDC-01"],
+    "Bereiche": { "ad": { "Status": "nicht gelesen", "Grund": "Leserechte fehlen" } }
+  }]
+}

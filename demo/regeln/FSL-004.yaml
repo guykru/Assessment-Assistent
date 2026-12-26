@@ -1,0 +1,16 @@
+id: DEMO-FSL-004
+titel: Cloud Cache hat nur einen Speicherort
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/Profiles/AnzahlOrte
+vergleich: mindestens
+sollwert: 2
+schwere: mittel
+begruendung: Mit nur einem Ort bringt Cloud Cache keine Ausfallsicherheit. (Beispiel, keine geprüfte Regel)
+massnahme: Zweiten Speicherort ergänzen.
+quelle: https://example.com/beispielregel
+geprueft_am: 2026-12-26
+nur_wenn:
+  pfad: fslogix/Profiles/CloudCache
+  vergleich: gleich
+  sollwert: 1

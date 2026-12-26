@@ -1,0 +1,68 @@
+'use strict';
+
+// Lädt zuletzt: kennt alle Seiten und zeigt die, zu der die Adresse gehört.
+const SEITEN = [
+  [/^\/$/, seiteKunden],
+  [/^\/kunde-neu$/, seiteNeuerKunde],
+  [/^\/import$/, seiteImport],
+  [/^\/akte\/(\d+)$/, seiteAkte],
+  [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
+  [/^\/regeln$/, seiteRegeln],
+  [/^\/einstellungen$/, seiteEinstellungen],
+];
+
+async function zeichneRahmen(pfad = ort().pfad) {
+  const [akten, zustand] = await Promise.all([api('akten'), api('zustand')]);
+  document.getElementById('band').replaceChildren(...(zustand.demo ? [h('b', null, 'DEMO'),
+    h('span', null, 'Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.'),
+    h('span', { class: 'dehnen' }), h('a', { href: '#/einstellungen?beenden' }, 'Demo-Modus beenden')] : []));
+  const eintrag = (text, ziel, aktiv = pfad === ziel) => h('a', { href: '#' + ziel, 'aria-current': aktiv && 'page' }, text);
+  document.getElementById('seitenleiste').replaceChildren(
+    h('img', { src: 'bilder/logo-hell.png', alt: 'fleXunite' }),
+    eintrag('Übersicht', '/'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
+    ...(akten.length ? [h('p', null, 'Kunden')] : []),
+    ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))));
+}
+
+function ort() {
+  const [pfad, frage] = (location.hash.slice(1) || '/').split('?');
+  return { pfad, frage: new URLSearchParams(frage) };
+}
+
+let lauf = 0, letzterPfad = null;
+
+async function zeige() {
+  const meiner = ++lauf;
+  const { pfad, frage } = ort();
+  const inhalt = document.getElementById('inhalt');
+  let seite;
+  try {
+    const [muster, bauen] = SEITEN.find(([m]) => m.test(pfad)) ?? [];
+    if (!bauen) throw new Error('Diese Seite gibt es nicht.');
+    [seite] = await Promise.all([bauen(frage, ...pfad.match(muster).slice(1)), zeichneRahmen(pfad)]);
+  } catch (e) {
+    seite = h('div', null, h('h1', null, 'Das hat nicht geklappt'), fehlertext(e.message));
+  }
+  if (meiner !== lauf) return; // Inzwischen wurde eine andere Seite geöffnet
+  const gescrollt = inhalt.querySelector('.liste')?.scrollTop;
+  inhalt.replaceChildren(seite);
+  const titel = seite.querySelector('h1');
+  document.title = `${titel.textContent} · Assessment Assistent`;
+  if (pfad === letzterPfad) {
+    const liste = inhalt.querySelector('.liste');
+    if (liste) liste.scrollTop = gescrollt ?? 0;
+  } else if (letzterPfad !== null) {
+    titel.tabIndex = -1;
+    titel.focus();
+  }
+  letzterPfad = pfad;
+}
+
+/** Wechselt die Seite. Ist sie schon offen, wird sie neu gezeichnet. */
+function gehe(adresse) {
+  if (location.hash === '#' + adresse) return zeige();
+  location.hash = adresse;
+}
+
+window.addEventListener('hashchange', zeige);
+zeige();

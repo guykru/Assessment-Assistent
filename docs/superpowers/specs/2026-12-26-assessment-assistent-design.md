@@ -32,7 +32,7 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 
 - Copilot, Virtualization Exit
 - Zugang für Kunden, gemeinsamer Server, Abo-Vergleich zwischen Durchläufen
-- KI-Texte
+- KI-Texte, ausser Hinweisen zu Ereignissen ohne geprüfte Regel (Abschnitt 21, geändert am 26.12.2026)
 - Automatisches Beheben von Abweichungen
 
 ### Was das Projekt scheitern liesse
@@ -85,7 +85,7 @@ nur lesend        einsehbar          Import, Vergleich          Voller Bericht (
                                      Akte pro Kunde             Präsentationsansicht
 ```
 
-Der Vergleich ist reine Logik ohne KI (bestätigt). Die App baut keine Verbindung nach aussen auf. Einzige Ausnahme ist die Update-Funktion (Abschnitt 20), und nur auf Klick (bestätigt).
+Der Vergleich ist reine Logik ohne KI (bestätigt). Die App baut keine Verbindung nach aussen auf. Ausnahmen sind die Update-Funktion (Abschnitt 20) und die KI-Hinweise zu Ereignissen (Abschnitt 21), beide nur auf Klick (bestätigt).
 
 ## 6. Sammler
 
@@ -291,7 +291,7 @@ Guy hat Variante B «Dossier» gewählt, für App und Berichte. Vorlagen: `docs/
 
 - **Eine Seite mit drei Befunden:** je Befund Titel, Schwere in Worten, Begründung, Massnahme, Quelle. Dazu Datum der Daten und Regelstand.
 - **Voller Bericht:** alle Befunde nach Bereich, «nicht prüfbar» mit Grund, akzeptierte Abweichungen mit Begründung, Stabilität mit Zeitraum und Anzahl Worker, benutzte Schwellenwerte, Liste der Quellen.
-- Ausgabe als Word und PDF. Texte stammen aus den Regeln und vom Berater, nicht von einer KI (bestätigt).
+- Ausgabe als Word und PDF. Texte stammen aus den Regeln und vom Berater (bestätigt). Ein KI-Hinweis (Abschnitt 21) kommt nur hinein, wenn der Berater ihn übernimmt.
 
 ## 12. Etappen der ersten Version (Annahme)
 
@@ -362,6 +362,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 | Zugriff auf Release Master und IT-Dashboard | Erledigt am 26.12.2026, beide sind öffentlich lesbar |
 | Zugriff auf den Citrix Monitor Service, genaue Feldnamen, Citrix DaaS (Abschnitt 19) | Vor Etappe 8 |
 | Schwellen für Auslastung, Anmeldedauer und Containergrösse | Vor Etappe 8 |
+| KI-Hinweise: Anbieter, Modell, Kosten, Umgang mit verräterischen Quellennamen (Abschnitt 21) | Teilplan für Etappe 5 |
 | Markenabklärung zum Namen | Vor dem Marktauftritt |
 
 ## 17. Dem Umsetzenden überlassen
@@ -443,3 +444,19 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 - Ein Container kann sich nicht selbst ersetzen. In Docker zeigt die App die neue Version und den Befehl zum Aktualisieren (Annahme)
 
 **Offen bis Etappe 3b:** Weg des Docker-Abbilds auf das Gerät. Vorschlag: als Datei im Release, damit derselbe Schlüssel genügt.
+
+## 21. KI-Hinweise zu Ereignissen (bestätigt am 26.12.2026)
+
+Guy möchte auch zu Warnungen und Fehlern ohne geprüfte Regel eine mögliche Ursache und eine Empfehlung. Die Hinweise kommen von einem KI-Dienst im Internet. Bau in Etappe 5.
+
+- Der Vergleich mit den Vorgaben der Hersteller bleibt reine Logik ohne KI. Ein KI-Hinweis ist nie ein Befund und zählt in keiner Übersicht mit
+- Nur für Ereignisse ohne geprüfte Regel
+- Abfrage nur per Klick (bestätigt). Übertragen werden nur Quelle und ID des Ereignisses (bestätigt), also keine Meldungstexte und keine Namen von Servern, Benutzern oder Kunden
+- Auch der Name einer Quelle kann den Kunden verraten, etwa bei selbst entwickelten Programmen. Vor dem Senden zeigt die App deshalb genau, was übertragen wird (Annahme)
+- Jeder Hinweis trägt «KI-Vermutung, nicht geprüft». In einen Bericht kommt er erst, wenn der Berater ihn übernimmt, und bleibt dort gekennzeichnet (Annahme)
+- Standard ist ausgeschaltet. Eingeschaltet wird je Akte, sobald der Kunde zugestimmt hat (Annahme)
+- Für den Schlüssel des KI-Dienstes gilt dasselbe wie für den Leseschlüssel in Abschnitt 20
+- Der Sammler ist nicht betroffen, er überträgt weiterhin nichts
+- Im Demo-Modus gesperrt (Annahme)
+
+**Offen bis zum Teilplan für Etappe 5:** Anbieter, Modell und Kosten.

@@ -1,0 +1,6 @@
+{
+  "name": "assessment-assistent-ui-durchlauf",
+  "private": true,
+  "scripts": { "test": "node durchlauf.js" },
+  "devDependencies": { "playwright": "1.63.0" }
+}
