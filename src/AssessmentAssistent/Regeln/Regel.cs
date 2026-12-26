@@ -7,12 +7,37 @@ public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl 
 /// <summary>Was geprüft wird. Von mehreren Pfaden zählt der erste, der in den Daten vorhanden ist.</summary>
 public sealed record Bedingung(IReadOnlyList<string> Pfade, Vergleich Vergleich, IReadOnlyList<string> Sollwerte);
 
+public sealed record EreignisId(string Quelle, int Id);
+
+public enum Zaehlweise { Summe, Hoechste }
+
+public enum Geraeteart { NurEntra, Server2025 }
+
+/// <param name="AbEinem">Ein einzelnes Ereignis genügt. Sonst gelten die Schwellen aus den Einstellungen.</param>
+/// <param name="Zaehlweise">«Hoechste»: Mehrere Ereignisse melden dasselbe Problem, pro Worker zählt nur das häufigste.</param>
+/// <param name="NichtNeben">Zählt nicht, wenn dasselbe Programm auf demselben Worker auch hier vorkommt.</param>
+public sealed record Ereignisbedingung(IReadOnlyList<EreignisId> Ereignisse, bool AbEinem, Zaehlweise Zaehlweise, EreignisId? NichtNeben);
+
+/// <summary>Bekannte harmlose Ereignisse, mit Quelle des Herstellers.</summary>
+public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, string? Textklasse, Geraeteart? NurAuf, string Quelle, DateOnly GeprueftAm);
+
+/// <summary>Alle Werte sind Erfahrungswerte von fleXunite, keine Vorgaben eines Herstellers.</summary>
+/// <param name="MindestensWorker">Gleiches Ereignis auf so vielen Workern gilt als Muster.</param>
+/// <param name="MindestensAnzahl">So viele gleiche Ereignisse im gelesenen Zeitraum gelten als Muster.</param>
+/// <param name="WarnfristTage">Ältere Prüfdaten von Regeln werden gemeldet.</param>
+public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
+
+/// <summary>Genau eines von «Pruefung» und «Ereignis» ist gesetzt.</summary>
 /// <param name="NurWenn">Trifft diese Bedingung nicht zu, ist die Regel «nicht anwendbar».</param>
 /// <param name="Standardwert">Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</param>
 /// <param name="Erfahrungswert">Der Sollwert stammt von fleXunite, nicht vom Hersteller.</param>
-public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung Pruefung, Bedingung? NurWenn,
-    string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert);
+public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung? Pruefung, Bedingung? NurWenn,
+    string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert,
+    Ereignisbedingung? Ereignis = null);
 
 public sealed record Regelfehler(string Datei, string Grund);
 
-public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadOnlyList<Regelfehler> Fehler);
+public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadOnlyList<Regelfehler> Fehler)
+{
+    public IReadOnlyList<Ausnahme> Ausnahmen { get; init; } = [];
+}

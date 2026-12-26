@@ -150,6 +150,24 @@ public sealed class BewertungenTests : IDisposable
     }
 
     [Fact]
+    public void Geaenderte_Ausnahme_aendert_die_Pruefsumme()
+    {
+        Importiere();
+        var vorher = _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256;
+        File.WriteAllText(Path.Combine(_ordner, "AUS-001.yaml"), "art: ausnahme\nid: AUS-001\nereignis: X/1\ncode: a\nquelle: https://example.com/a\ngeprueft_am: 2026-12-26\n");
+        Assert.NotEqual(vorher, _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256);
+    }
+
+    [Fact]
+    public void Bewertung_aus_einer_Version_ohne_Ereignisregeln_bleibt_lesbar()
+    {
+        Importiere();
+        var vorher = _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner));
+        using (var v = _test.Db.Oeffnen()) v.Fuehre("UPDATE ergebnis SET inhalt=json_remove(inhalt, '$.Auffaellig', '$.Regel.Ereignis')");
+        Assert.Equal(JsonSerializer.Serialize(vorher), JsonSerializer.Serialize(_bewertungen.Aktuelle(_id)));
+    }
+
+    [Fact]
     public void Abgeschlossene_Akte_wird_nicht_neu_bewertet()
     {
         Importiere();

@@ -50,9 +50,9 @@ public sealed class RegelLaderTests : IDisposable
         var r = Assert.Single(satz.Regeln);
         Assert.Equal("FSL-001", r.Id);
         Assert.Equal(Schwere.Hoch, r.Schwere);
-        Assert.Equal(Vergleich.Gleich, r.Pruefung.Vergleich);
-        Assert.Equal([@"fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled"], r.Pruefung.Pfade);
-        Assert.Equal(["1"], r.Pruefung.Sollwerte);
+        Assert.Equal(Vergleich.Gleich, r.Pruefung!.Vergleich);
+        Assert.Equal([@"fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled"], r.Pruefung!.Pfade);
+        Assert.Equal(["1"], r.Pruefung!.Sollwerte);
         Assert.Equal(new DateOnly(2026, 12, 26), r.GeprueftAm);
         Assert.Null(r.NurWenn);
         Assert.Null(r.Standardwert);
@@ -135,7 +135,89 @@ public sealed class RegelLaderTests : IDisposable
     public void Fehlt_kommt_ohne_Sollwert_aus()
     {
         Schreibe(Ohne("sollwert").Replace("vergleich: gleich", "vergleich: fehlt"));
-        Assert.Empty(Assert.Single(Laden().Regeln).Pruefung.Sollwerte);
+        Assert.Empty(Assert.Single(Laden().Regeln).Pruefung!.Sollwerte);
+    }
+
+    private const string Ereignisregel = """
+        id: EVT-020
+        titel: Unerwarteter Neustart
+        bereich: ereignis
+        gilt_fuer: citrix-worker
+        ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]
+        ab: schwelle
+        zaehlweise: hoechste
+        schwere: hoch
+        begruendung: Warum das wichtig ist.
+        massnahme: Was zu tun ist.
+        quelle: https://example.com/quelle
+        geprueft_am: 2026-12-26
+        """;
+
+    private const string Ausnahme = """
+        art: ausnahme
+        id: AUS-002
+        ereignis: NETLOGON/5719
+        code: "0xC00000E5"
+        nur_auf: server-2025
+        quelle: https://example.com/quelle
+        geprueft_am: 2026-12-26
+        """;
+
+    [Fact]
+    public void Ereignisregel_wird_geladen()
+    {
+        Schreibe(Ereignisregel);
+        Schreibe(Ereignisregel.Replace("EVT-020", "EVT-021").Replace("ab: schwelle", "ab: 1").Replace("zaehlweise: hoechste", "nicht_neben: Application Error/1000"), "b.yaml");
+        var satz = Laden();
+        Assert.Empty(satz.Fehler);
+        var (a, b) = (satz.Regeln[0], satz.Regeln[1]);
+        Assert.Equal([new("Microsoft-Windows-Kernel-Power", 41), new("EventLog", 6008)], a.Ereignis!.Ereignisse);
+        Assert.Equal((false, Zaehlweise.Hoechste, null), (a.Ereignis.AbEinem, a.Ereignis.Zaehlweise, a.Ereignis.NichtNeben));
+        Assert.Equal((true, Zaehlweise.Summe, new EreignisId("Application Error", 1000)), (b.Ereignis!.AbEinem, b.Ereignis.Zaehlweise, b.Ereignis.NichtNeben));
+        Assert.Null(a.Pruefung);
+        Assert.All(satz.Regeln, r => Assert.True(r.Erfahrungswert));
+    }
+
+    [Theory]
+    [InlineData("ab: schwelle", "ab: schwelle\npfad: ereignis/Gruppen", "Feld pfad passt nicht zu einer Ereignisregel")]
+    [InlineData("ab: schwelle", "ab: schwelle\nerfahrungswert: false", "Feld erfahrungswert passt nicht zu einer Ereignisregel")]
+    [InlineData("[Microsoft-Windows-Kernel-Power/41, EventLog/6008]", "Application Error", "Ereignis braucht die Form Quelle/ID: Application Error")]
+    [InlineData("[Microsoft-Windows-Kernel-Power/41, EventLog/6008]", "Application Error/x", "Ereignis braucht die Form Quelle/ID: Application Error/x")]
+    [InlineData("ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]", "", "Feld fehlt: ereignis")]
+    [InlineData("ab: schwelle", "ab: 5", "Unbekannter Wert für ab: 5")]
+    [InlineData("ab: schwelle", "", "Feld fehlt: ab")]
+    [InlineData("citrix-worker", "verwaltungsserver", "Ereignisregeln gelten nur für citrix-worker")]
+    public void Falsche_Ereignisregel(string alt, string neu, string grund) { Schreibe(Ereignisregel.Replace(alt, neu)); ErwarteFehler(grund); }
+
+    [Fact]
+    public void Ereignis_nur_im_Bereich_ereignis() { Schreibe(Gueltig + "\nereignis: Application Error/1000\n"); ErwarteFehler("Feld ereignis passt nur zu bereich: ereignis"); }
+
+    [Fact]
+    public void Ausnahme_wird_geladen()
+    {
+        Schreibe(Ausnahme);
+        var satz = Laden();
+        Assert.Empty(satz.Fehler);
+        Assert.Empty(satz.Regeln);
+        Assert.Equal([new("AUS-002", new("NETLOGON", 5719), "0xC00000E5", null, Geraeteart.Server2025, "https://example.com/quelle", new(2026, 12, 26))], satz.Ausnahmen);
+        Assert.Equal(["AUS-002"], RegelLader.Veraltet(satz, new DateOnly(2027, 12, 26), 180));
+    }
+
+    [Theory]
+    [InlineData("quelle: https://example.com/quelle", "", "Quelle fehlt")]
+    [InlineData("nur_auf: server-2025", "nur_auf: server-1999", "Unbekannter Wert für nur_auf: server-1999")]
+    [InlineData("nur_auf: server-2025", "schwere: hoch", "Unbekanntes Feld: schwere")]
+    [InlineData("code: \"0xC00000E5\"", "", "Eine Ausnahme braucht code oder textklasse")]
+    [InlineData("art: ausnahme", "art: regel", "Unbekannter Wert für art: regel")]
+    public void Falsche_Ausnahme(string alt, string neu, string grund) { Schreibe(Ausnahme.Replace(alt, neu)); ErwarteFehler(grund); }
+
+    [Fact]
+    public void Regel_und_Ausnahme_mit_gleicher_Id()
+    {
+        Schreibe(Gueltig, "a.yaml");
+        Schreibe(Ausnahme.Replace("AUS-002", "FSL-001"), "b.yaml");
+        var satz = Laden();
+        Assert.Equal((0, 0, 2), (satz.Regeln.Count, satz.Ausnahmen.Count, satz.Fehler.Count));
     }
 
     [Fact]
@@ -176,8 +258,8 @@ public sealed class RegelLaderTests : IDisposable
     {
         Schreibe(Ohne("pfad").Replace("sollwert: 1", "sollwert: [1, 2.10]") + "\npfad:\n  - a/b\n  - c/d\n");
         var r = Assert.Single(Laden().Regeln);
-        Assert.Equal(["a/b", "c/d"], r.Pruefung.Pfade);
-        Assert.Equal(["1", "2.10"], r.Pruefung.Sollwerte);
+        Assert.Equal(["a/b", "c/d"], r.Pruefung!.Pfade);
+        Assert.Equal(["1", "2.10"], r.Pruefung!.Sollwerte);
     }
 
     [Fact]

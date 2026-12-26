@@ -25,7 +25,7 @@ public static class BefundApi
         {
             satz.Stand,
             Anzahl = satz.Regeln.Count,
-            Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage).Select(r => r.Id),
+            Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage),
             satz.Fehler,
         });
     }

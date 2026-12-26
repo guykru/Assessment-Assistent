@@ -1,0 +1,161 @@
+using System.Text.Json;
+
+namespace AssessmentAssistent.Regeln;
+
+/// <param name="TageGelesen">Kürzester Zeitraum aller lesbaren Protokolle. Leer, wenn kein Protokoll einen Eintrag hat.</param>
+public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTime? LetzterStart, double? TageGelesen, int TageGewaehlt);
+
+public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker);
+
+/// <summary>Wertet die Ereignisse aller Worker aus. Reine Logik wie <see cref="Pruefer"/>.</summary>
+public static class Ereignisse
+{
+    public const string Bereich = "ereignis";
+    private const string KeinEreignis = "kein Ereignis";
+    private static readonly string[] Stufen = ["Kritisch", "Fehler", "Warnung"];
+    // So nennt der Sammler eine Quelle, die es auf dem System gar nicht gibt. Alles andere ist eine echte Lücke.
+    private static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
+
+    private sealed record Gruppe(string System, EreignisId Ereignis, string Stufe, string Programm, string Modul, string Code, string Textklasse, int Anzahl);
+
+    /// <summary>Alle Treffer mit gleichem Programm und gleichem Modul. Anzahl je Worker.</summary>
+    private sealed record Haeufung(string Programm, string Modul, string Code, IReadOnlyDictionary<string, int> JeWorker)
+    {
+        public int Anzahl => JeWorker.Values.Sum();
+    }
+
+    /// <param name="worker">Alle Worker der Akte, nach Name geordnet.</param>
+    public static Ergebnis Pruefe(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
+    {
+        var b = regel.Ereignis ?? throw new ArgumentException("Keine Ereignisregel", nameof(regel));
+        var haeufungen = Haeufungen(b, worker.SelectMany(s => Treffer(b, ausnahmen, s)));
+        Haeufung[] auffaellig = [.. haeufungen.Where(h => b.AbEinem || h.JeWorker.Count >= schwellen.MindestensWorker || h.Anzahl >= schwellen.MindestensAnzahl)];
+
+        Einzelergebnis[] einzeln = [.. worker.Select(s =>
+        {
+            var anzahl = auffaellig.Sum(h => h.JeWorker.GetValueOrDefault(s.System));
+            if (anzahl > 0) return new Einzelergebnis(s.System, Status.Abweichend, $"{anzahl}-mal", "");
+            if (Luecke(b, s) is { } grund) return new(s.System, Status.NichtPruefbar, "", grund);
+            var darunter = haeufungen.Sum(h => h.JeWorker.GetValueOrDefault(s.System));
+            return new(s.System, Status.Erfuellt, darunter > 0 ? $"{darunter}-mal" : KeinEreignis, "");
+        })];
+
+        int Zahl(Status s) => einzeln.Count(e => e.Status == s);
+        var status = auffaellig.Length > 0 ? Status.Abweichend : Zahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar : Status.Erfuellt;
+        var gruende = new[] { Bewerter.Luecken(einzeln) }.Concat(worker.Select(s => Verkuerzt(b, s))).Where(g => g.Length > 0);
+        return new(regel, status, Gelesen(haeufungen, auffaellig), string.Join("; ", gruende), Zahl(Status.Abweichend), Zahl(Status.Abweichend) + Zahl(Status.Erfuellt), einzeln,
+            [.. auffaellig.Select(h => new Auffaelligkeit(h.Programm, h.Modul, h.Code, h.Anzahl, h.JeWorker.Count))]);
+    }
+
+    /// <summary>Wie weit die Protokolle jedes Workers zurückreichen.</summary>
+    public static IReadOnlyList<Zeitraum> Zeitraeume(IReadOnlyList<SystemDaten> worker) =>
+        [.. worker.Where(s => s.Daten.ContainsKey(Bereich)).OrderBy(s => s.System, StringComparer.Ordinal).Select(s =>
+        {
+            var daten = s.Daten[Bereich];
+            var kuerzestes = Liste(daten, "Protokolle").Where(p => Tage(p) is not null).OrderBy(p => Tage(p)).ThenBy(p => Text(p, "Name"), StringComparer.Ordinal)
+                .Select(p => (JsonElement?)p).FirstOrDefault();
+            return new Zeitraum(s.System, kuerzestes is { } k ? Zeit(k, "AeltesterEintrag") : null, Zeit(daten, "LetzterStart"),
+                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"));
+        })];
+
+    /// <summary>Warnungen und Fehler, zu denen es weder eine Regel noch eine zutreffende Ausnahme gibt.</summary>
+    public static IReadOnlyList<OhneRegel> OhneGeprueft(Regelsatz satz, IReadOnlyList<SystemDaten> worker)
+    {
+        var geregelt = satz.Regeln.Where(r => r.Ereignis is not null).SelectMany(r => r.Ereignis!.Ereignisse).ToArray();
+        return [.. worker.SelectMany(s => Gruppen(s, "Gruppen").Concat(Gruppen(s, "Weitere"))
+                .Where(g => Stufen.Contains(g.Stufe) && !geregelt.Any(e => Gleich(e, g.Ereignis)) && !satz.Ausnahmen.Any(a => Trifft(a, g, s))))
+            .GroupBy(g => (Quelle: g.Ereignis.Quelle.ToUpperInvariant(), g.Ereignis.Id, g.Stufe))
+            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, g.Sum(x => x.Anzahl), g.Select(x => x.System).Distinct().Count()))
+            .OrderByDescending(o => o.Anzahl).ThenBy(o => o.Quelle, StringComparer.Ordinal).ThenBy(o => o.Id).ThenBy(o => o.Stufe, StringComparer.Ordinal)];
+    }
+
+    private static IEnumerable<Gruppe> Treffer(Ereignisbedingung b, IReadOnlyList<Ausnahme> ausnahmen, SystemDaten s)
+    {
+        Gruppe[] alle = [.. Gruppen(s, "Gruppen")];
+        return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis)) && !ausnahmen.Any(a => Trifft(a, g, s))
+            && !(b.NichtNeben is { } neben && alle.Any(n => Gleich(neben, n.Ereignis) && n.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private static Haeufung[] Haeufungen(Ereignisbedingung b, IEnumerable<Gruppe> treffer) =>
+        [.. treffer.GroupBy(g => (g.Programm.ToUpperInvariant(), g.Modul.ToUpperInvariant())).Select(h => new Haeufung(
+                Erster(h.Select(g => g.Programm)), Erster(h.Select(g => g.Modul)),
+                h.Where(g => g.Code.Length > 0).GroupBy(g => g.Code, StringComparer.Ordinal).OrderByDescending(c => c.Sum(g => g.Anzahl)).ThenBy(c => c.Key, StringComparer.Ordinal)
+                    .FirstOrDefault()?.Key ?? "",
+                h.GroupBy(g => g.System).ToDictionary(w => w.Key, w =>
+                {
+                    var jeEreignis = w.GroupBy(g => g.Ereignis).Select(e => e.Sum(g => g.Anzahl));
+                    return b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Max() : jeEreignis.Sum();
+                })))
+            .OrderByDescending(h => h.Anzahl).ThenBy(h => h.Programm, StringComparer.Ordinal).ThenBy(h => h.Modul, StringComparer.Ordinal)];
+
+    /// <summary>Warum ein Worker keine Aussage zulässt. Von gleichwertigen Quellen genügt eine, solange die übrigen nicht vorhanden sind.</summary>
+    private static string? Luecke(Ereignisbedingung b, SystemDaten s)
+    {
+        if (Pruefer.BereichFehlt(Bereich, s) is { } fehlt) return fehlt;
+        string[] gruende = [.. b.Ereignisse.Select(e => QuelleVon(e, s) is not { } q ? $"{e.Quelle} {e.Id} wurde nicht gelesen"
+            : Wahr(q, "Gelesen") ? "" : Text(q, "Grund") is { Length: > 0 } g ? g : $"{e.Quelle} {e.Id} wurde nicht gelesen")];
+        return gruende.FirstOrDefault(g => g.Length > 0 && !NichtVorhanden.Contains(g)) ?? (gruende.Contains("") ? null : gruende[0]);
+    }
+
+    /// <summary>Weist auf einen kürzeren Zeitraum hin. Hochgerechnet wird nie.</summary>
+    private static string Verkuerzt(Ereignisbedingung b, SystemDaten s)
+    {
+        if (!s.Daten.TryGetValue(Bereich, out var daten)) return "";
+        var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
+        var tage = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name"))).Min(Tage);
+        var gewaehlt = Zahl(daten, "TageGewaehlt");
+        return tage < gewaehlt ? $"{s.System}: gelesen {(int)tage} von {gewaehlt} Tagen" : "";
+    }
+
+    private static string Gelesen(Haeufung[] alle, Haeufung[] auffaellig)
+    {
+        if (alle.Length == 0) return KeinEreignis;
+        if (auffaellig.Length == 0) return $"{(alle.Length > 1 ? "höchstens " : "")}{Menge(alle[0])}, unter der Schwelle";
+        var h = auffaellig[0];
+        var was = h.Programm + (h.Modul.Length > 0 ? $"{(h.Programm.Length > 0 ? ", " : "")}auffällig in Verbindung mit {h.Modul}" : "");
+        var mehr = auffaellig.Length switch { 1 => "", 2 => " und 1 weiteres", var n => $" und {n - 1} weitere" };
+        return (was.Length > 0 ? was + ": " : "") + Menge(h) + mehr;
+    }
+
+    private static string Menge(Haeufung h) => $"{h.Anzahl}-mal auf {h.JeWorker.Count} {(h.JeWorker.Count == 1 ? "Worker" : "Workern")}";
+
+    private static bool Trifft(Ausnahme a, Gruppe g, SystemDaten s) => Gleich(a.Ereignis, g.Ereignis)
+        && (a.Code is null || a.Code.Equals(g.Code, StringComparison.OrdinalIgnoreCase))
+        && (a.Textklasse is null || a.Textklasse == g.Textklasse)
+        && (a.NurAuf is not { } art || IstArt(art, s));
+
+    /// <summary>Nur bei klarer Angabe wahr. Im Zweifel bleibt das Ereignis sichtbar.</summary>
+    private static bool IstArt(Geraeteart art, SystemDaten s)
+    {
+        if (!s.Daten.TryGetValue("version", out var version)) return false;
+        if (art == Geraeteart.NurEntra) return Feld(version, "Geraet") is { } g && Wahr(g, "InEntra") && Feld(g, "InDomaene")?.ValueKind == JsonValueKind.False;
+        // Build 26100 heisst auch Windows 11 24H2.
+        return Feld(version, "Windows") is { } w && Text(w, "Build").StartsWith("10.0.26100.", StringComparison.Ordinal)
+            && Text(w, "InstallationType").StartsWith("Server", StringComparison.Ordinal);
+    }
+
+    private static bool Gleich(EreignisId a, EreignisId b) => a.Id == b.Id && a.Quelle.Equals(b.Quelle, StringComparison.OrdinalIgnoreCase);
+
+    private static string Erster(IEnumerable<string> namen) => namen.Order(StringComparer.Ordinal).First();
+
+    private static JsonElement? QuelleVon(EreignisId e, SystemDaten s) => Liste(s.Daten[Bereich], "Quellen")
+        .Where(q => Text(q, "Quelle").Equals(e.Quelle, StringComparison.OrdinalIgnoreCase) && Liste(q, "Ids").Any(i => i.ValueKind == JsonValueKind.Number && i.TryGetInt32(out var id) && id == e.Id))
+        .Select(q => (JsonElement?)q).FirstOrDefault();
+
+    private static IEnumerable<Gruppe> Gruppen(SystemDaten s, string feld) => !s.Daten.TryGetValue(Bereich, out var daten) ? [] : Liste(daten, feld)
+        .Select(g => new Gruppe(s.System, new(Text(g, "Quelle"), Zahl(g, "Id")), Text(g, "Stufe"), Text(g, "Programm"), Text(g, "Modul"), Text(g, "Code"), Text(g, "Textklasse"), Zahl(g, "Anzahl")))
+        .Where(g => g.Anzahl > 0);
+
+    // PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.
+    private static IEnumerable<JsonElement> Liste(JsonElement e, string feld) =>
+        Feld(e, feld) is not { } wert ? [] : wert.ValueKind == JsonValueKind.Array ? wert.EnumerateArray() : [wert];
+
+    private static JsonElement? Feld(JsonElement e, string feld) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(feld, out var wert) && wert.ValueKind != JsonValueKind.Null ? wert : null;
+
+    private static string Text(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.String } t ? t.GetString()! : "";
+    private static int Zahl(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.Number } z && z.TryGetInt32(out var n) ? n : 0;
+    private static bool Wahr(JsonElement e, string feld) => Feld(e, feld)?.ValueKind == JsonValueKind.True;
+    private static double? Tage(JsonElement protokoll) => Feld(protokoll, "TageGelesen") is { ValueKind: JsonValueKind.Number } z ? z.GetDouble() : null;
+    private static DateTime? Zeit(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.String } t && t.TryGetDateTime(out var zeit) ? zeit : null;
+}

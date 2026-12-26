@@ -21,8 +21,9 @@ public sealed class Bewertungen(Datenbank db)
         var systeme = Importe.Daten(v, akteId);
         if (!systeme.Any(s => s.Modus == "Worker")) throw new Abgelehnt(409, "Für die Bewertung fehlt noch das ZIP «Worker».");
 
-        var (am, schwellen, ergebnisse) = (DateTime.UtcNow, Einstellungen.Lesen(v), Bewerter.Bewerte(satz, systeme));
-        var summe = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(satz.Regeln, Format)));
+        var (am, schwellen) = (DateTime.UtcNow, Einstellungen.Lesen(v));
+        var ergebnisse = Bewerter.Bewerte(satz, systeme, schwellen);
+        var summe = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { satz.Regeln, satz.Ausnahmen }, Format)));
         var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES($1, $2, $3, $4, $5)",
             akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen));
         foreach (var e in ergebnisse)

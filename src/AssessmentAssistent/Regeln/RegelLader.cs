@@ -11,11 +11,17 @@ public static partial class RegelLader
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
          "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn"];
+    private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "nur_wenn"];
+    private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "geprueft_am"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert"];
 
     private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig("citrix-worker", "verwaltungsserver", "entra-id");
     private static readonly Dictionary<string, bool> JaNein = new() { ["true"] = true, ["false"] = false };
+    private static readonly Dictionary<string, bool> Ab = new() { ["1"] = true, ["schwelle"] = false };
+    private static readonly Dictionary<string, Zaehlweise> Zaehlweisen = new() { ["summe"] = Zaehlweise.Summe, ["hoechste"] = Zaehlweise.Hoechste };
+    private static readonly Dictionary<string, Geraeteart> Geraete = new() { ["nur-entra"] = Geraeteart.NurEntra, ["server-2025"] = Geraeteart.Server2025 };
     private static readonly Dictionary<string, Schwere> Schweren =
         new() { ["hoch"] = Schwere.Hoch, ["mittel"] = Schwere.Mittel, ["tief"] = Schwere.Tief };
     private static readonly Dictionary<string, Vergleich> Vergleiche = new()
@@ -28,47 +34,56 @@ public static partial class RegelLader
 
     public static Regelsatz Laden(string ordner)
     {
-        var gelesen = new List<(string Datei, Regel Regel)>();
+        var gelesen = new List<(string Datei, Regel? Regel, Ausnahme? Ausnahme)>();
         var fehler = new List<Regelfehler>();
         foreach (var pfad in Directory.GetFiles(ordner, "*.yaml", SearchOption.AllDirectories))
         {
             var datei = Path.GetRelativePath(ordner, pfad).Replace('\\', '/');
-            try { gelesen.Add((datei, Lesen(File.ReadAllText(pfad)))); }
+            try { var (regel, ausnahme) = Lesen(File.ReadAllText(pfad)); gelesen.Add((datei, regel, ausnahme)); }
             catch (Ungueltig e) { fehler.Add(new(datei, e.Message)); }
             catch (YamlException e) { fehler.Add(new(datei, $"Datei ist nicht lesbar, Zeile {e.Start.Line}")); }
         }
 
-        var gueltig = new List<Regel>();
-        foreach (var gruppe in gelesen.GroupBy(g => g.Regel.Id, StringComparer.OrdinalIgnoreCase))
+        var (gueltig, ausnahmen) = (new List<Regel>(), new List<Ausnahme>());
+        foreach (var gruppe in gelesen.GroupBy(g => g.Regel?.Id ?? g.Ausnahme!.Id, StringComparer.OrdinalIgnoreCase))
         {
-            if (gruppe.Count() == 1) gueltig.Add(gruppe.First().Regel);
+            if (gruppe.Count() == 1)
+            {
+                if (gruppe.First() is { Regel: { } regel }) gueltig.Add(regel);
+                else ausnahmen.Add(gruppe.First().Ausnahme!);
+            }
             else fehler.AddRange(gruppe.Select(g => new Regelfehler(g.Datei, $"Regel-ID {gruppe.Key.ToUpperInvariant()} ist doppelt")));
         }
 
         var stand = Path.Combine(ordner, "STAND");
         return new(File.Exists(stand) ? File.ReadAllText(stand).Trim() : "unbekannt",
             [.. gueltig.OrderBy(r => r.Id, StringComparer.Ordinal)],
-            [.. fehler.OrderBy(f => f.Datei, StringComparer.Ordinal)]);
+            [.. fehler.OrderBy(f => f.Datei, StringComparer.Ordinal)])
+        { Ausnahmen = [.. ausnahmen.OrderBy(a => a.Id, StringComparer.Ordinal)] };
     }
 
-    /// <summary>Regeln, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
-    public static IReadOnlyList<Regel> Veraltet(Regelsatz satz, DateOnly heute, int warnfristTage) =>
-        [.. satz.Regeln.Where(r => heute.DayNumber - r.GeprueftAm.DayNumber > warnfristTage)];
+    /// <summary>IDs der Regeln und Ausnahmen, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
+    public static IReadOnlyList<string> Veraltet(Regelsatz satz, DateOnly heute, int warnfristTage) =>
+        [.. satz.Regeln.Select(r => (r.Id, r.GeprueftAm)).Concat(satz.Ausnahmen.Select(a => (a.Id, a.GeprueftAm)))
+            .Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Id)];
 
-    private static Regel Lesen(string yaml)
+    private static (Regel?, Ausnahme?) Lesen(string yaml)
     {
         var strom = new YamlStream();
         strom.Load(new StringReader(yaml));
         if (strom.Documents.Count != 1 || strom.Documents[0].RootNode is not YamlMappingNode wurzel)
             throw new Ungueltig("Datei ist nicht lesbar: Es wird genau eine Regel erwartet");
 
-        var f = FelderVon(wurzel, Felder, "");
+        var istAusnahme = wurzel.Children.ContainsKey("art");
+        var f = FelderVon(wurzel, istAusnahme ? FelderAusnahme : [.. Felder, .. FelderEreignis], "");
         var quelle = Text(f, "quelle") ?? throw new Ungueltig("Quelle fehlt");
         if (!Uri.TryCreate(quelle, UriKind.Absolute, out var adresse) || adresse.Scheme != Uri.UriSchemeHttps)
             throw new Ungueltig("Quelle ist keine https-Adresse");
         var datum = Text(f, "geprueft_am") ?? throw new Ungueltig("Prüfdatum fehlt");
         if (!DateOnly.TryParseExact(datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var geprueftAm))
             throw new Ungueltig("Prüfdatum ist kein Datum in der Form 2026-12-26");
+
+        if (istAusnahme) return (null, LiesAusnahme(f, quelle, geprueftAm));
 
         Bedingung? nurWenn = null;
         if (f.TryGetValue("nur_wenn", out var knoten))
@@ -77,11 +92,41 @@ public static partial class RegelLader
             nurWenn = LiesBedingung(FelderVon(m, FelderNurWenn, "nur_wenn."), "nur_wenn.");
         }
 
-        return new Regel(Pflicht(f, "id"), Pflicht(f, "titel"), Wahl(f, "bereich", Bereiche), Wahl(f, "gilt_fuer", Ziele),
-            LiesBedingung(f, ""), nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
+        var bereich = Wahl(f, "bereich", Bereiche);
+        var ereignis = bereich == Ereignisse.Bereich ? LiesEreignis(f) : null;
+        if (ereignis is null && FelderEreignis.FirstOrDefault(f.ContainsKey) is { } fremd) throw new Ungueltig($"Feld {fremd} passt nur zu bereich: ereignis");
+
+        return (new Regel(Pflicht(f, "id"), Pflicht(f, "titel"), bereich, Wahl(f, "gilt_fuer", Ziele),
+            ereignis is null ? LiesBedingung(f, "") : null, nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
             Pflicht(f, "begruendung"), Pflicht(f, "massnahme"), quelle, geprueftAm,
-            f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein));
+            ereignis is not null || (f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein)), ereignis), null);
     }
+
+    private static Ereignisbedingung LiesEreignis(Dictionary<string, YamlNode> f)
+    {
+        if (NurEinstellung.FirstOrDefault(f.ContainsKey) is { } fremd) throw new Ungueltig($"Feld {fremd} passt nicht zu einer Ereignisregel");
+        if (Wahl(f, "gilt_fuer", Ziele) != "citrix-worker") throw new Ungueltig("Ereignisregeln gelten nur für citrix-worker");
+        var ereignisse = Liste(f, "ereignis");
+        if (ereignisse.Count == 0) throw new Ungueltig("Feld fehlt: ereignis");
+        return new([.. ereignisse.Select(LiesId)], Wahl(f, "ab", Ab), f.ContainsKey("zaehlweise") ? Wahl(f, "zaehlweise", Zaehlweisen) : Zaehlweise.Summe,
+            Text(f, "nicht_neben") is { } neben ? LiesId(neben) : null);
+    }
+
+    private static Ausnahme LiesAusnahme(Dictionary<string, YamlNode> f, string quelle, DateOnly geprueftAm)
+    {
+        Wahl(f, "art", Gleichnamig("ausnahme"));
+        var (code, textklasse) = (Text(f, "code"), Text(f, "textklasse"));
+        // Ohne Einschränkung fiele das ganze Ereignis unbemerkt weg.
+        if (code is null && textklasse is null) throw new Ungueltig("Eine Ausnahme braucht code oder textklasse");
+        return new(Pflicht(f, "id"), LiesId(Pflicht(f, "ereignis")), code, textklasse, f.ContainsKey("nur_auf") ? Wahl(f, "nur_auf", Geraete) : null, quelle, geprueftAm);
+    }
+
+    private static EreignisId LiesId(string text) => Ereignis().Match(text) is { Success: true } m
+        ? new(m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture))
+        : throw new Ungueltig($"Ereignis braucht die Form Quelle/ID: {text}");
+
+    [GeneratedRegex(@"^(.*\S)/([0-9]{1,5})\z")]
+    private static partial Regex Ereignis();
 
     private static Bedingung LiesBedingung(Dictionary<string, YamlNode> f, string vor)
     {

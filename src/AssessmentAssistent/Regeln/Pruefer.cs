@@ -20,8 +20,9 @@ public static partial class Pruefer
 
     public static Einzelergebnis Pruefe(Regel regel, SystemDaten daten)
     {
+        var pruefung = regel.Pruefung ?? throw new ArgumentException("Ereignisregeln prüft «Ereignisse»", nameof(regel));
         // Der Bereich der Regel kommt zuerst: Fehlt er ganz, sagt auch «nur_wenn» nichts Verlässliches.
-        if (BereichFehlt(regel.Pruefung.Pfade[0], daten) is { } fehlt) return Ergebnis(Status.NichtPruefbar, "", fehlt);
+        if (BereichFehlt(pruefung.Pfade[0], daten) is { } fehlt) return Ergebnis(Status.NichtPruefbar, "", fehlt);
 
         if (regel.NurWenn is { } bedingung)
         {
@@ -30,7 +31,7 @@ public static partial class Pruefer
             if (zutreffend == Status.Abweichend) return Ergebnis(Status.NichtAnwendbar, "", "Voraussetzung trifft nicht zu");
         }
 
-        var (status, gelesen, warum) = Bewerte(regel.Pruefung, regel.Standardwert, daten);
+        var (status, gelesen, warum) = Bewerte(pruefung, regel.Standardwert, daten);
         return Ergebnis(status, gelesen, warum);
 
         Einzelergebnis Ergebnis(Status s, string wert, string grund) => new(daten.System, s, wert, grund);
@@ -46,7 +47,7 @@ public static partial class Pruefer
         return Vergleiche(b, JsonSerializer.SerializeToElement(standard), $"nicht gesetzt, Standard {standard}");
     }
 
-    private static string? BereichFehlt(string pfad, SystemDaten daten)
+    internal static string? BereichFehlt(string pfad, SystemDaten daten)
     {
         var name = pfad.Split('/')[0];
         if (!daten.Bereiche.TryGetValue(name, out var stand)) return $"Bereich {name} wurde nicht gelesen";
