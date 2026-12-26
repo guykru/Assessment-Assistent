@@ -95,7 +95,7 @@ Der Vergleich ist reine Logik ohne KI (bestätigt). Die App läuft ohne Netzwerk
 
 ### Bedienung
 
-Der Sammler öffnet ein Fenster und hat zusätzlich einen Textmodus ohne Fenster (bestätigt 26.12.2026). Vorlage: `docs/mockups/sammler-gui/`.
+Der Sammler öffnet ein Fenster und hat zusätzlich einen Textmodus ohne Fenster (bestätigt 26.12.2026). Vorlage: `docs/mockups/sammler-gui/`. Gestaltung im fleXunite-Stil wie die App, dunkel mit Logo (bestätigt 26.12.2026). Offen: Logo in der einzelnen `.ps1`-Datei einbetten; Schrift ist Segoe UI von Windows (Annahme).
 
 - Vor dem Start: Modus, Zeitraum, weitere Worker und die Leseliste mit den Quellen. Gestartet wird erst nach Bestätigung
 - Während des Lesens: Stand pro Bereich, Abbruch jederzeit, dann ohne ZIP (Annahme)
