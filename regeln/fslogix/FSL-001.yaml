@@ -1,0 +1,17 @@
+id: FSL-001
+titel: Neue Profilcontainer entstehen als VHD statt VHDX
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/VolumeType
+vergleich: gleich
+sollwert: vhdx
+standardwert: vhd
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+schwere: mittel
+begruendung: Microsoft zieht VHDX vor, weil es grössere Container erlaubt und seltener beschädigt wird. Ohne Einstellung entsteht VHD.
+massnahme: VolumeType auf VHDX stellen. Die Einstellung gilt nur für neue Container, bestehende VHD-Dateien separat umwandeln.
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
+geprueft_am: 2026-11-23

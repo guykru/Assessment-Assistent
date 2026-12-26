@@ -1,0 +1,40 @@
+id: DEF-003
+titel: Laufwerk oder heikler Ordner ist vom Virenschutz ausgenommen
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/ExclusionPath
+vergleich: fehlt
+sollwert:
+  - 'C:'
+  - 'C:\'
+  - 'C:\*'
+  - '%systemdrive%'
+  - '%systemdrive%\'
+  - 'C:\Temp'
+  - 'C:\Temp\'
+  - 'C:\Temp\*'
+  - 'C:\Users'
+  - 'C:\Users\'
+  - 'C:\Users\*'
+  - '%ProgramFiles%\Java'
+  - 'C:\Program Files\Java'
+  - '%windir%\Prefetch'
+  - 'C:\Windows\Prefetch'
+  - 'C:\Windows\Prefetch\'
+  - 'C:\Windows\Prefetch\*'
+  - '%windir%\System32\Spool'
+  - 'C:\Windows\System32\Spool'
+  - 'C:\Windows\System32\CatRoot2'
+  - '%windir%\Temp'
+  - 'C:\Windows\Temp'
+  - 'C:\Windows\Temp\'
+  - 'C:\Windows\Temp\*'
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: hoch
+begruendung: Schadsoftware bleibt in diesen Ordnern unerkannt. Microsoft führt sie als Ordner, die nicht ausgeschlossen werden sollen.
+massnahme: Ausschluss entfernen. Ist er für ein Programm nötig, nur die einzelne Datei oder den genauen Ordner ausschliessen und den Grund festhalten.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
+geprueft_am: 2026-12-20

@@ -1,0 +1,71 @@
+id: DEF-005
+titel: Heikles Programm ist vom Virenschutz ausgenommen
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Einstellungen/ExclusionProcess
+vergleich: fehlt
+sollwert:
+  - 'AcroRd32.exe'
+  - 'addinprocess.exe'
+  - 'addinprocess32.exe'
+  - 'addinutil.exe'
+  - 'bash.exe'
+  - 'bginfo.exe'
+  - 'bitsadmin.exe'
+  - 'cdb.exe'
+  - 'cmd.exe'
+  - 'cscript.exe'
+  - 'csi.exe'
+  - 'dbghost.exe'
+  - 'dbgsvc.exe'
+  - 'dnx.exe'
+  - 'dotnet.exe'
+  - 'excel.exe'
+  - 'fsi.exe'
+  - 'fsiAnyCpu.exe'
+  - 'iexplore.exe'
+  - 'java.exe'
+  - 'kd.exe'
+  - 'lxssmanager.dll'
+  - 'msbuild.exe'
+  - 'mshta.exe'
+  - 'ntkd.exe'
+  - 'ntsd.exe'
+  - 'outlook.exe'
+  - 'powerpnt.exe'
+  - 'powershell.exe'
+  - 'psexec.exe'
+  - 'rcsi.exe'
+  - 'schtasks.exe'
+  - 'svchost.exe'
+  - 'system.management.automation.dll'
+  - 'windbg.exe'
+  - 'winword.exe'
+  - 'wmic.exe'
+  - 'wscript.exe'
+  - 'wuauclt.exe'
+  - 'C:\Windows\System32\bitsadmin.exe'
+  - '%windir%\System32\bitsadmin.exe'
+  - 'C:\Windows\System32\cmd.exe'
+  - '%windir%\System32\cmd.exe'
+  - 'C:\Windows\System32\cscript.exe'
+  - '%windir%\System32\cscript.exe'
+  - 'C:\Windows\System32\mshta.exe'
+  - '%windir%\System32\mshta.exe'
+  - 'C:\Windows\System32\schtasks.exe'
+  - '%windir%\System32\schtasks.exe'
+  - 'C:\Windows\System32\svchost.exe'
+  - '%windir%\System32\svchost.exe'
+  - 'C:\Windows\System32\wscript.exe'
+  - '%windir%\System32\wscript.exe'
+  - 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+  - '%windir%\System32\WindowsPowerShell\v1.0\powershell.exe'
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: hoch
+begruendung: Dateien, die dieses Programm öffnet, prüft Defender nicht. Microsoft führt es unter den Programmen, die nicht ausgeschlossen werden sollen.
+massnahme: Ausschluss entfernen. Ist er für eine Fachanwendung nötig, nur deren eigenes Programm mit vollem Pfad ausschliessen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
+geprueft_am: 2026-12-20
