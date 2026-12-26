@@ -48,7 +48,7 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 | Regelrecherche Defender und FSLogix, erste 10 Regeln | Erledigt, PR 16 | Von Guy bestätigt (26.12.2026). 30 weitere ebenfalls bestätigt (26.12.2026, PR 20) |
 | KI-Hinweise: Anbieter, Modell | Entschieden: Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026) | Kosten rund 3 US-Cent pro Hinweis (eigene Schätzung) |
 | Ereignis-IDs mit «noch prüfen» | Geklärt im Teilplan B, offen bleibt 1002 | Quelle nötig, sonst kein Befund |
-| Personen in AD und Entra ID: Nummern statt Namen | Regelrecherche AD und Entra ID | Guy, per Karte |
+| Regeln und Personennamen zu AD und Entra ID | Entschieden: je 15 Regeln, Namen kommen ins ZIP (bestätigt, Guy, 26.12.2026) | Teilplan E |
 | Belege für Support-Ende | Erledigt mit Etappe 7 | Offen: genaue Termine der Citrix LTSR |
 | Leserolle in Citrix, Leserecht auf die Freigabe der Container | Erster Lauf beim Kunden | Kunde |
 | Test beim Kunden, PR 3 | Freigabe des Sammlers | Guy |
