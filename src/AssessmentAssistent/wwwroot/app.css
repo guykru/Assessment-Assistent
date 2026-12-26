@@ -93,6 +93,43 @@ label + .klein { margin-top: 6px; }
 .schwere.tief { color: var(--tief); }
 .schwere.tief::before { border-radius: 50%; }
 
+/* Startseite, Kundenakte, Bericht */
+.spalten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 22px; }
+.spalten.drei { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); }
+.spalten.zwei { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.spalte { display: flex; flex-direction: column; gap: 12px; border-top: 4px solid var(--gruen); padding-top: 12px; }
+.spalte:last-child { border-color: var(--linie-stark); }
+.spalte > h2 { font-size: 14px; }
+.kunde { display: flex; flex-direction: column; padding: 16px; min-height: 335px; }
+.kunde h3 { font-size: 19px; line-height: 1.3; margin: 0; overflow-wrap: anywhere; }
+.kunde h3 a, .oben h2 a { text-decoration: none; }
+.kunde h3 a:hover, .oben h2 a:hover { text-decoration: underline; }
+.kunde .naechster { margin-top: auto; padding: 14px 0 10px; }
+.kunde .knopf { text-align: center; }
+.zeilen { margin-top: 14px; }
+.zeile { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 6px 0; border-bottom: 1px solid #232A1C; text-decoration: none; overflow-wrap: anywhere; }
+.zeile > :last-child { flex: none; text-align: right; }
+.zeile .klein { display: block; }
+.wert { text-decoration: underline; text-underline-offset: 3px; font-variant-numeric: tabular-nums; }
+.wert.gross { font-size: 21px; font-weight: 600; }
+a.zeile:hover { background: #191F13; }
+.oben { border-top: 4px solid var(--linie-stark); }
+.oben.hoch { border-top-color: var(--hoch); }
+.oben.mittel { border-top-color: var(--mittel); }
+.oben.tief { border-top-color: var(--tief); }
+.oben h2 { font-size: 18px; margin: 8px 0; overflow-wrap: anywhere; }
+.aktenraster { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.bereiche th, .bereiche td { text-align: center; vertical-align: middle; padding: 5px 4px; overflow-wrap: normal; }
+.bereiche th:first-child { text-align: left; }
+.bereiche tbody th { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.bereiche td a { display: block; padding: 6px 2px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.bereiche .feld { font-weight: 600; text-decoration: none; }
+.bereiche .feld:hover { text-decoration: underline; }
+.feld.hoch { background: #4A2B24; }
+.feld.mittel { background: #54421C; }
+.feld.tief { background: #2C3846; }
+.bericht { display: flex; flex-direction: column; }
+
 /* Befundliste */
 .befundseite { display: flex; flex-direction: column; height: 100%; }
 .befundseite > .reihe { flex: none; }
@@ -112,6 +149,15 @@ label + .klein { margin-top: 6px; }
 .befund details { margin-top: 14px; }
 .aktionen { margin-top: auto; padding-top: 22px; }
 
+@media (max-width: 1150px) {
+  .spalten:not(.zwei, .drei) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aktenraster { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .spalten:not(.zwei, .drei) { grid-template-columns: minmax(0, 1fr); }
+  .karte { padding: 16px; }
+  .kunde { min-height: 0; }
+}
 @media (max-width: 900px) {
   body { height: auto; min-height: 100vh; }
   #app { flex-direction: column; }

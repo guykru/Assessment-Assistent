@@ -1,15 +1,41 @@
 'use strict';
 
+/** Adresse der Befundliste, die genau das zeigt, was eine Zahl zählt. */
+const befundadresse = (id, filter) => `#/akte/${id}/befunde?${new URLSearchParams(filter)}`;
+
 async function seiteKunden() {
-  const akten = await api('akten');
+  const [karten, regeln] = await Promise.all([api('uebersicht'), api('regeln')]);
   const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Wo stehen die Kunden?'), h('span', { class: 'dehnen' }),
     verweis('+ Kunde', '#/kunde-neu'), verweis('ZIP importieren', '#/import', 'haupt'));
-  if (!akten.length)
+  if (!karten.length)
     return h('div', null, kopf, h('p', { class: 'schmal' }, 'Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.'));
-  return h('div', null, kopf, h('div', { class: 'karte schmal' }, h('table', null,
-    h('thead', null, h('tr', null, ['Kunde', 'Stand', 'Daten vom'].map(t => h('th', { scope: 'col' }, t)))),
-    h('tbody', null, akten.map(a => h('tr', null, h('td', null, h('a', { href: `#/akte/${a.id}` }, a.name)),
-      h('td', null, STAND[a.stand]), h('td', { class: 'leise' }, datum(a.datenVom) || 'noch keine')))))));
+  const alt = regeln.veraltet.length;
+  return h('div', null, kopf,
+    h('div', { class: 'spalten' }, Object.entries(STAND).map(([stand, text]) => {
+      const eigene = karten.filter(k => k.akte.stand === stand);
+      return h('section', { class: 'spalte', 'aria-label': text }, h('h2', null, text), eigene.length ? eigene.map(kundenkarte) : h('p', { class: 'leise' }, 'Keine'));
+    })),
+    alt > 0 && h('div', { class: 'karte breit reihe' }, h('b', null, `${alt} ${alt === 1 ? 'Regel ist' : 'Regeln sind'} älter als ${anzahl(regeln.warnfristTage, 'Tag', 'Tage')}.`),
+      h('span', { class: 'leise' }, 'Vor dem nächsten Bericht prüfen.'), h('span', { class: 'dehnen' }), verweis('Regeln ansehen', '#/regeln')));
+}
+
+function kundenkarte({ akte, zahlen, naechster, nochZuWaehlen, berichtVom }) {
+  const bericht = berichtVom && `Bericht vom ${tag(berichtVom)}`;
+  const [text, knopftext, ziel] = {
+    WorkerImportieren: ['ZIP «Worker» fehlt', 'ZIP importieren', `#/import?akte=${akte.id}`],
+    BefundeWaehlen: [`${anzahl(nochZuWaehlen, 'Befund', 'Befunde')} noch nicht ausgewählt`, 'Befunde wählen', `#/akte/${akte.id}/befunde`],
+    BerichtErstellen: [bericht || 'Bericht noch nicht erstellt', 'Bericht erstellen', `#/akte/${akte.id}/bericht`],
+    AkteOeffnen: [bericht || 'Kein Bericht erstellt', 'Akte öffnen', `#/akte/${akte.id}`],
+  }[naechster];
+  const zahl = (name, wert, filter) => h('a', { class: 'zeile', href: befundadresse(akte.id, filter) }, name, ' ', h('span', { class: 'wert' }, wert));
+  return h('article', { class: 'karte kunde', 'aria-label': akte.name },
+    h('h3', null, h('a', { href: `#/akte/${akte.id}` }, akte.name)),
+    h('p', { class: 'leise klein' }, akte.datenVom ? `Daten vom ${datum(akte.datenVom)}` : 'Noch keine Daten'),
+    zahlen ? h('div', { class: 'zeilen' }, RANG.map(s => zahl(schwere(s), zahlen[SCHWERE[s]], { schwere: s })),
+      zahl(h('span', { class: 'leise' }, 'nicht prüfbar'), zahlen.nichtPruefbar, { status: 'NichtPruefbar' }))
+      : h('p', { class: 'leise meldung' }, 'Noch nicht bewertet'),
+    h('p', { class: 'naechster ' + (naechster === 'AkteOeffnen' ? 'leise' : '') }, text),
+    verweis(knopftext, ziel, naechster === 'AkteOeffnen' ? '' : 'haupt'));
 }
 
 async function seiteNeuerKunde() {
@@ -77,9 +103,9 @@ async function seiteImport(frage) {
 }
 
 async function seiteAkte(_, id) {
-  const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/befunde`)]);
+  const [{ karte, bereiche, stabilitaet }, b] = await Promise.all([api(`akten/${id}/uebersicht`), api(`akten/${id}/befunde`)]);
+  const { akte, zahlen } = karte;
   const meldung = h('div'), offen = akte.stand !== 'Abgeschlossen', bewertet = b.regelstand !== null;
-  const zahl = s => Object.values(b.zahlen).reduce((summe, z) => summe + z[s], 0);
   const neuBewerten = e => versuche(meldung, async () => {
     await api(`akten/${id}/bewerten`, 'POST');
     await zeige();
@@ -90,14 +116,58 @@ async function seiteAkte(_, id) {
   return h('div', null,
     h('div', { class: 'reihe' }, h('h1', null, akte.name), h('span', { class: 'dehnen' }),
       offen && verweis('ZIP importieren', `#/import?akte=${id}`, bewertet ? '' : 'haupt'),
-      bewertet && verweis('Ereignisse ansehen', `#/akte/${id}/ereignisse`),
-      bewertet && verweis('Befunde ansehen', `#/akte/${id}/befunde`, 'haupt')),
+      bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Alle Befunde', `#/akte/${id}/befunde`), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')]),
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
-    h('div', { class: 'karte schmal' },
-      bewertet ? h('div', { class: 'reihe' }, Object.entries(STATUS).map(([s, text]) => verweis(`${text} ${zahl(s)}`, `#/akte/${id}/befunde?status=${s}`)))
-        : h('p', null, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'),
-      h('div', { class: 'reihe aktionen' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
-      meldung));
+    bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id))]
+      : h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'),
+    h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
+    meldung);
+}
+
+/** Die gewählten Befunde. Solange keiner gewählt ist, der Vorschlag. */
+function dreiBefunde(b, { akte, nochZuWaehlen }, offen) {
+  const gewaehlt = b.auswahl.length > 0, ids = gewaehlt ? b.auswahl : b.vorschlag;
+  const gezeigt = ids.map(id => b.befunde.find(x => x.regel.id === id)).filter(Boolean);
+  if (!gezeigt.length) return h('p', { class: 'karte breit' }, 'Keine offenen Abweichungen.');
+  const fehlen = gewaehlt && offen ? nochZuWaehlen : 0, gesamt = gezeigt.length + fehlen;
+  return h('div', { class: 'spalten drei' }, gezeigt.map((x, i) => {
+    const adresse = befundadresse(akte.id, { befund: x.regel.id });
+    return h('section', { class: `karte oben ${SCHWERE[x.regel.schwere]}`, 'aria-label': x.titel },
+      h('div', { class: 'reihe' }, schwere(x.regel.schwere), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, BEREICH[x.regel.bereich] ?? x.regel.bereich)),
+      h('h2', null, h('a', { href: adresse }, x.titel)),
+      h('p', { class: 'leise klein' }, `${gewaehlt ? 'Gewählt' : 'Vorschlag'} ${i + 1} von ${gesamt}`, offen && [' · ', h('a', { href: adresse }, 'ändern')]));
+  }), fehlen > 0 && h('div', { class: 'karte oben' }, h('p', null, `${anzahl(fehlen, 'Befund', 'Befunde')} noch nicht ausgewählt`),
+    h('p', { class: 'klein' }, h('a', { href: `#/akte/${akte.id}/befunde` }, 'Befunde wählen'))));
+}
+
+function bereichstabelle(bereiche, zahlen, id, offen) {
+  const spalten = [...RANG.map(s => [SCHWERE[s], { schwere: s }, SCHWERE[s]]), ['nichtPruefbar', { status: 'NichtPruefbar' }, 'nicht prüfbar'], ['erfuellt', { status: 'Erfuellt' }, 'erfüllt']];
+  const namen = liste => liste.map(z => BEREICH[z.bereich] ?? z.bereich).join(', ');
+  const fehlen = bereiche.filter(z => !z.gelesen), ohneRegeln = bereiche.filter(z => z.gelesen && !z.zahlen);
+  const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief;
+  return h('section', { class: 'karte', 'aria-label': 'Bereiche' }, h('table', { class: 'bereiche' },
+    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Bereich'), ['Hoch', 'Mittel', 'Tief', 'Nicht prüfbar', 'Erfüllt'].map(t => h('th', { scope: 'col' }, t)))),
+    h('tbody', null, bereiche.filter(z => z.zahlen).map(z => h('tr', null, h('th', { scope: 'row' }, BEREICH[z.bereich] ?? z.bereich),
+      spalten.map(([feld, filter, text]) => h('td', null, h('a', {
+        class: z.zahlen[feld] > 0 && filter.schwere ? `feld ${feld}` : z.zahlen[feld] > 0 ? '' : 'leise',
+        href: befundadresse(id, { bereich: z.bereich, ...filter }), 'aria-label': `${BEREICH[z.bereich] ?? z.bereich}, ${text}: ${z.zahlen[feld]}`,
+      }, z.zahlen[feld]))))))),
+  h('p', { class: 'leise klein meldung' },
+    fehlen.length > 0 && [`Nicht gelesen: ${namen(fehlen)}. `, offen && [h('a', { href: `#/import?akte=${id}` }, 'ZIP importieren'), '. ']],
+    ohneRegeln.length > 0 && `Gelesen, aber noch ohne Regeln: ${namen(ohneRegeln)}. `,
+    zahlen.akzeptiert > 0 && [`Von ${anzahl(abweichungen, 'Abweichung', 'Abweichungen')} ${zahlen.akzeptiert === 1 ? 'ist' : 'sind'} `,
+      h('a', { href: befundadresse(id, { akzeptiert: 'ja' }) }, `${zahlen.akzeptiert} bewusst akzeptiert`), '.']));
+}
+
+function stabil(s, id) {
+  const kasten = (...inhalt) => h('section', { class: 'karte', 'aria-label': 'Stabilität' }, h('h2', null, 'Stabilität'), inhalt);
+  if (!s) return kasten(h('p', { class: 'leise meldung' }, 'In den importierten Daten sind keine Ereignisse.'));
+  return kasten(h('p', { class: 'leise klein meldung' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')} gewählt`),
+    s.kuerzereWorker > 0 && h('p', { class: 'leise klein' }, `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, mindestens ${anzahl(Math.floor(s.kuerzesteTage), 'Tag', 'Tage')}`),
+    s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
+      h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
+      : h('p', { class: 'meldung' }, 'Nichts Auffälliges.'),
+    h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
 }
 
 async function seiteRegeln() {

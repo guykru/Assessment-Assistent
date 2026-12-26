@@ -9,6 +9,7 @@ const SEITEN = [
   [/^\/akte\/(\d+)$/, seiteAkte],
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
   [/^\/akte\/(\d+)\/ereignisse$/, seiteEreignisse],
+  [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],
   [/^\/beenden$/, seiteBeenden],
