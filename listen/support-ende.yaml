@@ -142,5 +142,7 @@ ohne_termin:
     programm: "Citrix Workspace*"
   - name: FSLogix
     programm: "Microsoft FSLogix Apps*"
+  - name: Office LTSC 2024
+    programm: "Microsoft Office LTSC * 2024*"
   - name: Office
     programm: "Microsoft Office *"

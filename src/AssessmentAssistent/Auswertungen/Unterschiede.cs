@@ -87,8 +87,7 @@ public static class Unterschiede
         else
         {
             var win = daten.Feld("Windows");
-            if ($"{win.Feld("ProductName").Text()} {win.Feld("DisplayVersion").Text()}".Trim() is { Length: > 0 } windows) yield return new("Windows", "Windows", windows);
-            if (win.Feld("Build").Text() is { Length: > 0 } build) yield return new("Windows-Build", "Windows/Build", build);
+            if ($"{win.Feld("ProductName").Text()}, {win.Feld("Build").Text().Replace("10.0.", "", StringComparison.Ordinal)}".Trim(',', ' ') is { Length: > 0 } windows) yield return new("Windows", "Windows", windows);
             foreach (var p in daten.Feld("Office").Felder().Where(p => p.Value.ValueKind != JsonValueKind.Null)) yield return new($"Office: {p.Name}", $"Office/{p.Name}", Anzeige(p.Value));
             foreach (var p in daten.Feld("Programme").Liste())
             {

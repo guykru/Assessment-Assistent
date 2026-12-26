@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sammler;
 using Microsoft.Data.Sqlite;
@@ -7,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 
 public sealed class Einstellungen(Datenbank db)
 {
-    private const string Schluessel = "schwellen", Signaturschluessel = "signatur";
+    private const string Schluessel = "schwellen", Signaturschluessel = "signatur", Grenzschluessel = "grenzwerte";
 
     public Schwellen Lesen()
     {
@@ -23,6 +24,23 @@ public sealed class Einstellungen(Datenbank db)
     {
         if (s.MindestensWorker < 1 || s.MindestensAnzahl < 1 || s.WarnfristTage < 1) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
         Schreiben(Schluessel, JsonSerializer.Serialize(s));
+    }
+
+    public Grenzwerte Grenzwerte()
+    {
+        using var v = db.Oeffnen();
+        return Grenzwerte(v);
+    }
+
+    internal static Grenzwerte Grenzwerte(SqliteConnection v) =>
+        v.Lies("SELECT wert FROM einstellung WHERE schluessel=$1", r => JsonSerializer.Deserialize<Grenzwerte>(r.GetString(0)), Grenzschluessel).SingleOrDefault() ?? new();
+
+    public void SpeichereGrenzwerte(Grenzwerte g)
+    {
+        if (new[] { g.SupportTage, g.ZertifikatTage, g.AnmeldungSekunden, g.AuslastungProzent }.Any(w => w < 1)) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (g.AuslastungProzent > 100) throw new Abgelehnt(400, "Die Auslastung ist höchstens 100 Prozent.");
+        if (g.SupportTage > 3650 || g.ZertifikatTage > 3650) throw new Abgelehnt(400, "Die Vorwarnung ist höchstens 3650 Tage.");
+        Schreiben(Grenzschluessel, JsonSerializer.Serialize(g));
     }
 
     public Signaturart Signatur()
