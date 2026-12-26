@@ -4,8 +4,8 @@ const HOECHSTENS_ZEILEN = 20;
 
 /** Quelle eines Herstellers mit Prüfdatum */
 const herstellerquelle = q => h('a', { href: q.quelle, target: '_blank', rel: 'noopener noreferrer' }, `${/citrix\.com\//.test(q.quelle) ? 'Citrix' : 'Microsoft'}, geprüft ${datum(q.geprueftAm)}`);
-/** «5» für alle, sonst «1 (CTX-W005)» */
-const workertext = (namen, alle) => namen.length === alle ? `${alle}` : `${namen.length} (${aufzaehlung(namen, 4)})`;
+/** «4» für die meisten, «1 (CTX-W005)» für die wenigen, die abweichen */
+const workertext = (namen, alle) => namen.length * 2 > alle ? `${namen.length}` : `${namen.length} (${aufzaehlung(namen, 4)})`;
 const fristtext = z => h('span', { class: z.frist !== 'Spaeter' && 'warnung' }, z.stand);
 
 async function seiteUmgebung(_, id) {

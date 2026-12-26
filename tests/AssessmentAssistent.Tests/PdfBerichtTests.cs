@@ -47,6 +47,16 @@ public sealed class PdfBerichtTests
     }
 
     [Fact]
+    public void Sehr_lange_Zeile_einer_Auswertung_ist_nicht_abgeschnitten()
+    {
+        var voll = Berichtsmuster.Voll();
+        var text = string.Concat(Lies(voll with { Auswertungen = [new("Titel", "", ["Art", "Aktiv"], [["Autostarts", Lang(9000) + "Ende-der-Zeile"]], "", [])] }));
+        Enthaelt("Ende-der-Zeile", text);
+        Enthaelt("Autostarts", text);
+        Fehlt("Umgebung und Betrieb", string.Concat(Lies(voll with { Auswertungen = null })));
+    }
+
+    [Fact]
     public void Quellen_sind_echte_Links()
     {
         using var d = PdfDocument.Open(PdfBericht.Erstelle(Seite));

@@ -28,7 +28,8 @@ public static class Unterschiede
         {
             if (!alle.Any(w => w.Bereiche.ContainsKey(name))) continue;
             luecken.AddRange(alle.Where(w => !w.Bereiche.TryGetValue(name, out var b) || b.Status != Bereichsstand.Gelesen)
-                .Select(w => $"{w.System}, {titel}: {(w.Bereiche.GetValueOrDefault(name)?.Grund is { Length: > 0 } g ? g : "nicht gelesen")}"));
+                .GroupBy(w => w.Bereiche.GetValueOrDefault(name)?.Grund is { Length: > 0 } g ? g : "nicht gelesen")
+                .Select(g => $"{titel}, {g.Key}{(g.Count() == alle.Length ? "" : ": " + string.Join(", ", g.Select(w => w.System)))}"));
             Vergleiche([.. alle.Where(w => w.Bereich(name) is not null)], name, w => Angaben(w, name), Fehlt(name));
         }
         // Updates gelten nur für einen Build. Zwischen verschiedenen wäre jedes ein Unterschied.

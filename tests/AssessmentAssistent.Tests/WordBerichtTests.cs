@@ -54,6 +54,8 @@ public sealed class WordBerichtTests
         {
             foreach (var b in inhalt.Bereiche[0].Abweichungen) aussagen.AddRange([Berichtstexte.Vorgabekopf(b), Berichtstexte.Betroffen(b), Berichtstexte.Herkunft(b), b.AkzeptiertWeil ?? ""]);
             foreach (var b in inhalt.Bereiche) aussagen.AddRange([b.Name, Berichtstexte.Kopf(b), Berichtstexte.Aussage(b), .. b.NichtPruefbar.SelectMany(l => new[] { l.Titel, l.Grund, Berichtstexte.Herkunft(l) }), .. b.Erfuellt.Select(l => l.Titel), .. b.Erfuellt.Select(Berichtstexte.Herkunft), .. b.Einschraenkungen]);
+            aussagen.Add(Berichtstexte.UmgebungTitel);
+            foreach (var a in inhalt.Auswertungen!) aussagen.AddRange([a.Titel, a.Einleitung, a.Fussnote, .. a.Luecken, .. a.Spalten, .. a.Zeilen.SelectMany(z => z)]);
             aussagen.AddRange([Berichtstexte.Kopf(inhalt.Stabilitaet!), Berichtstexte.Schwelle(inhalt.Schwellen), Berichtstexte.SoBewertet(inhalt), "auffällig in Verbindung mit beispiel-addin.dll",
                 "Application Hang, ID 1002 · 11-mal auf 2 Workern", inhalt.Ki[0].Ursache, inhalt.Ki[0].Empfehlung, Berichtstexte.KiHinweis]);
         }
@@ -97,7 +99,7 @@ public sealed class WordBerichtTests
     {
         var haupt = d.MainDocumentPart!;
         string[] Mit(string vorlage) => [.. haupt.Document!.Body!.Descendants<Paragraph>().Where(p => p.ParagraphProperties?.ParagraphStyleId?.Val == vorlage).Select(p => p.InnerText)];
-        Assert.Equal(["Übersicht", "Defender", "FSLogix", "Versionen", "Ereignisse", "Active Directory", "Entra ID", "Stabilität", "Grundlagen"], Mit("Heading1"));
+        Assert.Equal(["Übersicht", "Defender", "FSLogix", "Versionen", "Ereignisse", "Active Directory", "Entra ID", "Umgebung und Betrieb", "Stabilität", "Grundlagen"], Mit("Heading1"));
         Assert.Contains(Mit("Heading2"), t => t.StartsWith("Echtzeitschutz 1 ist ausgeschaltet"));
         Assert.Equal(["heading 1", "heading 2"], haupt.StyleDefinitionsPart!.Styles!.Elements<Style>().Where(s => s.StyleId!.Value!.StartsWith("Heading")).Select(s => s.StyleName!.Val!.Value));
         return 0;

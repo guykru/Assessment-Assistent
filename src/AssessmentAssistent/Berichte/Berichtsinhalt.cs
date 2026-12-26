@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 
@@ -35,6 +37,10 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
 {
     private const int LaengsterName = 100;
 
+    /// <summary>Das Kapitel «Umgebung und Betrieb». Fehlt es, fehlt auch das Feld: So behalten Berichte ohne das Kapitel ihre Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Auswertungsteil>? Auswertungen { get; init; }
+
     public string Artname => Art == Berichtsart.EineSeite ? "Eine Seite" : "Voller Bericht";
 
     /// <summary>Ändert sich mit jeder Aussage des Berichts. Eine neue Bewertung mit gleichem Ergebnis zählt nicht als Änderung.</summary>
@@ -48,7 +54,7 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
     }
 }
 
-public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
+public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
 {
     private static readonly Dictionary<string, string> Namen = new()
     {
@@ -64,17 +70,17 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
         if (!voll && auswahl.Count == 0 && befunde.Any(b => b.Offen)) throw new Abgelehnt(409, "Bitte zuerst Befunde wählen.");
 
         var quellen = new List<string>();
-        int Nummer(Regel regel)
+        int Nummer(string quelle)
         {
-            var nummer = quellen.IndexOf(regel.Quelle) + 1;
-            if (nummer == 0) { quellen.Add(regel.Quelle); nummer = quellen.Count; }
+            var nummer = quellen.IndexOf(quelle) + 1;
+            if (nummer == 0) { quellen.Add(quelle); nummer = quellen.Count; }
             return nummer;
         }
-        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel), b.Ergebnis.Regel.GeprueftAm, b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund) : "");
+        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel.Quelle), b.Ergebnis.Regel.GeprueftAm, b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund) : "");
         Berichtsbefund Setze(Befund b)
         {
             var regel = b.Ergebnis.Regel;
-            var nummer = Nummer(regel);
+            var nummer = Nummer(regel.Quelle);
             return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
                 Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
@@ -97,10 +103,18 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki)
         if (stabilitaet is not null)
             stabilitaet = stabilitaet with { Oben = voll ? [.. stabilitaet.Oben.Select(h => h with { Text = Sauber(h.Text), Modul = Sauber(h.Modul) })] : [] };
 
+        IReadOnlyList<Auswertungsteil> auswertungen = [];
+        if (voll)
+        {
+            // Ab dem Tag der Bewertung gerechnet, sonst gälte jeder Bericht am nächsten Tag als veraltet.
+            var (stichtag, grenzwerte) = (DateOnly.FromDateTime(bewertung.Am.ToLocalTime()), Einstellungen.Grenzwerte(v));
+            auswertungen = Auswertungskapitel.Umgebung(Umgebungsbild.Berechne(systeme, listen, grenzwerte, stichtag), listen, grenzwerte, stichtag, Berichtswahl.Abgewaehlt(v, akteId), Nummer);
+        }
+
         return new Berichtsinhalt(art, Sauber(akte.Name), akte.DatenVom!.Value, bewertung.Regelstand, bewertung.Am, bewertung.Schwellen, Zahlen.Aus(befunde), gewaehlt, bereiche, stabilitaet,
             voll ? [.. ki.Offene(v, akteId).Where(o => o.Hinweis is { Uebernommen: true })
                 .Select(o => new KiAbsatz(Sauber(o.Quelle), o.Id, o.Anzahl, o.Worker, Sauber(o.Hinweis!.Ursache), Sauber(o.Hinweis.Empfehlung)))] : [],
-            quellen, db.IstDemo);
+            quellen, db.IstDemo) { Auswertungen = auswertungen.Count > 0 ? auswertungen : null };
     });
 
     private static string Umfang(string bereich, IReadOnlyList<SystemDaten> systeme)

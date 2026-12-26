@@ -149,6 +149,7 @@ public static class PdfBericht
             Bereich(s, b, seitenumbruch || b.Abweichungen.Count > 0);
             seitenumbruch = b.Abweichungen.Count > 0;
         }
+        Auswertungen(s, i);
         Stabilitaetsseite(s, i);
         Grundlagen(s, i);
 
@@ -392,6 +393,33 @@ public static class PdfBericht
         z.TopPadding = 5;
         z.Cells[0].MergeRight = 3;
         return z.Cells[0].AddParagraph();
+    }
+
+    private static void Auswertungen(Section s, Berichtsinhalt i)
+    {
+        if (i.Auswertungen is not { } teile) return;
+        Ueberschrift(s, Berichtstexte.UmgebungTitel, neueSeite: true);
+        Text(s, Berichtstexte.UmgebungSatz, leise: true, mitNaechstem: true);
+        foreach (var a in teile)
+        {
+            Zwischentitel(s, a.Titel);
+            if (a.Einleitung.Length > 0) Text(s, a.Einleitung, leise: true, mitNaechstem: a.Zeilen.Count > 0);
+            foreach (var l in a.Luecken) Text(s, Berichtstexte.Luecke + l, mitNaechstem: a.Zeilen.Count > 0);
+            var breiten = Berichtstexte.Spalten(a);
+            var lang = a.Zeilen.Where(z => z.Select((text, n) => Zeilen(text, breiten[n] * Nutzbreite - 8, Font(Normal))).Max() > HoechstensZeilen).ToArray();
+            if (lang.Length < a.Zeilen.Count)
+            {
+                var t = Tabelle(s, breiten, [.. a.Spalten]);
+                foreach (var zeile in a.Zeilen.Except(lang))
+                {
+                    var z = t.Zeile();
+                    for (var n = 0; n < zeile.Count; n++) Zelle(z, n, zeile[n], breiten[n]);
+                }
+            }
+            foreach (var zeile in lang)
+                for (var n = 0; n < zeile.Count; n++) Benannt(s, a.Spalten[n] + ": ", zeile[n]);
+            if (a.Fussnote.Length > 0) Text(s, a.Fussnote, 4, leise: true);
+        }
     }
 
     private static void Stabilitaetsseite(Section s, Berichtsinhalt i)

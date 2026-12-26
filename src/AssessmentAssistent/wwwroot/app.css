@@ -69,7 +69,8 @@ th { font-weight: 400; font-size: 12px; color: var(--text-leise); }
 td > .rueckfrage { margin: 4px 0 8px; }
 .spalten > .auswertung { margin-top: 0; }
 .auswertung h2:focus { outline: none; }
-label.neben > input { accent-color: var(--gruen); }
+label.neben > input { width: auto; margin: 0; accent-color: var(--gruen); }
+@media (min-width: 900px) { .auswertung th, .auswertung td { overflow-wrap: break-word; } }
 .vermutung { border-left: 3px solid var(--text-leise); padding: 4px 0 4px 16px; margin: 4px 0 8px; }
 .vermutung p { white-space: pre-line; }
 .breit { margin-top: 22px; }

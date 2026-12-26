@@ -48,13 +48,20 @@ public sealed class UnterschiedeTests
             Worker("W3", """{ "defender": { "Einstellungen": {} } }""", ("defender", Teilweise("Ausschlüsse fehlen", "Einstellungen/ExclusionPath"))),
             Worker("W4", "{}", ("defender", NichtGelesen("Dienst läuft nicht")))]);
         Assert.Empty(b.Unterschiede);
-        Assert.Equal(["W3, Defender: Ausschlüsse fehlen", "W4, Defender: Dienst läuft nicht"], b.NichtVerglichen);
+        Assert.Equal(["Defender, Ausschlüsse fehlen: W3", "Defender, Dienst läuft nicht: W4"], b.NichtVerglichen);
     }
 
     /// <summary>«Teilweise» ohne Liste der Lücken: Ein fehlender Wert kann gesetzt sein.</summary>
     [Fact]
     public void Fehlender_Wert_in_lueckenhaftem_Bereich_ist_unbekannt() =>
         Assert.Empty(Unterschiede.Berechne([Profil("W1", """{ "Enabled": 1 }"""), Worker("W2", """{ "fslogix": { "HKLM\\SOFTWARE\\FSLogix\\Profiles": {} } }""", ("fslogix", Teilweise("Recht fehlt")))]).Unterschiede);
+
+    [Fact]
+    public void Gleiche_Luecke_steht_einmal_da()
+    {
+        var worker = new[] { "W1", "W2", "W3" }.Select(n => Worker(n, "{ \"defender\": {} }", ("defender", Teilweise("Rechte fehlen", "Einstellungen")))).ToArray();
+        Assert.Equal(["Defender, Rechte fehlen"], Unterschiede.Berechne(worker).NichtVerglichen);
+    }
 
     [Fact]
     public void Worker_nur_mit_Ereignissen_zaehlt_nicht()
