@@ -94,7 +94,7 @@ function whoami { if ($script:lage.Admin) { 'Mandatory Label\High S-1-16-12288' 
 function Get-MpPreference { [CmdletBinding()] param()
     if ($script:lage.DefenderAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus auf GEHEIM' 0))) }
     $pfade = @('C:\Users\erika.muster\Werkzeug'); if (-not $script:lage.Admin) { $pfade = @('N/A: Must be an administrator to view exclusions') }
-    New-Objekt @{ ExclusionPath = $pfade; DisableRealtimeMonitoring = $false; MAPSReporting = [byte]2; ComputerID = 'GEHEIM-ID'; PSComputerName = $null; CimClass = 'x' } }
+    New-Objekt @{ ExclusionPath = $pfade; DisableRealtimeMonitoring = $false; MAPSReporting = [byte]2; AttackSurfaceReductionRules_Actions = [byte[]](1, 2, 0); ComputerID = 'GEHEIM-ID'; PSComputerName = $null; CimClass = 'x' } }
 function Get-MpComputerStatus { [CmdletBinding()] param()
     if ($script:lage.DefenderAus -or $script:lage.ZustandAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus' 0))) }
     New-Objekt @{ AMRunningMode = 'Normal'; AntivirusSignatureLastUpdated = (Get-Date); ComputerID = 'GEHEIM-ID' } }
@@ -197,6 +197,9 @@ function Get-WinEvent {
     $leer = $script:lage.LeeresLog -contains $log
     if ($ListLog) { return New-Objekt @{ RecordCount = $(if ($leer) { 0 } else { 100 }); IsEnabled = $true } }
     if ($leer) { $PSCmdlet.ThrowTerminatingError($nichts) }
+    if (-not $FilterXPath -and -not $Oldest) {
+        $e = New-Ereignis 1 'x' @() 4; $e | Add-Member MachineName $(if ($script:lage.Heisst -and $script:lage.Heisst[$ComputerName]) { $script:lage.Heisst[$ComputerName] } else { $ComputerName }); return $e
+    }
     if ($Oldest) { return New-Ereignis 1 'x' @() 4 '' (24 * $script:lage.AeltesterTage) }
     $quelle = ''; if ($FilterXPath -match "@Name='([^']+)'") { $quelle = $Matches[1] }
     $ids = @([regex]::Matches($FilterXPath, 'EventID=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
