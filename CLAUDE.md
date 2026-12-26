@@ -29,7 +29,8 @@ Ausgangslage: `docs/Assessment-Assistent-Startanleitung.md`, Teil 3. Freigegeben
 
 ## Feste Regeln
 
-- Der Sammler liest nur. Er ändert, installiert und sendet nichts.
+- Der Sammler liest nur. Er ändert und installiert nichts und überträgt keine gesammelten Daten.
+  Einzige Verbindung ins Internet: lesende Abfragen an Microsoft im Modus «Entra ID».
 - Der Vergleich ist reine Logik ohne KI.
 - Jede Regel braucht eine öffentliche Herstellerquelle und ein Prüfdatum.
 - Eigene Schwellenwerte (z. B. Abstürze pro Tag) immer als «Erfahrungswert fleXunite» ausweisen.

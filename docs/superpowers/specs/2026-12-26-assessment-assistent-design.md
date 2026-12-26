@@ -1,6 +1,6 @@
 # Assessment Assistent: Konzept der ersten Version
 
-Stand: 26.12.2026 · Status: zur Freigabe vorgelegt · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
+Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026 · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
 
 **Kennzeichnung:** «bestätigt» = von Guy am 26.12.2026 entschieden oder in der Startanleitung als bestätigt geführt. «Annahme» = Vorschlag, gilt mit der Freigabe dieses Konzepts als angenommen. «offen» = noch zu klären, mit Angabe bis wann.
 
@@ -91,7 +91,7 @@ Der Vergleich ist reine Logik ohne KI (bestätigt). Die App läuft ohne Netzwerk
 - Er schreibt ein ZIP mit JSON- und XML-Dateien, Protokoll und Prüfsummen (bestätigt)
 - Was nicht lesbar ist, steht als «nicht gelesen» mit Grund im ZIP (bestätigt)
 
-**Präzisierung der Regel «sendet nichts» (Annahme, bitte mit der Freigabe bestätigen):** Im Modus «Entra ID» stellt der Sammler lesende Abfragen an Microsoft. Er sendet dabei keine gesammelten Daten, weder an fleXunite noch an Dritte. In allen anderen Modi baut er keine Verbindung ins Internet auf.
+**Präzisierung der Regel «sendet nichts» (bestätigt mit der Freigabe):** Im Modus «Entra ID» stellt der Sammler lesende Abfragen an Microsoft. Er sendet dabei keine gesammelten Daten, weder an fleXunite noch an Dritte. In allen anderen Modi baut er keine Verbindung ins Internet auf.
 
 ### Modi
 
@@ -311,7 +311,6 @@ Der Sammler wächst mit: Modus «Worker» und Gruppenrichtlinien vor Etappe 2, A
 
 | Punkt | Zu klären bis |
 |---|---|
-| Präzisierung der Regel «sendet nichts» für Entra ID (Abschnitt 6) | Freigabe dieses Konzepts |
 | Personen in AD und Entra ID: Nummern statt Namen (Abschnitt 14) | Vor der Regelrecherche |
 | Microsoft-Modul für Entra ID: welches, Version, Rechte, PowerShell 5.1 | Regelrecherche |
 | Anzahl Regeln für AD und Entra ID | Regelrecherche |
