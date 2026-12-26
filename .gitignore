@@ -1,0 +1,15 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+.DS_Store
+node_modules/
+TestResults/
+.superpowers/
+# Daten der App und Ausgaben des Sammlers gehören nie ins Repository
+*.db
+*.db-wal
+*.db-shm
+Sammler_*.zip
+Testbericht_ohne_Inhalte_*.txt

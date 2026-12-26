@@ -19,7 +19,7 @@
 - Lieber «nicht prüfbar» als geraten.
 - Ergebnisse heissen genau: erfüllt, abweichend, nicht prüfbar, nicht anwendbar. Schwere: hoch, mittel, tief.
 - Schwere immer mit Wort, nicht nur mit Farbe. Datum der Daten und Regelstand stehen immer oben.
-- Die App hört nur auf `127.0.0.1`, Port 5090, und baut keine Verbindung nach aussen auf.
+- Die App hört nur auf `127.0.0.1`, Port 5090, und baut in den Etappen 1 bis 3 keine Verbindung nach aussen auf. Docker und Updates folgen in 3b und 3c.
 - Nur erfundene Daten in Repository, Tests und Bildschirmfotos. Keine Geheimnisse.
 - Gestaltung nach `docs/mockups/app/`: Grün `#92D93F`, dunkel, Schrift Inter (Lizenz OFL, liegt im Programm).
 
@@ -44,7 +44,7 @@
 **Interfaces:**
 - Produces: `static class Datenordner { static string Standard(); }`, `AppFactory : WebApplicationFactory<Program>` mit `string Ordner` und `HttpClient Client()`, `GET /api/zustand` → `{ "bereit": true, "demo": false }`
 
-- [ ] **Step 1: Test schreiben**
+- [x] **Step 1: Test schreiben**
 
 ```csharp
 [Fact] public async Task Zustand_meldet_bereit()
@@ -65,14 +65,14 @@
 }
 ```
 
-- [ ] **Step 2: Test laufen lassen.** `dotnet test tests/AssessmentAssistent.Tests` → schlägt fehl, `Program` fehlt
-- [ ] **Step 3: Umsetzen**
+- [x] **Step 2: Test laufen lassen.** `dotnet test tests/AssessmentAssistent.Tests` → schlägt fehl, `Program` fehlt
+- [x] **Step 3: Umsetzen**
   - Datenordner: Windows `%LOCALAPPDATA%\AssessmentAssistent`, Mac `~/Library/Application Support/AssessmentAssistent`. Der Konfigurationswert `Datenordner` übersteuert ihn. Auf dem Mac Rechte 0700
   - Kestrel bindet fest an `IPAddress.Loopback`, Port 5090. `NurLokal` ist die erste Middleware: Host nur `localhost` oder `127.0.0.1`, sonst 400. Bei allen Methoden ausser GET und HEAD muss ein vorhandener `Origin` zum eigenen Host passen, sonst 403
   - Antwortkopf `Content-Security-Policy: default-src 'self'`
   - `test.yml`: bei Pull Requests und auf `main`, `ubuntu-latest`, .NET 10.0.x, `dotnet test`, dazu die Prüfung auf unsichere Pakete wie in Release Master. `permissions: contents: read`
-- [ ] **Step 4: Test laufen lassen** → 3 Tests grün
-- [ ] **Step 5: Commit** `feat: Grundgerüst der App, nur lokal erreichbar`
+- [x] **Step 4: Test laufen lassen** → 3 Tests grün
+- [x] **Step 5: Commit** `feat: Grundgerüst der App, nur lokal erreichbar`
 
 ### Task 2: Regeldateien laden
 
@@ -99,7 +99,7 @@ public static class RegelLader
 }
 ```
 
-- [ ] **Step 1: Tests schreiben.** Hilfsmethode `Schreibe(string yaml)` legt eine Datei im Testordner an, `Gueltig` ist die Regel FSL-001 aus Konzept Abschnitt 8 mit `pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled`, `sollwert: 1`, `quelle: https://example.com/quelle`.
+- [x] **Step 1: Tests schreiben.** Hilfsmethode `Schreibe(string yaml)` legt eine Datei im Testordner an, `Gueltig` ist die Regel FSL-001 aus Konzept Abschnitt 8 mit `pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled`, `sollwert: 1`, `quelle: https://example.com/quelle`.
 
 | Test | Erwartung |
 |---|---|
@@ -114,10 +114,10 @@ public static class RegelLader
 | `Reihenfolge_ist_nach_Id` | Dateien `b.yaml` (DEF-002) und `a.yaml` (FSL-001) ergeben DEF-002, FSL-001 |
 | `Veraltet_ab_Tag_181` | Bei 180 Tagen nicht veraltet, bei 181 Tagen veraltet |
 
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** Alle Werte als Text lesen, damit `2.9` nicht zu einer Zahl wird. Erlaubte Bereiche: `fslogix, defender, version, ereignis, ad, entra`. Erlaubt für `gilt_fuer`: `citrix-worker, verwaltungsserver, entra-id`. Sortiert nach ID mit `StringComparer.Ordinal`
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Regeldateien laden und prüfen`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** Alle Werte als Text lesen, damit `2.9` nicht zu einer Zahl wird. Erlaubte Bereiche: `fslogix, defender, version, ereignis, ad, entra`. Erlaubt für `gilt_fuer`: `citrix-worker, verwaltungsserver, entra-id`. Sortiert nach ID mit `StringComparer.Ordinal`
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Regeldateien laden und prüfen`
 
 ### Task 3: Eine Regel für ein System prüfen
 
@@ -159,7 +159,7 @@ Ein Pfad beginnt mit dem Bereich, danach folgen Schritte mit `/`: `defender/Eins
 | `Fehlt` | Mit Sollwert: Keiner steht in der Liste. Ohne Sollwert: Die Einstellung ist nicht gesetzt |
 | `Anzahl` | Sollwert `<=2`, `>=1` oder `3` passt zur Anzahl Einträge |
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
 
 ```csharp
 [Theory]
@@ -182,10 +182,10 @@ public void Vergleiche(Vergleich v, string json, string soll, Status erwartet)
 
 Dazu je ein Test pro Zeile der Reihenfolge 1 bis 7, darunter `Verborgene_Ausschluesse_sind_nicht_pruefbar`: Bereich «teilweise», `NichtLesbar = ["Einstellungen/ExclusionPath"]` ergibt `NichtPruefbar`, nicht `Abweichend`. Und `Erster_vorhandener_Pfad_zaehlt`: Von zwei Pfaden ist nur der zweite gesetzt, sein Wert gilt.
 
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen** nach Reihenfolge und Tabelle
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Regel gegen gelesene Daten prüfen`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen** nach Reihenfolge und Tabelle
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Regel gegen gelesene Daten prüfen`
 
 ### Task 4: Alle Regeln über alle Systeme bewerten, drei Befunde vorschlagen
 
@@ -209,7 +209,7 @@ public static class Bewerter
 
 Zusammenfassen: Ein System weicht ab → abweichend. Sonst eines nicht prüfbar → nicht prüfbar. Sonst eines erfüllt → erfüllt. Sonst nicht anwendbar. `gilt_fuer` wählt den Modus: `citrix-worker` → `Worker`, `verwaltungsserver` → `Verwaltungsserver`, `entra-id` → `EntraId`.
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
 
 | Test | Erwartung |
 |---|---|
@@ -221,10 +221,10 @@ Zusammenfassen: Ein System weicht ab → abweichend. Sonst eines nicht prüfbar 
 | `Akzeptierte_werden_nicht_vorgeschlagen` | B-1 akzeptiert: C-1, D-1, A-1 |
 | `Reihenfolge_der_Systeme_ist_egal` | Gleiche Systeme umgekehrt ergeben denselben serialisierten Text |
 
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** Systeme vor der Auswertung nach Name sortieren (`StringComparer.Ordinal`)
-- [ ] **Step 4: Test laufen lassen** → alle Tests grün
-- [ ] **Step 5: Commit** `feat: Bewertung über alle Systeme und Vorschlag der drei Befunde`, danach Pull Request für Etappe 1
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** Systeme vor der Auswertung nach Name sortieren (`StringComparer.Ordinal`)
+- [x] **Step 4: Test laufen lassen** → alle Tests grün
+- [x] **Step 5: Commit** `feat: Bewertung über alle Systeme und Vorschlag der drei Befunde`, danach Pull Request für Etappe 1
 
 ---
 

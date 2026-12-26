@@ -58,6 +58,9 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 | 10 | Schwelle für Ereignisse | Gleicher Absturz auf mindestens 3 Workern oder 10-mal in 14 Tagen, in den Einstellungen änderbar | bestätigt |
 | 11 | Zeitraum der Ereignisse | Standard 14 Tage, beim Start des Sammlers änderbar, höchstens 30 Tage | bestätigt |
 | Zusatz | Demo-Modus | Nach dem Vorbild von Release Master, in den Einstellungen ein- und ausschaltbar | bestätigt |
+| Zusatz | Docker | Zusätzliche Variante neben den Paketen für Mac und Windows, mit SQLite in einem Ordner auf dem Gerät | bestätigt |
+| Zusatz | Installationspaket | Ein einfaches Paket für Mac und Windows schon nach Etappe 3 | bestätigt |
+| Zusatz | Updates | Per Klick direkt aus dem privaten GitHub-Repository, mit einem Leseschlüssel auf dem Gerät | bestätigt |
 | Zusatz | Weitere Auswertungen | Alle acht vorgeschlagenen Ideen gehören in die erste Version | bestätigt |
 | Zusatz | Entra ID lesen | Mit dem offiziellen PowerShell-Modul von Microsoft, wenn es beim Kunden schon installiert ist | bestätigt |
 
@@ -82,7 +85,7 @@ nur lesend        einsehbar          Import, Vergleich          Voller Bericht (
                                      Akte pro Kunde             Präsentationsansicht
 ```
 
-Der Vergleich ist reine Logik ohne KI (bestätigt). Die App läuft ohne Netzwerkzugriff nach aussen (Annahme).
+Der Vergleich ist reine Logik ohne KI (bestätigt). Die App baut keine Verbindung nach aussen auf. Einzige Ausnahme ist die Update-Funktion (Abschnitt 20), und nur auf Klick (bestätigt).
 
 ## 6. Sammler
 
@@ -292,11 +295,13 @@ Guy hat Variante B «Dossier» gewählt, für App und Berichte. Vorlagen: `docs/
 
 ## 12. Etappen der ersten Version (Annahme)
 
-Die erste Version ist deutlich grösser als in der Startanleitung. Mit dem Demo-Modus und den acht weiteren Auswertungen sind es zwölf statt neun Etappen, pro Etappe ein Branch und ein Pull Request. Nach Etappe 6 gelingt ein voller Durchlauf für Defender, FSLogix und Ereignisse.
+Die erste Version ist deutlich grösser als in der Startanleitung. Mit dem Demo-Modus und den acht weiteren Auswertungen sind es zwölf statt neun Etappen, dazu kommen 3b und 3c für Auslieferung und Updates, pro Etappe ein Branch und ein Pull Request. Nach Etappe 6 gelingt ein voller Durchlauf für Defender, FSLogix und Ereignisse.
 
 1. Regelformat und Vergleich
 2. Import und Akte
 3. Befundliste, Befund bearbeiten, Demo-Modus
+   - 3b. Installationspaket für Mac und Windows, Docker-Variante
+   - 3c. Update-Funktion über GitHub
 4. Sammler: Modus «Worker» und Gruppenrichtlinien
 5. Ereignisprotokolle auswerten
 6. Dashboard, eine Seite, voller Bericht
@@ -305,7 +310,7 @@ Die erste Version ist deutlich grösser als in der Startanleitung. Mit dem Demo-
 9. Lokales Active Directory, mit Sammler
 10. Entra ID, mit Sammler
 11. Präsentationsansicht
-12. Akten-Export, Einstellungen, Installer
+12. Akten-Export, Einstellungen, Installer fertigstellen
 
 Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So lässt sich jede Etappe trotzdem in der App ansehen. Was vom Testbericht abhängt, steht im Gesamtplan: `docs/superpowers/plans/2026-12-26-gesamtplan.md`.
 
@@ -410,3 +415,31 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 - **FSLogix-Container:** Ordner- und Dateinamen enthalten oft Benutzernamen. Ins ZIP gelangen nur Zahlen: Anzahl, Grössen in Klassen, Anzahl ohne Änderung seit 90 Tagen. Als «verwaist» gilt ein Container nur, wenn die SID im Ordnernamen im Verzeichnis nicht mehr existiert. Sonst heisst es «lange nicht benutzt» (Annahme).
 - **Zertifikate:** Der Name des Zertifikats kann eine Person oder ein System nennen. Er wird bereinigt wie andere Texte, private Schlüssel werden nie angefasst.
 - **Teams:** Die Datei mit dem Zustand der Optimierung liegt im Benutzerprofil und wird nicht gelesen.
+
+## 20. Auslieferung und Updates (Wünsche bestätigt am 26.12.2026)
+
+### Pakete für Mac und Windows
+
+- Nach Etappe 3 ein einfaches Paket: installieren, per Symbol starten, der Browser öffnet sich (bestätigt)
+- Ohne Zertifikat warnen Mac und Windows beim ersten Start (bestätigt, bis ein Zertifikat beschafft ist)
+
+### Docker
+
+- Ein Container mit App und SQLite, kein zweiter Dienst (bestätigt)
+- Die Akten liegen in einem Ordner auf dem Gerät und überstehen ein Update (bestätigt). Für die Verschlüsselung gilt Abschnitt 14: Der Ordner gehört auf einen verschlüsselten Laptop
+- Im Container hört die App auf alle Adressen des Containers, sonst wäre sie nicht erreichbar. Die mitgelieferte `docker-compose.yml` gibt den Port nur an `127.0.0.1` frei. Die App selbst kann das nicht erzwingen, sie hat keine Anmeldung. Die Anleitung warnt deshalb davor, die Freigabe zu ändern (Annahme)
+- Ausserhalb des Containers bleibt die feste Bindung an `127.0.0.1`
+
+### Update-Funktion
+
+- Einstellungen, Bereich «Updates»: «Nach Updates suchen» und «Jetzt aktualisieren». Ohne Klick fragt die App GitHub nie an (Annahme)
+- Quelle sind die Releases des privaten Repositorys, mit einem Leseschlüssel (bestätigt)
+- Der Schlüssel ist ein «Fine-grained personal access token» nur für dieses Repository, mit Leserecht auf «Contents» (Annahme)
+- Ablage: Windows über den Datenschutz des Benutzerkontos (DPAPI), Mac im Schlüsselbund, Docker als Secret-Datei (Annahme). Er steht nie in Datenbank, Akte, Export, Protokoll oder Fehlermeldung und wird nach dem Speichern nicht mehr angezeigt
+- Jedes Update trägt eine Signatur, die App prüft sie vor der Installation. Vorbild ist `Update/UpdateSignature.cs` aus Release Master (Annahme). Der private Schlüssel dafür liegt nur als Geheimnis bei GitHub
+- Vor jedem Update sichert die App die Datenbank (Annahme)
+- Ein abgelaufener Schlüssel ergibt eine klare Meldung. Die App läuft ohne Schlüssel normal weiter
+- Im Demo-Modus gesperrt, wie in Release Master
+- Ein Container kann sich nicht selbst ersetzen. In Docker zeigt die App die neue Version und den Befehl zum Aktualisieren (Annahme)
+
+**Offen bis Etappe 3b:** Weg des Docker-Abbilds auf das Gerät. Vorschlag: als Datei im Release, damit derselbe Schlüssel genügt.

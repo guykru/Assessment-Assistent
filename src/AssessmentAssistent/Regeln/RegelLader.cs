@@ -1,0 +1,144 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace AssessmentAssistent.Regeln;
+
+/// <summary>Liest Regeldateien. Was unvollständig oder falsch geschrieben ist, wird gemeldet und nicht geladen.</summary>
+public static partial class RegelLader
+{
+    private static readonly string[] Felder =
+        ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
+         "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn"];
+    private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert"];
+
+    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
+    private static readonly Dictionary<string, string> Ziele = Gleichnamig("citrix-worker", "verwaltungsserver", "entra-id");
+    private static readonly Dictionary<string, bool> JaNein = new() { ["true"] = true, ["false"] = false };
+    private static readonly Dictionary<string, Schwere> Schweren =
+        new() { ["hoch"] = Schwere.Hoch, ["mittel"] = Schwere.Mittel, ["tief"] = Schwere.Tief };
+    private static readonly Dictionary<string, Vergleich> Vergleiche = new()
+    {
+        ["gleich"] = Vergleich.Gleich, ["mindestens"] = Vergleich.Mindestens, ["hoechstens"] = Vergleich.Hoechstens,
+        ["enthaelt"] = Vergleich.Enthaelt, ["fehlt"] = Vergleich.Fehlt, ["anzahl"] = Vergleich.Anzahl,
+    };
+
+    private sealed class Ungueltig(string grund) : Exception(grund);
+
+    public static Regelsatz Laden(string ordner)
+    {
+        var gelesen = new List<(string Datei, Regel Regel)>();
+        var fehler = new List<Regelfehler>();
+        foreach (var pfad in Directory.GetFiles(ordner, "*.yaml", SearchOption.AllDirectories))
+        {
+            var datei = Path.GetRelativePath(ordner, pfad).Replace('\\', '/');
+            try { gelesen.Add((datei, Lesen(File.ReadAllText(pfad)))); }
+            catch (Ungueltig e) { fehler.Add(new(datei, e.Message)); }
+            catch (YamlException e) { fehler.Add(new(datei, $"Datei ist nicht lesbar, Zeile {e.Start.Line}")); }
+        }
+
+        var gueltig = new List<Regel>();
+        foreach (var gruppe in gelesen.GroupBy(g => g.Regel.Id, StringComparer.OrdinalIgnoreCase))
+        {
+            if (gruppe.Count() == 1) gueltig.Add(gruppe.First().Regel);
+            else fehler.AddRange(gruppe.Select(g => new Regelfehler(g.Datei, $"Regel-ID {gruppe.Key.ToUpperInvariant()} ist doppelt")));
+        }
+
+        var stand = Path.Combine(ordner, "STAND");
+        return new(File.Exists(stand) ? File.ReadAllText(stand).Trim() : "unbekannt",
+            [.. gueltig.OrderBy(r => r.Id, StringComparer.Ordinal)],
+            [.. fehler.OrderBy(f => f.Datei, StringComparer.Ordinal)]);
+    }
+
+    /// <summary>Regeln, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
+    public static IReadOnlyList<Regel> Veraltet(Regelsatz satz, DateOnly heute, int warnfristTage) =>
+        [.. satz.Regeln.Where(r => heute.DayNumber - r.GeprueftAm.DayNumber > warnfristTage)];
+
+    private static Regel Lesen(string yaml)
+    {
+        var strom = new YamlStream();
+        strom.Load(new StringReader(yaml));
+        if (strom.Documents.Count != 1 || strom.Documents[0].RootNode is not YamlMappingNode wurzel)
+            throw new Ungueltig("Datei ist nicht lesbar: Es wird genau eine Regel erwartet");
+
+        var f = FelderVon(wurzel, Felder, "");
+        var quelle = Text(f, "quelle") ?? throw new Ungueltig("Quelle fehlt");
+        if (!Uri.TryCreate(quelle, UriKind.Absolute, out var adresse) || adresse.Scheme != Uri.UriSchemeHttps)
+            throw new Ungueltig("Quelle ist keine https-Adresse");
+        var datum = Text(f, "geprueft_am") ?? throw new Ungueltig("Prüfdatum fehlt");
+        if (!DateOnly.TryParseExact(datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var geprueftAm))
+            throw new Ungueltig("Prüfdatum ist kein Datum in der Form 2026-12-26");
+
+        Bedingung? nurWenn = null;
+        if (f.TryGetValue("nur_wenn", out var knoten))
+        {
+            if (knoten is not YamlMappingNode m) throw new Ungueltig("nur_wenn braucht pfad, vergleich und sollwert");
+            nurWenn = LiesBedingung(FelderVon(m, FelderNurWenn, "nur_wenn."), "nur_wenn.");
+        }
+
+        return new Regel(Pflicht(f, "id"), Pflicht(f, "titel"), Wahl(f, "bereich", Bereiche), Wahl(f, "gilt_fuer", Ziele),
+            LiesBedingung(f, ""), nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
+            Pflicht(f, "begruendung"), Pflicht(f, "massnahme"), quelle, geprueftAm,
+            f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein));
+    }
+
+    private static Bedingung LiesBedingung(Dictionary<string, YamlNode> f, string vor)
+    {
+        var pfade = Liste(f, "pfad");
+        if (pfade.Count == 0) throw new Ungueltig($"Feld fehlt: {vor}pfad");
+        foreach (var p in pfade)
+            if (p.Split('/') is not { Length: >= 2 } teile || teile.Any(string.IsNullOrWhiteSpace))
+                throw new Ungueltig($"Pfad braucht die Form bereich/einstellung: {p}");
+
+        var name = Pflicht(f, "vergleich", vor);
+        var vergleich = Wahl(f, "vergleich", Vergleiche, vor);
+        var soll = Liste(f, "sollwert");
+        if (soll.Count == 0 && vergleich != Vergleich.Fehlt) throw new Ungueltig($"Feld fehlt: {vor}sollwert");
+        if (vergleich is Vergleich.Mindestens or Vergleich.Hoechstens or Vergleich.Anzahl && soll.Count != 1)
+            throw new Ungueltig($"{name} braucht genau einen Sollwert");
+        if (vergleich == Vergleich.Anzahl && !AnzahlVorgabe().IsMatch(soll[0]))
+            throw new Ungueltig("Sollwert für anzahl muss die Form 3, <=3 oder >=3 haben");
+        return new(pfade, vergleich, soll);
+    }
+
+    [GeneratedRegex(@"^(<=|>=)?[0-9]{1,6}\z")]
+    private static partial Regex AnzahlVorgabe();
+
+    private static Dictionary<string, YamlNode> FelderVon(YamlMappingNode knoten, string[] erlaubt, string vor)
+    {
+        var f = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
+        foreach (var (schluessel, wert) in knoten.Children)
+        {
+            var name = (schluessel as YamlScalarNode)?.Value ?? "?";
+            if (!erlaubt.Contains(name)) throw new Ungueltig($"Unbekanntes Feld: {vor}{name}");
+            f[name] = wert;
+        }
+        return f;
+    }
+
+    // Alle Werte bleiben Text: Aus der Version 2.10 darf nicht die Zahl 2.1 werden.
+    private static string? Text(Dictionary<string, YamlNode> f, string feld) =>
+        !f.TryGetValue(feld, out var k) ? null
+        : k is not YamlScalarNode s ? throw new Ungueltig($"Feld {feld} darf keine Liste sein")
+        : string.IsNullOrWhiteSpace(s.Value) ? null : s.Value.Trim();
+
+    private static string Pflicht(Dictionary<string, YamlNode> f, string feld, string vor = "") =>
+        Text(f, feld) ?? throw new Ungueltig($"Feld fehlt: {vor}{feld}");
+
+    private static T Wahl<T>(Dictionary<string, YamlNode> f, string feld, Dictionary<string, T> werte, string vor = "")
+    {
+        var text = Pflicht(f, feld, vor);
+        return werte.TryGetValue(text, out var wert) ? wert : throw new Ungueltig($"Unbekannter Wert für {vor}{feld}: {text}");
+    }
+
+    private static IReadOnlyList<string> Liste(Dictionary<string, YamlNode> f, string feld)
+    {
+        if (!f.TryGetValue(feld, out var k)) return [];
+        if (k is not YamlSequenceNode liste) return Text(f, feld) is { } einzeln ? [einzeln] : [];
+        return [.. liste.Children.Select(c => c is YamlScalarNode { Value: { Length: > 0 } wert }
+            ? wert.Trim() : throw new Ungueltig($"Feld {feld} enthält einen leeren oder verschachtelten Eintrag"))];
+    }
+
+    private static Dictionary<string, string> Gleichnamig(params string[] werte) => werte.ToDictionary(w => w);
+}
