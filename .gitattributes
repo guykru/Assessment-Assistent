@@ -1,0 +1,4 @@
+# Windows PowerShell 5.1 und cmd.exe erwarten CRLF, auch wenn das Paket unter Mac oder Linux entsteht.
+sammler/*.ps1 text eol=crlf
+sammler/*.cmd text eol=crlf
+sammler/*.txt text eol=crlf
