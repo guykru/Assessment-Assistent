@@ -12,11 +12,11 @@ Zweck: herausfinden, was auf echten Systemen lesbar ist und welche Rechte nötig
 
 ## Ablauf
 
-1. `Sammler-Versuch.ps1` in einen leeren Ordner auf **einem** Test-Worker kopieren.
-2. Windows PowerShell 5.1 (64 Bit) **ohne** Administratorrechte öffnen und starten:
+1. `Sammler-Versuch.ps1` und `Sammler-starten.cmd` in einen leeren Ordner auf **einem** Test-Worker kopieren.
+2. `Sammler-starten.cmd` doppelklicken, also **ohne** Administratorrechte, und den Modus wählen. Von Hand geht es auch:
    `powershell.exe -NoProfile -File .\Sammler-Versuch.ps1 -Modus Worker`
-3. Dasselbe **als Administrator** wiederholen. Der Unterschied zeigt, welche Rechte nötig sind.
-4. Beides auf dem Verwaltungsserver mit `-Modus Verwaltungsserver` wiederholen.
+3. Dasselbe mit Rechtsklick, «Als Administrator ausführen» wiederholen. Der Unterschied zeigt, welche Rechte nötig sind.
+4. Beides auf dem Verwaltungsserver mit dem Modus «Verwaltungsserver» wiederholen.
 5. Erst wenn das sauber lief, auf weitere Worker gehen.
 
 Startet das Skript nicht (Execution Policy, AppLocker, WDAC): nichts umgehen, nur die Art der Blockade notieren. Auch das ist ein Ergebnis. Eine Ausnahme bestimmt der Kunde.
