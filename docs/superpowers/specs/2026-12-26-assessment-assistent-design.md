@@ -1,6 +1,6 @@
 # Assessment Assistent: Konzept der ersten Version
 
-Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026 · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
+Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026, Ergänzung vom gleichen Tag (Demo-Modus, Abschnitt 18; acht weitere Auswertungen, Abschnitt 19; neue Etappen, Abschnitt 12) ebenfalls freigegeben · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
 
 **Kennzeichnung:** «bestätigt» = von Guy am 26.12.2026 entschieden oder in der Startanleitung als bestätigt geführt. «Annahme» = Vorschlag, gilt mit der Freigabe dieses Konzepts als angenommen. «offen» = noch zu klären, mit Angabe bis wann.
 
@@ -24,6 +24,8 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 - Ereignisprotokolle auswerten: Abstürze, Office-Add-ins, Profile, Dienste, Defender, Citrix VDA
 - Import, Dashboard, Befundliste, Präsentationsansicht, eine Seite, voller Bericht als Word und PDF
 - Akte als Datei an einen Kollegen übergeben (bestätigt, Punkt 3)
+- Demo-Modus mit erfundenen Daten (bestätigt, Abschnitt 18)
+- Acht weitere Auswertungen, vom Vergleich der Worker bis zu ablaufenden Zertifikaten (bestätigt, Abschnitt 19)
 - Gleiche Eingabe, gleicher Regelstand und gleiche Einstellungen ergeben immer das gleiche Ergebnis
 
 ### Nicht in der ersten Version
@@ -55,6 +57,8 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 | 9 | Dashboard | Für den Berater, dazu eine Präsentationsansicht für das Kundengespräch | bestätigt |
 | 10 | Schwelle für Ereignisse | Gleicher Absturz auf mindestens 3 Workern oder 10-mal in 14 Tagen, in den Einstellungen änderbar | bestätigt |
 | 11 | Zeitraum der Ereignisse | Standard 14 Tage, beim Start des Sammlers änderbar, höchstens 30 Tage | bestätigt |
+| Zusatz | Demo-Modus | Nach dem Vorbild von Release Master, in den Einstellungen ein- und ausschaltbar | bestätigt |
+| Zusatz | Weitere Auswertungen | Alle acht vorgeschlagenen Ideen gehören in die erste Version | bestätigt |
 | Zusatz | Entra ID lesen | Mit dem offiziellen PowerShell-Modul von Microsoft, wenn es beim Kunden schon installiert ist | bestätigt |
 
 Abweichungen von der Startanleitung: Punkt 4 (dort war Entra ID ausgeschlossen), Punkt 6 (dort war eine Kundenumgebung ausgeschlossen), Punkt 9 (Präsentationsansicht war für später vorgesehen).
@@ -191,6 +195,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 - Signatur des Sammlers (Abschnitt 6)
 - Schwellenwerte für Ereignisse (Abschnitt 9)
 - Warnfrist für alte Regeln, Standard 180 Tage (Annahme)
+- Demo-Modus ein- und ausschalten (bestätigt, Abschnitt 18)
 
 Jede Akte speichert, mit welchem Regelstand und welchen Einstellungen sie bewertet wurde. Ändern sich Einstellungen, bleibt eine bewertete Akte unverändert, bis der Berater sie neu bewertet (Annahme).
 
@@ -218,6 +223,7 @@ geprueft_am: 2026-12-26
 ```
 
 - Ohne `quelle` und `geprueft_am` wird eine Regel nicht geladen (bestätigt).
+- Vier Ergänzungen zum Aufbau aus der Arbeit am Plan (Annahme): `vergleich: hoechstens` für Obergrenzen, `standardwert` für Einstellungen, die nicht gesetzt sind, `nur_wenn` für «nicht anwendbar», und mehrere Pfade, von denen der erste vorhandene zählt. Fehlt eine Einstellung und kennt die Regel keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».
 - Ist `geprueft_am` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
 - Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
@@ -286,19 +292,22 @@ Guy hat Variante B «Dossier» gewählt, für App und Berichte. Vorlagen: `docs/
 
 ## 12. Etappen der ersten Version (Annahme)
 
-Die erste Version ist mit vier Bereichen und Präsentationsansicht deutlich grösser als in der Startanleitung. Sie wird in Etappen gebaut, pro Etappe ein Branch und ein Pull Request. Nach Etappe 5 gelingt ein voller Durchlauf für Defender und FSLogix.
+Die erste Version ist deutlich grösser als in der Startanleitung. Mit dem Demo-Modus und den acht weiteren Auswertungen sind es zwölf statt neun Etappen, pro Etappe ein Branch und ein Pull Request. Nach Etappe 6 gelingt ein voller Durchlauf für Defender, FSLogix und Ereignisse.
 
 1. Regelformat und Vergleich
 2. Import und Akte
-3. Befundliste und Befund bearbeiten
-4. Ereignisprotokolle
-5. Dashboard, eine Seite, voller Bericht
-6. Lokales Active Directory
-7. Entra ID
-8. Präsentationsansicht
-9. Akten-Export, Einstellungen, Installer
+3. Befundliste, Befund bearbeiten, Demo-Modus
+4. Sammler: Modus «Worker» und Gruppenrichtlinien
+5. Ereignisprotokolle auswerten
+6. Dashboard, eine Seite, voller Bericht
+7. Weitere Auswertungen aus dem Worker-ZIP: Worker-Vergleich, Support-Ende, Ballast, Teams und Edge, Zertifikate
+8. Citrix-Betriebsdaten und Speicher: Anmeldedauer, Auslastung, FSLogix-Container
+9. Lokales Active Directory, mit Sammler
+10. Entra ID, mit Sammler
+11. Präsentationsansicht
+12. Akten-Export, Einstellungen, Installer
 
-Der Sammler wächst mit: Modus «Worker» und Gruppenrichtlinien vor Etappe 2, AD vor Etappe 6, Entra ID vor Etappe 7.
+Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So lässt sich jede Etappe trotzdem in der App ansehen. Was vom Testbericht abhängt, steht im Gesamtplan: `docs/superpowers/plans/2026-12-26-gesamtplan.md`.
 
 ## 13. Test und Abnahme
 
@@ -330,8 +339,8 @@ Der Sammler wächst mit: Modus «Worker» und Gruppenrichtlinien vor Etappe 2, A
 
 | Quelle | Übernehmen | Stand |
 |---|---|---|
-| Release Master | Versiegelung, Nachweis-Paket, Inventar-Vergleich, PDF-Archiv, Installer. Kopieren und verkleinern, keine gemeinsame Bibliothek | Annahme. Der Code war für dieses Konzept nicht einsehbar, Zugriff vor dem Plan nötig |
-| IT-Dashboard | Soll-Stände und Lebenszyklus-Termine | Annahme, ebenfalls nicht eingesehen |
+| Release Master | Versiegelung, Nachweis-Paket, Inventar-Vergleich, PDF-Archiv, Installer. Dazu Demo-Modus (`DemoMode.cs`) und Verschlüsselung der Sicherung (`Backup/BackupFile.cs`) für den Akten-Export. Kopieren und verkleinern, keine gemeinsame Bibliothek | Am 26.12.2026 eingesehen |
+| IT-Dashboard | Lebenszyklus-Termine als Ausgangsliste. Sie tragen keine Quelle pro Eintrag und müssen vor der Übernahme einzeln belegt werden. FSLogix und die Office-Kanäle fehlen dort | Am 26.12.2026 eingesehen |
 | Defender-Perf-Analyzer | Erfahrung mit PowerShell und Defender | Code nicht angesehen |
 
 ## 16. Offene Punkte
@@ -339,13 +348,15 @@ Der Sammler wächst mit: Modus «Worker» und Gruppenrichtlinien vor Etappe 2, A
 | Punkt | Zu klären bis |
 |---|---|
 | Personen in AD und Entra ID: Nummern statt Namen (Abschnitt 14) | Vor der Regelrecherche |
-| Microsoft-Modul für Entra ID: welches, Version, Rechte, PowerShell 5.1 | Regelrecherche |
+| Entra ID: Das Microsoft Graph PowerShell SDK läuft laut [Microsoft](https://learn.microsoft.com/powershell/microsoftgraph/installation) ab Windows PowerShell 5.1 mit .NET Framework 4.7.2. Offen bleiben Mindestversion des Moduls und Leserechte | Regelrecherche |
 | Anzahl Regeln für AD und Entra ID | Regelrecherche |
 | Ereignis-IDs mit «noch prüfen» | Regelrecherche |
 | Zusage des Kunden für die Testsysteme, schriftliche Erlaubnis | Vor dem Versuch mit dem Sammler |
 | Schriftstück zum Nutzungsrecht von fleXunite, Wortlaut des Urheberhinweises | Vor dem ersten Lauf beim Kunden |
 | Code-Signing-Zertifikat: Anbieter, Kosten | Vor dem ersten Kunden mit strengen Richtlinien |
-| Zugriff auf Release Master und IT-Dashboard | Vor dem Umsetzungsplan |
+| Zugriff auf Release Master und IT-Dashboard | Erledigt am 26.12.2026, beide sind öffentlich lesbar |
+| Zugriff auf den Citrix Monitor Service, genaue Feldnamen, Citrix DaaS (Abschnitt 19) | Vor Etappe 8 |
+| Schwellen für Auslastung, Anmeldedauer und Containergrösse | Vor Etappe 8 |
 | Markenabklärung zum Namen | Vor dem Marktauftritt |
 
 ## 17. Dem Umsetzenden überlassen
@@ -355,3 +366,47 @@ Der Sammler wächst mit: Modus «Worker» und Gruppenrichtlinien vor Etappe 2, A
 - Format und Verschlüsselungsverfahren der Exportdatei
 - Aufteilung des Sammlers in Funktionen, solange es eine einzelne lesbare Datei bleibt
 - Wahl der Testwerkzeuge
+
+## 18. Demo-Modus (bestätigt am 26.12.2026)
+
+Vorbild ist Release Master (`src/ReleaseMaster/DemoMode.cs`, `Api/DemoApi.cs`, `Domain/DemoSeed.cs`).
+
+**Übernommen:**
+
+- Schalter unter Einstellungen, Bereich «Demo-Modus»: einschalten, zurücksetzen, beenden
+- Eigene Datenbank im Ordner `demo` des Datenverzeichnisses. Die echte Datenbank wird aus der Demo weder gelesen noch geändert
+- Umgeschaltet wird erst, wenn die Demo-Daten vollständig sind. Beim Beenden wird die Demo-Datenbank gelöscht
+- Der Demo-Modus übersteht einen Neustart der App
+- Die Demo-Daten laufen durch denselben Import wie echte Daten
+- Ein farbiges Band auf jeder Seite, dazu «DEMO» als Wasserzeichen in jedem PDF und im Dateinamen
+
+**Angepasst (Annahme):**
+
+- Kein Eintippen von «DEMO» und keine Rollen. Die App hat nur einen Benutzer, eine Rückfrage genügt
+- Das Wasserzeichen gilt auch für Word-Berichte
+- Akten-Export und Einlesen sind in der Demo gesperrt, damit keine erfundene Akte in den echten Bestand gelangt
+- Auch die Präsentationsansicht zeigt das Band
+
+**Inhalt:** Muster AG, Beispiel AG, Test AG und Demo GmbH in allen vier Ständen, wie in den Mockups. Alles ist erfunden. Bis geprüfte Regeln vorliegen, nutzt die Demo eigene Beispielregeln. Sie sind als «Beispiel, keine geprüfte Regel» gekennzeichnet und werden ausserhalb der Demo nie geladen.
+
+## 19. Weitere Auswertungen (Umfang bestätigt am 26.12.2026)
+
+Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, zeigt erst der Test (offen).
+
+| Auswertung | Datenort | Rechte | Quelle und Stand |
+|---|---|---|---|
+| Worker untereinander vergleichen | Schon gelesene Versionen und Einstellungen, dazu Windows-Updates. Reine Auswertung in der App | Wie Modus «Worker» | Keine Herstellervorgabe. Ergebnis ist ein Hinweis, keine Abweichung (Annahme) |
+| Anmeldedauer in Phasen | Citrix Monitor Service: Brokering, HDX, Authentifizierung, Gruppenrichtlinien, Skripte, Profil, interaktive Sitzung. Ersatz ohne Citrix-Zugriff: nur Dauer der Gruppenrichtlinien aus dem Protokoll GroupPolicy/Operational | Leserolle in Citrix, z. B. Read Only Administrator | [Phasen, Citrix](https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2607-ltsr/director/troubleshoot-deployments/user-issues/user-logon.html), [Ereignisse 8001 und 5016, Microsoft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-vista/cc749336(v=ws.10)) |
+| Support-Ende | Gelesene Versionen gegen eine gepflegte Terminliste | Wie Modus «Worker» | Jeder Termin braucht Quelle und Prüfdatum wie eine Regel. Startliste aus dem IT-Dashboard, Belege offen |
+| Auslastung | Citrix Monitor Service, historische Werte für CPU, Speicher und Sitzungen | Wie Anmeldedauer | Eine Momentaufnahme entfällt, weil Citrix [Stundenwerte 30 Tage aufbewahrt](https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/director/data-retention.html) |
+| Unnötiger Ballast | Dienste, geplante Aufgaben, Autostarts des Computers | Wie Modus «Worker» | [Empfehlungen von Microsoft für VDI](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration), gilt für Server 2016 bis 2025 und Windows 10 und 11 |
+| FSLogix-Container | Freigabe der Container: Anzahl, Grösse, letzte Änderung, freier Platz | Leserecht auf die Freigabe | [Microsoft](https://learn.microsoft.com/en-us/fslogix/troubleshooting-container-size-space) empfiehlt einen Alarm unter 20 % freiem Platz |
+| Teams und Edge | Version aus den installierten Paketen, Richtlinien in der Registry, Version des VDA | Wie Modus «Worker» | [Voraussetzungen, Microsoft](https://learn.microsoft.com/en-us/microsoftteams/vdi-2). Prüfbar sind nur die Voraussetzungen, nicht ob eine Sitzung optimiert lief. Quelle für Edge offen |
+| Zertifikate | Computerspeicher `Cert:\LocalMachine\My`: Ablaufdatum, Zweck, Herausgeber | Lesen des öffentlichen Teils | Ablauf in den nächsten 90 Tagen, Frist als «Erfahrungswert fleXunite» |
+
+**Regeln dazu:**
+
+- **Citrix Monitor Service:** Der Sammler stellt im Modus «Verwaltungsserver» nur Lese-Abfragen (GET) an den Delivery Controller, mit der Windows-Anmeldung des Startenden. Die [Schnittstelle](https://developer-docs.citrix.com/en-us/monitor-service-odata-api/how-to-access-on-prem-odata-api) steht im Netz des Kunden, es entsteht keine Verbindung ins Internet. Benutzernamen fragt er nicht ab. Der Zugriff über Citrix DaaS bräuchte eine Verbindung ins Internet und widerspricht der festen Regel. Bei DaaS ist der Bereich deshalb «nicht gelesen» (Annahme).
+- **FSLogix-Container:** Ordner- und Dateinamen enthalten oft Benutzernamen. Ins ZIP gelangen nur Zahlen: Anzahl, Grössen in Klassen, Anzahl ohne Änderung seit 90 Tagen. Als «verwaist» gilt ein Container nur, wenn die SID im Ordnernamen im Verzeichnis nicht mehr existiert. Sonst heisst es «lange nicht benutzt» (Annahme).
+- **Zertifikate:** Der Name des Zertifikats kann eine Person oder ein System nennen. Er wird bereinigt wie andere Texte, private Schlüssel werden nie angefasst.
+- **Teams:** Die Datei mit dem Zustand der Optimierung liegt im Benutzerprofil und wird nicht gelesen.
