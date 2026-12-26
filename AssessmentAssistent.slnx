@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/AssessmentAssistent/AssessmentAssistent.csproj" />
+  <Project Path="tests/AssessmentAssistent.Tests/AssessmentAssistent.Tests.csproj" />
+</Solution>

@@ -1,0 +1,37 @@
+namespace AssessmentAssistent;
+
+/// <summary>
+/// Die App hat keine Anmeldung. Deshalb darf keine fremde Webseite im Browser des Beraters sie ansprechen:
+/// weder über einen fremden Namen, der auf 127.0.0.1 zeigt, noch mit einem Formular oder Skript.
+/// </summary>
+public sealed class NurLokal(RequestDelegate weiter)
+{
+    public async Task InvokeAsync(HttpContext ctx)
+    {
+        var anfrage = ctx.Request;
+        if (anfrage.Host.Host is not ("localhost" or "127.0.0.1"))
+        {
+            await Ablehnen(ctx, StatusCodes.Status400BadRequest, "Die App ist nur über 127.0.0.1 erreichbar.");
+            return;
+        }
+
+        var liest = HttpMethods.IsGet(anfrage.Method) || HttpMethods.IsHead(anfrage.Method);
+        if (!liest && anfrage.Headers.Origin is [var herkunft, ..] && !EigeneSeite(herkunft, anfrage))
+        {
+            await Ablehnen(ctx, StatusCodes.Status403Forbidden, "Anfrage von einer fremden Seite abgelehnt.");
+            return;
+        }
+
+        ctx.Response.Headers.ContentSecurityPolicy = "default-src 'self'";
+        await weiter(ctx);
+    }
+
+    private static bool EigeneSeite(string? herkunft, HttpRequest anfrage) =>
+        string.Equals(herkunft, $"{anfrage.Scheme}://{anfrage.Host.Value}", StringComparison.OrdinalIgnoreCase);
+
+    private static Task Ablehnen(HttpContext ctx, int status, string fehler)
+    {
+        ctx.Response.StatusCode = status;
+        return ctx.Response.WriteAsJsonAsync(new { fehler });
+    }
+}
