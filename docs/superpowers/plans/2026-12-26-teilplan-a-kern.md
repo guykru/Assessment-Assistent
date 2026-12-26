@@ -233,7 +233,7 @@ Zusammenfassen: Ein System weicht ab → abweichend. Sonst eines nicht prüfbar 
 ### Task 5: Datenbank und Akten
 
 **Files:**
-- Create: `src/AssessmentAssistent/Akten/Datenbank.cs`, `src/AssessmentAssistent/Akten/Schema.sql`, `src/AssessmentAssistent/Akten/Akten.cs`, `src/AssessmentAssistent/Api/AktenApi.cs`
+- Create: `src/AssessmentAssistent/Akten/Datenbank.cs`, `src/AssessmentAssistent/Akten/Schema.sql`, `src/AssessmentAssistent/Akten/Aktenablage.cs`, `src/AssessmentAssistent/Api/AktenApi.cs`
 - Test: `tests/AssessmentAssistent.Tests/AktenTests.cs`
 
 **Interfaces:**
@@ -243,22 +243,22 @@ Zusammenfassen: Ein System weicht ab → abweichend. Sonst eines nicht prüfbar 
 public sealed class Datenbank(string datei) { public string Datei { get; } public bool IstDemo { get; init; } public void Anlegen(); public SqliteConnection Oeffnen(); }
 public enum Aktenstand { ImportOffen, InBewertung, BerichtBereit, Abgeschlossen }
 public sealed record Akte(long Id, string Name, Aktenstand Stand, DateTime Erstellt, DateTime? DatenVom);
-public sealed class Akten(Datenbank db) { Akte Anlegen(string name); IReadOnlyList<Akte> Alle(); Akte? Finde(long id); void SetzeStand(long id, Aktenstand stand); void Loeschen(long id); }
+public sealed class Aktenablage(Datenbank db) { Akte Anlegen(string name); IReadOnlyList<Akte> Alle(); Akte? Finde(long id); void SetzeStand(long id, Aktenstand stand); void Loeschen(long id); }
 ```
 
 - Schnittstelle: `GET /api/akten`, `POST /api/akten {name}`, `GET /api/akten/{id}`, `DELETE /api/akten/{id}`
 - Tabellen: `akte`, `import` (Modus, SHA-256, Beginn, Tage, Zeitpunkt), `system` (Import, Name), `bereich` (Status, Grund, nicht lesbar), `rohdatei` (Pfad, Inhalt), `bewertung`, `ergebnis`, `bearbeitung`, `einstellung`. Alle Tabellen einer Akte hängen mit `ON DELETE CASCADE` an `akte`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Anlegen_und_finden`: «Muster AG» hat den Stand `ImportOffen`
   - `Name_ist_eindeutig`: «muster ag» nach «Muster AG» ergibt 409, «Diesen Kunden gibt es schon.»
   - `Leerer_Name_wird_abgelehnt`: 400
   - `Name_mit_Sonderzeichen`: `O'Hara & Söhne <AG>` kommt unverändert zurück
   - `Loeschen_entfernt_alles`: Danach sind alle Tabellen mit Bezug zur Akte leer, und der Text «CTX-GEHEIM» steht weder in der Datenbankdatei noch in `-wal`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** `PRAGMA foreign_keys=ON` und `secure_delete=ON` bei jeder Verbindung. Nach dem Löschen `wal_checkpoint(TRUNCATE)` und `VACUUM`
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Akten anlegen und vollständig löschen`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** `PRAGMA foreign_keys=ON` und `secure_delete=ON` bei jeder Verbindung. Nach dem Löschen `wal_checkpoint(TRUNCATE)` und `VACUUM`
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Akten anlegen und vollständig löschen`
 
 ### Task 6: ZIP lesen und prüfen
 
@@ -273,13 +273,12 @@ public sealed class Akten(Datenbank db) { Akte Anlegen(string name); IReadOnlyLi
 ```csharp
 public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int Tage, bool Administrator,
     IReadOnlyList<SystemDaten> Systeme, IReadOnlyDictionary<string, byte[]> Dateien);
-public sealed class ImportFehler(string meldung) : Exception(meldung);
 public static class SammlerZip { public static ZipInhalt Lesen(Stream zip); }
 // Test: erfundene ZIP-Dateien
 public sealed class ZipBauer { ZipBauer Modus(string m); ZipBauer Bereich(string system, string bereich, object daten, string status = "gelesen", string grund = "", params string[] nichtLesbar); ZipBauer MitBom(); ZipBauer MitRueckstrich(); byte[] Bauen(); }
 ```
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
 
 | Test | Erwartung |
 |---|---|
@@ -294,10 +293,10 @@ public sealed class ZipBauer { ZipBauer Modus(string m); ZipBauer Bereich(string
 | `Zu_gross` | Mehr als 500 MB entpackt oder mehr als 20'000 Dateien werden abgelehnt, gezählt beim Lesen und nicht nach Kopfzeile |
 | `Nicht_gelesen_bleibt_sichtbar` | Bereich ohne Datei, aber mit Status «nicht gelesen» und Grund |
 
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** Nur im Speicher, nichts auf die Platte entpacken. Für `Zu_gross` nimmt `Lesen` die Grenzen als optionale Parameter, damit der Test klein bleibt
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: ZIP des Sammlers lesen und Prüfsummen prüfen`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** Nur im Speicher, nichts auf die Platte entpacken. Für `Zu_gross` nimmt `Lesen` die Grenzen als optionale Parameter, damit der Test klein bleibt
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: ZIP des Sammlers lesen und Prüfsummen prüfen`
 
 ### Task 7: Import in eine Akte
 
@@ -306,7 +305,7 @@ public sealed class ZipBauer { ZipBauer Modus(string m); ZipBauer Bereich(string
 - Test: `tests/AssessmentAssistent.Tests/ImportTests.cs`
 
 **Interfaces:**
-- Consumes: `SammlerZip.Lesen`, `Akten`
+- Consumes: `SammlerZip.Lesen`, `Aktenablage`
 - Produces:
 
 ```csharp
@@ -318,19 +317,19 @@ public sealed class Importe(Datenbank db)
 }
 ```
 
-- Schnittstelle: `POST /api/akten/{id}/import?ersetzen=false` als Datei-Upload. Sind Systeme mit gleichem Modus schon vorhanden: 409 mit `{ "ersetzt": ["CTX-W001"] }`, die Oberfläche fragt nach und ruft mit `ersetzen=true` erneut auf
+- Schnittstelle: `POST /api/akten/{id}/import?ersetzen=false` mit dem ZIP als Inhalt der Anfrage. Sind Systeme mit gleichem Modus schon vorhanden: 409 mit `{ "ersetzt": ["CTX-W001"] }`, die Oberfläche fragt nach und ruft mit `ersetzen=true` erneut auf
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Zwei_Modi_in_einer_Akte`: Worker und Verwaltungsserver ergeben zusammen alle Systeme, es fehlt «EntraId»
   - `Gleiches_ZIP_zweimal`: 409, «Dieses ZIP ist schon importiert.»
   - `Zweiter_Stand_ersetzt_den_ersten`: 5 Worker, danach CTX-W001 mit neuem Wert und `ersetzen=true`: weiterhin 5 Systeme, der neue Wert gilt
   - `Fehler_laesst_die_Akte_unveraendert`: Falsche Prüfsumme, danach gleich viele Zeilen wie vorher
   - `Abgeschlossene_Akte_nimmt_nichts_an`: 409
   - `Ohne_Worker_bleibt_Import_offen`: Nur «Verwaltungsserver» importiert ergibt `ImportOffen`, mit Worker danach `InBewertung`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen** in einer Transaktion. Stand wechselt von `ImportOffen` zu `InBewertung`, sobald ein Worker-ZIP importiert ist (Annahme, passend zum Mockup der Startseite). Vorher wird nicht bewertet. `DatenVom` ist der älteste `Beginn` der geltenden Importe
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: ZIP in eine Akte importieren`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen** in einer Transaktion. Stand wechselt von `ImportOffen` zu `InBewertung`, sobald ein Worker-ZIP importiert ist (Annahme, passend zum Mockup der Startseite). Vorher wird nicht bewertet. `DatenVom` ist der älteste `Beginn` der geltenden Importe
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: ZIP in eine Akte importieren`
 
 ### Task 8: Bewertung speichern
 
@@ -350,18 +349,18 @@ public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string R
 public sealed class Bewertungen(Datenbank db) { public Bewertung Bewerten(long akteId, Regelsatz satz); public Bewertung? Aktuelle(long akteId); }
 ```
 
-- Schnittstelle: `POST /api/akten/{id}/bewerten`, `GET /api/akten/{id}/befunde?status=&schwere=&bereich=&akzeptiert=` mit `{ datenVom, regelstand, zahlen, befunde }`
+- Schnittstelle: `POST /api/akten/{id}/bewerten`, `GET /api/akten/{id}/befunde?status=&schwere=&bereich=` (Filter `akzeptiert` folgt mit Task 9) mit `{ datenVom, regelstand, zahlen, befunde }`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Import_bewertet_sofort`: Nach dem Import eines Worker-ZIP liefert `/befunde` Ergebnisse
   - `Alte_Bewertung_bleibt_bei_neuen_Regeln`: Regel im Ordner ändern, App neu starten: Ergebnis und Regeltext unverändert, bis `bewerten` läuft
   - `Zweimal_bewerten_ergibt_dasselbe`: Serialisierte Ergebnisse gleich
   - `Schwellen_werden_mitgespeichert`: Schwelle auf 5 ändern, die alte Bewertung zeigt 3
   - `Zahlen_passen_zur_Liste`: Für jede Kombination aus Bereich und Status ist die Zahl gleich der Länge der gefilterten Liste
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen.** Die Bewertung speichert die vollständigen Regeln als JSON, nicht nur ihre IDs. Fehler beim Laden von Regeln liefert `GET /api/regeln` mit `{ stand, anzahl, veraltet, fehler }`
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Akte bewerten und Regelstand festhalten`, danach Pull Request für Etappe 2
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen.** Die Bewertung speichert die vollständigen Regeln als JSON, nicht nur ihre IDs. Fehler beim Laden von Regeln liefert `GET /api/regeln` mit `{ stand, anzahl, veraltet, fehler }`
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Akte bewerten und Regelstand festhalten`, danach Pull Request für Etappe 2
 
 ---
 
