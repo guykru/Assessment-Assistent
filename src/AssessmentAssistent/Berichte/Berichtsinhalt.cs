@@ -108,7 +108,9 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         {
             // Ab dem Tag der Bewertung gerechnet, sonst gälte jeder Bericht am nächsten Tag als veraltet.
             var (stichtag, grenzwerte) = (DateOnly.FromDateTime(bewertung.Am.ToLocalTime()), Einstellungen.Grenzwerte(v));
-            auswertungen = Auswertungskapitel.Umgebung(Umgebungsbild.Berechne(systeme, listen, grenzwerte, stichtag), listen, grenzwerte, stichtag, Berichtswahl.Abgewaehlt(v, akteId), Nummer);
+            var abgewaehlt = Berichtswahl.Abgewaehlt(v, akteId);
+            auswertungen = [.. Auswertungskapitel.Umgebung(Umgebungsbild.Berechne(systeme, listen, grenzwerte, stichtag), listen, grenzwerte, stichtag, abgewaehlt, Nummer),
+                .. Auswertungskapitel.Betrieb(Betriebsbild.Berechne(systeme, grenzwerte), grenzwerte, abgewaehlt, Nummer)];
         }
 
         return new Berichtsinhalt(art, Sauber(akte.Name), akte.DatenVom!.Value, bewertung.Regelstand, bewertung.Am, bewertung.Schwellen, Zahlen.Aus(befunde), gewaehlt, bereiche, stabilitaet,

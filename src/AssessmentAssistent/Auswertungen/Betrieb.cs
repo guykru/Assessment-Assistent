@@ -9,7 +9,8 @@ public sealed record Phase(string Name, double? Sekunden);
 
 /// <param name="NurGruppenrichtlinien">Ohne Citrix sind nur die Gruppenrichtlinien gemessen, nicht die ganze Anmeldung. Die Phasen sind dann deren Erweiterungen.</param>
 /// <param name="Langsamste10">Jede zehnte Anmeldung dauert länger.</param>
-public sealed record Anmeldebild(bool NurGruppenrichtlinien, int Anzahl, double Median, double? Langsamste10, IReadOnlyList<Phase> Phasen, string? Laengste, bool Auffaellig);
+/// <param name="Von">Zeitraum, den der Sammler bei Citrix abgefragt hat. Leer bei den Gruppenrichtlinien.</param>
+public sealed record Anmeldebild(bool NurGruppenrichtlinien, int Anzahl, double Median, double? Langsamste10, IReadOnlyList<Phase> Phasen, string? Laengste, bool Auffaellig, DateTime? Von = null, DateTime? Bis = null);
 
 public sealed record Gruppenzeile(string Name, int Worker, int? SitzungenMax, double? CpuMax, string CpuWorker, double? SpeicherMax, string SpeicherWorker);
 
@@ -36,9 +37,12 @@ public static class Betrieb
     public static Anmeldebild? Anmeldung(IReadOnlyList<SystemDaten> systeme, Grenzwerte g)
     {
         // Aus dem neusten ZIP, das eine Anmeldung enthält
-        if (systeme.Neuste("citrix").Select(d => d.Feld("Anmeldung")).FirstOrDefault(a => a.Feld("MedianMs").Zahl() is not null) is { } citrix)
+        if (systeme.Neuste("citrix").Where(d => d.Feld("Anmeldung").Feld("MedianMs").Zahl() is not null).Select(d => (JsonElement?)d).FirstOrDefault() is { } quelle)
+        {
+            var citrix = quelle.Feld("Anmeldung");
             return Bild(false, Ganz(citrix.Feld("Anzahl")), citrix.Feld("MedianMs").Zahl()!.Value, citrix.Feld("P90Ms").Zahl(),
-                citrix.Feld("Phasen").Liste().Select(p => (p.Text("Name"), p.Feld("MedianMs").Zahl())));
+                citrix.Feld("Phasen").Liste().Select(p => (p.Text("Name"), p.Feld("MedianMs").Zahl()))) with { Von = Zeit(quelle, "Von"), Bis = Zeit(quelle, "Bis") };
+        }
 
         var worker = systeme.Neuste("anmeldung").Select(d => (Anzahl: Ganz(d.Feld("Anzahl")), Ms: d.Feld("MedianMs").Zahl(), Teile: d.Feld("Erweiterungen"))).Where(w => w.Anzahl > 0 && w.Ms is not null).ToArray();
         if (worker.Length == 0) return null;

@@ -56,6 +56,23 @@ public sealed class PdfBerichtTests
         Fehlt("Umgebung und Betrieb", string.Concat(Lies(voll with { Auswertungen = null })));
     }
 
+    /// <summary>Verschieden lange Tabellen davor schieben den Umbruch an jede Stelle, auch direkt unter die Kopfzeile.</summary>
+    [Fact]
+    public void Umbrochene_Tabelle_wiederholt_nur_die_Kopfzeile()
+    {
+        foreach (var davor in Enumerable.Range(18, 12))
+        {
+            var seiten = Lies(Berichtsmuster.Voll() with { Auswertungen = [
+                new("Davor", "", ["Art", "Wert"], [.. Enumerable.Range(1, davor).Select(n => new[] { $"Vorzeile{n:00}", "x" })], "", []),
+                new("Danach", "", ["Kopfwort", "Wert"], [.. Enumerable.Range(1, 12).Select(n => new[] { $"Datenzeile{n:00}", "x" })], "", [])] });
+            var text = string.Concat(seiten);
+            Assert.All(Enumerable.Range(1, 12), n => Assert.Equal(2, text.Split($"Datenzeile{n:00}").Length));
+            Assert.All(Enumerable.Range(1, davor), n => Assert.Equal(2, text.Split($"Vorzeile{n:00}").Length));
+            Assert.All(seiten.Where(s => s.Contains("Danach")), s => Assert.Contains("Datenzeile", s));
+            Assert.All(seiten.Where(s => s.Contains("Kopfwort")), s => Assert.Contains("Datenzeile", s));
+        }
+    }
+
     [Fact]
     public void Quellen_sind_echte_Links()
     {

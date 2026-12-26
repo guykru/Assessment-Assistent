@@ -49,7 +49,8 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 | KI-Hinweise: Anbieter, Modell | Entschieden: Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026) | Kosten rund 3 US-Cent pro Hinweis (eigene Schätzung) |
 | Ereignis-IDs mit «noch prüfen» | Geklärt im Teilplan B, offen bleibt 1002 | Quelle nötig, sonst kein Befund |
 | Personen in AD und Entra ID: Nummern statt Namen | Regelrecherche AD und Entra ID | Guy, per Karte |
-| Belege für Support-Ende | Etappe 7 | Quelle nötig |
+| Belege für Support-Ende | Erledigt mit Etappe 7 | Offen: genaue Termine der Citrix LTSR |
+| Leserolle in Citrix, Leserecht auf die Freigabe der Container | Erster Lauf beim Kunden | Kunde |
 | Test beim Kunden, PR 3 | Freigabe des Sammlers | Guy |
 | Wortlaut des Urheberhinweises | Erster Lauf beim Kunden | Guy |
 | Unabhängige Prüfung mit 3 Prüfern | Nach Etappe 6 und vor der Auslieferung | Guy, wird erinnert |
