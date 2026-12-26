@@ -89,6 +89,7 @@ builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
 builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddTransient<Berichtsliste>();
+builder.Services.AddTransient<Berichtswahl>();
 builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
 
@@ -111,6 +112,7 @@ BerichtApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
 EreignisApi.Einbinden(app);
+UmgebungApi.Einbinden(app);
 KiApi.Einbinden(app);
 EinstellungenApi.Einbinden(app);
 SammlerApi.Einbinden(app);

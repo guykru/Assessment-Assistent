@@ -3,7 +3,10 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Auswertungen;
 
-public sealed record Supportzeile(string Produkt, IReadOnlyList<string> Worker, Termin Termin, Frist Frist, int Tage);
+public sealed record Supportzeile(string Produkt, IReadOnlyList<string> Worker, Termin Termin, Frist Frist, int Tage)
+{
+    public string Stand => Fristen.Text(Tage, Termin.Tag is null);
+}
 
 /// <param name="OhneTermin">Bekannte Produkte, zu denen es keinen belegten Termin gibt.</param>
 public sealed record Supportbild(IReadOnlyList<Supportzeile> Zeilen, IReadOnlyList<string> OhneTermin);

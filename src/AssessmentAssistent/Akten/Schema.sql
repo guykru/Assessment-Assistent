@@ -96,4 +96,10 @@ CREATE TABLE IF NOT EXISTS bericht(
   am TEXT NOT NULL,
   pruefsumme TEXT NOT NULL);              -- SHA-256 über den Inhalt, zeigt spätere Änderungen
 
-PRAGMA user_version = 3;
+-- Auswertungen, die der Berater aus dem vollen Bericht genommen hat.
+CREATE TABLE IF NOT EXISTS nicht_im_bericht(
+  akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
+  auswertung TEXT NOT NULL,
+  PRIMARY KEY(akte_id, auswertung));
+
+PRAGMA user_version = 4;

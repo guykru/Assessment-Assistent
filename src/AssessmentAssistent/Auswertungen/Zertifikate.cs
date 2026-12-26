@@ -3,7 +3,10 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Auswertungen;
 
-public sealed record Zertifikatzeile(string Name, string Herausgeber, string Zweck, bool SelbstSigniert, IReadOnlyList<string> Worker, DateOnly GueltigBis, Frist Frist, int Tage);
+public sealed record Zertifikatzeile(string Name, string Herausgeber, string Zweck, bool SelbstSigniert, IReadOnlyList<string> Worker, DateOnly GueltigBis, Frist Frist, int Tage)
+{
+    public string Stand => Fristen.Text(Tage, ungefaehr: false);
+}
 
 public static class Zertifikate
 {

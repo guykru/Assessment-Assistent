@@ -14,6 +14,10 @@ namespace AssessmentAssistent.Auswertungen;
 public sealed record Termin(string Id, string Produkt, string? WindowsBuild, bool Server, string? Programm, string? VersionBeginnt, string? OfficeAufBuild,
     int Jahr, int Monat, int? Tag, string Hinweis, string Quelle, DateOnly GeprueftAm)
 {
+    private static readonly string[] Monate = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+    public string Anzeige => Tag is null ? $"{Monate[Monat - 1]} {Jahr}" : $"{Tag:00}.{Monat:00}.{Jahr}";
+
     public DateOnly Letzter => new(Jahr, Monat, Tag ?? DateTime.DaysInMonth(Jahr, Monat));
 }
 

@@ -67,6 +67,9 @@ th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom
 th { font-weight: 400; font-size: 12px; color: var(--text-leise); }
 .zahl { text-align: right; font-variant-numeric: tabular-nums; }
 td > .rueckfrage { margin: 4px 0 8px; }
+.spalten > .auswertung { margin-top: 0; }
+.auswertung h2:focus { outline: none; }
+label.neben > input { accent-color: var(--gruen); }
 .vermutung { border-left: 3px solid var(--text-leise); padding: 4px 0 4px 16px; margin: 4px 0 8px; }
 .vermutung p { white-space: pre-line; }
 .breit { margin-top: 22px; }

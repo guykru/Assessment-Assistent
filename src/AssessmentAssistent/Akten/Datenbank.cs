@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    private const int Schemastand = 3;
+    private const int Schemastand = 4;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";

@@ -7,7 +7,17 @@ namespace AssessmentAssistent.Auswertungen;
 public enum Erfuellung { Erfuellt, Fehlt, NichtPruefbar }
 
 /// <param name="Worker">Die Worker, für die der Stand gilt. Fehlt etwas auf einem, zählt nur das.</param>
-public sealed record Voraussetzung(string Text, Erfuellung Stand, IReadOnlyList<string> Worker, string Grund);
+public sealed record Voraussetzung(string Text, Erfuellung Stand, IReadOnlyList<string> Worker, string Grund)
+{
+    internal const string KlassischWeg = "Klassisches Teams entfernt";
+
+    public string Anzeige => Stand switch
+    {
+        Erfuellung.Erfuellt => "erfüllt",
+        Erfuellung.Fehlt => $"{(Text == KlassischWeg ? "noch" : "fehlt")} auf {Worker.Count}",
+        _ => $"nicht prüfbar, {Grund}",
+    };
+}
 
 public sealed record TeamsEdgeBild(IReadOnlyList<Voraussetzung> Voraussetzungen, IReadOnlyList<Wert> EdgeVersionen, IReadOnlyList<Unterschied> EdgeRichtlinien);
 
@@ -35,7 +45,7 @@ public static partial class TeamsEdge
             punkte.Add(Punkt("VDA ab 2203 LTSR CU3 oder 2305", "VDA nicht erkannt", w => vda[w] is { } v ? v >= AbCr || (v.Major == 2203 && v >= AbCu3) : null));
             // Davor braucht es eine Richtlinie von Citrix. Ihr Ort in der Registry ist nicht belegt.
             punkte.Add(Punkt("Kanäle für Teams erlaubt", "Richtlinie nicht gelesen", w => vda[w] >= AbKanaele ? true : null));
-            punkte.Add(Punkt("Klassisches Teams entfernt", "Programme nicht gelesen", w => !Klassisch(w)));
+            punkte.Add(Punkt(Voraussetzung.KlassischWeg, "Programme nicht gelesen", w => !Klassisch(w)));
         }
 
         var edge = alle.SelectMany(w => (programme[w] ?? []).Where(p => p.Name.Equals("Microsoft Edge", StringComparison.OrdinalIgnoreCase) && p.Version.Length > 0).Select(p => (p.Version.Split('.')[0], w.System))).Gruppiert();

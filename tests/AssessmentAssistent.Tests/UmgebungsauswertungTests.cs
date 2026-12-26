@@ -26,6 +26,17 @@ public sealed class UmgebungsauswertungTests
         Assert.Equal(("Windows Server 2016", tage, frist), (z.Produkt, z.Tage, z.Frist));
     }
 
+    [Theory]
+    [InlineData(-1, false, "abgelaufen")]
+    [InlineData(0, false, "läuft heute ab")]
+    [InlineData(1, false, "noch 1 Tag")]
+    [InlineData(17, false, "noch 17 Tage")]
+    [InlineData(95, true, "noch rund 3 Monate")]
+    [InlineData(5, true, "noch rund 1 Monat")]
+    [InlineData(1753, false, "noch 4 Jahre 10 Monate")]
+    [InlineData(366, false, "noch 1 Jahr")]
+    public void Restzeit_in_Worten(int tage, bool ungefaehr, string text) => Assert.Equal(text, Fristen.Text(tage, ungefaehr));
+
     [Fact]
     public void Office_haengt_vom_Windows_ab()
     {

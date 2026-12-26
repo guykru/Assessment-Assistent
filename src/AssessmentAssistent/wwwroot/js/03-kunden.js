@@ -108,7 +108,7 @@ async function seiteImport(frage) {
 }
 
 async function seiteAkte(_, id) {
-  const [{ karte, bereiche, stabilitaet }, b, importe] = await Promise.all([api(`akten/${id}/uebersicht`), api(`akten/${id}/befunde`), api(`akten/${id}/importe`)]);
+  const [{ karte, bereiche, stabilitaet }, b, importe, umgebung] = await Promise.all(['uebersicht', 'befunde', 'importe', 'umgebung'].map(teil => api(`akten/${id}/${teil}`)));
   const { akte, zahlen } = karte;
   const meldung = h('div'), offen = akte.stand !== 'Abgeschlossen', bewertet = b.regelstand !== null;
   const neuBewerten = e => versuche(meldung, async () => {
@@ -121,9 +121,9 @@ async function seiteAkte(_, id) {
   return h('div', null,
     h('div', { class: 'reihe' }, h('h1', null, akte.name), h('span', { class: 'dehnen' }),
       offen && verweis('ZIP importieren', `#/import?akte=${id}`, bewertet ? '' : 'haupt'),
-      bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Alle Befunde', `#/akte/${id}/befunde`), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')]),
+      bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Umgebung', `#/akte/${id}/umgebung`), verweis('Alle Befunde', `#/akte/${id}/befunde`), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')]),
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
-    bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id))]
+    bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), umgebung.worker > 0 && umgebungskarte(umgebung, id)]
       : h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'),
     importe.length > 0 && importierteDaten(importe, akte, offen),
     h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
