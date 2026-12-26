@@ -1,6 +1,6 @@
 # Assessment Assistent: Konzept der ersten Version
 
-Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026, Ergänzung vom gleichen Tag (Demo-Modus, Abschnitt 18; acht weitere Auswertungen, Abschnitt 19; neue Etappen, Abschnitt 12) wartet auf Freigabe · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
+Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026, Ergänzung vom gleichen Tag (Demo-Modus, Abschnitt 18; acht weitere Auswertungen, Abschnitt 19; neue Etappen, Abschnitt 12) ebenfalls freigegeben · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
 
 **Kennzeichnung:** «bestätigt» = von Guy am 26.12.2026 entschieden oder in der Startanleitung als bestätigt geführt. «Annahme» = Vorschlag, gilt mit der Freigabe dieses Konzepts als angenommen. «offen» = noch zu klären, mit Angabe bis wann.
 

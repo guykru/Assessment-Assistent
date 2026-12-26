@@ -1,6 +1,6 @@
 # Assessment Assistent: Gesamtplan der ersten Version
 
-Stand: 26.12.2026 · Status: wartet auf Freigabe durch Guy · Grundlage: `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`
+Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026 · Grundlage: `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`
 
 Dieser Plan legt Reihenfolge, Abhängigkeiten und Schnittstellen aller zwölf Etappen fest. Die Aufgaben im Einzelnen stehen in Teilplänen. Der erste ist fertig: `2026-12-26-teilplan-a-kern.md` (Etappen 1 bis 3).
 
