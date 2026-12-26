@@ -1,0 +1,13 @@
+id: AD-009
+titel: Konten ohne Kennwortpflicht oder mit umkehrbar gespeichertem Kennwort
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Konten/OhneSicheresKennwort/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Konten/OhneSicheresKennwort/Namen
+schwere: hoch
+begruendung: 'Solche Konten dürfen ein leeres Kennwort haben, oder ihr Kennwort lässt sich leicht entschlüsseln.'
+massnahme: 'Beide Merkmale am Konto entfernen und danach das Kennwort ändern.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+geprueft_am: 2026-12-23

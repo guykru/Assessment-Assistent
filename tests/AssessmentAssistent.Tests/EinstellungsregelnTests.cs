@@ -25,6 +25,7 @@ public sealed class EinstellungsregelnTests
     public void Alle_Regeln_laden()
     {
         Assert.Empty(Satz.Fehler);
+        Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer == "verwaltungsserver"));
         Assert.Equal((20, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
     }
 
@@ -35,6 +36,42 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Schweizer_Rechtschreibung() =>
         Assert.All(Regeln, r => Assert.DoesNotContain("ß", $"{r.Titel} {r.Begruendung} {r.Massnahme}"));
+
+    private static Einzelergebnis PruefeAd(string id, string ad) => Pruefer.Pruefe(Regeln.Single(r => r.Id == id), new("MGMT-01", "Verwaltungsserver",
+        new Dictionary<string, Bereichsstand> { ["ad"] = new(Bereichsstand.Gelesen, "", []) }, new Dictionary<string, JsonElement> { ["ad"] = JsonDocument.Parse(ad).RootElement }));
+
+    [Theory]
+    [InlineData("AD-001", "KrbtgtTage", "181", "180")]
+    [InlineData("AD-002", "Computerkontingent", "1", "0")]
+    [InlineData("AD-013", "GastAktiv", "true", "false")]
+    [InlineData("AD-015", "Mindestlaenge", "7", "8")]
+    public void Active_Directory_Werte(string id, string feld, string abweichend, string erfuellt)
+    {
+        Assert.Equal(Status.Abweichend, PruefeAd(id, $$"""{ "{{feld}}": {{abweichend}} }""").Status);
+        Assert.Equal(Status.Erfuellt, PruefeAd(id, $$"""{ "{{feld}}": {{erfuellt}} }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeAd(id, "{}").Status); // Nicht gelesen ist nie «in Ordnung»
+    }
+
+    [Theory]
+    [InlineData("AD-003", "Gruppen", "OrganisationsAdmins")]
+    [InlineData("AD-004", "Gruppen", "SchemaAdmins")]
+    [InlineData("AD-005", "Gruppen", "DomaenenAdmins")]
+    [InlineData("AD-006", "Gruppen", "Operatoren")]
+    [InlineData("AD-007", "Konten", "Delegierung")]
+    [InlineData("AD-008", "Konten", "OhneVorauthentifizierung")]
+    [InlineData("AD-009", "Konten", "OhneSicheresKennwort")]
+    [InlineData("AD-010", "Konten", "Spn")]
+    [InlineData("AD-011", "Konten", "Delegierbar")]
+    [InlineData("AD-012", "Konten", "Unbenutzt")]
+    [InlineData("AD-014", "Richtlinien", "Kennwort")]
+    public void Active_Directory_Listen(string id, string gruppe, string feld)
+    {
+        var befund = PruefeAd(id, $$"""{ "{{gruppe}}": { "{{feld}}": { "Anzahl": 1, "Namen": ["a.beispiel"] } } }""");
+        Assert.Equal(Status.Abweichend, befund.Status);
+        Assert.Equal(["a.beispiel"], befund.Einzelheiten);
+        Assert.Equal(Status.Erfuellt, PruefeAd(id, $$"""{ "{{gruppe}}": { "{{feld}}": { "Anzahl": 0, "Namen": [] } } }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeAd(id, $$"""{ "{{gruppe}}": {} }""").Status);
+    }
 
     [Theory]
     [InlineData("true", Status.Erfuellt)]

@@ -1,0 +1,12 @@
+id: AD-015
+titel: Kennwörter dürfen kürzer als 8 Zeichen sein
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Mindestlaenge
+vergleich: mindestens
+sollwert: 8
+schwere: mittel
+begruendung: 'Kurze Kennwörter lassen sich leichter erraten. Microsoft empfiehlt mindestens 8 Zeichen.'
+massnahme: 'Minimale Kennwortlänge in der Kennwortrichtlinie der Domäne auf mindestens 8 setzen.'
+quelle: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/minimum-password-length
+geprueft_am: 2026-12-01

@@ -1,0 +1,13 @@
+id: AD-008
+titel: Konten ohne Kerberos-Vorauthentifizierung
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Konten/OhneVorauthentifizierung/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Konten/OhneVorauthentifizierung/Namen
+schwere: hoch
+begruendung: 'Ohne Vorauthentifizierung ist die Anmeldung dieser Konten schlechter geschützt.'
+massnahme: '«Keine Kerberos-Präauthentifizierung erforderlich» in den Kontooptionen ausschalten. Bei alten Anwendungen vorher testen.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+geprueft_am: 2026-12-23

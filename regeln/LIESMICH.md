@@ -2,9 +2,10 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
+- 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - Regeln zu Ereignissen: **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
@@ -22,6 +23,11 @@ Weitere Grenzen:
 - VER-003 bis 005 gelten nur für das Produkt O365ProPlusRetail.
 - VER-004 ergibt ohne gesetzten Wert «nicht prüfbar». Eine Richtlinie liest der Sammler dafür nicht.
 - VER-005 lässt Windows Server 2016 aus: Office bleibt dort auf Version 2602 und erhält Sicherheitsupdates.
+- AD-003 und AD-005 folgen dem strengen Wortlaut von Microsoft. Fast jede Umgebung fällt hier auf.
+- AD-010: Dass jeder Benutzer ein Ticket anfordern kann, steht nicht auf der genannten Seite. Sie empfiehlt nur, den Dienstprinzipalnamen zu entfernen.
+- AD-012 zählt Dienstkonten mit, weil sie sich nicht sicher erkennen lassen. Das Verzeichnis führt die letzte Anmeldung verzögert nach, darum meldet der Sammler Konten erst nach 104 Tagen (90 und 14).
+- AD-014 meldet nur, dass ein Kennwort in einer Richtlinie steht, und deren Namen.
+- AD-015 prüft nur die Kennwortrichtlinie der Domäne, nicht die eigenen Richtlinien für einzelne Gruppen.
 - VER-001, 002, 003, 005 und 006 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
 
 ```yaml
@@ -39,6 +45,7 @@ quelle: https://PLATZHALTER-HERSTELLERSEITE
 geprueft_am: 2026-12-26
 
 # Wahlfrei
+einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
 standardwert: 0             # gilt laut Hersteller, wenn die Einstellung nicht gesetzt ist
 erfahrungswert: true        # Sollwert stammt von fleXunite, nicht vom Hersteller
 nur_wenn:                   # sonst «nicht anwendbar»

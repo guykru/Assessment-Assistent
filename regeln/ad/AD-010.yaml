@@ -1,0 +1,13 @@
+id: AD-010
+titel: Konten mit hohen Rechten haben einen Dienstprinzipalnamen
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Konten/Spn/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Konten/Spn/Namen
+schwere: hoch
+begruendung: 'Für ein Konto mit Dienstprinzipalnamen (SPN) kann jeder Benutzer der Domäne ein Ticket anfordern und daran das Kennwort zu erraten versuchen.'
+massnahme: 'Dienstprinzipalnamen entfernen oder den Dienst auf ein eigenes Konto ohne hohe Rechte umstellen.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+geprueft_am: 2026-12-23

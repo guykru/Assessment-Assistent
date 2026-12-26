@@ -1,0 +1,13 @@
+id: AD-006
+titel: Konten in den Operatoren-Gruppen
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Gruppen/Operatoren/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Gruppen/Operatoren/Namen
+schwere: mittel
+begruendung: 'Konten-, Server-, Druck- und Sicherungs-Operatoren haben weitgehende Rechte auf Servern und Dateien. Das erhöht die Gefahr von Missbrauch.'
+massnahme: 'Konten entfernen, die diese Rechte nicht brauchen, und unbenutzte Konten deaktivieren.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+geprueft_am: 2026-12-23
