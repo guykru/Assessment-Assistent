@@ -6,6 +6,7 @@ using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Start;
+using AssessmentAssistent.Updates;
 
 // Ohne Angabe ist es der Klick auf das Symbol. Mit «dienst» läuft die App selbst, «beenden» ruft das Setup von Windows auf.
 if (args is [] or ["beenden"])
@@ -15,6 +16,9 @@ if (args is [] or ["beenden"])
     var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20));
     return args is [] ? starter.Ausfuehren() : starter.Beenden();
 }
+
+if (args is ["signiere", ..])
+    return Signierbefehl.Ausfuehren(args, Environment.GetEnvironmentVariable(Signierbefehl.Variable), Console.Out, Vertrauen.Eingebaut);
 
 // Installiert liegen die Seiten neben dem Programm, beim Entwickeln im Projektordner.
 var neben = Directory.Exists(Path.Combine(Programm.Ordner, "wwwroot")) ? Programm.Ordner : null;

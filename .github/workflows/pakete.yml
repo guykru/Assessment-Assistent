@@ -2,8 +2,11 @@ name: Pakete
 
 # Baut und prüft die Pakete für Windows, Mac und Docker. Mac-Minuten kosten rund zehnmal so viel wie Linux,
 # deshalb nicht bei jedem Pull Request: von Hand, oder mit dem Label «pakete» am Pull Request.
+# Ein Tag «v1.2.3» auf main veröffentlicht zusätzlich ein signiertes Release, siehe docs/UPDATES.md.
 on:
   workflow_dispatch:
+  push:
+    tags: ['v*']
   pull_request:
     types: [labeled]
 
@@ -15,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: 0.1.${{ github.run_number }}
+  VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v0.1.{0}', github.run_number) }}
   # Nur für die Prüfung, dass ein Update die Akten behält
   VERSION_NEU: 99.0.${{ github.run_number }}
 
@@ -26,6 +29,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version ohne «v»
+        shell: bash
+        run: echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -59,6 +66,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Version ohne «v»
+        shell: bash
+        run: echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
@@ -86,6 +97,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Version ohne «v»
+        shell: bash
+        run: echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Abbilder bauen
@@ -111,3 +126,50 @@ jobs:
             docker/docker-compose.yml
             docker/LIESMICH.md
           retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, mac, docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Version ohne «v», Tag liegt auf main
+        run: |
+          echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dateien
+          merge-multiple: true
+
+      # Ohne den Schlüssel bauen: Bauschritte fremder Pakete sehen ihn so nie.
+      - name: Signierprogramm bauen
+        run: dotnet build src/AssessmentAssistent -c Release -o signierer
+
+      - name: Signieren
+        env:
+          AA_UPDATE_SCHLUESSEL: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          find dateien -name "AssessmentAssistent-$VERSION*" -type f | sort > liste
+          test "$(wc -l < liste)" = 5
+          while read -r datei; do dotnet signierer/AssessmentAssistent.dll signiere "$datei" "$VERSION"; done < liste
+
+      # Zuerst als Entwurf: Installierte Apps sehen das Release erst, wenn alle Dateien da sind.
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then gh release delete "$GITHUB_REF_NAME" --yes; fi
+          find dateien -type f -print0 | xargs -0 gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --title "Version $VERSION"
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
