@@ -12,7 +12,7 @@ Vor dem Start
 
 Starten
   Sammler-starten.cmd doppelklicken. Mit «Als Administrator ausführen» werden auch
-  die Ausschlüsse von Defender lesbar.
+  die Ausschlüsse von Defender und die Version von Teams lesbar.
 
   Auf einem Citrix-Worker:     Modus «Citrix-Worker»
   Auf einem Server mit der
@@ -37,5 +37,6 @@ Ergebnis im Ordner des Sammlers
 
 Nicht im ZIP
   Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
-  Benutzer erscheinen nur als Nummer. Namen von Servern, Freigaben, Programmen und
-  Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.
+  Benutzer erscheinen nur als Nummer. Von Zertifikaten steht nur der öffentliche Teil
+  im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
+  Diensten und Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.

@@ -1,7 +1,7 @@
 ﻿# Alles, was der Sammler aufrufen darf. Was hier fehlt, lässt den Test «Nur erlaubte Befehle» scheitern.
 @{
     # Lesen vom System
-    Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-GPO', 'Get-GPOReport', 'Get-FileHash',
+    Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-GPO', 'Get-GPOReport', 'Get-FileHash',
         'Get-ExecutionPolicy', 'Get-Content', 'whoami')
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System

@@ -31,7 +31,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.0'
+$script:Version = '1.1'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -254,7 +254,96 @@ function Read-Version {
         $fehlt += @($gesperrt).Count
     }
     if ($fehlt) { $nicht += 'Programme'; $gruende += "$fehlt installierte Programme nicht lesbar" }
-    New-Ergebnis ([ordered]@{ Windows = $windows; Geraet = $geraet; Office = $office; Programme = $programme }) $programme.Count $nicht ($gruende -join '. ')
+    $daten = [ordered]@{ Windows = $windows; Geraet = $geraet; Office = $office; Programme = $programme }
+    try { $daten.Updates = @(Get-CimInstance -ClassName Win32_QuickFixEngineering | ForEach-Object { "$($_.HotFixID)" } | Where-Object { $_ -match '^KB\d+$' } | Sort-Object -Unique) }
+    catch { $nicht += 'Updates'; $gruende += 'Updates: ' + (Get-Grund $_) }
+    New-Ergebnis $daten $programme.Count $nicht ($gruende -join '. ')
+}
+
+# =====================================================================
+# Lesen: Zertifikate, Teams und Edge, Dienste und Autostart
+# =====================================================================
+
+# Name aus «CN=…». Ohne CN gilt der ganze Text.
+function Get-Zertifikatname([string]$Text) {
+    if ($Text -match '(?i)(?:^|,\s*)CN=(?:"([^"]*)"|([^,]+))') { $Text = "$($Matches[1])$($Matches[2])".Trim() }
+    Get-Bereinigt $Text
+}
+
+# Nur der öffentliche Teil aus dem Speicher des Computers. Der Speicher der Benutzer bleibt unberührt.
+function Read-Zertifikate {
+    try {
+        $liste = @(foreach ($z in @(Get-ChildItem -LiteralPath 'Cert:\LocalMachine\My')) {
+                $zwecke = @($z.EnhancedKeyUsageList | ForEach-Object { "$($_.ObjectId)" })
+                $name = Get-Zertifikatname $z.Subject
+                # Zertifikate für E-Mail lauten auf eine Person
+                if ($zwecke -contains '1.3.6.1.5.5.7.3.4' -and $name -ne '[Adresse]') { $name = '[Person]' }
+                [ordered]@{ Name = $name; Herausgeber = Get-Zertifikatname $z.Issuer; GueltigBis = Get-Einfach $z.NotAfter; Zwecke = $zwecke; SelbstSigniert = ("$($z.Subject)" -eq "$($z.Issuer)") }
+            })
+    }
+    catch { return New-NichtGelesen (Get-Grund $_) }
+    foreach ($z in $liste) { if ($z.SelbstSigniert) { $z.Herausgeber = $z.Name } }
+    New-Ergebnis ([ordered]@{ Zertifikate = $liste }) $liste.Count @() ''
+}
+
+function Read-TeamsEdge {
+    $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
+    # Neues Teams ist ein Paket pro Benutzer. Ohne Administrator wäre die Liste nicht vollständig.
+    try { $daten.Teams = @(Get-AppxPackage -AllUsers -Name MSTeams | ForEach-Object { "$($_.Version)" } | Sort-Object -Unique); $anzahl += $daten.Teams.Count }
+    catch { $nicht += 'Teams'; $gruende += 'Teams: ' + (Get-Grund $_) }
+    $pfad = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; $edge = [ordered]@{}
+    try {
+        if (Test-Path -LiteralPath $pfad) {
+            $w = Get-ItemProperty -LiteralPath $pfad
+            foreach ($n in 'StartupBoostEnabled', 'BackgroundModeEnabled') { if ($null -ne $w.$n) { $edge[$n] = Get-Einfach $w.$n } }
+        }
+        $daten.EdgeRichtlinien = $edge; $anzahl += $edge.Count
+    }
+    catch { $nicht += 'EdgeRichtlinien'; $gruende += 'Edge: ' + (Get-Grund $_) }
+    if ($daten.Count -eq 0) { return New-NichtGelesen ($gruende -join '. ') }
+    New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
+}
+
+# Dateiname eines Befehls, ohne Pfad und Parameter
+function Get-Befehlsdatei([string]$Befehl) {
+    if ($Befehl -match '^\s*"([^"]+)"') { return Get-Dateiname $Matches[1] }
+    if ($Befehl -match '(?i)^\s*(.+?\.(exe|com|cmd|bat|vbs|js|ps1|dll))(?=[\s,]|$)') { return Get-Dateiname $Matches[1] }
+    'nicht erkannt'
+}
+
+function Read-Ballast {
+    $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
+    try {
+        $dienste = [ordered]@{}
+        foreach ($d in @(Get-CimInstance -ClassName Win32_Service)) {
+            # Dienste pro Benutzer tragen einen Sitzungsanhang und kommen mehrfach vor
+            $name = Get-Bereinigt ("$($d.Name)" -replace '_[0-9a-f]{4,}$', '')
+            if (-not $dienste.Contains($name)) { $dienste[$name] = [ordered]@{ Name = $name; Start = "$($d.StartMode)"; Laeuft = $false } }
+            if ("$($d.State)" -eq 'Running') { $dienste[$name].Laeuft = $true }
+        }
+        $daten.Dienste = @($dienste.Values); $anzahl += $dienste.Count
+    }
+    catch { $nicht += 'Dienste'; $gruende += 'Dienste: ' + (Get-Grund $_) }
+    # Eigene Aufgaben ausserhalb von «\Microsoft\» nennen oft Personen und Firmen und werden nicht gelesen
+    try {
+        $daten.Aufgaben = @(Get-ScheduledTask -TaskPath '\Microsoft\*' | Where-Object { "$($_.State)" -ne 'Disabled' } | ForEach-Object { Get-Bereinigt "$($_.TaskName)" } | Sort-Object -Unique)
+        $anzahl += $daten.Aufgaben.Count
+    }
+    catch { $nicht += 'Aufgaben'; $gruende += 'Aufgaben: ' + (Get-Grund $_) }
+    try {
+        $autostarts = @(foreach ($pfad in 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run') {
+                if (-not (Test-Path -LiteralPath $pfad)) { continue }
+                $w = Get-ItemProperty -LiteralPath $pfad
+                if (-not $w) { continue }
+                foreach ($p in $w.PSObject.Properties) {
+                    if ($script:Verwaltungsfelder -notcontains $p.Name) { [ordered]@{ Name = Get-Bereinigt $p.Name; Datei = Get-Befehlsdatei "$($p.Value)" } }
+                }
+            })
+        $daten.Autostarts = $autostarts; $anzahl += $autostarts.Count
+    }
+    catch { $nicht += 'Autostarts'; $gruende += 'Autostart: ' + (Get-Grund $_) }
+    if ($daten.Count -eq 0) { return New-NichtGelesen ($gruende -join '. ') }
+    New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
 }
 
 # =====================================================================
@@ -596,6 +685,9 @@ function Get-Schritte([hashtable]$Auftrag) {
     @{ System = $eigenes; Bereich = 'defender'; Recht = 'Lokaler Administrator'; Lesen = { Read-Defender } }
     @{ System = $eigenes; Bereich = 'fslogix'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-FSLogix } }
     @{ System = $eigenes; Bereich = 'version'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-Version } }
+    @{ System = $eigenes; Bereich = 'zertifikate'; Recht = 'Leserecht auf den Zertifikatspeicher des Computers'; Lesen = { Read-Zertifikate } }
+    @{ System = $eigenes; Bereich = 'teams-edge'; Recht = 'Lokaler Administrator'; Lesen = { Read-TeamsEdge } }
+    @{ System = $eigenes; Bereich = 'ballast'; Recht = 'Lokaler Administrator'; Lesen = { Read-Ballast } }
     @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
     $schon = @($eigenes)
     foreach ($w in $Auftrag.Worker) {
@@ -690,7 +782,10 @@ function Get-Leseliste([string]$Modus) {
     }
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
-    @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build und installierte Programme'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
+    @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build, installierte Updates und Programme'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
+    @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
+    @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
+    @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
     @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
