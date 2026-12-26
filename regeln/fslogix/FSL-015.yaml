@@ -1,0 +1,17 @@
+id: FSL-015
+titel: Lange Wartezeit, wenn der Office-Container gesperrt ist
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/LockedRetryCount
+vergleich: hoechstens
+sollwert: 3
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: tief
+begruendung: Microsoft empfiehlt 3 Versuche im Abstand von 15 Sekunden, damit der Fehler schneller sichtbar wird.
+massnahme: LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen. Bei häufigen Sperren nach hängenden Sitzungen suchen.
+quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
+geprueft_am: 2026-11-09

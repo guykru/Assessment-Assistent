@@ -1,0 +1,17 @@
+id: VER-004
+titel: Aktivierung für gemeinsam genutzte Computer ist ausgeschaltet
+bereich: version
+gilt_fuer: citrix-worker
+pfad: version/Office/SharedComputerLicensing
+vergleich: gleich
+sollwert: 1
+nur_wenn:
+  pfad: version/Office/ProductReleaseIds
+  vergleich: enthaelt
+  sollwert: O365ProPlusRetail
+  standardwert: keine
+schwere: mittel
+begruendung: Melden sich mehrere Benutzer mit eigenem Konto am selben Computer an, verlangt Microsoft diese Art der Aktivierung.
+massnahme: SharedComputerLicensing auf 1 stellen, am besten in der Konfiguration des Office Deployment Tool. Bei fest zugeteilten Desktops ist die Einstellung nicht nötig.
+quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/licensing-activation/overview-shared-computer-activation
+geprueft_am: 2026-12-03

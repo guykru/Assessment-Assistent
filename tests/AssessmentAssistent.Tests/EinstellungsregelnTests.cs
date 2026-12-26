@@ -3,27 +3,29 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Tests;
 
-/// <summary>Prüft, dass die mitgelieferten Regeln zu Defender und FSLogix mit den Daten des Sammlers greifen. Ob eine Aussage fachlich stimmt, prüft nur ein Mensch an der Quelle.</summary>
+/// <summary>Prüft, dass die mitgelieferten Regeln zu Defender, FSLogix und Versionen mit den Daten des Sammlers greifen. Ob eine Aussage fachlich stimmt, prüft nur ein Mensch an der Quelle.</summary>
 public sealed class EinstellungsregelnTests
 {
     private static readonly Regelsatz Satz = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln"));
     private static IEnumerable<Regel> Regeln => Satz.Regeln.Where(r => r.Pruefung is not null);
 
     // Feldnamen und Zahlenwerte wie von Get-MpPreference, Get-MpComputerStatus und aus der Registry
-    private static Einzelergebnis Pruefe(string id, string einstellungen = "{}", string profile = "{}", string modus = "Normal", string echtzeit = "true") =>
+    private static Einzelergebnis Pruefe(string id, string einstellungen = "{}", string profile = "{}", string modus = "Normal", string echtzeit = "true",
+        string zustand = "", string odfc = "{}", string version = "{}") =>
         Pruefer.Pruefe(Regeln.Single(r => r.Id == id), new("CTX-W001", "Worker",
-            new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.Gelesen, "", []), ["fslogix"] = new(Bereichsstand.Gelesen, "", []) },
+            new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.Gelesen, "", []), ["fslogix"] = new(Bereichsstand.Gelesen, "", []), ["version"] = new(Bereichsstand.Gelesen, "", []) },
             new Dictionary<string, JsonElement>
             {
-                ["defender"] = JsonDocument.Parse($$"""{ "Einstellungen": {{einstellungen}}, "Zustand": { "AMRunningMode": "{{modus}}", "RealTimeProtectionEnabled": {{echtzeit}} } }""").RootElement,
-                ["fslogix"] = JsonDocument.Parse($$"""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": {{profile}} }""").RootElement,
+                ["defender"] = JsonDocument.Parse($$"""{ "Einstellungen": {{einstellungen}}, "Zustand": { "AMRunningMode": "{{modus}}", "RealTimeProtectionEnabled": {{echtzeit}} {{zustand}} } }""").RootElement,
+                ["fslogix"] = JsonDocument.Parse($$"""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": {{profile}}, "HKLM\\SOFTWARE\\Policies\\FSLogix\\ODFC": {{odfc}} }""").RootElement,
+                ["version"] = JsonDocument.Parse(version).RootElement,
             }));
 
     [Fact]
-    public void Zehn_Regeln_laden()
+    public void Vierzig_Regeln_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal((6, 4), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix")));
+        Assert.Equal((20, 15, 5), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
     }
 
     [Fact]
@@ -56,7 +58,52 @@ public sealed class EinstellungsregelnTests
     [InlineData("DEF-005", """{ "ExclusionProcess": ["C:\\Windows\\System32\\cmd.exe"] }""", Status.Abweichend)]
     [InlineData("DEF-006", """{ "RandomizeScheduleTaskTimes": true }""", Status.Erfuellt)]
     [InlineData("DEF-006", """{ "RandomizeScheduleTaskTimes": false }""", Status.Abweichend)]
+    [InlineData("DEF-008", """{ "DisableBehaviorMonitoring": false }""", Status.Erfuellt)]
+    [InlineData("DEF-008", """{ "DisableBehaviorMonitoring": true }""", Status.Abweichend)]
+    [InlineData("DEF-009", """{ "DisableIOAVProtection": false }""", Status.Erfuellt)]
+    [InlineData("DEF-009", """{ "DisableIOAVProtection": true }""", Status.Abweichend)]
+    [InlineData("DEF-010", """{ "DisableScriptScanning": false }""", Status.Erfuellt)]
+    [InlineData("DEF-010", """{ "DisableScriptScanning": true }""", Status.Abweichend)]
+    [InlineData("DEF-011", """{ "PUAProtection": 1 }""", Status.Erfuellt)]
+    [InlineData("DEF-011", """{ "PUAProtection": 0 }""", Status.Abweichend)]
+    [InlineData("DEF-011", """{ "PUAProtection": 2 }""", Status.Abweichend)]
+    [InlineData("DEF-012", """{ "EnableNetworkProtection": 0 }""", Status.Abweichend)]
+    [InlineData("DEF-012", """{ "EnableNetworkProtection": 1 }""", Status.Erfuellt)]
+    [InlineData("DEF-012", """{ "EnableNetworkProtection": 2 }""", Status.Erfuellt)]
+    [InlineData("DEF-013", """{ "CloudBlockLevel": 0 }""", Status.Abweichend)]
+    [InlineData("DEF-013", """{ "CloudBlockLevel": 2 }""", Status.Erfuellt)]
+    [InlineData("DEF-013", """{ "CloudBlockLevel": 4 }""", Status.Erfuellt)]
+    [InlineData("DEF-014", """{ "SubmitSamplesConsent": 0 }""", Status.Abweichend)]
+    [InlineData("DEF-014", """{ "SubmitSamplesConsent": 1 }""", Status.Erfuellt)]
+    [InlineData("DEF-014", """{ "SubmitSamplesConsent": 2 }""", Status.Abweichend)]
+    [InlineData("DEF-014", """{ "SubmitSamplesConsent": 3 }""", Status.Erfuellt)]
+    [InlineData("DEF-015", """{ "DisableBlockAtFirstSeen": false }""", Status.Erfuellt)]
+    [InlineData("DEF-015", """{ "DisableBlockAtFirstSeen": true }""", Status.Abweichend)]
+    [InlineData("DEF-016", """{ "CheckForSignaturesBeforeRunningScan": true }""", Status.Erfuellt)]
+    [InlineData("DEF-016", """{ "CheckForSignaturesBeforeRunningScan": false }""", Status.Abweichend)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 50 }""", Status.Erfuellt)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 20 }""", Status.Erfuellt)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 80 }""", Status.Abweichend)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 0 }""", Status.Abweichend)] // 0 schaltet die Begrenzung aus
+    [InlineData("DEF-019", """{ "DisableArchiveScanning": false }""", Status.Erfuellt)]
+    [InlineData("DEF-019", """{ "DisableArchiveScanning": true }""", Status.Abweichend)]
+    [InlineData("DEF-020", """{ "AttackSurfaceReductionRules_Ids": null }""", Status.Abweichend)]
+    [InlineData("DEF-020", """{ "AttackSurfaceReductionRules_Ids": ["e6db77e5-3df2-4cf1-b95a-636979351e5b"] }""", Status.Abweichend)]
+    [InlineData("DEF-020", """{ "AttackSurfaceReductionRules_Ids": ["e6db77e5-3df2-4cf1-b95a-636979351e5b", "56A863A9-875E-4185-98A7-B882C64B5CE5"] }""", Status.Erfuellt)]
     public void Defender(string id, string einstellungen, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, einstellungen).Status);
+
+    [Theory]
+    [InlineData("DEF-007", """, "IsTamperProtected": true""", Status.Erfuellt)]
+    [InlineData("DEF-007", """, "IsTamperProtected": false""", Status.Abweichend)]
+    [InlineData("DEF-018", """, "AntivirusSignatureAge": 0""", Status.Erfuellt)]
+    [InlineData("DEF-018", """, "AntivirusSignatureAge": 3""", Status.Erfuellt)]
+    [InlineData("DEF-018", """, "AntivirusSignatureAge": 4""", Status.Abweichend)]
+    [InlineData("DEF-018", """, "AntivirusSignatureAge": 65535""", Status.Abweichend)] // Noch nie aktualisiert
+    public void Zustand(string id, string zustand, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, zustand: zustand).Status);
+
+    [Fact]
+    public void Eigener_Schwellenwert_ist_als_Erfahrungswert_ausgewiesen() =>
+        Assert.Equal(["DEF-018"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
 
     /// <summary>Läuft ein anderer Virenschutz, sagt die Einstellung von Defender nichts über den Schutz.</summary>
     [Fact]
@@ -73,7 +120,60 @@ public sealed class EinstellungsregelnTests
     [InlineData("FSL-003", """{ "Enabled": 1, "RoamIdentity": 1 }""", Status.Abweichend)]
     [InlineData("FSL-004", """{ "Enabled": 1 }""", Status.Abweichend)]
     [InlineData("FSL-004", """{ "Enabled": 1, "ReAttachRetryCount": 3 }""", Status.Erfuellt)]
+    [InlineData("FSL-005", """{ "Enabled": 1 }""", Status.Abweichend)]
+    [InlineData("FSL-005", """{ "Enabled": 1, "LockedRetryCount": 3 }""", Status.Erfuellt)]
+    [InlineData("FSL-006", """{ "Enabled": 1 }""", Status.Erfuellt)]
+    [InlineData("FSL-006", """{ "Enabled": 1, "ProfileType": 3 }""", Status.Abweichend)]
+    [InlineData("FSL-008", """{ "Enabled": 1, "VHDLocations": ["\\\\srv.example\\a"] }""", Status.Erfuellt)]
+    [InlineData("FSL-008", """{ "Enabled": 1, "VHDLocations": "\\\\srv.example\\a" }""", Status.Erfuellt)]
+    [InlineData("FSL-008", """{ "Enabled": 1, "VHDLocations": ["\\\\srv.example\\a", "\\\\srv.example\\b"] }""", Status.Abweichend)]
+    [InlineData("FSL-008", """{ "Enabled": 1, "CCDLocations": "type=smb" }""", Status.Erfuellt)] // Cloud Cache nutzt VHDLocations nicht
+    [InlineData("FSL-009", """{ "Enabled": 1 }""", Status.Erfuellt)]
+    [InlineData("FSL-009", """{ "Enabled": 1, "AccessNetworkAsComputerObject": 1 }""", Status.Abweichend)]
+    [InlineData("FSL-010", """{ "Enabled": 1 }""", Status.Erfuellt)]
+    [InlineData("FSL-010", """{ "Enabled": 1, "RoamSearch": 2 }""", Status.Abweichend)]
+    [InlineData("FSL-011", """{ "Enabled": 1 }""", Status.Erfuellt)]
+    [InlineData("FSL-011", """{ "Enabled": 1, "RedirectType": 1 }""", Status.Abweichend)]
+    [InlineData("FSL-012", """{ "Enabled": 1 }""", Status.Erfuellt)]
+    [InlineData("FSL-012", """{ "Enabled": 1, "VHDXSectorSize": 4096 }""", Status.Abweichend)]
     public void FSLogix(string id, string profile, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile).Status);
+
+    [Theory]
+    [InlineData("FSL-007", """{ "Enabled": 1 }""", "{}", Status.Erfuellt)]
+    [InlineData("FSL-007", """{ "Enabled": 1 }""", """{ "Enabled": 1 }""", Status.Abweichend)]
+    [InlineData("FSL-007", "{}", """{ "Enabled": 1 }""", Status.NichtAnwendbar)] // Nur Office-Container neben einer anderen Profillösung
+    [InlineData("FSL-013", "{}", """{ "Enabled": 1, "VolumeType": "vhd" }""", Status.Abweichend)]
+    [InlineData("FSL-013", "{}", """{ "Enabled": 1, "VolumeType": "VHDX" }""", Status.Erfuellt)]
+    [InlineData("FSL-013", "{}", """{ "Enabled": 1 }""", Status.NichtPruefbar)] // Den Standard für Office-Container nennt die gelesene Seite nicht
+    [InlineData("FSL-014", "{}", """{ "Enabled": 1, "ReAttachRetryCount": 60 }""", Status.Abweichend)]
+    [InlineData("FSL-014", "{}", """{ "Enabled": 1, "ReAttachRetryCount": 3 }""", Status.Erfuellt)]
+    [InlineData("FSL-015", "{}", """{ "Enabled": 1, "LockedRetryCount": 12 }""", Status.Abweichend)]
+    [InlineData("FSL-015", "{}", """{ "Enabled": 1, "LockedRetryCount": 3 }""", Status.Erfuellt)]
+    [InlineData("FSL-015", """{ "Enabled": 1 }""", "{}", Status.NichtAnwendbar)]
+    public void OfficeContainer(string id, string profile, string odfc, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile, odfc: odfc).Status);
+
+    [Theory]
+    [InlineData("VER-001", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.14393.9784" } }""", Status.Abweichend)]
+    [InlineData("VER-001", """{ "Windows": { "InstallationType": "Server", "Build": "10.0.17763.9625" } }""", Status.Erfuellt)]
+    [InlineData("VER-001", """{ "Windows": { "InstallationType": "Client", "Build": "10.0.14393.1" } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise", "Build": "10.0.19045.1" } }""", Status.Abweichend)]
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise", "Build": "10.0.22631.1" } }""", Status.Abweichend)]
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise", "Build": "10.0.26100.1" } }""", Status.Erfuellt)] // Windows 11 nennt sich in der Registry «Windows 10»
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows 10 Enterprise LTSC 2021", "Build": "10.0.19044.1" } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-002", """{ "Windows": { "ProductName": "Windows Server 2022 Standard", "Build": "10.0.20348.1" } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2022 Datacenter" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail", "VisioProRetail"] } }""", Status.Abweichend)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2019 Standard" }, "Office": { "ProductReleaseIds": "O365ProPlusRetail" } }""", Status.Abweichend)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2025 Datacenter" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"] } }""", Status.Erfuellt)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows 10 Enterprise" }, "Office": { "ProductReleaseIds": ["O365ProPlusRetail"] } }""", Status.Erfuellt)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2022 Datacenter" }, "Office": { "ProductReleaseIds": ["ProPlus2024Volume"] } }""", Status.NichtAnwendbar)]
+    [InlineData("VER-003", """{ "Windows": { "ProductName": "Windows Server 2022 Datacenter" }, "Office": {} }""", Status.NichtAnwendbar)] // Kein Office installiert
+    [InlineData("VER-004", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "SharedComputerLicensing": "1" } }""", Status.Erfuellt)]
+    [InlineData("VER-004", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "SharedComputerLicensing": "0" } }""", Status.Abweichend)]
+    [InlineData("VER-004", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"] } }""", Status.NichtPruefbar)] // Kann per Richtlinie gesetzt sein, die der Sammler nicht liest
+    [InlineData("VER-005", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.19127.20264" } }""", Status.Abweichend)]
+    [InlineData("VER-005", """{ "Office": { "ProductReleaseIds": ["O365ProPlusRetail"], "VersionToReport": "16.0.20625.20254" } }""", Status.Erfuellt)]
+    [InlineData("VER-005", """{ "Office": { "ProductReleaseIds": ["ProPlus2021Volume"], "VersionToReport": "16.0.14332.1" } }""", Status.NichtAnwendbar)]
+    public void Versionen(string id, string version, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, version: version).Status);
 
     [Fact]
     public void Ausgeschaltete_Profilcontainer_ergeben_keinen_Befund() =>

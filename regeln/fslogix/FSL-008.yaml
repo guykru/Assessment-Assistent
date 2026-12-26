@@ -1,0 +1,18 @@
+id: FSL-008
+titel: Mehrere Speicherorte für Profilcontainer eingetragen
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/VHDLocations
+vergleich: anzahl
+sollwert: <=1
+standardwert: keiner
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: mittel
+begruendung: Mehrere Einträge ergeben keine Ausfallsicherheit. FSLogix nimmt den ersten erreichbaren Ort, der Benutzer kann so ein zweites, leeres Profil erhalten.
+massnahme: Pro Benutzer nur einen Ort zugänglich machen. Microsoft empfiehlt statt mehrerer Einträge Einstellungen pro Gruppe (ObjectSpecific).
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
+geprueft_am: 2026-11-23

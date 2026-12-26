@@ -2,9 +2,24 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/` und `fslogix/` enthalten die ersten 10 Regeln zu Einstellungen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy: die 10 Regeln zu Einstellungen **bestätigt** (26.12.2026), die Regeln zu Ereignissen **offen**. Weitere Regeln folgen danach, Ziel sind 30 bis 40.
+`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 40 Regeln zu Einstellungen und Versionen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+
+- 40 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
+- Regeln zu Ereignissen: **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
+
+Weitere Grenzen:
+
+- DEF-017 kennt die Werte 0 und 55 bis 100 in Schritten von 5. Einen Wert wie 63 meldet sie nicht.
+- DEF-018 nutzt 3 Tage als Erfahrungswert von fleXunite. Microsoft nennt keine Zahl.
+- DEF-020 sieht nur, ob die Regel eingetragen ist, nicht ob sie blockiert oder nur protokolliert. Auf Windows Server 2016 meldet sie eine Abweichung, obwohl es die Regel dort nicht gibt.
+- FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.
+- FSL-013 bis 015 ergeben ohne gesetzten Wert «nicht prüfbar», weil die gelesene Seite keinen Standard für Office-Container nennt.
+- VER-002 lässt LTSC-Ausgaben aus und kennt kostenpflichtige Updates (ESU) nicht. Dass Windows 11 sich in der Registry «Windows 10» nennt, ist eine Annahme (**offen**, auf echtem System prüfen).
+- VER-003 bis 005 gelten nur für das Produkt O365ProPlusRetail.
+- VER-004 ergibt ohne gesetzten Wert «nicht prüfbar». Eine Richtlinie liest der Sammler dafür nicht.
+- VER-001, 002, 003 und 005 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
 
 ```yaml
 id: FSL-001

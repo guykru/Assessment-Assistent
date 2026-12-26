@@ -1,0 +1,18 @@
+id: FSL-006
+titel: Profilcontainer sind für gleichzeitige Sitzungen eingestellt
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/ProfileType
+vergleich: gleich
+sollwert: 0
+standardwert: 0
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: tief
+begruendung: Einzelne Verbindungen sind laut Microsoft einfacher und schneller. Wird ein Container nicht gleichzeitig benutzt, soll ProfileType auf 0 stehen.
+massnahme: Prüfen, ob Benutzer wirklich mehrere Sitzungen mit demselben Profil brauchen. Wenn nicht, ProfileType auf allen Workern auf 0 stellen.
+quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+geprueft_am: 2026-12-14

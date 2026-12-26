@@ -1,0 +1,18 @@
+id: FSL-012
+titel: Sektorgrösse der Container ist fest eingestellt
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/VHDXSectorSize
+vergleich: gleich
+sollwert: 0
+standardwert: 0
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: mittel
+begruendung: Passt die Sektorgrösse nicht, kann das laut Microsoft zu einem Bluescreen führen. Die Einstellung ist nur für Fälle des Supports gedacht.
+massnahme: Klären, ob der Support von Microsoft den Wert verlangt hat. Wenn nicht, den Wert entfernen und testen.
+quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+geprueft_am: 2026-12-14

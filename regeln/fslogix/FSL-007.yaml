@@ -1,0 +1,18 @@
+id: FSL-007
+titel: Office-Container läuft zusätzlich zum Profilcontainer
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
+vergleich: gleich
+sollwert: 0
+standardwert: 0
+nur_wenn:
+  pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+  vergleich: gleich
+  sollwert: 1
+  standardwert: 0
+schwere: tief
+begruendung: Der Profilcontainer enthält die Office-Daten bereits. Microsoft empfiehlt einen einzigen Container, ausser eine Trennung ist begründet.
+massnahme: Klären, ob die Trennung gewollt ist, zum Beispiel wegen Speicherort oder Grösse. Wenn nicht, die Rückkehr zu einem Container planen und testen.
+quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
+geprueft_am: 2026-11-09

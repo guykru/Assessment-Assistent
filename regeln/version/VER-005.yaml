@@ -1,0 +1,17 @@
+id: VER-005
+titel: Microsoft 365 Apps sind veraltet und ohne Support
+bereich: version
+gilt_fuer: citrix-worker
+pfad: version/Office/VersionToReport
+vergleich: mindestens
+sollwert: 16.0.20131.20000
+nur_wenn:
+  pfad: version/Office/ProductReleaseIds
+  vergleich: enthaelt
+  sollwert: O365ProPlusRetail
+  standardwert: keine
+schwere: hoch
+begruendung: Versionen vor 2606 sind ohne Support. Als letzte lief Version 2508 im halbjährlichen Kanal am 8. September 2026 aus. Ohne Support gibt es keine Sicherheitsupdates.
+massnahme: Microsoft 365 Apps auf eine unterstützte Version aktualisieren und den Updateweg im Image prüfen.
+quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/updates/unified-update-channels
+geprueft_am: 2026-11-28

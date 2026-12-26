@@ -1,0 +1,17 @@
+id: DEF-018
+titel: Signaturen sind veraltet
+bereich: defender
+gilt_fuer: citrix-worker
+pfad: defender/Zustand/AntivirusSignatureAge
+vergleich: hoechstens
+sollwert: 3
+erfahrungswert: true
+nur_wenn:
+  pfad: defender/Zustand/AMRunningMode
+  vergleich: gleich
+  sollwert: Normal
+schwere: hoch
+begruendung: Microsoft veröffentlicht in der Regel alle drei bis vier Stunden neue Signaturen. Die Grenze von 3 Tagen ist ein Erfahrungswert von fleXunite.
+massnahme: Updateweg der Signaturen prüfen. Bei Workern aus einem Image auch das Alter des Images und eine gemeinsame Ablage für Signaturen prüfen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
+geprueft_am: 2026-12-02
