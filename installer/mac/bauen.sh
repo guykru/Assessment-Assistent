@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Baut «Assessment Assistent.app» und packt sie als ZIP. Nur auf einem Mac, wegen codesign und ditto.
-# Aufruf: installer/mac/bauen.sh <arm64|x64> <Version> <Zielordner>
+# Aufruf: installer/mac/bauen.sh <arm64|x64> <Version> <Zielordner>, für Prüfungen mit KONFIGURATION=Debug
 set -euo pipefail
 arch=$1 version=$2 ziel=$3
 cd "$(dirname "$0")/../.."
@@ -8,7 +8,7 @@ mkdir -p "$ziel"
 bau=$(mktemp -d)
 trap 'rm -rf "$bau"' EXIT
 
-dotnet publish src/AssessmentAssistent -c Release -r "osx-$arch" --self-contained -p:PublishSingleFile=true -p:DebugType=none -p:Version="$version" -o "$bau/programm"
+dotnet publish src/AssessmentAssistent -c "${KONFIGURATION:-Release}" -r "osx-$arch" --self-contained -p:PublishSingleFile=true -p:DebugType=none -p:Version="$version" -o "$bau/programm"
 
 app="$bau/Assessment Assistent.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"

@@ -1,29 +1,58 @@
 #!/usr/bin/env bash
-# Prüft ein Mac-Paket so, wie es beim Benutzer ankommt. Aufruf: tests/paket-mac.sh <ZIP> <Version> <arm64|x86_64>
-# Auf einem Mac mit anderem Chip nur Aufbau und Signatur, ohne Start.
+# Prüft ein Mac-Paket so, wie es beim Benutzer ankommt, und aktualisiert eine ältere App per «Klick» darauf.
+# Aufruf: tests/paket-mac.sh <ZIP> <Version> <arm64|x86_64> [<ZIP einer älteren Version als Debug-Bau> <deren Version>]
+# Auf einem Mac mit anderem Chip nur Aufbau und Signatur, ohne Start. Benutzt den Datenordner des Kontos, nur für Bau-Rechner gedacht.
 set -euo pipefail
-zip=$1 version=$2 arch=$3
-ort=$(mktemp -d)
-trap 'pkill -f "$ort/Assessment Assistent.app" || true; rm -rf "$ort"' EXIT
-ditto -x -k "$zip" "$ort"
+hier=$(cd "$(dirname "$0")" && pwd)
+zip=$1 version=$2 arch=$3 alt=${4:-} version_alt=${5:-}
+ort=$(cd "$(mktemp -d)" && pwd -P)
 app="$ort/Assessment Assistent.app"
-codesign --verify --deep --strict "$app"
-plutil -lint "$app/Contents/Info.plist"
-[ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version" ]
-file "$app/Contents/MacOS/AssessmentAssistent" | grep -q "$arch"
+trap 'kill "${github:-}" 2>/dev/null || true; pkill -f "$app" || true; rm -rf "$ort"' EXIT
+
+pruefe_paket() { # <ZIP> <Version>
+  rm -rf "$app"
+  ditto -x -k "$1" "$ort"
+  codesign --verify --deep --strict "$app"
+  plutil -lint "$app/Contents/Info.plist"
+  [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$2" ]
+  file "$app/Contents/MacOS/AssessmentAssistent" | grep -q "$arch"
+}
+pruefe_paket "$zip" "$version"
 [ "$(uname -m)" = "$arch" ] || { echo "Aufbau und Signatur grün, nicht gestartet (anderer Chip)"; exit 0; }
 
 url=http://127.0.0.1:5090
-export Datenordner="$ort/daten"
+sende() { curl -fsS -X "$1" -H 'Content-Type: application/json' -d "${3:-}" "$url/api/$2"; }
+warte_auf() { # <Version>
+  for _ in $(seq 60); do curl -fsS $url/api/zustand 2>/dev/null | grep -q "\"version\":\"$1\"" && return; sleep 1; done
+  echo "Version $1 antwortet nicht"; cat "$HOME/Library/Application Support/AssessmentAssistent/app.log" || true; exit 1
+}
+
 "$app/Contents/MacOS/AssessmentAssistent"
-curl -fsS $url/api/zustand | grep -q "\"version\":\"$version\""
+warte_auf "$version"
 curl -fsS $url/ | grep -q 'Assessment Assistent'
-curl -fsS -H 'Content-Type: application/json' -d '{"name":"Muster AG"}' $url/api/akten > /dev/null
-curl -fsS -X POST $url/api/demo/ein
+sende POST demo/ein
 curl -fsS $url/api/akten | grep -q 'Beispiel AG'
-curl -fsS -X POST $url/api/demo/aus
-curl -fsS -X POST $url/api/beenden
+sende POST demo/aus
+sende POST beenden
 for _ in $(seq 20); do pgrep -f "$app" > /dev/null || break; sleep 0.5; done
-! pgrep -f "$app"
+if pgrep -f "$app"; then echo "App läuft noch"; exit 1; fi
 codesign --verify --deep --strict "$app" # Die App darf nichts in ihr Paket schreiben
 echo "Mac-Paket grün"
+[ -n "$alt" ] || exit 0
+
+pruefe_paket "$alt" "$version_alt"
+node "$hier/nachgestelltes-github.js" "$zip" "$version" "$ort/oeffentlich.pem" & github=$!
+for _ in $(seq 20); do [ -s "$ort/oeffentlich.pem" ] && break; sleep 0.5; done
+Probe__Api=http://127.0.0.1:5099/ Probe__Schluessel="$(cat "$ort/oeffentlich.pem")" "$app/Contents/MacOS/AssessmentAssistent"
+warte_auf "$version_alt"
+sende POST akten '{"name":"Muster AG"}' > /dev/null
+sende PUT updates/schluessel '{"schluessel":"github_pat_ERFUNDEN123"}'
+sende POST updates/suchen | grep -q "\"version\":\"$version\""
+sende POST updates/aktualisieren
+warte_auf "$version"
+curl -fsS $url/api/akten | grep -q 'Muster AG'
+curl -fsS $url/api/updates | grep -q "Aktualisiert auf Version $version"
+[ "$(find "$ort" -maxdepth 1 -name '.assessment-assistent-*' | wc -l)" -eq 0 ]
+sende DELETE updates/schluessel
+sende POST beenden
+echo "Update auf dem Mac grün"

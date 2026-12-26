@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using AssessmentAssistent.Start;
+using AssessmentAssistent.Updates;
 
 namespace AssessmentAssistent.Tests;
 
@@ -19,11 +20,22 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     /// <summary>Stellt den Container nach. Ohne Angabe gilt das eigene Gerät.</summary>
     public Umgebung? Umgebung { get; init; }
 
+    /// <summary>Alles rund um Updates ist nachgestellt, damit kein Test GitHub fragt oder etwas installiert.</summary>
+    public NachgestelltesGitHub GitHub { get; init; } = new();
+    public string Installiert { get; init; } = "0.2.0";
+    public SchluesselImSpeicher Ablage { get; init; } = new();
+    public NachgestellterInstallierer Installierer { get; } = new();
+
     public HttpClient Client() => CreateClient();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.UseSetting("Datenordner", Ordner).UseSetting("Regelordner", Regelordner)
-            .ConfigureTestServices(s => { if (Umgebung is not null) s.AddSingleton(Umgebung); });
+            .ConfigureTestServices(s =>
+            {
+                if (Umgebung is not null) s.AddSingleton(Umgebung);
+                s.AddSingleton(GitHub.Quelle(Installiert)).AddSingleton<ISchluesselablage>(Ablage).AddSingleton<IInstallierer>(Installierer)
+                    .AddSingleton(new GitHubReleases(new HttpClient(GitHub, disposeHandler: false)));
+            });
 
     protected override void Dispose(bool disposing)
     {

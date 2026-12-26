@@ -28,7 +28,7 @@ jobs:
 
       - name: Durchlauf im Browser
         run: |
-          dotnet build src/AssessmentAssistent -c Release
+          dotnet build src/AssessmentAssistent
           cd tests/ui
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium

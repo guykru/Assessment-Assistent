@@ -6,6 +6,7 @@ using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Start;
+using AssessmentAssistent.Updates;
 
 // Ohne Angabe ist es der Klick auf das Symbol. Mit «dienst» läuft die App selbst, «beenden» ruft das Setup von Windows auf.
 if (args is [] or ["beenden"])
@@ -15,6 +16,9 @@ if (args is [] or ["beenden"])
     var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20));
     return args is [] ? starter.Ausfuehren() : starter.Beenden();
 }
+
+if (args is ["signiere", ..])
+    return Signierbefehl.Ausfuehren(args, Environment.GetEnvironmentVariable(Signierbefehl.Variable), Console.Out, Vertrauen.Eingebaut);
 
 // Installiert liegen die Seiten neben dem Programm, beim Entwickeln im Projektordner.
 var neben = Directory.Exists(Path.Combine(Programm.Ordner, "wwwroot")) ? Programm.Ordner : null;
@@ -34,7 +38,16 @@ var protokoll = new Protokoll(ordner);
 if (args.Contains("dienst")) AppDomain.CurrentDomain.UnhandledException += (_, e) => protokoll.Schreibe("Die App ist abgebrochen.", e.ExceptionObject as Exception);
 builder.Logging.AddProvider(protokoll);
 var db = new Datenbank(Path.Combine(ordner, "akten.db")) { Journal = umgebung.Journal };
-db.Anlegen();
+try
+{
+    db.Anlegen();
+}
+catch (Abgelehnt e)
+{
+    // Der Starter zeigt den Grund im Browser, siehe Starter.cs.
+    File.WriteAllText(Path.Combine(ordner, Starter.Grunddatei), e.Message);
+    return 1;
+}
 
 var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(Programm.Ordner, "regeln");
 
@@ -44,6 +57,21 @@ var demo = new DemoModus(db, ordner);
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
 builder.Services.AddSingleton(umgebung);
 builder.Services.AddSingleton(demo);
+builder.Services.AddSingleton<Schreibsperre>();
+builder.Services.AddSingleton<Updatedienst>();
+builder.Services.AddSingleton(_ => new GitHubReleases(GitHubReleases.NeuerClient()));
+builder.Services.AddSingleton(Updatequelle.Eigene(umgebung));
+builder.Services.AddSingleton<ISchluesselablage>(
+    OperatingSystem.IsWindows() ? new Windowsablage(ordner)
+    : OperatingSystem.IsMacOS() ? new Schluesselbund("ch.flexunite.assessment-assistent")
+    : new Dateiablage("/run/secrets/github_schluessel"));
+builder.Services.AddSingleton<IInstallierer>(
+    OperatingSystem.IsWindows() ? new Windowsinstallierer()
+    : OperatingSystem.IsMacOS() ? new Macinstallierer(AppContext.BaseDirectory)
+    : new KeinInstallierer(umgebung.ImContainer));
+#if DEBUG
+Probe.Einrichten(builder.Services, builder.Configuration, Updatequelle.Eigene(umgebung));
+#endif
 builder.Services.AddScoped(_ => demo.Aktuell);
 builder.Services.AddScoped(s => s.GetRequiredService<Datenbank>().IstDemo ? DemoDaten.Regeln() : regeln);
 builder.Services.AddTransient<Aktenablage>();
@@ -54,8 +82,10 @@ builder.Services.AddTransient<Einstellungen>();
 
 var app = builder.Build();
 if (demo.Fortsetzen() is { } meldung) app.Logger.LogWarning("{Meldung}", meldung);
+app.Services.GetRequiredService<Updatedienst>().NachStart();
 app.UseMiddleware<NurLokal>();
 app.UseMiddleware<Fehlermeldungen>();
+app.UseMiddleware<Schreibwache>();
 app.UseDefaultFiles();
 // Der Browser fragt immer nach: Nach einem Update darf keine alte Seite übrig bleiben.
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = a => a.Context.Response.Headers.CacheControl = "no-cache" });
@@ -65,6 +95,7 @@ DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
+UpdateApi.Einbinden(app);
 
 app.Run();
 return 0;

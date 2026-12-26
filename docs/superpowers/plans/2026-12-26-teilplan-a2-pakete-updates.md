@@ -146,12 +146,12 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
 
 ### Task 5: Mockup
 
-- [ ] **Step 1:** Bild des Bereichs «Updates» liegt mit diesem Plan vor: `docs/mockups/app/updates-neu.png` und `updates-schluessel.png`. Freigabe zusammen mit dem Plan
+- [x] **Step 1:** Bild des Bereichs «Updates» liegt mit diesem Plan vor: `docs/mockups/app/updates-neu.png` und `updates-schluessel.png`. Freigabe zusammen mit dem Plan
 
 ### Task 6: Signatur
 
 **Files:**
-- Create: `src/AssessmentAssistent/Updates/Signatur.cs`, `src/AssessmentAssistent/Updates/Schluessel.cs` (öffentlicher Teil), `docs/UPDATES.md`
+- Create: `src/AssessmentAssistent/Updates/Signatur.cs`, `src/AssessmentAssistent/Updates/Vertrauen.cs` (öffentlicher Teil), `docs/UPDATES.md`
 - Modify: `.github/workflows/pakete.yml`
 - Test: `tests/AssessmentAssistent.Tests/SignaturTests.cs`
 
@@ -165,12 +165,12 @@ public static class Signatur { public static string Signiere(string pfad, string
 
 - Aufruf für den Bau: `signiere <Datei> <Version>`, Schlüssel nur aus der Umgebungsvariable `AA_UPDATE_SCHLUESSEL`
 
-- [ ] **Step 1: Tests schreiben:** `Echte_Datei`, `Ein_Byte_geaendert`, `Anderer_Name`, `Andere_Version_in_der_Signatur`, `Fremder_Schluessel`, `Kein_Schluessel_eingebaut` (Updates abgeschaltet), `Unlesbare_Signatur`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen** nach `UpdateSignature.cs`, Vorspann `AssessmentAssistent-Update`
-- [ ] **Step 4: Bau ergänzen.** Der Schritt mit dem Secret führt nur das fertig gebaute Signierprogramm aus. Er bricht ab, wenn das Secret nicht zum eingebauten öffentlichen Schlüssel passt. Das Release entsteht zuerst als Entwurf und wird erst sichtbar, wenn alle Dateien samt `.sig` da sind
-- [ ] **Step 5: Test laufen lassen** → grün
-- [ ] **Step 6: Commit** `feat: Updates signieren und prüfen`
+- [x] **Step 1: Tests schreiben:** `Echte_Datei`, `Ein_Byte_geaendert`, `Anderer_Name`, `Andere_Version_in_der_Signatur`, `Fremder_Schluessel`, `Kein_Schluessel_eingebaut` (Updates abgeschaltet), `Unlesbare_Signatur`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen** nach `UpdateSignature.cs`, Vorspann `AssessmentAssistent-Update`
+- [x] **Step 4: Bau ergänzen.** Der Schritt mit dem Secret führt nur das fertig gebaute Signierprogramm aus. Er bricht ab, wenn das Secret nicht zum eingebauten öffentlichen Schlüssel passt. Das Release entsteht zuerst als Entwurf und wird erst sichtbar, wenn alle Dateien samt `.sig` da sind
+- [x] **Step 5: Test laufen lassen** → grün
+- [x] **Step 6: Commit** `feat: Updates signieren und prüfen`
 
 ### Task 7: Leseschlüssel sicher ablegen
 
@@ -185,15 +185,15 @@ public static class Signatur { public static string Signiere(string pfad, string
   - Docker: Datei `/run/secrets/github_schluessel`, nur lesbar
 - Schnittstelle: `PUT /api/updates/schluessel`, `DELETE /api/updates/schluessel`. `GET /api/updates` meldet nur `schluesselVorhanden`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `Schluessel_steht_nirgends`: Nach Speichern, fehlgeschlagener Suche und Fehlermeldung kommt der Wert in keiner Antwort, keiner Datei des Datenordners und nicht im Protokoll vor
   - `Unzulaessige_Zeichen`: Leerzeichen, Zeilenumbruch und Anführungszeichen ergeben 400, die Meldung wiederholt die Eingabe nicht
   - `Nicht_mehr_lesbar`: «Der gespeicherte Schlüssel ist nicht lesbar. Bitte neu eintragen.»
   - Nur auf dem jeweiligen System: `Windows_speichert_und_liest`, `Mac_speichert_und_liest`. Sie laufen in `pakete.yml`
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Leseschlüssel für GitHub sicher ablegen`
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Leseschlüssel für GitHub sicher ablegen`
 
 ### Task 8: Suchen, laden, sichern, installieren
 
@@ -214,7 +214,7 @@ public sealed class Updatedienst(HttpClient http, ISchluesselablage schluessel, 
 
 - Schnittstelle: `GET /api/updates` → `{ version, schluesselVorhanden, imContainer, letztesErgebnis }`, `POST /api/updates/suchen`, `POST /api/updates/aktualisieren`
 
-- [ ] **Step 1: Tests schreiben, mit nachgestelltem GitHub**
+- [x] **Step 1: Tests schreiben, mit nachgestelltem GitHub**
 
 | Test | Erwartung |
 |---|---|
@@ -235,30 +235,30 @@ public sealed class Updatedienst(HttpClient http, ISchluesselablage schluessel, 
 | `Neuere_Datenbank` | Eine alte App meldet «Diese Akten stammen von einer neueren Version der App.» und ändert nichts |
 | `Ergebnis_nach_dem_Neustart` | «Aktualisiert auf 0.2.1» oder «Das Update hat nicht geklappt, Version 0.2.0 läuft weiter» |
 
-- [ ] **Step 2: Test laufen lassen** → schlägt fehl
-- [ ] **Step 3: Umsetzen**
+- [x] **Step 2: Test laufen lassen** → schlägt fehl
+- [x] **Step 3: Umsetzen**
   - Windows: `msiexec /i <Datei> /qb NEUSTART=1` starten, dann die App beenden
   - Mac: ZIP mit `ditto` entpacken, Kennung und Version prüfen, laufende App umbenennen, neue an ihren Platz verschieben, starten, sich selbst beenden. Bei einem Fehler zurückbenennen. Liegt die App in einem schreibgeschützten Ordner: «Bitte die App zuerst in den Ordner «Programme» verschieben.»
   - Docker: geprüfte Datei nach `/data/updates` legen und die zwei Befehle anzeigen: `docker load -i …` und `docker compose up -d`
-- [ ] **Step 4: Test laufen lassen** → grün
-- [ ] **Step 5: Commit** `feat: Updates suchen, prüfen und installieren`
+- [x] **Step 4: Test laufen lassen** → grün
+- [x] **Step 5: Commit** `feat: Updates suchen, prüfen und installieren`
 
 ### Task 9: Bereich «Updates» in den Einstellungen
 
 **Files:**
 - Modify: `src/AssessmentAssistent/wwwroot/js/05-einstellungen.js`, `tests/ui/durchlauf.js`, `docs/UPDATES.md`
 
-- [ ] **Step 1: Durchlauf ergänzen,** mit nachgestelltem GitHub: Schlüssel eintragen, suchen, neue Version mit Notizen, Schlüssel ist nicht mehr sichtbar, Meldung bei abgelaufenem Schlüssel. In der Demo ist der Bereich gesperrt. Für den Test liest nur ein Debug-Bau die Adresse von GitHub aus der Konfiguration
-- [ ] **Step 2: Durchlauf starten** → schlägt fehl
-- [ ] **Step 3: Umsetzen** nach `docs/mockups/app/updates-neu.png` und `updates-schluessel.png`. In Docker stehen anstelle von «Jetzt aktualisieren» die zwei Befehle, und das Feld für den Schlüssel fehlt. Notizen als Text, nie als HTML
-- [ ] **Step 4: Tests und Durchlauf** → grün
-- [ ] **Step 5: Commit** `feat: Updates in den Einstellungen`, Pull Request für Etappe 3c
+- [x] **Step 1: Durchlauf ergänzen,** mit nachgestelltem GitHub: Schlüssel eintragen, suchen, neue Version mit Notizen, Schlüssel ist nicht mehr sichtbar, Meldung bei abgelaufenem Schlüssel. In der Demo ist der Bereich gesperrt. Für den Test liest nur ein Debug-Bau die Adresse von GitHub aus der Konfiguration
+- [x] **Step 2: Durchlauf starten** → schlägt fehl
+- [x] **Step 3: Umsetzen** nach `docs/mockups/app/updates-neu.png` und `updates-schluessel.png`. In Docker stehen anstelle von «Jetzt aktualisieren» die zwei Befehle, und das Feld für den Schlüssel fehlt. Notizen als Text, nie als HTML
+- [x] **Step 4: Tests und Durchlauf** → grün
+- [x] **Step 5: Commit** `feat: Updates in den Einstellungen`, Pull Request für Etappe 3c
 
 ### Task 10: Echter Probelauf
 
 - [ ] **Step 1:** Nach Guys Freigabe Tag `v0.2.0` setzen. Guy installiert diese Version von Hand
 - [ ] **Step 2:** Tag `v0.2.1` setzen. Guy klickt in der App auf «Nach Updates suchen» und «Jetzt aktualisieren»
-- [ ] **Step 3:** In `pakete.yml` läuft derselbe Weg auf Windows und Mac ohne Guy: alte Version installieren, Akte anlegen, Update aus einer nachgestellten Quelle, neue Version antwortet, Akte ist da
+- [x] **Step 3:** In `pakete.yml` läuft derselbe Weg auf Windows und Mac ohne Guy: alte Version installieren, Akte anlegen, Update aus einer nachgestellten Quelle, neue Version antwortet, Akte ist da
 
 ---
 
@@ -272,4 +272,5 @@ public sealed class Updatedienst(HttpClient http, ISchluesselablage schluessel, 
 
 - Warnung beim ersten Start bleibt, bis Zertifikate beschafft sind (Konzept, Abschnitt 16)
 - Welche Mac- und Windows-Versionen Guy nutzt. .NET 10 begrenzt die ältesten unterstützten Systeme
+- Ob macOS der App ohne Zertifikat erlaubt, sich im Ordner «Programme» zu ersetzen («App-Verwaltung»). Zeigt erst der Probelauf auf einem echten Mac
 - Falls GitHub Actions gesperrt bleibt: Tasks 1, 2 und 5 bis 9 lassen sich ohne bauen, fertige Pakete gibt es dann nicht

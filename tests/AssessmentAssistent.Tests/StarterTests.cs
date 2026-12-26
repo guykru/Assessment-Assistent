@@ -20,7 +20,8 @@ public sealed class StarterTests : IDisposable
         private int _naechste;
         public List<string> Ablauf { get; } = [];
         public Startlage Pruefe() => lagen[Math.Min(_naechste++, lagen.Length - 1)];
-        public void StarteDienst() => Ablauf.Add("dienst");
+        public Action? BeimStart { get; init; }
+        public void StarteDienst() { Ablauf.Add("dienst"); BeimStart?.Invoke(); }
         public void BeendeAndere() => Ablauf.Add("beenden");
         public void WarteAufEnde() => Ablauf.Add("warten");
         public void OeffneBrowser(string adresse) => Ablauf.Add(adresse);
@@ -115,6 +116,15 @@ public sealed class StarterTests : IDisposable
         var ressourcen = Directory.CreateDirectory(Path.Combine(_ordner, "Contents", "Resources")).FullName;
         Directory.CreateDirectory(Path.Combine(ressourcen, "wwwroot"));
         Assert.Equal(ressourcen, Programm.FindeOrdner(programm));
+    }
+
+    [Fact]
+    public void Grund_des_Dienstes_steht_auf_der_Seite()
+    {
+        File.WriteAllText(Path.Combine(_ordner, Starter.Grunddatei), "Alter Grund");
+        var system = new Nachgestellt(Startlage.Frei) { BeimStart = () => File.WriteAllText(Path.Combine(_ordner, Starter.Grunddatei), "Neuer Grund") };
+        Assert.Equal(1, new Starter(system, _ordner, TimeSpan.FromMinutes(1)).Ausfuehren()); // wartet nicht bis zum Schluss
+        Assert.Contains("Neuer Grund", Fehlerseite(system));
     }
 
     [Fact]

@@ -19,3 +19,10 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # Für Updates aus der App, siehe LIESMICH.md: beide Blöcke freischalten
+    #secrets:
+    #  - github_schluessel
+
+#secrets:
+#  github_schluessel:
+#    file: ./github_schluessel.txt

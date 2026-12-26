@@ -65,6 +65,10 @@ th { font-weight: 400; font-size: 12px; color: var(--text-leise); }
 .rueckfrage { margin-top: 18px; border: 1px solid var(--text); border-radius: 8px; padding: 16px 18px; }
 .rueckfrage .reihe { margin-top: 14px; }
 
+pre { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--grund); border: 1px solid var(--linie); border-radius: 6px; padding: 8px 12px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.notizen { white-space: pre-line; overflow-wrap: anywhere; margin: 6px 0; max-height: 30vh; overflow-y: auto; }
+label + .klein { margin-top: 6px; }
+
 /* Schwere: immer Wort und Form, nie nur Farbe */
 .schwere { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
 .schwere::before { content: ""; width: 9px; height: 9px; background: currentColor; }

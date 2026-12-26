@@ -28,5 +28,15 @@ mkdir daten && echo "BENUTZER=$(id -u):$(id -g)" > .env
 ## Aktualisieren, beenden, sichern
 
 - **Neue Version:** wie in Schritt 3, mit der neuen Datei. Die Akten bleiben
+- **Neue Version aus der App laden:** siehe unten
 - **Beenden:** `docker compose stop`, wieder starten mit `docker compose up -d`
 - **Sichern:** `docker compose stop`, dann den Ordner `daten` kopieren
+
+## Updates in der App suchen
+
+Ein Container kann sich nicht selbst ersetzen. Die App lädt und prüft aber das neue Abbild und zeigt die zwei Befehle, die das Update abschliessen. Dafür braucht sie einen Leseschlüssel:
+
+1. Bei GitHub einen Leseschlüssel erstellen, siehe [UPDATES.md](https://github.com/guykru/Assessment-Assistent/blob/main/docs/UPDATES.md).
+2. Ihn als einzige Zeile in die Datei `github_schluessel.txt` neben `docker-compose.yml` schreiben. Die Datei ist nicht verschlüsselt, der Ordner gehört auch deshalb auf ein verschlüsseltes Laufwerk.
+3. In `docker-compose.yml` am Ende bei den Zeilen zu `secrets` das Zeichen `#` entfernen.
+4. `docker compose up -d`

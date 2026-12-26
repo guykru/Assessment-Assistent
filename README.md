@@ -12,6 +12,7 @@ Fertige Pakete gibt es mit der ersten Version unter [Releases](https://github.co
 
 Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.1:5090`. Sie ist nur vom eigenen Gerät aus erreichbar. Beenden: «App beenden» unten in der Seitenleiste.
 
+- **Updates:** Einstellungen, «Updates». Einrichtung des Leseschlüssels: [docs/UPDATES.md](docs/UPDATES.md)
 - **Akten:** `akten.db` im Ordner `AssessmentAssistent`, unter Windows in `%LOCALAPPDATA%`, auf dem Mac in `~/Library/Application Support`. Sie bleiben, auch wenn die App entfernt wird
 - **Demo-Modus:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
 - **Regeln:** Geprüfte Regeln folgen, siehe `regeln/LIESMICH.md`. Bis dahin zeigt nur der Demo-Modus Befunde
@@ -29,7 +30,7 @@ dotnet run --project src/AssessmentAssistent
 
 ```
 dotnet test tests/AssessmentAssistent.Tests
-dotnet build src/AssessmentAssistent -c Release
+dotnet build src/AssessmentAssistent
 cd tests/ui && npm install && npx playwright install chromium && node durchlauf.js
 ```
 
