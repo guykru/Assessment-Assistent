@@ -24,7 +24,7 @@
         'Invoke-MgGraphRequest' = @('Get-Graph')
         'Disconnect-MgGraph' = @('Disconnect-Mandant')
         # Liest den freien Platz einer Freigabe ohne besondere Rechte
-        'New-Object'       = @('Get-Freigabeplatz')
+        'New-Object'       = @('Get-Freigabeplatz', 'Find-Eintraege')
     }
 
     # Berechnete Aufrufe (& $x): Funktion und Variable
@@ -43,10 +43,10 @@
     TypenNurIn      = @{ 'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
         'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto')
         # Sucht ein Konto im Verzeichnis, nur lesend
-        'adsisearcher' = @('Find-Verzeichniskonto', 'Find-Eintraege'); 'adsi' = @('Find-Eintraege', 'Get-Verzeichniswurzel') }
+        'adsisearcher' = @('Find-Verzeichniskonto'); 'System.DirectoryServices.DirectorySearcher' = @('Find-Eintraege'); 'adsi' = @('Find-Eintraege', 'Get-Verzeichniswurzel') }
 
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
-    Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', 'AddRange', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+    Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
         'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
         # nur für das Fenster

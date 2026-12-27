@@ -58,7 +58,11 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
     public string Artname => Art == Berichtsart.EineSeite ? "Eine Seite" : "Voller Bericht";
 
     /// <summary>Ändert sich mit jeder Aussage des Berichts. Eine neue Bewertung mit gleichem Ergebnis zählt nicht als Änderung.</summary>
-    public string Pruefsumme() => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(this with { BewertetAm = default })));
+    public string Pruefsumme() => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Sichtbar() with { BewertetAm = default })));
+
+    /// <summary>«Eine Seite» zeigt zu einem Befund weder Wert noch Vorgabe noch Systeme.</summary>
+    internal Berichtsinhalt Sichtbar() => Art != Berichtsart.EineSeite ? this
+        : this with { Gewaehlt = [.. Gewaehlt.Select(b => b with { Gelesen = "", Vorgabe = "", Luecken = "", AkzeptiertWeil = null, Betroffen = 0, Geprueft = 0, Erfahrungswert = false })] };
 
     public string Dateiname(string endung)
     {

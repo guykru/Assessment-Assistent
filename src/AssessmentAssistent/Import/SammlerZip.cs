@@ -17,12 +17,15 @@ public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int
 /// </summary>
 public static class SammlerZip
 {
+    /// <summary>Entpackt, in Bytes. Das grösste, was der Sammler schreibt, sind Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
+    public const int GroessteDatei = 64_000_000;
+
     private const int Format = 1;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
     public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
     private static readonly string[] Staende = [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen];
 
-    public static ZipInhalt Lesen(Stream zip, long maxBytes = 500_000_000, int maxDateien = 20_000)
+    public static ZipInhalt Lesen(Stream zip, long maxBytes = 256_000_000, int maxDateien = 20_000)
     {
         var rest = maxBytes;
         var roh = LiesAlles(zip, ref rest);
@@ -54,7 +57,7 @@ public static class SammlerZip
                 var pfad = Pfad(eintrag.FullName);
                 if (pfad.EndsWith('/')) continue; // Ordner
                 using var s = eintrag.Open();
-                if (!dateien.TryAdd(pfad, LiesAlles(s, ref maxBytes))) throw UnzulaessigerPfad();
+                if (!dateien.TryAdd(pfad, LiesAlles(s, ref maxBytes, GroessteDatei))) throw UnzulaessigerPfad();
             }
             return dateien;
         }
@@ -62,7 +65,7 @@ public static class SammlerZip
     }
 
     /// <summary>Zählt die gelesenen Bytes selbst: Die Grössenangabe im ZIP kann falsch sein.</summary>
-    private static byte[] LiesAlles(Stream s, ref long rest)
+    private static byte[] LiesAlles(Stream s, ref long rest, long hoechstens = long.MaxValue)
     {
         using var ziel = new MemoryStream();
         var puffer = ArrayPool<byte>.Shared.Rent(81920);
@@ -71,7 +74,7 @@ public static class SammlerZip
             int n;
             while ((n = s.Read(puffer)) > 0)
             {
-                if ((rest -= n) < 0) throw ZuGross();
+                if ((rest -= n) < 0 || ziel.Length + n > hoechstens) throw ZuGross();
                 ziel.Write(puffer, 0, n);
             }
         }

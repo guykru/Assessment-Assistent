@@ -117,6 +117,27 @@ public sealed class ImportEntfernenTests : IDisposable
     }
 
     [Fact]
+    public void Nach_dem_Ersetzen_bleibt_kein_Rest_der_alten_Daten()
+    {
+        Importiere("Worker", "2026-12-01T09:00:00", ("CTX-W001", "ALTWERT"));
+        Importiere("Worker", "2026-12-02T09:00:00", ("CTX-W001", 1));
+        _importe.BereinigeNachErsetzen();
+        Assert.Equal(1, _test.Zahl("SELECT COUNT(*) FROM bewertung"));
+        TestDatenbank.SchliesseVerbindungen(_test.Db);
+        foreach (var datei in Directory.GetFiles(Path.GetDirectoryName(_test.Db.Datei)!))
+            Assert.DoesNotContain("ALTWERT", Encoding.UTF8.GetString(File.ReadAllBytes(datei)));
+    }
+
+    [Fact]
+    public void Anderer_Mandant_faellt_beim_Ersetzen_auf()
+    {
+        ZipInhalt Zip(string mandant, string beginn) => SammlerZip.Lesen(new MemoryStream(new ZipBauer().Modus("EntraId").Beginn(beginn).Bereich("Mandant", "entra", new { MandantId = mandant }).Bauen()));
+        _importe.Importieren(_id, Zip("1111", "2026-12-01T09:00:00"), false);
+        Assert.Equal(["Mandant"], Assert.Throws<Abgelehnt>(() => _importe.Importieren(_id, Zip("1111", "2026-12-02T09:00:00"), false)).Ersetzt!);
+        Assert.Equal(["Mandant (anderer Mandant als bisher)"], Assert.Throws<Abgelehnt>(() => _importe.Importieren(_id, Zip("2222", "2026-12-02T09:00:00"), false)).Ersetzt!);
+    }
+
+    [Fact]
     public void Abgeschlossene_Akte_bleibt_wie_sie_ist()
     {
         var nr = Importiere("Worker", "2026-12-01T09:00:00", ("CTX-W001", 1));

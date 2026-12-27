@@ -33,9 +33,11 @@ Weitere Grenzen:
 - ENT-002 prüft die 14 Rollen aus `listen/entra-rollen.yaml`. Eine Richtlinie, die nur 13 davon erfasst, ergibt eine Abweichung.
 - ENT-004 und ENT-005 bewerten Sperren nach Ort oder Risiko nicht, sie haben einen anderen Zweck.
 - ENT-006 bis 009 ergeben «nicht prüfbar», wenn eine Gruppe die Rolle hat oder die abrufbaren Rollen nicht lesbar sind, ausser der Befund steht schon ohne sie fest. Ob Microsoft die abrufbaren Rollen ohne Lizenz Entra ID P2 als Fehler oder als leere Liste liefert, ist **offen** (Testmandant).
-- ENT-007 zählt Konten nur in der Cloud. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.
+- ENT-008 und ENT-009 prüfen nur die 14 Rollen aus `listen/entra-rollen.yaml`. Gäste oder synchronisierte Konten mit einer anderen Rolle nennen sie nicht.
+- Mit aktiven Sicherheitsstandards ist ENT-003 erfüllt, mit einem Hinweis: Gewöhnliche Benutzer fragt Microsoft nur bei Bedarf. ENT-005 ist dann «nicht prüfbar», weil Microsoft die Sperre nur für Mandanten seit dem 01.07.2026 eindeutig nennt.
+- ENT-007 zählt nur dauerhafte Zuweisungen von Konten in der Cloud. Ist eine Rolle auch abrufbar, gilt sie nicht als dauerhaft. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.
 - ENT-010 bis 014 vergleichen Bezeichnungen in Worten. Die App übersetzt die Werte von Microsoft (`Regeln/Mandant.cs`), unbekannte Werte ergeben «nicht prüfbar».
-- ENT-015 ergibt «nicht prüfbar», solange der Mandant die Umstellung der Anmeldeverfahren nicht abgeschlossen hat.
+- ENT-015 ergibt «nicht prüfbar», solange der Mandant die Umstellung der Anmeldeverfahren nicht abgeschlossen hat oder ihr Stand nicht lesbar ist.
 - VER-001, 002, 003, 005 und 006 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
 
 ```yaml

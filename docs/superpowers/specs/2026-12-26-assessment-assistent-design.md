@@ -149,7 +149,7 @@ Die App führt die ZIP-Dateien aller Modi in einer Akte zusammen (Annahme).
 Zu Entra ID (Einzelheiten im Teilplan E):
 
 - Modul: Microsoft Graph PowerShell. Der Sammler nutzt daraus nur Anmelden, Zustand lesen, GET und Abmelden (gebaut)
-- Rechte: `Policy.Read.All` und `RoleManagement.Read.Directory`, Rolle «Globaler Leser». Ein Administrator stimmt vorher zu (gebaut)
+- Rechte: `User.Read` (vermutlich für die Anmeldung nötig, offen), `Policy.Read.All` und `RoleManagement.Read.Directory`, Rolle «Globaler Leser». Ein Administrator stimmt vorher zu (gebaut)
 - Die Anmeldung erfolgt interaktiv durch den Kunden. Der Sammler speichert keine Anmeldedaten und keine Tokens und meldet sich am Schluss ab (gebaut)
 - Offen: noch nie an einem echten Mandanten gelaufen, siehe Abschnitt 16
 

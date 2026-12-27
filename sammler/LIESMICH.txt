@@ -44,12 +44,15 @@ Entra ID, vorbereiten
   Nötig ist das PowerShell-Modul «Microsoft.Graph.Authentication» ab Version 2 für
   Windows PowerShell. Der Sammler installiert es nicht.
   1. Ein Konto mit der Rolle «Globaler Leser» bereitstellen.
-  2. Ein globaler Administrator stimmt zwei Leserechten einmal zu:
-       Connect-MgGraph -Scopes Policy.Read.All, RoleManagement.Read.Directory
+  2. Ein globaler Administrator stimmt drei Leserechten einmal zu:
+       Connect-MgGraph -Scopes User.Read, Policy.Read.All, RoleManagement.Read.Directory
        Disconnect-MgGraph
      Im Fenster von Microsoft setzt er das Häkchen
      «Zustimmung im Namen Ihrer Organisation».
-  Der Sammler fordert selbst keine Rechte an. Fehlt eines, meldet er «nicht gelesen».
+  «User.Read» ist das Recht, das eigene Profil zu lesen. Microsoft verlangt es vermutlich
+  schon für die Anmeldung. Weitere Rechte fordert der Sammler nicht an. Fehlt eines,
+  meldet er «nicht gelesen». Verlangt das Fenster eine Genehmigung, brechen Sie ab und
+  holen Schritt 2 nach.
 
 Entra ID, lesen
   Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Sie kann hinter anderen
@@ -61,7 +64,7 @@ Entra ID, lesen
 Entra ID, Zustimmung wieder entfernen
   Sie bleibt im Mandanten, bis Sie sie entfernen: Microsoft Entra Admin Center,
   «Unternehmensanwendungen», «Microsoft Graph Command Line Tools», «Berechtigungen». Dort
-  bei beiden Rechten «Berechtigung widerrufen» wählen. Nutzen Ihre eigenen Skripte
+  bei allen drei Rechten «Berechtigung widerrufen» wählen. Nutzen Ihre eigenen Skripte
   dieselben Rechte, brauchen sie danach eine neue Zustimmung.
 
 Ohne Fenster

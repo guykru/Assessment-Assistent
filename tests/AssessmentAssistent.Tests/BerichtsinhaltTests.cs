@@ -335,6 +335,18 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Fact]
+    public void Eine_Seite_gilt_nur_mit_sichtbaren_Aenderungen_als_geaendert()
+    {
+        BewerteMitAd(2, ["a", "b"]);
+        _b.Waehlen(_id, ["AD-010"]);
+        var (voll, seite, tag) = (Sammle().Pruefsumme(), Sammle(Berichtsart.EineSeite).Pruefsumme(), Sammle().DatenVom);
+        BewerteMitAd(3, ["a", "b", "c"]);
+        _b.Waehlen(_id, ["AD-010"]);
+        Assert.NotEqual(voll, Sammle().Pruefsumme());
+        Assert.Equal(seite, (Sammle(Berichtsart.EineSeite) with { DatenVom = tag }).Pruefsumme());
+    }
+
+    [Fact]
     public void Neuer_Text_ergibt_andere_Pruefsumme()
     {
         Bewerte();

@@ -34,11 +34,11 @@
 | Kontonamen | Befund in der App und voller Bericht nennen sie, «Eine Seite» nur die Anzahl | Folgt aus der Wahl «Namen ins ZIP». «Eine Seite» wird oft breit verteilt |
 | Zustimmung des Kunden | Leseliste, Kurzanleitung und die Seite «Sammler bereitstellen» sagen, dass Namen ins ZIP kommen. Active Directory lässt sich abwählen | Der Kunde entscheidet vor dem Start |
 | Lange Listen | Höchstens 500 Namen je Befund im ZIP, 50 im Bericht, die Anzahl stimmt immer | Unbenutzte Konten können Tausende sein |
-| Zugriff auf Active Directory | LDAP mit `[adsisearcher]`, ohne Modul | Läuft ohne zusätzliche Werkzeuge. Der Typ ist laut Microsoft auch im Constrained Language Mode erlaubt |
+| Zugriff auf Active Directory | LDAP mit `DirectorySearcher`, ohne Modul | Läuft ohne zusätzliche Werkzeuge. Der Typ ist laut Microsoft auch im Constrained Language Mode erlaubt |
 | Umfang Active Directory | Die Domäne des Kontos, das den Sammler startet (meist auch die des Servers). Organisations- und Schema-Admins aus der Stammdomäne | Mehrere Domänen: je Domäne einmal auf einem Server dort starten |
 | Unbenutzte Konten | Erst ab 104 Tagen gemeldet | Das Verzeichnis führt die letzte Anmeldung bis zu 14 Tage verzögert nach. So stimmt «seit 90 Tagen» sicher |
 | Geschützte Benutzer | Mitglieder von «Protected Users» gelten bei AD-011 als nicht delegierbar, ab Funktionsebene 2012 R2 | Microsoft sperrt die Delegierung für sie |
-| Leserechte in Entra ID | `Policy.Read.All` und `RoleManagement.Read.Directory`, Rolle «Globaler Leser» | Reicht laut Microsoft für alle Abfragen, auch für PIM |
+| Leserechte in Entra ID | `User.Read` (eigenes Profil, vermutlich für die Anmeldung nötig, offen), `Policy.Read.All` und `RoleManagement.Read.Directory`, Rolle «Globaler Leser» | Reicht laut Microsoft für alle Abfragen, auch für PIM |
 | Zustimmung im Mandanten | Der Sammler ruft `Connect-MgGraph` ohne `-Scopes` auf und prüft danach die Rechte. Fehlt eines: «nicht gelesen» | Mit `-Scopes` würde Microsoft die Zustimmung anfordern, das wäre eine Änderung |
 | Anmeldung | `-ContextScope Process`, am Ende immer `Disconnect-MgGraph` | So bleibt auf dem Gerät keine Anmeldung gespeichert |
 | Abrufbare Rollen (PIM) | Zählen mit, falls lesbar. Sonst sagt der Befund, dass sie fehlen | Neu belegt: dasselbe Leserecht genügt |
@@ -58,7 +58,9 @@
 - Nie an einer echten Domäne und nie an einem echten Mandanten gelaufen
 - `Connect-MgGraph` ohne `-Scopes`: Microsoft beschreibt das Verhalten nicht. Annahme: Es gelten die Rechte, denen schon zugestimmt ist. Stimmt das nicht, lautet das Ergebnis «nicht gelesen», eine Zustimmung entsteht nicht. Vor dem ersten Einsatz an einem Testmandanten prüfen
 - Die Anwendung von Microsoft kann beim Kunden schon mehr Rechte haben. Der Sammler stellt trotzdem nur GET-Abfragen
-- Ob die zwei Rechte genügen, um «Gast» und «synchronisiert» zu lesen. Fehlen die Angaben, sind ENT-007 bis 009 «nicht prüfbar»
+- Ob `User.Read` für die Anmeldung nötig ist. Microsoft beschreibt es nicht, der Administrator stimmt vorsorglich zu
+- Eine Rolle, die fest und abrufbar gelistet ist, gilt als gerade abgerufen, nicht als dauerhaft (Annahme)
+- Ob die drei Rechte genügen, um «Gast» und «synchronisiert» zu lesen. Fehlen die Angaben, sind ENT-007 bis 009 «nicht prüfbar»
 - Mindestversion des Moduls: Microsoft nennt keine. Der Sammler schreibt die gefundene Version ins ZIP
 - Ob das Anmeldefenster von Microsoft neben dem Fenster des Sammlers sauber erscheint
 - Gruppen mit Administratorrolle: Ihre Mitglieder zu lesen bräuchte ein weiteres Recht. Der Befund nennt die Gruppe und sagt, dass Mitglieder nicht gezählt sind

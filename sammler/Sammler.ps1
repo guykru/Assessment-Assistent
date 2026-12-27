@@ -43,7 +43,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.4'
+$script:Version = '1.5'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -700,12 +700,11 @@ function Get-Verzeichniswurzel {
 
 # Einzige Suche im Verzeichnis. Liefert pro Eintrag nur die verlangten Felder, jedes als Liste.
 function Find-Eintraege([string]$Basis, [string]$Filter, [string[]]$Felder, [switch]$NurBasis, [int]$Hoechstens) {
-    $s = [adsisearcher]$Filter
-    $s.SearchRoot = [adsi]('LDAP://' + ($Basis -replace '/', '\/'))
+    # Die Feldliste geht beim Erstellen mit. Nachträglich sperrt sie der Constrained Language Mode, und das Verzeichnis würde alle Felder schicken.
+    $wurzel = [adsi]('LDAP://' + ($Basis -replace '/', '\/'))
+    $s = New-Object -TypeName System.DirectoryServices.DirectorySearcher -ArgumentList $wurzel, $Filter, $Felder
     if ($NurBasis) { $s.SearchScope = 'Base' }
     if ($Hoechstens) { $s.SizeLimit = $Hoechstens } else { $s.PageSize = 500 }
-    # Der Constrained Language Mode sperrt das. Dann antwortet das Verzeichnis mit allen Feldern, übernommen werden trotzdem nur die verlangten.
-    try { $null = $s.PropertiesToLoad.AddRange($Felder) } catch { if ("$Felder" -match 'range=') { throw } }
     foreach ($r in $s.FindAll()) {
         $e = @{}
         foreach ($n in $r.Properties.PropertyNames) {
@@ -750,8 +749,13 @@ function Get-Kontoliste($Konten) {
 
 # Direkte Mitglieder einer Gruppe, auch über die primäre Gruppe. «Luecken» zählt, was nicht lesbar war.
 function Get-Gruppe([string]$Dn, [string]$Domaene) {
-    if ($script:Gruppen.ContainsKey($Dn)) { return $script:Gruppen[$Dn] }
-    $r = @{ Mitglieder = @(); Luecken = 0 }; $script:Gruppen[$Dn] = $r
+    # Erst merken, wenn sie ganz gelesen ist. Sonst gälte eine Gruppe, die einmal nicht antwortet, später als leer.
+    if (-not $script:Gruppen.ContainsKey($Dn)) { $script:Gruppen[$Dn] = Read-Gruppe $Dn $Domaene }
+    $script:Gruppen[$Dn]
+}
+
+function Read-Gruppe([string]$Dn, [string]$Domaene) {
+    $r = @{ Mitglieder = @(); Luecken = 0 }
     $g = @(Find-Eintraege $Dn '(objectClass=group)' $script:Kontofelder -NurBasis)[0]
     if (-not $g) { $r.Luecken++; return $r }
     # Grosse Gruppen liefert das Verzeichnis in Stücken: «member;range=0-1499», das letzte endet auf «*»
@@ -852,9 +856,9 @@ function Read-Ad {
     Invoke-Adteil $stand 'GastAktiv' 'Gastkonto' { $g = @(Find-Eintraege $dom "(objectSid=$sid-501)" @('useraccountcontrol'))[0]; if ($g.useraccountcontrol) { -not ([long]$g.useraccountcontrol[0] -band 2) } }
 
     # Organisations- und Schema-Admins gibt es nur in der Stammdomäne
-    $stammSid = $sid; $stammGrund = ''
+    $stammSid = $sid; $stammGrund = ''; $stammEbene = $null
     if ($w.Stamm -ne $dom) {
-        try { $stammSid = Get-Sidtext @(Find-Eintraege $w.Stamm '(objectClass=domainDNS)' @('objectsid') -NurBasis)[0].objectsid[0] } catch { $stammSid = ''; $stammGrund = "Die Stammdomäne antwortet nicht. $(Get-Grund $_)" }
+        try { $s = @(Find-Eintraege $w.Stamm '(objectClass=domainDNS)' @('objectsid', 'msds-behavior-version') -NurBasis)[0]; $stammSid = Get-Sidtext $s.objectsid[0]; $stammEbene = Get-Erster $s.'msds-behavior-version' } catch { $stammSid = ''; $stammGrund = "Die Stammdomäne antwortet nicht. $(Get-Grund $_)" }
     }
     $hoch = @{ Konten = @{}; Luecken = 0 }
     foreach ($g in @{ Pfad = 'OrganisationsAdmins'; Titel = 'Organisations-Admins'; Sid = "$stammSid-519"; Basis = $w.Stamm; Ohne = '500' }, @{ Pfad = 'SchemaAdmins'; Titel = 'Schema-Admins'; Sid = "$stammSid-518"; Basis = $w.Stamm },
@@ -904,7 +908,14 @@ function Read-Ad {
     Invoke-Adteil $stand 'Konten/Spn' 'Dienstprinzipalnamen' { @{ Konten = @($aktive | Where-Object { $_.Spn }); Luecken = $verborgen } }
     Invoke-Adteil $stand 'Konten/Delegierbar' 'Delegierbare Konten mit hohen Rechten' {
         $geschuetzt = @{}; $luecken = $verborgen
-        if ($w.Ebene -ge 6) { $m = Get-Mitglieder $dom "$sid-525" $dom; $geschuetzt = $m.Konten; $luecken += $m.Luecken }
+        # «Protected Users» nimmt nur Konten der eigenen Domäne auf. Für Konten der Stammdomäne zählt deren Gruppe.
+        $orte = @(@{ Basis = $dom; Sid = $sid; Ebene = $w.Ebene })
+        if ($w.Stamm -ne $dom -and $stammSid) { if ($null -eq $stammEbene) { $luecken++ } else { $orte += @{ Basis = $w.Stamm; Sid = $stammSid; Ebene = [int]$stammEbene } } }
+        foreach ($o in $orte) {
+            if ($o.Ebene -lt 6) { continue }
+            $m = Get-Mitglieder $o.Basis "$($o.Sid)-525" $dom; $luecken += $m.Luecken
+            foreach ($k in $m.Konten.Keys) { $geschuetzt[$k] = 1 }
+        }
         @{ Konten = @($aktive | Where-Object { -not ($_.Uac -band 1048576) -and -not $geschuetzt.ContainsKey($_.Dn) }); Luecken = $luecken }
     }
     Send-Fortschritt 'Prüft Dateien in SYSVOL'
@@ -941,7 +952,7 @@ function Connect-Mandant {
     if ($script:Abbruch) { $r.Grund = 'Abgebrochen'; return $r }
     $script:Angemeldet = $true; $k = $null
     try { $null = Connect-MgGraph -ContextScope Process -NoWelcome; $k = Get-MgContext } catch { $k = $null }
-    if (-not $k -or -not $k.TenantId) { $r.Grund = 'Die Anmeldung bei Microsoft wurde abgebrochen oder ist gescheitert'; return $r }
+    if (-not $k -or -not $k.TenantId) { $r.Grund = 'Die Anmeldung bei Microsoft wurde abgebrochen oder ist gescheitert. Verlangte das Fenster eine Genehmigung, fehlt die Zustimmung des Administrators'; return $r }
     $r.MandantId = "$($k.TenantId)"; $r.Rechte = @($k.Scopes)
     $r
 }
@@ -1099,7 +1110,8 @@ function Read-EntraRollen {
             if (-not $z -or $script:HoheRollen -notcontains $z.roleDefinitionId) { continue }
             $k = Get-Rolleninhaber $z $teil.Abrufbar
             $schluessel = "$($k.Rolle) $($z.principalId) $($k.Mandantweit)"
-            if (-not $schon.ContainsKey($schluessel)) { $schon[$schluessel] = 1; $liste += $k }
+            # Steht eine abrufbare Rolle auch in der festen Liste, ist sie vermutlich gerade abgerufen, also nicht dauerhaft
+            if (-not $schon.ContainsKey($schluessel)) { $schon[$schluessel] = $k; $liste += $k } elseif ($k.Abrufbar) { $schon[$schluessel].Abrufbar = $true }
         }
     }
     $verborgen = @($liste | Where-Object { $_.Art -eq 'Unbekannt' -or ($_.Art -eq 'Benutzer' -and $null -eq $_.Aktiv) } | ForEach-Object { $_.Name } | Select-Object -Unique).Count
