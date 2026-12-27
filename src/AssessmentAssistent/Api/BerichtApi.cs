@@ -17,6 +17,7 @@ public static class BerichtApi
     {
         var akte = app.MapGroup("/api/akten/{id:long}");
         akte.MapGet("/berichte", Seite);
+        akte.MapGet("/praesentation", (long id, Praesentationssammler p) => p.Sammle(id));
         akte.MapPost("/berichte/{art}/{format}", (long id, string art, string format, HttpContext ctx, Berichtsliste berichte) =>
         {
             if (!Arten.TryGetValue(art, out var a) || !Typen.TryGetValue(format, out var typ)) throw new Abgelehnt(404, "Diesen Bericht gibt es nicht.");

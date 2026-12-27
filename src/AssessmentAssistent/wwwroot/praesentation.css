@@ -1,0 +1,38 @@
+/* Für Beamer und geteilte Bildschirme: grösser als die App, nichts unter 14 Pixeln. */
+body { font-size: 16px; height: auto; min-height: 100vh; }
+#kopf { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 26px; padding: 16px 44px;
+  background: radial-gradient(ellipse 60% 120% at 50% 50%, #1B2A0C 0%, #0B1105 55%, #000 90%); }
+#kopf:empty { display: none; }
+#kopf img { height: 36px; }
+#kopf h1 { min-width: 0; }
+#praesentation { padding: 24px 44px 32px; }
+#praesentation p, #praesentation h2 { overflow-wrap: anywhere; }
+#praesentation .klein { font-size: 14px; }
+#praesentation .befunde { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; margin-top: 12px; }
+#praesentation .oben { display: flex; flex-direction: column; }
+#praesentation .oben h2 { font-size: 1.45em; margin: 10px 0 12px; }
+#praesentation .text { white-space: pre-line; }
+.tun { margin-top: auto; padding-top: 18px; }
+.tun > div { border-left: 3px solid var(--gruen); padding-left: 14px; }
+.unten { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; align-items: start; }
+.unten > div { display: flex; flex-direction: column; gap: 18px; }
+.zahlen th, .zahlen td { padding: 8px 12px; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: normal; }
+.zahlen th { font-size: 14px; }
+.zahlen th:first-child { text-align: left; }
+.zahlen tbody th { font-size: 1em; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.zahlen .luecke { background: #1D2318; }
+
+@media (min-width: 1800px) {
+  body { font-size: 19px; }
+  #praesentation .klein, .zahlen th { font-size: 16px; }
+}
+@media (max-width: 900px) {
+  #kopf, #praesentation { padding-left: 20px; padding-right: 20px; }
+  .unten { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .zahlen { table-layout: fixed; }
+  .zahlen th, .zahlen td { padding: 8px 3px; }
+  .zahlen th:first-child { width: 28%; }
+  .zahlen th.luecke { width: 20%; }
+}

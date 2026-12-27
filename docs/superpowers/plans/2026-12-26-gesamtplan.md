@@ -22,7 +22,7 @@ Dieser Plan legt Reihenfolge, Abhängigkeiten und Schnittstellen aller Etappen f
 | 8 Citrix-Betriebsdaten und Speicher | Anmeldedauer, Auslastung, FSLogix-Container | D | Mockup, Schwellen, Zugriff auf Citrix geklärt |
 | 9 Lokales Active Directory | Sammler und Regeln | E | Regelrecherche AD, Entscheid zu Personennamen |
 | 10 Entra ID | Sammler und Regeln | E | Regelrecherche Entra ID |
-| 11 Präsentationsansicht | Eine Akte ohne andere Kundennamen | F | Etappe 6 |
+| 11 Präsentationsansicht (gebaut) | Eine Akte ohne andere Kundennamen | F | Etappe 6 |
 | 12 Akten-Export, Einstellungen, Installer fertigstellen | Übergabe an Kollegen, endgültige Pakete, Signatur falls Zertifikat vorhanden | F | alle übrigen |
 
 Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheidet per Karte über jeden Merge.
