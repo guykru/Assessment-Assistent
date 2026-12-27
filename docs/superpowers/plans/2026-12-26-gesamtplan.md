@@ -110,7 +110,7 @@ pruefsummen.txt       <SHA-256>  <Pfad mit Schrägstrich>, für jede Datei ausse
 - **C (6):** Startseite und Kundenakte nach `B1` und `B2`, eine Seite und voller Bericht nach `B4` und `B5` als Word und PDF. Akte abschliessen und wieder öffnen.
 - **D (7, 8):** Mockup zuerst. Danach die acht Auswertungen aus Konzept Abschnitt 19.
 - **E (9, 10):** Beginnt mit der Regelrecherche, daraus folgen die Abfragen des Sammlers.
-- **F (11, 12):** Präsentationsansicht nach `B6`, Export und Einlesen, übrige Einstellungen, Installer, Abnahme nach Konzept Abschnitt 13.
+- **F (11, 12):** geschrieben: `2026-12-27-teilplan-f-praesentation-uebergabe.md`. Präsentationsansicht nach `B6`, Export und Einlesen, übrige Einstellungen, Installer, Abnahme nach Konzept Abschnitt 13.
 
 ## 6. Modell für die Umsetzung
 
