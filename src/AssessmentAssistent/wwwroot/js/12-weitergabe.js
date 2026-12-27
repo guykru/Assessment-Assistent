@@ -13,20 +13,31 @@ function passwortVorschlag() {
 
 const imDemoGesperrt = () => h('p', { class: 'leise meldung' }, 'Im Demo-Modus gesperrt.');
 
+/** Passwort und Stand der Karte, solange dieselbe Kundenakte offen ist. Nur im Speicher dieser Seite. */
+let weitergabe = null;
+window.addEventListener('hashchange', () => { weitergabe = null; });
+
 /** Teil der Kundenakte */
 function karteWeitergeben(akte, demo) {
-  const ort = h('div'), feld = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', value: passwortVorschlag() });
+  // Die Seite zeichnet sich nach jeder Änderung neu. Ein neues Passwort würde dann das der eben erstellten Datei verdrängen.
+  if (weitergabe?.akte !== akte.id) weitergabe = { akte: akte.id, passwort: passwortVorschlag(), erstellt: false };
+  const merke = weitergabe;
+  const ort = h('div'), feld = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', value: merke.passwort, input: () => aendere(feld.value) });
+  const aendere = passwort => { Object.assign(merke, { passwort, erstellt: false }); ort.replaceChildren(); };
+  const zeigeErstellt = () => ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Die Datei liegt bei den Downloads. Notieren Sie das Passwort, bevor Sie diese Seite verlassen.'));
+  if (merke.erstellt) zeigeErstellt();
   const erstellen = h('button', { class: 'knopf haupt' }, 'Datei erstellen');
   const starte = async () => {
     await ladeDatei(`akten/${akte.id}/weitergabe`, { passwort: feld.value });
-    ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Die Datei liegt bei den Downloads. Notieren Sie das Passwort, bevor Sie diese Seite verlassen.'));
+    merke.erstellt = true;
+    zeigeErstellt();
   };
   return h('section', { class: 'karte breit', 'aria-label': 'Akte weitergeben' }, h('h2', null, 'Akte weitergeben'),
     h('p', { class: 'meldung' }, 'Eine verschlüsselte Datei mit allen Daten, Befunden und Texten dieses Kunden. Eine andere Person liest sie in ihrer App unter «ZIP importieren» ein.'),
     demo ? imDemoGesperrt() : [h('form', { class: 'halb', novalidate: true, submit: e => { e.preventDefault(); versuche(ort, starte, erstellen); } },
       h('label', null, 'Passwort, mindestens 12 Zeichen', feld),
       h('p', { class: 'leise klein' }, 'Geben Sie das Passwort auf einem anderen Weg weiter als die Datei. Die App speichert es nicht. Ohne Passwort lässt sich die Datei nicht öffnen.'),
-      h('div', { class: 'reihe meldung' }, erstellen, knopf('Neues Passwort vorschlagen', () => { feld.value = passwortVorschlag(); ort.replaceChildren(); }))), ort,
+      h('div', { class: 'reihe meldung' }, erstellen, knopf('Neues Passwort vorschlagen', () => { feld.value = passwortVorschlag(); aendere(feld.value); }))), ort,
     h('p', { class: 'leise klein meldung' }, 'Die Datei enthält auch Servernamen und Kontonamen. Arbeiten Sie danach nur an einem Ort weiter: Zwei Stände lassen sich nicht zusammenführen.')]);
 }
 
@@ -35,29 +46,30 @@ function karteEinlesen(demo) {
   const ort = h('div'), datei = h('input', { type: 'file', accept: '.akte' }), passwort = h('input', { type: 'password', autocomplete: 'off' });
   const einlesen = h('button', { class: 'knopf haupt' }, 'Einlesen');
 
-  async function sende(ersetzen) {
-    if (!datei.files.length) throw new Error('Bitte eine Datei wählen.');
-    const formular = new FormData();
-    formular.append('passwort', passwort.value);
-    formular.append('datei', datei.files[0]);
+  async function sende(formular, ersetzen) {
     const { akteId } = await api(`akten/einlesen?ersetzen=${ersetzen}`, 'POST', formular);
     gehe(`/akte/${akteId}`);
   }
 
   const starte = async () => {
-    try { await sende(false); }
+    if (!datei.files.length) throw new Error('Bitte eine Datei wählen.');
+    // Dieselben Angaben gelten nachher auch für «Ersetzen». Was inzwischen in den Feldern steht, zählt nicht.
+    const formular = new FormData();
+    formular.append('passwort', passwort.value);
+    formular.append('datei', datei.files[0]);
+    try { await sende(formular, false); }
     catch (e) {
       if (!e.antwort?.vorhanden) throw e;
-      vergleiche(e.antwort.vorhanden);
+      vergleiche(formular, e.antwort.vorhanden);
     }
   };
 
-  function vergleiche({ kunde, hier, datei: neu, ausgegebenAm }) {
+  function vergleiche(formular, { kunde, hier, datei: neu, ausgegebenAm }) {
     const zeile = (name, a, b) => h('tr', null, h('th', { scope: 'row' }, name), h('td', null, a), h('td', null, b));
     const tabelle = h('table', { class: 'meldung' }, h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col' }, 'Auf diesem Gerät'), h('th', { scope: 'col' }, 'In der Datei'))),
       h('tbody', null, zeile('Stand', STAND[hier.stand], STAND[neu.stand]), zeile('Daten vom', datum(hier.datenVom) || 'keine Daten', datum(neu.datenVom) || 'keine Daten'),
         zeile('Systeme', hier.systeme, neu.systeme), zeile('Datei erstellt am', '', zeitpunkt(ausgegebenAm))));
-    rueckfrage(ort, `«${kunde}» gibt es schon. Ersetzen?`, 'Die Akte auf diesem Gerät wird mit allen Texten endgültig gelöscht und durch die Datei ersetzt.', 'Ersetzen', () => sende(true));
+    rueckfrage(ort, `«${kunde}» gibt es schon. Ersetzen?`, 'Die Akte auf diesem Gerät wird mit allen Texten endgültig gelöscht und durch die Datei ersetzt.', 'Ersetzen', () => sende(formular, true));
     ort.querySelector('p').before(tabelle);
   }
 

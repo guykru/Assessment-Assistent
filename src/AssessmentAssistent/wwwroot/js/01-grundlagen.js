@@ -87,11 +87,15 @@ async function versuche(ort, tun, gedrueckt) {
   finally { if (gedrueckt) gedrueckt.disabled = false; }
 }
 
+/** Statt der Befunde, wenn keine Abweichung offen ist. War nichts lesbar, ist das kein gutes Ergebnis. */
+const ohneBefund = zahlen => zahlen.some(z => z && z.hoch + z.mittel + z.tief + z.erfuellt > 0) ? 'Keine offenen Abweichungen.' : 'Es liess sich nichts prüfen.';
+
 /** Zeigt eine Rückfrage am angegebenen Ort. «Abbrechen» entfernt sie wieder. */
-function rueckfrage(ort, frage, text, ja, tun, art = 'gefahr') {
+function rueckfrage(ort, frage, text, ja, tun, art = 'gefahr', nein = 'Abbrechen') {
   const meldung = h('div');
   const kasten = h('div', { class: 'rueckfrage', role: 'group', 'aria-label': frage }, h('b', null, frage), h('p', null, text),
-    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf('Abbrechen', () => kasten.remove())), meldung);
+    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf(nein, () => kasten.remove())), meldung);
   ort.replaceChildren(kasten);
-  kasten.querySelector('button').focus();
+  // Wer bei etwas Endgültigem nur die Eingabetaste drückt, bricht ab.
+  kasten.querySelectorAll('button')[art === 'gefahr' ? 1 : 0].focus();
 }

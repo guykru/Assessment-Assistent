@@ -77,6 +77,17 @@ function gehe(adresse) {
   location.hash = adresse;
 }
 
-window.addEventListener('hashchange', zeige);
+/** Das Formular mit ungespeichertem Text, falls es eines gibt */
+const ungespeichert = () => [...document.querySelectorAll('form.bewahren')].find(f => [...f.elements].some(e => 'defaultValue' in e && e.value !== e.defaultValue));
+
+window.addEventListener('hashchange', e => {
+  const formular = ungespeichert();
+  if (!formular) return zeige();
+  const ziel = location.hash;
+  history.replaceState(null, '', e.oldURL);
+  rueckfrage(formular.querySelector('.verlassen'), 'Änderungen verwerfen?', 'Der Text ist noch nicht gespeichert.', 'Verwerfen',
+    () => { formular.classList.remove('bewahren'); location.hash = ziel; }, 'gefahr', 'Weiter bearbeiten');
+});
+window.addEventListener('beforeunload', e => { if (ungespeichert()) e.preventDefault(); });
 // Antwortet die App nicht, meldet das die Seite selbst.
 api('zustand').then(z => { bestand = z.bestand; }, () => {}).then(zeige);

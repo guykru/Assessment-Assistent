@@ -118,8 +118,10 @@ async function seiteAkte(_, id) {
     await zeige();
   }, e.currentTarget);
   const praesentieren = () => {
-    // Der Zeitstempel lädt ein schon offenes Fenster neu. Der Bestand schützt vor derselben Nummer in der Demo.
-    const fenster = window.open(`praesentation.html?${Date.now()}#${id}/${bestand}`, 'praesentation', 'popup,width=1440,height=900');
+    const fenster = window.open('', 'praesentation', 'popup,width=1440,height=900');
+    // Ersetzen statt öffnen: Sonst führte «Zurück» in einem schon offenen Fenster zum vorherigen Kunden.
+    // Der Zeitstempel lädt neu. Der Bestand schützt vor derselben Nummer in der Demo.
+    fenster?.location.replace(new URL(`praesentation.html?${Date.now()}#${id}/${bestand}`, location.href));
     meldung.replaceChildren(...(fenster ? [] : [fehlertext(`Der Browser hat das Fenster blockiert. Bitte erlauben Sie Pop-ups für ${location.hostname}.`)]));
     fenster?.focus();
   };
@@ -160,10 +162,10 @@ function importierteDaten(importe, akte, offen) {
 }
 
 /** Die gewählten Befunde. Solange keiner gewählt ist, der Vorschlag. */
-function dreiBefunde(b, { akte, nochZuWaehlen }, offen) {
+function dreiBefunde(b, { akte, zahlen, nochZuWaehlen }, offen) {
   const gewaehlt = b.auswahl.length > 0, ids = gewaehlt ? b.auswahl : b.vorschlag;
   const gezeigt = ids.map(id => b.befunde.find(x => x.regel.id === id)).filter(Boolean);
-  if (!gezeigt.length) return h('p', { class: 'karte breit' }, 'Keine offenen Abweichungen.');
+  if (!gezeigt.length) return h('p', { class: 'karte breit' }, ohneBefund([zahlen]));
   const fehlen = gewaehlt && offen ? nochZuWaehlen : 0, gesamt = gezeigt.length + fehlen;
   return h('div', { class: 'spalten drei' }, gezeigt.map((x, i) => {
     const adresse = befundadresse(akte.id, { befund: x.regel.id });
