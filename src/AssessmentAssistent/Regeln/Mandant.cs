@@ -109,6 +109,7 @@ public static class Mandant
         Setze("VeraltetGesperrt", SperrtVeraltete, VeralteteGesperrt);
         Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte));
         ergebnis["SmsOderAnruf"] = SmsOderAnruf(e, grund is null, warum);
+        Rechte(ergebnis, e, grund is null, warum);
 
         void Setze(string feld, Func<Richtlinie, bool> passt, Func<Richtlinie[], (JsonNode Wert, IEnumerable<string> Ausnahmen)> urteil)
         {
@@ -176,6 +177,43 @@ public static class Mandant
         if (sms is null || anruf is null) return Offen(warum);
         return Text(e, "Umstellung") is "preMigration" or "migrationInProgress"
             ? Offen("Die Umstellung der Anmeldeverfahren ist im Mandanten nicht abgeschlossen. Ältere Einstellungen können SMS und Anruf noch erlauben") : "Nein";
+    }
+
+    // ---- Rechte von Benutzern und Gästen, in Worten statt mit den Kennungen von Microsoft ----
+
+    private static readonly Dictionary<string, string> Einladende = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["none"] = "Niemand", ["adminsAndGuestInviters"] = "Nur Administratoren und Gasteinladende",
+        ["adminsGuestInvitersAndAllMembers"] = "Mitglieder und Administratoren", ["everyone"] = "Alle, auch Gäste",
+    };
+
+    private static readonly Dictionary<string, string> Gastrollen = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["a0b1b346-4d3e-4e8b-98f8-753987be4970"] = "Gleich wie Mitglieder", ["10dae51f-b6af-4016-8d66-8c2a99b929b3"] = "Eingeschränkt",
+        ["2af84b1e-32c8-42b7-82bc-daa82404023b"] = "Nur eigene Angaben",
+    };
+
+    private const string EigeneZustimmung = "ManagePermissionGrantsForSelf.";
+
+    private static void Rechte(JsonObject ergebnis, JsonElement e, bool gelesen, string warum)
+    {
+        foreach (var feld in new[] { "AppsRegistrieren", "MandantenErstellen" })
+            ergebnis[feld] = gelesen && Schalter(e, feld) is { } erlaubt ? erlaubt ? "Ja" : "Nein" : Offen(warum);
+        ergebnis["Einladen"] = InWorten("Einladen", Einladende);
+        ergebnis["Gastrolle"] = InWorten("Gastrolle", Gastrollen);
+        ergebnis["Zustimmung"] = gelesen && e.TryGetProperty("Zustimmung", out var z) && z.ValueKind != JsonValueKind.Null ? Zustimmung() : Offen(warum);
+
+        JsonNode InWorten(string feld, Dictionary<string, string> worte) => !gelesen || Text(e, feld) is not { Length: > 0 } wert ? Offen(warum)
+            : worte.TryGetValue(wert, out var wort) ? wort : Offen("Microsoft liefert einen Wert, den die App nicht kennt");
+
+        string Zustimmung()
+        {
+            string[] eigene = [.. Elemente(e, "Zustimmung").Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!)
+                .Where(x => x.StartsWith(EigeneZustimmung, StringComparison.OrdinalIgnoreCase)).Select(x => x[EigeneZustimmung.Length..].ToLowerInvariant())];
+            return eigene.Length == 0 ? "Nicht erlaubt" : eigene.Contains("microsoft-user-default-legacy") ? "Jede Anwendung"
+                : eigene.All(x => x == "microsoft-user-default-low") ? "Nur geprüfte Herausgeber"
+                : eigene.All(x => x == "microsoft-user-default-recommended") ? "Von Microsoft verwaltet" : "Eigene Richtlinie";
+        }
     }
 
     // ---- Rollen ----

@@ -2,9 +2,10 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 15 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
+- 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - Regeln zu Ereignissen: **offen**
 
@@ -28,6 +29,13 @@ Weitere Grenzen:
 - AD-012 zählt Dienstkonten mit, weil sie sich nicht sicher erkennen lassen. Das Verzeichnis führt die letzte Anmeldung verzögert nach, darum meldet der Sammler Konten erst nach 104 Tagen (90 und 14).
 - AD-014 meldet nur, dass ein Kennwort in einer Richtlinie steht, und deren Namen.
 - AD-015 prüft nur die Kennwortrichtlinie der Domäne, nicht die eigenen Richtlinien für einzelne Gruppen.
+- ENT-001 bis 005 lesen eine Richtlinie mit Vorbehalt (Ort, Gerät, Risiko, einzelne Anwendungen oder Gruppen) als «nicht prüfbar» und nennen sie. Mehrstufige Anmeldung, die pro Benutzer eingeschaltet ist, sieht der Sammler nicht.
+- ENT-002 prüft die 14 Rollen aus `listen/entra-rollen.yaml`. Eine Richtlinie, die nur 13 davon erfasst, ergibt eine Abweichung.
+- ENT-004 und ENT-005 bewerten Sperren nach Ort oder Risiko nicht, sie haben einen anderen Zweck.
+- ENT-006 bis 009 ergeben «nicht prüfbar», wenn eine Gruppe die Rolle hat oder die abrufbaren Rollen nicht lesbar sind, ausser der Befund steht schon ohne sie fest. Ob Microsoft die abrufbaren Rollen ohne Lizenz Entra ID P2 als Fehler oder als leere Liste liefert, ist **offen** (Testmandant).
+- ENT-007 zählt Konten nur in der Cloud. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.
+- ENT-010 bis 014 vergleichen Bezeichnungen in Worten. Die App übersetzt die Werte von Microsoft (`Regeln/Mandant.cs`), unbekannte Werte ergeben «nicht prüfbar».
+- ENT-015 ergibt «nicht prüfbar», solange der Mandant die Umstellung der Anmeldeverfahren nicht abgeschlossen hat.
 - VER-001, 002, 003, 005 und 006 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
 
 ```yaml
@@ -56,6 +64,8 @@ nur_wenn:                   # sonst «nicht anwendbar»
 ```
 
 `nur_wenn` darf auch eine Liste sein. Dann müssen alle Bedingungen zutreffen.
+
+Regeln zu Entra ID lesen meist den Bereich `mandant`. Ihn leitet die App aus `entra` und `entra-rollen` ab, siehe `Regeln/Mandant.cs`.
 
 ## Ereignisregeln
 

@@ -1,0 +1,12 @@
+id: ENT-015
+titel: Anmeldung mit SMS oder Anruf ist erlaubt
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/SmsOderAnruf
+vergleich: gleich
+sollwert: "Nein"
+schwere: mittel
+begruendung: 'Codes per SMS und Anruf lassen sich abfangen oder durch Täuschung erfragen.'
+massnahme: 'Beide Verfahren ausschalten, sobald alle Benutzer ein stärkeres nutzen, zum Beispiel Passkeys oder Microsoft Authenticator.'
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#sms-and-voice-call-authentication-methods-are-disabled
+geprueft_am: 2026-11-16

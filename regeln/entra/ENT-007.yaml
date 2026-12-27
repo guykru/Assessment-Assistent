@@ -1,0 +1,13 @@
+id: ENT-007
+titel: Weniger als zwei globale Administratoren nur in der Cloud
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/CloudAdmins/Anzahl
+vergleich: mindestens
+sollwert: 2
+einzelheiten: mandant/CloudAdmins/Namen
+schwere: hoch
+begruendung: 'Microsoft empfiehlt zwei Notfallkonten, die nicht aus dem lokalen Verzeichnis stammen. Sonst kann sich bei einer Störung niemand mehr als Administrator anmelden. Ob ein Konto als Notfallkonto gedacht ist, erkennt der Sammler nicht.'
+massnahme: 'Zwei Notfallkonten nur in der Cloud anlegen, dauerhaft als globale Administratoren einsetzen und ihre Anmeldungen überwachen.'
+quelle: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+geprueft_am: 2026-12-19
