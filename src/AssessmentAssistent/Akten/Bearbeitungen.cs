@@ -17,7 +17,7 @@ public sealed record Befund(Ergebnis Ergebnis, string Titel, string Begruendung,
 /// <summary>Bearbeitungen hängen an der Regel und nicht an der Bewertung. So überstehen sie eine neue Bewertung.</summary>
 public sealed class Bearbeitungen(Datenbank db)
 {
-    private const int HoechstensGewaehlt = 3, LaengsterTitel = 200;
+    internal const int HoechstensGewaehlt = 3, LaengsterTitel = 200;
 
     /// <summary>Alle Befunde der letzten Bewertung, geordnet nach Regel-ID.</summary>
     public IReadOnlyList<Befund> Befunde(long akteId)
