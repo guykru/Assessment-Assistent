@@ -24,6 +24,10 @@ public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int WeitereEinzelheiten { get; init; }
 
+    /// <summary>Die Einzelheiten sind Ausnahmen von Richtlinien, keine Konten.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SindAusnahmen { get; init; }
+
     public const int HoechstensNamen = 50;
 }
 
@@ -86,7 +90,9 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             if (nummer == 0) { quellen.Add(quelle); nummer = quellen.Count; }
             return nummer;
         }
-        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel.Quelle), b.Ergebnis.Regel.GeprueftAm, b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund) : "");
+        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel.Quelle), b.Ergebnis.Regel.GeprueftAm, 
+            b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund)
+            : b.Ergebnis is { Status: Status.Erfuellt, Einzelheiten: { Count: > 0 } ausnahmen } && Mandant.NenntAusnahmen(b.Ergebnis.Regel) ? Berichtstexte.Ausnahmen + Sauber(string.Join("; ", ausnahmen)) : "");
         Berichtsbefund Setze(Befund b)
         {
             var regel = b.Ergebnis.Regel;
@@ -97,7 +103,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
                 voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
                 voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm)
-            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : b.Ergebnis.EinzelheitenGesamt - namen.Length };
+            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : b.Ergebnis.EinzelheitenGesamt - namen.Length, SindAusnahmen = namen is not null && Mandant.NenntAusnahmen(regel) };
         }
 
         // «Eine Seite» trägt nur, was darauf steht. Sonst gälte sie nach jeder anderen Änderung als veraltet.
@@ -134,10 +140,10 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
 
     private static string Umfang(string bereich, IReadOnlyList<SystemDaten> systeme)
     {
-        SystemDaten[] alle = [.. systeme.Where(s => s.Bereiche.ContainsKey(bereich))];
-        var gelesen = alle.Count(s => s.Daten.ContainsKey(bereich));
+        SystemDaten[] alle = [.. systeme.Where(s => Uebersicht.Teile(bereich).Any(s.Bereiche.ContainsKey))];
+        var gelesen = alle.Count(s => Uebersicht.Gelesen(bereich, s));
         if (gelesen == 0) return "nicht gelesen";
-        var teilweise = alle.Count(s => s.Daten.ContainsKey(bereich) && s.Bereiche[bereich].Status == Bereichsstand.Teilweise);
+        var teilweise = alle.Count(s => Uebersicht.Teilweise(bereich, s));
         if (bereich == "entra") return teilweise > 0 ? "teilweise gelesen" : "gelesen";
         var (eins, viele, dativ) = alle.All(s => s.Modus == "Worker") ? ("Worker", "Worker", "Workern") : ("System", "Systeme", "Systemen");
         return (gelesen < alle.Length ? $"{gelesen} von {alle.Length} {dativ}" : $"{gelesen} {(gelesen == 1 ? eins : viele)}")
@@ -147,9 +153,17 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
     private const int HoechstensGenannt = 5;
 
     /// <summary>Gleiche Gründe stehen einmal da, mit den Namen der Systeme.</summary>
-    private static string[] Einschraenkungen(string bereich, IReadOnlyList<SystemDaten> systeme) =>
+    private static string[] Einschraenkungen(string bereich, IReadOnlyList<SystemDaten> systeme) => bereich == Mandant.Einstellungen ? ZumMandanten(systeme) :
         [.. systeme.Where(s => s.Bereiche.TryGetValue(bereich, out var b) && b.Status != Bereichsstand.Gelesen && b.Grund.Length > 0).GroupBy(s => s.Bereiche[bereich].Grund)
             .Select(g => $"{(g.Count() > HoechstensGenannt ? $"{g.Count()} Systeme" : string.Join(", ", g.Select(s => s.System)))}: {Sauber(g.Key)}")];
+
+    /// <summary>Statt des Systems steht der Teil da. Fehlen beide aus demselben Grund, genügt der Grund.</summary>
+    private static string[] ZumMandanten(IReadOnlyList<SystemDaten> systeme)
+    {
+        var offen = systeme.SelectMany(s => new (string Teil, string Bereich)[] { ("Einstellungen", Mandant.Einstellungen), ("Rollen", Mandant.Rollen) }
+            .Select(t => (t.Teil, Grund: s.Bereiche.TryGetValue(t.Bereich, out var b) && b.Status != Bereichsstand.Gelesen ? b.Grund : ""))).Where(t => t.Grund.Length > 0);
+        return [.. offen.GroupBy(t => t.Grund).Select(g => (g.Count() > 1 ? "" : g.First().Teil + ": ") + Sauber(g.Key))];
+    }
 
     /// <summary>Entfernt Zeichen, die Word und PDF nicht kennen. Texte aus Ereignissen und eingefügte Texte können sie enthalten.</summary>
     internal static string Sauber(string text)

@@ -315,7 +315,7 @@ public static class PdfBericht
         {
             var p = s.Absatz(0, 1.5);
             (p.Format.LeftIndent, p.Format.FirstLineIndent) = (10, -10);
-            p.Schreibe("•  " + punkt.Titel + "  ", Nutzbreite - 12, Normal);
+            p.Schreibe("•  " + Berichtstexte.Zusatz(punkt) + "  ", Nutzbreite - 12, Normal);
             p.Schreibe(Berichtstexte.Herkunft(punkt), Nutzbreite - 12, Klein, farbe: Leise);
         }
     }
@@ -339,7 +339,7 @@ public static class PdfBericht
             return "siehe unten";
         }
         var (gelesen, vorgabe) = (Wert("Gelesen", b.Gelesen, breiten[0]), Wert(Berichtstexte.Vorgabekopf(b), b.Vorgabe, breiten[1]));
-        if (Berichtstexte.Namen(b) is { } namen) zusatz.Add(("Namen: ", namen));
+        if (Berichtstexte.Namen(b) is { } namen) zusatz.Add((Berichtstexte.Namenkopf(b), namen));
         if (Berichtstexte.Systeme(b) is { } systeme) zusatz.Add(("Betroffene Systeme: ", systeme));
         if (b.Luecken.Length > 0) zusatz.Add(("Lücken: ", b.Luecken));
         if (b.AkzeptiertWeil is { } weil) zusatz.Add(("Bewusst akzeptiert: ", weil));

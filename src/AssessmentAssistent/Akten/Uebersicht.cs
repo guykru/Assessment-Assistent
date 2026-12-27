@@ -63,9 +63,13 @@ public sealed class Uebersicht(Datenbank db)
         [.. AlleBereiche.Select(bereich =>
         {
             Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
-            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => s.Daten.ContainsKey(bereich)),
-                systeme.Count(s => s.Daten.ContainsKey(bereich) && s.Bereiche[bereich].Status == Bereichsstand.Teilweise));
+            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => Gelesen(bereich, s)), systeme.Count(s => Teilweise(bereich, s)));
         })];
+
+    /// <summary>Was der Sammler zu einem Bereich getrennt liest. «Entra ID» besteht aus zwei Teilen mit eigenen Rechten.</summary>
+    internal static string[] Teile(string bereich) => bereich == Mandant.Einstellungen ? [Mandant.Einstellungen, Mandant.Rollen] : [bereich];
+    internal static bool Gelesen(string bereich, SystemDaten s) => Teile(bereich).Any(s.Daten.ContainsKey);
+    internal static bool Teilweise(string bereich, SystemDaten s) => Gelesen(bereich, s) && Teile(bereich).Any(t => !s.Daten.ContainsKey(t) || s.Bereiche[t].Status == Bereichsstand.Teilweise);
 
     internal static Stabilitaet? Stabilitaet(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, Schwellen? schwellen)
     {

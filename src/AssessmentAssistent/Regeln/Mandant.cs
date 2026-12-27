@@ -28,6 +28,9 @@ public static class Mandant
         };
     }
 
+    /// <summary>Solche Regeln nennen Ausnahmen von Richtlinien statt Konten, auch wenn sie erfüllt sind.</summary>
+    public static bool NenntAusnahmen(Regel regel) => regel.Einzelheiten?.EndsWith("/Ausnahmen", StringComparison.Ordinal) == true;
+
     private static JsonObject Offen(string grund) => new() { ["Offen"] = grund };
     private static JsonArray Liste(IEnumerable<string> texte) => new([.. texte.Select(t => (JsonNode)t)]);
     private static string Zahl(int n, string eins, string viele) => n == 1 ? $"1 {eins}" : $"{n} {viele}";
