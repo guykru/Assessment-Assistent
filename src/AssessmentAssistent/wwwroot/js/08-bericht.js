@@ -46,10 +46,10 @@ function berichtskarte(id, art, titel, text, { moeglich, grund, letzter }, zeile
 }
 
 /** Erstellt die Datei in der App und legt sie bei den Downloads ab. */
-async function ladeDatei(pfad) {
-  const antwort = await anfrage(pfad, 'POST');
+async function ladeDatei(pfad, inhalt) {
+  const antwort = await anfrage(pfad, 'POST', inhalt);
   const name = /filename\*=UTF-8''([^;]+)/i.exec(antwort.headers.get('Content-Disposition') ?? '');
   const adresse = URL.createObjectURL(await antwort.blob());
-  h('a', { href: adresse, download: name ? decodeURIComponent(name[1]) : 'Bericht' }).click();
+  h('a', { href: adresse, download: name ? decodeURIComponent(name[1]) : 'Datei' }).click();
   setTimeout(() => URL.revokeObjectURL(adresse), 60000);
 }

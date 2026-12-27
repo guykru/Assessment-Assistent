@@ -100,6 +100,7 @@ label.neben > input { width: auto; margin: 0; accent-color: var(--gruen); }
 .vermutung { border-left: 3px solid var(--text-leise); padding: 4px 0 4px 16px; margin: 4px 0 8px; }
 .vermutung p { white-space: pre-line; }
 .breit { margin-top: 22px; }
+.halb { max-width: 520px; }
 .warnung { color: var(--mittel); font-weight: 600; }
 summary { cursor: pointer; }
 label.zahlfeld { display: flex; align-items: center; gap: 10px; font-weight: 400; }
@@ -109,6 +110,7 @@ label.zahlfeld > input { width: 80px; margin: 0; }
 .fehler { color: var(--hoch); font-weight: 600; }
 .rueckfrage { margin-top: 18px; border: 1px solid var(--text); border-radius: 8px; padding: 16px 18px; }
 .rueckfrage .reihe { margin-top: 14px; }
+.rueckfrage tbody th { font-size: inherit; color: inherit; }
 
 pre { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--grund); border: 1px solid var(--linie); border-radius: 6px; padding: 8px 12px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
 .notizen { white-space: pre-line; overflow-wrap: anywhere; margin: 6px 0; max-height: 30vh; overflow-y: auto; }

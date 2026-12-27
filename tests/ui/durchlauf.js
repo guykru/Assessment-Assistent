@@ -272,6 +272,19 @@ async function durchlauf(page, app) {
   await schwellen.getByText('Gespeichert.').waitFor();
   await bild('schwellen');
 
+  // Warnfrist für das Prüfdatum der Regeln
+  const warnfrist = page.getByRole('region', { name: 'Prüfdatum der Regeln' });
+  await warnfrist.getByLabel('Warnen nach').fill('0');
+  await klick('Speichern', warnfrist);
+  await warnfrist.getByText('Die Warnfrist muss zwischen 1 und 3650 Tagen liegen.').waitFor();
+  await warnfrist.getByLabel('Warnen nach').fill('200');
+  await klick('Speichern', warnfrist);
+  await warnfrist.getByText('Gespeichert.').waitFor();
+  await page.reload();
+  await titel('Einstellungen');
+  assert.deepEqual([await warnfrist.getByLabel('Warnen nach').inputValue(), await schwellen.getByLabel('oder insgesamt mindestens').inputValue()], ['200', '20']);
+  await schmal('warnfrist');
+
   // KI-Hinweise: Schlüssel eintragen, Zustimmung, übertragen, übernehmen, verwerfen
   const kiKarte = page.getByRole('region', { name: 'KI-Hinweise' });
   await kiKarte.getByLabel('Schlüssel von Anthropic').fill('falsch');
@@ -665,6 +678,13 @@ async function durchlauf(page, app) {
   await liste.getByText('Befund 1 ✓').waitFor();
   await menue('Muster AG').click();
   await titel('Muster AG');
+  await page.getByRole('region', { name: 'Akte weitergeben' }).getByText('Im Demo-Modus gesperrt.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Datei erstellen' }).count(), 0);
+  await menue('ZIP importieren').click();
+  await page.getByRole('region', { name: 'Akte einer anderen Person einlesen' }).getByText('Im Demo-Modus gesperrt.').waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Einlesen' }).count(), 0);
+  await menue('Muster AG').click();
+  await titel('Muster AG');
   const demoPraes = await praesentiere();
   await demoPraes.getByText('Alle Namen, Firmen und Zahlen sind erfunden.').waitFor();
   assert.equal(await demoPraes.locator('#band').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
@@ -704,6 +724,85 @@ async function durchlauf(page, app) {
   await demoPraes.getByText('Der Demo-Modus wurde umgeschaltet. Bitte öffnen Sie die Präsentation neu in der Kundenakte.').waitFor();
   assert.equal(await demoPraes.getByRole('heading', { level: 1 }).count(), 0);
   await demoPraes.close();
+
+  // Akte weitergeben: ausgeben, löschen, wieder einlesen
+  const gewaehlt = async () => {
+    await menue('Muster AG').click();
+    await page.getByRole('link', { name: 'Alle Befunde' }).click();
+    await titel('Befunde');
+    await befunde().first().waitFor();
+    const texte = await befunde().allInnerTexts();
+    await menue('Muster AG').click();
+    await titel('Muster AG');
+    return texte;
+  };
+  const vorher = await gewaehlt();
+  assert.ok(vorher.some(t => t.includes('Eigener Titel & mehr')));
+  const geben = page.getByRole('region', { name: 'Akte weitergeben' }), kennwort = geben.getByLabel('Passwort, mindestens 12 Zeichen');
+  const erstes = await kennwort.inputValue();
+  assert.match(erstes, /^([A-HJ-NP-Za-km-z2-9]{4}-){4}[A-HJ-NP-Za-km-z2-9]{4}$/);
+  await klick('Neues Passwort vorschlagen');
+  const wort = await kennwort.inputValue();
+  assert.notEqual(wort, erstes);
+  await kennwort.fill('zu kurz');
+  await klick('Datei erstellen');
+  await geben.getByText('Das Passwort braucht mindestens 12 Zeichen.').waitFor();
+  await kennwort.fill(wort);
+  const [aktendatei] = await Promise.all([page.waitForEvent('download'), klick('Datei erstellen')]);
+  assert.match(aktendatei.suggestedFilename(), /^Muster AG - Akte - \d{4}-\d\d-\d\d\.akte$/);
+  const akteAufPlatte = path.join(tmp, 'muster.akte');
+  await aktendatei.saveAs(akteAufPlatte);
+  await geben.getByText(/^Die Datei liegt bei den Downloads\./).waitFor();
+  await geben.scrollIntoViewIfNeeded();
+  await bild('weitergeben');
+  await schmal('weitergeben');
+  await klick('Kunde löschen');
+  await klick('Endgültig löschen');
+  await titel('Wo stehen die Kunden?');
+
+  const lesen = page.getByRole('region', { name: 'Akte einer anderen Person einlesen' }), wahl = lesen.getByLabel('Datei', { exact: true });
+  await menue('ZIP importieren').click();
+  await titel('ZIP importieren');
+  await klick('Einlesen');
+  await lesen.getByText('Bitte eine Datei wählen.').waitFor();
+  await wahl.setInputFiles(akteAufPlatte);
+  await lesen.getByLabel('Passwort').fill('ganz falsches Passwort');
+  await klick('Einlesen');
+  await lesen.getByText('Das Passwort stimmt nicht, oder die Datei ist beschädigt.').waitFor();
+  assert.equal(await wahl.evaluate(e => e.files.length), 1, 'Die Datei bleibt gewählt');
+  await lesen.getByLabel('Passwort').fill(wort);
+  await klick('Einlesen');
+  await titel('Muster AG');
+  assert.deepEqual(await gewaehlt(), vorher);
+
+  // Den Kunden gibt es schon: gegenüberstellen, abbrechen, ersetzen
+  const nummerHier = page.url();
+  await menue('ZIP importieren').click();
+  await titel('ZIP importieren');
+  await wahl.setInputFiles(akteAufPlatte);
+  await lesen.getByLabel('Passwort').fill(wort);
+  await klick('Einlesen');
+  await lesen.getByText('«Muster AG» gibt es schon. Ersetzen?').waitFor();
+  assert.deepEqual((await lesen.getByRole('row').allInnerTexts()).slice(0, 4).map(t => t.trim().split(/\s*\t\s*/)),
+    [['Auf diesem Gerät', 'In der Datei'], ['Stand', 'Bericht bereit', 'Bericht bereit'], ['Daten vom', '26.12.2026', '26.12.2026'], ['Systeme', '2', '2']]);
+  assert.match(await lesen.getByRole('row').last().innerText(), /^\s*Datei erstellt am\s+\d\d\.\d\d\.\d{4}, \d\d:\d\d\s*$/);
+  await lesen.scrollIntoViewIfNeeded();
+  await bild('einlesen');
+  await schmal('einlesen');
+  await klick('Abbrechen', lesen);
+  await menue('Muster AG').click();
+  await titel('Muster AG');
+  assert.equal(page.url(), nummerHier, 'Abbrechen ändert nichts');
+  await menue('ZIP importieren').click();
+  await wahl.setInputFiles(akteAufPlatte);
+  await lesen.getByLabel('Passwort').fill(wort);
+  await klick('Einlesen');
+  await klick('Ersetzen', lesen);
+  await titel('Muster AG');
+  assert.equal(await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).count(), 1);
+  assert.deepEqual(await gewaehlt(), vorher);
+  // Das Passwort steht nirgends auf der Platte
+  for (const d of fs.readdirSync(path.join(tmp, 'daten'), { withFileTypes: true })) if (d.isFile()) assert.ok(!fs.readFileSync(path.join(tmp, 'daten', d.name)).includes(wort), d.name);
 
   // Einen Import entfernen, zuerst den neueren
   await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();

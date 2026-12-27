@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    private const int Schemastand = 5;
+    internal const int Schemastand = 5;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -21,6 +21,9 @@ public sealed class Datenbank(string datei)
 
     /// <summary>Datenbank des Demo-Modus. Ohne Pool, damit Windows die Datei nach dem Beenden löschen kann.</summary>
     public bool IstDemo { get; init; }
+
+    /// <summary>Eine einzelne Akte auf dem Weg zu oder von einer anderen Person. Ohne Pool wie die Demo. Ihrem Aufbau traut die App nicht.</summary>
+    public bool Zwischendatei { get; init; }
 
     /// <summary>Wie SQLite unfertige Schreibschritte absichert: «wal» oder «truncate», siehe Umgebung.</summary>
     public string Journal { get; init; } = "wal";
@@ -81,8 +84,9 @@ public sealed class Datenbank(string datei)
     /// <summary>Gelöschtes wird überschrieben: Kundendaten dürfen nicht in freien Seiten der Datei liegen bleiben.</summary>
     private SqliteConnection Verbinde(SqliteOpenMode modus)
     {
-        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true, DefaultTimeout = 5 }.ToString());
+        var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && !Zwischendatei && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true, DefaultTimeout = 5 }.ToString());
         v.Open();
+        if (Zwischendatei) v.Fuehre("PRAGMA trusted_schema=OFF");
         // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
         if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
         v.Fuehre("PRAGMA secure_delete=ON");

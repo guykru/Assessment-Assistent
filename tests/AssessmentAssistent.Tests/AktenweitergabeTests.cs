@@ -1,0 +1,330 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
+using AssessmentAssistent.Berichte;
+using AssessmentAssistent.Demo;
+using AssessmentAssistent.Import;
+using AssessmentAssistent.Weitergabe;
+using Microsoft.Data.Sqlite;
+
+namespace AssessmentAssistent.Tests;
+
+/// <summary>Eine App mit den vier erfundenen Kunden. Muster AG hat in jeder Tabelle mindestens eine Zeile. Alle Tests lesen daraus nur.</summary>
+public sealed class Quellbestand : IDisposable
+{
+    public const string Passwort = "k7Rm-Wq4x-T9ph-Zc2v";
+    public static readonly Listen Mitgeliefert = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
+
+    public Quellbestand()
+    {
+        DemoDaten.Fuellen(Test.Db);
+        Id = Nummer(Test.Db, "Muster AG");
+        var b = new Bearbeitungen(Test.Db);
+        b.Speichern(Id, "DEF-003", "Eigener Titel", null, "Eigene Massnahme");
+        b.Waehlen(Id, [.. b.Befunde(Id).Where(x => x.Offen).Take(3).Select(x => x.Ergebnis.Regel.Id)]);
+        new Berichtswahl(Test.Db).Setze(Id, Berichtswahl.Ballast, false);
+        new Einstellungen(Test.Db).Speichern(new(7, 77));
+        foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
+        Datei = Ausgeben(Test.Db, Id);
+    }
+
+    public TestDatenbank Test { get; } = new();
+    public long Id { get; }
+    public byte[] Datei { get; }
+
+    public void Dispose() => Test.Dispose();
+
+    public static long Nummer(Datenbank db, string name) => new Aktenablage(db).Alle().Single(a => a.Name == name).Id;
+    public static Berichtssammler Sammler(Datenbank db) => new(db, new KiHinweise(db, DemoDaten.Regeln(), null!, new(), null!), Mitgeliefert);
+    public static Berichtsliste Berichte(Datenbank db) => new(db, Sammler(db));
+
+    public static byte[] Ausgeben(Datenbank db, long id)
+    {
+        using var strom = new Aktenweitergabe(db).Ausgeben(id, Passwort).Datei;
+        using var ms = new MemoryStream();
+        strom.CopyTo(ms);
+        return ms.ToArray();
+    }
+}
+
+public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Quellbestand>, IDisposable
+{
+    private const string Passwort = Quellbestand.Passwort, Unlesbar = "Die Datei enthält keine lesbare Akte.";
+
+    /// <summary>In der Reihenfolge, in der sie voneinander abhängen, mit dem Weg zur Akte.</summary>
+    private static readonly Dictionary<string, string> ZurAkte = new()
+    {
+        ["akte"] = "id=$1", ["import"] = "akte_id=$1", ["system"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)",
+        ["bereich"] = "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)", ["rohdatei"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)",
+        ["bewertung"] = "akte_id=$1", ["ergebnis"] = "bewertung_id IN (SELECT id FROM bewertung WHERE akte_id=$1)", ["bearbeitung"] = "akte_id=$1", ["auswahl"] = "akte_id=$1",
+        ["ki_hinweis"] = "akte_id=$1", ["bericht"] = "akte_id=$1", ["nicht_im_bericht"] = "akte_id=$1",
+    };
+
+    private readonly TestDatenbank _ziel = new();
+    private readonly string _ordner = Directory.CreateTempSubdirectory("aa-akte-").FullName;
+
+    public void Dispose()
+    {
+        _ziel.Dispose();
+        Directory.Delete(_ordner, recursive: true);
+    }
+
+    private static string Ordner(TestDatenbank t) => Path.GetDirectoryName(t.Db.Datei)!;
+    private static string[] Reste(TestDatenbank t) => [.. Directory.GetFiles(Ordner(t)).Select(d => Path.GetFileName(d)!).Where(d => !d.StartsWith("akten.db", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+    private static long Anzahl(Datenbank db, string tabelle, long id) => db.Lesen(v => v.Lies($"SELECT COUNT(*) FROM {tabelle} WHERE {ZurAkte[tabelle]}", r => r.GetInt64(0), id).Single());
+
+    private (Eingelesen? Neu, Vorhanden? Schon) Lies(byte[] datei, bool ersetzen = false, string passwort = Passwort) => new Aktenweitergabe(_ziel.Db).Einlesen(new MemoryStream(datei), passwort, ersetzen);
+    private string Meldung(byte[] datei, bool ersetzen = false)
+    {
+        var e = Assert.Throws<Abgelehnt>(() => Lies(datei, ersetzen));
+        Assert.Equal(400, e.Status);
+        return e.Message;
+    }
+
+    private Datenbank Entschluesselt()
+    {
+        var datei = Path.Combine(_ordner, "offen.db");
+        using (var s = File.Create(datei)) Aktendatei.Lies(new MemoryStream(quelle.Datei), s, Passwort);
+        return new Datenbank(datei) { Zwischendatei = true, Journal = "delete" };
+    }
+
+    /// <summary>Eine Datei, wie sie eine andere App oder jemand mit Absicht erzeugt haben könnte.</summary>
+    private byte[] Praepariert(string sql)
+    {
+        var db = Entschluesselt();
+        using (var v = db.Oeffnen()) v.Fuehre("PRAGMA foreign_keys=OFF; PRAGMA writable_schema=ON; " + sql);
+        using var ziel = new MemoryStream();
+        using var s = File.OpenRead(db.Datei);
+        Aktendatei.Schreibe(s, ziel, Passwort);
+        return ziel.ToArray();
+    }
+
+    private static string Inhalt(Datenbank db, long id)
+    {
+        // Alles, was die App zu einer Akte zeigt, ohne die Nummern
+        var sammler = Quellbestand.Sammler(db);
+        var text = JsonSerializer.Serialize(new
+        {
+            Akte = new Aktenablage(db).Hole(id) with { Id = 0 }, Befunde = new Bearbeitungen(db).Befunde(id), Gewaehlt = new Bearbeitungen(db).Gewaehlt(id), Bewertung = new Bewertungen(db).Aktuelle(id)! with { Id = 0 },
+            Daten = new Importe(db).Daten(id), Importe = new Importe(db).Alle(id).Select(i => i with { Id = 0 }), Abgewaehlt = new Berichtswahl(db).Abgewaehlt(id),
+            Ki = db.Lesen(v => v.Lies("SELECT quelle, ereignis_id, ursache, empfehlung, modell, am, uebernommen FROM ki_hinweis WHERE akte_id=$1 ORDER BY id", r => string.Join("|", Enumerable.Range(0, 7).Select(r.GetValue)), id)),
+            Voll = sammler.Sammle(id, Berichtsart.Voll),
+        });
+        return text;
+    }
+
+    [Fact]
+    public void Datei_enthaelt_genau_eine_Akte_und_alle_ihre_Zeilen()
+    {
+        var db = Entschluesselt();
+        var id = Quellbestand.Nummer(db, "Muster AG");
+        Assert.Single(new Aktenablage(db).Alle());
+        Assert.All(ZurAkte.Keys, t =>
+        {
+            Assert.True(Anzahl(quelle.Test.Db, t, quelle.Id) > 0, $"Der Test braucht Zeilen in {t}");
+            Assert.Equal(Anzahl(quelle.Test.Db, t, quelle.Id), Anzahl(db, t, id));
+        });
+    }
+
+    [Fact]
+    public void Jede_Tabelle_mit_Kundendaten_ist_beruecksichtigt() =>
+        Assert.Equal(_ziel.Tabellen().Except(["einstellung"]).Order(), ZurAkte.Keys.Order());
+
+    [Fact]
+    public void Weder_Namen_anderer_Kunden_noch_Einstellungen_stehen_darin()
+    {
+        var db = Entschluesselt();
+        var text = Encoding.UTF8.GetString(File.ReadAllBytes(db.Datei));
+        Assert.Contains("Muster AG", text);
+        Assert.All(["Test AG", "Beispiel AG", "Demo GmbH", "schwellen\"", "bereinigen_offen"], w => Assert.DoesNotContain(w, text));
+        Assert.Equal(["app_version", "ausgegeben_am"], db.Lesen(v => v.Lies("SELECT schluessel FROM einstellung ORDER BY 1", r => r.GetString(0))));
+        Assert.DoesNotContain("Muster AG", Encoding.UTF8.GetString(quelle.Datei));
+    }
+
+    [Fact]
+    public void Nach_dem_Ausgeben_und_nach_einem_Fehler_bleibt_keine_Zwischendatei()
+    {
+        var (datei, name) = new Aktenweitergabe(quelle.Test.Db).Ausgeben(quelle.Id, Passwort);
+        Assert.Matches(@"^Muster AG - Akte - \d{4}-\d\d-\d\d\.akte$", name);
+        datei.Dispose();
+        Assert.Empty(Reste(quelle.Test));
+        Assert.Equal(400, Assert.Throws<Abgelehnt>(() => new Aktenweitergabe(quelle.Test.Db).Ausgeben(quelle.Id, "zu kurz")).Status);
+        Assert.Empty(Reste(quelle.Test));
+    }
+
+    [Fact]
+    public void Start_entfernt_Reste_und_laesst_akten_db_stehen()
+    {
+        foreach (var rest in new[] { "weitergabe-1.db", "weitergabe-1.db-wal", "weitergabe-1.db-shm", "weitergabe-1.db-journal", "weitergabe-2.akte", "app.log" }) File.WriteAllText(Path.Combine(Ordner(_ziel), rest), "x");
+        Aktenweitergabe.EntferneReste(Ordner(_ziel));
+        Assert.Equal(["app.log"], Reste(_ziel));
+        Assert.True(File.Exists(_ziel.Db.Datei));
+    }
+
+    [Fact]
+    public void Unbekannte_Akte_ergibt_404()
+    {
+        Assert.Equal(404, Assert.Throws<Abgelehnt>(() => new Aktenweitergabe(_ziel.Db).Ausgeben(99, Passwort)).Status);
+        Assert.Empty(Reste(_ziel));
+    }
+
+    [Fact]
+    public void Zweite_App_zeigt_dieselbe_Akte()
+    {
+        new Aktenablage(_ziel.Db).Anlegen("Schon da"); // andere Nummern als in der Quelle
+        var neu = Lies(quelle.Datei).Neu!;
+        Assert.Equal("Muster AG", neu.Kunde);
+        Assert.Equal(Inhalt(quelle.Test.Db, quelle.Id), Inhalt(_ziel.Db, neu.AkteId));
+        Assert.All(ZurAkte.Keys, t => Assert.Equal(Anzahl(quelle.Test.Db, t, quelle.Id), Anzahl(_ziel.Db, t, neu.AkteId)));
+        // Die eigenen Einstellungen bleiben
+        Assert.Equal(new(), new Einstellungen(_ziel.Db).Lesen());
+    }
+
+    [Fact]
+    public void Berichte_haben_dieselbe_Pruefsumme_und_gelten_nicht_als_geaendert()
+    {
+        var id = Lies(quelle.Datei).Neu!.AkteId;
+        foreach (var art in Enum.GetValues<Berichtsart>())
+        {
+            Assert.Equal(Quellbestand.Sammler(quelle.Test.Db).Sammle(quelle.Id, art).Pruefsumme(), Quellbestand.Sammler(_ziel.Db).Sammle(id, art).Pruefsumme());
+            Assert.False(Quellbestand.Berichte(_ziel.Db).Stand(id, art).Letzter!.Geaendert);
+        }
+    }
+
+    [Fact]
+    public void Andere_Kunden_mit_gleichen_Nummern_bleiben_unveraendert()
+    {
+        DemoDaten.Fuellen(_ziel.Db);
+        string[] andere = ["Test AG", "Demo GmbH"];
+        string[] Stand() => [.. andere.Select(n => Inhalt(_ziel.Db, Quellbestand.Nummer(_ziel.Db, n)))];
+        var vorher = Stand();
+        Assert.NotNull(Lies(quelle.Datei, ersetzen: true).Neu);
+        Assert.Equal(vorher, Stand());
+        Assert.Equal(4, new Aktenablage(_ziel.Db).Alle().Count);
+    }
+
+    [Fact]
+    public void Vorhandener_Kunde_wird_ohne_Zustimmung_nicht_angetastet()
+    {
+        var id = new Aktenablage(_ziel.Db).Anlegen("MUSTER ag").Id;
+        var (neu, schon) = Lies(quelle.Datei);
+        Assert.Null(neu);
+        Assert.Equal(("MUSTER ag", new Aktenvergleich(Aktenstand.ImportOffen, null, 0)), (schon!.Kunde, schon.Hier));
+        Assert.Equal((Aktenstand.BerichtBereit, new Aktenablage(quelle.Test.Db).Hole(quelle.Id).DatenVom), (schon.Datei.Stand, schon.Datei.DatenVom));
+        Assert.True(schon.Datei.Systeme >= 5);
+        Assert.Equal(DateTime.UtcNow, schon.AusgegebenAm, TimeSpan.FromMinutes(5));
+        Assert.Equal((id, "MUSTER ag"), (new Aktenablage(_ziel.Db).Alle().Single().Id, new Aktenablage(_ziel.Db).Alle().Single().Name));
+    }
+
+    [Fact]
+    public void Ersetzen_entfernt_alles_Alte_auch_aus_Datei_und_Sicherung()
+    {
+        var akten = new Aktenablage(_ziel.Db);
+        var alt = akten.Anlegen("Muster AG").Id;
+        _ziel.Fuehre($"INSERT INTO bearbeitung(akte_id, regel_id, titel) VALUES({alt}, 'DEF-001', 'ALTWERT')");
+        akten.SetzeStand(alt, Aktenstand.Abgeschlossen);
+        _ziel.Db.Sichern("0.1.0");
+        var neu = Lies(quelle.Datei, ersetzen: true).Neu!;
+        Assert.Equal(neu.AkteId, Assert.Single(akten.Alle()).Id);
+        TestDatenbank.SchliesseVerbindungen(_ziel.Db);
+        Assert.Empty(Reste(_ziel));
+        Assert.All(Directory.GetFiles(Ordner(_ziel)), d => Assert.DoesNotContain("ALTWERT", Encoding.UTF8.GetString(File.ReadAllBytes(d))));
+    }
+
+    [Fact]
+    public void Fehler_mitten_im_Ersetzen_laesst_die_bisherige_Akte_ganz()
+    {
+        DemoDaten.Fuellen(_ziel.Db);
+        var id = Quellbestand.Nummer(_ziel.Db, "Muster AG");
+        var vorher = Inhalt(_ziel.Db, id);
+        _ziel.Fuehre("CREATE TRIGGER stopp BEFORE INSERT ON bericht BEGIN SELECT RAISE(ABORT, 'erfunden'); END");
+        Assert.Throws<SqliteException>(() => Lies(quelle.Datei, ersetzen: true));
+        Assert.Equal(vorher, Inhalt(_ziel.Db, id));
+        Assert.Empty(Reste(_ziel));
+    }
+
+    [Fact]
+    public void Datei_von_Schemastand_4_wird_umgestellt()
+    {
+        var id = Lies(Praepariert("ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
+        Assert.Null(new Bewertungen(_ziel.Db).Aktuelle(id)!.Grenzwerte);
+        Assert.Equal(new Bearbeitungen(quelle.Test.Db).Befunde(quelle.Id).Count, new Bearbeitungen(_ziel.Db).Befunde(id).Count);
+    }
+
+    [Fact]
+    public void Datei_einer_neueren_App_wird_abgelehnt() =>
+        Assert.Equal("Diese Datei stammt aus einer neueren Version der App. Bitte zuerst die App aktualisieren.", Meldung(Praepariert("PRAGMA user_version=99")));
+
+    [Theory]
+    [InlineData("CREATE TRIGGER t AFTER INSERT ON akte BEGIN DELETE FROM import; END")]
+    [InlineData("ALTER TABLE bericht RENAME TO b2; CREATE VIEW bericht AS SELECT * FROM b2")]
+    [InlineData("CREATE VIRTUAL TABLE v USING fts5(x)")]
+    [InlineData("INSERT INTO akte(name, name_schluessel, stand, erstellt) VALUES('Zwei AG', 'ZWEI AG', 'ImportOffen', '2026-12-26T09:00:00Z')")]
+    [InlineData("DELETE FROM akte")]
+    [InlineData("UPDATE akte SET name=' '")]
+    [InlineData("UPDATE akte SET name=' Muster AG'")]
+    [InlineData("UPDATE akte SET name=printf('%201s', 'x')")]
+    [InlineData("UPDATE akte SET stand='Fertig'")]
+    [InlineData("UPDATE akte SET stand='7'")]
+    [InlineData("UPDATE akte SET erstellt='gestern'")]
+    [InlineData("UPDATE akte SET ki_erlaubt='ja'")]
+    [InlineData("UPDATE import SET modus='Fremd'")]
+    [InlineData("UPDATE import SET importiert='x'")]
+    [InlineData("UPDATE bereich SET nicht_lesbar='{'")]
+    [InlineData("UPDATE bereich SET status='bestens'")]
+    [InlineData("UPDATE bericht SET am='x'")]
+    [InlineData("UPDATE bericht SET art='Ganz', format='exe'")]
+    [InlineData("UPDATE ki_hinweis SET am='x'")]
+    [InlineData("UPDATE nicht_im_bericht SET auswertung='alles'")]
+    [InlineData("UPDATE auswahl SET regel_id='XXX-' || platz")]
+    [InlineData("UPDATE bewertung SET schwellen='null'")]
+    [InlineData("UPDATE bewertung SET grenzwerte='x'")]
+    [InlineData("UPDATE ergebnis SET inhalt='kein JSON' WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt='null' WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel', NULL) WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Quelle', 'javascript:alert(1)') WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Bereich', 'fremd') WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Schwere', 9) WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Status', 9) WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET regel_id='DEF-999' WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE system SET import_id=999")]
+    [InlineData("DELETE FROM einstellung")]
+    [InlineData("UPDATE einstellung SET wert='x'")]
+    [InlineData("PRAGMA user_version=0")]
+    public void Praeparierte_Datei_wird_abgelehnt(string sql)
+    {
+        Assert.Equal(Unlesbar, Meldung(Praepariert(sql)));
+        Assert.Empty(new Aktenablage(_ziel.Db).Alle());
+        Assert.Empty(Reste(_ziel));
+    }
+
+    [Fact]
+    public void Verschluesselter_Unsinn_wird_abgelehnt()
+    {
+        using var ziel = new MemoryStream();
+        Aktendatei.Schreibe(new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 9000))), ziel, Passwort);
+        Assert.Equal(Unlesbar, Meldung(ziel.ToArray()));
+        Assert.Empty(Reste(_ziel));
+    }
+
+    [Fact]
+    public void Kein_Rest_der_entschluesselten_Datei()
+    {
+        Assert.NotNull(Lies(quelle.Datei).Neu);
+        Assert.Empty(Reste(_ziel));
+        Assert.NotNull(Lies(quelle.Datei).Schon);
+        Assert.Empty(Reste(_ziel));
+        Assert.Throws<Abgelehnt>(() => Lies(quelle.Datei, passwort: "ein anderes Passwort"));
+        Assert.Empty(Reste(_ziel));
+    }
+
+    [Fact]
+    public void Demo_gibt_nichts_aus_und_liest_nichts_ein()
+    {
+        var demo = new Aktenweitergabe(new Datenbank(_ziel.Db.Datei) { IstDemo = true });
+        Assert.All<Action>([() => demo.Ausgeben(1, Passwort), () => demo.Einlesen(new MemoryStream(quelle.Datei), Passwort, false)],
+            a => Assert.Equal((409, "Im Demo-Modus gesperrt."), (Assert.Throws<Abgelehnt>(a) is var e ? (e.Status, e.Message) : default)));
+    }
+}

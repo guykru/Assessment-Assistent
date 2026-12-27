@@ -64,6 +64,21 @@ async function warteAufNeustart(alte) {
   throw new Error('Die App ist noch nicht zurück. Öffnen Sie sie über ihr Symbol.');
 }
 
+function bereichWarnfrist(tage) {
+  const ort = h('div'), feld = h('input', { type: 'number', min: 1, max: 3650, step: 1, value: tage }), speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
+  return h('section', { class: 'karte schmal', 'aria-label': 'Prüfdatum der Regeln' }, h('h2', null, 'Prüfdatum der Regeln'),
+    h('form', { novalidate: true, submit: e => {
+      e.preventDefault();
+      versuche(ort, async () => {
+        if (!Number.isInteger(Number(feld.value))) throw new Error('Bitte ganze Zahlen eingeben.');
+        await api('einstellungen/warnfrist', 'PUT', { tage: Number(feld.value) });
+        ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
+      }, speichern);
+    } }, h('label', { class: 'zahlfeld' }, h('span', null, 'Warnen nach'), feld, h('span', { class: 'leise' }, 'Tagen')),
+    h('p', { class: 'leise klein meldung' }, 'Liegt das Prüfdatum einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.'),
+    h('div', { class: 'reihe meldung' }, speichern)), ort);
+}
+
 async function seiteEinstellungen(frage) {
   const [demo, updates, sammler, schwellen, grenzwerte, ki] = await Promise.all([api('demo'), api('updates'), api('sammler'), api('einstellungen/schwellen'), api('einstellungen/grenzwerte'), api('ki')]);
   const ort = h('div');
@@ -73,7 +88,7 @@ async function seiteEinstellungen(frage) {
   const zurueck = () => rueckfrage(ort, 'Demo-Daten zurücksetzen?', 'Alles, was in der Demo erfasst wurde, wird durch den Anfangsstand ersetzt.', 'Zurücksetzen', schalte('zurueck'), 'hell');
   if (demo.aktiv && frage.has('beenden')) beenden();
 
-  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichSchwellen(schwellen), bereichGrenzwerte(grenzwerte), bereichKi(ki, demo.aktiv), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
+  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichWarnfrist(schwellen.warnfristTage), bereichSchwellen(schwellen), bereichGrenzwerte(grenzwerte), bereichKi(ki, demo.aktiv), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
     h('div', { class: 'reihe' }, h('h2', null, 'Demo-Modus'), h('span', { class: 'dehnen' }),
       demo.aktiv ? h('b', null, `Eingeschaltet seit ${zeitpunkt(demo.seit)}`) : h('span', { class: 'leise' }, 'Ausgeschaltet')),
     h('p', { class: 'meldung' }, demo.aktiv

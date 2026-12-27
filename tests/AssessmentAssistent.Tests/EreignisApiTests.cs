@@ -86,6 +86,28 @@ public sealed class EreignisApiTests : IAsyncLifetime
         Assert.Equal(20, befunde.GetProperty("schwellen").GetProperty("mindestensAnzahl").GetInt32());
     }
 
+    [Fact]
+    public async Task Warnfrist_wirkt_auf_den_Hinweis_und_laesst_die_Schwellen_stehen()
+    {
+        await Schwellen(new { mindestensWorker = 4, mindestensAnzahl = 20 });
+        Assert.Equal(HttpStatusCode.NoContent, (await _c.PutAsJsonAsync("/api/einstellungen/warnfrist", new { tage = 3650 })).StatusCode);
+        var regeln = await Hole("regeln");
+        Assert.Equal((3650, 0), (regeln.GetProperty("warnfristTage").GetInt32(), regeln.GetProperty("veraltet").GetArrayLength()));
+        var s = await Hole("einstellungen/schwellen");
+        Assert.Equal((4, 20, 3650), (s.GetProperty("mindestensWorker").GetInt32(), s.GetProperty("mindestensAnzahl").GetInt32(), s.GetProperty("warnfristTage").GetInt32()));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3651)]
+    [InlineData(null)]
+    public async Task Unsinnige_Warnfrist_wird_abgelehnt(int? tage)
+    {
+        var a = await _c.PutAsJsonAsync("/api/einstellungen/warnfrist", new { tage });
+        Assert.Equal((HttpStatusCode.BadRequest, "Die Warnfrist muss zwischen 1 und 3650 Tagen liegen."), (a.StatusCode, (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fehler").GetString()));
+        Assert.Equal(180, (await Hole("regeln")).GetProperty("warnfristTage").GetInt32());
+    }
+
     [Theory]
     [InlineData(0, 10)]
     [InlineData(3, 0)]
