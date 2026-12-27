@@ -18,12 +18,17 @@
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
         'Start-Sleep'      = @('Get-CitrixSeite')
+        # Nur Modus «Entra ID»: anmelden, lesen mit GET, abmelden
+        'Connect-MgGraph'  = @('Connect-Mandant')
+        'Get-MgContext'    = @('Connect-Mandant')
+        'Invoke-MgGraphRequest' = @('Get-Graph')
+        'Disconnect-MgGraph' = @('Disconnect-Mandant')
         # Liest den freien Platz einer Freigabe ohne besondere Rechte
         'New-Object'       = @('Get-Freigabeplatz')
     }
 
     # Berechnete Aufrufe (& $x): Funktion und Variable
-    Berechnet       = @{ 'Send-Fortschritt' = '$script:Melder'; 'Read-Protokoll' = '$Aktion'; 'Invoke-Bereich' = '$Aktion'; 'Invoke-Adteil' = '$Aktion' }
+    Berechnet       = @{ 'Send-Fortschritt' = '$script:Melder'; 'Read-Protokoll' = '$Aktion'; 'Invoke-Bereich' = '$Aktion'; 'Invoke-Adteil' = '$Aktion'; 'Invoke-Entrateil' = '$Aktion' }
 
     # .NET: Typen, die als [Typ] oder mit New-Object vorkommen dürfen
     Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch', 'regex', 'bool', 'byte', 'byte[]', 'uint16', 'uint32', 'uint64',

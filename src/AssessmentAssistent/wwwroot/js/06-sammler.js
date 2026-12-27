@@ -20,7 +20,14 @@ async function seiteSammler() {
       h('p', { class: 'meldung' }, 'Für die Seite «Betrieb» startet er den Sammler zusätzlich auf einem Verwaltungsserver. Dort liest der Sammler auch Active Directory. Alle drei Angaben sind freiwillig:'),
       h('ul', null, h('li', null, 'Delivery Controller. Nötig ist in Citrix die Rolle «Read Only Administrator».'),
         h('li', null, 'Freigabe der FSLogix-Container. Nötig ist Leserecht auf die Freigabe und alle Ordner darin.'),
-        h('li', null, 'Active Directory, vorausgewählt. Die Namen auffälliger Konten stehen dann im ZIP. Sprechen Sie das vorher mit dem Kunden ab. Er kann es abwählen.'))));
+        h('li', null, 'Active Directory, vorausgewählt. Der Kunde kann es abwählen.'))),
+    h('section', { class: 'karte schmal' }, h('h2', null, 'Für Active Directory und Entra ID'),
+      h('p', { class: 'meldung' }, 'Bei beiden stehen ', h('b', null, 'Kontonamen im ZIP und im vollen Bericht'), '. Die schriftliche Erlaubnis des Kunden muss das nennen.'),
+      h('p', { class: 'meldung' }, 'Entra ID liest der Sammler an einem Gerät mit Internet und dem Modul «Microsoft.Graph.Authentication» ab Version 2. Der Kunde bereitet zwei Dinge vor:'),
+      h('ul', null, h('li', null, 'Ein Konto mit der Rolle «Globaler Leser».'),
+        h('li', null, 'Ein globaler Administrator stimmt den zwei Leserechten einmal für den Mandanten zu, mit dem Häkchen «Zustimmung im Namen Ihrer Organisation»:')),
+      h('pre', null, 'Connect-MgGraph -Scopes Policy.Read.All, RoleManagement.Read.Directory\nDisconnect-MgGraph'),
+      h('p', { class: 'leise klein meldung' }, 'Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Wie das geht, steht in der Kurzanleitung. Der Sammler fordert sie nie selbst an. Fehlt sie, meldet er «nicht gelesen».')));
 }
 
 /** Teil der Einstellungen */

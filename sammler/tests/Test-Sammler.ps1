@@ -1,7 +1,7 @@
 ﻿# Tests zum Sammler. Alle Namen, SIDs und Werte sind erfunden.
 # Start: pwsh -NoProfile -File Test-Sammler.ps1   (unter Windows auch mit powershell.exe)
 # Die Befehle von Windows sind durch Attrappen ersetzt. Das ersetzt keinen Lauf auf einem echten System.
-# Mit -ZipOrdner bleiben zwei ZIP liegen, die der Vertragstest der App liest.
+# Mit -ZipOrdner bleiben drei ZIP liegen, die der Vertragstest der App liest.
 param([switch]$Eingeschraenkt, [string]$ZipOrdner)
 
 $ErrorActionPreference = 'Stop'
@@ -24,9 +24,11 @@ if (-not $Eingeschraenkt) {
     $frei = @($liste.NurIn.Keys | Where-Object { $_ -ne 'Invoke-WebRequest' -or ($liste.NurIn[$_] -join ',') -ne 'Get-CitrixSeite' })
     Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $frei) -match '\bNet\.|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
     $b = Read-Quelltext 'function Get-CitrixSeite { Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Post -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt }; irm x'
+    $m = Read-Quelltext 'function Get-Graph { Invoke-MgGraphRequest -Method POST -Uri $adresse -OutputType Hashtable }; Get-MgUser; function Connect-Mandant { Connect-MgGraph -Scopes a }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-WebRequest' }).Count
     Pruefe 'Netz: Invoke-WebRequest nur in Get-CitrixSeite, nur GET, ohne Umleitung' ($n -eq 1 -and @(Get-FremdeAnfragen $q).Count -eq 0 -and @(Get-FremdeAnfragen $b).Count -eq 2)
 
+    Pruefe 'Entra: nur GET, kein anderer Befehl des Moduls erlaubt' (@($q.Ast.Extent.Text -split '\n' -match '\bInvoke-MgGraphRequest -').Count -eq 1 -and @(Get-FremdeAnfragen $m).Count -eq 3)
     Pruefe 'Meldungstexte werden nie gelesen' (-not (Find-Ast $q.Ast 'MemberExpressionAst' | Where-Object { "$($_.Member.Extent.Text)" -eq 'Message' }))
 
     # --- Gegenprobe: Jede Prüfung muss einen Verstoss finden ---
@@ -420,6 +422,69 @@ Set-Lage @{ LeeresLog = @('Microsoft-Windows-GroupPolicy/Operational') }; $a = R
 Pruefe 'Anmeldung: keine Anmeldung ist keine Dauer null' ($a.Status -eq 'teilweise' -and $null -eq $a.Daten.MedianMs -and $a.Grund -match 'Keine Anmeldung')
 Set-Lage
 
+# --- Entra ID ---
+# Der Lauf braucht nur Zielordner und Modus
+function Mandant([hashtable]$Graph, [scriptblock]$Fortschritt) {
+    Set-Lage @{ Graph = $Graph }; $null = Get-Graphrufe; $ziel = New-Testordner
+    $r = Start-Lesen @{ Modus = 'EntraId'; Tage = 14; Worker = @(); Zielordner = $ziel } $Fortschritt
+    $r.Rufe = @(Get-Graphrufe); $r.Dateien = @(Get-ChildItem -LiteralPath $ziel); $r.Entra = @($r.Bereiche | Where-Object { $_.Bereich -eq 'entra' })[0]; $r.Rollen = @($r.Bereiche | Where-Object { $_.Bereich -eq 'entra-rollen' })[0]
+    if ($r.Testbericht) { $r.Text = Get-Content -LiteralPath $r.Testbericht -Raw -Encoding UTF8 }
+    if ($r.Zip) { $r.Aus = New-Testordner; Expand-Archive -LiteralPath $r.Zip -DestinationPath $r.Aus -Force
+        $r.Alles = @(Get-ChildItem -LiteralPath $r.Aus -Recurse -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n" }
+    $r
+}
+$m = Mandant @{}; $abfragen = @($m.Rufe | Where-Object { $_ -notmatch '^(Modul|Anmelden|Abmelden)' })
+Pruefe 'Entra: Anmeldung ohne -Scopes, nur für diesen Prozess, genau einmal' (@($m.Rufe -match '^Anmelden').Count -eq 1 -and $m.Rufe -contains 'Anmelden Process True')
+Pruefe 'Entra: nur GET an sieben Adressen, alle relativ' ($abfragen.Count -eq 7 -and @($abfragen -notmatch '^GET /v1\.0/(policies|identity|roleManagement)/').Count -eq 0)
+Pruefe 'Entra: Abmeldung nach Erfolg' ($m.Rufe[-1] -eq 'Abmelden')
+$x = Mandant @{ Rechte = @('User.Read') }
+Pruefe 'Entra: fehlendes Recht → nicht gelesen, keine Abfrage gestellt' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Entra.Grund -match 'Policy\.Read\.All' -and $x.Rollen.Grund -match 'RoleManagement\.Read\.Directory' -and @($x.Rufe -match '^GET').Count -eq 0 -and $x.Rufe[-1] -eq 'Abmelden' -and $x.Text -match 'Vermutlich nötig: .*Globaler Leser')
+$x = Mandant @{ Rechte = @('RoleManagement.Read.Directory') }
+Pruefe 'Entra: ein fehlendes Recht lässt den anderen Bereich stehen' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Rollen.Status -ne 'nicht gelesen')
+$x = Mandant @{} { param($Bereich, $Text, $Ergebnis) $Bereich -eq 'entra' -and $Ergebnis }
+Pruefe 'Entra: Abmeldung nach Abbruch, kein ZIP' ($x.Abgebrochen -and $x.Dateien.Count -eq 0 -and $x.Rufe[-1] -eq 'Abmelden')
+$x = Mandant @{} { param($Bereich, $Text, $Ergebnis) $Text -match 'Anmeldung' }
+Pruefe 'Entra: Abbruch bei der Anmeldung stellt keine Abfrage' ($x.Abgebrochen -and @($x.Rufe -match '^GET').Count -eq 0 -and $x.Dateien.Count -eq 0)
+$x = Mandant @{ Status = @{ 'policies' = 500; 'role' = 500 } }
+Pruefe 'Entra: Abmeldung nach Fehlern, Grund ohne Namen' ($x.Rufe[-1] -eq 'Abmelden' -and $x.Rollen.Status -eq 'nicht gelesen' -and "$($x.Rollen.Grund)$($x.Text)" -match 'Fehler 500' -and $x.Text -notmatch 'erika|geheim')
+foreach ($u in 'https://fremd.example/v1.0/x', 'https://graph.microsoft.com.fremd.example/v1.0/x', 'https://graph.microsoft.com/beta/x', 'http://graph.microsoft.com/v1.0/x') {
+    $x = Mandant @{ Fremd = $u }
+    Pruefe "Entra: Folgeseite auf fremdem Host → bricht ab ($u)" ($x.Rollen.Status -eq 'nicht gelesen' -and $x.Rollen.Grund -match 'Folgeseite' -and @($x.Rufe -match 'fremd|beta|http').Count -eq 0)
+}
+$x = Mandant @{ Fremd = 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$expand=principal' }
+Pruefe 'Entra: höchstens 100 Seiten' ($x.Rollen.Status -eq 'nicht gelesen' -and $x.Rollen.Grund -match '100 Seiten' -and @($x.Rufe -match 'roleAssignments').Count -eq 100)
+Set-Lage @{ ModulFehlt = $true; Graph = @{} }; $null = Get-Graphrufe
+$x = Start-Lesen @{ Modus = 'EntraId'; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } $null; $r = @(Get-Graphrufe)
+Pruefe 'Entra: Modul fehlt → nicht gelesen, nichts installiert' (($x.Bereiche | ForEach-Object { $_.Grund }) -match 'Microsoft\.Graph\.Authentication.*fehlt' -and @($r | Where-Object { $_ -ne 'Modul' }).Count -eq 0)
+$x = Mandant @{ Abgebrochen = $true }
+Pruefe 'Entra: Anmeldung abgebrochen → nicht gelesen, nur einmal gefragt' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Entra.Grund -match 'Anmeldung' -and $x.Rollen.Status -eq 'nicht gelesen' -and @($x.Rufe -match '^Anmelden').Count -eq 1)
+
+$d = $m.Entra.Daten; $p = $d.Richtlinien
+Pruefe 'Entra: Einstellungen des Mandanten' ($m.Entra.Status -eq 'gelesen' -and $d.MandantId -match '^1111' -and $d.Modul -eq '2.30.0' -and $d.Sicherheitsstandards -eq $false -and $d.Sms -eq $true -and $d.Anruf -eq $false -and $d.AppsRegistrieren -eq $true -and $d.MandantenErstellen -eq $false -and $d.Einladen -eq 'everyone' -and $d.Gastrolle -match '^10dae51f' -and @($d.Zustimmung).Count -eq 1)
+Pruefe 'Entra: Richtlinie mit Ausnahmen als Zahl' ($p.Count -eq 3 -and $p[0].Alle -and $p[0].OhneBenutzer -eq 2 -and $p[0].OhneGruppen -eq 1 -and $p[0].OhneGaeste -and $p[0].OhneRollen.Count -eq 1 -and $p[0].AlleAnwendungen -and $p[0].OhneAnwendungen -eq 0 -and $p[0].Bedingungen.Count -eq 0 -and $p[0].Verlangt[0] -eq 'mfa' -and $p[0].Zustand -eq 'enabled')
+Pruefe 'Entra: Verfahren einzeln, auch das zweite' (($p[1].Verfahren -join '|') -eq 'deviceCodeFlow|authenticationTransfer' -and $p[1].Verlangt[0] -eq 'block')
+Pruefe 'Entra: unbekannte Art einer Bedingung heisst «Andere»' ((@($p[2].Bedingungen | Sort-Object) -join ',') -eq 'Andere,Geräte,Orte,Risiko')
+Pruefe 'Entra: Stärke, Nutzungsbedingungen, einzelne Benutzer und Gäste' ($p[2].Staerke -and $p[2].Verlangt -contains 'termsOfUse' -and $p[2].Verknuepfung -eq 'AND' -and -not $p[2].Alle -and $p[2].Benutzer -eq 1 -and $p[2].Gaeste -and $p[2].Rollen.Count -eq 1)
+Pruefe 'Entra: Kennung eines ausgenommenen Benutzers fehlt im ZIP' ($m.Alles -notmatch '77777777|88888888|66666666-0000' -and $m.Alles -notmatch 'hans')
+
+$z = $m.Rollen.Daten.Zuweisungen
+Pruefe 'Entra: Rolleninhaber, dauerhaft geht vor abrufbar, nur die hohen Rollen' ($m.Rollen.Daten.AbrufbareGelesen -and $z.Count -eq 9 -and @($z | Where-Object { $_.Name -like 'a.beispiel*' }).Count -eq 1 -and -not @($z | Where-Object { $_.Name -like 'a.beispiel*' })[0].Abrufbar -and @($z | Where-Object { $_.Name -like 'd.abruf*' })[0].Abrufbar)
+Pruefe 'Entra: Art, Gast, Verwaltungseinheit' ((@($z | ForEach-Object { $_.Art } | Sort-Object -Unique) -join ',') -eq 'Anwendung,Benutzer,Gruppe' -and @($z | Where-Object { $_.Gast }).Count -eq 1 -and @($z | Where-Object { -not $_.Mandantweit }).Count -eq 1)
+$n = @($z | Where-Object { $_.Name -like 'notfall1*' })[0]
+Pruefe 'Entra: nie synchronisiertes Konto ist sicher nicht synchronisiert' ($n.Synchronisiert -eq $false -and $null -ne $n.Synchronisiert -and $n.Aktiv -eq $true)
+$u = @($z | Where-Object { $_.Rolle -match '^729827e3' -and $null -eq $_.Aktiv })
+Pruefe 'Entra: Konto ohne lesbare Angaben → null, nicht false' ($u.Count -eq 1 -and $null -eq $u[0].Gast -and $null -eq $u[0].Synchronisiert -and $m.Rollen.Status -eq 'teilweise' -and $m.Rollen.Grund -match '1 Konto')
+Pruefe 'Entra: Name nur von betroffenen Konten, kein Anzeigename' ($m.Alles -notmatch 'erika|geheim|z\.leser|v\.einheit|u\.unauffaellig' -and $m.Alles -match 'notfall1@muster\.example' -and $m.Alles -match 'g\.gast_fremd')
+Pruefe 'Entra: kein Kontoname in Testbericht und Protokoll' ($m.Text -notmatch '@|beispiel|notfall|11111111|Mehrstufig' -and (@(Get-ChildItem -LiteralPath $m.Aus -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'notfall1' } | ForEach-Object { $_.Name }) -join ',') -eq 'entra-rollen.json')
+Pruefe 'Entra: System heisst Mandant, Dateiname nennt den Modus' ((@($m.Bereiche | ForEach-Object { $_.System } | Sort-Object -Unique) -join ',') -eq 'Mandant' -and (Split-Path $m.Zip -Leaf) -like 'EntraID_*' -and $m.Text -notmatch '\[entfernt\]')
+$x = Mandant @{ Status = @{ 'conditionalAccess' = 403 } }
+Pruefe 'Entra: eine gescheiterte Abfrage lässt die übrigen stehen' ($x.Entra.Status -eq 'teilweise' -and ($x.Entra.NichtLesbar -join ',') -eq 'Richtlinien' -and $x.Entra.Daten.Sms -eq $true -and $x.Entra.Grund -match 'Bedingter Zugriff: Zugriff verweigert' -and -not $x.Entra.Daten.Contains('Richtlinien'))
+$x = Mandant @{ Status = @{ 'authorizationPolicy' = 403 } }
+Pruefe 'Entra: gescheiterte Abfrage mit mehreren Angaben nennt jede' ($x.Entra.NichtLesbar.Count -eq 5 -and $x.Entra.NichtLesbar -contains 'Einladen')
+$x = Mandant @{ Status = @{ 'Eligibility' = 400 } }
+Pruefe 'Entra: keine abrufbaren Rollen lesbar → AbrufbareGelesen false' ($x.Rollen.Status -eq 'teilweise' -and $x.Rollen.Daten.AbrufbareGelesen -eq $false -and $x.Rollen.Grund -match 'Abrufbare Rollen' -and $x.Rollen.Daten.Zuweisungen.Count -eq 8)
+$entrazip = $m.Zip
+
 # --- Ganzer Lauf ---
 Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
 function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel, [string]$Controller, [string]$Freigabe) {
@@ -434,6 +499,7 @@ function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]
     }
     $r
 }
+$null = Get-Graphrufe
 $geheim = 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1|RegisteredOwner'
 
 $w = Lauf 'Worker' @{} @('ctx-w002.geheim.test', 'CTX-W002', 'ctx-w001')
@@ -474,6 +540,7 @@ Pruefe 'AD: Kontonamen im ZIP nur in ad.json, nie im Testbericht und im Protokol
     (@(Get-ChildItem -LiteralPath $v.Aus -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'a\.beispiel\.adm' } | ForEach-Object { $_.Name }) -join ',') -eq 'ad.json')
 Pruefe 'Verwaltungsserver: Richtlinien, Active Directory, Citrix und Container, sonst ohne Personen' (@($v.Bereiche).Count -eq 4 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
 
+Pruefe 'Andere Modi rufen das Modul nie auf' (@(Get-Graphrufe).Count -eq 0)
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
 function Angabe([string]$C, [string]$F) { Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); DeliveryController = $C; Containerfreigabe = $F } }
 $falsch = @(@('ddc01/x', ''), @('http://ddc01', ''), @('ddc01 x', ''), @('kunde.cloud.com', ''), @('ddc.fremd.example', ''), @('8.8.8.8', ''), @('', 'C:\Profile'), @('', '\\srv'), @('', '\\srv\a"b'), @('', '\\srv\a\..\b')) | Where-Object { -not (Angabe $_[0] $_[1]) }
@@ -483,13 +550,17 @@ function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Z
 function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
 . $skript   # Read-Defender wieder herstellen
 . $kontoattrappe
-foreach ($m in 'Worker', 'Verwaltungsserver') {
-    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = $(if ($m -eq 'Worker') { 'n' } else { '', 'n' }) }; $vorher = @(Get-Abfragen).Count
+foreach ($m in 'Worker', 'Verwaltungsserver', 'EntraId') {
+    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = $(if ($m -ne 'Verwaltungsserver') { 'n' } else { '', 'n' }) }; $vorher = @(Get-Abfragen).Count
     Show-Text $a; $t = Get-Ausgabe
     Pruefe "Textmodus ${m}: ohne J wird nichts gelesen und nichts geschrieben" ((Dateien $a) -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and $t -match 'Es wurde nichts gelesen')
     $alle = @(Get-Leseliste $m); $fehlt = @($alle | Where-Object { $t -notmatch [regex]::Escape($_.Beschreibung) -or $t -notmatch [regex]::Escape($_.Quellen[0]) })
     Pruefe "Textmodus ${m}: zeigt die ganze Leseliste vor der Rückfrage" ($alle.Count -ge 1 -and $fehlt.Count -eq 0 -and $t -match 'ändert und installiert nichts')
+    if ($m -eq 'EntraId') { Pruefe 'Entra: Textmodus sagt «Internet: nur Abfragen an Microsoft»' ($t -match 'Internet: nur Abfragen an Microsoft' -and $t -notmatch 'Kein Internetzugriff' -and $t -match 'Das wird in Entra ID gelesen' -and $t -match 'Globaler Leser' -and @(Get-Graphrufe).Count -eq 0) }
+    else { Pruefe "Textmodus ${m}: sagt weiterhin «Kein Internetzugriff»" ($t -match 'Kein Internetzugriff') }
 }
+$a = Auftrag ''; Set-Lage @{ Antworten = @('3', 'j'); Graph = @{} }; Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: 3 liest Entra ID, Satz zur Weitergabe' ($a.Modus -eq 'EntraId' -and (Dateien $a) -eq 2 -and $t -match 'Es enthält Einstellungen des Mandanten und Namen von Konten\.')
 $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. 2 Angaben fehlen\.')
@@ -582,7 +653,10 @@ else {
     Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 3)
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; (Teil 'Verzeichnis').IsChecked = $false; Klick 'Verzeichnis' 'Unchecked'
     Pruefe 'Fenster: Active Directory abgewählt verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 2 -and (Teil 'Geprueft').IsChecked -eq $false -and $a.ActiveDirectory -eq $false)
+    Klick 'ModusEntra' 'Checked'
+    Pruefe 'Entra: Fenster sagt «Internet: nur Abfragen an Microsoft»' ((Teil 'KeinInternet').Text -eq 'Internet: nur Abfragen an Microsoft' -and (Teil 'Titel').Text -eq 'Das wird in Entra ID gelesen' -and (Teil 'Liste').Children.Count -eq 2 -and (Teil 'Mandant').Visibility -eq 'Visible' -and (Teil 'Verwaltung').Visibility -eq 'Collapsed' -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
     Klick 'ModusWorker' 'Checked'
+    Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»' ((Teil 'KeinInternet').Text -match '^Kein Internetzugriff' -and (Teil 'Mandant').Visibility -eq 'Collapsed' -and (Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen')
     (Teil 'Tage').Text = '31'; Klick 'Starten'
     Pruefe 'Fenster: 31 Tage werden abgelehnt' ((Teil 'Meldung').Text -match '1 bis 30' -and (Dateien $a) -eq 0)
     (Teil 'Tage').Text = '7'; (Teil 'Worker').Text = 'CTX-W002; CTX-W003'; Klick 'Starten'
@@ -616,6 +690,7 @@ else {
 if ($ZipOrdner) {
     Copy-Item -LiteralPath $w.Zip -Destination (Join-Path $ZipOrdner 'worker.zip')
     Copy-Item -LiteralPath $v.Zip -Destination (Join-Path $ZipOrdner 'verwaltungsserver.zip')
+    Copy-Item -LiteralPath $entrazip -Destination (Join-Path $ZipOrdner 'entra.zip')
 }
 Remove-Testordner
 $stand = Get-Pruefstand

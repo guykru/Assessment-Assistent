@@ -3,13 +3,14 @@
     Assessment Assistent, Sammler. Liest nur.
 .DESCRIPTION
     Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten.
-    Er baut keine Verbindung ins Internet auf. Betriebsdaten von Citrix fragt er im
-    internen Netz beim Delivery Controller ab, nur lesend. Er schreibt nur in den Zielordner:
+    Ins Internet geht er nur im Modus «Entra ID», mit lesenden Abfragen an Microsoft nach
+    Ihrer Anmeldung. Betriebsdaten von Citrix fragt er im internen Netz beim Delivery
+    Controller ab, nur lesend. Er schreibt nur in den Zielordner:
       1. ein ZIP mit den gelesenen Daten. Sie geben es selbst von Hand weiter.
       2. einen Testbericht ohne Namen und Werte.
     Vor dem Start zeigt er, was er liest, und wartet auf Ihre Bestätigung.
 .PARAMETER Modus
-    Worker oder Verwaltungsserver. Ohne Angabe wählen Sie im Fenster.
+    Worker, Verwaltungsserver oder EntraId. Ohne Angabe wählen Sie im Fenster.
 .PARAMETER Tage
     Zeitraum der Ereignisse, 1 bis 30 Tage. Standard 14.
 .PARAMETER Worker
@@ -30,7 +31,7 @@
 #>
 # Urheberhinweis: offen
 param(
-    [ValidateSet('Worker', 'Verwaltungsserver')][string]$Modus,
+    [ValidateSet('Worker', 'Verwaltungsserver', 'EntraId')][string]$Modus,
     [ValidateRange(1, 30)][int]$Tage = 14,
     [string[]]$Worker,
     [string]$DeliveryController,
@@ -42,7 +43,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.3'
+$script:Version = '1.4'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -915,6 +916,198 @@ function Read-Ad {
 }
 
 # =====================================================================
+# Lesen: Entra ID. Nur im Modus «Entra ID», nur GET, nur an Microsoft Graph, nur mit der Anmeldung des Kunden
+# =====================================================================
+
+$script:MaxGraphseiten = 100
+$script:Anmeldung = $null
+$script:Angemeldet = $false
+# Rollen mit hohen Rechten nach Microsoft. Dieselbe Liste steht in der App (listen/entra-rollen.yaml)
+$script:GlobalerAdmin = '62e90394-69f5-4237-9190-012177145e10'
+$script:HoheRollen = $script:GlobalerAdmin, '9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3', 'c4e39bd9-1100-46d3-8c65-fb160da0071f', 'b0f54661-2d74-4c50-afa3-1ec803f12efe',
+    '158c047a-c907-4556-b7ef-446551a6b5f7', 'b1be1c3e-b65d-4f19-8427-f6fa0d97feb9', '29232cdf-9323-42fd-ade2-1d097af3e4de', '729827e3-9c14-49f7-bb1b-9608f156bbb8', '966707d0-3269-4727-9be2-8c3a10f19b9d',
+    '7be44c8a-adaf-4e2a-84d6-ab2649e08a13', 'e8611ab8-c189-46e8-94e1-60213ab1f814', '194ae4cb-b126-40b2-bd5b-6091b380977d', 'f28a1f50-f6e7-4571-818b-6a12f2af6b6c', 'fe930be7-5e62-47db-91af-98c3a49a38b1'
+
+# Meldet sich nur für diesen Prozess an und fordert keine Rechte an. Es gilt, was der Kunde vorher zugestimmt hat.
+function Connect-Mandant {
+    $r = @{ MandantId = ''; Rechte = @(); Modul = ''; Grund = '' }
+    try { $r.Modul = "$((Get-Erster (Import-Module -Name Microsoft.Graph.Authentication -MinimumVersion 2.0.0 -PassThru)).Version)" }
+    catch {
+        $r.Grund = Get-Grund $_
+        if ("$($_.FullyQualifiedErrorId)" -match 'ModuleNotFound|ModuleWithVersionNotFound') { $r.Grund = 'Das Modul «Microsoft.Graph.Authentication» ab Version 2 fehlt. Der Sammler installiert es nicht' }
+        return $r
+    }
+    Send-Fortschritt 'Wartet auf die Anmeldung'
+    if ($script:Abbruch) { $r.Grund = 'Abgebrochen'; return $r }
+    $script:Angemeldet = $true; $k = $null
+    try { $null = Connect-MgGraph -ContextScope Process -NoWelcome; $k = Get-MgContext } catch { $k = $null }
+    if (-not $k -or -not $k.TenantId) { $r.Grund = 'Die Anmeldung bei Microsoft wurde abgebrochen oder ist gescheitert'; return $r }
+    $r.MandantId = "$($k.TenantId)"; $r.Rechte = @($k.Scopes)
+    $r
+}
+
+function Disconnect-Mandant {
+    if ($script:Angemeldet) { try { $null = Disconnect-MgGraph } catch { $script:Angemeldet = $false } }
+    $script:Angemeldet = $false; $script:Anmeldung = $null
+}
+
+# Einzige Stelle mit einer Verbindung ins Internet
+function Get-Graph([string]$Pfad) {
+    $adresse = "/v1.0/$Pfad"; $zeilen = @(); $seite = 0
+    while ($adresse) {
+        if ($seite -ge $script:MaxGraphseiten) { throw 'ZuVieleSeiten' }
+        $seite++
+        Send-Fortschritt 'Fragt Microsoft ab'
+        if ($script:Abbruch) { throw 'Abgebrochen' }
+        $r = Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable
+        if (-not $r.ContainsKey('value')) { return $r }
+        $zeilen += @($r['value'])
+        $weiter = "$($r['@odata.nextLink'])"; $adresse = ''
+        if ($weiter) {
+            if ($weiter -notmatch '^https://graph\.microsoft\.com(/v1\.0/\S+)$') { throw 'FremdeFolgeseite' }
+            $adresse = $Matches[1]
+        }
+    }
+    @{ value = $zeilen }
+}
+
+function Get-Graphgrund($Fehler) {
+    $id = "$($Fehler.FullyQualifiedErrorId)"; $code = 0
+    if ($id -eq 'Abgebrochen') { return $id }
+    if ($id -eq 'ZuVieleSeiten') { return "Mehr als $script:MaxGraphseiten Seiten, nicht gelesen" }
+    if ($id -eq 'FremdeFolgeseite') { return 'Die Folgeseite führt nicht zu Microsoft Graph und wurde nicht gelesen' }
+    if ($Fehler.Exception.Response.StatusCode) { $code = [int]$Fehler.Exception.Response.StatusCode }
+    if ($code -in 401, 403) { return 'Zugriff verweigert, Rolle oder Lizenz fehlt' }
+    if ($code -eq 429) { return 'Microsoft nimmt vorübergehend keine Abfragen mehr an' }
+    if ($code) { return "Microsoft meldet Fehler $code" }
+    Get-Grund $Fehler
+}
+
+# Leer, wenn die Anmeldung steht und der Kunde dem Recht zugestimmt hat. Sonst, warum nichts abgefragt wird.
+function Get-Anmeldehindernis([string]$Recht, [string]$Muster) {
+    if (-not $script:Anmeldung) { $script:Anmeldung = Connect-Mandant }
+    if ($script:Anmeldung.Grund) { return $script:Anmeldung.Grund }
+    if (@($script:Anmeldung.Rechte -match $Muster).Count -eq 0) { return "Die Zustimmung zum Recht «$Recht» fehlt" }
+    ''
+}
+
+# Liest mehrere Angaben mit einer Abfrage. Was fehlt, steht als nicht lesbar im Ergebnis.
+function Invoke-Entrateil([hashtable]$Stand, [string[]]$Felder, [string]$Titel, [scriptblock]$Aktion) {
+    if ($script:Abbruch) { return }
+    $grund = 'Angabe nicht lesbar'; $werte = @{}
+    try { $werte = & $Aktion } catch { $grund = Get-Graphgrund $_ }
+    $fehlt = @()
+    foreach ($f in $Felder) { if ($null -eq $werte[$f]) { $fehlt += $f } else { $Stand.Daten[$f] = $werte[$f]; $Stand.Anzahl++ } }
+    if ($fehlt.Count) { $Stand.Nicht += $fehlt; $Stand.Gruende += "${Titel}: $grund" }
+}
+
+function Test-Gesetzt($Wert) {
+    if ($Wert -is [hashtable]) { foreach ($k in $Wert.Keys) { if ($k -notlike '*@odata*' -and (Test-Gesetzt $Wert[$k])) { return $true } }; return $false }
+    @($Wert | Where-Object { $null -ne $_ -and "$_" -ne '' }).Count -gt 0
+}
+
+function Get-Werte($Liste) { @($Liste | Where-Object { $null -ne $_ -and "$_" -ne '' } | ForEach-Object { "$_" }) }
+
+# Nennt nur die Art einer Einschränkung. Was der Sammler nicht kennt, heisst «Andere» und fällt nie still weg.
+function Get-Bedingungsarten($Bedingungen) {
+    $arten = @()
+    foreach ($k in $Bedingungen.Keys) {
+        $w = $Bedingungen[$k]
+        if ($k -in 'users', 'clientAppTypes', 'authenticationFlows' -or $k -like '*@odata*') { continue }
+        if ($k -eq 'applications') { if (Test-Gesetzt $w['applicationFilter']) { $arten += 'Andere' }; continue }
+        if (-not (Test-Gesetzt $w)) { continue }
+        if ($k -eq 'locations') { if ((Get-Werte $w.includeLocations) -contains 'All' -and @(Get-Werte $w.excludeLocations).Count -eq 0) { continue }; $arten += 'Orte' }
+        elseif ($k -eq 'platforms') { if ((Get-Werte $w.includePlatforms) -contains 'all' -and @(Get-Werte $w.excludePlatforms).Count -eq 0) { continue }; $arten += 'Plattformen' }
+        elseif ($k -eq 'devices') { $arten += 'Geräte' }
+        elseif ($k -like '*RiskLevels') { $arten += 'Risiko' }
+        else { $arten += 'Andere' }
+    }
+    @($arten | Select-Object -Unique)
+}
+
+# Von Ausnahmen kommt nur die Zahl ins ZIP, nie eine Kennung oder ein Name
+function Get-Zugriffsrichtlinie($Richtlinie) {
+    $c = $Richtlinie.conditions; $u = $c.users; $a = $c.applications; $g = $Richtlinie.grantControls
+    $keine = 'All', 'None', 'GuestsOrExternalUsers'
+    $verfahren = @(); if ($c.authenticationFlows) { $verfahren = @(Get-Werte ("$($c.authenticationFlows.transferMethods)" -split '\s*,\s*' | Where-Object { $_ -ne 'none' })) }
+    $verlangt = @(); $verknuepfung = ''; $staerke = $false
+    if ($g) {
+        $verlangt = @(Get-Werte $g.builtInControls); $verknuepfung = "$($g.operator)"
+        if (Test-Gesetzt $g.termsOfUse) { $verlangt += 'termsOfUse' }
+        if (Test-Gesetzt $g.customAuthenticationFactors) { $verlangt += 'custom' }
+        # Eine eigene Stärke kann auch ein einzelnes Verfahren zulassen
+        if ($g.authenticationStrength) { if ("$($g.authenticationStrength.requirementsSatisfied)" -match 'mfa') { $staerke = $true } else { $verlangt += 'strength' } }
+    }
+    [ordered]@{
+        Name = Get-Bereinigt "$($Richtlinie.displayName)"; Zustand = "$($Richtlinie.state)"; Alle = (Get-Werte $u.includeUsers) -contains 'All'
+        Rollen = @(Get-Werte $u.includeRoles); OhneRollen = @(Get-Werte $u.excludeRoles)
+        Benutzer = @(Get-Werte $u.includeUsers | Where-Object { $keine -notcontains $_ }).Count; Gruppen = @(Get-Werte $u.includeGroups).Count
+        Gaeste = ((Get-Werte $u.includeUsers) -contains 'GuestsOrExternalUsers') -or (Test-Gesetzt $u.includeGuestsOrExternalUsers)
+        OhneBenutzer = @(Get-Werte $u.excludeUsers | Where-Object { $keine -notcontains $_ }).Count; OhneGruppen = @(Get-Werte $u.excludeGroups).Count
+        OhneGaeste = ((Get-Werte $u.excludeUsers) -contains 'GuestsOrExternalUsers') -or (Test-Gesetzt $u.excludeGuestsOrExternalUsers)
+        AlleAnwendungen = (Get-Werte $a.includeApplications) -contains 'All'; OhneAnwendungen = @(Get-Werte $a.excludeApplications | Where-Object { $_ -ne 'None' }).Count
+        Programme = @(Get-Werte $c.clientAppTypes); Verfahren = $verfahren; Bedingungen = @(Get-Bedingungsarten $c)
+        Verknuepfung = $verknuepfung; Verlangt = $verlangt; Staerke = $staerke
+    }
+}
+
+function Read-Entra {
+    $hindernis = Get-Anmeldehindernis 'Policy.Read.All' '^Policy\.Read\.All$'
+    if ($hindernis) { return New-NichtGelesen $hindernis }
+    $stand = @{ Nicht = @(); Gruende = @(); Anzahl = 0; Daten = [ordered]@{ MandantId = $script:Anmeldung.MandantId; Modul = $script:Anmeldung.Modul } }
+    Invoke-Entrateil $stand 'Sicherheitsstandards' 'Sicherheitsstandards' { @{ Sicherheitsstandards = (Get-Graph 'policies/identitySecurityDefaultsEnforcementPolicy').isEnabled } }
+    Invoke-Entrateil $stand 'Richtlinien' 'Bedingter Zugriff' { $r = Get-Graph 'identity/conditionalAccess/policies'; @{ Richtlinien = @(foreach ($p in $r.value) { Get-Zugriffsrichtlinie $p }) } }
+    Invoke-Entrateil $stand 'Sms', 'Anruf', 'Umstellung' 'Anmeldeverfahren' {
+        $r = Get-Graph 'policies/authenticationMethodsPolicy'; $w = @{ Umstellung = "$($r.policyMigrationState)" }
+        foreach ($v in $r.authenticationMethodConfigurations) { if ($v.id -eq 'Sms') { $w.Sms = $v.state -eq 'enabled' } elseif ($v.id -eq 'Voice') { $w.Anruf = $v.state -eq 'enabled' } }
+        $w
+    }
+    Invoke-Entrateil $stand 'AppsRegistrieren', 'MandantenErstellen', 'Zustimmung', 'Einladen', 'Gastrolle' 'Rechte von Benutzern und Gästen' {
+        $r = Get-Graph 'policies/authorizationPolicy'; $b = $r.defaultUserRolePermissions
+        @{ AppsRegistrieren = $b.allowedToCreateApps; MandantenErstellen = $b.allowedToCreateTenants; Einladen = $r.allowInvitesFrom; Gastrolle = $r.guestUserRoleId
+            Zustimmung = $(if ($b -and $null -ne $b.permissionGrantPoliciesAssigned) { , @(Get-Werte $b.permissionGrantPoliciesAssigned) }) }
+    }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    New-Ergebnis $stand.Daten $stand.Anzahl $stand.Nicht ($stand.Gruende -join '. ')
+}
+
+# Nennt nur Konten mit Namen, die eine Regel betrifft: globale Administratoren, Gäste und synchronisierte Konten. Die übrigen erhalten eine Nummer.
+function Get-Rolleninhaber($Zeile, [bool]$Abrufbar) {
+    $p = $Zeile.principal; $art = 'Unbekannt'; $aktiv = $null; $gast = $null; $sync = $null; $name = Get-KontoNummer "$($Zeile.principalId)"
+    if ($p) { switch ("$($p['@odata.type'])") { '#microsoft.graph.user' { $art = 'Benutzer' } '#microsoft.graph.group' { $art = 'Gruppe' } '#microsoft.graph.servicePrincipal' { $art = 'Anwendung' } } }
+    $ganz = "$($Zeile.directoryScopeId)" -eq '/'
+    # Ohne Leserecht liefert Microsoft nur die Kennung. Ein leeres Feld heisst dann nicht «nein».
+    if ($art -eq 'Benutzer' -and $p.userPrincipalName) {
+        if ($null -ne $p.accountEnabled) { $aktiv = [bool]$p.accountEnabled }
+        if ($p.userType) { $gast = $p.userType -eq 'Guest' }
+        # Bei Konten, die nie synchronisiert wurden, ist das Feld da, aber leer
+        if ($p.ContainsKey('onPremisesSyncEnabled')) { $sync = [bool]$p.onPremisesSyncEnabled }
+        if ($ganz -and ($gast -or $sync -or $Zeile.roleDefinitionId -eq $script:GlobalerAdmin)) { $name = "$($p.userPrincipalName)" }
+    }
+    [ordered]@{ Rolle = "$($Zeile.roleDefinitionId)"; Art = $art; Name = $name; Aktiv = $aktiv; Gast = $gast; Synchronisiert = $sync; Abrufbar = $Abrufbar; Mandantweit = $ganz }
+}
+
+function Read-EntraRollen {
+    $hindernis = Get-Anmeldehindernis 'RoleManagement.Read.Directory' '^RoleManagement\.Read(Write)?\.(Directory|All)$'
+    if ($hindernis) { return New-NichtGelesen $hindernis }
+    $gruende = @(); $abrufbare = @(); $gelesen = $true; $schon = @{}; $liste = @()
+    try { $feste = @((Get-Graph 'roleManagement/directory/roleAssignments?$expand=principal').value) } catch { return New-NichtGelesen (Get-Graphgrund $_) }
+    try { $abrufbare = @((Get-Graph 'roleManagement/directory/roleEligibilitySchedules?$expand=principal').value) } catch { $gelesen = $false; $gruende += "Abrufbare Rollen (Privileged Identity Management): $(Get-Graphgrund $_)" }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    foreach ($teil in @{ Zeilen = $feste; Abrufbar = $false }, @{ Zeilen = $abrufbare; Abrufbar = $true }) {
+        foreach ($z in $teil.Zeilen) {
+            if (-not $z -or $script:HoheRollen -notcontains $z.roleDefinitionId) { continue }
+            $k = Get-Rolleninhaber $z $teil.Abrufbar
+            $schluessel = "$($k.Rolle) $($z.principalId) $($k.Mandantweit)"
+            if (-not $schon.ContainsKey($schluessel)) { $schon[$schluessel] = 1; $liste += $k }
+        }
+    }
+    $verborgen = @($liste | Where-Object { $_.Art -eq 'Unbekannt' -or ($_.Art -eq 'Benutzer' -and $null -eq $_.Aktiv) } | ForEach-Object { $_.Name } | Select-Object -Unique).Count
+    if ($verborgen) { $gruende += "$(Get-Anzahltext $verborgen 'Konto' 'Konten') ohne lesbare Angaben" }
+    New-Ergebnis ([ordered]@{ AbrufbareGelesen = $gelesen; Zuweisungen = @($liste) }) $liste.Count @() ($gruende -join '. ')
+}
+
+# =====================================================================
 # Lesen: Citrix Monitor Service. Nur GET, nur zum Delivery Controller im Netz des Kunden
 # =====================================================================
 
@@ -1312,6 +1505,11 @@ function Get-Auftragsfehler([hashtable]$Auftrag) {
 
 function Get-Schritte([hashtable]$Auftrag) {
     $eigenes = Get-Systemname $env:COMPUTERNAME
+    if ($Auftrag.Modus -eq 'EntraId') {
+        @{ System = 'Mandant'; Bereich = 'entra'; Recht = 'Rolle «Globaler Leser» und Zustimmung zu Policy.Read.All'; Lesen = { Read-Entra } }
+        @{ System = 'Mandant'; Bereich = 'entra-rollen'; Recht = 'Rolle «Globaler Leser» und Zustimmung zu RoleManagement.Read.Directory'; Lesen = { Read-EntraRollen } }
+        return
+    }
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
         @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
         if ($Auftrag.ActiveDirectory -ne $false) { @{ System = $eigenes; Bereich = 'ad'; Recht = 'Konto der Domäne, Leserecht auf SYSVOL'; Lesen = { Read-Ad } } }
@@ -1378,7 +1576,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     }
     $text = $b -join "`r`n"
     # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
-    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + $systeme + @($Auftrag.Worker) + @(Get-Angabenamen $Auftrag)) {
+    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + @($systeme | Where-Object { $_ -ne 'Mandant' }) + @($Auftrag.Worker) + @(Get-Angabenamen $Auftrag)) {
         if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
     }
     $text
@@ -1410,11 +1608,11 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
         Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar } })
         $bericht = Get-Testbericht $Auftrag $bereiche $admin ([int]($ende - $beginn).TotalSeconds)
         Write-Datei 'protokoll.txt' $bericht
-        $paket = Write-Paket $Auftrag.Zielordner (Get-Systemname $env:COMPUTERNAME) $beginn $bericht
+        $paket = Write-Paket $Auftrag.Zielordner $(if ($Auftrag.Modus -eq 'EntraId') { 'EntraID' } else { Get-Systemname $env:COMPUTERNAME }) $beginn $bericht
         $paket.Abgebrochen = $false; $paket.Bereiche = $bereiche
         $paket
     }
-    finally { Remove-Arbeitsordner; $script:Melder = $null }
+    finally { Disconnect-Mandant; Remove-Arbeitsordner; $script:Melder = $null }
 }
 
 # =====================================================================
@@ -1423,6 +1621,11 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
 
 # Ohne Auftrag die ganze Liste, sonst nur, was dieser Lauf liest
 function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
+    if ($Modus -eq 'EntraId') {
+        @{ Bereich = 'entra'; Titel = 'Einstellungen des Mandanten'; Laufend = 'Einstellungen des Mandanten werden gelesen'; Beschreibung = 'Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte von Benutzern und Gästen'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'Policy.Read.All' }
+        @{ Bereich = 'entra-rollen'; Titel = 'Administratoren'; Laufend = 'Administratoren werden gelesen'; Beschreibung = 'Wer eine Administratorrolle hat, ob Gast oder aus dem lokalen Verzeichnis. Namen dieser Konten kommen ins ZIP'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'RoleManagement.Read.Directory' }
+        return
+    }
     if ($Modus -eq 'Verwaltungsserver') {
         @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
@@ -1447,7 +1650,17 @@ function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
 
 # Ein Eintrag pro Bereich, auch wenn er von mehreren Workern stammt
 # Was im ZIP steht. Kontonamen nennt der Satz nur, wenn wirklich welche darin sind.
+# Sätze, die im Fenster und im Textmodus gleich lauten
+function Get-Listentitel([string]$Modus) { if ($Modus -eq 'EntraId') { 'Das wird in Entra ID gelesen' } else { "Das wird auf $env:COMPUTERNAME gelesen" } }
+function Get-Netzsatz([string]$Modus) { if ($Modus -eq 'EntraId') { 'Internet: nur Abfragen an Microsoft' } else { 'Kein Internetzugriff in diesem Modus' } }
+$script:Anmeldetext = 'Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Nötig ist ein Konto mit der Rolle «Globaler Leser». Der Sammler speichert weder Kennwort noch Anmeldung und meldet sich am Ende ab.'
+
 function Get-Inhaltssatz($Bereiche) {
+    $rollen = @($Bereiche | Where-Object { $_.Bereich -eq 'entra-rollen' })
+    if ($rollen.Count) {
+        if ($rollen[0].Anzahl) { return 'Es enthält Einstellungen des Mandanten und Namen von Konten.' }
+        return 'Es enthält Einstellungen des Mandanten.'
+    }
     foreach ($b in @($Bereiche | Where-Object { $_.Bereich -eq 'ad' -and $_.Daten })) {
         foreach ($teil in $b.Daten.Gruppen, $b.Daten.Konten) { foreach ($liste in $teil.Values) { if ($liste.Anzahl) { return 'Es enthält Servernamen, Einstellungen und Namen von Konten.' } } }
     }
@@ -1491,9 +1704,9 @@ function Get-Workerliste([string[]]$Worker) { @("$($Worker -join ',')" -split '[
 function Show-Text([hashtable]$Auftrag) {
     Write-Host ''
     Write-Host "Assessment Assistent, Sammler $script:Version"
-    Write-Host 'Er ändert und installiert nichts und überträgt keine gesammelten Daten. Kein Internetzugriff.'
+    Write-Host 'Er ändert und installiert nichts und überträgt keine gesammelten Daten.'
     if (-not $Auftrag.Modus) {
-        switch (Read-Host 'Modus wählen: 1 Citrix-Worker, 2 Verwaltungsserver') { '1' { $Auftrag.Modus = 'Worker' } '2' { $Auftrag.Modus = 'Verwaltungsserver' } default { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return } }
+        switch (Read-Host 'Modus wählen: 1 Citrix-Worker, 2 Verwaltungsserver, 3 Entra ID') { '1' { $Auftrag.Modus = 'Worker' } '2' { $Auftrag.Modus = 'Verwaltungsserver' } '3' { $Auftrag.Modus = 'EntraId' } default { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return } }
     }
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
         if (-not $Auftrag.DeliveryController) { $Auftrag.DeliveryController = Get-Angabe (Read-Host 'Delivery Controller (leer: Citrix wird nicht gelesen)') }
@@ -1504,7 +1717,7 @@ function Show-Text([hashtable]$Auftrag) {
     if ($fehler) { Write-Host $fehler; return }
 
     Write-Host ''
-    Write-Host "Das wird auf $env:COMPUTERNAME gelesen:"
+    Write-Host "$(Get-Listentitel $Auftrag.Modus):"
     foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
         Write-Host "  $($b.Titel): $($b.Beschreibung)"
         Write-Host "      $($b.Quellen -join ', ')"
@@ -1517,6 +1730,8 @@ function Show-Text([hashtable]$Auftrag) {
         if ($Auftrag.DeliveryController) { Write-Host "  Delivery Controller: $($Auftrag.DeliveryController)" }
         if ($Auftrag.Containerfreigabe) { Write-Host "  Freigabe der Container: $($Auftrag.Containerfreigabe)" }
     }
+    if ($Auftrag.Modus -eq 'EntraId') { Write-Host ('  ' + ($script:Anmeldetext -replace '«Lesen starten»', 'dem Start')) }
+    Write-Host "$(Get-Netzsatz $Auftrag.Modus)."
     Write-Host "Ausgabe: $($Auftrag.Zielordner)"
     Write-Host ''
     if ((Read-Host 'Mit J starten, alles andere bricht ab') -notmatch '^\s*[jJ]\s*$') { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return }
@@ -1626,7 +1841,7 @@ function Get-Fensteraufbau {
             <StackPanel Orientation="Horizontal">
               <RadioButton x:Name="ModusVerwaltung" GroupName="Modus" Content="Verwaltungsserver"/>
               <RadioButton x:Name="ModusWorker" GroupName="Modus" Content="Citrix-Worker"/>
-              <RadioButton GroupName="Modus" Content="Entra ID" IsEnabled="False" ToolTip="Folgt in einer späteren Version" ToolTipService.ShowOnDisabled="True"/>
+              <RadioButton x:Name="ModusEntra" GroupName="Modus" Content="Entra ID"/>
             </StackPanel>
           </Border>
           <StackPanel x:Name="Zeitraum" Margin="0,12,0,0">
@@ -1642,6 +1857,7 @@ function Get-Fensteraufbau {
               <TextBox x:Name="Worker" AutomationProperties.Name="Weitere Worker"/>
             </StackPanel>
           </StackPanel>
+          <TextBlock x:Name="Mandant" Margin="0,12,0,0" Foreground="#C6CEBB" TextWrapping="Wrap" Visibility="Collapsed"/>
           <Grid x:Name="Verwaltung" Margin="0,12,0,0" Visibility="Collapsed">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -1767,7 +1983,8 @@ function Show-Liste {
 function Set-Modus([string]$Modus) {
     $script:Auftrag.Modus = $Modus
     Show-Liste
-    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver')
+    Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver'); Show-Teil (Get-Teil 'Mandant') ($Modus -eq 'EntraId')
+    (Get-Teil 'Titel').Text = Get-Listentitel $Modus; (Get-Teil 'KeinInternet').Text = Get-Netzsatz $Modus
     (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false
 }
 
@@ -1786,19 +2003,20 @@ function Show-Workerzahl {
 
 function Show-Fenster([hashtable]$Auftrag) {
     $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false
-    (Get-Teil 'Titel').Text = "Das wird auf $env:COMPUTERNAME gelesen"
+    (Get-Teil 'Mandant').Text = $script:Anmeldetext
     (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
     (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
     (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
     (Get-Teil 'Controller').Text = "$($Auftrag.DeliveryController)"; (Get-Teil 'Freigabe').Text = "$($Auftrag.Containerfreigabe)"
     (Get-Teil 'Verzeichnis').IsChecked = ($Auftrag.ActiveDirectory -ne $false)
     if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
-    (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -ne 'Worker')
+    (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -eq 'Verwaltungsserver'); (Get-Teil 'ModusEntra').IsChecked = ($Auftrag.Modus -eq 'EntraId')
     Set-Modus $Auftrag.Modus
     Show-Workerzahl
 
     (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
     (Get-Teil 'ModusVerwaltung').Add_Checked({ Set-Modus 'Verwaltungsserver' })
+    (Get-Teil 'ModusEntra').Add_Checked({ Set-Modus 'EntraId' })
     (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
     (Get-Teil 'Controller').Add_TextChanged({ Update-Angaben }); (Get-Teil 'Freigabe').Add_TextChanged({ Update-Angaben })
     (Get-Teil 'Verzeichnis').Add_Checked({ Update-Angaben }); (Get-Teil 'Verzeichnis').Add_Unchecked({ Update-Angaben })
@@ -1844,7 +2062,7 @@ function Invoke-Fensterlauf {
         $auftrag.Tage = [int]$tage
         $auftrag.Worker = @(Get-Workerliste (Get-Teil 'Worker').Text)
     }
-    else { Update-Angaben }
+    elseif ($auftrag.Modus -eq 'Verwaltungsserver') { Update-Angaben }
     $fehler = Get-Auftragsfehler $auftrag
     if ($fehler) { $meldung.Text = $fehler; return }
 

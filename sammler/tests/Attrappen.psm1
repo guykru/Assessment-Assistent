@@ -62,11 +62,14 @@ function Get-FremdeTypen($Quelltext, $Liste) {
         if ($Liste.Methoden -notcontains $name) { $name }
     }
 }
-# Die einzige Stelle mit Netzzugriff steht wörtlich fest: nur GET, ohne Umleitung
+# Die Stellen mit Netzzugriff stehen wörtlich fest: nur GET, zum Delivery Controller ohne Umleitung. Vom Modul Microsoft Graph sind nur vier Befehle erlaubt
 function Get-FremdeAnfragen($Quelltext) {
     $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
+    $mg = @{ 'Connect-MgGraph -ContextScope Process -NoWelcome' = 'Connect-Mandant'; 'Get-MgContext' = 'Connect-Mandant'; 'Disconnect-MgGraph' = 'Disconnect-Mandant'
+        'Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable' = 'Get-Graph' }
     foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
         if ($c.GetCommandName() -match '^(Invoke-(WebRequest|RestMethod)|iwr|irm|curl|wget|Start-BitsTransfer)$' -and ($c.Extent.Text -ne $fest -or (Get-Funktion $c) -ne 'Get-CitrixSeite')) { $c.Extent.Text }
+        if ($c.GetCommandName() -match '^\w+-Mg' -and $mg[$c.Extent.Text] -ne (Get-Funktion $c)) { $c.Extent.Text }
     }
 }
 function Get-NeueSyntax($Quelltext) {
@@ -393,8 +396,10 @@ function Get-WinEvent {
 }
 
 # --- Gruppenrichtlinien ---
-function Import-Module { [CmdletBinding()] param($Name)
-    if ($script:lage.ModulFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Modules_ModuleNotFound' 'ResourceUnavailable' ([IO.FileNotFoundException]::new('Modul auf SRV-GEHEIM01 fehlt')))) } }
+function Import-Module { [CmdletBinding()] param($Name, $MinimumVersion, [switch]$PassThru)
+    if ($Name -eq 'Microsoft.Graph.Authentication') { $script:graphrufe += 'Modul' }
+    if ($script:lage.ModulFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Modules_ModuleNotFound' 'ResourceUnavailable' ([IO.FileNotFoundException]::new('Modul auf SRV-GEHEIM01 fehlt')))) }
+    if ($PassThru) { New-Objekt @{ Version = [version]'2.30.0' } } }
 function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object { New-Objekt @{ Id = "$_$('0' * 7)-0000-0000-0000-000000000000"; DisplayName = "GPO $_" } } }
 function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
     if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
@@ -470,6 +475,74 @@ function Invoke-WebRequest { [CmdletBinding()] param($Uri, $Method, [switch]$Use
         $t = $antwort | ConvertTo-Json -Depth 5
     }
     New-Objekt @{ StatusCode = 200; RawContentStream = [IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($t)) }
+}
+
+# --- Microsoft Graph ---
+$script:graphrufe = @()
+function Get-Graphrufe { $a = $script:graphrufe; $script:graphrufe = @(); $a }
+class Graphfehler : Exception { [object]$Response; Graphfehler([int]$Status) : base('Fehler bei erika.muster@geheim.test') { $this.Response = [pscustomobject]@{ StatusCode = [Net.HttpStatusCode]$Status } } }
+function Connect-MgGraph { [CmdletBinding()] param($ContextScope, [switch]$NoWelcome, $Scopes)
+    $script:graphrufe += "Anmelden $ContextScope $NoWelcome $Scopes".Trim()
+    if ($script:lage.Graph.Abgebrochen) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Authentication' 'AuthenticationError' ([OperationCanceledException]::new('erika.muster@geheim.test')))) } 'Willkommen' }
+function Get-MgContext { $r = $script:lage.Graph.Rechte; if ($null -eq $r) { $r = 'openid', 'User.Read', 'Policy.Read.All', 'RoleManagement.Read.Directory' }
+    New-Objekt @{ TenantId = '11111111-2222-3333-4444-555555555555'; Account = 'erika.muster@geheim.test'; Scopes = $r } }
+function Disconnect-MgGraph { [CmdletBinding()] param() $script:graphrufe += 'Abmelden'; New-Objekt @{ Account = 'erika.muster@geheim.test' } }
+function Get-Kennung([int]$Nr) { "$Nr$Nr$Nr$Nr$Nr$Nr$Nr$Nr-0000-0000-0000-000000000000" }
+$script:rolle = @{ Global = '62e90394-69f5-4237-9190-012177145e10'; Sicherheit = '194ae4cb-b126-40b2-bd5b-6091b380977d'; Exchange = '29232cdf-9323-42fd-ade2-1d097af3e4de'; Helpdesk = '729827e3-9c14-49f7-bb1b-9608f156bbb8'
+    Anwendungen = '9b895d92-2cd3-44c7-9d02-a6ac2d5ea5c3'; Benutzer = 'fe930be7-5e62-47db-91af-98c3a49a38b1'; Leser = '88d8e3e3-8f55-4a1e-953a-9b9898b8876b' }
+function New-Rollenzeile([string]$Rolle, [int]$Nr, [string]$Name, $Weitere, [string]$Art = 'user', [string]$Bereich = '/') {
+    $p = @{ '@odata.type' = "#microsoft.graph.$Art"; id = (Get-Kennung $Nr); displayName = 'Erika Geheim'; mail = 'hans.muster@geheim.test'; userPrincipalName = $Name; accountEnabled = $true; userType = 'Member'; onPremisesSyncEnabled = $null }
+    foreach ($k in $Weitere.Keys) { $p[$k] = $Weitere[$k] }
+    if ($Art -ne 'user') { foreach ($k in 'userPrincipalName', 'accountEnabled', 'userType', 'onPremisesSyncEnabled') { $p.Remove($k) } }
+    @{ id = 'x'; roleDefinitionId = $script:rolle[$Rolle]; principalId = $p.id; directoryScopeId = $Bereich; principal = $p }
+}
+function New-Zugriffsrichtlinie([string]$Name, [string]$Zustand, $Benutzer, $Bedingungen, $Vorgaben) {
+    $u = @{ includeUsers = @('All'); excludeUsers = @(); includeGroups = @(); excludeGroups = @(); includeRoles = @(); excludeRoles = @(); includeGuestsOrExternalUsers = $null; excludeGuestsOrExternalUsers = $null }
+    foreach ($k in $Benutzer.Keys) { $u[$k] = $Benutzer[$k] }
+    $c = @{ '@odata.type' = 'x'; users = $u; applications = @{ includeApplications = @('All'); excludeApplications = @(); includeUserActions = @(); applicationFilter = $null }; clientAppTypes = @('all'); signInRiskLevels = @(); userRiskLevels = @(); platforms = $null; locations = $null; devices = $null; authenticationFlows = $null; insiderRiskLevels = $null }
+    foreach ($k in $Bedingungen.Keys) { $c[$k] = $Bedingungen[$k] }
+    $g = @{ operator = 'OR'; builtInControls = @('mfa'); customAuthenticationFactors = @(); termsOfUse = @(); authenticationStrength = $null }
+    foreach ($k in $Vorgaben.Keys) { $g[$k] = $Vorgaben[$k] }
+    @{ id = (Get-Kennung 9); displayName = $Name; state = $Zustand; conditions = $c; grantControls = $g; sessionControls = $null }
+}
+function Get-Graphdaten([string]$Pfad) {
+    switch -Wildcard ($Pfad) {
+        'policies/identitySecurityDefaultsEnforcementPolicy' { @{ id = 'x'; isEnabled = $false } }
+        'identity/conditionalAccess/policies' {
+            @{ value = @(
+                    New-Zugriffsrichtlinie 'Mehrstufig für alle, ohne hans.muster@geheim.test' 'enabled' @{ excludeUsers = @((Get-Kennung 7), (Get-Kennung 8), 'GuestsOrExternalUsers'); excludeGroups = @(Get-Kennung 6); excludeRoles = @($script:rolle.Leser) } @{} @{}
+                    New-Zugriffsrichtlinie 'Gerätecode sperren' 'enabled' @{} @{ authenticationFlows = @{ transferMethods = 'deviceCodeFlow,authenticationTransfer' } } @{ builtInControls = @('block') }
+                    New-Zugriffsrichtlinie 'Administratoren' 'enabledForReportingButNotEnforced' @{ includeUsers = @((Get-Kennung 5), 'GuestsOrExternalUsers'); includeRoles = @($script:rolle.Global) } @{
+                        locations = @{ includeLocations = @('All'); excludeLocations = @('AllTrusted') }; platforms = @{ includePlatforms = @('all'); excludePlatforms = @() }; devices = @{ deviceFilter = @{ mode = 'exclude'; rule = 'GEHEIM' } }; signInRiskLevels = @('high'); neueBedingung = @('x') } @{
+                        operator = 'AND'; builtInControls = @('compliantDevice'); termsOfUse = @('x'); authenticationStrength = @{ displayName = 'Phishing'; requirementsSatisfied = 'mfa' } }) } }
+        'policies/authenticationMethodsPolicy' { @{ policyMigrationState = 'migrationComplete'; authenticationMethodConfigurations = @(@{ id = 'Fido2'; state = 'enabled' }, @{ id = 'Sms'; state = 'enabled' }, @{ id = 'Voice'; state = 'disabled' }) } }
+        'policies/authorizationPolicy' { @{ allowInvitesFrom = 'everyone'; guestUserRoleId = '10dae51f-b6af-4016-8d66-8c2a99b929b3'; defaultUserRolePermissions = @{ allowedToCreateApps = $true; allowedToCreateTenants = $false; permissionGrantPoliciesAssigned = @('ManagePermissionGrantsForSelf.microsoft-user-default-legacy') } } }
+        'roleManagement/directory/roleAssignments?$expand=principal' {
+            $weiter = 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$expand=principal&$skiptoken=2'; if ($script:lage.Graph.Fremd) { $weiter = $script:lage.Graph.Fremd }
+            @{ '@odata.nextLink' = $weiter; value = @(
+                    New-Rollenzeile Global 1 'a.beispiel@muster.example' @{ onPremisesSyncEnabled = $true }
+                    New-Rollenzeile Global 2 'notfall1@muster.example'
+                    New-Rollenzeile Sicherheit 3 'g.gast_fremd.example#EXT#@muster.example' @{ userType = 'Guest' }
+                    New-Rollenzeile Exchange 4 '' @{} 'group') } }
+        '*roleAssignments*skiptoken=2' {
+            @{ value = @(
+                    New-Rollenzeile Anwendungen 5 '' @{} 'servicePrincipal'
+                    New-Rollenzeile Helpdesk 6 '' @{ userPrincipalName = $null; accountEnabled = $null; userType = $null }
+                    New-Rollenzeile Leser 7 'z.leser@muster.example'
+                    New-Rollenzeile Benutzer 8 'v.einheit@muster.example' @{} 'user' '/administrativeUnits/x'
+                    New-Rollenzeile Helpdesk 9 'u.unauffaellig@muster.example') } }
+        'roleManagement/directory/roleEligibilitySchedules?$expand=principal' {
+            @{ value = @(
+                    New-Rollenzeile Global 1 'a.beispiel@muster.example' @{ onPremisesSyncEnabled = $true }
+                    New-Rollenzeile Global 10 'd.abruf@muster.example' @{ accountEnabled = $false }) } }
+        default { throw "Unerwartete Abfrage $Pfad" }
+    }
+}
+function Invoke-MgGraphRequest { [CmdletBinding()] param($Method, $Uri, $OutputType)
+    $script:graphrufe += "$Method $Uri"
+    $pfad = "$Uri" -replace '^/v1\.0/', ''
+    foreach ($k in $script:lage.Graph.Status.Keys) { if ($pfad -like "*$k*") { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Graph' 'InvalidOperation' ([Graphfehler]::new($script:lage.Graph.Status[$k])))) } }
+    Get-Graphdaten $pfad
 }
 
 # --- Eingaben, Prozesse und Fenster ---

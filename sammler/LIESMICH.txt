@@ -2,7 +2,8 @@
 =================
 
 Der Sammler liest Einstellungen und Ereignisse. Er ändert und installiert nichts
-und überträgt keine gesammelten Daten. Er baut keine Verbindung ins Internet auf.
+und überträgt keine gesammelten Daten. Ins Internet geht er nur im Modus «Entra ID», mit
+lesenden Abfragen an Microsoft und erst nach Ihrer Anmeldung.
 
 Vor dem Start
   1. Das ZIP ganz entpacken, zum Beispiel nach C:\Temp\Sammler.
@@ -17,6 +18,7 @@ Starten
   Auf einem Citrix-Worker:     Modus «Citrix-Worker»
   Auf einem Server mit der
   Gruppenrichtlinienverwaltung: Modus «Verwaltungsserver»
+  Auf einem Gerät mit Internet: Modus «Entra ID»
 
   Das Fenster zeigt, was gelesen wird. Gelesen wird erst, wenn Sie es bestätigen.
 
@@ -38,9 +40,34 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             gewöhnliches Domänenkonto genügt meistens. Wählen Sie den
                             Punkt ab, wenn Sie keine Kontonamen weitergeben wollen.
 
+Entra ID, vorbereiten
+  Nötig ist das PowerShell-Modul «Microsoft.Graph.Authentication» ab Version 2 für
+  Windows PowerShell. Der Sammler installiert es nicht.
+  1. Ein Konto mit der Rolle «Globaler Leser» bereitstellen.
+  2. Ein globaler Administrator stimmt zwei Leserechten einmal zu:
+       Connect-MgGraph -Scopes Policy.Read.All, RoleManagement.Read.Directory
+       Disconnect-MgGraph
+     Im Fenster von Microsoft setzt er das Häkchen
+     «Zustimmung im Namen Ihrer Organisation».
+  Der Sammler fordert selbst keine Rechte an. Fehlt eines, meldet er «nicht gelesen».
+
+Entra ID, lesen
+  Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Sie kann hinter anderen
+  Fenstern liegen. Der Sammler speichert weder Kennwort noch Anmeldung und meldet sich am
+  Ende ab. Er liest Sicherheitsstandards, bedingten Zugriff, Anmeldeverfahren, Rechte von
+  Benutzern und Gästen und wer eine Administratorrolle hat. Die Anmeldenamen von globalen
+  Administratoren, Gästen und synchronisierten Administratoren kommen ins ZIP.
+
+Entra ID, Zustimmung wieder entfernen
+  Sie bleibt im Mandanten, bis Sie sie entfernen: Microsoft Entra Admin Center,
+  «Unternehmensanwendungen», «Microsoft Graph Command Line Tools», «Berechtigungen». Dort
+  bei beiden Rechten «Berechtigung widerrufen» wählen. Nutzen Ihre eigenen Skripte
+  dieselben Rechte, brauchen sie danach eine neue Zustimmung.
+
 Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DeliveryController ddc01 -Containerfreigabe \\server\freigabe$
+  Sammler-starten.cmd -Textmodus -Modus EntraId
   Mit -OhneActiveDirectory bleibt Active Directory ungelesen.
 
 Weitere Worker
@@ -49,8 +76,8 @@ Weitere Worker
   «Remote-Ereignisprotokollverwaltung».
 
 Ergebnis im Ordner des Sammlers
-  <System>_<Datum>.zip      Servernamen und Einstellungen, mit Active Directory auch
-                            Namen von Konten. Geben Sie das ZIP von Hand an fleXunite
+  <System>_<Datum>.zip      Servernamen und Einstellungen, mit Active Directory und
+                            Entra ID auch Namen von Konten. Geben Sie das ZIP von Hand an fleXunite
                             weiter.
   Testbericht_<Datum>.txt   Ablauf ohne Namen und Werte. Hilft, wenn etwas fehlt.
                             Nennt auch die Startart für Skripte (Execution Policy) und
@@ -58,9 +85,10 @@ Ergebnis im Ordner des Sammlers
 
 Nicht im ZIP
   Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
-  Benutzer erscheinen nur als Nummer. Einzige Ausnahme: Aus Active Directory stehen die
-  Anmeldenamen auffälliger Konten im ZIP, zum Beispiel von Administratoren oder von
-  Konten ohne sicheres Kennwort. Steht in einer Gruppenrichtlinie ein Kennwort, nennt
+  Benutzer erscheinen nur als Nummer. Einzige Ausnahme: Aus Active Directory und Entra ID
+  stehen die Anmeldenamen betroffener Konten im ZIP, zum Beispiel von Administratoren oder
+  von Konten ohne sicheres Kennwort. Von Ausnahmen im bedingten Zugriff steht nur die Zahl
+  im ZIP. Steht in einer Gruppenrichtlinie ein Kennwort, nennt
   der Sammler nur die Richtlinie, nie das Kennwort. Von FSLogix-Containern stehen nur Zahlen im ZIP,
   keine Ordner- und Dateinamen. Von Zertifikaten steht nur der öffentliche Teil
   im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
