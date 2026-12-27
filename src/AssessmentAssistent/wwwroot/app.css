@@ -110,6 +110,7 @@ label.zahlfeld > input { width: 80px; margin: 0; }
 .fehler { color: var(--hoch); font-weight: 600; }
 .rueckfrage { margin-top: 18px; border: 1px solid var(--text); border-radius: 8px; padding: 16px 18px; }
 .rueckfrage .reihe { margin-top: 14px; }
+.rueckfrage table + p { margin-top: 14px; }
 .rueckfrage tbody th { font-size: inherit; color: inherit; }
 
 pre { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--grund); border: 1px solid var(--linie); border-radius: 6px; padding: 8px 12px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }

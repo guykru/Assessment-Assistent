@@ -184,7 +184,7 @@ public static class Aktendatei
 
 Aufbau: `AAKT`, Version 1, Salz (16), Runden (4), Nonce (12), danach Blöcke zu 1 MiB aus Länge, Geheimtext und Tag. Kopf, Blocknummer und «letzter Block» sind mitgeschützt. Ablauf wie `BackupFile.cs` in Release Master, ohne den Weg ohne Passwort.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Theory] [InlineData(0)] [InlineData(1)] [InlineData(1048576)] [InlineData(1048577)] [InlineData(3000000)]
@@ -199,10 +199,10 @@ void Hin_und_zurueck_ergibt_denselben_Inhalt(int laenge)
 [Fact] void Neuere_Dateiversion_verlangt_ein_Update()
 ```
 
-- [ ] **Step 2:** `--filter AktendateiTests`. Expected: FAIL, Typ fehlt
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Verschlüsselte Aktendatei»
+- [x] **Step 2:** `--filter AktendateiTests`. Expected: FAIL, Typ fehlt
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Verschlüsselte Aktendatei»
 
 ### Task 5: Akte herausschreiben
 
@@ -225,7 +225,7 @@ public sealed class Aktenweitergabe(Datenbank db)
 
 Die Zwischendatei `weitergabe-<Zufall>.db` liegt im Datenordner, also so geschützt wie die Akten selbst. Sie entsteht mit `Datenbank.Anlegen()`, wird mit `ATTACH` aus einem Lesestand gefüllt und verschwindet in jedem Fall. In ihrer Tabelle `einstellung` stehen nur `ausgegeben_am` und `app_version`. Die fertige Datei ist ein Strom, der sich beim Schliessen selbst löscht. Name: `Muster AG - Akte - 2026-12-27.akte`, Zeichen bereinigt wie `Berichtsinhalt.Dateiname`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Datei_enthaelt_genau_eine_Akte_und_alle_ihre_Zeilen()     // je Tabelle Anzahl gleich wie in der Quelle
@@ -237,10 +237,10 @@ Die Zwischendatei `weitergabe-<Zufall>.db` liegt im Datenordner, also so geschü
 [Fact] void Unbekannte_Akte_ergibt_404()
 ```
 
-- [ ] **Step 2:** `--filter AktenweitergabeTests`. Expected: FAIL
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Akte als Datei ausgeben»
+- [x] **Step 2:** `--filter AktenweitergabeTests`. Expected: FAIL
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Akte als Datei ausgeben»
 
 ### Task 6: Akte einlesen
 
@@ -262,7 +262,7 @@ public (Eingelesen? Neu, Vorhanden? Schon) Einlesen(Stream datei, string passwor
 
 Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen Transaktion alte Akte löschen und neue Zeilen schreiben. Kopiert werden nur bekannte Tabellen mit ausdrücklich genannten Spalten. Neue Nummern: alte Nummer plus höchste je vergebene der Tabelle, so stimmen die Bezüge. Die Prüfung öffnet die Datei mit `trusted_schema=OFF` und verlangt: `quick_check` ist «ok», keine Trigger und Sichten, genau eine Akte, Name wie bei `Aktenablage.Anlegen`, bekannte Stände, `ergebnis.inhalt` lesbar und jede Quelle beginnt mit `https://`. Sonst: «Die Datei enthält keine lesbare Akte.»
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Zweite_App_zeigt_dieselbe_Akte()
@@ -278,10 +278,10 @@ Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen 
 [Fact] void Kein_Rest_der_entschluesselten_Datei()                     // nach Erfolg, Ablehnung und Fehler
 ```
 
-- [ ] **Step 2:** `--filter AktenweitergabeTests`. Expected: FAIL
-- [ ] **Step 3: Umsetzen.** `Datenbank.Anlegen()` meldet bei einer neueren Datei «Diese Akten stammen …». Für eine einzelne Datei passt der Text nicht: «Diese Datei stammt aus einer neueren Version der App. Bitte zuerst die App aktualisieren.»
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Akte einlesen und ersetzen»
+- [x] **Step 2:** `--filter AktenweitergabeTests`. Expected: FAIL
+- [x] **Step 3: Umsetzen.** `Datenbank.Anlegen()` meldet bei einer neueren Datei «Diese Akten stammen …». Für eine einzelne Datei passt der Text nicht: «Diese Datei stammt aus einer neueren Version der App. Bitte zuerst die App aktualisieren.»
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Akte einlesen und ersetzen»
 
 ### Task 7: Schnittstelle und Oberfläche
 
@@ -297,7 +297,7 @@ Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen 
   - `POST /api/akten/einlesen?ersetzen=false` als `multipart/form-data` mit den Feldern `passwort` und `datei`, höchstens 1 GB. Antwort `{ akteId, kunde }` oder 409 mit `{ fehler, vorhanden }`
   - JS: `karteWeitergeben(akte)`, `karteEinlesen()`, `passwortVorschlag()`: fünf Gruppen zu vier Zeichen aus `crypto.getRandomValues`, gleichmässig verteilt, ohne `0 O 1 l I`
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Ausgeben_und_Einlesen_in_der_Demo_ergibt_409()
@@ -309,10 +309,10 @@ Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen 
 
   Durchlauf: Akte mit vorgeschlagenem Passwort ausgeben, Kunde löschen, Datei einlesen, Befunde wieder da. Nochmals einlesen: Gegenüberstellung, «Abbrechen» ändert nichts, «Ersetzen» öffnet die Akte. Falsches Passwort: Meldung, Datei bleibt gewählt. In der Demo steht statt der Felder «Im Demo-Modus gesperrt.»
 
-- [ ] **Step 2:** `--filter WeitergabeApiTests` und Durchlauf. Expected: FAIL
-- [ ] **Step 3: Umsetzen** nach `akte-weitergeben.png` und `akte-einlesen.png`. Das Passwort ist beim Ausgeben sichtbar, damit es sich weitergeben lässt, und ist nach dem Verlassen der Seite weg
-- [ ] **Step 4:** Expected: PASS, «Durchlauf grün»
-- [ ] **Step 5: Commit** «Akte weitergeben und einlesen in der App»
+- [x] **Step 2:** `--filter WeitergabeApiTests` und Durchlauf. Expected: FAIL
+- [x] **Step 3: Umsetzen** nach `akte-weitergeben.png` und `akte-einlesen.png`. Das Passwort ist beim Ausgeben sichtbar, damit es sich weitergeben lässt, und ist nach dem Verlassen der Seite weg
+- [x] **Step 4:** Expected: PASS, «Durchlauf grün»
+- [x] **Step 5: Commit** «Akte weitergeben und einlesen in der App»
 
 ### Task 8: Warnfrist einstellen
 
@@ -323,7 +323,7 @@ Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen 
 **Interfaces:**
 - Produces: `PUT /api/einstellungen/warnfrist` mit `{ "tage": 180 }`, erlaubt 1 bis 3650
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Warnfrist_wirkt_auf_den_Hinweis_und_laesst_die_Schwellen_stehen()
@@ -332,10 +332,10 @@ Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen 
     // Schwellen stecken in der Prüfsumme: vor dem Rechnen gilt dort immer der Standardwert
 ```
 
-- [ ] **Step 2:** Expected: FAIL
-- [ ] **Step 3: Umsetzen** nach `einstellungen-warnfrist.png`
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Warnfrist einstellbar»
+- [x] **Step 2:** Expected: FAIL
+- [x] **Step 3: Umsetzen** nach `einstellungen-warnfrist.png`
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Warnfrist einstellbar»
 
 ### Task 9: Auslieferung und Abnahme
 
@@ -344,11 +344,19 @@ Reihenfolge: entschlüsseln, Datei prüfen, vergleichen, dann in einer einzigen 
 - Modify: `tests/container.sh`, `tests/paket-windows.ps1`, `tests/paket-mac.sh`, `README.md`, `docker/LIESMICH.md`, Konzept (Abschnitte 7, 13, 16 bis 18, 20), Gesamtplan
 - Nur mit Guys Wortlaut: Urheberhinweis in `sammler/Sammler.ps1` (Zeile «Urheberhinweis: offen»), Fuss der Einstellungen, letzte Seite des vollen Berichts
 
-- [ ] **Step 1: Failing test:** Die drei Paketprüfungen verlangen `/praesentation.html` mit Status 200. `container.sh` gibt zusätzlich eine Akte aus und liest sie in einem zweiten, leeren Datenordner ein. Gegenprobe, damit der Test etwas beweist: mit falschem Passwort muss er rot werden. Expected danach: PASS
-- [ ] **Step 2: `docs/ABNAHME.md`:** die sechs Punkte aus Konzept Abschnitt 13, je mit Weg der Prüfung, Verantwortlichem und Feld für Datum. Dazu: Pakete bauen (Label `pakete`), Installation auf Windows und Mac, Berichte in Microsoft Word öffnen, Regeln fachlich prüfen, Signierschlüssel, Update von einer Version zur nächsten
-- [ ] **Step 3: Alles prüfen:** `dotnet test`, Sammler voll und eingeschränkt, Sammlervertrag, Durchlauf, `container.sh`. Expected: 0 Fehler
-- [ ] **Step 4: Commit, Pull Request** mit Bildern. Klappt die Zahlung bei GitHub, Label `pakete` setzen. Merge erst nach Guys Karte
+- [x] **Step 1: Failing test:** Die drei Paketprüfungen verlangen `/praesentation.html` mit Status 200. `container.sh` gibt zusätzlich eine Akte aus und liest sie in einem zweiten, leeren Datenordner ein. Gegenprobe, damit der Test etwas beweist: mit falschem Passwort muss er rot werden. Expected danach: PASS
+- [x] **Step 2: `docs/ABNAHME.md`:** die sechs Punkte aus Konzept Abschnitt 13, je mit Weg der Prüfung, Verantwortlichem und Feld für Datum. Dazu: Pakete bauen (Label `pakete`), Installation auf Windows und Mac, Berichte in Microsoft Word öffnen, Regeln fachlich prüfen, Signierschlüssel, Update von einer Version zur nächsten
+- [x] **Step 3: Alles prüfen:** `dotnet test`, Sammler voll und eingeschränkt, Sammlervertrag, Durchlauf, `container.sh`. Expected: 0 Fehler
+- [x] **Step 4: Commit, Pull Request** mit Bildern. Klappt die Zahlung bei GitHub, Label `pakete` setzen. Merge erst nach Guys Karte
 - [ ] **Step 5:** Guy an die unabhängige Prüfung mit 3 Prüfern vor der Auslieferung erinnern. Nicht selbst starten
+
+## Abweichungen beim Bau der Etappe 12
+
+- Statt `ATTACH` mit verschobenen Nummern liest die App die Zeilen und schreibt sie neu, die Nummern vergibt der Zielbestand. So verrät die Datei auch nicht, wie viele Kunden es auf dem ersten Gerät gibt
+- Die Spalten kommen aus dem eigenen Schema statt aus einer Liste im Code. Eine neue Spalte geht so nicht vergessen
+- Leerzeichen am Rand des Passworts zählen nicht, Umlaute sind auf Mac und Windows gleich
+- Die Warnfrist steckte zweimal in der Prüfsumme des Berichts, auch in der Stabilität. Beide Stellen zählen nicht mehr mit
+- Der Urheberhinweis bleibt offen, bis Guy den Wortlaut festlegt
 
 ## Abnahme
 
