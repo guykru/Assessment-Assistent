@@ -202,15 +202,18 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 
 ### Akten-Export (bestätigt, Punkt 3)
 
-- Eine Akte lässt sich als eine Datei ausgeben und auf einem anderen Laptop einlesen: Rohdaten, Ergebnisse, Bearbeitungen, benutzter Regelstand und benutzte Einstellungen.
-- Die Datei ist mit einem Passwort verschlüsselt und trägt eine Prüfsumme (Annahme).
-- Beim Einlesen einer schon vorhandenen Akte fragt die App nach: ersetzen oder abbrechen. Kein Zusammenführen (Annahme).
+- Eine Akte lässt sich als eine Datei ausgeben und auf einem anderen Laptop einlesen: Rohdaten, Ergebnisse, Bearbeitungen, benutzter Regelstand und benutzte Einstellungen. Gebaut mit Etappe 12.
+- Die Datei ist mit einem Passwort verschlüsselt, mindestens 12 Zeichen. Die App schlägt eines vor und speichert es nicht. Jede Änderung an der Datei fällt beim Einlesen auf (bestätigt mit Teilplan F).
+- GitHub-Leseschlüssel und KI-Schlüssel stehen nie in der Datei. Schwellen und Warnfrist des anderen Geräts bleiben unverändert.
+- Beim Einlesen einer schon vorhandenen Akte fragt die App nach: ersetzen oder abbrechen. Kein Zusammenführen (bestätigt mit Teilplan F). Die App stellt vorher beide Stände gegenüber.
 
 ### Einstellungen
 
 - Signatur des Sammlers (Abschnitt 6)
 - Schwellenwerte für Ereignisse (Abschnitt 9)
-- Warnfrist für alte Regeln, Standard 180 Tage (Annahme)
+- Schwellen für Auswertungen (Abschnitt 19)
+- Warnfrist für alte Regeln, Standard 180 Tage, «Erfahrungswert fleXunite» (bestätigt mit Teilplan F). Sie ändert keine Befunde und macht keinen Bericht veraltet
+- Updates (Abschnitt 20) und KI-Hinweise (Abschnitt 21)
 - Demo-Modus ein- und ausschalten (bestätigt, Abschnitt 18)
 
 Jede Akte speichert, mit welchem Regelstand und welchen Einstellungen sie bewertet wurde. Ändern sich Einstellungen, bleibt eine bewertete Akte unverändert, bis der Berater sie neu bewertet (Annahme).
@@ -334,7 +337,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 - Von dort gelangt nur der Testbericht ohne Inhalte zurück in die Entwicklung. Die ZIP-Dateien wertet Guy allein aus.
 - **Risiko dieses Wegs:** Fehler des Sammlers zeigen sich erstmals bei einem Kunden. Deshalb läuft der Sammler dort zuerst auf einem einzelnen Testsystem, bevor er auf mehrere Worker geht (Annahme).
 
-**Fertig ist die erste Version, wenn**
+**Fertig ist die erste Version, wenn** (Weg der Prüfung und was sonst noch fehlt: `docs/ABNAHME.md`)
 
 - [ ] der Sammler auf den Testsystemen in allen Modi läuft und nachweislich nichts ändert
 - [ ] jede Regel eine Quelle hat und fachlich geprüft ist
@@ -382,7 +385,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 
 - Aufbau der Datenbank und der Projektmappe
 - Format der Dateien im ZIP, solange sie lesbar und mit Prüfsummen versehen sind
-- Format und Verschlüsselungsverfahren der Exportdatei
+- Format und Verschlüsselungsverfahren der Exportdatei. Umgesetzt: SQLite-Datei mit einer einzigen Akte, AES-256-GCM, Schlüssel aus dem Passwort über PBKDF2
 - Aufteilung des Sammlers in Funktionen, solange es eine einzelne lesbare Datei bleibt
 - Wahl der Testwerkzeuge
 
@@ -403,7 +406,7 @@ Vorbild ist Release Master (`src/ReleaseMaster/DemoMode.cs`, `Api/DemoApi.cs`, `
 
 - Kein Eintippen von «DEMO» und keine Rollen. Die App hat nur einen Benutzer, eine Rückfrage genügt
 - Das Wasserzeichen gilt auch für Word-Berichte
-- Akten-Export und Einlesen sind in der Demo gesperrt, damit keine erfundene Akte in den echten Bestand gelangt
+- Akten-Export und Einlesen sind in der Demo gesperrt, damit keine erfundene Akte in den echten Bestand gelangt (gebaut)
 - Auch die Präsentationsansicht zeigt das Band
 
 **Inhalt:** Muster AG, Beispiel AG, Test AG und Demo GmbH in allen vier Ständen, wie in den Mockups. Alles ist erfunden. Für Defender und FSLogix nutzt die Demo seit Etappe 6 die bestätigten Regeln, für Versionen und Ereignisse eigene Beispielregeln. Diese sind als «Beispiel, keine geprüfte Regel» gekennzeichnet und werden ausserhalb der Demo nie geladen.
@@ -451,7 +454,7 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 - Einstellungen, Bereich «Updates»: «Nach Updates suchen» und «Jetzt aktualisieren». Ohne Klick fragt die App GitHub nie an (Annahme)
 - Quelle sind die Releases des privaten Repositorys, mit einem Leseschlüssel (bestätigt)
 - Der Schlüssel ist ein «Fine-grained personal access token» nur für dieses Repository, mit Leserecht auf «Contents» (Annahme)
-- Ablage: Windows über den Datenschutz des Benutzerkontos (DPAPI), Mac im Schlüsselbund, Docker als Secret-Datei (Annahme). Er steht nie in Datenbank, Akte, Export, Protokoll oder Fehlermeldung und wird nach dem Speichern nicht mehr angezeigt
+- Ablage: Windows über den Datenschutz des Benutzerkontos (DPAPI), Mac im Schlüsselbund, Docker als Secret-Datei (Annahme). Er steht nie in Datenbank, Akte, weitergegebener Akte, Protokoll oder Fehlermeldung und wird nach dem Speichern nicht mehr angezeigt
 - Jedes Update trägt eine Signatur, die App prüft sie vor der Installation. Vorbild ist `Update/UpdateSignature.cs` aus Release Master (Annahme). Der private Schlüssel dafür liegt nur als Geheimnis bei GitHub
 - Vor jedem Update sichert die App die Datenbank (Annahme)
 - Ein abgelaufener Schlüssel ergibt eine klare Meldung. Die App läuft ohne Schlüssel normal weiter

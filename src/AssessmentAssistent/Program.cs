@@ -11,6 +11,7 @@ using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sammler;
 using AssessmentAssistent.Start;
 using AssessmentAssistent.Updates;
+using AssessmentAssistent.Weitergabe;
 
 // Ohne Angabe ist es der Klick auf das Symbol. Mit «dienst» läuft die App selbst, «beenden» ruft das Setup von Windows auf.
 if (args is [] or ["beenden"])
@@ -46,6 +47,7 @@ try
 {
     db.Anlegen();
     db.HoleBereinigenNach();
+    Aktenweitergabe.EntferneReste(ordner);
 }
 catch (Abgelehnt e)
 {
@@ -90,6 +92,7 @@ builder.Services.AddTransient<KiHinweise>();
 builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddTransient<Berichtsliste>();
 builder.Services.AddTransient<Praesentationssammler>();
+builder.Services.AddTransient<Aktenweitergabe>();
 builder.Services.AddTransient<Berichtswahl>();
 builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));
@@ -119,6 +122,7 @@ KiApi.Einbinden(app);
 EinstellungenApi.Einbinden(app);
 SammlerApi.Einbinden(app);
 UpdateApi.Einbinden(app);
+WeitergabeApi.Einbinden(app);
 
 app.Run();
 return 0;

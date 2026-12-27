@@ -10,7 +10,7 @@ public sealed record Akte(long Id, string Name, Aktenstand Stand, DateTime Erste
 
 public sealed class Aktenablage(Datenbank db)
 {
-    private const int LaengsterName = 200;
+    internal const int LaengsterName = 200;
     private const string Spalten = "SELECT id, name, stand, erstellt, daten_vom, ki_erlaubt FROM akte";
 
     public Akte Anlegen(string name)

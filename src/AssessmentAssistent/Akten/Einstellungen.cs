@@ -22,7 +22,8 @@ public sealed class Einstellungen(Datenbank db)
 
     public void Speichern(Schwellen s)
     {
-        if (s.MindestensWorker < 1 || s.MindestensAnzahl < 1 || s.WarnfristTage < 1) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (s.MindestensWorker < 1 || s.MindestensAnzahl < 1) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (s.WarnfristTage is < 1 or > 3650) throw new Abgelehnt(400, "Die Warnfrist muss zwischen 1 und 3650 Tagen liegen.");
         Schreiben(Schluessel, JsonSerializer.Serialize(s));
     }
 

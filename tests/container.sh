@@ -26,6 +26,7 @@ starte() {
 starte
 erwarte "Zustand" '"imContainer":true' "$(curl -s $url/api/zustand)"
 erwarte "Seite" 'Assessment Assistent' "$(curl -s $url/)"
+erwarte "Präsentation" 200 "$(curl -s -o /dev/null -w '%{http_code}' $url/praesentation.html)"
 erwarte "Sammler liegt bei" "$(sha256sum "$sammler" | cut -c1-64 | tr a-f A-F)" "$(curl -s $url/api/sammler)"
 erwarte "Sammler-Paket" 200 "$(curl -s -o /dev/null -w '%{http_code}' $url/api/sammler/paket)"
 erwarte "Port nur am eigenen Gerät" '127.0.0.1:5090' "$(docker compose port app 8080)"
@@ -49,4 +50,19 @@ starte
 erwarte "Leseschlüssel aus der Datei" '"schluesselVorhanden":true,"schluesselAenderbar":false' "$(curl -s $url/api/updates)"
 erwarte "KI-Schlüssel aus der Datei" '"schluesselVorhanden":true,"schluesselAenderbar":false' "$(curl -s $url/api/ki)"
 test ! -e daten/akten.db-wal
+# Eine Akte an ein zweites Gerät geben: ein leerer Datenordner
+passwort=erfunden-1234567
+akte=$(curl -s $url/api/akten | grep -o '"id":[0-9]*,"name":"Muster AG"' | grep -o '[0-9]*' | head -1)
+curl -sf -H 'Content-Type: application/json' -d "{\"passwort\":\"$passwort\"}" -o muster.akte $url/api/akten/$akte/weitergabe
+if grep -q 'Muster AG' muster.akte; then echo "FEHLER: Die Datei ist lesbar"; exit 1; fi
+docker compose down
+mv daten daten-erstes && mkdir daten
+starte
+erwarte "Zweites Gerät ist leer" '[]' "$(curl -s $url/api/akten)"
+lies() { curl -s -F "passwort=$1" -F datei=@muster.akte $url/api/akten/einlesen; }
+erwarte "Falsches Passwort" 'Das Passwort stimmt nicht' "$(lies falsch-1234567)"
+erwarte "Nach dem falschen Passwort ist nichts da" '[]' "$(curl -s $url/api/akten)"
+erwarte "Akte einlesen" '"kunde":"Muster AG"' "$(lies "${LESEPASSWORT:-$passwort}")" # LESEPASSWORT: Gegenprobe, muss rot werden
+erwarte "Akte ist auf dem zweiten Gerät" 'Muster AG' "$(curl -s $url/api/akten)"
+if ls daten | grep weitergabe; then echo "FEHLER: Eine Zwischendatei blieb liegen"; exit 1; fi
 echo "Container grün"

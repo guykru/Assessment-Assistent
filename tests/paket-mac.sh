@@ -30,6 +30,7 @@ warte_auf() { # <Version>
 "$app/Contents/MacOS/AssessmentAssistent"
 warte_auf "$version"
 curl -fsS $url/ | grep -q 'Assessment Assistent'
+curl -fsS -o /dev/null $url/praesentation.html
 sende POST demo/ein
 curl -fsS $url/api/akten | grep -q 'Beispiel AG'
 sende POST demo/aus

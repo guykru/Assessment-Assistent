@@ -58,18 +58,25 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
 
     public string Artname => Art == Berichtsart.EineSeite ? "Eine Seite" : "Voller Bericht";
 
-    /// <summary>Ändert sich mit jeder Aussage des Berichts. Eine neue Bewertung mit gleichem Ergebnis zählt nicht als Änderung.</summary>
-    public string Pruefsumme() => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(Sichtbar() with { BewertetAm = default })));
+    /// <summary>Ändert sich mit jeder Aussage des Berichts. Eine neue Bewertung mit gleichem Ergebnis zählt nicht als Änderung, die Warnfrist auch nicht: Sie steht in keinem Bericht.</summary>
+    public string Pruefsumme()
+    {
+        static Schwellen OhneWarnfrist(Schwellen s) => s with { WarnfristTage = new Schwellen().WarnfristTage };
+        var inhalt = Sichtbar() with { BewertetAm = default, Schwellen = OhneWarnfrist(Schwellen), Stabilitaet = Stabilitaet is { } s ? s with { Schwellen = OhneWarnfrist(s.Schwellen) } : null };
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inhalt)));
+    }
 
     /// <summary>«Eine Seite» zeigt zu einem Befund weder Wert noch Vorgabe noch Systeme.</summary>
     internal Berichtsinhalt Sichtbar() => Art != Berichtsart.EineSeite ? this
         : this with { Gewaehlt = [.. Gewaehlt.Select(b => b with { Gelesen = "", Vorgabe = "", Luecken = "", AkzeptiertWeil = null, Betroffen = 0, Geprueft = 0, Erfahrungswert = false })] };
 
-    public string Dateiname(string endung)
+    public string Dateiname(string endung) => Dateiname(Kunde, Artname, DateOnly.FromDateTime(DatenVom), endung, Demo);
+
+    internal static string Dateiname(string kunde, string art, DateOnly tag, string endung, bool demo)
     {
         // Was Windows in Dateinamen nicht erlaubt, unabhängig vom System, auf dem die App läuft.
-        var name = string.Concat(Kunde.Take(LaengsterName).Select(z => char.IsControl(z) || char.IsSurrogate(z) || "\\/:*?\"<>|".Contains(z) ? '_' : z));
-        return $"{(Demo ? "DEMO " : "")}{name} - {Artname} - {DatenVom:yyyy-MM-dd}.{endung}";
+        var name = string.Concat(kunde.Take(LaengsterName).Select(z => char.IsControl(z) || char.IsSurrogate(z) || "\\/:*?\"<>|".Contains(z) ? '_' : z));
+        return $"{(demo ? "DEMO " : "")}{name} - {art} - {tag:yyyy-MM-dd}.{endung}";
     }
 }
 

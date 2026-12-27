@@ -83,6 +83,19 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Fact]
+    public void Andere_Warnfrist_macht_keinen_Bericht_veraltet()
+    {
+        Bewerte();
+        var vorher = Sammle().Pruefsumme();
+        new Einstellungen(_test.Db).Speichern(new(WarnfristTage: 90));
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        Assert.Equal((90, vorher), (Sammle().Schwellen.WarnfristTage, Sammle().Pruefsumme()));
+        new Einstellungen(_test.Db).Speichern(new(MindestensAnzahl: 11, WarnfristTage: 90));
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        Assert.NotEqual(vorher, Sammle().Pruefsumme());
+    }
+
+    [Fact]
     public void Befund_nennt_Wert_Vorgabe_und_Systeme()
     {
         Bewerte();

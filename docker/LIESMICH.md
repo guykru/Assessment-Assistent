@@ -30,7 +30,8 @@ mkdir daten && echo "BENUTZER=$(id -u):$(id -g)" > .env
 - **Neue Version:** wie in Schritt 3, mit der neuen Datei. Die Akten bleiben
 - **Neue Version aus der App laden:** siehe unten
 - **Beenden:** `docker compose stop`, wieder starten mit `docker compose up -d`
-- **Sichern:** `docker compose stop`, dann den Ordner `daten` kopieren
+- **Sichern:** `docker compose stop`, dann den Ordner `daten` kopieren. Die Kopie ist nicht verschlüsselt
+- **Eine einzelne Akte weitergeben:** in der Kundenakte unter «Akte weitergeben», verschlüsselt mit einem Passwort
 
 ## Updates in der App suchen
 

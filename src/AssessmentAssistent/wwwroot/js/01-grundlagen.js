@@ -17,13 +17,13 @@ let bestand = null;
 
 /** Fragt die App. Bei einer Ablehnung trägt der Fehler die Meldung und die Antwort. */
 async function anfrage(pfad, methode = 'GET', inhalt) {
-  const datei = inhalt instanceof Blob;
+  const roh = inhalt instanceof Blob || inhalt instanceof FormData;
   let antwort;
   try {
     antwort = await fetch('/api/' + pfad, {
       method: methode,
-      headers: { ...(bestand && { 'X-Bestand': bestand }), ...(inhalt !== undefined && !datei && { 'Content-Type': 'application/json' }) },
-      body: inhalt === undefined || datei ? inhalt : JSON.stringify(inhalt),
+      headers: { ...(bestand && { 'X-Bestand': bestand }), ...(inhalt !== undefined && !roh && { 'Content-Type': 'application/json' }) },
+      body: inhalt === undefined || roh ? inhalt : JSON.stringify(inhalt),
     });
   } catch {
     throw new Error('Die App antwortet nicht. Läuft sie noch?');

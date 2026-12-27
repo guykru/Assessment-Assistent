@@ -51,7 +51,7 @@ async function seiteNeuerKunde() {
 }
 
 async function seiteImport(frage) {
-  const akten = (await api('akten')).filter(a => a.stand !== 'Abgeschlossen');
+  const [alle, { demo }] = await Promise.all([api('akten'), api('zustand')]), akten = alle.filter(a => a.stand !== 'Abgeschlossen');
   const kunde = h('select', { 'aria-label': 'Kunde', change: zeigeName }, akten.length > 0 && h('option', { value: '', disabled: true }, 'Bitte wählen'),
     akten.map(a => h('option', { value: a.id }, a.name)), h('option', { value: 'neu' }, 'Neuer Kunde'));
   const gewuenscht = akten.find(a => String(a.id) === frage.get('akte'));
@@ -104,11 +104,11 @@ async function seiteImport(frage) {
   return h('div', null, h('h1', null, 'ZIP importieren'), h('form', {
     class: 'karte schmal', novalidate: true, submit: e => { e.preventDefault(); versuche(meldung, starte, importieren); },
   }, h('label', null, 'Kunde', kunde), namensfeld, h('label', null, 'ZIP des Sammlers', datei),
-  h('div', { class: 'reihe meldung' }, importieren), meldung), h('div', { class: 'schmal' }, ergebnisse));
+  h('div', { class: 'reihe meldung' }, importieren), meldung), h('div', { class: 'schmal' }, ergebnisse), karteEinlesen(demo));
 }
 
 async function seiteAkte(_, id) {
-  const [{ karte, bereiche, stabilitaet }, b, importe, umgebung, betrieb] = await Promise.all([...['uebersicht', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)),
+  const [{ karte, bereiche, stabilitaet }, b, importe, { demo }, umgebung, betrieb] = await Promise.all([...['uebersicht', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand'),
     ...['umgebung', 'betrieb'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
   const betriebsteil = betrieb === null ? ausgefallen('Betrieb') : betrieb.vorhanden && betriebskarte(betrieb, id);
   const { akte, zahlen } = karte;
@@ -135,6 +135,7 @@ async function seiteAkte(_, id) {
     bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), h('div', { class: 'spalten zwei' }, umgebung === null ? ausgefallen('Umgebung') : umgebung.worker > 0 && umgebungskarte(umgebung, id), betriebsteil)]
       : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'), betriebsteil],
     importe.length > 0 && importierteDaten(importe, akte, offen),
+    karteWeitergeben(akte, demo),
     h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
     meldung);
 }

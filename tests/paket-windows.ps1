@@ -24,6 +24,7 @@ function Pruefe([bool]$ok, [string]$was) { if (-not $ok) { throw "FEHLER: $was" 
 
 Setup '/i' $Alt
 Warte $VersionAlt
+Pruefe ((Invoke-WebRequest "$url/praesentation.html" -UseBasicParsing).StatusCode -eq 200) 'Seite der Präsentation liegt bei'
 Pruefe (Test-Path $programm) 'Programm liegt im Profil des Benutzers'
 Pruefe (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Assessment Assistent.lnk") 'Eintrag im Startmenü'
 

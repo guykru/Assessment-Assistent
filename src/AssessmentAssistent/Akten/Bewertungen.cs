@@ -15,7 +15,7 @@ public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string R
 /// <summary>Eine gespeicherte Bewertung ändert sich nie. Neue Regeln oder Schwellen wirken erst mit der nächsten.</summary>
 public sealed class Bewertungen(Datenbank db)
 {
-    private static readonly JsonSerializerOptions Format = new() { Converters = { new JsonStringEnumConverter() } };
+    internal static readonly JsonSerializerOptions Format = new() { Converters = { new JsonStringEnumConverter() } };
 
     public Bewertung Bewerten(long akteId, Regelsatz satz) => db.Schreiben(v => Bewerten(v, akteId, satz));
 

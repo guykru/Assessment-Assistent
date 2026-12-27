@@ -1,0 +1,33 @@
+# Abnahme der ersten Version
+
+Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigibt. Stand: 27.12.2026, noch nichts abgenommen. Beim Abhaken das Datum eintragen. Keine Kundennamen und keine Inhalte aus Kundendaten in diese Datei.
+
+## Fertig ist die erste Version, wenn (Konzept, Abschnitt 13)
+
+| | Punkt | So wird geprüft | Wer | Datum |
+|---|---|---|---|---|
+| [ ] | Der Sammler läuft auf den Testsystemen in allen Modi und ändert nachweislich nichts | Schriftliche Erlaubnis einholen, sie nennt auch die Kontonamen. Zuerst ein einzelnes System, dann mehrere Worker, Verwaltungsserver, Entra ID. Vorher und nachher vergleichen: Dienste, geplante Aufgaben, installierte Module und Programme. Neu ist nur das ZIP. In die Entwicklung kommt nur der Testbericht zurück | Guy | |
+| [ ] | Jede Regel hat eine Quelle und ist fachlich geprüft | Quelle und Prüfdatum prüft der automatische Test. Fachlich: Seite «Regeln» in der App durchgehen. Bestätigt sind die Regeln zu Defender, FSLogix und Versionen. Offen ist der Wortlaut von 25 Regeln zu Ereignissen, 15 zu Active Directory und 15 zu Entra ID | Guy | |
+| [ ] | Ein Durchlauf vom ZIP bis zum Bericht gelingt ohne Handarbeit an Dateien | Mit erfundenen Daten geprüft durch `tests/ui/durchlauf.js`. Abnahme mit den ZIP-Dateien der Testsysteme: importieren, Befunde wählen, präsentieren, beide Berichte erstellen | Guy | |
+| [ ] | Alle Befunde aus dem Test sind von Hand bestätigt | Jeden Befund auf dem Testsystem nachsehen: gelesener Wert, Vorgabe, betroffene Systeme. Auch einige Regeln mit «erfüllt» und «nicht prüfbar» stichprobenweise | Guy | |
+| [ ] | Eine Kundenakte lässt sich vollständig löschen | Kunde löschen, danach den Ordner mit den Akten nach dem Namen durchsuchen. Mit erfundenen Daten prüft es der automatische Test. Ausgegebene `.akte`-Dateien und Berichte bei den Downloads löscht die App nicht | Guy | |
+| [ ] | Eine Akte lässt sich ausgeben und auf einem zweiten Gerät einlesen | «Akte weitergeben» auf dem ersten Gerät, «ZIP importieren» auf dem zweiten. Befunde, eigene Texte und Auswahl vergleichen. Mit erfundenen Daten geprüft durch `tests/container.sh` in einem zweiten, leeren Datenordner | Guy und eine zweite Person | |
+
+## Vor der Auslieferung
+
+| | Punkt | So wird geprüft | Wer | Datum |
+|---|---|---|---|---|
+| [ ] | GitHub baut wieder | [Zahlung oder Ausgabenlimit](https://github.com/settings/billing) klären. Bis dahin laufen dort weder Tests noch Pakete | Guy | |
+| [ ] | Sammler unter Windows PowerShell 5.1 | Der Ablauf bei GitHub startet `tests/sammler-windows.ps1`. Bisher lief der Sammler nur mit PowerShell 7 unter Linux | GitHub | |
+| [ ] | Signierschlüssel | Nach [UPDATES.md](UPDATES.md) erstellen. Ohne ihn sind Updates abgeschaltet | Guy | |
+| [ ] | Pakete für Windows, Mac und Docker | Label `pakete` am Pull Request setzen oder den Ablauf «Pakete» von Hand starten | Guy oder Claude | |
+| [ ] | Installation auf Windows | MSI ohne Administratorrechte installieren, App über das Startmenü öffnen, beenden, entfernen. Die Akten bleiben | Guy | |
+| [ ] | Installation auf dem Mac | ZIP öffnen, App nach «Programme» ziehen, Warnung bestätigen, öffnen, beenden | Guy | |
+| [ ] | Update von einer Version zur nächsten | Mit zwei freigegebenen Versionen: «Nach Updates suchen», «Jetzt aktualisieren», die Akten sind noch da | Guy | |
+| [ ] | Berichte in Microsoft Word | «Eine Seite» und «Voller Bericht» öffnen, Umbrüche und Wasserzeichen der Demo ansehen. Bisher nur mit LibreOffice und dem Prüfer von Open XML geprüft | Guy | |
+| [ ] | Präsentation am Beamer und in Teams | Nur das Fenster der Präsentation teilen | Guy | |
+| [ ] | Erster echter KI-Hinweis | Schlüssel von Anthropic eintragen, ein Ereignis aus erfundenen Daten übertragen | Guy | |
+| [ ] | Urheberhinweis und Nutzungsrecht | Wortlaut festlegen. Er kommt in Skript, App und Bericht. Das Schriftstück unterschreiben beide Seiten | Guy | |
+| [ ] | Unabhängige Prüfung | 3 Prüfer, Funde beheben | Guy startet | |
+
+Der erste Lauf beim Kunden braucht das Zertifikat nicht, solange dort unsignierte Skripte erlaubt sind oder der Kunde selbst signiert. Die Markenabklärung zum Namen ist erst vor einem Marktauftritt nötig.
