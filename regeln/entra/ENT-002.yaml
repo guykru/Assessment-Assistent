@@ -1,0 +1,13 @@
+id: ENT-002
+titel: Nicht alle Administratorrollen verlangen mehrstufige Anmeldung
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/MfaAdministratoren/Wert
+vergleich: gleich
+sollwert: "Ja"
+einzelheiten: mandant/MfaAdministratoren/Ausnahmen
+schwere: hoch
+begruendung: 'Ein gestohlenes Kennwort genügt sonst für weitreichende Rechte. Geprüft werden 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
+massnahme: 'Mehrstufige Anmeldung für alle 14 Rollen per bedingtem Zugriff verlangen, für alle Anwendungen. Zwei Notfallkonten ausnehmen und die Wirkung zuerst im Berichtsmodus prüfen.'
+quelle: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
+geprueft_am: 2026-12-19

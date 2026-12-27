@@ -96,6 +96,10 @@ public static class Berichtstexte
     /// <summary>Betroffene Konten in einer Zeile, sonst null.</summary>
     public static string? Namen(Berichtsbefund b) => b.Einzelheiten is not { Count: > 0 } namen ? null
         : string.Join(", ", namen) + (b.WeitereEinzelheiten > 0 ? $" und {b.WeitereEinzelheiten} weitere" : "");
+    public const string Ausnahmen = "Ausnahmen: ";
+    public static string Namenkopf(Berichtsbefund b) => b.SindAusnahmen ? Ausnahmen : "Namen: ";
+    /// <summary>Was hinter einer erfüllten Regel steht, zum Beispiel Ausnahmen einer Richtlinie.</summary>
+    public static string Zusatz(Regelzeile r) => r.Grund.Length > 0 ? $"{r.Titel} ({r.Grund})" : r.Titel;
     private static bool Knapp(Berichtsbefund b) => b.Betroffen < b.Geprueft && b.Systeme.Count is > 0 and <= 5;
     public static string Herkunft(Berichtsbefund b) => Herkunft(b.RegelId, b.Quelle, b.GeprueftAm);
     public static string Herkunft(Regelzeile r) => Herkunft(r.RegelId, r.Quelle, r.GeprueftAm);

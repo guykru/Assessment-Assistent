@@ -32,7 +32,7 @@ public static class Bewerter
 {
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).ToArray();
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s).ToArray();
         return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz.Ausnahmen, schwellen))];
     }
 

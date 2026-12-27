@@ -1,0 +1,12 @@
+id: ENT-014
+titel: Gäste sehen mehr als ihre eigenen Angaben
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/Gastrolle
+vergleich: gleich
+sollwert: Nur eigene Angaben
+schwere: tief
+begruendung: 'Ein übernommenes Gastkonto kann sonst Angaben zu Benutzern und Gruppen auskundschaften.'
+massnahme: 'Den Zugriff von Gästen auf ihre eigenen Verzeichnisobjekte beschränken. Vorher prüfen, ob gemeinsame Teams das vertragen.'
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#guests-have-restricted-access-to-directory-objects
+geprueft_am: 2026-10-06

@@ -1,0 +1,13 @@
+id: ENT-006
+titel: Fünf oder mehr globale Administratoren
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/GlobaleAdmins/Anzahl
+vergleich: hoechstens
+sollwert: 4
+einzelheiten: mandant/GlobaleAdmins/Namen
+schwere: mittel
+begruendung: 'Globale Administratoren haben fast uneingeschränkten Zugriff. Microsoft empfiehlt weniger als fünf.'
+massnahme: 'Pro Person prüfen, ob eine Rolle mit weniger Rechten genügt, und die Rolle entziehen.'
+quelle: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
+geprueft_am: 2026-12-19

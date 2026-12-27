@@ -583,6 +583,15 @@ async function durchlauf(page, app) {
   assert.equal(await namen.getByText('test-01', { exact: true }).isVisible(), false, 'Lange Liste ist eingeklappt');
   await namen.getByText('4 weitere anzeigen').click();
   await namen.getByText('test-01', { exact: true }).waitFor();
+  await page.getByLabel('Bereich').selectOption({ label: 'Entra ID' });
+  await befunde().filter({ hasText: 'Anmeldung mit Gerätecode' }).click();
+  await befundkarte.getByRole('row').filter({ hasText: 'Ausnahmen' }).waitFor();
+  assert.match(await befundkarte.getByRole('row').nth(1).innerText(), /^Gesperrt\s+Nein\s+Ja$/);
+  assert.match(await befundkarte.getByRole('row').filter({ hasText: 'Ausnahmen' }).innerText(), /Richtlinie «Gerätecode sperren»: nur Berichtsmodus$/);
+  await bild('demo-befund-entra');
+  await schmal('demo-befund-entra');
+  await befunde().filter({ hasText: 'Fünf oder mehr globale Administratoren' }).click();
+  await namen.getByText('notfall1@muster.example', { exact: true }).waitFor();
   await menue('Muster AG').click();
   await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
   await titel('Ereignisse');

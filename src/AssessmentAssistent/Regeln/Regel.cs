@@ -45,4 +45,7 @@ public sealed record Regelfehler(string Datei, string Grund);
 public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadOnlyList<Regelfehler> Fehler)
 {
     public IReadOnlyList<Ausnahme> Ausnahmen { get; init; } = [];
+
+    /// <summary>Rollen in Entra ID mit hohen Rechten, Kennung und Name, aus «listen/entra-rollen.yaml».</summary>
+    public IReadOnlyDictionary<string, string> HoheRollen { get; init; } = new Dictionary<string, string>();
 }

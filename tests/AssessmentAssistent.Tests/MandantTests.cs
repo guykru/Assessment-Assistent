@@ -1,0 +1,294 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using AssessmentAssistent.Auswertungen;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Tests;
+
+/// <summary>Bedingter Zugriff und Rollen aus Entra ID. Alle Namen sind erfunden.</summary>
+public sealed class MandantTests
+{
+    private static readonly IReadOnlyDictionary<string, string> Rollen =
+        Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen")).HoheRollen.ToDictionary(r => r.Id, r => r.Name);
+    private const string Global = "62e90394-69f5-4237-9190-012177145e10", Helpdesk = "729827e3-9c14-49f7-bb1b-9608f156bbb8";
+
+    private static JsonObject Entra(bool? standards, params JsonObject[] richtlinien) => new()
+    {
+        ["Sicherheitsstandards"] = standards, ["Richtlinien"] = new JsonArray([.. richtlinien]), ["Sms"] = false, ["Anruf"] = false, ["Umstellung"] = "migrationComplete",
+    };
+
+    /// <summary>Mehrstufige Anmeldung für alle, ohne Vorbehalt. Die Tests ändern einzelne Felder.</summary>
+    private static JsonObject Richtlinie(string name = "MFA", params (string Feld, JsonNode? Wert)[] anders)
+    {
+        var r = (JsonObject)JsonNode.Parse("""
+            { "Zustand": "enabled", "Alle": true, "Rollen": [], "OhneRollen": [], "Benutzer": 0, "Gruppen": 0, "Gaeste": false, "OhneBenutzer": 0, "OhneGruppen": 0, "OhneGaeste": false,
+              "AlleAnwendungen": true, "OhneAnwendungen": 0, "Programme": ["all"], "Verfahren": [], "Bedingungen": [], "Verknuepfung": "OR", "Verlangt": ["mfa"], "Staerke": false }
+            """)!;
+        r["Name"] = name;
+        foreach (var (feld, wert) in anders) r[feld] = wert;
+        return r;
+    }
+
+    private static JsonArray Liste(params string[] texte) => new([.. texte.Select(t => (JsonNode)t)]);
+
+    private static JsonObject Zuweisung(string? name, string rolle = Global, string art = "Benutzer", bool? aktiv = true, bool? gast = false, bool? sync = false, bool ganz = true, bool abrufbar = false) => new()
+    {
+        ["Rolle"] = rolle, ["Art"] = art, ["Name"] = name, ["Aktiv"] = aktiv, ["Gast"] = gast, ["Synchronisiert"] = sync, ["Abrufbar"] = abrufbar, ["Mandantweit"] = ganz,
+    };
+
+    private static JsonObject Inhaber(params JsonObject[] zuweisungen) => new() { ["AbrufbareGelesen"] = true, ["Zuweisungen"] = new JsonArray([.. zuweisungen]) };
+
+    private static JsonElement Werte(JsonObject? entra, JsonObject? rollen = null, Bereichsstand? stand = null)
+    {
+        var (bereiche, daten) = (new Dictionary<string, Bereichsstand>(), new Dictionary<string, JsonElement>());
+        void Mit(string name, JsonObject? inhalt, Bereichsstand s)
+        {
+            bereiche[name] = s;
+            if (inhalt is not null) daten[name] = JsonSerializer.SerializeToElement(inhalt);
+        }
+        Mit("entra", entra, stand ?? new(entra is null ? Bereichsstand.NichtGelesen : Bereichsstand.Gelesen, entra is null ? "Die Zustimmung fehlt" : "", []));
+        Mit("entra-rollen", rollen, new(rollen is null ? Bereichsstand.NichtGelesen : Bereichsstand.Gelesen, rollen is null ? "Die Zustimmung fehlt" : "", []));
+        var d = Mandant.Ergaenze(new("Mandant", "EntraId", bereiche, daten), Rollen);
+        Assert.Equal(Bereichsstand.Gelesen, d.Bereiche["mandant"].Status);
+        return d.Daten["mandant"];
+    }
+
+    private static string Text(JsonElement e) => e.ValueKind == JsonValueKind.Object ? "Offen: " + e.GetProperty("Offen").GetString() : e.ToString();
+    private static string Wert(JsonElement m, string feld) => Text(m.GetProperty(feld).GetProperty("Wert"));
+    private static string Anzahl(JsonElement m, string feld) => Text(m.GetProperty(feld).GetProperty("Anzahl"));
+    private static string[] Texte(JsonElement m, string feld, string unter) => [.. m.GetProperty(feld).GetProperty(unter).EnumerateArray().Select(x => x.GetString()!)];
+
+    [Fact]
+    public void Sicherheitsstandards_erfuellen_alle_fuenf()
+    {
+        var m = Werte(Entra(true));
+        Assert.All(new[] { "Grundschutz", "MfaAdministratoren", "MfaAlle", "VeraltetGesperrt", "GeraetecodeGesperrt" }, f => Assert.Equal("Ja", Wert(m, f)));
+    }
+
+    [Fact]
+    public void Berichtsmodus_zaehlt_nicht()
+    {
+        var m = Werte(Entra(false, Richtlinie("Probe", ("Zustand", "enabledForReportingButNotEnforced")), Richtlinie("Aus", ("Zustand", "disabled"))));
+        Assert.All(new[] { "Grundschutz", "MfaAdministratoren", "MfaAlle" }, f =>
+        {
+            Assert.Equal("Nein", Wert(m, f));
+            Assert.Equal(["Richtlinie «Probe»: nur Berichtsmodus"], Texte(m, f, "Ausnahmen"));
+        });
+    }
+
+    [Fact]
+    public void Mfa_oder_konformes_Geraet_ist_offen()
+    {
+        var m = Werte(Entra(false, Richtlinie("Wahl", ("Verlangt", Liste("mfa", "compliantDevice")))));
+        Assert.Equal("Offen: Richtlinie «Wahl»: lässt statt der mehrstufigen Anmeldung auch eine andere Vorgabe zu", Wert(m, "MfaAlle"));
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Richtlinie("Beides", ("Verlangt", Liste("mfa", "compliantDevice")), ("Verknuepfung", "AND")))), "MfaAlle"));
+    }
+
+    [Fact]
+    public void Authentifizierungsstaerke_zaehlt_als_mehrstufig()
+    {
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Richtlinie("Stark", ("Verlangt", Liste()), ("Staerke", true)))), "MfaAlle"));
+        Assert.Equal("Nein", Wert(Werte(Entra(false, Richtlinie("Eigene", ("Verlangt", Liste("strength"))))), "MfaAlle"));
+    }
+
+    [Fact]
+    public void Ausnahme_fuer_Orte_ist_offen_und_nennt_die_Richtlinie()
+    {
+        var m = Werte(Entra(false, Richtlinie("Extern", ("Bedingungen", Liste("Orte", "Andere")))));
+        Assert.Equal("Offen: Richtlinie «Extern»: gilt nur eingeschränkt (Orte, Andere)", Wert(m, "MfaAlle"));
+        Assert.StartsWith("Offen: Richtlinie «Extern»", Wert(m, "MfaAdministratoren"));
+    }
+
+    [Theory]
+    [InlineData("AlleAnwendungen", "false", "nicht für alle Anwendungen")]
+    [InlineData("OhneAnwendungen", "1", "1 Anwendung ausgenommen")]
+    [InlineData("Programme", """["browser"]""", "nicht für alle Programme")]
+    [InlineData("Verfahren", """["deviceCodeFlow"]""", "nur für einzelne Arten der Anmeldung")]
+    public void Jede_Einschraenkung_ist_offen(string feld, string wert, string grund) =>
+        Assert.Equal($"Offen: Richtlinie «R»: {grund}", Wert(Werte(Entra(false, Richtlinie("R", (feld, JsonNode.Parse(wert))))), "MfaAlle"));
+
+    [Fact]
+    public void Browser_und_Programme_genuegen_fuer_die_mehrstufige_Anmeldung() =>
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Richtlinie("R", ("Programme", Liste("browser", "mobileAppsAndDesktopClients"))))), "MfaAlle"));
+
+    [Fact]
+    public void Ausgenommene_Benutzer_aendern_Ja_nicht_und_werden_genannt()
+    {
+        var m = Werte(Entra(false, Richtlinie("MFA", ("OhneBenutzer", 2), ("OhneGruppen", 1), ("OhneGaeste", true))));
+        Assert.Equal("Ja", Wert(m, "MfaAlle"));
+        Assert.Equal(["Richtlinie «MFA»: ohne 2 Benutzer, 1 Gruppe, Gäste"], Texte(m, "MfaAlle", "Ausnahmen"));
+        // Eine zweite Richtlinie ohne Ausnahme schliesst die Lücke
+        Assert.Empty(Texte(Werte(Entra(false, Richtlinie("MFA", ("OhneBenutzer", 2)), Richtlinie("Voll"))), "MfaAlle", "Ausnahmen"));
+    }
+
+    [Fact]
+    public void Nur_einzelne_Gruppen_sind_offen_nur_Rollen_sind_Nein()
+    {
+        Assert.Equal("Offen: Richtlinie «G»: gilt nur für einzelne Benutzer oder Gruppen", Wert(Werte(Entra(false, Richtlinie("G", ("Alle", false), ("Gruppen", 3)))), "MfaAlle"));
+        Assert.Equal("Nein", Wert(Werte(Entra(false, Richtlinie("A", ("Alle", false), ("Rollen", Liste(Global))))), "MfaAlle"));
+    }
+
+    [Fact]
+    public void Zwei_Richtlinien_decken_zusammen_alle_Rollen()
+    {
+        string[] alle = [.. Rollen.Keys];
+        var m = Werte(Entra(false, Richtlinie("A", ("Alle", false), ("Rollen", Liste(alle[..7]))), Richtlinie("B", ("Alle", false), ("Rollen", Liste(alle[6..])))));
+        Assert.Equal(("Ja", "Nein"), (Wert(m, "MfaAdministratoren"), Wert(m, "MfaAlle")));
+    }
+
+    [Fact]
+    public void Dreizehn_von_vierzehn_Rollen_ist_Nein()
+    {
+        Assert.Equal(14, Rollen.Count);
+        var m = Werte(Entra(false, Richtlinie("A", ("Alle", false), ("Rollen", Liste([.. Rollen.Keys.Where(k => k != Helpdesk)])))));
+        Assert.Equal("Nein", Wert(m, "MfaAdministratoren"));
+        Assert.Equal(["Nicht erfasst: Helpdesk-Administrator"], Texte(m, "MfaAdministratoren", "Ausnahmen"));
+        // Auch bei einer Richtlinie für alle zählt eine ausgenommene Rolle nicht als erfasst
+        m = Werte(Entra(false, Richtlinie("Alle", ("OhneRollen", Liste(Helpdesk)))));
+        Assert.Equal(("Nein", "Ja"), (Wert(m, "MfaAdministratoren"), Wert(m, "MfaAlle")));
+        Assert.Equal(["Richtlinie «Alle»: ohne 1 Rolle"], Texte(m, "MfaAlle", "Ausnahmen"));
+    }
+
+    private static JsonObject Sperre(string name, JsonArray programme, params (string, JsonNode?)[] anders) => Richtlinie(name, [("Verlangt", Liste("block")), ("Programme", programme), .. anders]);
+
+    [Fact]
+    public void Alte_Verfahren_nur_halb_gesperrt_ist_offen()
+    {
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Sperre("Alt", Liste("exchangeActiveSync", "other")))), "VeraltetGesperrt"));
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Sperre("A", Liste("exchangeActiveSync")), Sperre("B", Liste("other")))), "VeraltetGesperrt"));
+        Assert.Equal("Offen: Richtlinie «Alt»: sperrt nur einen Teil der veralteten Verfahren", Wert(Werte(Entra(false, Sperre("Alt", Liste("other")))), "VeraltetGesperrt"));
+        Assert.Equal("Offen: Richtlinie «Alt»: gilt nur für einzelne Benutzer oder Gruppen", Wert(Werte(Entra(false, Sperre("Alt", Liste("exchangeActiveSync", "other"), ("Alle", false), ("Gruppen", 1)))), "VeraltetGesperrt"));
+    }
+
+    [Fact]
+    public void Sperre_nach_Ort_ist_keine_Sperre_alter_Verfahren()
+    {
+        var m = Werte(Entra(false, Sperre("Länder", Liste("all"), ("Bedingungen", Liste("Orte")))));
+        Assert.Equal(("Nein", "Nein", "Ja"), (Wert(m, "VeraltetGesperrt"), Wert(m, "GeraetecodeGesperrt"), Wert(m, "Grundschutz")));
+    }
+
+    [Fact]
+    public void Geraetecode_gesperrt_nur_mit_der_passenden_Richtlinie()
+    {
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Sperre("Code", Liste("all"), ("Verfahren", Liste("deviceCodeFlow", "authenticationTransfer"))))), "GeraetecodeGesperrt"));
+        var m = Werte(Entra(false, Sperre("Code", Liste("all"), ("Verfahren", Liste("deviceCodeFlow")), ("OhneAnwendungen", 2))));
+        Assert.Equal("Offen: Richtlinie «Code»: 2 Anwendungen ausgenommen", Wert(m, "GeraetecodeGesperrt"));
+        Assert.Equal("Nein", Wert(m, "VeraltetGesperrt"));
+    }
+
+    [Fact]
+    public void Keine_Richtlinie_ist_Nein()
+    {
+        var m = Werte(Entra(false));
+        Assert.All(new[] { "Grundschutz", "MfaAdministratoren", "MfaAlle", "VeraltetGesperrt", "GeraetecodeGesperrt" }, f => Assert.Equal("Nein", Wert(m, f)));
+    }
+
+    [Fact]
+    public void Bedingter_Zugriff_nicht_lesbar_ist_nicht_pruefbar()
+    {
+        var ohne = Entra(false);
+        ohne.Remove("Richtlinien");
+        var m = Werte(ohne, null, new(Bereichsstand.Teilweise, "Bedingter Zugriff: Zugriff verweigert", ["Richtlinien"]));
+        Assert.Equal("Offen: Bedingter Zugriff: Zugriff verweigert", Wert(m, "MfaAlle"));
+        Assert.StartsWith("Offen: ", Wert(m, "Grundschutz"));
+        // Unbekannte Standards: Ein fehlender Schutz ist dann nicht belegt, ein vorhandener schon
+        Assert.StartsWith("Offen: ", Wert(Werte(Entra(null)), "MfaAlle"));
+        Assert.Equal("Ja", Wert(Werte(Entra(null, Richtlinie())), "MfaAlle"));
+        Assert.Equal("Offen: Die Zustimmung fehlt", Wert(Werte(null, Inhaber()), "MfaAlle"));
+    }
+
+    [Fact]
+    public void Eine_einzelne_Richtlinie_als_Objekt_wird_gelesen()
+    {
+        // PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert
+        var e = Entra(false);
+        e["Richtlinien"] = Richtlinie("MFA", ("Verlangt", "mfa"), ("Programme", "all"));
+        Assert.Equal("Ja", Wert(Werte(e), "MfaAlle"));
+    }
+
+    [Theory]
+    [InlineData(true, false, "migrationComplete", "Ja")]
+    [InlineData(false, true, "", "Ja")]
+    [InlineData(false, false, "", "Nein")]
+    [InlineData(false, false, "migrationInProgress", "Offen")]
+    [InlineData(null, false, "", "Offen")]
+    public void Sms_oder_Anruf(bool? sms, bool anruf, string umstellung, string erwartet)
+    {
+        var e = Entra(false);
+        (e["Sms"], e["Anruf"], e["Umstellung"]) = (sms, anruf, umstellung);
+        Assert.StartsWith(erwartet, Text(Werte(e).GetProperty("SmsOderAnruf")));
+    }
+
+    private static JsonObject[] Admins(int n) => [.. Enumerable.Range(1, n).Select(i => Zuweisung($"a{i}@muster.example"))];
+    private static readonly JsonObject Vorlage = Zuweisung("Konto-9", art: "Gruppe", aktiv: null, gast: null, sync: null);
+    private static JsonObject Gruppe() => (JsonObject)Vorlage.DeepClone();
+
+    [Fact]
+    public void Vier_Admins_und_eine_Gruppe_ist_offen()
+    {
+        Assert.Equal("4", Anzahl(Werte(null, Inhaber(Admins(4))), "GlobaleAdmins"));
+        Assert.Equal("Offen: 4 gelesen. Die Rolle hat auch 1 Gruppe. Ihre Mitglieder liest der Sammler nicht", Anzahl(Werte(null, Inhaber([.. Admins(4), Gruppe()])), "GlobaleAdmins"));
+    }
+
+    [Fact]
+    public void Fuenf_Admins_und_eine_Gruppe_ist_abweichend()
+    {
+        var m = Werte(null, Inhaber([.. Admins(5), Gruppe()]));
+        Assert.Equal("5", Anzahl(m, "GlobaleAdmins"));
+        Assert.Equal(5, Texte(m, "GlobaleAdmins", "Namen").Length);
+    }
+
+    [Fact]
+    public void Abrufbare_Rollen_nicht_lesbar_ist_offen()
+    {
+        var r = Inhaber(Admins(2));
+        r["AbrufbareGelesen"] = false;
+        var m = Werte(null, r);
+        Assert.Equal("Offen: 2 gelesen. Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar", Anzahl(m, "GlobaleAdmins"));
+        Assert.Equal("2", Anzahl(m, "CloudAdmins"));
+        Assert.StartsWith("Offen: 0 gelesen", Anzahl(m, "Gaeste"));
+    }
+
+    [Fact]
+    public void Rolle_nur_fuer_eine_Verwaltungseinheit_zaehlt_nicht()
+    {
+        var m = Werte(null, Inhaber(Zuweisung("a@muster.example", Helpdesk, sync: true, gast: true, ganz: false)));
+        Assert.Equal(("0", "0"), (Anzahl(m, "Synchronisiert"), Anzahl(m, "Gaeste")));
+    }
+
+    [Fact]
+    public void Dasselbe_Konto_zaehlt_einmal_und_Anwendungen_nie()
+    {
+        var m = Werte(null, Inhaber(Zuweisung("a@muster.example", sync: true), Zuweisung("A@muster.example", Helpdesk, sync: true), Zuweisung("Konto-3", art: "Anwendung", aktiv: null, gast: null, sync: null)));
+        Assert.Equal(("1", "1", "0"), (Anzahl(m, "GlobaleAdmins"), Anzahl(m, "Synchronisiert"), Anzahl(m, "Gaeste")));
+        Assert.Equal(["a@muster.example"], Texte(m, "Synchronisiert", "Namen"));
+    }
+
+    [Fact]
+    public void Synchronisiert_unbekannt_ist_nicht_nein()
+    {
+        var m = Werte(null, Inhaber(Zuweisung("Konto-1", aktiv: null, gast: null, sync: null), Zuweisung("b@muster.example")));
+        Assert.Equal("Offen: 0 gelesen. 1 Konto ohne lesbare Angaben", Anzahl(m, "Synchronisiert"));
+        Assert.Equal("Offen: 1 gelesen. 1 Konto ohne lesbare Angaben", Anzahl(m, "CloudAdmins"));
+        Assert.Equal("2", Anzahl(m, "GlobaleAdmins"));
+    }
+
+    [Fact]
+    public void Cloud_Admins_sind_aktiv_nicht_synchronisiert_und_kein_Gast()
+    {
+        var m = Werte(null, Inhaber(Zuweisung("a@x", aktiv: false), Zuweisung("b@x", gast: true), Zuweisung("c@x", sync: true), Zuweisung("d@x", Helpdesk), Zuweisung("e@x")));
+        Assert.Equal("1", Anzahl(m, "CloudAdmins"));
+        Assert.Equal(["e@x"], Texte(m, "CloudAdmins", "Namen"));
+    }
+
+    [Fact]
+    public void Rollen_nicht_gelesen_nennt_den_Grund() => Assert.Equal("Offen: Die Zustimmung fehlt", Anzahl(Werte(Entra(true)), "GlobaleAdmins"));
+
+    [Fact]
+    public void Ohne_Rollenliste_gibt_es_kein_Ja()
+    {
+        var d = Mandant.Ergaenze(new("Mandant", "EntraId", new Dictionary<string, Bereichsstand> { ["entra"] = new(Bereichsstand.Gelesen, "", []) },
+            new Dictionary<string, JsonElement> { ["entra"] = JsonSerializer.SerializeToElement(Entra(false, Richtlinie("A", ("Alle", false), ("Rollen", Liste(Global))))) }), new Dictionary<string, string>());
+        Assert.StartsWith("Offen", Wert(d.Daten["mandant"], "MfaAdministratoren"));
+    }
+}

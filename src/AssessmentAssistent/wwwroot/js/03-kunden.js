@@ -182,7 +182,7 @@ function bereichstabelle(bereiche, zahlen, id, offen) {
       }, z.zahlen[feld]))))))),
   h('p', { class: 'leise klein meldung' },
     fehlen.length > 0 && [`Nicht gelesen: ${namen(fehlen)}. `, offen && [h('a', { href: `#/import?akte=${id}` }, 'ZIP importieren'), '. ']],
-    teilweise.length > 0 && `Nur teilweise gelesen: ${teilweise.map(z => `${namen([z])} (${anzahl(z.teilweise, 'System', 'Systeme')})`).join(', ')}. `,
+    teilweise.length > 0 && `Nur teilweise gelesen: ${teilweise.map(z => z.bereich === 'entra' ? namen([z]) : `${namen([z])} (${anzahl(z.teilweise, 'System', 'Systeme')})`).join(', ')}. `,
     ohneRegeln.length > 0 && `Gelesen, aber noch ohne Regeln: ${namen(ohneRegeln)}. `,
     zahlen.akzeptiert > 0 && [`Von ${anzahl(abweichungen, 'Abweichung', 'Abweichungen')} ${zahlen.akzeptiert === 1 ? 'ist' : 'sind'} `,
       h('a', { href: befundadresse(id, { akzeptiert: 'ja' }) }, `${zahlen.akzeptiert} bewusst akzeptiert`), '.']));

@@ -1,0 +1,13 @@
+id: ENT-003
+titel: Nicht alle Benutzer brauchen mehrstufige Anmeldung
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/MfaAlle/Wert
+vergleich: gleich
+sollwert: "Ja"
+einzelheiten: mandant/MfaAlle/Ausnahmen
+schwere: hoch
+begruendung: 'Ein einzelnes Konto ohne zweiten Faktor genügt für den Einstieg in den Mandanten. Eine mehrstufige Anmeldung, die pro Benutzer eingeschaltet ist, liest der Sammler nicht.'
+massnahme: 'Eine Richtlinie für bedingten Zugriff für alle Benutzer und alle Anwendungen einrichten. Zwei Notfallkonten ausnehmen und die Wirkung zuerst im Berichtsmodus prüfen.'
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#users-have-strong-authentication-methods-configured
+geprueft_am: 2026-11-16

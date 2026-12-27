@@ -1,0 +1,13 @@
+id: ENT-008
+titel: Konten mit hohen Rechten stammen aus dem lokalen Verzeichnis
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/Synchronisiert/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: mandant/Synchronisiert/Namen
+schwere: hoch
+begruendung: 'Wer das lokale Active Directory übernimmt, übernimmt damit auch den Mandanten.'
+massnahme: 'Für die Verwaltung eigene Konten nur in der Cloud anlegen und den synchronisierten Konten die Rollen entziehen.'
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#privileged-accounts-are-cloud-native-identities
+geprueft_am: 2026-11-16

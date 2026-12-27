@@ -6,6 +6,7 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 |---|---|
 | `support-ende.yaml` | Ende des Supports je Produkt. `termin` als `2027-01-12` oder, wenn der Hersteller nur den Monat nennt, als `2027-03` |
 | `ballast.yaml` | Dienste und Aufgaben, die Microsoft für VDI zum Abschalten vorschlägt |
+| `entra-rollen.yaml` | Rollen in Entra ID mit hohen Rechten. Dieselben Kennungen stehen in `sammler/Sammler.ps1`, ein Test vergleicht beide |
 
 - Jeder Eintrag braucht `quelle` (https) und `geprueft_am`. Alte Prüfdaten zeigt die App auf der Seite «Regeln»
 - Genau eines der Felder `windows_build`, `programm` oder `office_auf_build` sagt, woran ein Produkt zu erkennen ist. In `programm` steht `*` für beliebigen Text

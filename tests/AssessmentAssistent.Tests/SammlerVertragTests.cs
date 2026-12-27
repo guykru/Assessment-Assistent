@@ -60,6 +60,23 @@ public sealed class SammlerVertragTests
         Assert.Equal(["Chefkonto"], ad.GetProperty("Gruppen").GetProperty("SchemaAdmins").GetProperty("Namen").EnumerateArray().Select(n => n.GetString()));
         Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
     }
+
+    [SammlerZipsFact]
+    public void Zip_aus_Entra_ID_laesst_sich_lesen()
+    {
+        var zip = Lies("entra.zip");
+        Assert.Equal("EntraId", zip.Modus);
+        var mandant = Assert.Single(zip.Systeme);
+        Assert.Equal("Mandant", mandant.System);
+        Assert.Equal(["entra", "entra-rollen"], mandant.Bereiche.Keys.Order());
+        Assert.Equal(Bereichsstand.Gelesen, mandant.Bereiche["entra"].Status);
+        var entra = mandant.Daten["entra"];
+        // Leere und einzelne Listen müssen Listen bleiben
+        var erste = entra.GetProperty("Richtlinien").EnumerateArray().First();
+        Assert.Equal((0, 1), (erste.GetProperty("Bedingungen").GetArrayLength(), erste.GetProperty("Verlangt").GetArrayLength()));
+        Assert.Equal(1, entra.GetProperty("Zustimmung").GetArrayLength());
+        Assert.Equal(9, mandant.Daten["entra-rollen"].GetProperty("Zuweisungen").GetArrayLength());
+    }
 }
 
 [Trait("Category", "SammlerEcht")]

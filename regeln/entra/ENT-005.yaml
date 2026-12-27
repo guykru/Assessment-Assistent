@@ -1,0 +1,13 @@
+id: ENT-005
+titel: Anmeldung mit Gerätecode ist nicht gesperrt
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/GeraetecodeGesperrt/Wert
+vergleich: gleich
+sollwert: "Ja"
+einzelheiten: mandant/GeraetecodeGesperrt/Ausnahmen
+schwere: mittel
+begruendung: 'Angreifer verleiten Benutzer dazu, einen fremden Gerätecode einzugeben, und erhalten so deren Anmeldung.'
+massnahme: 'Den Gerätecodefluss per bedingtem Zugriff sperren. Ausnahmen nur für Geräte, die ihn wirklich brauchen.'
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+geprueft_am: 2026-11-16

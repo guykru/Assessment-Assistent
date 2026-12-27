@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 
@@ -23,8 +24,8 @@ public static class DemoDaten
     private static readonly Lazy<Regelsatz> Satz = new(() =>
     {
         var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
-        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
-        return beispiele with { Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
+        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
+        return beispiele with { HoheRollen = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen")).Rollennamen, Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });
 
     public static Regelsatz Regeln() => Satz.Value;

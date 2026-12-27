@@ -345,7 +345,7 @@ public static class WordBericht
             if (punkte.Count == 0) return;
             Zwischentitel(titel);
             _body.Append(Absatz(satz, leise: true, mitNaechstem: true));
-            foreach (var punkt in punkte) _body.Append(Absatz([Lauf($"•  {punkt.Titel}  "), Lauf(Berichtstexte.Herkunft(punkt), farbe: Leise, groesse: 9)], danach: 20));
+            foreach (var punkt in punkte) _body.Append(Absatz([Lauf($"•  {Berichtstexte.Zusatz(punkt)}  "), Lauf(Berichtstexte.Herkunft(punkt), farbe: Leise, groesse: 9)], danach: 20));
         }
 
         private void Befund(Berichtsbefund b)
@@ -358,7 +358,7 @@ public static class WordBericht
             _body.Append(Absatz([Lauf("", groesse: 4)], mitNaechstem: true));
             Spaltenpaar(b.Begruendung, b.Massnahme, 9);
             void Benannt(string name, string text) => _body.Append(Absatz([Lauf(name, fett: true), Lauf(text)], 80));
-            if (Berichtstexte.Namen(b) is { } namen) Benannt("Namen: ", namen);
+            if (Berichtstexte.Namen(b) is { } namen) Benannt(Berichtstexte.Namenkopf(b), namen);
             if (Berichtstexte.Systeme(b) is { } systeme) Benannt("Betroffene Systeme: ", systeme);
             if (b.Luecken.Length > 0) Benannt("Lücken: ", b.Luecken);
             if (b.AkzeptiertWeil is { } weil) Benannt("Bewusst akzeptiert: ", weil);

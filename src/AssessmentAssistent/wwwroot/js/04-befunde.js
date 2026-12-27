@@ -48,20 +48,23 @@ function vorgabe({ vergleich, sollwerte }) {
   return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: sollwerte.length ? `ohne ${ohne}` : 'nicht gesetzt', Anzahl: `Anzahl ${oder}` }[vergleich];
 }
 
-// Der letzte Teil des Pfads ist bei Active Directory allein nicht verständlich
-const FELD = { KrbtgtTage: 'Alter in Tagen', Computerkontingent: 'Computer pro Benutzer', GastAktiv: 'Konto Gast aktiv', Mindestlaenge: 'Mindestlänge' };
+// Der letzte Teil des Pfads ist bei Active Directory und Entra ID allein nicht verständlich
+const FELD = { KrbtgtTage: 'Alter in Tagen', Computerkontingent: 'Computer pro Benutzer', GastAktiv: 'Konto Gast aktiv', Mindestlaenge: 'Mindestlänge',
+  Grundschutz: 'Grundschutz aktiv', MfaAdministratoren: 'Für alle Administratoren verlangt', MfaAlle: 'Für alle Benutzer verlangt', VeraltetGesperrt: 'Gesperrt', GeraetecodeGesperrt: 'Gesperrt',
+  AppsRegistrieren: 'Erlaubt', MandantenErstellen: 'Erlaubt', Zustimmung: 'Zustimmung erlaubt für', Einladen: 'Einladen dürfen', Gastrolle: 'Rechte von Gästen', SmsOderAnruf: 'Erlaubt' };
 function feldname(pfad) {
   const teile = pfad.split('/'), letzter = teile.pop();
+  if (letzter === 'Wert') return FELD[teile.at(-1)] ?? teile.at(-1);
   return letzter === 'Anzahl' ? (teile[1] === 'Richtlinien' ? 'Richtlinien' : 'Konten') : FELD[letzter] ?? letzter;
 }
 
 const NAMEN_SOFORT = 20;
 
-/** Betroffene Konten, untereinander. Lange Listen klappen auf. */
+/** Betroffene Konten oder Ausnahmen von Richtlinien, untereinander. Lange Listen klappen auf. */
 function namenzeile(x) {
   if (!x.einzelheiten?.length) return '';
   const zeilen = namen => namen.map(n => h('div', null, n)), rest = x.einzelheiten.slice(NAMEN_SOFORT), fehlen = x.einzelheitenGesamt - x.einzelheiten.length;
-  return h('tr', null, h('td', null, 'Namen'), h('td', { colspan: 2, class: 'namen' }, zeilen(x.einzelheiten.slice(0, NAMEN_SOFORT)),
+  return h('tr', null, h('td', null, x.regel.einzelheiten?.endsWith('/Ausnahmen') ? 'Ausnahmen' : 'Namen'), h('td', { colspan: 2, class: 'namen' }, zeilen(x.einzelheiten.slice(0, NAMEN_SOFORT)),
     rest.length > 0 && h('details', null, h('summary', null, `${rest.length} weitere anzeigen`), zeilen(rest)),
     fehlen > 0 && h('div', { class: 'leise' }, `und ${fehlen} weitere, die das ZIP nicht nennt`)));
 }

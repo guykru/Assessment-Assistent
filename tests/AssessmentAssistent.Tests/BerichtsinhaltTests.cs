@@ -224,14 +224,90 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.All(Sammle(Berichtsart.EineSeite).Bereiche, b => Assert.Empty(b.Einschraenkungen));
     }
 
-    [Theory]
-    [InlineData("gelesen", "gelesen")]
-    [InlineData("teilweise", "teilweise gelesen")]
-    public void Entra_nennt_keine_Zahl(string status, string erwartet)
+    private static readonly Regelsatz Echt = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln"));
+    private static readonly Regelsatz MitEntra = Satz with { Regeln = [.. Satz.Regeln, .. Echt.Regeln.Where(r => r.Bereich == "entra")], HoheRollen = Mitgeliefert.Rollennamen };
+
+    private static object Richtlinie(string name, int ohneBenutzer) => new
     {
-        Bewerte();
-        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(new ZipBauer().Modus("EntraId").Bereich("mandant", "entra", new { A = 1 }, status, status == "gelesen" ? "" : "Recht fehlt").Bauen())), true);
-        Assert.Contains(("Entra ID", erwartet), Berichtstexte.Gelesenes(Sammle()));
+        Name = name, Zustand = "enabled", Alle = true, Rollen = Array.Empty<string>(), OhneRollen = Array.Empty<string>(), Benutzer = 0, Gruppen = 0, OhneBenutzer = ohneBenutzer, OhneGruppen = 0, OhneGaeste = false,
+        AlleAnwendungen = true, OhneAnwendungen = 0, Programme = new[] { "all" }, Verfahren = Array.Empty<string>(), Bedingungen = Array.Empty<string>(), Verknuepfung = "OR", Verlangt = new[] { "mfa" }, Staerke = false,
+    };
+
+    private static object Mandanteneinstellungen(params object[] richtlinien) => new { Sicherheitsstandards = false, Richtlinien = richtlinien, Sms = false, Anruf = false, Umstellung = "migrationComplete" };
+
+    private static object Rollen(bool abrufbare, params string[] globale) => new
+    {
+        AbrufbareGelesen = abrufbare,
+        Zuweisungen = globale.Select(n => new { Rolle = "62e90394-69f5-4237-9190-012177145e10", Art = "Benutzer", Name = n, Aktiv = true, Gast = false, Synchronisiert = false, Abrufbar = false, Mandantweit = true }).ToArray(),
+    };
+
+    private void BewerteMitEntra(object? einstellungen, object? rollen, string grundEinstellungen = "", string grundRollen = "")
+    {
+        static string Stand(object? daten, string grund) => daten is null ? "nicht gelesen" : grund.Length > 0 ? "teilweise" : "gelesen";
+        var zip = new ZipBauer().Modus("EntraId").Beginn("2026-12-26T09:30:00").Bereich("Mandant", "entra", einstellungen, Stand(einstellungen, grundEinstellungen), grundEinstellungen)
+            .Bereich("Mandant", "entra-rollen", rollen, Stand(rollen, grundRollen), grundRollen).Bauen();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
+        Bewerte(satz: MitEntra);
+    }
+
+    private Berichtsbereich EntraKapitel(Berichtsart art = Berichtsart.Voll) => Sammle(art).Bereiche.Single(b => b.Name == "Entra ID");
+
+    [Fact]
+    public void Entra_nennt_keine_Zahl()
+    {
+        BewerteMitEntra(Mandanteneinstellungen(), Rollen(true));
+        Assert.Contains(("Entra ID", "gelesen"), Berichtstexte.Gelesenes(Sammle()));
+        Assert.Empty(EntraKapitel().Einschraenkungen);
+    }
+
+    [Fact]
+    public void Nur_Rollen_gelesen_heisst_teilweise()
+    {
+        BewerteMitEntra(null, Rollen(true, "a@muster.example", "b@muster.example"), "Zustimmung für «Policy.Read.All» fehlt");
+        var b = EntraKapitel();
+        Assert.Equal((true, "teilweise gelesen"), (b.Gelesen, b.Umfang));
+        Assert.Equal(["Einstellungen: Zustimmung für «Policy.Read.All» fehlt"], b.Einschraenkungen);
+        Assert.Contains(b.NichtPruefbar, r => r.RegelId == "ENT-003");
+        Assert.Contains(b.Erfuellt, r => r.RegelId == "ENT-007");
+        var zeile = new Uebersicht(_test.Db).Bereiche(_id).Single(z => z.Bereich == "entra");
+        Assert.Equal((true, 1), (zeile.Gelesen, zeile.Teilweise));
+    }
+
+    [Fact]
+    public void Nichts_aus_Entra_ID_gelesen_ist_ein_Satz()
+    {
+        BewerteMitEntra(null, null, "Anmeldung abgebrochen", "Anmeldung abgebrochen");
+        var b = EntraKapitel();
+        Assert.Equal((false, "nicht gelesen", 0), (b.Gelesen, b.Umfang, b.NichtPruefbar.Count));
+        Assert.Equal(["Anmeldung abgebrochen"], b.Einschraenkungen);
+        Assert.Equal("Dieser Bereich wurde nicht gelesen und ist nicht beurteilt.", Berichtstexte.Aussage(b));
+    }
+
+    [Fact]
+    public void Bericht_sagt_dass_abrufbare_Rollen_fehlen()
+    {
+        BewerteMitEntra(Mandanteneinstellungen(), Rollen(false, "a@muster.example"), "", "Abrufbare Rollen (Privileged Identity Management): Recht fehlt");
+        var b = EntraKapitel();
+        Assert.Equal("teilweise gelesen", b.Umfang);
+        Assert.Equal(["Rollen: Abrufbare Rollen (Privileged Identity Management): Recht fehlt"], b.Einschraenkungen);
+        Assert.Contains("Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar", b.NichtPruefbar.Single(r => r.RegelId == "ENT-006").Grund);
+    }
+
+    [Fact]
+    public void Bericht_nennt_Ausnahmen_der_Richtlinien()
+    {
+        BewerteMitEntra(Mandanteneinstellungen(Richtlinie("MFA für alle", 2)), Rollen(true, "a@muster.example", "b@muster.example"));
+        var b = EntraKapitel();
+        // Auch eine erfüllte Regel nennt ihre Ausnahmen, aber keine Konten
+        Assert.Equal("Ausnahmen: Richtlinie «MFA für alle»: ohne 2 Benutzer", b.Erfuellt.Single(r => r.RegelId == "ENT-003").Grund);
+        Assert.Equal("", b.Erfuellt.Single(r => r.RegelId == "ENT-007").Grund);
+
+        BewerteMitEntra(Mandanteneinstellungen(new { Name = "Probe", Zustand = "enabledForReportingButNotEnforced", Alle = true, Verlangt = new[] { "mfa" } }), Rollen(true, "a@muster.example"));
+        Assert.Equal(("Ausnahmen: ", "Richtlinie «Probe»: nur Berichtsmodus"), (Berichtstexte.Namenkopf(Befund("ENT-003")), Berichtstexte.Namen(Befund("ENT-003"))));
+        Assert.Equal(("Namen: ", "a@muster.example"), (Berichtstexte.Namenkopf(Befund("ENT-007")), Berichtstexte.Namen(Befund("ENT-007"))));
+
+        _b.Waehlen(_id, ["ENT-007", "ENT-003"]);
+        Assert.DoesNotContain("a@muster", JsonSerializer.Serialize(Sammle(Berichtsart.EineSeite)));
     }
 
     [Theory]

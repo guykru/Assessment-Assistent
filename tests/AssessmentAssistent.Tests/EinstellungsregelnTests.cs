@@ -26,6 +26,7 @@ public sealed class EinstellungsregelnTests
     {
         Assert.Empty(Satz.Fehler);
         Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer == "verwaltungsserver"));
+        Assert.Equal(15, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer == "entra-id"));
         Assert.Equal((20, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
     }
 
@@ -71,6 +72,89 @@ public sealed class EinstellungsregelnTests
         Assert.Equal(["a.beispiel"], befund.Einzelheiten);
         Assert.Equal(Status.Erfuellt, PruefeAd(id, $$"""{ "{{gruppe}}": { "{{feld}}": { "Anzahl": 0, "Namen": [] } } }""").Status);
         Assert.Equal(Status.NichtPruefbar, PruefeAd(id, $$"""{ "{{gruppe}}": {} }""").Status);
+    }
+
+    /// <summary>Der Weg über «Mandant» gehört dazu: Die Regeln prüfen, was die App aus den Daten des Sammlers ableitet.</summary>
+    private static Einzelergebnis PruefeEntra(string id, string entra, string rollen = """{ "AbrufbareGelesen": true, "Zuweisungen": [] }""") => Pruefer.Pruefe(Regeln.Single(r => r.Id == id),
+        Mandant.Ergaenze(new("Mandant", "EntraId", new Dictionary<string, Bereichsstand> { ["entra"] = new(Bereichsstand.Gelesen, "", []), ["entra-rollen"] = new(Bereichsstand.Gelesen, "", []) },
+            new Dictionary<string, JsonElement> { ["entra"] = JsonDocument.Parse(entra).RootElement, ["entra-rollen"] = JsonDocument.Parse(rollen).RootElement }),
+            AssessmentAssistent.Auswertungen.Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen")).Rollennamen));
+
+    [Theory]
+    [InlineData("ENT-001")]
+    [InlineData("ENT-002")]
+    [InlineData("ENT-003")]
+    [InlineData("ENT-004")]
+    [InlineData("ENT-005")]
+    public void Entra_Schutz_der_Anmeldung(string id)
+    {
+        Assert.Equal(Status.Erfuellt, PruefeEntra(id, """{ "Sicherheitsstandards": true, "Richtlinien": [] }""").Status);
+        Assert.Equal(Status.Abweichend, PruefeEntra(id, """{ "Sicherheitsstandards": false, "Richtlinien": [] }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, """{ "Sicherheitsstandards": false }""").Status);
+    }
+
+    [Theory]
+    [InlineData("ENT-010", "AppsRegistrieren", "true", "false", "Ja")]
+    [InlineData("ENT-011", "MandantenErstellen", "true", "false", "Ja")]
+    [InlineData("ENT-012", "Zustimmung", """["ManagePermissionGrantsForSelf.microsoft-user-default-legacy"]""", """["ManagePermissionGrantsForSelf.microsoft-user-default-low"]""", "Jede Anwendung")]
+    [InlineData("ENT-013", "Einladen", "\"everyone\"", "\"adminsGuestInvitersAndAllMembers\"", "Alle, auch Gäste")]
+    [InlineData("ENT-014", "Gastrolle", "\"10dae51f-b6af-4016-8d66-8c2a99b929b3\"", "\"2af84b1e-32c8-42b7-82bc-daa82404023b\"", "Eingeschränkt")]
+    [InlineData("ENT-014", "Gastrolle", "\"a0b1b346-4d3e-4e8b-98f8-753987be4970\"", "\"2AF84B1E-32c8-42b7-82bc-daa82404023b\"", "Gleich wie Mitglieder")]
+    public void Entra_Rechte_von_Benutzern_und_Gaesten(string id, string feld, string abweichend, string erfuellt, string gelesen)
+    {
+        var befund = PruefeEntra(id, $$"""{ "{{feld}}": {{abweichend}} }""");
+        Assert.Equal((Status.Abweichend, gelesen), (befund.Status, befund.Gelesen));
+        Assert.Equal(Status.Erfuellt, PruefeEntra(id, $$"""{ "{{feld}}": {{erfuellt}} }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, "{}").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, $$"""{ "{{feld}}": null }""").Status);
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("adminsAndGuestInviters")]
+    public void Einladen_nur_durch_Berechtigte_ist_erfuellt(string wert) => Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-013", $$"""{ "Einladen": "{{wert}}" }""").Status);
+
+    [Fact]
+    public void Unbekannte_Werte_sind_nicht_pruefbar()
+    {
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra("ENT-013", """{ "Einladen": "neu" }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra("ENT-014", """{ "Gastrolle": "neu" }""").Status);
+    }
+
+    [Fact]
+    public void Von_Microsoft_verwaltete_Zustimmung_ist_erfuellt() =>
+        Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-012", """{ "Zustimmung": "ManagePermissionGrantsForSelf.microsoft-user-default-recommended" }""").Status);
+
+    [Fact]
+    public void Ohne_Zustimmung_durch_Benutzer_ist_erfuellt()
+    {
+        Assert.Equal((Status.Erfuellt, "Nicht erlaubt"), PruefeEntra("ENT-012", """{ "Zustimmung": [] }""") is var e ? (e.Status, e.Gelesen) : default);
+        Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-012", """{ "Zustimmung": ["ManagePermissionGrantsForOwnedResource.microsoft-dynamically-managed-permissions-for-team"] }""").Status);
+    }
+
+    [Fact]
+    public void Sms_und_Anruf()
+    {
+        Assert.Equal(Status.Abweichend, PruefeEntra("ENT-015", """{ "Sms": true, "Anruf": false }""").Status);
+        Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-015", """{ "Sms": false, "Anruf": false }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra("ENT-015", "{}").Status);
+    }
+
+    // Das letzte gleichnamige Feld zählt
+    private static string Inhaber(params string[] felder) => $$"""{ "AbrufbareGelesen": true, "Zuweisungen": [{{string.Join(", ", felder.Select((f, i) =>
+        $$"""{ "Rolle": "62e90394-69f5-4237-9190-012177145e10", "Art": "Benutzer", "Name": "a{{i}}@muster.example", "Aktiv": true, "Gast": false, "Synchronisiert": false, "Mandantweit": true {{f}} }"""))}}] }""";
+
+    [Theory]
+    [InlineData("ENT-006", 5, "", 4, "")]
+    [InlineData("ENT-007", 1, "", 2, "")]
+    [InlineData("ENT-008", 1, ", \"Synchronisiert\": true", 1, "")]
+    [InlineData("ENT-009", 1, ", \"Gast\": true", 1, "")]
+    public void Entra_Rollen(string id, int abweichend, string feldAbweichend, int erfuellt, string feldErfuellt)
+    {
+        var befund = PruefeEntra(id, "{}", Inhaber([.. Enumerable.Repeat(feldAbweichend, abweichend)]));
+        Assert.Equal((Status.Abweichend, abweichend), (befund.Status, befund.Einzelheiten?.Count));
+        Assert.Equal(Status.Erfuellt, PruefeEntra(id, "{}", Inhaber([.. Enumerable.Repeat(feldErfuellt, erfuellt)])).Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, "{}", """{ "AbrufbareGelesen": false, "Zuweisungen": [] }""").Status);
     }
 
     [Theory]

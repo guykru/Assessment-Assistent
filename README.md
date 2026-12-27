@@ -15,11 +15,12 @@ Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.
 - **Updates:** Einstellungen, «Updates». Einrichtung des Leseschlüssels: [docs/UPDATES.md](docs/UPDATES.md)
 - **Akten:** `akten.db` im Ordner `AssessmentAssistent`, unter Windows in `%LOCALAPPDATA%`, auf dem Mac in `~/Library/Application Support`. Sie bleiben, auch wenn die App entfernt wird
 - **Demo-Modus:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
-- **Regeln:** Bisher 25 Regeln zu Ereignissen, 41 zu Defender, FSLogix und Versionen und 15 zu Active Directory, siehe `regeln/LIESMICH.md`. Weitere folgen
+- **Regeln:** Bisher 25 Regeln zu Ereignissen, 41 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 15 zu Entra ID, siehe `regeln/LIESMICH.md`
 - **Berichte:** «Eine Seite» für das erste Gespräch und «Voller Bericht», je als PDF und als Word. Sie entstehen auf Klick und bleiben nicht in der App. Schriften und Bibliotheken: [LIZENZEN.txt](src/AssessmentAssistent/LIZENZEN.txt)
 - **Umgebung:** In der Kundenakte unter «Umgebung»: Support-Ende, Unterschiede zwischen den Workern, Zertifikate, Teams und Edge, möglicher Ballast. Jede Auswertung lässt sich für den vollen Bericht abwählen. Termine und Kandidaten: `listen/LIESMICH.md`
 - **Betrieb:** In der Kundenakte unter «Betrieb»: Anmeldedauer nach Phasen, Auslastung der Worker, FSLogix-Container. Die Daten liefert der Sammler im Modus «Verwaltungsserver». Er braucht dazu eine Leserolle in Citrix und ein Leserecht auf die Freigabe der Container
 - **Active Directory:** Der Sammler liest es im Modus «Verwaltungsserver», wenn der Kunde es nicht abwählt. ZIP, App und voller Bericht nennen die Namen auffälliger Konten, «Eine Seite» und die KI-Hinweise nie. Gelesen wird die Domäne des Kontos, das den Sammler startet. Mehrere Domänen: je Domäne einmal starten
+- **Entra ID:** Eigener Modus des Sammlers, auf einem Gerät mit Internet und den schon installierten Modulen von Microsoft Graph. Der Kunde meldet sich an, der Sammler liest nur. Nötige Zustimmung und Rolle: Seite «Sammler» in der App. Konten nennt er nur, wenn sie globale Administratoren, Gäste oder synchronisiert sind und hohe Rechte haben. Noch nie an einem echten Mandanten gelaufen
 - **KI-Hinweise:** Zu Ereignissen ohne geprüfte Regel holt die App auf Klick eine Vermutung von Claude (Anthropic). Übertragen werden nur Quelle und ID, erst nach Zustimmung des Kunden. Der Schlüssel aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys) kommt unter Einstellungen, «KI-Hinweise», verschlüsselt auf das Gerät. Jeder Hinweis kostet Guthaben, rund 3 US-Cent (eigene Schätzung)
 - **Startet die App nicht:** Der Grund steht in `app.log` im Ordner mit den Akten
 
