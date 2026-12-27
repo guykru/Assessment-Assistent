@@ -55,6 +55,8 @@ try {
     Pruefe 'Eigenes Konto wird gefunden, ein erfundenes nicht' ((Test-Konto (Get-EigeneSid)) -and -not (Test-Konto 'S-1-5-21-1-2-3-1105'))
     $c = Read-Citrix 'localhost'
     Pruefe "Citrix fehlt hier und gilt als nicht gelesen ($($c.Grund))" ($c.Status -eq 'nicht gelesen' -and $c.Grund -notmatch 'Anderer Fehler')
+    $c = Read-Ad
+    Pruefe "Ohne Domäne ist Active Directory nicht gelesen, mit Hinweis ($($c.Grund))" ($c.Status -eq 'nicht gelesen' -and $c.Grund -match 'Konto der Domäne')
 }
 catch { Pruefe "Verwaltungsserver: $($_.Exception.Message)" $false }
 finally { Remove-Item -LiteralPath $ordner -Recurse -Force }

@@ -132,4 +132,45 @@ public sealed class BewerterTests
         Ergebnis[] alle = [Abweichung("A-1", Schwere.Hoch) with { Status = Status.NichtPruefbar }, Abweichung("B-1", Schwere.Tief)];
         Assert.Equal(["B-1"], Bewerter.Vorschlag(alle, new HashSet<string>()).Select(e => e.Regel.Id));
     }
+
+    private static readonly Regel Adregel = Regel("AD-010", ziel: "verwaltungsserver") with
+    {
+        Bereich = "ad", Pruefung = new(["ad/Anzahl"], Vergleich.Gleich, ["0"]), Einzelheiten = "ad/Namen",
+    };
+
+    private static SystemDaten Server(string name, string domaene, string beginn, params string[] konten) => new(name, "Verwaltungsserver",
+        new Dictionary<string, Bereichsstand> { ["ad"] = new(Bereichsstand.Gelesen, "", []) },
+        new Dictionary<string, JsonElement> { ["ad"] = JsonSerializer.SerializeToElement(new { Domaene = domaene, Anzahl = konten.Length, Namen = konten }) }) { Beginn = beginn };
+
+    [Fact]
+    public void Zwei_Server_derselben_Domaene_zaehlen_einmal()
+    {
+        var e = Eines(Adregel, Server("V1", "muster.example", "2026-12-20T09:00:00", "alt.muster"), Server("V2", "MUSTER.example", "2026-12-21T09:00:00", "neu.muster"));
+        Assert.Equal((Status.Abweichend, "1", 1, 1), (e.Status, e.Gelesen, e.Betroffen, e.Geprueft));
+        Assert.Equal(["neu.muster"], e.Einzelheiten!);
+    }
+
+    [Fact]
+    public void Zwei_Domaenen_zaehlen_beide()
+    {
+        var e = Eines(Adregel, Server("V1", "muster.example", "2026-12-20T09:00:00", "b.muster"), Server("V2", "beispiel.example", "2026-12-21T09:00:00", "a.muster"));
+        Assert.Equal((2, 2), (e.Betroffen, e.Geprueft));
+        Assert.Equal(["a.muster", "b.muster"], e.Einzelheiten!);
+    }
+
+    [Fact]
+    public void Server_ohne_Active_Directory_ist_keine_Luecke_neben_einem_mit()
+    {
+        var ohne = System("V0", 1, "Verwaltungsserver");
+        Assert.Equal((Status.Erfuellt, ""), (Eines(Adregel, ohne, Server("V1", "muster.example", "x")).Status, Eines(Adregel, ohne, Server("V1", "muster.example", "x")).Grund));
+        Assert.Equal(Status.NichtPruefbar, Eines(Adregel, ohne).Status);
+    }
+
+    /// <summary>Der gescheiterte Server kann in einer anderen Domäne stehen.</summary>
+    [Fact]
+    public void Gescheitertes_Lesen_des_Verzeichnisses_bleibt_sichtbar()
+    {
+        var gescheitert = new SystemDaten("V0", "Verwaltungsserver", new Dictionary<string, Bereichsstand> { ["ad"] = new(Bereichsstand.NichtGelesen, "Verzeichnis antwortet nicht", []) }, new Dictionary<string, JsonElement>());
+        Assert.Equal("1 System nicht prüfbar: Verzeichnis antwortet nicht", Eines(Adregel, gescheitert, Server("V1", "muster.example", "x")).Grund);
+    }
 }

@@ -571,6 +571,18 @@ async function durchlauf(page, app) {
   await titel('Befunde');
   await band.waitFor();
   await bild('demo-befunde');
+  await page.getByLabel('Bereich').selectOption({ label: 'Active Directory' });
+  await befunde().filter({ hasText: 'Dienstprinzipalnamen' }).click();
+  const befundkarte = page.getByRole('region', { name: 'Befund' }), namen = befundkarte.getByRole('row').filter({ hasText: 'Namen' });
+  await namen.waitFor();
+  assert.match(await namen.innerText(), /^Namen\s+a\.beispiel\.adm\s+svc-backup-muster\s+svc-sql-muster$/);
+  assert.match(await befundkarte.getByRole('row').nth(1).innerText(), /^Konten\s+3\s+0$/);
+  await bild('demo-befund-konten');
+  await schmal('demo-befund-konten');
+  await befunde().filter({ hasText: 'ohne Anmeldung seit 90 Tagen' }).click();
+  assert.equal(await namen.getByText('test-01', { exact: true }).isVisible(), false, 'Lange Liste ist eingeklappt');
+  await namen.getByText('4 weitere anzeigen').click();
+  await namen.getByText('test-01', { exact: true }).waitFor();
   await menue('Muster AG').click();
   await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
   await titel('Ereignisse');

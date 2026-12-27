@@ -52,9 +52,12 @@ public sealed class SammlerVertragTests
         var zip = Lies("verwaltungsserver.zip");
         Assert.Equal("Verwaltungsserver", zip.Modus);
         var system = Assert.Single(zip.Systeme);
-        Assert.Equal(["citrix", "container", "gpo"], system.Bereiche.Keys.Order());
+        Assert.Equal(["ad", "citrix", "container", "gpo"], system.Bereiche.Keys.Order());
         Assert.Equal(55000, system.Daten["citrix"].GetProperty("Anmeldung").GetProperty("MedianMs").GetInt64());
         Assert.Equal(2, system.Daten["container"].GetProperty("Verwaist").GetProperty("Anzahl").GetInt32());
+        var ad = system.Daten["ad"];
+        Assert.Equal((912, false), (ad.GetProperty("KrbtgtTage").GetInt32(), ad.GetProperty("GastAktiv").GetBoolean()));
+        Assert.Equal(["Chefkonto"], ad.GetProperty("Gruppen").GetProperty("SchemaAdmins").GetProperty("Namen").EnumerateArray().Select(n => n.GetString()));
         Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
     }
 }

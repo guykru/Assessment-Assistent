@@ -1,0 +1,13 @@
+id: AD-003
+titel: Organisations-Admins enthält weitere Konten
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Gruppen/OrganisationsAdmins/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Gruppen/OrganisationsAdmins/Namen
+schwere: hoch
+begruendung: 'Die Gruppe hat Rechte in der ganzen Gesamtstruktur. Laut Microsoft gehört im Alltag höchstens das eingebaute Konto Administrator hinein.'
+massnahme: 'Alle Konten ausser dem eingebauten Administrator entfernen und nur für die Dauer einer Arbeit aufnehmen.'
+quelle: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/implementing-least-privilege-administrative-models
+geprueft_am: 2026-12-26

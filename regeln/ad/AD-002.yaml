@@ -1,0 +1,12 @@
+id: AD-002
+titel: Jeder Benutzer darf Computer in die Domäne aufnehmen
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Computerkontingent
+vergleich: gleich
+sollwert: 0
+schwere: mittel
+begruendung: 'Gewöhnliche Benutzer sollen keine eigenen Computer in der Domäne registrieren können.'
+massnahme: 'ms-DS-MachineAccountQuota auf 0 setzen. Vorher klären, wer Computer aufnimmt, und dieses Recht gezielt vergeben.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
+geprueft_am: 2026-12-09

@@ -63,6 +63,21 @@ public sealed class KiHinweiseTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task KI_Anfrage_enthaelt_keinen_Kontonamen()
+    {
+        var zip = new ZipBauer().Modus("Verwaltungsserver").Beginn("2026-12-26T09:30:00").Bereich("MGMT-01", "ad", new
+        {
+            Domaene = "geheim.example", Gruppen = new { SchemaAdmins = new { Anzahl = 1, Namen = new[] { "a.beispiel.adm" } } },
+        }).Bauen();
+        (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen=false", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        Assert.Contains("a.beispiel.adm", await _c.GetStringAsync($"/api/akten/{_id}/befunde"));
+        await Zustimmung(true);
+        Assert.Equal(HttpStatusCode.NoContent, (await Hole()).StatusCode);
+        var gesendet = Assert.Single(_app.Ki.Anfragen);
+        foreach (var geheim in new[] { "a.beispiel", "geheim.example", "MGMT-01" }) Assert.DoesNotContain(geheim, gesendet.Kopf + gesendet.Inhalt);
+    }
+
+    [Fact]
     public async Task Ohne_Zustimmung() => await Abgelehnt(HttpStatusCode.Conflict, "Für diesen Kunden ist keine Zustimmung zu KI-Hinweisen bestätigt.", Hole());
 
     [Fact]

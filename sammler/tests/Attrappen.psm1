@@ -186,6 +186,11 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
         if ($script:lage.OrdnerGesperrt -and $p -like '*hans*') { $PSCmdlet.WriteError((New-Fehler 'DirUnauthorizedAccessError' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))); return }
         return Get-Freigabeinhalt $p
     }
+    if ($p -like '\\*\SYSVOL\*' -and $Recurse) {
+        if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+        if ($script:lage.SysvolLuecke) { $PSCmdlet.WriteError((New-Fehler 'DirUnauthorizedAccessError' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+        return $script:sysvol.Keys | ForEach-Object { New-Objekt @{ Name = 'x.xml'; FullName = "$p\$_" } }
+    }
     if ($p -like '\\*\SYSVOL\*') {
         if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         New-Objekt @{ Name = 'PolicyDefinitions' }
@@ -208,6 +213,112 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
         }
         New-Schluessel $k
     } }
+
+# --- Active Directory ---
+$script:sysvol = @{}
+foreach ($n in 1..4) { $script:sysvol["{0000000$n-0000-0000-0000-000000000000}\User\Preferences\Drives\Drives.xml"] = '<Drives><Drive><Properties action="U" userName="GEHEIM" cpassword="' + @('GEHEIMPW', '', 'GEHEIMPW2', '')[$n - 1] + '"/></Drive></Drives>' }
+$script:sysvol['{00000001-0000-0000-0000-000000000000}\Machine\Preferences\Groups\Groups.xml'] = '<Groups><User><Properties cpassword="GEHEIMPW3"/></User></Groups>'
+function Get-Content { [CmdletBinding()] param($LiteralPath, [switch]$Raw, $Encoding)
+    if ("$LiteralPath" -like '\\*\SYSVOL\*') { return $script:sysvol["$LiteralPath" -replace '^.*\\Policies\\', ''] }
+    Microsoft.PowerShell.Management\Get-Content @PSBoundParameters }
+
+function Get-Sidbytes([string]$Sid) {
+    $t = $Sid -split '-'; [byte[]]$b = @(1, ($t.Count - 3), 0, 0, 0, 0, 0, [byte]$t[2])
+    foreach ($n in $t[3..($t.Count - 1)]) { $b += [BitConverter]::GetBytes([uint32]$n) }
+    , $b
+}
+$script:adDn = 'DC=muster,DC=example'
+function New-Adeintrag([string]$Name, [string]$Art, [int]$Rid, [hashtable]$Mehr) {
+    $e = @{ distinguishedname = "CN=$Name,OU=Büro/IT,$script:adDn"; samaccountname = $Name; sid = "S-1-5-21-1-2-3-$Rid"; objectclass = @('top', $Art); displayname = "GEHEIM $Name"; mail = 'GEHEIM@muster.example'; description = 'GEHEIM' }
+    if ($Art -ne 'group') { $e.useraccountcontrol = 512; $e.primarygroupid = 513; $e.samaccounttype = 805306368; $e.whencreated = (Get-Date).AddDays(-900); $e.lastlogontimestamp = (Get-Date).AddDays(-3).ToFileTimeUtc() }
+    else { $e.grouptype = -2147483646 }
+    if ($Mehr) { foreach ($k in $Mehr.Keys) { $e[$k] = $Mehr[$k] } }
+    $e
+}
+function Get-Dn([string[]]$Namen) { @($Namen | ForEach-Object { "CN=$_,OU=Büro/IT,$script:adDn" }) }
+function Get-Adbestand {
+    $l = $script:lage
+    @{ distinguishedname = $script:adDn; sid = 'S-1-5-21-1-2-3'; objectclass = @('top', 'domainDNS'); 'ms-ds-machineaccountquota' = $(if ($l.AdNull) { 0 } else { 10 }); minpwdlength = $(if ($l.AdNull) { 0 } else { 7 }); 'msds-logontimesyncinterval' = $l.AdIntervall }
+    New-Adeintrag 'krbtgt' 'user' 502 @{ useraccountcontrol = 514; pwdlastset = (Get-Date).AddDays(-912).ToFileTimeUtc() }
+    New-Adeintrag 'Gast' 'user' 501 @{ useraccountcontrol = $(if ($l.AdGast) { 544 } else { 546 }) }
+    New-Adeintrag 'Chefkonto' 'user' 500
+    New-Adeintrag 'a.beispiel.adm' 'user' 1101 @{ serviceprincipalname = @('MSSQLSvc/GEHEIM:1433', 'HTTP/GEHEIM') }
+    New-Adeintrag 'b.beispiel' 'user' 1102 @{ useraccountcontrol = 514; serviceprincipalname = 'HTTP/GEHEIM' }
+    New-Adeintrag 'p.beispiel' 'user' 1103 @{ primarygroupid = 512; useraccountcontrol = 1049088 }
+    New-Adeintrag 'g.beispiel' 'user' 1104
+    New-Adeintrag 'svc-sicherung' 'user' 1105
+    New-Adeintrag 'svc-web' 'user' 1106 @{ useraccountcontrol = 524800 }
+    New-Adeintrag 'DC01$' 'computer' 1107 @{ useraccountcontrol = 532480; primarygroupid = 516; samaccounttype = 805306369; serviceprincipalname = 'HOST/GEHEIM' }
+    New-Adeintrag 'd.beispiel' 'user' 1108 @{ useraccountcontrol = 4194816 }
+    New-Adeintrag 'e.beispiel' 'user' 1109 @{ useraccountcontrol = 544 }
+    New-Adeintrag 'f.beispiel' 'user' 1110 @{ useraccountcontrol = 640 }
+    New-Adeintrag 'tage103' 'user' 1111 @{ lastlogontimestamp = (Get-Date).AddDays(-103).ToFileTimeUtc() }
+    New-Adeintrag 'tage105' 'user' 1112 @{ lastlogontimestamp = (Get-Date).AddDays(-105).ToFileTimeUtc() }
+    New-Adeintrag 'nie-neu' 'user' 1113 @{ lastlogontimestamp = $null; whencreated = (Get-Date).AddDays(-1) }
+    New-Adeintrag 'nie-alt' 'user' 1114 @{ lastlogontimestamp = $null; whencreated = (Get-Date).AddDays(-200) }
+    New-Adeintrag 'c.unbeteiligt' 'user' 1115
+    New-Adeintrag 'verteiler.beispiel' 'user' 1116
+    New-Adeintrag 'Domänen-Admins' 'group' 512 @{ member = Get-Dn 'Chefkonto', 'a.beispiel.adm', 'g.beispiel', 'Team Eins', 'Verteiler' }
+    New-Adeintrag 'Team Eins' 'group' 1201 @{ member = Get-Dn 'b.beispiel', 'Team Zwei' }
+    New-Adeintrag 'Team Zwei' 'group' 1202 @{ member = Get-Dn 'Team Eins', 'a.beispiel.adm' }
+    New-Adeintrag 'Verteiler' 'group' 1203 @{ member = Get-Dn 'verteiler.beispiel'; grouptype = 2 }
+    New-Adeintrag 'Schema-Admins' 'group' 518 @{ member = Get-Dn 'Chefkonto' }
+    New-Adeintrag 'Organisations-Admins' 'group' 519 @{ member = @(Get-Dn 'Chefkonto') + 'CN=q.beispiel,DC=andere,DC=example' + @(if ($l.AdMitgliedWeg) { 'CN=GEHEIM,DC=weg,DC=example' }) }
+    New-Adeintrag 'Geschützte Benutzer' 'group' 525 @{ member = Get-Dn 'g.beispiel' }
+    New-Adeintrag 'Administratoren' 'group' 0 @{ sid = 'S-1-5-32-544'; member = Get-Dn 'Chefkonto', 'Domänen-Admins', 'Organisations-Admins' }
+    New-Adeintrag 'Konten-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-548'; member = @(if ($l.AdMitgliedWeg) { 'CN=GEHEIM,DC=weg,DC=example' }) }
+    New-Adeintrag 'Server-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-549'; member = Get-Dn 'svc-sicherung' }
+    New-Adeintrag 'Druck-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-550' }
+    New-Adeintrag 'Sicherungs-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-551'; member = Get-Dn 'svc-sicherung' }
+    New-Adeintrag 'q.beispiel' 'user' 0 @{ distinguishedname = 'CN=q.beispiel,DC=andere,DC=example'; sid = 'S-1-5-21-7-7-7-1300' }
+    foreach ($n in 1, 3) { if ($n -eq 1 -or -not $l.AdRichtlinieFehlt) { @{ distinguishedname = "CN={0000000$n-0000-0000-0000-000000000000},CN=Policies,CN=System,$script:adDn"; cn = "{0000000$n-0000-0000-0000-000000000000}"; objectclass = 'groupPolicyContainer'; displayname = "Laufwerke $n" } } }
+    if ($l.AdViele) { foreach ($n in 1..$l.AdViele) { New-Adeintrag "alt$n" 'user' (2000 + $n) @{ lastlogontimestamp = (Get-Date).AddDays(-400).ToFileTimeUtc() } } }
+}
+# Wertet einen Suchfilter so aus wie das Verzeichnis, soweit der Sammler ihn braucht. Liefert Ergebnis und Rest.
+function Test-Adfilter([string]$F, [hashtable]$E) {
+    if ($F -match '^\(([&|!])') {
+        $art = $Matches[1]; $rest = $F.Substring(2); $werte = @()
+        while ($rest.StartsWith('(')) { $w, $rest = Test-Adfilter $rest $E; $werte += $w }
+        if (-not $rest.StartsWith(')')) { throw "Filter falsch: $F" }
+        $wert = switch ($art) { '&' { $werte -notcontains $false } '|' { $werte -contains $true } '!' { -not $werte[0] } }
+        return $wert, $rest.Substring(1)
+    }
+    if ($F -notmatch '^\(([\w-]+)(:1\.2\.840\.113556\.1\.4\.803:)?(<?=)([^()]+)\)') { throw "Filter falsch: $F" }
+    $name = $Matches[1]; $bit = $Matches[2]; $art = $Matches[3]; $soll = $Matches[4]; $rest = $F.Substring($Matches[0].Length)
+    if ($name -eq 'objectSid') { $name = 'sid' }
+    $ist = @($E[$name] | Where-Object { $null -ne $_ })
+    if ($script:lage.AdOhneFeld -eq $name) { $ist = @() }
+    if (-not $ist.Count) { return $false, $rest }
+    if ($soll -eq '*') { return $true, $rest }
+    if ($ist[0] -is [datetime]) { $ist = @($ist[0].ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z') }
+    if ($bit) { return (([long]$ist[0] -band [long]$soll) -eq [long]$soll), $rest }
+    if ($art -eq '<=') { return $(if ($soll -match '^\d+$') { [long]$ist[0] -le [long]$soll } else { "$($ist[0])" -le $soll }), $rest }
+    (@($ist | ForEach-Object { "$_" }) -contains $soll), $rest
+}
+$script:suchen = @()
+function Get-Suchen { $a = $script:suchen; $script:suchen = @(); $a }
+function Search-Adbestand([string]$Basis, [string]$Filter, [string[]]$Felder, [bool]$NurBasis, [int]$Hoechstens) {
+    $script:suchen += "$Filter $($Felder -join ',')"
+    if ($Basis -match 'DC=weg|DC=stamm') { throw (New-Ausnahme 'GEHEIM' -2147016656) }
+    $n = 0
+    foreach ($e in @(Get-Adbestand)) {
+        $dn = $e.distinguishedname
+        if (($NurBasis -and $dn -ne $Basis) -or (-not $NurBasis -and $dn -ne $Basis -and -not $dn.EndsWith(",$Basis"))) { continue }
+        if (-not (Test-Adfilter $Filter $e)[0]) { continue }
+        $n++; if ($Hoechstens -and $n -gt $Hoechstens) { return }
+        $r = @{}
+        foreach ($f in $Felder) {
+            if ($script:lage.AdOhneFeld -eq $f) { continue }
+            if ($f -eq 'objectsid') { $r.objectsid = , (Get-Sidbytes $e.sid); continue }
+            if ($f -match '^member;range=(\d+)-\*$' -or ($f -eq 'member' -and $script:lage.AdStueck -and @($e.member).Count -gt $script:lage.AdStueck)) {
+                $ab = 0; if ($f -ne 'member') { $ab = [int]$Matches[1] }; $bis = $ab + $script:lage.AdStueck - 1; $ende = $bis; if ($bis -ge $e.member.Count - 1) { $bis = $e.member.Count - 1; $ende = '*' }
+                $r["member;range=$ab-$ende"] = @($e.member[$ab..$bis]); continue
+            }
+            if ($null -ne $e[$f]) { $r[$f] = @($e[$f]) }
+        }
+        $r
+    }
+}
 
 # --- Ereignisse ---
 $script:abfragen = @()

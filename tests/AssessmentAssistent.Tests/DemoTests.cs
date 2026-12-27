@@ -88,6 +88,17 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Contains(befunde, b => b.Ergebnis.Betroffen > 0 && b.Ergebnis.Betroffen < b.Ergebnis.Geprueft);
     }
 
+    [Fact]
+    public void Demo_zeigt_Active_Directory()
+    {
+        _demo.Einschalten();
+        var ad = Befunde(_demo, "Muster AG").Where(b => b.Ergebnis.Regel.Bereich == "ad").ToArray();
+        Assert.Equal(15, ad.Length);
+        Assert.All(ad, b => Assert.True(b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt, b.Ergebnis.Regel.Id));
+        Assert.Contains(ad, b => b.Ergebnis.Einzelheiten?.Count > 20);
+        Assert.Contains(ad, b => b.Ergebnis.Status == Status.Erfuellt);
+    }
+
     private Betriebsbild Betrieb(string kunde) => Betriebsbild.Berechne(new Importe(_demo.Aktuell).Daten(Kunden(_demo).Single(a => a.Name == kunde).Id), new());
 
     [Fact]
@@ -191,14 +202,14 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     private static readonly Listen Mitgeliefert = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
-    private static readonly string[] Echt = [.. Enumerable.Range(1, 20).Select(n => $"DEF-{n:000}"), .. Enumerable.Range(1, 15).Select(n => $"FSL-{n:000}")];
+    private static readonly string[] Echt = [.. Enumerable.Range(1, 15).Select(n => $"AD-{n:000}"), .. Enumerable.Range(1, 20).Select(n => $"DEF-{n:000}"), .. Enumerable.Range(1, 15).Select(n => $"FSL-{n:000}")];
     private static readonly string[] OfficeContainer = ["FSL-013", "FSL-014", "FSL-015"]; // Die Demo-Kunden haben keinen
 
     [Fact]
     public void Demo_nutzt_die_echten_Regeln()
     {
         var echt = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln.ToDictionary(r => r.Id);
-        var demo = DemoDaten.Regeln().Regeln.Where(r => r.Bereich is "defender" or "fslogix").ToArray();
+        var demo = DemoDaten.Regeln().Regeln.Where(r => r.Bereich is "ad" or "defender" or "fslogix").ToArray();
         Assert.Equal(Echt, demo.Select(r => r.Id));
         Assert.All(demo, r => Assert.Equal((echt[r.Id].Titel, echt[r.Id].Quelle, echt[r.Id].GeprueftAm), (r.Titel, r.Quelle, r.GeprueftAm)));
     }
@@ -209,7 +220,7 @@ public abstract class DemoTestsBasis : IDisposable
         _demo.Einschalten();
         foreach (var kunde in new[] { "Test AG", "Demo GmbH" })
         {
-            Assert.All(Befunde(_demo, kunde).Where(b => Echt.Contains(b.Ergebnis.Regel.Id)), b => Assert.True(
+            Assert.All(Befunde(_demo, kunde).Where(b => b.Ergebnis.Regel.Bereich != "ad" && Echt.Contains(b.Ergebnis.Regel.Id)), b => Assert.True(
                 OfficeContainer.Contains(b.Ergebnis.Regel.Id) ? b.Ergebnis.Status == Status.NichtAnwendbar
                 : kunde == "Test AG" && b.Ergebnis.Regel.Id == "FSL-010" ? b.Ergebnis.Status == Status.NichtPruefbar : // Dort ist die Windows-Version nicht gelesen
                 b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt,
@@ -276,7 +287,7 @@ public abstract class DemoTestsBasis : IDisposable
         var beispiele = satz.Regeln.Where(r => !Echt.Contains(r.Id)).ToArray();
         Assert.Equal(["DEMO-EVT-001", "DEMO-EVT-002", "DEMO-EVT-003", "DEMO-VER-001", "DEMO-VER-002", "DEMO-VER-003"], beispiele.Select(r => r.Id));
         Assert.All(beispiele, r => Assert.EndsWith("(Beispiel, keine geprüfte Regel)", r.Begruendung));
-        Assert.Equal(["defender", "ereignis", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
+        Assert.Equal(["ad", "defender", "ereignis", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
     }
 
     [Fact]
@@ -306,7 +317,7 @@ public abstract class DemoTestsBasis : IDisposable
 
         await Schalte("ein");
         Assert.True((await Hole("zustand")).GetProperty("demo").GetBoolean());
-        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 41);
+        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 56);
         var muster = (await Hole("akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
         // Auch eine neue Bewertung in der Demo nutzt die Beispielregeln.
         (await c.PostAsync($"/api/akten/{muster}/bewerten", null)).EnsureSuccessStatusCode();

@@ -1,0 +1,13 @@
+id: AD-012
+titel: Aktive Benutzerkonten ohne Anmeldung seit 90 Tagen
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Konten/Unbenutzt/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Konten/Unbenutzt/Namen
+schwere: mittel
+begruendung: 'Unbenutzte Konten fallen bei einem Missbrauch kaum auf.'
+massnahme: 'Konten prüfen, deaktivieren, eine Zeit lang beobachten und dann löschen. Dienstkonten zählen mit und brauchen eine eigene Prüfung.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+geprueft_am: 2026-12-23

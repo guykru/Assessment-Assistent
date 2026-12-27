@@ -1,9 +1,27 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace AssessmentAssistent.Regeln;
 
 /// <param name="Betroffen">Anzahl Systeme mit einer Abweichung.</param>
+/// <param name="Einzelheiten">Was die Regel dazu nennt, zum Beispiel betroffene Konten.</param>
 /// <param name="Geprueft">Anzahl Systeme mit einer Aussage, also ohne «nicht prüfbar» und «nicht anwendbar».</param>
 public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string Grund, int Betroffen, int Geprueft,
-    IReadOnlyList<Einzelergebnis> Einzeln, IReadOnlyList<Auffaelligkeit>? Auffaellig = null);
+    IReadOnlyList<Einzelergebnis> Einzeln, IReadOnlyList<Auffaelligkeit>? Auffaellig = null, IReadOnlyList<string>? Einzelheiten = null)
+{
+    /// <summary>Volle Anzahl der Einzelheiten. Der Sammler kürzt lange Listen, die Zahl daneben stimmt trotzdem.</summary>
+    public int EinzelheitenGesamt => Einzelheiten is not { } liste ? 0
+        : Math.Max(liste.Count, Regel.Pruefung?.Pfade[0].EndsWith("/Anzahl", StringComparison.Ordinal) == true
+            ? Einzeln.Sum(e => int.TryParse(e.Gelesen, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0) : 0);
+
+    /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
+    [JsonIgnore]
+    public string Merkmal => Einzelheiten is not { Count: > 0 } liste ? Gelesen
+        : $"{Gelesen}\n{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', liste.Order(StringComparer.Ordinal)))))}";
+}
 
 /// <summary>Gleiches Programm und gleiches Modul über der Schwelle.</summary>
 /// <param name="Code">Der häufigste Fehlercode.</param>
@@ -36,6 +54,7 @@ public static class Bewerter
         if (regel.Ereignis is not null && passend.Length > 0) return Ereignisse.Pruefe(regel, ausnahmen, passend, schwellen);
         // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.
         if (passend.Any(s => !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
+        if (regel.Bereich == Verzeichnis) passend = NeusterStandJeDomaene(passend);
         Einzelergebnis[] einzeln = [.. passend.Select(s => Pruefer.Pruefe(regel, s))];
         if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", $"ZIP «{name}» fehlt", 0, 0, einzeln);
 
@@ -44,7 +63,30 @@ public static class Bewerter
             : Anzahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar
             : Anzahl(Status.Erfuellt) > 0 ? Status.Erfuellt : Status.NichtAnwendbar;
         return new(regel, status, Werte(einzeln), Luecken(einzeln),
-            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln);
+            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln));
+    }
+
+    private const string Verzeichnis = "ad";
+
+    /// <summary>
+    /// Mehrere Server lesen dieselbe Domäne: Es zählt der neuste Stand. Wer das Verzeichnis abgewählt hat, ist neben einem anderen keine Lücke.
+    /// Wer beim Lesen scheiterte, bleibt eine, denn er kann in einer anderen Domäne stehen.
+    /// </summary>
+    private static SystemDaten[] NeusterStandJeDomaene(SystemDaten[] server)
+    {
+        SystemDaten[] mit = [.. server.Where(s => s.Bereiche.ContainsKey(Verzeichnis))];
+        if (mit.Length == 0) return server;
+        return [.. mit.GroupBy(s => Domaene(s) ?? "\n" + s.System, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(s => s.Beginn, StringComparer.Ordinal).First()).OrderBy(s => s.System, StringComparer.Ordinal)];
+
+        static string? Domaene(SystemDaten s) => s.Daten.TryGetValue(Verzeichnis, out var d) && d.ValueKind == JsonValueKind.Object
+            && d.TryGetProperty("Domaene", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
+    }
+
+    private static string[]? Einzelheiten(Einzelergebnis[] einzeln)
+    {
+        string[] alle = [.. einzeln.SelectMany(e => e.Einzelheiten ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase)];
+        return alle.Length == 0 ? null : alle;
     }
 
     private static bool NurEreignisse(SystemDaten s) => s.Bereiche.Count == 1 && s.Bereiche.ContainsKey(Ereignisse.Bereich);

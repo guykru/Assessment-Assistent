@@ -1,0 +1,13 @@
+id: AD-005
+titel: Domänen-Admins enthält weitere Konten
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Gruppen/DomaenenAdmins/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Gruppen/DomaenenAdmins/Namen
+schwere: mittel
+begruendung: 'Laut Microsoft gehört im Alltag höchstens das eingebaute Konto Administrator in diese Gruppe.'
+massnahme: 'Aufgaben mit gezielten Rechten delegieren und die Konten danach entfernen. Dienstkonten zuerst prüfen.'
+quelle: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/implementing-least-privilege-administrative-models
+geprueft_am: 2026-12-26

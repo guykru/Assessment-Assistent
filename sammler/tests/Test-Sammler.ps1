@@ -319,6 +319,10 @@ $kontoattrappe = {
     function Find-Verzeichniskonto([string]$Sid) {
         if ((Get-Lage 'VerzeichnisWeg') -or ((Get-Lage 'VerzeichnisFaelltAus') -and $Sid -eq 'S-1-5-21-1-2-3-1106')) { throw 'GEHEIM' }
         $Sid -notin 'S-1-5-21-1-2-3-1106', 'S-1-5-21-1-2-3-1107' }
+    # Nur diese zwei Funktionen des Sammlers sprechen mit Active Directory
+    function Get-Verzeichniswurzel { if (Get-Lage 'AdWeg') { throw 'GEHEIM' }; if (Get-Lage 'AdOhneDomaene') { return @{ Domaene = ''; Stamm = ''; Ebene = 0 } }
+        @{ Domaene = 'DC=muster,DC=example'; Stamm = $(if (Get-Lage 'AdStamm') { 'DC=stamm,DC=example' } else { 'DC=muster,DC=example' }); Ebene = $(if ($null -ne (Get-Lage 'AdEbene')) { Get-Lage 'AdEbene' } else { 7 }) } }
+    function Find-Eintraege([string]$Basis, [string]$Filter, [string[]]$Felder, [switch]$NurBasis, [int]$Hoechstens) { Search-Adbestand $Basis $Filter $Felder $NurBasis $Hoechstens }
     function Get-Freigabeplatz([string]$Freigabe) { if (Get-Lage 'PlatzUnlesbar') { throw 'GEHEIM' }; @{ FreiGB = 1100; GesamtGB = 8000 } }
 }
 . $kontoattrappe
@@ -352,6 +356,59 @@ Pruefe 'Container: Freigabe gesperrt heisst nicht gelesen' ($c.Status -eq 'nicht
 $script:Melder = { $script:Meldungen++; $script:Meldungen -ge 2 }; $script:Meldungen = 0; $script:Abbruch = $false
 $c = Container @{}; $script:Melder = $null; $script:Abbruch = $false
 Pruefe 'Container: Abbruch wirkt auch mitten im Zählen' ($c.Status -eq 'nicht gelesen' -and $c.Grund -eq 'Abgebrochen' -and $script:Meldungen -eq 2)
+
+# --- Active Directory ---
+function Ad([hashtable]$Lage) { Set-Lage $Lage; $r = Read-Ad; $r.Json = Json $r.Daten; $r }
+function Namen($Liste) { "$($Liste.Anzahl): $(@($Liste.Namen) -join ', ')" }
+$a = Ad @{}; $d = $a.Daten
+Pruefe "AD: gelesen, Einstellungen der Domäne ($($a.Grund))" ($a.Status -eq 'gelesen' -and $d.Domaene -eq 'muster.example' -and $d.KrbtgtTage -eq 912 -and $d.Computerkontingent -eq 10 -and $d.Mindestlaenge -eq 7 -and $d.GastAktiv -eq $false)
+Pruefe 'AD: Gruppen im Kreis beenden den Lauf nicht, Mitglied über die primäre Gruppe zählt, Verteilerliste nicht' ((Namen $d.Gruppen.DomaenenAdmins) -eq '4: a.beispiel.adm, b.beispiel (deaktiviert), g.beispiel, p.beispiel')
+Pruefe 'AD: Mitglied aus anderer Domäne trägt deren Namen' ((Namen $d.Gruppen.OrganisationsAdmins) -eq '1: ANDERE\q.beispiel')
+Pruefe 'AD: Schema-Admins mit dem eingebauten Konto' ((Namen $d.Gruppen.SchemaAdmins) -eq '1: Chefkonto')
+Pruefe 'AD: Konto in zwei Operatorengruppen steht einmal da' ((Namen $d.Gruppen.Operatoren) -eq '1: svc-sicherung (Server-Operatoren, Sicherungs-Operatoren)')
+Pruefe 'AD: Domänencontroller zählen nicht bei Delegierung' ((Namen $d.Konten.Delegierung) -eq '1: svc-web')
+Pruefe 'AD: Vorauthentifizierung und Kennwort' ((Namen $d.Konten.OhneVorauthentifizierung) -eq '1: d.beispiel' -and (Namen $d.Konten.OhneSicheresKennwort) -eq '2: e.beispiel, f.beispiel')
+Pruefe 'AD: Dienstprinzipalname nur bei aktiven Konten mit hohen Rechten' ((Namen $d.Konten.Spn) -eq '1: a.beispiel.adm')
+Pruefe 'AD: Mitglied von Protected Users ist nicht delegierbar' ((Namen $d.Konten.Delegierbar) -eq '3: a.beispiel.adm, ANDERE\q.beispiel, Chefkonto')
+Pruefe 'AD: 103 Tage ohne Anmeldung nicht gemeldet, 105 schon; neu angelegte nicht' ((Namen $d.Konten.Unbenutzt) -eq '2: nie-alt, tage105')
+Pruefe 'AD: Kennwort in Richtlinien, leerer Wert zählt nicht' ((Namen $d.Richtlinien.Kennwort) -eq '2: Laufwerke 1, Laufwerke 3')
+Pruefe 'AD: Namen nur von betroffenen Konten, sonst keine Angaben zu Personen' ($a.Json -notmatch 'unbeteiligt|GEHEIM|S-1-5|tage103|Gast"' -and $a.Json -match '"Namen":\["Chefkonto"\]')
+Pruefe 'AD: Leere Liste bleibt eine Liste' ((Json (Ad @{ AdOhneFeld = 'serviceprincipalname' }).Daten.Konten.Spn) -eq '{"Anzahl":0,"Namen":[]}')
+$such = @(Get-Suchen)
+Pruefe 'AD: verlangt nie Anzeigename eines Kontos, Adresse oder Kennwort' ($such.Count -gt 20 -and @($such | Where-Object { $_ -match 'mail|description|telephone|unixUserPassword|unicodePwd|ms-Mcs|laps' -or ($_ -match 'displayname' -and $_ -notmatch 'groupPolicyContainer') }).Count -eq 0)
+$a = Ad @{ AdEbene = 5 }
+Pruefe 'AD: Protected Users schützt erst ab Funktionsebene 2012 R2' ($a.Daten.Konten.Delegierbar.Anzahl -eq 4)
+$a = Ad @{ AdStueck = 2 }
+Pruefe 'AD: grosse Gruppe wird in Stücken gelesen' ($a.Status -eq 'gelesen' -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4)
+$a = Ad @{ AdStamm = $true }
+Pruefe "AD: Stammdomäne nicht erreichbar → nur diese Gruppen nicht lesbar ($($a.Grund))" ($a.Status -eq 'teilweise' -and @($a.NichtLesbar) -contains 'Gruppen/OrganisationsAdmins' -and @($a.NichtLesbar) -contains 'Gruppen/SchemaAdmins' -and @($a.NichtLesbar).Count -eq 2 -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4 -and -not $a.Daten.Gruppen.Contains('SchemaAdmins'))
+$a = Ad @{ AdMitgliedWeg = $true }
+Pruefe "AD: nicht lesbares Mitglied: Fund bleibt, null Konten gelten nicht als in Ordnung ($($a.Grund))" ($a.Status -eq 'teilweise' -and $a.Daten.Gruppen.OrganisationsAdmins.Anzahl -eq 1 -and @($a.NichtLesbar) -notcontains 'Gruppen/OrganisationsAdmins' -and $a.Daten.Gruppen.Operatoren.Anzahl -eq 1 -and $a.Grund -match 'mindestens' -and $a.Grund -notmatch 'GEHEIM|beispiel')
+$a = Ad @{ AdOhneFeld = 'useraccountcontrol' }
+Pruefe "AD: Merkmale der Konten verborgen → nicht lesbar statt null Konten ($($a.Grund))" ($a.Status -eq 'teilweise' -and @('Konten/Delegierung', 'Konten/OhneVorauthentifizierung', 'Konten/OhneSicheresKennwort', 'Konten/Unbenutzt', 'Konten/Spn', 'Konten/Delegierbar', 'GastAktiv' | Where-Object { @($a.NichtLesbar) -notcontains $_ }).Count -eq 0)
+$a = Ad @{ AdOhneFeld = 'lastlogontimestamp' }
+Pruefe 'AD: letzte Anmeldung verborgen → Unbenutzt nicht lesbar' (@($a.NichtLesbar) -contains 'Konten/Unbenutzt' -and -not $a.Daten.Konten.Contains('Unbenutzt'))
+$a = Ad @{ AdIntervall = 0 }
+Pruefe 'AD: letzte Anmeldung wird nicht nachgeführt → Unbenutzt nicht lesbar' (@($a.NichtLesbar) -contains 'Konten/Unbenutzt')
+$a = Ad @{ AdIntervall = 5 }
+Pruefe 'AD: kürzeres Intervall gilt' ((Namen $a.Daten.Konten.Unbenutzt) -eq '3: nie-alt, tage103, tage105')
+$a = Ad @{ AdNull = $true }
+Pruefe 'AD: der Wert 0 ist gelesen, nicht «fehlt»' ($a.Status -eq 'gelesen' -and $a.Daten.Computerkontingent -eq 0 -and $a.Daten.Mindestlaenge -eq 0)
+$a = Ad @{ AdGast = $true }
+Pruefe 'AD: aktiver Gast' ($a.Daten.GastAktiv -eq $true)
+$a = Ad @{ AdViele = 700 }
+Pruefe 'AD: 702 unbenutzte Konten → volle Anzahl, 500 Namen' ($a.Daten.Konten.Unbenutzt.Anzahl -eq 702 -and @($a.Daten.Konten.Unbenutzt.Namen).Count -eq 500)
+$a = Ad @{ AdRichtlinieFehlt = $true }
+Pruefe 'AD: Ordner ohne Richtlinie' ((Namen $a.Daten.Richtlinien.Kennwort) -eq '2: Laufwerke 1, Ordner ohne Richtlinie')
+$a = Ad @{ SysvolGesperrt = $true }; $b = Ad @{ SysvolLuecke = $true }
+Pruefe "AD: SYSVOL nicht oder nur teilweise lesbar ($($b.Grund))" (@($a.NichtLesbar) -contains 'Richtlinien/Kennwort' -and $a.Status -eq 'teilweise' -and $b.Status -eq 'teilweise' -and $b.Daten.Richtlinien.Kennwort.Anzahl -eq 2 -and $b.Grund -match 'SYSVOL')
+$alt = $script:MaxKonten; $script:MaxKonten = 2; $a = Ad @{}; $script:MaxKonten = $alt
+Pruefe 'AD: Grenze der Mitglieder ergibt einen Mindestwert mit Grund' ($a.Status -eq 'teilweise' -and $a.Grund -match 'mindestens')
+foreach ($l in 'AdWeg', 'AdOhneDomaene') { $a = Ad @{ $l = $true }; Pruefe "AD: ohne Verzeichnis nicht gelesen, mit Grund ($l)" ($a.Status -eq 'nicht gelesen' -and $a.Grund -match 'Konto der Domäne' -and $a.Grund -notmatch 'GEHEIM') }
+$script:Melder = { $script:Meldungen++; $script:Meldungen -ge 2 }; $script:Meldungen = 0; $script:Abbruch = $false
+$a = Ad @{}; $script:Melder = $null; $script:Abbruch = $false
+Pruefe 'AD: Abbruch wirkt auch mitten in den Gruppen' ($a.Status -eq 'nicht gelesen' -and $a.Grund -eq 'Abgebrochen' -and $script:Meldungen -lt 4)
+Pruefe 'AD: SID aus Bytes' ((Get-Sidtext (Get-Sidbytes 'S-1-5-21-4294967295-2-3-512')) -eq 'S-1-5-21-4294967295-2-3-512')
 
 # --- Anmeldung aus den Gruppenrichtlinien ---
 Set-Lage; $a = Read-Anmeldung 14; $j = Json $a.Daten
@@ -410,10 +467,12 @@ $f = Lauf 'Worker' @{} @()
 Pruefe 'Fehler in einem Bereich beendet den Lauf nicht' ($f.Zip -and $f.Text -match '(?m)^\[nicht gelesen\] defender' -and $f.Text -match '(?m)^\[gelesen\] version' -and $f.Text -notmatch 'GEHEIM')
 
 $v = Lauf 'Verwaltungsserver' @{} @() $null '' '' ''
-Pruefe 'Leeres Feld: Bereich fehlt in Schritten und Leseliste' ((@($v.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo' -and (@(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = ''; Containerfreigabe = '\\a\b' } | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,container' -and @(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = 'a' }).Count -eq 2)
+Pruefe 'Leeres Feld: Bereich fehlt in Schritten und Leseliste' ((@($v.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,ad' -and (@(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = ''; Containerfreigabe = '\\a\b' } | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,ad,container' -and @(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = 'a' }).Count -eq 3)
 $v = Lauf 'Verwaltungsserver' @{} @() $null '' 'ddc01.geheim.test' '\\files01\fslogix$'
 Pruefe 'Testbericht enthält weder Controller noch Freigabe' ($v.Text -match '(?m)^\[\w+( \w+)*\] citrix: ' -and $v.Text -match '\] container: 7 Einträge' -and "$($v.Text)$($v.Alles)" -notmatch 'ddc01|files01|fslogix\$')
-Pruefe 'Verwaltungsserver: Richtlinien, Citrix und Container, ohne Personen' (@($v.Bereiche).Count -eq 3 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
+Pruefe 'AD: Kontonamen im ZIP nur in ad.json, nie im Testbericht und im Protokoll' ($v.Text -match '(?m)^\[gelesen\] ad: ' -and $v.Text -notmatch 'beispiel|Chefkonto|svc-|muster|Laufwerke' -and
+    (@(Get-ChildItem -LiteralPath $v.Aus -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'a\.beispiel\.adm' } | ForEach-Object { $_.Name }) -join ',') -eq 'ad.json')
+Pruefe 'Verwaltungsserver: Richtlinien, Active Directory, Citrix und Container, sonst ohne Personen' (@($v.Bereiche).Count -eq 4 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
 
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
 function Angabe([string]$C, [string]$F) { Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); DeliveryController = $C; Containerfreigabe = $F } }
@@ -425,7 +484,7 @@ function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
 . $skript   # Read-Defender wieder herstellen
 . $kontoattrappe
 foreach ($m in 'Worker', 'Verwaltungsserver') {
-    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = @('n') }; $vorher = @(Get-Abfragen).Count
+    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = $(if ($m -eq 'Worker') { 'n' } else { '', 'n' }) }; $vorher = @(Get-Abfragen).Count
     Show-Text $a; $t = Get-Ausgabe
     Pruefe "Textmodus ${m}: ohne J wird nichts gelesen und nichts geschrieben" ((Dateien $a) -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and $t -match 'Es wurde nichts gelesen')
     $alle = @(Get-Leseliste $m); $fehlt = @($alle | Where-Object { $t -notmatch [regex]::Escape($_.Beschreibung) -or $t -notmatch [regex]::Escape($_.Quellen[0]) })
@@ -434,11 +493,19 @@ foreach ($m in 'Worker', 'Verwaltungsserver') {
 $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. 2 Angaben fehlen\.')
-$a = Auftrag ''; Set-Lage @{ Antworten = @('2', '', '', 'j') }
+$a = Auftrag ''; Set-Lage @{ Antworten = @('2', '', '', '', 'j') }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus fragt nach beiden, Enter überspringt' ($t -match 'Delivery Controller' -and $t -match 'Freigabe der Container' -and $t -notmatch 'Invoke-WebRequest' -and -not $a.DeliveryController)
-$b = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @(' ddc01 ', '\\files01\fslogix$\', 'n') }; Show-Text $b; $t2 = Get-Ausgabe
+$b = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @(' ddc01 ', '\\files01\fslogix$\', 'nein', 'n') }; Show-Text $b; $t2 = Get-Ausgabe
 Pruefe 'Textmodus übernimmt beide Angaben' ($b.DeliveryController -eq 'ddc01' -and $b.Containerfreigabe -eq '\\files01\fslogix$' -and $t2 -match 'Invoke-WebRequest')
+Pruefe 'Textmodus fragt nach Active Directory, Enter heisst ja' ($t -match 'Active Directory lesen, mit Kontonamen\?' -and $t -match 'LDAP-Suche' -and $t -match 'Namen der auffälligen Konten kommen ins ZIP' -and $t2 -notmatch 'LDAP-Suche' -and $b.ActiveDirectory -eq $false)
+Pruefe 'Textmodus: Satz zur Weitergabe nennt die Kontonamen' ($t -match 'Es enthält Servernamen, Einstellungen und Namen von Konten\.')
+$b = Auftrag 'Verwaltungsserver'; $b.ActiveDirectory = $false; Set-Lage @{ Antworten = @('', '', 'j') }; $null = Get-Suchen; Show-Text $b; $t2 = Get-Ausgabe
+Pruefe 'Abgewählt: keine Frage, kein LDAP, kein Bereich, Satz ohne Kontonamen' ((Dateien $b) -eq 2 -and @(Get-Suchen).Count -eq 0 -and $t2 -notmatch 'Active Directory' -and $t2 -match 'Es enthält Servernamen und Einstellungen\.')
+foreach ($ja in $true, $false) {
+    $b.ActiveDirectory = $ja; $null = Get-Prozesse; Start-AlsAdministrator $b
+    Pruefe "Neustart als Administrator übergibt die Abwahl ($ja)" ((@(Get-Prozesse)[0].Argumente -match ' -OhneActiveDirectory') -ne $ja)
+}
 Pruefe 'Textmodus fragt nach dem Modus' ($a.Modus -eq 'Verwaltungsserver' -and (Dateien $a) -eq 2 -and $t -match 'Fertig\.')
 $a = Auftrag 'Worker'; $a.Zielordner = 'Z:\gibtsnicht'; Set-Lage @{ Antworten = @('J') }
 Show-Text $a; $t = Get-Ausgabe
@@ -473,14 +540,14 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { $zeile -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo'
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo'
         'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
         foreach ($c in Find-Ast $q.Ast 'CommandAst') {
             $n = $c.GetCommandName()
             if ($liste.Lesend -notcontains $n -or $n -eq 'Get-Date' -or $orte[$b.Bereich] -notcontains (Get-Funktion $c)) { continue }
-            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem') { if ($text -notmatch 'Registry|HKLM|SYSVOL|Cert:|Freigabe') { "$($b.Bereich): $n" } }
+            if ($n -in 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-Content') { if ($text -notmatch 'Registry|HKLM|SYSVOL|Cert:|Freigabe') { "$($b.Bereich): $n" } }
             elseif ($text -notmatch "$n\b") { "$($b.Bereich): $n" }
         }
     }
@@ -505,14 +572,16 @@ else {
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
     Klick 'ModusVerwaltung' 'Checked'
-    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed' -and (Teil 'Verwaltung').Visibility -eq 'Visible')
+    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 2 -and (Teil 'Verzeichnis').IsChecked -eq $true -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed' -and (Teil 'Verwaltung').Visibility -eq 'Visible')
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     (Teil 'Controller').Text = 'ddc01'; Klick 'Controller' 'TextChanged'; (Teil 'Freigabe').Text = '\\files01\fslogix$'; Klick 'Freigabe' 'TextChanged'
-    Pruefe 'Fenster: Angaben ergänzen die Liste und verlangen das Häkchen neu' ((Teil 'Liste').Children.Count -eq 3 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false)
+    Pruefe 'Fenster: Angaben ergänzen die Liste und verlangen das Häkchen neu' ((Teil 'Liste').Children.Count -eq 4 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false)
     (Teil 'Controller').Text = 'http://ddc01'; Klick 'Starten'
     Pruefe 'Fenster: ungültiger Controller wird gemeldet' ((Teil 'Meldung').Text -match 'Delivery Controller' -and (Dateien $a) -eq 0)
     (Teil 'Controller').Text = ''; Klick 'Controller' 'TextChanged'
-    Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 2)
+    Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 3)
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; (Teil 'Verzeichnis').IsChecked = $false; Klick 'Verzeichnis' 'Unchecked'
+    Pruefe 'Fenster: Active Directory abgewählt verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 2 -and (Teil 'Geprueft').IsChecked -eq $false -and $a.ActiveDirectory -eq $false)
     Klick 'ModusWorker' 'Checked'
     (Teil 'Tage').Text = '31'; Klick 'Starten'
     Pruefe 'Fenster: 31 Tage werden abgelehnt' ((Teil 'Meldung').Text -match '1 bis 30' -and (Dateien $a) -eq 0)

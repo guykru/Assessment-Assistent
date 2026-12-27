@@ -10,9 +10,9 @@ public static partial class RegelLader
 {
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
-         "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn"];
+         "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
-    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "geprueft_am"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
@@ -102,10 +102,20 @@ public static partial class RegelLader
         var ereignis = bereich == Ereignisse.Bereich ? LiesEreignis(f) : null;
         if (ereignis is null && FelderEreignis.FirstOrDefault(f.ContainsKey) is { } fremd) throw new Ungueltig($"Feld {fremd} passt nur zu bereich: ereignis");
 
+        var pruefung = ereignis is null ? LiesBedingung(f, "") : null;
         return (new Regel(Pflicht(f, "id"), Pflicht(f, "titel"), bereich, Wahl(f, "gilt_fuer", Ziele),
-            ereignis is null ? LiesBedingung(f, "") : null, nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
+            pruefung, nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
             Pflicht(f, "begruendung"), Pflicht(f, "massnahme"), quelle, geprueftAm,
-            ereignis is not null || (f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein)), ereignis), null);
+            ereignis is not null || (f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein)), ereignis,
+            pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])), null);
+    }
+
+    private static string? LiesEinzelheiten(Dictionary<string, YamlNode> f, string pfadDerRegel)
+    {
+        if (Text(f, "einzelheiten") is not { } pfad) return null;
+        var teile = pfad.Split('/');
+        return teile.Length >= 2 && !teile.Any(string.IsNullOrWhiteSpace) && teile[0] == pfadDerRegel.Split('/')[0] ? pfad
+            : throw new Ungueltig("Feld einzelheiten braucht einen Pfad im gleichen Bereich wie pfad");
     }
 
     private static Ereignisbedingung LiesEreignis(Dictionary<string, YamlNode> f)

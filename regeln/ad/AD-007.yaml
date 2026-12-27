@@ -1,0 +1,13 @@
+id: AD-007
+titel: Uneingeschränkte Delegierung ausserhalb der Domänencontroller
+bereich: ad
+gilt_fuer: verwaltungsserver
+pfad: ad/Konten/Delegierung/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: ad/Konten/Delegierung/Namen
+schwere: hoch
+begruendung: 'Ein solches System kann sich gegenüber jedem Dienst als ein Benutzer ausgeben, der sich bei ihm anmeldet.'
+massnahme: 'Delegierung ausschalten oder auf die nötigen Dienste einschränken.'
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+geprueft_am: 2026-12-23

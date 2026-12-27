@@ -339,6 +339,7 @@ public static class PdfBericht
             return "siehe unten";
         }
         var (gelesen, vorgabe) = (Wert("Gelesen", b.Gelesen, breiten[0]), Wert(Berichtstexte.Vorgabekopf(b), b.Vorgabe, breiten[1]));
+        if (Berichtstexte.Namen(b) is { } namen) zusatz.Add(("Namen: ", namen));
         if (Berichtstexte.Systeme(b) is { } systeme) zusatz.Add(("Betroffene Systeme: ", systeme));
         if (b.Luecken.Length > 0) zusatz.Add(("Lücken: ", b.Luecken));
         if (b.AkzeptiertWeil is { } weil) zusatz.Add(("Bewusst akzeptiert: ", weil));

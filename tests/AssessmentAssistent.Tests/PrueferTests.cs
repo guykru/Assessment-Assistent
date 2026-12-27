@@ -201,4 +201,34 @@ public sealed class PrueferTests
         var e = Pruefer.Pruefe(RegelMit(Vergleich.Gleich, "1"), DatenMit("""{ "A": 1 }"""));
         Assert.Equal((Status.NichtPruefbar, "Wert ist nicht vergleichbar"), (e.Status, e.Grund));
     }
+
+    private static Einzelergebnis MitNamen(string wert) => Pruefer.Pruefe(
+        RegelMit(Vergleich.Gleich, "0") with { Einzelheiten = "defender/Einstellungen/Namen" }, Daten($$"""{ "Einstellungen": {{wert}} }"""));
+
+    [Fact]
+    public void Abweichung_nennt_die_Konten()
+    {
+        var e = MitNamen("""{ "Wert": 2, "Namen": ["a.muster", "b.muster"] }""");
+        Assert.Equal(Status.Abweichend, e.Status);
+        Assert.Equal(["a.muster", "b.muster"], e.Einzelheiten!);
+    }
+
+    [Fact]
+    public void Erfuellte_Regel_ohne_Liste_bleibt_ohne_Einzelheiten()
+    {
+        Assert.Null(MitNamen("""{ "Wert": 0, "Namen": [] }""").Einzelheiten);
+        Assert.Null(MitNamen("""{ "Wert": 0 }""").Einzelheiten);
+    }
+
+    /// <summary>PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.</summary>
+    [Fact]
+    public void Einzelner_Name_ohne_Klammern_gilt_als_Liste() =>
+        Assert.Equal(["a.muster"], MitNamen("""{ "Wert": 1, "Namen": "a.muster" }""").Einzelheiten!);
+
+    [Fact]
+    public void Offen_im_Wert_heisst_nicht_pruefbar_mit_Grund()
+    {
+        var e = Pruefer.Pruefe(RegelMit(Vergleich.Gleich, "Ja"), DatenMit("""{ "Offen": "Richtlinie gilt nur für einzelne Orte" }"""));
+        Assert.Equal((Status.NichtPruefbar, "", "Richtlinie gilt nur für einzelne Orte"), (e.Status, e.Gelesen, e.Grund));
+    }
 }
