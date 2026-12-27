@@ -155,7 +155,16 @@ public sealed class BewerterTests
     {
         var e = Eines(Adregel, Server("V1", "muster.example", "2026-12-20T09:00:00", "b.muster"), Server("V2", "beispiel.example", "2026-12-21T09:00:00", "a.muster"));
         Assert.Equal((2, 2), (e.Betroffen, e.Geprueft));
-        Assert.Equal(["a.muster", "b.muster"], e.Einzelheiten!);
+        Assert.Equal([@"beispiel.example\a.muster", @"muster.example\b.muster"], e.Einzelheiten!);
+    }
+
+    [Fact]
+    public void Gleicher_Name_in_zwei_Domaenen_sind_zwei_Konten()
+    {
+        var e = Eines(Adregel, Server("V1", "a.example", "2026-12-20T09:00:00", "admin", @"STAMM\chef"), Server("V2", "b.example", "2026-12-21T09:00:00", "admin", @"STAMM\chef"));
+        // Konten aus einer dritten Domäne tragen deren Namen schon und sind für beide dieselben
+        Assert.Equal([@"a.example\admin", @"b.example\admin", @"STAMM\chef"], e.Einzelheiten!);
+        Assert.Equal(3, e.EinzelheitenGesamt);
     }
 
     [Fact]

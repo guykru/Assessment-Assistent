@@ -114,6 +114,8 @@ public sealed class SammlerZipTests
         const string meldung = "Das ZIP ist zu gross. Es wurde nicht importiert.";
         Assert.Equal(meldung, Fehler(Worker().Datei("gross.txt", new string('x', 100_000)).Bauen(), maxBytes: 50_000));
         Assert.Equal(meldung, Fehler(Worker().Bauen(), maxDateien: 3));
+        // Eine einzelne Datei hat eine eigene, tiefere Grenze
+        Assert.Equal(meldung, Fehler(Worker().Datei("gross.txt", new string('x', SammlerZip.GroessteDatei + 1)).Bauen()));
     }
 
     [Fact]

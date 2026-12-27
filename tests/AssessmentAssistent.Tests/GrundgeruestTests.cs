@@ -47,6 +47,7 @@ public sealed class GrundgeruestTests(AppFactory app) : IClassFixture<AppFactory
         var antwort = await app.Client().GetAsync("/api/zustand");
         Assert.Equal("default-src 'self'; frame-ancestors 'none'", antwort.Headers.GetValues("Content-Security-Policy").Single());
         Assert.Equal("DENY", antwort.Headers.GetValues("X-Frame-Options").Single());
+        Assert.True(antwort.Headers.CacheControl!.NoStore); // Sonst bleiben Kontonamen im Zwischenspeicher des Browsers
     }
 
     [Fact]

@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Api;
 
 public static class ImportApi
 {
-    private const long GroesstesZip = 500_000_000;
+    private const long GroesstesZip = 256_000_000;
 
     public static void Einbinden(WebApplication app)
     {
@@ -27,6 +27,7 @@ public static class ImportApi
             var ergebnis = importe.Importieren(id, SammlerZip.Lesen(zip), ersetzen ?? false);
             // Vor dem ersten ZIP «Worker» gäbe es fast nur Lücken zu zeigen.
             if (akten.Hole(id).Stand != Aktenstand.ImportOffen) bewertungen.Bewerten(id, satz);
+            if (ergebnis.Ersetzt.Count > 0) importe.BereinigeNachErsetzen();
             return ergebnis;
         }).WithMetadata(new RequestSizeLimitAttribute(GroesstesZip));
     }

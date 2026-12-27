@@ -37,6 +37,8 @@ public static class Mandant
 
     // ---- Bedingter Zugriff ----
 
+    private const string NichtAlleProgramme = "nicht für alle Programme";
+
     private sealed record Richtlinie(JsonElement E)
     {
         public string Name => $"Richtlinie «{Text(E, "Name")}»";
@@ -76,7 +78,7 @@ public static class Mandant
             get
             {
                 foreach (var v in Vorbehalte) yield return v;
-                if (!AlleProgramme) yield return "nicht für alle Programme";
+                if (!AlleProgramme) yield return NichtAlleProgramme;
                 if (FuerEinzelneVerfahren) yield return "nur für einzelne Arten der Anmeldung";
                 if (Verlangt.Length + (Staerke ? 1 : 0) > 1 && !Text(E, "Verknuepfung").Equals("AND", StringComparison.OrdinalIgnoreCase))
                     yield return "lässt statt der mehrstufigen Anmeldung auch eine andere Vorgabe zu";
@@ -110,13 +112,22 @@ public static class Mandant
         Setze("MfaAdministratoren", r => r.Mehrstufig, aktive => Administratoren(aktive, hoheRechte));
         Setze("MfaAlle", r => r.Mehrstufig, MehrstufigFuerAlle);
         Setze("VeraltetGesperrt", SperrtVeraltete, VeralteteGesperrt);
-        Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte));
+        Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte.Concat(r.AlleProgramme ? [] : [NichtAlleProgramme])));
         ergebnis["SmsOderAnruf"] = SmsOderAnruf(e, grund is null, warum);
         Rechte(ergebnis, e, grund is null, warum);
 
         void Setze(string feld, Func<Richtlinie, bool> passt, Func<Richtlinie[], (JsonNode Wert, IEnumerable<string> Ausnahmen)> urteil)
         {
-            if (standards == true) { ergebnis[feld] = Eintrag("Ja", []); return; }
+            if (standards == true)
+            {
+                ergebnis[feld] = feld switch
+                {
+                    "MfaAlle" => Eintrag("Ja", ["Sicherheitsstandards: Von gewöhnlichen Benutzern verlangt Microsoft die mehrstufige Anmeldung nur bei Bedarf"]),
+                    "GeraetecodeGesperrt" => Eintrag(Offen("Die Sicherheitsstandards sperren den Gerätecode laut Microsoft sicher in Mandanten, die seit dem 01.07.2026 entstanden sind. Bei älteren ist es nicht eindeutig"), []),
+                    _ => Eintrag("Ja", []),
+                };
+                return;
+            }
             if (alle is null) { ergebnis[feld] = Eintrag(Offen(warum), []); return; }
             var (wert, ausnahmen) = urteil([.. alle.Where(r => r.Aktiv && passt(r))]);
             var nein = wert is JsonValue v && v.GetValue<string>() == "Nein";
@@ -127,9 +138,11 @@ public static class Mandant
         static JsonObject Eintrag(JsonNode wert, IEnumerable<string> ausnahmen) => new() { ["Wert"] = wert, ["Ausnahmen"] = Liste(ausnahmen.Distinct()) };
     }
 
-    /// <summary>Hat eine Richtlinie keine Ausnahme, schliesst sie die Lücken der anderen.</summary>
-    private static IEnumerable<string> AusnahmenVon(IReadOnlyCollection<Richtlinie> gueltige) =>
-        gueltige.Any(r => r.Ausnahmen is null) ? [] : gueltige.Select(r => r.Ausnahmen!);
+    /// <summary>
+    /// Ausnahmen zählen für jeden Teil einzeln, zum Beispiel für jede Rolle. Nur eine Richtlinie ohne Ausnahme, die denselben Teil abdeckt, schliesst die Lücken der anderen.
+    /// </summary>
+    private static IEnumerable<string> AusnahmenVon(Richtlinie[] gueltige, IEnumerable<string> teile, Func<Richtlinie, string, bool> deckt) =>
+        teile.Select(t => gueltige.Where(r => deckt(r, t)).ToArray()).Where(g => g.All(r => r.Ausnahmen is not null)).SelectMany(g => g.Select(r => r.Ausnahmen!));
 
     private static JsonObject Vorbehalt(IEnumerable<(Richtlinie R, IEnumerable<string> Vorbehalte)> richtlinien) =>
         Offen(string.Join("; ", richtlinien.Select(x => $"{x.R.Name}: {string.Join(", ", x.Vorbehalte.Concat(x.R.Alle ? [] : ["gilt nur für einzelne Benutzer oder Gruppen"]))}")));
@@ -138,7 +151,7 @@ public static class Mandant
     private static (JsonNode, IEnumerable<string>) Sperre(Richtlinie[] aktive, Func<Richtlinie, IEnumerable<string>> vorbehalte)
     {
         Richtlinie[] voll = [.. aktive.Where(r => r.Alle && !vorbehalte(r).Any())];
-        if (voll.Length > 0) return ("Ja", AusnahmenVon(voll));
+        if (voll.Length > 0) return ("Ja", AusnahmenVon(voll, ["alles"], (_, _) => true));
         Richtlinie[] unklar = [.. aktive.Where(r => r.Alle || r.FuerEinzelne)];
         return unklar.Length > 0 ? (Vorbehalt(unklar.Select(r => (r, vorbehalte(r)))), []) : ("Nein", []);
     }
@@ -149,9 +162,11 @@ public static class Mandant
     {
         if (hoheRechte.Count == 0) return (Offen("Die Liste der Rollen mit hohen Rechten fehlt"), []);
         Richtlinie[] voll = [.. aktive.Where(r => (r.Alle || r.Rollen.Length > 0) && !r.VorbehalteMehrstufig.Any())];
-        var erfasst = voll.SelectMany(r => (r.Alle ? hoheRechte.Keys : r.Rollen).Except(r.OhneRollen, StringComparer.OrdinalIgnoreCase)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        static bool Erfasst(Richtlinie r, string rolle) =>
+            (r.Alle || r.Rollen.Contains(rolle, StringComparer.OrdinalIgnoreCase)) && !r.OhneRollen.Contains(rolle, StringComparer.OrdinalIgnoreCase);
+        var erfasst = hoheRechte.Keys.Where(k => voll.Any(r => Erfasst(r, k))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string[] fehlt = [.. hoheRechte.Where(r => !erfasst.Contains(r.Key)).Select(r => r.Value).Order(StringComparer.Ordinal)];
-        if (fehlt.Length == 0) return ("Ja", AusnahmenVon(voll));
+        if (fehlt.Length == 0) return ("Ja", AusnahmenVon(voll, hoheRechte.Keys, Erfasst));
 
         Richtlinie[] unklar = [.. aktive.Except(voll).Where(r => r.Alle || r.FuerEinzelne || r.Rollen.Any(k => hoheRechte.ContainsKey(k) && !erfasst.Contains(k)))];
         if (unklar.Length > 0)
@@ -168,7 +183,8 @@ public static class Mandant
     private static (JsonNode, IEnumerable<string>) VeralteteGesperrt(Richtlinie[] aktive)
     {
         Richtlinie[] voll = [.. aktive.Where(r => r.Alle && !r.Vorbehalte.Any())];
-        if (Veraltet.All(v => voll.Any(r => r.Hat(v) || r.Hat("all")))) return ("Ja", AusnahmenVon(voll));
+        static bool SperrtProgramm(Richtlinie r, string programm) => r.Hat(programm) || r.Hat("all");
+        if (Veraltet.All(v => voll.Any(r => SperrtProgramm(r, v)))) return ("Ja", AusnahmenVon(voll, Veraltet, SperrtProgramm));
         return Sperre(aktive, r => r.Vorbehalte.Concat(Veraltet.All(r.Hat) ? [] : ["sperrt nur einen Teil der veralteten Verfahren"]));
     }
 
@@ -178,8 +194,12 @@ public static class Mandant
         var (sms, anruf) = (Schalter(e, "Sms"), Schalter(e, "Anruf"));
         if (sms == true || anruf == true) return "Ja";
         if (sms is null || anruf is null) return Offen(warum);
-        return Text(e, "Umstellung") is "preMigration" or "migrationInProgress"
-            ? Offen("Die Umstellung der Anmeldeverfahren ist im Mandanten nicht abgeschlossen. Ältere Einstellungen können SMS und Anruf noch erlauben") : "Nein";
+        return Text(e, "Umstellung").ToLowerInvariant() switch
+        {
+            "migrationcomplete" => "Nein",
+            "premigration" or "migrationinprogress" => Offen("Die Umstellung der Anmeldeverfahren ist im Mandanten nicht abgeschlossen. Ältere Einstellungen können SMS und Anruf noch erlauben"),
+            _ => Offen("Der Stand der Umstellung der Anmeldeverfahren war nicht lesbar. Ältere Einstellungen können SMS und Anruf noch erlauben"),
+        };
     }
 
     // ---- Rechte von Benutzern und Gästen, in Worten statt mit den Kennungen von Microsoft ----
@@ -221,7 +241,7 @@ public static class Mandant
 
     // ---- Rollen ----
 
-    private sealed record Zuweisung(string Rolle, string Art, string Name, bool? Aktiv, bool? Gast, bool? Synchronisiert);
+    private sealed record Zuweisung(string Rolle, string Art, string Name, bool? Aktiv, bool? Gast, bool? Synchronisiert, bool? Abrufbar);
 
     private static void Inhaber(JsonObject ergebnis, SystemDaten mandant, IReadOnlyDictionary<string, string> hoheRechte)
     {
@@ -229,15 +249,16 @@ public static class Mandant
         var e = fehlt is null ? mandant.Daten[Rollen] : default;
         Zuweisung[] hohe = fehlt is not null ? [] : [.. Elemente(e, "Zuweisungen")
             .Where(z => z.ValueKind == JsonValueKind.Object && Schalter(z, "Mandantweit") == true && hoheRechte.ContainsKey(Text(z, "Rolle")))
-            .Select(z => new Zuweisung(Text(z, "Rolle"), Text(z, "Art"), Text(z, "Name"), Schalter(z, "Aktiv"), Schalter(z, "Gast"), Schalter(z, "Synchronisiert")))];
+            .Select(z => new Zuweisung(Text(z, "Rolle"), Text(z, "Art"), Text(z, "Name"), Schalter(z, "Aktiv"), Schalter(z, "Gast"), Schalter(z, "Synchronisiert"), Schalter(z, "Abrufbar")))];
         Zuweisung[] globale = [.. hohe.Where(z => z.Rolle == GlobalerAdministrator)];
 
         Setze("GlobaleAdmins", globale, _ => true, VieleAdmins);
-        Setze("CloudAdmins", globale, z => Und(z.Aktiv, !z.Synchronisiert, !z.Gast), GenugCloudAdmins);
+        // Eine abrufbare Rolle hilft in der Störung nicht: Notfallkonten brauchen sie dauerhaft
+        Setze("CloudAdmins", globale, z => Und(z.Aktiv, !z.Synchronisiert, !z.Gast, !z.Abrufbar), GenugCloudAdmins, ohneAbrufbare: true);
         Setze("Synchronisiert", hohe, z => z.Synchronisiert, Eines);
         Setze("Gaeste", hohe, z => z.Gast, Eines);
 
-        void Setze(string feld, Zuweisung[] aus, Func<Zuweisung, bool?> zaehlt, int stehtFest)
+        void Setze(string feld, Zuweisung[] aus, Func<Zuweisung, bool?> zaehlt, int stehtFest, bool ohneAbrufbare = false)
         {
             var konten = aus.Where(z => z.Art == "Benutzer").ToLookup(zaehlt);
             string[] namen = [.. konten[true].Select(z => z.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
@@ -246,7 +267,7 @@ public static class Mandant
             if (aus.Where(z => z.Art is not ("Benutzer" or "Gruppe" or "Anwendung")).Select(z => z.Name).Distinct().Count() is > 0 and var fremd) luecken.Add($"{Zahl(fremd, "Eintrag", "Einträge")} ohne lesbare Art");
             if (aus.Where(z => z.Art == "Gruppe").Select(z => z.Name).Distinct().Count() is > 0 and var gruppen)
                 luecken.Add($"Die Rolle hat auch {Zahl(gruppen, "Gruppe", "Gruppen")}. Ihre Mitglieder liest der Sammler nicht");
-            if (fehlt is null && Schalter(e, "AbrufbareGelesen") != true) luecken.Add("Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar");
+            if (fehlt is null && !ohneAbrufbare && Schalter(e, "AbrufbareGelesen") != true) luecken.Add("Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar");
             JsonNode anzahl = fehlt is not null ? Offen(fehlt)
                 : luecken.Count == 0 || namen.Length >= stehtFest ? namen.Length : Offen($"{namen.Length} gelesen. {string.Join(". ", luecken)}");
             ergebnis[feld] = new JsonObject { ["Anzahl"] = anzahl, ["Namen"] = Liste(namen) };

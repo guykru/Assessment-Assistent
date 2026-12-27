@@ -52,7 +52,12 @@ function Get-FremdeTypen($Quelltext, $Liste) {
         }
     }
     foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
-        if ($c.GetCommandName() -eq 'New-Object' -and $Liste.Typen -notcontains "$($c.CommandElements[-1].Extent.Text)") { $c.Extent.Text }
+        if ($c.GetCommandName() -eq 'New-Object') {
+            # Mit Argumenten steht der Typ nach -TypeName und darf nur in der genannten Funktion vorkommen
+            $n = "$($c.CommandElements[-1].Extent.Text)"; if ("$($c.CommandElements[1].Extent.Text)" -eq '-TypeName') { $n = "$($c.CommandElements[2].Extent.Text)" }
+            if ($Liste.TypenNurIn.ContainsKey($n)) { if ($Liste.TypenNurIn[$n] -notcontains (Get-Funktion $c)) { "$n in «$(Get-Funktion $c)»" } }
+            elseif ($Liste.Typen -notcontains $n) { $c.Extent.Text }
+        }
         if ($c.GetCommandName() -eq 'Add-Type' -and $c.Extent.Text -notmatch '^Add-Type -AssemblyName \w+(, \w+)*$') { $c.Extent.Text }
     }
     foreach ($m in Find-Ast $Quelltext.Ast 'InvokeMemberExpressionAst') {
@@ -261,7 +266,8 @@ function Get-Adbestand {
     New-Adeintrag 'nie-alt' 'user' 1114 @{ lastlogontimestamp = $null; whencreated = (Get-Date).AddDays(-200) }
     New-Adeintrag 'c.unbeteiligt' 'user' 1115
     New-Adeintrag 'verteiler.beispiel' 'user' 1116
-    New-Adeintrag 'Domänen-Admins' 'group' 512 @{ member = Get-Dn 'Chefkonto', 'a.beispiel.adm', 'g.beispiel', 'Team Eins', 'Verteiler' }
+    New-Adeintrag 'Domänen-Admins' 'group' 512 @{ member = Get-Dn (@('Chefkonto', 'a.beispiel.adm', 'g.beispiel', 'Team Eins', 'Verteiler') + @(if ($l.AdEinmalWeg -ne $null) { 'Team Drei' })) }
+    New-Adeintrag 'Team Drei' 'group' 1204 @{ member = Get-Dn 'svc-web' }
     New-Adeintrag 'Team Eins' 'group' 1201 @{ member = Get-Dn 'b.beispiel', 'Team Zwei' }
     New-Adeintrag 'Team Zwei' 'group' 1202 @{ member = Get-Dn 'Team Eins', 'a.beispiel.adm' }
     New-Adeintrag 'Verteiler' 'group' 1203 @{ member = Get-Dn 'verteiler.beispiel'; grouptype = 2 }
@@ -270,10 +276,18 @@ function Get-Adbestand {
     New-Adeintrag 'Geschützte Benutzer' 'group' 525 @{ member = Get-Dn 'g.beispiel' }
     New-Adeintrag 'Administratoren' 'group' 0 @{ sid = 'S-1-5-32-544'; member = Get-Dn 'Chefkonto', 'Domänen-Admins', 'Organisations-Admins' }
     New-Adeintrag 'Konten-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-548'; member = @(if ($l.AdMitgliedWeg) { 'CN=GEHEIM,DC=weg,DC=example' }) }
-    New-Adeintrag 'Server-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-549'; member = Get-Dn 'svc-sicherung' }
+    New-Adeintrag 'Server-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-549'; member = Get-Dn (@('svc-sicherung') + @(if ($l.AdEinmalWeg -ne $null) { 'Team Drei' })) }
     New-Adeintrag 'Druck-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-550' }
     New-Adeintrag 'Sicherungs-Operatoren' 'group' 0 @{ sid = 'S-1-5-32-551'; member = Get-Dn 'svc-sicherung' }
     New-Adeintrag 'q.beispiel' 'user' 0 @{ distinguishedname = 'CN=q.beispiel,DC=andere,DC=example'; sid = 'S-1-5-21-7-7-7-1300' }
+    if ($l.AdWurzel) {
+        $w = 'DC=wurzel,DC=example'; $s = 'S-1-5-21-9-9-9'
+        $kopf = @{ distinguishedname = $w; sid = $s; objectclass = @('top', 'domainDNS') }; if ($l.AdWurzel -ne 'ohne') { $kopf['msds-behavior-version'] = $l.AdWurzel }; $kopf
+        foreach ($k in @('r.beispiel', 1401), @('s.beispiel', 1402)) { New-Adeintrag $k[0] 'user' 0 @{ distinguishedname = "CN=$($k[0]),$w"; sid = "$s-$($k[1])" } }
+        New-Adeintrag 'Organisations-Admins' 'group' 0 @{ distinguishedname = "CN=Organisations-Admins,$w"; sid = "$s-519"; member = @("CN=r.beispiel,$w", "CN=s.beispiel,$w") }
+        New-Adeintrag 'Schema-Admins' 'group' 0 @{ distinguishedname = "CN=Schema-Admins,$w"; sid = "$s-518" }
+        New-Adeintrag 'Geschützte Benutzer' 'group' 0 @{ distinguishedname = "CN=Geschützte Benutzer,$w"; sid = "$s-525"; member = @("CN=s.beispiel,$w") }
+    }
     foreach ($n in 1, 3) { if ($n -eq 1 -or -not $l.AdRichtlinieFehlt) { @{ distinguishedname = "CN={0000000$n-0000-0000-0000-000000000000},CN=Policies,CN=System,$script:adDn"; cn = "{0000000$n-0000-0000-0000-000000000000}"; objectclass = 'groupPolicyContainer'; displayname = "Laufwerke $n" } } }
     if ($l.AdViele) { foreach ($n in 1..$l.AdViele) { New-Adeintrag "alt$n" 'user' (2000 + $n) @{ lastlogontimestamp = (Get-Date).AddDays(-400).ToFileTimeUtc() } } }
 }
@@ -303,6 +317,7 @@ function Get-Suchen { $a = $script:suchen; $script:suchen = @(); $a }
 function Search-Adbestand([string]$Basis, [string]$Filter, [string[]]$Felder, [bool]$NurBasis, [int]$Hoechstens) {
     $script:suchen += "$Filter $($Felder -join ',')"
     if ($Basis -match 'DC=weg|DC=stamm') { throw (New-Ausnahme 'GEHEIM' -2147016656) }
+    if ($script:lage.AdEinmalWeg -and $Filter -eq '(objectClass=group)' -and $Basis -eq (Get-Dn $script:lage.AdEinmalWeg)) { $script:lage.AdEinmalWeg = ''; throw (New-Ausnahme 'GEHEIM' -2147016656) }
     $n = 0
     foreach ($e in @(Get-Adbestand)) {
         $dn = $e.distinguishedname

@@ -88,7 +88,7 @@ public sealed class EinstellungsregelnTests
     [InlineData("ENT-005")]
     public void Entra_Schutz_der_Anmeldung(string id)
     {
-        Assert.Equal(Status.Erfuellt, PruefeEntra(id, """{ "Sicherheitsstandards": true, "Richtlinien": [] }""").Status);
+        Assert.Equal(id == "ENT-005" ? Status.NichtPruefbar : Status.Erfuellt, PruefeEntra(id, """{ "Sicherheitsstandards": true, "Richtlinien": [] }""").Status);
         Assert.Equal(Status.Abweichend, PruefeEntra(id, """{ "Sicherheitsstandards": false, "Richtlinien": [] }""").Status);
         Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, """{ "Sicherheitsstandards": false }""").Status);
     }
@@ -136,13 +136,13 @@ public sealed class EinstellungsregelnTests
     public void Sms_und_Anruf()
     {
         Assert.Equal(Status.Abweichend, PruefeEntra("ENT-015", """{ "Sms": true, "Anruf": false }""").Status);
-        Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-015", """{ "Sms": false, "Anruf": false }""").Status);
+        Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-015", """{ "Sms": false, "Anruf": false, "Umstellung": "migrationComplete" }""").Status);
         Assert.Equal(Status.NichtPruefbar, PruefeEntra("ENT-015", "{}").Status);
     }
 
     // Das letzte gleichnamige Feld zählt
     private static string Inhaber(params string[] felder) => $$"""{ "AbrufbareGelesen": true, "Zuweisungen": [{{string.Join(", ", felder.Select((f, i) =>
-        $$"""{ "Rolle": "62e90394-69f5-4237-9190-012177145e10", "Art": "Benutzer", "Name": "a{{i}}@muster.example", "Aktiv": true, "Gast": false, "Synchronisiert": false, "Mandantweit": true {{f}} }"""))}}] }""";
+        $$"""{ "Rolle": "62e90394-69f5-4237-9190-012177145e10", "Art": "Benutzer", "Name": "a{{i}}@muster.example", "Aktiv": true, "Gast": false, "Synchronisiert": false, "Abrufbar": false, "Mandantweit": true {{f}} }"""))}}] }""";
 
     [Theory]
     [InlineData("ENT-006", 5, "", 4, "")]
@@ -154,7 +154,8 @@ public sealed class EinstellungsregelnTests
         var befund = PruefeEntra(id, "{}", Inhaber([.. Enumerable.Repeat(feldAbweichend, abweichend)]));
         Assert.Equal((Status.Abweichend, abweichend), (befund.Status, befund.Einzelheiten?.Count));
         Assert.Equal(Status.Erfuellt, PruefeEntra(id, "{}", Inhaber([.. Enumerable.Repeat(feldErfuellt, erfuellt)])).Status);
-        Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, "{}", """{ "AbrufbareGelesen": false, "Zuweisungen": [] }""").Status);
+        // Abrufbare Rollen zählen bei ENT-007 nicht. Sind sie nicht lesbar, ist das dort keine Lücke
+        Assert.Equal(id == "ENT-007" ? Status.Abweichend : Status.NichtPruefbar, PruefeEntra(id, "{}", """{ "AbrufbareGelesen": false, "Zuweisungen": [] }""").Status);
     }
 
     [Theory]

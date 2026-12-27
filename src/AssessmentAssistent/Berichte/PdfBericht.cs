@@ -30,7 +30,7 @@ public static class PdfBericht
     /// <summary>Zeichen, die Inter nicht hat, wären im PDF leere Kästchen. Word nimmt dafür eine andere Schrift.</summary>
     private static void PruefeZeichen(Berichtsinhalt i)
     {
-        if (i.Art == Berichtsart.EineSeite) i = i with { Gewaehlt = [.. i.Gewaehlt.Select(b => b with { Gelesen = "", Vorgabe = "", Luecken = "", AkzeptiertWeil = null })] }; // Steht dort nicht
+        i = i.Sichtbar();
         static IEnumerable<string> Texte(JsonElement e) => e.ValueKind switch
         {
             JsonValueKind.String => [e.GetString()!],

@@ -29,6 +29,10 @@ if (-not $Eingeschraenkt) {
     Pruefe 'Netz: Invoke-WebRequest nur in Get-CitrixSeite, nur GET, ohne Umleitung' ($n -eq 1 -and @(Get-FremdeAnfragen $q).Count -eq 0 -and @(Get-FremdeAnfragen $b).Count -eq 2)
 
     Pruefe 'Entra: nur GET, kein anderer Befehl des Moduls erlaubt' (@($q.Ast.Extent.Text -split '\n' -match '\bInvoke-MgGraphRequest -').Count -eq 1 -and @(Get-FremdeAnfragen $m).Count -eq 3)
+    $f = @(Find-Ast $q.Ast 'FunctionDefinitionAst' | Where-Object { $_.Name -eq 'Find-Eintraege' })[0].Extent.Text
+    Pruefe 'AD: Die Feldliste geht immer mit der Suche mit, ohne Ausweg auf alle Felder' ($f -match 'DirectorySearcher -ArgumentList \$wurzel, \$Filter, \$Felder' -and $f -notmatch '\bcatch\b|AddRange')
+    $texte = @((Join-Path (Split-Path $PSScriptRoot -Parent) 'LIESMICH.txt'), (Join-Path $PSScriptRoot '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js')) | ForEach-Object { Get-Content -LiteralPath $_ -Raw -Encoding UTF8 }
+    Pruefe 'Entra: Kurzanleitung und App nennen dieselben drei Leserechte' (@($texte | Where-Object { $_ -match 'Connect-MgGraph -Scopes User\.Read, Policy\.Read\.All, RoleManagement\.Read\.Directory' -and $_ -match 'drei Leserechten' }).Count -eq 2)
     Pruefe 'Meldungstexte werden nie gelesen' (-not (Find-Ast $q.Ast 'MemberExpressionAst' | Where-Object { "$($_.Member.Extent.Text)" -eq 'Message' }))
 
     # --- Gegenprobe: Jede Prüfung muss einen Verstoss finden ---
@@ -323,7 +327,7 @@ $kontoattrappe = {
         $Sid -notin 'S-1-5-21-1-2-3-1106', 'S-1-5-21-1-2-3-1107' }
     # Nur diese zwei Funktionen des Sammlers sprechen mit Active Directory
     function Get-Verzeichniswurzel { if (Get-Lage 'AdWeg') { throw 'GEHEIM' }; if (Get-Lage 'AdOhneDomaene') { return @{ Domaene = ''; Stamm = ''; Ebene = 0 } }
-        @{ Domaene = 'DC=muster,DC=example'; Stamm = $(if (Get-Lage 'AdStamm') { 'DC=stamm,DC=example' } else { 'DC=muster,DC=example' }); Ebene = $(if ($null -ne (Get-Lage 'AdEbene')) { Get-Lage 'AdEbene' } else { 7 }) } }
+        @{ Domaene = 'DC=muster,DC=example'; Stamm = $(if (Get-Lage 'AdStamm') { 'DC=stamm,DC=example' } elseif (Get-Lage 'AdWurzel') { 'DC=wurzel,DC=example' } else { 'DC=muster,DC=example' }); Ebene = $(if ($null -ne (Get-Lage 'AdEbene')) { Get-Lage 'AdEbene' } else { 7 }) } }
     function Find-Eintraege([string]$Basis, [string]$Filter, [string[]]$Felder, [switch]$NurBasis, [int]$Hoechstens) { Search-Adbestand $Basis $Filter $Felder $NurBasis $Hoechstens }
     function Get-Freigabeplatz([string]$Freigabe) { if (Get-Lage 'PlatzUnlesbar') { throw 'GEHEIM' }; @{ FreiGB = 1100; GesamtGB = 8000 } }
 }
@@ -384,6 +388,14 @@ $a = Ad @{ AdStueck = 2 }
 Pruefe 'AD: grosse Gruppe wird in Stücken gelesen' ($a.Status -eq 'gelesen' -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4)
 $a = Ad @{ AdStamm = $true }
 Pruefe "AD: Stammdomäne nicht erreichbar → nur diese Gruppen nicht lesbar ($($a.Grund))" ($a.Status -eq 'teilweise' -and @($a.NichtLesbar) -contains 'Gruppen/OrganisationsAdmins' -and @($a.NichtLesbar) -contains 'Gruppen/SchemaAdmins' -and @($a.NichtLesbar).Count -eq 2 -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4 -and -not $a.Daten.Gruppen.Contains('SchemaAdmins'))
+$a = Ad @{ AdWurzel = 7 }
+Pruefe "AD: Protected Users der Stammdomäne schützt deren Konten ($($a.Grund))" ($a.Status -eq 'gelesen' -and (Namen $a.Daten.Gruppen.OrganisationsAdmins) -eq '2: WURZEL\r.beispiel, WURZEL\s.beispiel' -and @($a.Daten.Konten.Delegierbar.Namen) -contains 'WURZEL\r.beispiel' -and @($a.Daten.Konten.Delegierbar.Namen) -notcontains 'WURZEL\s.beispiel')
+$a = Ad @{ AdWurzel = 5 }
+Pruefe 'AD: unter 2012 R2 schützt Protected Users der Stammdomäne nicht' (@($a.Daten.Konten.Delegierbar.Namen) -contains 'WURZEL\s.beispiel')
+$a = Ad @{ AdWurzel = 'ohne' }
+Pruefe "AD: Funktionsebene der Stammdomäne nicht lesbar → Lücke genannt ($($a.Grund))" ($a.Status -eq 'teilweise' -and $a.Grund -match 'Delegierbare Konten')
+$a = Ad @{ AdEinmalWeg = 'Team Drei' }
+Pruefe "AD: eine Gruppe, die einmal nicht antwortet, gilt später nicht als leer ($($a.Grund))" ($a.Status -eq 'teilweise' -and $a.Grund -match 'Domänen-Admins' -and (Namen $a.Daten.Gruppen.Operatoren) -eq '2: svc-sicherung (Server-Operatoren, Sicherungs-Operatoren), svc-web (Server-Operatoren)')
 $a = Ad @{ AdMitgliedWeg = $true }
 Pruefe "AD: nicht lesbares Mitglied: Fund bleibt, null Konten gelten nicht als in Ordnung ($($a.Grund))" ($a.Status -eq 'teilweise' -and $a.Daten.Gruppen.OrganisationsAdmins.Anzahl -eq 1 -and @($a.NichtLesbar) -notcontains 'Gruppen/OrganisationsAdmins' -and $a.Daten.Gruppen.Operatoren.Anzahl -eq 1 -and $a.Grund -match 'mindestens' -and $a.Grund -notmatch 'GEHEIM|beispiel')
 $a = Ad @{ AdOhneFeld = 'useraccountcontrol' }
@@ -457,7 +469,7 @@ Set-Lage @{ ModulFehlt = $true; Graph = @{} }; $null = Get-Graphrufe
 $x = Start-Lesen @{ Modus = 'EntraId'; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } $null; $r = @(Get-Graphrufe)
 Pruefe 'Entra: Modul fehlt → nicht gelesen, nichts installiert' (($x.Bereiche | ForEach-Object { $_.Grund }) -match 'Microsoft\.Graph\.Authentication.*fehlt' -and @($r | Where-Object { $_ -ne 'Modul' }).Count -eq 0)
 $x = Mandant @{ Abgebrochen = $true }
-Pruefe 'Entra: Anmeldung abgebrochen → nicht gelesen, nur einmal gefragt' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Entra.Grund -match 'Anmeldung' -and $x.Rollen.Status -eq 'nicht gelesen' -and @($x.Rufe -match '^Anmelden').Count -eq 1)
+Pruefe 'Entra: Anmeldung abgebrochen → nicht gelesen, nur einmal gefragt' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Entra.Grund -match 'Anmeldung.*Genehmigung.*Zustimmung' -and $x.Rollen.Status -eq 'nicht gelesen' -and @($x.Rufe -match '^Anmelden').Count -eq 1)
 
 $d = $m.Entra.Daten; $p = $d.Richtlinien
 Pruefe 'Entra: Einstellungen des Mandanten' ($m.Entra.Status -eq 'gelesen' -and $d.MandantId -match '^1111' -and $d.Modul -eq '2.30.0' -and $d.Sicherheitsstandards -eq $false -and $d.Sms -eq $true -and $d.Anruf -eq $false -and $d.AppsRegistrieren -eq $true -and $d.MandantenErstellen -eq $false -and $d.Einladen -eq 'everyone' -and $d.Gastrolle -match '^10dae51f' -and @($d.Zustimmung).Count -eq 1)
@@ -468,7 +480,7 @@ Pruefe 'Entra: Stärke, Nutzungsbedingungen, einzelne Benutzer und Gäste' ($p[2
 Pruefe 'Entra: Kennung eines ausgenommenen Benutzers fehlt im ZIP' ($m.Alles -notmatch '77777777|88888888|66666666-0000' -and $m.Alles -notmatch 'hans')
 
 $z = $m.Rollen.Daten.Zuweisungen
-Pruefe 'Entra: Rolleninhaber, dauerhaft geht vor abrufbar, nur die hohen Rollen' ($m.Rollen.Daten.AbrufbareGelesen -and $z.Count -eq 9 -and @($z | Where-Object { $_.Name -like 'a.beispiel*' }).Count -eq 1 -and -not @($z | Where-Object { $_.Name -like 'a.beispiel*' })[0].Abrufbar -and @($z | Where-Object { $_.Name -like 'd.abruf*' })[0].Abrufbar)
+Pruefe 'Entra: Rolleninhaber, auch abrufbar heisst nicht dauerhaft, nur die hohen Rollen' ($m.Rollen.Daten.AbrufbareGelesen -and $z.Count -eq 9 -and @($z | Where-Object { $_.Name -like 'a.beispiel*' }).Count -eq 1 -and @($z | Where-Object { $_.Name -like 'a.beispiel*' })[0].Abrufbar -and -not @($z | Where-Object { $_.Name -like 'notfall1*' })[0].Abrufbar -and @($z | Where-Object { $_.Name -like 'd.abruf*' })[0].Abrufbar)
 Pruefe 'Entra: Art, Gast, Verwaltungseinheit' ((@($z | ForEach-Object { $_.Art } | Sort-Object -Unique) -join ',') -eq 'Anwendung,Benutzer,Gruppe' -and @($z | Where-Object { $_.Gast }).Count -eq 1 -and @($z | Where-Object { -not $_.Mandantweit }).Count -eq 1)
 $n = @($z | Where-Object { $_.Name -like 'notfall1*' })[0]
 Pruefe 'Entra: nie synchronisiertes Konto ist sicher nicht synchronisiert' ($n.Synchronisiert -eq $false -and $null -ne $n.Synchronisiert -and $n.Aktiv -eq $true)

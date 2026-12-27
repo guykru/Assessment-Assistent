@@ -77,6 +77,9 @@ public sealed class Importe(Datenbank db)
         db.Bereinigen();
     }
 
+    /// <summary>Nach dem Ersetzen dürfen die alten Daten auch in freien Seiten und im Protokoll der Datenbank nicht liegen bleiben.</summary>
+    public void BereinigeNachErsetzen() => db.Bereinigen();
+
     private static Akte Pruefe(SqliteConnection v, long akteId, long nr)
     {
         var akte = Aktenablage.Hole(v, akteId);
@@ -121,12 +124,19 @@ public sealed class Importe(Datenbank db)
         var neu = zip.Systeme.ToDictionary(s => s.System, s => s.Bereiche, StringComparer.OrdinalIgnoreCase);
         var alte = v.Lies("SELECT s.id, s.name FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND i.modus=$2",
             r => (Id: r.GetInt64(0), Name: r.GetString(1)), akteId, zip.Modus);
+        var andererMandant = zip.Modus == "EntraId" && Kennung(zip.Systeme.Select(s => s.Daten)) is { } jetzt
+            && Kennung(alte.Select(s => LiesSystem(v, s.Id, s.Name, zip.Modus).Daten)) is { } bisher && !jetzt.Equals(bisher, StringComparison.OrdinalIgnoreCase);
         return [.. alte.Where(s => neu.ContainsKey(s.Name)).OrderBy(s => s.Name, StringComparer.Ordinal).Select(s =>
         {
             string[] ohne = [.. v.Lies("SELECT name FROM bereich WHERE system_id=$1", r => r.GetString(0), s.Id)
                 .Where(b => !neu[s.Name].ContainsKey(b)).Order(StringComparer.Ordinal)];
-            return (s.Id, ohne.Length == 0 ? s.Name : $"{s.Name} (danach ohne {string.Join(", ", ohne)})");
+            string[] zusatz = [.. andererMandant ? ["anderer Mandant als bisher"] : Array.Empty<string>(), .. ohne.Length == 0 ? Array.Empty<string>() : [$"danach ohne {string.Join(", ", ohne)}"]];
+            return (s.Id, zusatz.Length == 0 ? s.Name : $"{s.Name} ({string.Join(", ", zusatz)})");
         })];
+
+        static string? Kennung(IEnumerable<IReadOnlyDictionary<string, JsonElement>> daten) =>
+            daten.Select(d => d.TryGetValue(Mandant.Einstellungen, out var e) && e.ValueKind == JsonValueKind.Object && e.TryGetProperty("MandantId", out var id)
+                && id.ValueKind == JsonValueKind.String ? id.GetString() : null).FirstOrDefault(id => !string.IsNullOrEmpty(id));
     }
 
     private static void Speichern(SqliteConnection v, long akteId, ZipInhalt zip)

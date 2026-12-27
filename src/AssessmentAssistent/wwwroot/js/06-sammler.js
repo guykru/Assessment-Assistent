@@ -25,9 +25,9 @@ async function seiteSammler() {
       h('p', { class: 'meldung' }, 'Bei beiden stehen ', h('b', null, 'Kontonamen im ZIP und im vollen Bericht'), '. Die schriftliche Erlaubnis des Kunden muss das nennen.'),
       h('p', { class: 'meldung' }, 'Entra ID liest der Sammler an einem Gerät mit Internet und dem Modul «Microsoft.Graph.Authentication» ab Version 2. Der Kunde bereitet zwei Dinge vor:'),
       h('ul', null, h('li', null, 'Ein Konto mit der Rolle «Globaler Leser».'),
-        h('li', null, 'Ein globaler Administrator stimmt den zwei Leserechten einmal für den Mandanten zu, mit dem Häkchen «Zustimmung im Namen Ihrer Organisation»:')),
-      h('pre', null, 'Connect-MgGraph -Scopes Policy.Read.All, RoleManagement.Read.Directory\nDisconnect-MgGraph'),
-      h('p', { class: 'leise klein meldung' }, 'Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Wie das geht, steht in der Kurzanleitung. Der Sammler fordert sie nie selbst an. Fehlt sie, meldet er «nicht gelesen».')));
+        h('li', null, 'Ein globaler Administrator stimmt drei Leserechten einmal für den Mandanten zu, mit dem Häkchen «Zustimmung im Namen Ihrer Organisation»:')),
+      h('pre', null, 'Connect-MgGraph -Scopes User.Read, Policy.Read.All, RoleManagement.Read.Directory\nDisconnect-MgGraph'),
+      h('p', { class: 'leise klein meldung' }, 'Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Wie das geht, steht in der Kurzanleitung. Verlangt Microsoft bei der Anmeldung eine Genehmigung, fehlt sie noch: abbrechen und nachholen. Fehlt ein Recht, meldet der Sammler «nicht gelesen».')));
 }
 
 /** Teil der Einstellungen */

@@ -12,10 +12,10 @@ namespace AssessmentAssistent.Regeln;
 public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string Grund, int Betroffen, int Geprueft,
     IReadOnlyList<Einzelergebnis> Einzeln, IReadOnlyList<Auffaelligkeit>? Auffaellig = null, IReadOnlyList<string>? Einzelheiten = null)
 {
-    /// <summary>Volle Anzahl der Einzelheiten. Der Sammler kürzt lange Listen, die Zahl daneben stimmt trotzdem.</summary>
+    /// <summary>Volle Anzahl der Einzelheiten: die genannten und, wo der Sammler eine lange Liste gekürzt hat, der Rest.</summary>
     public int EinzelheitenGesamt => Einzelheiten is not { } liste ? 0
-        : Math.Max(liste.Count, Regel.Pruefung?.Pfade[0].EndsWith("/Anzahl", StringComparison.Ordinal) == true
-            ? Einzeln.Sum(e => int.TryParse(e.Gelesen, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0) : 0);
+        : liste.Count + (Regel.Pruefung?.Pfade[0].EndsWith("/Anzahl", StringComparison.Ordinal) == true
+            ? Einzeln.Sum(e => int.TryParse(e.Gelesen, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? Math.Max(0, n - (e.Einzelheiten?.Count ?? 0)) : 0) : 0);
 
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
@@ -56,6 +56,8 @@ public static class Bewerter
         if (passend.Any(s => !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
         if (regel.Bereich == Verzeichnis) passend = NeusterStandJeDomaene(passend);
         Einzelergebnis[] einzeln = [.. passend.Select(s => Pruefer.Pruefe(regel, s))];
+        if (regel.Bereich == Verzeichnis && passend.Select(Domaene).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+            einzeln = [.. einzeln.Zip(passend, MitDomaene)];
         if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", $"ZIP «{name}» fehlt", 0, 0, einzeln);
 
         int Anzahl(Status s) => einzeln.Count(e => e.Status == s);
@@ -78,10 +80,14 @@ public static class Bewerter
         if (mit.Length == 0) return server;
         return [.. mit.GroupBy(s => Domaene(s) ?? "\n" + s.System, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(s => s.Beginn, StringComparer.Ordinal).First()).OrderBy(s => s.System, StringComparer.Ordinal)];
-
-        static string? Domaene(SystemDaten s) => s.Daten.TryGetValue(Verzeichnis, out var d) && d.ValueKind == JsonValueKind.Object
-            && d.TryGetProperty("Domaene", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
     }
+
+    private static string? Domaene(SystemDaten s) => s.Daten.TryGetValue(Verzeichnis, out var d) && d.ValueKind == JsonValueKind.Object
+        && d.TryGetProperty("Domaene", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;
+
+    /// <summary>Bei mehreren Domänen sagt der Name allein nicht, welches Konto gemeint ist. Konten aus fremden Domänen nennt der Sammler schon mit deren Namen.</summary>
+    private static Einzelergebnis MitDomaene(Einzelergebnis e, SystemDaten s) => e.Einzelheiten is not { } namen || Domaene(s) is not { } domaene ? e
+        : e with { Einzelheiten = [.. namen.Select(n => n.Contains('\\') ? n : $"{domaene}\\{n}")] };
 
     private static string[]? Einzelheiten(Einzelergebnis[] einzeln)
     {

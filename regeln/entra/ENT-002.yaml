@@ -9,5 +9,5 @@ einzelheiten: mandant/MfaAdministratoren/Ausnahmen
 schwere: hoch
 begruendung: 'Ein gestohlenes Kennwort genügt sonst für weitreichende Rechte. Geprüft werden 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Mehrstufige Anmeldung für alle 14 Rollen per bedingtem Zugriff verlangen, für alle Anwendungen. Zwei Notfallkonten ausnehmen und die Wirkung zuerst im Berichtsmodus prüfen.'
-quelle: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
-geprueft_am: 2026-12-19
+quelle: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-old-require-mfa-admin
+geprueft_am: 2026-11-17

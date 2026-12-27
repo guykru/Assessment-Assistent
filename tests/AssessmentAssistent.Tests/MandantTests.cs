@@ -59,10 +59,27 @@ public sealed class MandantTests
     private static string[] Texte(JsonElement m, string feld, string unter) => [.. m.GetProperty(feld).GetProperty(unter).EnumerateArray().Select(x => x.GetString()!)];
 
     [Fact]
-    public void Sicherheitsstandards_erfuellen_alle_fuenf()
+    public void Sicherheitsstandards_erfuellen_alles_ausser_dem_Geraetecode()
     {
         var m = Werte(Entra(true));
-        Assert.All(new[] { "Grundschutz", "MfaAdministratoren", "MfaAlle", "VeraltetGesperrt", "GeraetecodeGesperrt" }, f => Assert.Equal("Ja", Wert(m, f)));
+        Assert.All(new[] { "Grundschutz", "MfaAdministratoren", "MfaAlle", "VeraltetGesperrt" }, f => Assert.Equal("Ja", Wert(m, f)));
+        Assert.Equal(["Sicherheitsstandards: Von gewöhnlichen Benutzern verlangt Microsoft die mehrstufige Anmeldung nur bei Bedarf"], Texte(m, "MfaAlle", "Ausnahmen"));
+        Assert.Empty(Texte(m, "MfaAdministratoren", "Ausnahmen"));
+        // Für ältere Mandanten sagt Microsoft nicht eindeutig, dass die Standards den Gerätecode sperren
+        Assert.StartsWith("Offen: Die Sicherheitsstandards sperren den Gerätecode", Wert(m, "GeraetecodeGesperrt"));
+    }
+
+    [Fact]
+    public void Ausnahmen_bleiben_wenn_die_andere_Richtlinie_nur_einen_Teil_abdeckt()
+    {
+        string[] Ausnahmen(params JsonObject[] r) => Texte(Werte(Entra(false, r)), "MfaAdministratoren", "Ausnahmen");
+        var alle = Richtlinie("Alle", ("OhneBenutzer", 40));
+        Assert.Equal(["Richtlinie «Alle»: ohne 40 Benutzer"], Ausnahmen((JsonObject)alle.DeepClone(), Richtlinie("Global", ("Alle", false), ("Rollen", Liste(Global)))));
+        Assert.Empty(Ausnahmen(alle, Richtlinie("Rollen", ("Alle", false), ("Rollen", Liste([.. Rollen.Keys])))));
+
+        var m = Werte(Entra(false, Sperre("A", Liste("exchangeActiveSync")), Sperre("B", Liste("other"), ("OhneBenutzer", 50))));
+        Assert.Equal("Ja", Wert(m, "VeraltetGesperrt"));
+        Assert.Equal(["Richtlinie «B»: ohne 50 Benutzer"], Texte(m, "VeraltetGesperrt", "Ausnahmen"));
     }
 
     [Fact]
@@ -174,6 +191,8 @@ public sealed class MandantTests
         var m = Werte(Entra(false, Sperre("Code", Liste("all"), ("Verfahren", Liste("deviceCodeFlow")), ("OhneAnwendungen", 2))));
         Assert.Equal("Offen: Richtlinie «Code»: 2 Anwendungen ausgenommen", Wert(m, "GeraetecodeGesperrt"));
         Assert.Equal("Nein", Wert(m, "VeraltetGesperrt"));
+        m = Werte(Entra(false, Sperre("Code", Liste("exchangeActiveSync"), ("Verfahren", Liste("deviceCodeFlow")))));
+        Assert.Equal("Offen: Richtlinie «Code»: nicht für alle Programme", Wert(m, "GeraetecodeGesperrt"));
     }
 
     [Fact]
@@ -209,8 +228,11 @@ public sealed class MandantTests
     [Theory]
     [InlineData(true, false, "migrationComplete", "Ja")]
     [InlineData(false, true, "", "Ja")]
-    [InlineData(false, false, "", "Nein")]
-    [InlineData(false, false, "migrationInProgress", "Offen")]
+    [InlineData(false, false, "migrationComplete", "Nein")]
+    [InlineData(false, false, "", "Offen")]
+    [InlineData(false, false, "unknownFutureValue", "Offen")]
+    [InlineData(false, false, "premigration", "Offen: Die Umstellung")]
+    [InlineData(false, false, "migrationInProgress", "Offen: Die Umstellung")]
     [InlineData(null, false, "", "Offen")]
     public void Sms_oder_Anruf(bool? sms, bool anruf, string umstellung, string erwartet)
     {
@@ -247,6 +269,16 @@ public sealed class MandantTests
         Assert.Equal("Offen: 2 gelesen. Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar", Anzahl(m, "GlobaleAdmins"));
         Assert.Equal("2", Anzahl(m, "CloudAdmins"));
         Assert.StartsWith("Offen: 0 gelesen", Anzahl(m, "Gaeste"));
+    }
+
+    [Fact]
+    public void Abrufbare_Rollen_zaehlen_nicht_als_Notfallkonto()
+    {
+        var r = Inhaber(Zuweisung("a@muster.example", abrufbar: true), Zuweisung("b@muster.example", abrufbar: true), Zuweisung("c@muster.example"));
+        Assert.Equal(("3", "1"), (Anzahl(Werte(null, r), "GlobaleAdmins"), Anzahl(Werte(null, r), "CloudAdmins")));
+        // Fehlen sie, ist das hier darum keine Lücke
+        r["AbrufbareGelesen"] = false;
+        Assert.Equal("1", Anzahl(Werte(null, r), "CloudAdmins"));
     }
 
     [Fact]
