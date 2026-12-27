@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
@@ -97,7 +98,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         return MitZwischendatei<(Eingelesen?, Vorhanden?)>(einzelne =>
         {
             using (var offen = new FileStream(einzelne.Datei, FileMode.CreateNew)) Aktendatei.Lies(datei, offen, passwort);
-            Pruefe(einzelne);
+            Pruefe(einzelne, db.Lesen(Aufbau));
 
             var ersetzt = false;
             var ergebnis = einzelne.Lesen(von => db.Schreiben<(Eingelesen?, Vorhanden?)>(nach =>
@@ -106,14 +107,15 @@ public sealed class Aktenweitergabe(Datenbank db)
                 if (Aktenablage.Alle(nach).SingleOrDefault(a => a.Name.ToUpperInvariant() == neue.Name.ToUpperInvariant()) is { } alte)
                 {
                     if (!ersetzen) return (null, new(alte.Name, Vergleiche(nach, alte), Vergleiche(von, neue), Ausgegeben(von)));
-                    // Wie beim Löschen eines Kunden: Auch die Kopie vom letzten Update enthält die alten Daten.
-                    db.EntferneSicherung();
                     nach.Fuehre("DELETE FROM akte WHERE id=$1", alte.Id);
                     ersetzt = true;
                 }
                 return (new(Uebertrage(von, neue.Id, nach), neue.Name), null);
             }));
-            if (ersetzt) db.Bereinigen();
+            if (!ersetzt) return ergebnis;
+            // Wie beim Löschen eines Kunden: Auch die Kopie vom letzten Update enthält die alten Daten. Erst jetzt, vorher könnte das Ersetzen noch scheitern.
+            db.EntferneSicherung();
+            db.Bereinigen();
             return ergebnis;
         });
     }
@@ -179,7 +181,7 @@ public sealed class Aktenweitergabe(Datenbank db)
     /// Die Datei kann jeder erzeugt haben, der das Passwort kennt. Was hier durchgeht, zeigt die App später ohne weitere Prüfung.
     /// Deshalb: erst der Aufbau, dann die Umstellung auf den heutigen Stand, dann jeder Wert.
     /// </summary>
-    private static void Pruefe(Datenbank einzelne)
+    private static void Pruefe(Datenbank einzelne, IReadOnlyList<string> eigenerAufbau)
     {
         try
         {
@@ -192,7 +194,13 @@ public sealed class Aktenweitergabe(Datenbank db)
                 Verlange(v.Lies("SELECT 1 FROM sqlite_master WHERE type NOT IN ('table', 'index') OR sql LIKE 'CREATE VIRTUAL%'", _ => 0).Count == 0);
             }
             einzelne.Anlegen();
-            einzelne.Lesen(v => { PruefeInhalt(v); return true; });
+            einzelne.Lesen(v =>
+            {
+                // Bis hier steht in keinem Befehl ein Name aus der Datei. Danach sind es dieselben Namen wie in den eigenen Akten.
+                Verlange(Aufbau(v).SequenceEqual(eigenerAufbau));
+                PruefeInhalt(v);
+                return true;
+            });
         }
         catch (Exception e) when (e is JsonException or FormatException or InvalidOperationException or InvalidCastException or ArgumentException or KeyNotFoundException or OverflowException
             or NullReferenceException or Abgelehnt { Status: not 400 } or SqliteException { SqliteErrorCode: not (10 or 13) }) // Lesefehler und voller Datenträger liegen nicht an der Datei
@@ -200,6 +208,17 @@ public sealed class Aktenweitergabe(Datenbank db)
             throw Unlesbar();
         }
     }
+
+    /// <summary>Tabellen mit Spalten, Schlüsseln und Bezügen, ohne die Reihenfolge der Spalten: Sie hängt davon ab, aus welcher Version die Datei stammt.</summary>
+    private static IReadOnlyList<string> Aufbau(SqliteConnection v) =>
+    [
+        .. v.Lies("""
+            SELECT json_array('spalte', t.name, s.name, upper(s.type), s."notnull", s.pk, s.hidden) FROM sqlite_master t, pragma_table_xinfo(t.name) s WHERE t.type='table'
+            UNION ALL SELECT json_array('bezug', t.name, f."from", f."table", f."to") FROM sqlite_master t, pragma_foreign_key_list(t.name) f WHERE t.type='table'
+            UNION ALL SELECT json_array('eindeutig', t.name, (SELECT json_group_array(json_array(x.name, x.coll)) FROM pragma_index_xinfo(i.name) x WHERE x.key=1), i.partial)
+              FROM sqlite_master t, pragma_index_list(t.name) i WHERE t.type='table' AND i."unique"=1
+            """, r => r.GetString(0)).Order(StringComparer.Ordinal),
+    ];
 
     private static void PruefeInhalt(SqliteConnection v)
     {
@@ -212,6 +231,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         Verlange(v.Lies("SELECT stand FROM akte", r => r.GetString(0)) is [var stand] && Enum.GetNames<Aktenstand>().Contains(stand));
         var akte = Aktenablage.Alle(v).Single();
         Verlange(akte.Name.Length is > 0 and <= Aktenablage.LaengsterName && akte.Name == akte.Name.Trim());
+        Verlange(v.Lies("SELECT name_schluessel FROM akte", r => r.GetString(0)).Single() == akte.Name.ToUpperInvariant());
         _ = Ausgegeben(v);
 
         foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am") })
@@ -223,19 +243,32 @@ public sealed class Aktenweitergabe(Datenbank db)
         Nur("bericht", "format", ["pdf", "docx"]);
         Nur("nicht_im_bericht", "auswertung", Berichtswahl.Namen);
 
+        v.Lies("SELECT ereignis_id FROM ki_hinweis", r => r.GetInt32(0));
+        Verlange(v.Lies("SELECT titel FROM bearbeitung WHERE titel IS NOT NULL", r => r.GetString(0)).All(t => t.Length <= Bearbeitungen.LaengsterTitel));
+
         foreach (var text in v.Lies("SELECT schwellen FROM bewertung", r => r.GetString(0)))
             Verlange(JsonSerializer.Deserialize<Schwellen>(text, Streng) is { MindestensAnzahl: > 0, MindestensWorker: > 0 });
         foreach (var text in v.Lies("SELECT grenzwerte FROM bewertung WHERE grenzwerte IS NOT NULL", r => r.GetString(0)))
             Verlange(JsonSerializer.Deserialize<Grenzwerte>(text, Streng) is not null);
         foreach (var (id, text) in v.Lies("SELECT regel_id, inhalt FROM ergebnis", r => (r.GetString(0), r.GetString(1))))
-            Verlange(JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
-                && regel.Quelle.StartsWith("https://", StringComparison.Ordinal) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 });
+            Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
+                && regel.Quelle.StartsWith("https://", StringComparison.Ordinal) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 }
+                && regel.Titel.Length <= Bearbeitungen.LaengsterTitel);
 
         // Zuletzt derselbe Weg, den auch die App geht.
         Verlange(Importe.Daten(v, akte.Id).All(s => s.Bereiche.Values.All(b => b.NichtLesbar is not null)));
         var offen = Bearbeitungen.Befunde(v, akte.Id).Where(b => b.Offen).Select(b => b.Ergebnis.Regel.Id).ToHashSet();
-        Verlange(Bearbeitungen.Gewaehlt(v, akte.Id).All(offen.Contains));
+        var gewaehlt = Bearbeitungen.Gewaehlt(v, akte.Id);
+        Verlange(gewaehlt.All(offen.Contains) && gewaehlt.Distinct().Count() == gewaehlt.Count && gewaehlt.Count <= Bearbeitungen.HoechstensGewaehlt);
     }
+
+    /// <summary>Leere Einträge in Listen meldet der Leser von .NET nicht. Die Seiten der Akte rechnen nicht damit.</summary>
+    private static bool OhneLuecken(JsonNode? n) => n switch
+    {
+        JsonArray liste => liste.All(e => e is not null && OhneLuecken(e)),
+        JsonObject o => o.All(e => OhneLuecken(e.Value)),
+        _ => true,
+    };
 
     private static void Verlange(bool stimmt)
     {

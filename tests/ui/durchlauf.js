@@ -223,6 +223,27 @@ async function durchlauf(page, app) {
   await page.getByLabel('Titel').fill('Eigener Titel & mehr');
   await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
   await bild('bearbeiten');
+  // Ungespeicherter Text geht nicht ohne Rückfrage verloren
+  await menue('Übersicht').click();
+  await text('Änderungen verwerfen?');
+  await bild('verwerfen');
+  await schmal('verwerfen');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Weiter bearbeiten');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
+  await titel('Befunde');
+  await menue('Übersicht').click();
+  await klick('Verwerfen');
+  await titel('Wo stehen die Kunden?');
+  await page.goBack();
+  await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
+  await klick('Text bearbeiten');
+  await menue('Übersicht').click();
+  await titel('Wo stehen die Kunden?'); // Ohne Änderung fragt die App nicht
+  await page.goBack();
+  await klick('Text bearbeiten');
+  await page.getByLabel('Titel').fill('Eigener Titel & mehr');
+  await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
   await klick('Speichern');
   await page.getByRole('heading', { level: 2, name: 'Eigener Titel & mehr' }).waitFor();
   await liste.getByText('Eigener Titel & mehr').waitFor();
@@ -359,7 +380,36 @@ async function durchlauf(page, app) {
   await praes.reload();
   await praes.getByRole('heading', { level: 1 }).waitFor();
   await praesBreiten(praes, 'praesentation-lang');
+  // Ist nichts lesbar, heisst das nicht «in Ordnung»
+  const leer = zahlen => Object.assign(zahlen, { hoch: 0, mittel: 0, tief: 0, erfuellt: 0, akzeptiert: 0, nichtPruefbar: 5 });
+  await praes.unroute('**/praesentation');
+  await praes.route('**/praesentation', async r => {
+    const p = await (await r.fetch()).json();
+    p.befunde = [];
+    p.bereiche.forEach(b => b.zahlen && leer(b.zahlen));
+    await r.fulfill({ json: p });
+  });
+  await praes.reload();
+  await praes.getByText('Es liess sich nichts prüfen.').waitFor();
+  assert.equal(await praes.getByText('Keine offenen Abweichungen.').count(), 0);
+  await praes.unroute('**/praesentation');
+  // Nochmals geöffnet, führt «Zurück» nicht zu dem, was vorher im Fenster stand
+  const laengeVorher = await praes.evaluate(() => history.length);
+  await klick('Präsentation');
+  await praes.getByRole('heading', { level: 2, name: '3. Erfundener Befund zwei' }).waitFor();
+  assert.equal(await praes.evaluate(() => history.length), laengeVorher);
   await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click()]);
+  await page.route('**/uebersicht', async r => {
+    const u = await (await r.fetch()).json();
+    leer(u.karte.zahlen);
+    await r.fulfill({ json: u });
+  });
+  await page.route('**/befunde', async r => r.fulfill({ json: { ...await (await r.fetch()).json(), auswahl: [], vorschlag: [] } }));
+  await page.reload();
+  await text('Es liess sich nichts prüfen.');
+  await page.unroute('**/uebersicht');
+  await page.unroute('**/befunde');
+  await page.reload();
   await titel('Muster AG');
   await menue('Übersicht').click();
   await titel('Wo stehen die Kunden?');
@@ -748,6 +798,10 @@ async function durchlauf(page, app) {
   await klick('Datei erstellen');
   await geben.getByText('Das Passwort braucht mindestens 12 Zeichen.').waitFor();
   await kennwort.fill(wort);
+  // Wird die Seite neu gezeichnet, bleibt das Passwort stehen
+  await klick('Neu bewerten');
+  await page.waitForTimeout(500);
+  assert.equal(await kennwort.inputValue(), wort);
   const [aktendatei] = await Promise.all([page.waitForEvent('download'), klick('Datei erstellen')]);
   assert.match(aktendatei.suggestedFilename(), /^Muster AG - Akte - \d{4}-\d\d-\d\d\.akte$/);
   const akteAufPlatte = path.join(tmp, 'muster.akte');
@@ -756,7 +810,12 @@ async function durchlauf(page, app) {
   await geben.scrollIntoViewIfNeeded();
   await bild('weitergeben');
   await schmal('weitergeben');
+  await klick('Neu bewerten');
+  await page.waitForTimeout(500);
+  assert.equal(await kennwort.inputValue(), wort);
+  await geben.getByText(/^Die Datei liegt bei den Downloads\./).waitFor();
   await klick('Kunde löschen');
+  assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Abbrechen', 'Die Eingabetaste löscht nichts');
   await klick('Endgültig löschen');
   await titel('Wo stehen die Kunden?');
 
@@ -797,6 +856,10 @@ async function durchlauf(page, app) {
   await wahl.setInputFiles(akteAufPlatte);
   await lesen.getByLabel('Passwort').fill(wort);
   await klick('Einlesen');
+  await lesen.getByText('«Muster AG» gibt es schon. Ersetzen?').waitFor();
+  // Ersetzt wird mit der verglichenen Datei, auch wenn inzwischen eine andere gewählt ist
+  await wahl.setInputFiles(datei);
+  await lesen.getByLabel('Passwort').fill('inzwischen etwas anderes');
   await klick('Ersetzen', lesen);
   await titel('Muster AG');
   assert.equal(await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).count(), 1);

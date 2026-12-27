@@ -88,6 +88,8 @@ $x = Gueltig '<GPO><User clsid="{1}" name="hans.beispiel" image="2"><Properties 
 Pruefe 'GPO: lokale Benutzer ohne Namen und Beschreibung' ($x -notmatch 'UNGUELTIG|hans|Aushilfe' -and $x -match 'image="2"' -and $x -match '<Enabled>true<')
 $x = Gueltig '<GPO><A password="GEHEIM1" connectionString="Server=x;pwd=GEHEIM2"/><B>Server=x;pwd=GEHEIM3&amp;GEHEIM4;Timeout=5</B><C>connectionString=&quot;AccountKey=GEHEIM5&quot;</C><D>bleibt</D></GPO>'
 Pruefe 'GPO: Bereinigen von Kennwörtern lässt gültiges XML zurück' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match 'Timeout=5' -and $x -match '<D>bleibt</D>')
+$x = Gueltig '<GPO xmlns:q="urn:q"><q:UserRightsAssignment><q:Name>SeBatchLogonRight</q:Name><q:Member><q:Name>GEHEIMDOM\hans.beispiel</q:Name></q:Member><q:Member><q:Name xmlns="urn:t">hans.neu</q:Name><q:SID xmlns="urn:t">S-1-5-21-1-2-3-1105</q:SID></q:Member><q:Member><q:Name>BUILTIN\Administrators</q:Name></q:Member></q:UserRightsAssignment><TrusteePermissions><Trustee><Name>GEHEIMDOM\hans.beispiel</Name><SID>S-1-5-21-1-2-3-1105</SID></Trustee></TrusteePermissions><Member/><Name>Bleibt</Name></GPO>'
+Pruefe 'GPO: Mitglieder und Berechtigte ohne Namen, auch ohne SID oder in anderer Reihenfolge' ($x -notmatch 'UNGUELTIG|hans|GEHEIM' -and $x -match 'SeBatchLogonRight' -and $x -match 'BUILTIN\\Administrators' -and $x -match '<Name>Bleibt<')
 $env:USERNAME = 'Owner'
 Pruefe 'GPO: Benutzername gleich einem Elementnamen zerstört das XML nicht' (([xml](Get-GpoBereinigt '<GPO><Owner Owner="1">x \Owner</Owner></GPO>')).GPO.Owner.Owner -eq '1')
 $env:USERNAME = 'erika.muster'
@@ -206,6 +208,13 @@ Pruefe 'Quellen mit null Ereignissen gelten als gelesen' (@($x.Quellen | Where-O
 
 Set-Lage @{ AeltesterTage = 9 }; $x = (Read-Ereignis 14 '').Daten
 Pruefe 'Kurzer Zeitraum mit Punkt, auch bei deutscher Ländereinstellung' ($x.Protokolle[0].TageGelesen -ge 8.9 -and $x.Protokolle[0].TageGelesen -le 9.1 -and (Json $x) -match '"TageGelesen":(9|8\.9|9\.1)(\.0)?[,}]')
+# Der Start liegt 30 Stunden zurück. Davor steht nur, was aus dem Abbild stammt.
+Set-Lage @{ LueckeVorStart = $true }; $x = (Read-Ereignis 14 '').Daten; $a = (Read-Anmeldung 14).Daten
+Pruefe 'Worker ohne dauerhafte Festplatte: gelesen nur seit dem letzten Start' ($x.Protokolle[0].TageGelesen -ge 1.2 -and $x.Protokolle[0].TageGelesen -le 1.3 -and $x.Protokolle[0].SeitStart -and $a.TageGelesen -le 1.3)
+$x = (Read-Ereignis 1 '').Daten
+Pruefe 'Lücke vor einem Start ausserhalb des Zeitraums zählt nicht' ($x.Protokolle[0].TageGelesen -eq 1 -and -not $x.Protokolle[0].SeitStart)
+Set-Lage @{ LueckeVorStart = $true; AeltesterTage = 1 }; $x = (Read-Ereignis 14 '').Daten
+Pruefe 'Überschriebenes Protokoll ist keine Lücke' ($x.Protokolle[0].TageGelesen -eq 1 -and -not $x.Protokolle[0].SeitStart)
 Set-Lage @{ Gesperrt = @('System') }; $e = Read-Ereignis 14 ''; $x = $e.Daten
 Pruefe 'Fehlendes Recht gilt nicht als null Ereignisse' ($e.Status -eq 'teilweise' -and -not $x.Protokolle[1].Lesbar -and @($x.Quellen | Where-Object { $_.Protokoll -eq 'System' -and $_.Gelesen }).Count -eq 0 -and $e.Grund -match 'System')
 Set-Lage @{ LeeresLog = @('System') }; $e = Read-Ereignis 14 ''; $x = $e.Daten
@@ -623,8 +632,8 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { $zeile -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart'; 'gpo' = 'Read-Gpo'
-        'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'gpo' = 'Read-Gpo'
+        'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
         foreach ($c in Find-Ast $q.Ast 'CommandAst') {
@@ -636,6 +645,10 @@ if (-not $Eingeschraenkt) {
     }
     Ohne 'Leseliste nennt jeden lesenden Befehl' $luecken
 }
+
+$a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J') }; $env:PROCESSOR_ARCHITEW6432 = 'AMD64'
+Start-Sammler $a $true; $t = Get-Ausgabe; $env:PROCESSOR_ARCHITEW6432 = $null
+Pruefe '32-Bit-PowerShell auf 64-Bit-Windows: bricht ab, nennt den Weg, kein ZIP' ($t -match '32 Bit' -and $t -match 'Sammler-starten\.cmd' -and (Dateien $a) -eq 0)
 
 if ($Eingeschraenkt) {
     $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J') }

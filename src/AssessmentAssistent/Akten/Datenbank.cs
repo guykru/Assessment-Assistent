@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using SQLitePCL;
 
 namespace AssessmentAssistent.Akten;
 
@@ -86,7 +87,11 @@ public sealed class Datenbank(string datei)
     {
         var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && !Zwischendatei && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true, DefaultTimeout = 5 }.ToString());
         v.Open();
-        if (Zwischendatei) v.Fuehre("PRAGMA trusted_schema=OFF");
+        if (Zwischendatei)
+        {
+            v.Fuehre("PRAGMA trusted_schema=OFF");
+            raw.sqlite3_limit(v.Handle, raw.SQLITE_LIMIT_ATTACHED, 0); // Von hier führt kein Weg zu den anderen Akten
+        }
         // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
         if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
         v.Fuehre("PRAGMA secure_delete=ON");

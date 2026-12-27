@@ -206,6 +206,9 @@ public sealed class EinstellungsregelnTests
     [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 50 }""", Status.Erfuellt)]
     [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 20 }""", Status.Erfuellt)]
     [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 80 }""", Status.Abweichend)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 51 }""", Status.Abweichend)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 73 }""", Status.Abweichend)]
+    [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 99 }""", Status.Abweichend)]
     [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 0 }""", Status.Abweichend)] // 0 schaltet die Begrenzung aus
     [InlineData("DEF-019", """{ "DisableArchiveScanning": false }""", Status.Erfuellt)]
     [InlineData("DEF-019", """{ "DisableArchiveScanning": true }""", Status.Abweichend)]

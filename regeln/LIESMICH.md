@@ -13,7 +13,6 @@ Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise,
 
 Weitere Grenzen:
 
-- DEF-017 kennt die Werte 0 und 55 bis 100 in Schritten von 5. Einen Wert wie 63 meldet sie nicht.
 - DEF-018 nutzt 3 Tage als Erfahrungswert von fleXunite. Microsoft nennt keine Zahl.
 - DEF-020 sieht nur, ob die Regel eingetragen ist, nicht ob sie blockiert oder nur protokolliert. Auf Windows Server 2016 meldet sie eine Abweichung, obwohl es die Regel dort nicht gibt.
 - FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.

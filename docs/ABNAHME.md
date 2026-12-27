@@ -6,7 +6,7 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 
 | | Punkt | So wird geprüft | Wer | Datum |
 |---|---|---|---|---|
-| [ ] | Der Sammler läuft auf den Testsystemen in allen Modi und ändert nachweislich nichts | Schriftliche Erlaubnis einholen, sie nennt auch die Kontonamen. Zuerst ein einzelnes System, dann mehrere Worker, Verwaltungsserver, Entra ID. Vorher und nachher vergleichen: Dienste, geplante Aufgaben, installierte Module und Programme. Neu ist nur das ZIP. In die Entwicklung kommt nur der Testbericht zurück | Guy | |
+| [ ] | Der Sammler läuft auf den Testsystemen in allen Modi und ändert nachweislich nichts | Schriftliche Erlaubnis einholen, sie nennt auch die Kontonamen. Zuerst ein einzelnes System, dann mehrere Worker, Verwaltungsserver, Entra ID. Vorher und nachher vergleichen: Dienste, geplante Aufgaben, installierte Module und Programme. Neu sind nur das ZIP und der Testbericht im Ordner des Sammlers. Im Modus «Entra ID» bleibt zusätzlich die Zustimmung im Mandanten, bis der Kunde sie entfernt (Anleitung in `sammler/LIESMICH.txt`). In die Entwicklung kommt nur der Testbericht zurück | Guy | |
 | [ ] | Jede Regel hat eine Quelle und ist fachlich geprüft | Quelle und Prüfdatum prüft der automatische Test. Fachlich: Seite «Regeln» in der App durchgehen. Bestätigt sind die Regeln zu Defender, FSLogix und Versionen. Offen ist der Wortlaut von 25 Regeln zu Ereignissen, 15 zu Active Directory und 15 zu Entra ID | Guy | |
 | [ ] | Ein Durchlauf vom ZIP bis zum Bericht gelingt ohne Handarbeit an Dateien | Mit erfundenen Daten geprüft durch `tests/ui/durchlauf.js`. Abnahme mit den ZIP-Dateien der Testsysteme: importieren, Befunde wählen, präsentieren, beide Berichte erstellen | Guy | |
 | [ ] | Alle Befunde aus dem Test sind von Hand bestätigt | Jeden Befund auf dem Testsystem nachsehen: gelesener Wert, Vorgabe, betroffene Systeme. Auch einige Regeln mit «erfüllt» und «nicht prüfbar» stichprobenweise | Guy | |
@@ -19,6 +19,9 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 |---|---|---|---|---|
 | [ ] | GitHub baut wieder | [Zahlung oder Ausgabenlimit](https://github.com/settings/billing) klären. Bis dahin laufen dort weder Tests noch Pakete | Guy | |
 | [ ] | Sammler unter Windows PowerShell 5.1 | Der Ablauf bei GitHub startet `tests/sammler-windows.ps1`. Bisher lief der Sammler nur mit PowerShell 7 unter Linux | GitHub | |
+| [ ] | Kunde signiert den Sammler selbst | Nach `sammler/SIGNIEREN.txt` auf einem Testsystem mit der Vorgabe «AllSigned» signieren und starten | Guy | |
+| [ ] | Sammler im Constrained Language Mode | Auf einem Testsystem mit AppLocker oder WDAC starten. Erwartet: Textmodus statt Fenster, ZIP mit Inhalt. Bisher nur nachgestellt geprüft | Guy | |
+| [ ] | Worker ohne dauerhafte Festplatte | Einen Worker lesen, der in den letzten Tagen neu gestartet ist. Unter «Ereignisse» steht «seit letztem Start» und ein kurzer Zeitraum | Guy | |
 | [ ] | Signierschlüssel | Nach [UPDATES.md](UPDATES.md) erstellen. Ohne ihn sind Updates abgeschaltet | Guy | |
 | [ ] | Pakete für Windows, Mac und Docker | Label `pakete` am Pull Request setzen oder den Ablauf «Pakete» von Hand starten | Guy oder Claude | |
 | [ ] | Installation auf Windows | MSI ohne Administratorrechte installieren, App über das Startmenü öffnen, beenden, entfernen. Die Akten bleiben | Guy | |

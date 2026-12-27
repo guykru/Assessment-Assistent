@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace AssessmentAssistent.Regeln;
 
 /// <param name="TageGelesen">Kürzester Zeitraum aller lesbaren Protokolle. Leer, wenn kein Protokoll einen Eintrag hat.</param>
-public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTime? LetzterStart, double? TageGelesen, int TageGewaehlt);
+/// <param name="SeitStart">Ältere Einträge stammen aus dem Abbild. Gelesen ist nur die Zeit seit dem letzten Start.</param>
+public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTime? LetzterStart, double? TageGelesen, int TageGewaehlt, bool SeitStart = false);
 
 public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker);
 
@@ -62,7 +63,7 @@ public static class Ereignisse
             var kuerzestes = Liste(daten, "Protokolle").Where(p => Tage(p) is not null).OrderBy(p => Tage(p)).ThenBy(p => Text(p, "Name"), StringComparer.Ordinal)
                 .Select(p => (JsonElement?)p).FirstOrDefault();
             return new Zeitraum(s.System, kuerzestes is { } k ? Zeit(k, "AeltesterEintrag") : null, Zeit(daten, "LetzterStart"),
-                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"));
+                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"), kuerzestes is { } p && Wahr(p, "SeitStart"));
         })];
 
     /// <summary>Warnungen und Fehler, zu denen es weder eine Regel noch eine zutreffende Ausnahme gibt.</summary>

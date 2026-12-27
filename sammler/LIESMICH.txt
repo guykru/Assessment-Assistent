@@ -78,6 +78,9 @@ Weitere Worker
   Leserecht auf die Ereignisprotokolle und die Firewallregel
   «Remote-Ereignisprotokollverwaltung».
 
+Gruppenrichtlinien
+  Ihre Einstellungen liegen im ZIP, die App von fleXunite bewertet sie noch nicht.
+
 Ergebnis im Ordner des Sammlers
   <System>_<Datum>.zip      Servernamen und Einstellungen, mit Active Directory und
                             Entra ID auch Namen von Konten. Geben Sie das ZIP von Hand an fleXunite

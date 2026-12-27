@@ -28,7 +28,14 @@ public sealed class Quellbestand : IDisposable
         new Einstellungen(Test.Db).Speichern(new(7, 77));
         foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
         Datei = Ausgeben(Test.Db, Id);
+        var kopie = Path.Combine(Path.GetDirectoryName(Test.Db.Datei)!, "kopie.db");
+        using (var v = Test.Db.Oeffnen()) v.Fuehre("VACUUM INTO $1", kopie);
+        VierKunden = File.ReadAllBytes(kopie);
+        File.Delete(kopie);
     }
+
+    /// <summary>Der ganze Bestand als Datei. Ihn für jeden Test neu zu bewerten, dauert zu lange.</summary>
+    public byte[] VierKunden { get; }
 
     public TestDatenbank Test { get; } = new();
     public long Id { get; }
@@ -69,6 +76,13 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     {
         _ziel.Dispose();
         Directory.Delete(_ordner, recursive: true);
+    }
+
+    private void FuelleZiel()
+    {
+        TestDatenbank.SchliesseVerbindungen(_ziel.Db);
+        foreach (var endung in new[] { "-wal", "-shm" }) File.Delete(_ziel.Db.Datei + endung);
+        File.WriteAllBytes(_ziel.Db.Datei, quelle.VierKunden);
     }
 
     private static string Ordner(TestDatenbank t) => Path.GetDirectoryName(t.Db.Datei)!;
@@ -196,7 +210,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [Fact]
     public void Andere_Kunden_mit_gleichen_Nummern_bleiben_unveraendert()
     {
-        DemoDaten.Fuellen(_ziel.Db);
+        FuelleZiel();
         string[] andere = ["Test AG", "Demo GmbH"];
         string[] Stand() => [.. andere.Select(n => Inhalt(_ziel.Db, Quellbestand.Nummer(_ziel.Db, n)))];
         var vorher = Stand();
@@ -236,7 +250,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [Fact]
     public void Fehler_mitten_im_Ersetzen_laesst_die_bisherige_Akte_ganz()
     {
-        DemoDaten.Fuellen(_ziel.Db);
+        FuelleZiel();
         var id = Quellbestand.Nummer(_ziel.Db, "Muster AG");
         var vorher = Inhalt(_ziel.Db, id);
         _ziel.Fuehre("CREATE TRIGGER stopp BEFORE INSERT ON bericht BEGIN SELECT RAISE(ABORT, 'erfunden'); END");
@@ -293,11 +307,66 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("DELETE FROM einstellung")]
     [InlineData("UPDATE einstellung SET wert='x'")]
     [InlineData("PRAGMA user_version=0")]
-    public void Praeparierte_Datei_wird_abgelehnt(string sql)
+    [InlineData("UPDATE akte SET name_schluessel='ETWAS ANDERES'")]
+    [InlineData("UPDATE ki_hinweis SET ereignis_id=99999999999")]
+    [InlineData("INSERT INTO auswahl SELECT akte_id, 9, regel_id FROM auswahl LIMIT 1")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Auffaellig', json('[null]'))")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Einzeln', json('[null]'))")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Einzelheiten', json('[null]'))")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.NurWenn', json('[null]'))")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Pruefung.Sollwerte', json('[null]')) WHERE json_extract(inhalt, '$.Regel.Pruefung') IS NOT NULL")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Ereignis.Ereignisse', json('[null]')) WHERE json_extract(inhalt, '$.Regel.Ereignis') IS NOT NULL")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Titel', printf('%.300c', 'x'))")]
+    [InlineData("UPDATE bearbeitung SET titel=printf('%.300c', 'x')")]
+    // Ein anderer Aufbau als der eigene
+    [InlineData("ALTER TABLE akte ADD COLUMN mehr TEXT")]
+    [InlineData("ALTER TABLE bericht DROP COLUMN pruefsumme")]
+    [InlineData("CREATE TABLE mehr(x TEXT)")]
+    [InlineData("CREATE TABLE a2(akte_id INTEGER NOT NULL, platz INTEGER NOT NULL, regel_id TEXT NOT NULL); INSERT INTO a2 SELECT * FROM auswahl; DROP TABLE auswahl; ALTER TABLE a2 RENAME TO auswahl")]
+    [InlineData("CREATE TABLE a2(akte_id INTEGER NOT NULL, platz TEXT NOT NULL, regel_id TEXT NOT NULL, PRIMARY KEY(akte_id, platz)); INSERT INTO a2 SELECT * FROM auswahl; DROP TABLE auswahl; ALTER TABLE a2 RENAME TO auswahl")]
+    // Ein Spaltenname, der wie ein Befehl aussieht. «HIER» wird zum Pfad der Akten auf dem Gerät.
+    [InlineData("""ALTER TABLE akte ADD COLUMN "name) NOT IN ('text'); COMMIT; ATTACH DATABASE HIER AS m; DELETE FROM m.akte; --" TEXT""")]
+    [InlineData("""ALTER TABLE akte ADD COLUMN "x" "'); COMMIT; ATTACH DATABASE HIER AS m; DELETE FROM m.akte; --" """)]
+    public void Praeparierte_Datei_wird_abgelehnt_und_aendert_nichts(string sql)
     {
-        Assert.Equal(Unlesbar, Meldung(Praepariert(sql)));
-        Assert.Empty(new Aktenablage(_ziel.Db).Alle());
-        Assert.Empty(Reste(_ziel));
+        FuelleZiel();
+        _ziel.Db.Sichern("0.1.0");
+        string[] Stand() => _ziel.Db.Lesen(v => ZurAkte.Keys.Append("einstellung").SelectMany(t => v.Lies($"SELECT * FROM {t} ORDER BY rowid",
+            r => t + "|" + string.Join("|", Enumerable.Range(0, r.FieldCount).Select(i => r.IsDBNull(i) ? "" : r.GetString(i))))).ToArray());
+        var vorher = Stand();
+        Assert.True(vorher.Length > 100);
+        var datei = Praepariert(sql.Replace("HIER", $"'{_ziel.Db.Datei}'"));
+        Assert.Equal(Unlesbar, Meldung(datei));
+        Assert.Equal(Unlesbar, Meldung(datei, ersetzen: true));
+        Assert.Equal(vorher, Stand());
+        Assert.Equal(["sicherung-0.1.0.db"], Reste(_ziel));
+    }
+
+    [Fact]
+    public void Die_Zwischendatei_kann_keine_andere_Datenbank_oeffnen()
+    {
+        using var v = Entschluesselt().Oeffnen();
+        Assert.Throws<SqliteException>(() => v.Fuehre("ATTACH DATABASE $1 AS m", _ziel.Db.Datei));
+    }
+
+    /// <summary>
+    /// So speichert Version 0.1.0 ein Ergebnis. Akten von damals müssen sich immer einlesen lassen: Wird der Test rot,
+    /// braucht das neue Feld einen Vorgabewert. Den Text hier nicht anpassen.
+    /// </summary>
+    [Theory]
+    [InlineData("""{"Regel":{"Id":"DEF-003","Titel":"T","Bereich":"defender","GiltFuer":"citrix-worker","Pruefung":{"Pfade":["defender/A"],"Vergleich":"Gleich","Sollwerte":["1"],"Standardwert":null},"NurWenn":[],"Standardwert":null,"Schwere":"Hoch","Begruendung":"B","Massnahme":"M","Quelle":"https://example.com","GeprueftAm":"2026-12-26","Erfahrungswert":false,"Ereignis":null,"Einzelheiten":null},"Status":"Abweichend","Gelesen":"0","Grund":"","Betroffen":1,"Geprueft":1,"Einzeln":[{"System":"CTX-W001","Status":"Abweichend","Gelesen":"0","Grund":"","Einzelheiten":null}],"Auffaellig":null,"Einzelheiten":null}""")]
+    [InlineData("""{"Regel":{"Id":"DEF-003","Titel":"T","Bereich":"ereignis","GiltFuer":"citrix-worker","Pruefung":null,"NurWenn":[],"Standardwert":null,"Schwere":"Tief","Begruendung":"B","Massnahme":"M","Quelle":"https://example.com","GeprueftAm":"2026-12-26","Erfahrungswert":false,"Ereignis":{"Ereignisse":[{"Quelle":"Beispiel","Id":7}],"AbEinem":false,"Zaehlweise":"Summe","NichtNeben":null},"Einzelheiten":null},"Status":"Abweichend","Gelesen":"20-mal","Grund":"","Betroffen":1,"Geprueft":1,"Einzeln":[],"Auffaellig":[{"Programm":"P","Modul":"","Code":"","Anzahl":20,"Worker":1}],"Einzelheiten":null}""")]
+    public void Ergebnis_der_ersten_Version_bleibt_lesbar(string inhalt) =>
+        Assert.NotNull(Lies(Praepariert($"DELETE FROM auswahl; UPDATE ergebnis SET inhalt='{inhalt}' WHERE regel_id='DEF-003'"), ersetzen: true).Neu);
+
+    [Fact]
+    public void Scheitert_das_Ersetzen_bleibt_auch_die_Sicherung()
+    {
+        FuelleZiel();
+        _ziel.Db.Sichern("0.1.0");
+        _ziel.Fuehre("CREATE TRIGGER stopp BEFORE INSERT ON bericht BEGIN SELECT RAISE(ABORT, 'erfunden'); END");
+        Assert.Throws<SqliteException>(() => Lies(quelle.Datei, ersetzen: true));
+        Assert.Equal(["sicherung-0.1.0.db"], Reste(_ziel));
     }
 
     [Fact]

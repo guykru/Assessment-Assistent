@@ -121,15 +121,16 @@ function befund(x, akte, b) {
   function formular(ueberschrift, felder, ja, tun) {
     meldung.replaceChildren();
     const senden = h('button', { class: 'knopf haupt' }, ja);
-    kasten.replaceChildren(h('h2', null, ueberschrift), h('form', { novalidate: true, submit: e => { e.preventDefault(); speichere(tun, senden); } },
+    kasten.replaceChildren(h('h2', null, ueberschrift), h('form', { class: 'bewahren', novalidate: true, submit: e => { e.preventDefault(); speichere(tun, senden); } },
       Object.entries(felder).map(([text, feld]) => h('label', null, text, feld)), meldung,
-      h('div', { class: 'reihe aktionen' }, senden, knopf('Abbrechen', lesen))));
+      h('div', { class: 'reihe aktionen' }, senden, knopf('Abbrechen', lesen)), h('div', { class: 'verlassen' })));
     Object.values(felder)[0].focus();
   }
 
   function bearbeiten() {
     const titel = h('input'), warum = h('textarea', { rows: 5 }), massnahme = h('textarea', { rows: 5 });
-    [titel.value, warum.value, massnahme.value] = [x.titel, x.begruendung, x.massnahme];
+    // Woran die App erkennt, dass etwas noch nicht gespeichert ist
+    [titel.defaultValue, warum.defaultValue, massnahme.defaultValue] = [x.titel, x.begruendung, x.massnahme];
     formular('Text bearbeiten', { 'Titel': titel, 'Warum wichtig': warum, 'Massnahme': massnahme }, 'Speichern',
       () => api(pfad, 'PUT', { titel: titel.value, begruendung: warum.value, massnahme: massnahme.value }));
     kasten.querySelector('form').append(h('p', { class: 'leise klein meldung' }, 'Ein leeres Feld stellt den Text der Regel wieder her.'));

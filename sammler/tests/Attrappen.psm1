@@ -103,7 +103,7 @@ function New-Ausnahme([string]$Text, [int]$Code) { [Runtime.InteropServices.COME
 $script:lage = @{}
 function Set-Lage([hashtable]$Neu) {
     $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OfficeFehlt = $false
-        Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; Viele = $false; NichtErreichbar = @()
+        Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; LueckeVorStart = $false; Viele = $false; NichtErreichbar = @()
         Antworten = @(); ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false }
     if ($Neu) { foreach ($k in $Neu.Keys) { $script:lage[$k] = $Neu[$k] } }
 }
@@ -402,6 +402,10 @@ function Get-WinEvent {
         $e = New-Ereignis 1 'x' @() 4; $e | Add-Member MachineName $(if ($script:lage.Heisst -and $script:lage.Heisst[$ComputerName]) { $script:lage.Heisst[$ComputerName] } else { $ComputerName }); return $e
     }
     if ($Oldest) { return New-Ereignis 1 'x' @() 4 '' (24 * $script:lage.AeltesterTage) }
+    if ($FilterXPath -match 'timediff\(@SystemTime\) >= ') {
+        if ($script:lage.LueckeVorStart) { $PSCmdlet.ThrowTerminatingError($nichts) }
+        return New-Ereignis 1 'x' @() 4 '' 31
+    }
     $quelle = ''; if ($FilterXPath -match "@Name='([^']+)'") { $quelle = $Matches[1] }
     $ids = @([regex]::Matches($FilterXPath, 'EventID=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
     $stufen = @([regex]::Matches($FilterXPath, 'Level=(\d)') | ForEach-Object { [int]$_.Groups[1].Value })

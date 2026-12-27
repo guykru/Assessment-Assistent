@@ -34,7 +34,7 @@ function zeichnePraesentation(p) {
   document.getElementById('kopf').replaceChildren(h('img', { src: 'bilder/logo-hell.png', alt: 'fleXunite' }), h('h1', null, p.kunde),
     h('span', { class: 'leise' }, `Daten vom ${datum(p.datenVom)} · Regelstand ${p.regelstand}`), h('span', { class: 'dehnen' }), knopf('Präsentation beenden', beendePraesentation));
   document.getElementById('praesentation').replaceChildren(h('h2', null, 'Die wichtigsten Befunde'),
-    p.befunde.length ? h('div', { class: 'befunde' }, p.befunde.map(praesentationsbefund)) : h('p', { class: 'karte meldung' }, 'Keine offenen Abweichungen.'),
+    p.befunde.length ? h('div', { class: 'befunde' }, p.befunde.map(praesentationsbefund)) : h('p', { class: 'karte meldung' }, ohneBefund(p.bereiche.map(z => z.zahlen))),
     h('div', { class: 'unten' }, praesentationsbereiche(p.bereiche), h('div', null, praesentationsstabilitaet(p.stabilitaet),
       p.akzeptiert.length > 0 && h('section', { class: 'karte', 'aria-label': 'Bewusst akzeptiert' }, h('h2', null, 'Bewusst akzeptiert'),
         p.akzeptiert.map(a => h('div', { class: 'meldung' }, schwere(a.schwere), h('p', null, h('b', null, a.titel)), h('p', { class: 'leise text' }, `Begründung: ${a.weil}`)))))));

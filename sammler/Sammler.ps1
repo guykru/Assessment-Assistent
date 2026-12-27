@@ -113,6 +113,14 @@ function Get-GpoBereinigt([string]$Xml) {
     $Xml = $Xml -replace '(<(?:\w+:)?(?:FilterUser|Member|User)\b[^>]*?\bname=")[^"]*', '$1[entfernt]'
     $Xml = $Xml -replace '(<(?:\w+:)?(?:Author|UserId|RunAs)\b[^>/]*>)(?!NT AUTHORITY\\|S-1-5-\d+<)[^<]+', '$1[entfernt]'
     $Xml = Get-OhneEigenenNamen (Get-OhneKonten $Xml -InXml) -InXml
+    # Namen von Mitgliedern und Berechtigten, mit oder ohne SID, in jeder Reihenfolge. Eingebaute Gruppen von Windows nennen niemanden.
+    $teile = @(); $ab = 0
+    foreach ($m in [regex]::Matches($Xml, '(?s)<((?:\w+:)?(?:Member|Trustee))\b(?:[^<>"]|"[^"]*")*(?<!/)>.*?</\1>')) {
+        $teile += $Xml.Substring($ab, $m.Index - $ab)
+        $teile += $m.Value -replace '(<(?:\w+:)?Name\b[^>]*>)(?!(?:BUILTIN|VORDEFINIERT|NT AUTHORITY|NT-AUTORITÄT)\\)[^<]+', '$1[entfernt]'
+        $ab = $m.Index + $m.Length
+    }
+    $Xml = ($teile -join '') + $Xml.Substring($ab)
     # Name direkt nach einer ersetzten SID
     $Xml = $Xml -replace '(<(?:\w+:)?SID\b[^>]*>Konto-\d+</(?:\w+:)?SID>\s*<(?:\w+:)?Name\b[^>]*>)[^<]*', '$1[entfernt]'
     $Xml -replace '(<\?xml[^>]*encoding=")[^"]*', '$1utf-8'
@@ -432,10 +440,10 @@ function Get-Protokollstand([string]$Name, [hashtable]$Ziel) {
 }
 
 # So viele der gewählten Tage deckt das Protokoll ab. Leer ohne Einträge.
-function Get-TageGelesen($Stand, [int]$Tage) {
+function Get-TageGelesen($Stand, [int]$Tage, $SeitStart) {
     if (-not $Stand.Aeltester) { return $null }
     $jetzt = Get-Date; $ab = $jetzt.AddDays(-1 * $Tage)
-    if ($Stand.Aeltester -gt $ab) { $ab = $Stand.Aeltester }
+    foreach ($z in $Stand.Aeltester, $SeitStart) { if ($z -and $z -gt $ab) { $ab = $z } }
     [int](($jetzt - $ab).TotalDays * 10) / 10
 }
 
@@ -446,6 +454,18 @@ function Get-LetzterStart([hashtable]$Ziel) {
         (Get-WinEvent @Ziel -LogName 'System' -FilterXPath "*[System[Provider[@Name='EventLog'] and EventID=6005]]" -MaxEvents 1).TimeCreated
     }
     catch { $null }
+}
+
+# Ein Worker ohne dauerhafte Festplatte beginnt nach jedem Start wieder mit den Protokollen seines Abbilds. Deren alte Einträge
+# sagen nichts über die Tage dazwischen. Erkannt wird das daran, dass «System» am Tag vor dem Start keinen Eintrag hat.
+# War ein gewöhnlicher Server so lange ausgeschaltet, gilt für ihn dasselbe: lieber zu kurz als zu lang ausgewiesen.
+function Get-StartNachLuecke($Start, $System, [int]$Tage, [hashtable]$Ziel) {
+    $jetzt = Get-Date
+    if (-not $Start -or $Start -lt $jetzt.AddDays(-1 * $Tage) -or -not $System.Lesbar -or -not $System.Aeltester -or $System.Aeltester -ge $Start) { return $null }
+    # Die ersten Einträge eines Starts entstehen kurz vor dem gemeldeten Zeitpunkt
+    $bis = [long]($jetzt - $Start).TotalMilliseconds + 600000; $von = $bis + 86400000
+    try { $null = Get-WinEvent @Ziel -LogName 'System' -FilterXPath "*[System[TimeCreated[timediff(@SystemTime) >= $bis and timediff(@SystemTime) <= $von]]]" -MaxEvents 1; $null }
+    catch { if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $Start } else { $null } }
 }
 
 function Get-Feld($Ereignis, [int]$Nr) {
@@ -598,11 +618,12 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     }
     foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
 
+    $start = Get-LetzterStart $ziel; $seit = Get-StartNachLuecke $start $staende['System'] $Tage $ziel
     $protokolle = @(foreach ($s in $staende.Values) {
-            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage }
+            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage $seit; SeitStart = [bool]($seit -and $s.Aeltester -and $s.Aeltester -lt $seit) }
         })
     foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
-    $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach (Get-LetzterStart $ziel)
+    $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach $start
         Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Weitere = @($weitere.Values) }
     $e = New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
     $e.Heisst = $heisst
@@ -1480,7 +1501,8 @@ function Read-Anmeldung([int]$Tage) {
     if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
     $gruende = @($r.Grund, $r2.Grund | Where-Object { $_ }); if (-not $gesamt.Ms.Count -and -not $r.Grund) { $gruende += 'Keine Anmeldung im Zeitraum' }
     $liste = @(foreach ($n in $erweiterungen.Keys) { [ordered]@{ Name = $n; Anzahl = $erweiterungen[$n].Count; MedianMs = Get-Median $erweiterungen[$n] } })
-    New-Ergebnis ([ordered]@{ TageGelesen = Get-TageGelesen $stand $Tage; Anzahl = $gesamt.Ms.Count; MedianMs = Get-Median $gesamt.Ms
+    $seit = Get-StartNachLuecke (Get-LetzterStart @{}) (Get-Protokollstand 'System' @{}) $Tage @{}
+    New-Ergebnis ([ordered]@{ TageGelesen = Get-TageGelesen $stand $Tage $seit; Anzahl = $gesamt.Ms.Count; MedianMs = Get-Median $gesamt.Ms
             Erweiterungen = @($liste | Sort-Object { -1 * $_.MedianMs }) }) $gesamt.Ms.Count @() ($gruende -join '. ')
 }
 
@@ -1639,7 +1661,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
         return
     }
     if ($Modus -eq 'Verwaltungsserver') {
-        @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt. Die App bewertet sie noch nicht'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
         if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
@@ -1651,7 +1673,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
-    @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016' }
+    @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016', 'Get-CimInstance' }
     @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
@@ -2148,6 +2170,12 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
 }
 
 function Start-Sammler([hashtable]$Auftrag, [bool]$OhneFenster) {
+    # Mit 32 Bit zeigt Windows eine andere Registry. FSLogix und Programme sähen dann aus wie nicht installiert.
+    if ($env:PROCESSOR_ARCHITEW6432) {
+        Write-Host 'Diese PowerShell läuft mit 32 Bit und sieht nicht alle Einstellungen. Es wurde nichts gelesen.'
+        Write-Host 'Bitte Sammler-starten.cmd verwenden oder eine PowerShell mit 64 Bit öffnen.'
+        return
+    }
     if (-not $OhneFenster) {
         $script:Gezeigt = $false
         try { Show-Fenster $Auftrag; return }
