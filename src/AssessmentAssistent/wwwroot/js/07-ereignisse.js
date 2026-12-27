@@ -2,7 +2,6 @@
 
 const zahlkopf = text => h('th', { scope: 'col', class: 'zahl' }, text);
 const zahlfeld = wert => h('td', { class: 'zahl' }, wert);
-const schwellentext = s => `Ab ${anzahl(s.mindestensWorker, 'Worker', 'Workern')} oder ${s.mindestensAnzahl}-mal`;
 
 async function seiteEreignisse(_, id) {
   const [akte, e] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/ereignisse`)]);

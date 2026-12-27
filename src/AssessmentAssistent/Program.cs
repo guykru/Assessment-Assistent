@@ -89,6 +89,7 @@ builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
 builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddTransient<Berichtsliste>();
+builder.Services.AddTransient<Praesentationssammler>();
 builder.Services.AddTransient<Berichtswahl>();
 builder.Services.AddSingleton<KiWarteschlange>();
 builder.Services.AddSingleton(new Sammlerpaket(Path.Combine(Programm.Ordner, "sammler")));

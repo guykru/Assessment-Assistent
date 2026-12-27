@@ -43,6 +43,7 @@ const api = async (pfad, methode, inhalt) => (await anfrage(pfad, methode, inhal
 const STAND = { ImportOffen: 'Import offen', InBewertung: 'In Bewertung', BerichtBereit: 'Bericht bereit', Abgeschlossen: 'Abgeschlossen' };
 const STATUS = { Abweichend: 'Abweichend', Erfuellt: 'Erfüllt', NichtPruefbar: 'Nicht prüfbar', NichtAnwendbar: 'Nicht anwendbar' };
 const SCHWERE = { Hoch: 'hoch', Mittel: 'mittel', Tief: 'tief' };
+const RANG = Object.keys(SCHWERE);
 const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
 const MODUS = { Worker: 'Worker', Verwaltungsserver: 'Verwaltungsserver', EntraId: 'Entra ID' };
 
@@ -56,6 +57,21 @@ function aufzaehlung(namen, hoechstens = 10) {
   const teile = namen.length > hoechstens ? [...namen.slice(0, hoechstens - 1), `${namen.length - hoechstens + 1} weitere`] : namen;
   return teile.length < 2 ? teile.join('') : `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}`;
 }
+
+const schwellentext = s => `Ab ${anzahl(s.mindestensWorker, 'Worker', 'Workern')} oder ${s.mindestensAnzahl}-mal`;
+
+/** Was neben den Zahlen je Bereich offen bleibt. Leer, wenn nichts fehlt. */
+function bereichsluecken(bereiche) {
+  const name = z => BEREICH[z.bereich] ?? z.bereich, satz = (anfang, liste, text = name) => liste.length ? `${anfang}: ${liste.map(text).join(', ')}.` : '';
+  return {
+    fehlen: satz('Nicht gelesen', bereiche.filter(z => !z.gelesen)),
+    teilweise: satz('Nur teilweise gelesen', bereiche.filter(z => z.teilweise > 0), z => z.bereich === 'entra' ? name(z) : `${name(z)} (${anzahl(z.teilweise, 'System', 'Systeme')})`),
+    ohneRegeln: satz('Gelesen, aber noch ohne Regeln', bereiche.filter(z => z.gelesen && !z.zahlen)),
+  };
+}
+
+const kuerzer = s => s.kuerzereWorker > 0
+  && `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, mindestens ${anzahl(Math.floor(s.kuerzesteTage), 'Tag', 'Tage')}`;
 
 const knopf = (text, tun, art = '') => h('button', { type: 'button', class: 'knopf ' + art, click: tun }, text);
 const verweis = (text, adresse, art = '') => h('a', { href: adresse, class: 'knopf ' + art }, text);

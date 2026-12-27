@@ -117,6 +117,12 @@ async function seiteAkte(_, id) {
     await api(`akten/${id}/bewerten`, 'POST');
     await zeige();
   }, e.currentTarget);
+  const praesentieren = () => {
+    // Der Zeitstempel lädt ein schon offenes Fenster neu. Der Bestand schützt vor derselben Nummer in der Demo.
+    const fenster = window.open(`praesentation.html?${Date.now()}#${id}/${bestand}`, 'praesentation', 'popup,width=1440,height=900');
+    meldung.replaceChildren(...(fenster ? [] : [fehlertext(`Der Browser hat das Fenster blockiert. Bitte erlauben Sie Pop-ups für ${location.hostname}.`)]));
+    fenster?.focus();
+  };
   const loeschen = () => rueckfrage(meldung, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
     async () => { await api(`akten/${id}`, 'DELETE'); gehe('/'); });
 
@@ -124,7 +130,7 @@ async function seiteAkte(_, id) {
     h('div', { class: 'reihe' }, h('h1', null, akte.name), h('span', { class: 'dehnen' }),
       offen && verweis('ZIP importieren', `#/import?akte=${id}`, bewertet ? '' : 'haupt'),
       !bewertet && betrieb?.vorhanden && verweis('Betrieb', `#/akte/${id}/betrieb`),
-      bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Umgebung', `#/akte/${id}/umgebung`), verweis('Betrieb', `#/akte/${id}/betrieb`), verweis('Alle Befunde', `#/akte/${id}/befunde`), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')]),
+      bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Umgebung', `#/akte/${id}/umgebung`), verweis('Betrieb', `#/akte/${id}/betrieb`), verweis('Alle Befunde', `#/akte/${id}/befunde`), knopf('Präsentation', praesentieren), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')]),
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
     bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), h('div', { class: 'spalten zwei' }, umgebung === null ? ausgefallen('Umgebung') : umgebung.worker > 0 && umgebungskarte(umgebung, id), betriebsteil)]
       : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'), betriebsteil],
@@ -170,8 +176,7 @@ function dreiBefunde(b, { akte, nochZuWaehlen }, offen) {
 
 function bereichstabelle(bereiche, zahlen, id, offen) {
   const spalten = [...RANG.map(s => [SCHWERE[s], { schwere: s }, SCHWERE[s]]), ['nichtPruefbar', { status: 'NichtPruefbar' }, 'nicht prüfbar'], ['erfuellt', { status: 'Erfuellt' }, 'erfüllt']];
-  const namen = liste => liste.map(z => BEREICH[z.bereich] ?? z.bereich).join(', ');
-  const fehlen = bereiche.filter(z => !z.gelesen), ohneRegeln = bereiche.filter(z => z.gelesen && !z.zahlen), teilweise = bereiche.filter(z => z.teilweise > 0);
+  const { fehlen, teilweise, ohneRegeln } = bereichsluecken(bereiche);
   const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief;
   return h('section', { class: 'karte', 'aria-label': 'Bereiche' }, h('table', { class: 'bereiche' },
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Bereich'), ['Hoch', 'Mittel', 'Tief', 'Nicht prüfbar', 'Erfüllt'].map(t => h('th', { scope: 'col' }, t)))),
@@ -181,9 +186,8 @@ function bereichstabelle(bereiche, zahlen, id, offen) {
         href: befundadresse(id, { bereich: z.bereich, ...filter }), 'aria-label': `${BEREICH[z.bereich] ?? z.bereich}, ${text}: ${z.zahlen[feld]}`,
       }, z.zahlen[feld]))))))),
   h('p', { class: 'leise klein meldung' },
-    fehlen.length > 0 && [`Nicht gelesen: ${namen(fehlen)}. `, offen && [h('a', { href: `#/import?akte=${id}` }, 'ZIP importieren'), '. ']],
-    teilweise.length > 0 && `Nur teilweise gelesen: ${teilweise.map(z => z.bereich === 'entra' ? namen([z]) : `${namen([z])} (${anzahl(z.teilweise, 'System', 'Systeme')})`).join(', ')}. `,
-    ohneRegeln.length > 0 && `Gelesen, aber noch ohne Regeln: ${namen(ohneRegeln)}. `,
+    fehlen && [`${fehlen} `, offen && [h('a', { href: `#/import?akte=${id}` }, 'ZIP importieren'), '. ']],
+    teilweise && `${teilweise} `, ohneRegeln && `${ohneRegeln} `,
     zahlen.akzeptiert > 0 && [`Von ${anzahl(abweichungen, 'Abweichung', 'Abweichungen')} ${zahlen.akzeptiert === 1 ? 'ist' : 'sind'} `,
       h('a', { href: befundadresse(id, { akzeptiert: 'ja' }) }, `${zahlen.akzeptiert} bewusst akzeptiert`), '.']));
 }
@@ -192,7 +196,7 @@ function stabil(s, id) {
   const kasten = (...inhalt) => h('section', { class: 'karte', 'aria-label': 'Stabilität' }, h('h2', null, 'Stabilität'), inhalt);
   if (!s) return kasten(h('p', { class: 'leise meldung' }, 'In den importierten Daten sind keine Ereignisse.'));
   return kasten(h('p', { class: 'leise klein meldung' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')} gewählt`),
-    s.kuerzereWorker > 0 && h('p', { class: 'leise klein' }, `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, mindestens ${anzahl(Math.floor(s.kuerzesteTage), 'Tag', 'Tage')}`),
+    kuerzer(s) && h('p', { class: 'leise klein' }, kuerzer(s)),
     s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
       h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
       : h('p', { class: 'meldung' }, s.ruhig),

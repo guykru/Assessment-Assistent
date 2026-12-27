@@ -117,6 +117,26 @@ async function durchlauf(page, app) {
     await page.getByRole('region', { name: art, exact: true }).getByText(/^Zuletzt erstellt am \d\d\.\d\d\.\d{4} als (PDF|Word)/).waitFor();
   };
 
+  const praesAnfragen = [];
+  const praesentiere = async () => {
+    // Am Kontext mithören: Die ersten Anfragen des neuen Fensters kämen sonst vor dem Zuhörer
+    const kontext = page.context(), zuhoerer = a => { if (a.url().includes('/api/') && a.frame().page() !== page) praesAnfragen.push(a.url().replace(URL, '')); };
+    kontext.on('request', zuhoerer);
+    const [fenster] = await Promise.all([page.waitForEvent('popup'), klick('Präsentation')]);
+    fenster.setDefaultTimeout(5000);
+    await fenster.getByRole('heading', { level: 1 }).waitFor();
+    kontext.off('request', zuhoerer);
+    return fenster;
+  };
+  const praesBreiten = async (fenster, n) => {
+    for (const width of [400, 1440, 1920]) {
+      await fenster.setViewportSize({ width, height: 900 });
+      const zuBreit = await fenster.evaluate(() => [document.scrollingElement, ...document.querySelectorAll('main *, header *')].filter(e => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 0).map(e => e.outerHTML.slice(0, 120)));
+      assert.deepEqual(zuBreit, [], `${n}: nichts läuft bei Breite ${width} über den Rand`);
+      if (process.env.BILDER) await fenster.screenshot({ path: path.join(process.env.BILDER, `${n}-${width}.png`), fullPage: true });
+    }
+  };
+
   // Leere Startseite
   await page.goto(URL);
   await text('Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.');
@@ -212,6 +232,7 @@ async function durchlauf(page, app) {
   await klick('Bewusst akzeptieren');
   await klick('Akzeptieren');
   await text('Bitte begründen, warum die Abweichung akzeptiert ist.');
+  await text('Der Kunde sieht diese Begründung in Bericht und Präsentation.');
   await page.getByLabel('Begründung').fill('Anderswo geregelt.');
   await klick('Akzeptieren');
   await text('Bewusst akzeptiert: Anderswo geregelt.');
@@ -295,6 +316,40 @@ async function durchlauf(page, app) {
   await inSpalte('Bericht bereit', 'Muster AG');
   await karte('Muster AG').getByText('Bericht noch nicht erstellt').waitFor();
   await bild('start');
+
+  // Präsentation in eigenem Fenster
+  await menue('Muster AG').click();
+  await titel('Muster AG');
+  await page.evaluate(() => { window.echtesOeffnen = window.open; window.open = () => null; });
+  await klick('Präsentation');
+  await text('Der Browser hat das Fenster blockiert. Bitte erlauben Sie Pop-ups für 127.0.0.1.');
+  await page.evaluate(() => { window.open = window.echtesOeffnen; });
+  const praes = await praesentiere();
+  assert.deepEqual([await praes.title(), await praes.locator('.befunde h2').allInnerTexts()],
+    ['Muster AG · Präsentation', ['1. Eigener Titel & mehr', '2. Erfundener Befund vier', '3. Erfundener Befund zwei']]);
+  const gezeigt = await praes.locator('body').innerText();
+  assert.ok(!gezeigt.includes(boese) && !/CTX-W/.test(gezeigt), 'Weder andere Kunden noch Server');
+  await praes.getByText('Nicht gelesen: Versionen, Active Directory, Entra ID.').waitFor();
+  await praes.getByText('Begründung: Anderswo geregelt.').waitFor();
+  await praes.getByText('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.').waitFor();
+  assert.equal(await praes.locator('a, input, select, textarea').count(), 0, 'Die Präsentation führt nirgends hin');
+  const nummer = /akte\/(\d+)/.exec(page.url())[1];
+  assert.deepEqual([...new Set(praesAnfragen)], ['/api/zustand', `/api/akten/${nummer}/praesentation`]);
+  await praesBreiten(praes, 'praesentation');
+  // Lange Titel und ein einziger Befund
+  await praes.route('**/praesentation', async r => {
+    const p = await (await r.fetch()).json();
+    p.befunde = [{ ...p.befunde[0], titel: 'Donaudampfschifffahrt'.repeat(10).slice(0, 200) }];
+    p.kunde = 'M'.repeat(200);
+    await r.fulfill({ json: p });
+  });
+  await praes.reload();
+  await praes.getByRole('heading', { level: 1 }).waitFor();
+  await praesBreiten(praes, 'praesentation-lang');
+  await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click()]);
+  await titel('Muster AG');
+  await menue('Übersicht').click();
+  await titel('Wo stehen die Kunden?');
 
   // Berichte laden
   await karte('Muster AG').getByRole('link', { name: 'Bericht erstellen' }).click();
@@ -608,6 +663,12 @@ async function durchlauf(page, app) {
   await bild('demo-ereignisbefund');
   await klick('Vorschlag übernehmen (3)');
   await liste.getByText('Befund 1 ✓').waitFor();
+  await menue('Muster AG').click();
+  await titel('Muster AG');
+  const demoPraes = await praesentiere();
+  await demoPraes.getByText('Alle Namen, Firmen und Zahlen sind erfunden.').waitFor();
+  assert.equal(await demoPraes.locator('#band').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+  await praesBreiten(demoPraes, 'praesentation-demo');
   await menue('Demo GmbH').click();
   await titel('Demo GmbH');
   assert.equal(await page.getByRole('button', { name: 'Neu bewerten' }).count(), 0, 'Abgeschlossene Akte ist gesperrt');
@@ -638,6 +699,11 @@ async function durchlauf(page, app) {
   await altes.getByRole('alert').first().waitFor();
   assert.equal((await (await fetch(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
   await altes.close();
+  // Auch eine Präsentation aus der Demo zeigt danach keine echte Akte
+  await demoPraes.reload();
+  await demoPraes.getByText('Der Demo-Modus wurde umgeschaltet. Bitte öffnen Sie die Präsentation neu in der Kundenakte.').waitFor();
+  assert.equal(await demoPraes.getByRole('heading', { level: 1 }).count(), 0);
+  await demoPraes.close();
 
   // Einen Import entfernen, zuerst den neueren
   await page.getByRole('navigation').getByRole('link', { name: 'Muster AG' }).click();
@@ -691,10 +757,11 @@ async function durchlauf(page, app) {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' });
     page.setDefaultTimeout(5000);
     const fehler = [];
-    page.on('pageerror', e => fehler.push('Fehler in der Seite: ' + e.message));
-    page.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
-    page.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
-    page.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url())) fehler.push('Fremde Adresse: ' + r.url()); });
+    const alleFenster = page.context(); // samt Präsentation
+    alleFenster.on('weberror', e => fehler.push('Fehler in der Seite: ' + e.error().message));
+    alleFenster.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
+    alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
+    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url())) fehler.push('Fremde Adresse: ' + r.url()); });
     try { await durchlauf(page, app); }
     catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);

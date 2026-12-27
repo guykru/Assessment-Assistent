@@ -1,7 +1,5 @@
 'use strict';
 
-const RANG = Object.keys(SCHWERE);
-
 async function seiteBefunde(frage, id) {
   const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/befunde`)]);
   const status = STATUS[frage.get('status')] ? frage.get('status') : 'Abweichend';
@@ -140,6 +138,7 @@ function befund(x, akte, b) {
   function akzeptieren() {
     const weil = h('textarea', { rows: 4 });
     formular(x.titel, { 'Begründung': weil }, 'Akzeptieren', () => api(pfad + '/akzeptiert', 'PUT', { weil: weil.value }));
+    kasten.querySelector('form').append(h('p', { class: 'leise klein meldung' }, 'Der Kunde sieht diese Begründung in Bericht und Präsentation.'));
   }
 
   lesen();

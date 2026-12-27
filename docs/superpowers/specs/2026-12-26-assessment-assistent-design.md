@@ -280,12 +280,12 @@ Eigenes Dashboard, unabhängig vom IT-Dashboard (Annahme). Die Skizzen für Star
 - Bei der Stabilität stehen Zeitraum und Anzahl Worker immer dabei.
 - Leere Startseite: ein Satz und der Knopf «ZIP importieren».
 
-**Präsentationsansicht (bestätigt, Punkt 9):**
+**Präsentationsansicht (bestätigt, Punkt 9; gebaut in Etappe 11):**
 
-- Zeigt genau eine Akte, ohne Namen anderer Kunden und ohne Weg zur Startseite (Annahme).
-- Nur lesend: keine Bearbeitung, keine Einstellungen (Annahme).
-- Zeigt die gewählten drei Befunde und die Übersicht der Akte. Als bewusst akzeptiert markierte Abweichungen bleiben mit Begründung sichtbar (Annahme).
-- Gestaltung: wie Variante B, ohne Seitenleiste (Mockup `docs/mockups/app/B6-praesentation.png`).
+- Zeigt genau eine Akte, ohne Namen anderer Kunden und ohne Weg zur Startseite. Sie öffnet sich in einem eigenen Fenster ohne Menü und nennt weder Server noch Konten (bestätigt, Guy, 27.12.2026).
+- Nur lesend: keine Bearbeitung, keine Einstellungen (bestätigt).
+- Zeigt die gewählten drei Befunde, die Bereiche und die Stabilität. Als bewusst akzeptiert markierte Abweichungen bleiben mit Begründung sichtbar (bestätigt).
+- Gestaltung: wie Variante B, ohne Seitenleiste (Mockup `docs/mockups/app/praesentation.png`, ersetzt `B6-praesentation.png`).
 
 ### Gestaltung (bestätigt am 26.12.2026)
 
@@ -350,7 +350,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 - Aufbewahrungsfrist und Löschung mit dem Kunden schriftlich regeln (bestätigt).
 - Schriftliche Erlaubnis des Kunden einholen, bevor der Sammler läuft, auch auf Testsystemen (bestätigt).
 - Keine echten Kundendaten in Repository, Tests, Screenshots oder Chats (bestätigt).
-- Die Startseite zeigt alle Kundennamen. Beim Kunden nur die Präsentationsansicht öffnen.
+- Die Startseite zeigt alle Kundennamen. Beim Kunden nur das Fenster der Präsentation teilen oder zeigen.
 - **Personen in AD und Entra ID (bestätigt, Guy, 26.12.2026):** Das ZIP und der volle Bericht nennen die Namen der betroffenen Konten. Eine Liste aller Benutzer entsteht nicht. Kennwörter liest der Sammler nie aus. «Eine Seite» nennt nur die Anzahl, Namen gehen nie an den KI-Dienst (Annahme). Die schriftliche Erlaubnis des Kunden muss die Kontonamen nennen (Annahme). Für alle anderen Bereiche gilt weiterhin: keine Namen von Personen.
 
 ## 15. Wiederverwendung

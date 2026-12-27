@@ -5,6 +5,7 @@ using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Berichte;
 
@@ -82,10 +83,10 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
     public Berichtsinhalt Sammle(long akteId, Berichtsart art) => db.Lesen(v =>
     {
         var akte = Aktenablage.Hole(v, akteId);
-        var bewertung = Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren.");
+        var bewertung = VerlangeBewertung(v, akteId);
         var (befunde, systeme, auswahl) = (Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bearbeitungen.Gewaehlt(v, akteId));
         var voll = art == Berichtsart.Voll;
-        if (!voll && auswahl.Count == 0 && befunde.Any(b => b.Offen)) throw new Abgelehnt(409, "Bitte zuerst Befunde wählen.");
+        if (!voll) VerlangeAuswahl(befunde, auswahl);
 
         var quellen = new List<string>();
         int Nummer(string quelle)
@@ -141,6 +142,14 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
                 .Select(o => new KiAbsatz(Sauber(o.Quelle), o.Id, o.Anzahl, o.Worker, Sauber(o.Hinweis!.Ursache), Sauber(o.Hinweis.Empfehlung)))] : [],
             quellen, db.IstDemo) { Auswertungen = auswertungen.Count > 0 ? auswertungen : null };
     });
+
+    internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren.");
+
+    /// <summary>Ein Vorschlag der App gehört nicht ungeprüft vor den Kunden.</summary>
+    internal static void VerlangeAuswahl(IReadOnlyList<Befund> befunde, IReadOnlyCollection<string> auswahl)
+    {
+        if (auswahl.Count == 0 && befunde.Any(b => b.Offen)) throw new Abgelehnt(409, "Bitte zuerst Befunde wählen.");
+    }
 
     private static string Umfang(string bereich, IReadOnlyList<SystemDaten> systeme)
     {

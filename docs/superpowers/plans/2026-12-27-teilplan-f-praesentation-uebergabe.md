@@ -104,7 +104,7 @@ public sealed class Praesentationssammler { public Praesentation Sammle(long akt
 
 `GET /api/akten/{id}/praesentation`. Zwei Lesevorgänge dürfen sich nicht widersprechen: alles aus einem `db.Lesen`.
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Zeigt_die_gewaehlten_Befunde_in_der_gewaehlten_Reihenfolge()
@@ -116,23 +116,23 @@ public sealed class Praesentationssammler { public Praesentation Sammle(long akt
     // zwei Akten, Muster AG mit AD-Daten: Assert.DoesNotContain auf den Text der Antwort für "Test AG", "CTX-W001" und "a.beispiel.adm"
 ```
 
-- [ ] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --filter PraesentationTests`. Expected: FAIL, Typ fehlt
-- [ ] **Step 3: Umsetzen.** `Oben` der Stabilität bleibt mit Text und Anzahl, ohne `Modul`
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Inhalt der Präsentation»
+- [x] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --filter PraesentationTests`. Expected: FAIL, Typ fehlt
+- [x] **Step 3: Umsetzen.** `Oben` der Stabilität bleibt mit Text und Anzahl, ohne `Modul`
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Inhalt der Präsentation»
 
 ### Task 2: Seite und Fenster
 
 **Files:**
 - Create: `wwwroot/praesentation.html`, `wwwroot/praesentation.css`, `wwwroot/js/11-praesentation.js`
 - Modify: `wwwroot/js/03-kunden.js` (Knopf «Präsentation» vor «Bericht», nur wenn bewertet), `wwwroot/js/04-befunde.js` (Hinweis beim Akzeptieren: «Der Kunde sieht diese Begründung in Bericht und Präsentation.»)
-- Test: `tests/ui/durchlauf.js`, `tests/AssessmentAssistent.Tests/GrundgeruestTests.cs`
+- Test: `tests/ui/durchlauf.js`, `tests/AssessmentAssistent.Tests/PraesentationTests.cs`
 
 **Interfaces:**
 - Consumes: `GET /api/akten/{id}/praesentation`, `GET /api/zustand`; aus `01-grundlagen.js`: `h`, `api`, `schwere`, `knopf`, `datum`, `anzahl`, `BEREICH`
-- Produces: `/praesentation.html#<Aktennummer>`. Der Knopf öffnet sie mit `window.open(…, 'praesentation', 'popup,width=1440,height=900')`. Sperrt der Browser das Fenster, erscheint: «Der Browser hat das Fenster blockiert. Bitte erlauben Sie Pop-ups für 127.0.0.1.»
+- Produces: `/praesentation.html#<Aktennummer>/<Bestand>`. Der Bestand schützt vor derselben Nummer in der Demo. Der Knopf öffnet sie mit `window.open(…, 'praesentation', 'popup,width=1440,height=900')`. Sperrt der Browser das Fenster, erscheint: «Der Browser hat das Fenster blockiert. Bitte erlauben Sie Pop-ups für 127.0.0.1.»
 
-- [ ] **Step 1: Failing tests.** Im Durchlauf, mit zwei Kunden im Bestand:
+- [x] **Step 1: Failing tests.** Im Durchlauf, mit zwei Kunden im Bestand:
 
 ```js
 // Fenster öffnet sich, zeigt Muster AG und drei Befunde
@@ -144,21 +144,21 @@ public sealed class Praesentationssammler { public Praesentation Sammle(long akt
 // 400 und 1920 Pixel breit, Titel mit 200 Zeichen, ein Befund: scrollWidth <= clientWidth
 ```
 
-  In `GrundgeruestTests`: `Praesentation_laedt_kein_Menue()`, die HTML-Datei bindet weder `02-rahmen.js` noch `03-kunden.js` ein
+  In `PraesentationTests`: `Seite_laedt_kein_Menue()`, die HTML-Datei bindet weder `02-rahmen.js` noch `03-kunden.js` ein
 
-- [ ] **Step 2:** `cd tests/ui && node durchlauf.js`. Expected: FAIL, Knopf fehlt
-- [ ] **Step 3: Umsetzen** nach `docs/mockups/app/praesentation.png`. Schrift mindestens 16 Pixel, Nebenangaben 14. Unter der Tabelle «Nicht gelesen: …» und «Nur teilweise gelesen: …» wie in der Kundenakte. Bei der Stabilität auch «reichen weniger weit zurück» und «nicht prüfbar». Fenstertitel «Muster AG · Präsentation». Fehler stehen als Satz auf der Seite, ohne Verweis zur App
-- [ ] **Step 4:** Expected: «Durchlauf grün»
-- [ ] **Step 5: Commit** «Präsentation in eigenem Fenster»
+- [x] **Step 2:** `cd tests/ui && node durchlauf.js`. Expected: FAIL, Knopf fehlt
+- [x] **Step 3: Umsetzen** nach `docs/mockups/app/praesentation.png`. Schrift mindestens 16 Pixel, Nebenangaben 14. Unter der Tabelle «Nicht gelesen: …» und «Nur teilweise gelesen: …» wie in der Kundenakte. Bei der Stabilität auch «reichen weniger weit zurück» und «nicht prüfbar». Fenstertitel «Muster AG · Präsentation». Fehler stehen als Satz auf der Seite, ohne Verweis zur App
+- [x] **Step 4:** Expected: «Durchlauf grün»
+- [x] **Step 5: Commit** «Präsentation in eigenem Fenster»
 
 ### Task 3: Etappe 11 abschliessen
 
 **Files:**
 - Modify: `README.md`, Konzept (Abschnitte 10 und 14), Gesamtplan
 
-- [ ] **Step 1:** README: Präsentation öffnen, nur das Präsentationsfenster teilen. Konzept: gebaut, eigenes Fenster, Stabilität dabei
-- [ ] **Step 2: Alles prüfen:** `dotnet test tests/AssessmentAssistent.Tests`, Durchlauf, `tests/container.sh`. Expected: 0 Fehler
-- [ ] **Step 3: Commit, Pull Request** mit Bildern bei 1440 und 1920 Pixeln. Merge erst nach Guys Karte
+- [x] **Step 1:** README: Präsentation öffnen, nur das Präsentationsfenster teilen. Konzept: gebaut, eigenes Fenster, Stabilität dabei
+- [x] **Step 2: Alles prüfen:** `dotnet test tests/AssessmentAssistent.Tests`, Durchlauf, `tests/container.sh`. Expected: 0 Fehler
+- [x] **Step 3: Commit, Pull Request** mit Bildern bei 1440 und 1920 Pixeln. Merge erst nach Guys Karte
 
 ---
 
