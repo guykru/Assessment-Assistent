@@ -487,4 +487,4 @@ Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 - [x] Ein ZIP des bisherigen Sammlers lässt sich weiter importieren
 - [x] Kontonamen stehen nur in den Bereichen `ad` und `entra-rollen`, nicht im Testbericht und nicht auf «Eine Seite»
 - [x] Der Sammler nutzt vom Modul nur Anmelden, Zustand lesen, GET und Abmelden
-- [ ] Danach: Teilplan F
+- [x] Danach: Teilplan F, `2026-12-27-teilplan-f-praesentation-uebergabe.md`
