@@ -33,14 +33,42 @@ public sealed class ListenTests : IDisposable
 
     public void Dispose() => Directory.Delete(_ordner, recursive: true);
 
-    private Listen Lade(string termine, string ballast = Ballast)
+    private const string Rollen = """
+        rollen:
+          - id: 62e90394-69f5-4237-9190-012177145e10
+            name: Globaler Administrator
+        quelle: https://learn.microsoft.com/erfunden
+        geprueft_am: 2026-12-26
+        """;
+
+    [Theory]
+    [InlineData("name: Globaler Administrator", "name:")]
+    [InlineData("id: 62e90394", "id: x62e90394")]
+    [InlineData("quelle: https", "quelle: http")]
+    public void Rolle_ohne_Pflichtangabe_wird_abgelehnt(string alt, string neu) =>
+        Assert.Contains("entra-rollen.yaml", Assert.Throws<InvalidDataException>(() => Lade(Gueltig, Ballast, Rollen.Replace(alt, neu))).Message);
+
+    private Listen Lade(string termine, string ballast = Ballast, string rollen = Rollen)
     {
         File.WriteAllText(Path.Combine(_ordner, "support-ende.yaml"), termine);
         File.WriteAllText(Path.Combine(_ordner, "ballast.yaml"), ballast);
+        File.WriteAllText(Path.Combine(_ordner, "entra-rollen.yaml"), rollen);
         return Listen.Laden(_ordner);
     }
 
     private static Listen Mitgeliefert() => Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
+
+    [Fact]
+    public void Rollenliste_stimmt_mit_dem_Sammler_ueberein()
+    {
+        var rollen = Mitgeliefert().HoheRollen;
+        Assert.Equal(14, rollen.Count);
+        var skript = File.ReadAllText(Path.Combine(Start.Programm.Ordner, "sammler", "Sammler.ps1"));
+        var beginn = skript.IndexOf("$script:HoheRollen =", StringComparison.Ordinal);
+        var stelle = skript[skript.IndexOf("$script:GlobalerAdmin =", StringComparison.Ordinal)..skript.IndexOf("function ", beginn, StringComparison.Ordinal)];
+        Assert.Equal(rollen.Select(r => r.Id).Order(), System.Text.RegularExpressions.Regex.Matches(stelle, "[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}").Select(m => m.Value).Order());
+        Assert.Contains("Rollen Entra ID", Mitgeliefert().Veraltet(new DateOnly(2030, 1, 1), 180));
+    }
 
     /// <summary>Ohne die Listen startet die App nicht. Die Pakete zählen ihre Ordner einzeln auf.</summary>
     [Theory]
@@ -127,7 +155,7 @@ public sealed class ListenTests : IDisposable
     {
         var l = Lade(Gueltig);
         Assert.Empty(l.Veraltet(new(2027, 6, 24), 180));
-        Assert.Equal(["SUP-001", "Liste Ballast", "Voraussetzungen Teams", "Quellen Betrieb"], l.Veraltet(new(2027, 6, 25), 180));
+        Assert.Equal(["SUP-001", "Liste Ballast", "Rollen Entra ID", "Voraussetzungen Teams", "Quellen Betrieb"], l.Veraltet(new(2027, 6, 25), 180));
     }
 
     [Fact]

@@ -56,8 +56,8 @@ catch (Abgelehnt e)
 
 var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(Programm.Ordner, "regeln");
 
-var regeln = RegelLader.Laden(regelordner);
 var listen = Listen.Laden(builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen"));
+var regeln = RegelLader.Laden(regelordner) with { HoheRollen = listen.Rollennamen };
 var demo = new DemoModus(db, ordner);
 
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
