@@ -50,6 +50,7 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 | Ereignis-IDs mit «noch prüfen» | Geklärt im Teilplan B, offen bleibt 1002 | Quelle nötig, sonst kein Befund |
 | Regeln und Personennamen zu AD und Entra ID | Entschieden: je 15 Regeln, Namen kommen ins ZIP (bestätigt, Guy, 26.12.2026) | Teilplan E |
 | Belege für Support-Ende | Erledigt mit Etappe 7 | Offen: genaue Termine der Citrix LTSR |
+| Testmandant für Entra ID, Rolle «Globaler Leser», Zustimmung | Erster Lauf beim Kunden | Guy |
 | Leserolle in Citrix, Leserecht auf die Freigabe der Container | Erster Lauf beim Kunden | Kunde |
 | Test beim Kunden, PR 3 | Freigabe des Sammlers | Guy |
 | Wortlaut des Urheberhinweises | Erster Lauf beim Kunden | Guy |

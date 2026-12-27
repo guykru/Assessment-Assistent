@@ -127,7 +127,7 @@ Offen:
 |---|---|---|---|
 | Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory (abwählbar) | bestätigt |
 | Worker | Citrix-Worker, Ereignisse auf mehreren Workern | Defender, FSLogix, Versionen, Ereignisprotokolle | bestätigt |
-| Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten | bestätigt |
+| Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten, bedingter Zugriff, Inhaber von 14 Rollen mit hohen Rechten | bestätigt |
 
 Die App führt die ZIP-Dateien aller Modi in einer Akte zusammen (Annahme).
 
@@ -146,11 +146,12 @@ Die App führt die ZIP-Dateien aller Modi in einer Akte zusammen (Annahme).
 | Lokales AD | LDAP-Suche mit Bordmitteln von Windows, dazu Suche nach Kennwörtern in den Richtlinien in SYSVOL, nur lesend | Domäne des Kontos, das den Sammler startet. Abwählbar. Namen nur von auffälligen Konten |
 | Entra ID | Offizielles PowerShell-Modul von Microsoft, falls installiert | Fehlt es, ist der Bereich «nicht gelesen». Der Sammler installiert es nicht |
 
-Offen zu Entra ID, zu klären mit Herstellerquellen in der Regelrecherche:
+Zu Entra ID (Einzelheiten im Teilplan E):
 
-- welches Modul und welche Mindestversion, und ob es unter Windows PowerShell 5.1 läuft
-- welche Leserolle das Konto des Kunden braucht und ob der Mandant die Anmeldung erst freigeben muss
-- Die Anmeldung erfolgt interaktiv durch den Kunden. Der Sammler speichert keine Anmeldedaten und keine Tokens (Annahme)
+- Modul: Microsoft Graph PowerShell. Der Sammler nutzt daraus nur Anmelden, Zustand lesen, GET und Abmelden (gebaut)
+- Rechte: `Policy.Read.All` und `RoleManagement.Read.Directory`, Rolle «Globaler Leser». Ein Administrator stimmt vorher zu (gebaut)
+- Die Anmeldung erfolgt interaktiv durch den Kunden. Der Sammler speichert keine Anmeldedaten und keine Tokens und meldet sich am Schluss ab (gebaut)
+- Offen: noch nie an einem echten Mandanten gelaufen, siehe Abschnitt 16
 
 ### Zeitraum der Ereignisse
 
@@ -243,7 +244,7 @@ geprueft_am: 2026-12-26
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
 - Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
 
-**Umfang:** 30 bis 40 Regeln für Defender und FSLogix (bestätigt). Anzahl für lokales AD und Entra ID: offen bis zur Regelrecherche, Vorschlag je 10 bis 15.
+**Umfang:** 30 bis 40 Regeln für Defender und FSLogix (bestätigt). Je 15 für lokales AD und Entra ID (bestätigt, Guy, 26.12.2026).
 
 **Ergebnisse:** erfüllt, abweichend, nicht prüfbar, nicht anwendbar. Abweichungen kann der Berater mit Begründung als bewusst akzeptiert markieren (bestätigt).
 
@@ -365,7 +366,7 @@ Der Demo-Modus kommt früh, weil Guy den Sammler vorerst nicht testen kann. So l
 | Punkt | Zu klären bis |
 |---|---|
 | Personen in AD und Entra ID | Erledigt am 26.12.2026: Namen kommen ins ZIP (Abschnitt 14) |
-| Entra ID: Das Microsoft Graph PowerShell SDK läuft laut [Microsoft](https://learn.microsoft.com/powershell/microsoftgraph/installation) ab Windows PowerShell 5.1 mit .NET Framework 4.7.2. Leserechte belegt: `Policy.Read.All`, `RoleManagement.Read.Directory`, Rolle «Globaler Leser». Offen: Mindestversion des Moduls, Verhalten ohne ausdrücklich angeforderte Rechte | Test an einem Mandanten |
+| Entra ID: Das Microsoft Graph PowerShell SDK läuft laut [Microsoft](https://learn.microsoft.com/powershell/microsoftgraph/installation) ab Windows PowerShell 5.1 mit .NET Framework 4.7.2. Leserechte belegt: `Policy.Read.All`, `RoleManagement.Read.Directory`, Rolle «Globaler Leser». Gebaut mit Etappe 10, geprüft nur mit Attrappen. Offen: Mindestversion des Moduls, Verhalten ohne ausdrücklich angeforderte Rechte, ob diese Rechte alle Angaben zu den Konten liefern, Antwort zu abrufbaren Rollen ohne Lizenz P2 | Test an einem Mandanten |
 | Anzahl Regeln für AD und Entra ID | Erledigt am 26.12.2026: je 15, von Guy bestätigt. Einzelheiten im Teilplan E |
 | Ereignis-IDs mit «noch prüfen» | Regelrecherche |
 | Zusage des Kunden für die Testsysteme, schriftliche Erlaubnis | Vor dem Versuch mit dem Sammler |

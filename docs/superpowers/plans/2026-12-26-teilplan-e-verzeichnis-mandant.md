@@ -108,7 +108,7 @@
   - Ein Wert der Form `{ "Offen": "Grund" }` ergibt «nicht prüfbar» mit diesem Grund
   - `Bewerter`: Regeln mit `bereich: ad` nehmen je `ad/Domaene` nur das System mit dem spätesten `Beginn`. Server ohne `ad` zählen nicht, solange einer `ad` geliefert hat
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Regel_mit_Einzelheiten_wird_geladen()
@@ -124,10 +124,10 @@
 [Fact] void Server_ohne_Active_Directory_ist_keine_Luecke_neben_einem_mit()
 ```
 
-- [ ] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --nologo --filter "RegelLaderTests|PrueferTests|BewerterTests|BearbeitungenTests"`. Expected: FAIL
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Regeln können betroffene Konten nennen»
+- [x] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --nologo --filter "RegelLaderTests|PrueferTests|BewerterTests|BearbeitungenTests"`. Expected: FAIL
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Regeln können betroffene Konten nennen»
 
 ### Task 2: Sammler liest Active Directory
 
@@ -166,7 +166,7 @@
 | Unbenutzt | Aktive Benutzer mit `lastLogonTimestamp` älter als 90 Tage plus `msDS-LogonTimeSyncInterval` (leer: 14, bei 0: nicht lesbar), oder nie angemeldet und ebenso lange angelegt |
 | Richtlinien/Kennwort | XML-Dateien in SYSVOL mit nicht leerem `cpassword`. Nur der Name der Richtlinie, bei fehlendem Eintrag «Ordner ohne Richtlinie» |
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```powershell
 Pruefe 'AD: Namen nur von betroffenen Konten'                    # unauffälliges «c.unbeteiligt» fehlt im ZIP
@@ -187,10 +187,10 @@ Pruefe 'AD: Server ohne Domäne → nicht gelesen mit Grund'
 Pruefe 'AD: Abbruch wirkt auch mitten in einer Gruppe'
 ```
 
-- [ ] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL bei den neuen Prüfungen
-- [ ] **Step 3: Umsetzen.** `adsi` und `adsisearcher` nur in `Find-Eintraege` und der schon bestehenden `Find-Verzeichniskonto` erlauben. Namen gehen an der Bereinigung vorbei, aber nur über `Get-Kontoliste`
-- [ ] **Step 4:** Expected: 0 Fehler, auch im Constrained Language Mode, Vertragstest liest `ad`
-- [ ] **Step 5: Commit** «Sammler liest Active Directory»
+- [x] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL bei den neuen Prüfungen
+- [x] **Step 3: Umsetzen.** `adsi` und `adsisearcher` nur in `Find-Eintraege` und der schon bestehenden `Find-Verzeichniskonto` erlauben. Namen gehen an der Bereinigung vorbei, aber nur über `Get-Kontoliste`
+- [x] **Step 4:** Expected: 0 Fehler, auch im Constrained Language Mode, Vertragstest liest `ad`
+- [x] **Step 5: Commit** «Sammler liest Active Directory»
 
 ### Task 3: Fenster, Textmodus, Anleitung
 
@@ -202,7 +202,7 @@ Pruefe 'AD: Abbruch wirkt auch mitten in einer Gruppe'
 - Consumes: `Read-Ad`
 - Produces: Schalter `-OhneActiveDirectory`, `$Auftrag.ActiveDirectory: bool` mit Standard `$true`. Kästchen im Fenster nach `5-active-directory.png`. Der Satz zur Weitergabe lautet mit Active Directory «Es enthält Servernamen, Einstellungen und Namen von Konten.»
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```powershell
 Pruefe 'Abgewählt: Bereich fehlt in Schritten und Leseliste, kein LDAP'
@@ -213,10 +213,10 @@ Pruefe 'Neustart als Administrator übergibt die Abwahl'
 Pruefe 'Satz zur Weitergabe nennt Namen nur, wenn sie im ZIP stehen'
 ```
 
-- [ ] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL
-- [ ] **Step 3: Umsetzen.** `LIESMICH.txt`, Abschnitt «Nicht im ZIP», anpassen: Ausnahme Active Directory
-- [ ] **Step 4:** Expected: 0 Fehler
-- [ ] **Step 5: Commit** «Active Directory im Fenster und im Textmodus»
+- [x] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL
+- [x] **Step 3: Umsetzen.** `LIESMICH.txt`, Abschnitt «Nicht im ZIP», anpassen: Ausnahme Active Directory
+- [x] **Step 4:** Expected: 0 Fehler
+- [x] **Step 5: Commit** «Active Directory im Fenster und im Textmodus»
 
 ### Task 4: 15 Regeln zu Active Directory
 
@@ -247,11 +247,11 @@ Pruefe 'Satz zur Weitergabe nennt Namen nur, wenn sie im ZIP stehen'
 | AD-014 | `Richtlinien/Kennwort/Anzahl` | gleich 0 | hoch |
 | AD-015 | `Mindestlaenge` | mindestens 8 | mittel |
 
-- [ ] **Step 1: Failing tests:** je Regel ein Fall «abweichend» an der Grenze, einer «erfüllt», einer «nicht lesbar» (Theory mit ID, Pfad, Wert, Ergebnis). Dazu `Active_Directory_hat_15_Regeln()` und `Alle_Quellen_sind_von_Microsoft()`
-- [ ] **Step 2:** `--filter EinstellungsregelnTests`. Expected: FAIL
-- [ ] **Step 3: Umsetzen.** Quellen aus dem bestätigten Vorschlag. Die Massnahme zu AD-001 nennt: zweimal ändern, dazwischen mindestens 10 Stunden warten. AD-011 warnt vor Dienstkonten, die Delegierung brauchen. Grenzen in `regeln/LIESMICH.md`: Dienstkonten bei AD-012, eigene Kennwortrichtlinien bei AD-015
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «15 Regeln zu Active Directory»
+- [x] **Step 1: Failing tests:** je Regel ein Fall «abweichend» an der Grenze, einer «erfüllt», einer «nicht lesbar» (Theory mit ID, Pfad, Wert, Ergebnis). Dazu `Active_Directory_hat_15_Regeln()` und `Alle_Quellen_sind_von_Microsoft()`
+- [x] **Step 2:** `--filter EinstellungsregelnTests`. Expected: FAIL
+- [x] **Step 3: Umsetzen.** Quellen aus dem bestätigten Vorschlag. Die Massnahme zu AD-001 nennt: zweimal ändern, dazwischen mindestens 10 Stunden warten. AD-011 warnt vor Dienstkonten, die Delegierung brauchen. Grenzen in `regeln/LIESMICH.md`: Dienstkonten bei AD-012, eigene Kennwortrichtlinien bei AD-015
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «15 Regeln zu Active Directory»
 
 ### Task 5: Anzeige, Bericht, Demo, Pull Request
 
@@ -263,7 +263,7 @@ Pruefe 'Satz zur Weitergabe nennt Namen nur, wenn sie im ZIP stehen'
 - Consumes: `Ergebnis.Einzelheiten`
 - Produces: `Berichtsbefund.Einzelheiten: IReadOnlyList<string>`, auf «Eine Seite» leer. Die Zeile heisst wie der letzte Teil des Pfads: «Namen» oder «Ausnahmen»
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Voller_Bericht_nennt_die_Konten()
@@ -277,10 +277,10 @@ Pruefe 'Satz zur Weitergabe nennt Namen nur, wenn sie im ZIP stehen'
 ```
 
   Durchlauf: Befund nach `befund-konten.png`, lange Liste klappt nach 20 Namen auf, Breite 400 ohne waagrechtes Scrollen
-- [ ] **Step 2:** Betroffene Tests und Durchlauf. Expected: FAIL
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4: Alles prüfen:** `dotnet test`, `bash tests/sammler.sh`, Durchlauf, `bash tests/container.sh`, Demo-Bericht ansehen. Expected: 0 Fehler
-- [ ] **Step 5: Commit, Pull Request** mit Bildern und Demo-Bericht. Merge erst nach Guys Karte
+- [x] **Step 2:** Betroffene Tests und Durchlauf. Expected: FAIL
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4: Alles prüfen:** `dotnet test`, `bash tests/sammler.sh`, Durchlauf, `bash tests/container.sh`, Demo-Bericht ansehen. Expected: 0 Fehler
+- [x] **Step 5: Commit, Pull Request** mit Bildern und Demo-Bericht. Merge erst nach Guys Karte
 
 ---
 
@@ -298,7 +298,7 @@ Pruefe 'Satz zur Weitergabe nennt Namen nur, wenn sie im ZIP stehen'
   - `Get-Graph([string]$Pfad)`: einziger Ort mit `Invoke-MgGraphRequest`, immer `-Method GET`, nur relative Pfade ab `/v1.0/`. Folgt `@odata.nextLink` nur zu `https://graph.microsoft.com/v1.0/`, höchstens 100 Seiten
   - `Disconnect-Mandant`: läuft in jedem Fall, auch nach Fehler und Abbruch
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```powershell
 Pruefe 'Entra: nur GET, kein anderer Befehl des Moduls erlaubt'
@@ -311,10 +311,10 @@ Pruefe 'Entra: Anmeldung abgebrochen → nicht gelesen'
 Pruefe 'Andere Modi rufen das Modul nie auf'
 ```
 
-- [ ] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4:** Expected: 0 Fehler
-- [ ] **Step 5: Commit** «Sammler meldet sich lesend an Entra ID an»
+- [x] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4:** Expected: 0 Fehler
+- [x] **Step 5: Commit** «Sammler meldet sich lesend an Entra ID an»
 
 ### Task 7: Sammler liest Einstellungen und Rollen
 
@@ -341,7 +341,7 @@ entra-rollen.json { "AbrufbareGelesen": true,
   - Von Ausnahmen kommen nur Zahlen ins ZIP. `Bedingungen` nennt nur die Art: Orte, Plattformen, Geräte, Risiko
 - Abfragen: `policies/identitySecurityDefaultsEnforcementPolicy`, `identity/conditionalAccess/policies`, `policies/authenticationMethodsPolicy`, `policies/authorizationPolicy`, `roleManagement/directory/roleAssignments?$expand=principal`, `roleManagement/directory/roleEligibilitySchedules?$expand=principal`
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```powershell
 Pruefe 'Entra: eine gescheiterte Abfrage lässt die übrigen stehen'        # teilweise, NichtLesbar nennt das Feld
@@ -355,10 +355,10 @@ Pruefe 'Entra: Fenster und Textmodus sagen «Internet: nur Abfragen an Microsoft
 Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 ```
 
-- [ ] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL
-- [ ] **Step 3: Umsetzen.** Fenster nach `6-entra-id.png`, Seite «Sammler bereitstellen» nach `sammler-bereitstellen-verzeichnis.png`. Der Befehl für den Administrator steht dort und in `LIESMICH.txt`, samt dem Häkchen «Im Namen Ihrer Organisation zustimmen» und dem Weg, die Zustimmung wieder zu entfernen
-- [ ] **Step 4:** Expected: 0 Fehler, Vertragstest liest beide Bereiche
-- [ ] **Step 5: Commit** «Sammler liest Entra ID»
+- [x] **Step 2:** `bash tests/sammler.sh`. Expected: FAIL
+- [x] **Step 3: Umsetzen.** Fenster nach `6-entra-id.png`, Seite «Sammler bereitstellen» nach `sammler-bereitstellen-verzeichnis.png`. Der Befehl für den Administrator steht dort und in `LIESMICH.txt`, samt dem Häkchen «Im Namen Ihrer Organisation zustimmen» und dem Weg, die Zustimmung wieder zu entfernen
+- [x] **Step 4:** Expected: 0 Fehler, Vertragstest liest beide Bereiche
+- [x] **Step 5: Commit** «Sammler liest Entra ID»
 
 ### Task 8: Bedingten Zugriff und Rollen auswerten
 
@@ -386,7 +386,7 @@ Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 7. Rollen: nur mandantweite Zuweisungen von Benutzern, jedes Konto einmal. Hält eine Gruppe die Rolle, ist die Anzahl `Offen`, ausser der Befund steht schon ohne sie fest (ENT-006 ab 5, ENT-007 ab 2, ENT-008 und 009 ab 1)
 8. `CloudAdmins`: aktiv, nicht synchronisiert, kein Gast. `Synchronisiert` und `Gaeste` über alle 14 Rollen. Ein `null` in der nötigen Angabe ergibt `Offen`, mit derselben Ausnahme wie in 7
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Sicherheitsstandards_erfuellen_alle_fuenf()
@@ -406,10 +406,10 @@ Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 [Fact] void Synchronisiert_unbekannt_ist_nicht_nein()
 ```
 
-- [ ] **Step 2:** `--filter "MandantTests|ListenTests"`. Expected: FAIL
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «Bedingten Zugriff und Rollen auswerten»
+- [x] **Step 2:** `--filter "MandantTests|ListenTests"`. Expected: FAIL
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «Bedingten Zugriff und Rollen auswerten»
 
 ### Task 9: 15 Regeln zu Entra ID
 
@@ -440,11 +440,11 @@ Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 | ENT-014 | `entra/Gastrolle` | gleich `2af84b1e-32c8-42b7-82bc-daa82404023b` | tief |
 | ENT-015 | `mandant/SmsOderAnruf` | gleich Nein | mittel |
 
-- [ ] **Step 1: Failing tests:** je Regel «abweichend», «erfüllt», «nicht lesbar» wie in Task 4, dazu `Von_Microsoft_verwaltete_Zustimmung_ist_erfuellt()`, `Ohne_Zustimmung_durch_Benutzer_ist_erfuellt()` und `Entra_hat_15_Regeln()`
-- [ ] **Step 2:** `--filter EinstellungsregelnTests`. Expected: FAIL
-- [ ] **Step 3: Umsetzen.** Die Massnahmen zu ENT-002 und 003 raten, zwei Notfallkonten auszunehmen und zuerst im Berichtsmodus zu prüfen. Texte ohne interne Werte wie `everyone`: Der Befund zeigt eine deutsche Bezeichnung für Einladen und Gastrolle
-- [ ] **Step 4:** Expected: PASS
-- [ ] **Step 5: Commit** «15 Regeln zu Entra ID»
+- [x] **Step 1: Failing tests:** je Regel «abweichend», «erfüllt», «nicht lesbar» wie in Task 4, dazu `Von_Microsoft_verwaltete_Zustimmung_ist_erfuellt()`, `Ohne_Zustimmung_durch_Benutzer_ist_erfuellt()` und `Entra_hat_15_Regeln()`
+- [x] **Step 2:** `--filter EinstellungsregelnTests`. Expected: FAIL
+- [x] **Step 3: Umsetzen.** Die Massnahmen zu ENT-002 und 003 raten, zwei Notfallkonten auszunehmen und zuerst im Berichtsmodus zu prüfen. Texte ohne interne Werte wie `everyone`: Der Befund zeigt eine deutsche Bezeichnung für Einladen und Gastrolle
+- [x] **Step 4:** Expected: PASS
+- [x] **Step 5: Commit** «15 Regeln zu Entra ID»
 
 ### Task 10: Bericht, Demo, Pull Request
 
@@ -456,7 +456,7 @@ Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 - Consumes: alles Obige
 - Produces: Der Bereich «Entra ID» fasst `entra` und `entra-rollen` zusammen. Ist nur einer gelesen, steht «teilweise gelesen» samt Grund
 
-- [ ] **Step 1: Failing tests**
+- [x] **Step 1: Failing tests**
 
 ```csharp
 [Fact] void Nur_Rollen_gelesen_heisst_teilweise()
@@ -465,16 +465,24 @@ Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»'
 [Fact] void Demo_zeigt_Entra_ID_und_eine_Akte_ohne()
 ```
 
-- [ ] **Step 2:** Betroffene Tests und Durchlauf. Expected: FAIL
-- [ ] **Step 3: Umsetzen**
-- [ ] **Step 4: Alles prüfen** wie in Task 5. Expected: 0 Fehler
+- [x] **Step 2:** Betroffene Tests und Durchlauf. Expected: FAIL
+- [x] **Step 3: Umsetzen**
+- [x] **Step 4: Alles prüfen** wie in Task 5. Expected: 0 Fehler
 - [ ] **Step 5: Commit, Pull Request** mit Bildern und Demo-Bericht. Merge erst nach Guys Karte
+
+## Abweichungen beim Bau der Etappe 10
+
+- Ins ZIP kommen nur die Inhaber der 14 Rollen mit hohen Rechten. Mit Namen stehen dort nur globale Administratoren, Gäste und synchronisierte Konten, die übrigen als «Konto-N»
+- Die Regeln ENT-010 bis 014 lesen `mandant/…` statt `entra/…`. Die App übersetzt dort die Werte von Microsoft in Worte
+- Zusätzlich gelesen: Stand der Umstellung der Anmeldeverfahren. Ist sie nicht abgeschlossen, bleibt ENT-015 offen
+- Sind die abrufbaren Rollen nicht lesbar, sind ENT-006 bis 009 «nicht prüfbar», ausser der Befund steht schon fest
+- Auch eine erfüllte Regel nennt im Bericht die Ausnahmen ihrer Richtlinien
 
 ## Abnahme
 
-- [ ] 30 Regeln sind geladen, jede mit Quelle und Prüfdatum
-- [ ] In der Demo sind beide Bereiche als Befund und im vollen Bericht zu sehen
-- [ ] Ein ZIP des bisherigen Sammlers lässt sich weiter importieren
-- [ ] Kontonamen stehen nur in den Bereichen `ad` und `entra-rollen`, nicht im Testbericht und nicht auf «Eine Seite»
-- [ ] Der Sammler nutzt vom Modul nur Anmelden, Zustand lesen, GET und Abmelden
+- [x] 30 Regeln sind geladen, jede mit Quelle und Prüfdatum
+- [x] In der Demo sind beide Bereiche als Befund und im vollen Bericht zu sehen
+- [x] Ein ZIP des bisherigen Sammlers lässt sich weiter importieren
+- [x] Kontonamen stehen nur in den Bereichen `ad` und `entra-rollen`, nicht im Testbericht und nicht auf «Eine Seite»
+- [x] Der Sammler nutzt vom Modul nur Anmelden, Zustand lesen, GET und Abmelden
 - [ ] Danach: Teilplan F
