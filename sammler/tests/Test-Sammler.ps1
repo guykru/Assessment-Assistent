@@ -33,6 +33,8 @@ if (-not $Eingeschraenkt) {
     Pruefe 'AD: Die Feldliste geht immer mit der Suche mit, ohne Ausweg auf alle Felder' ($f -match 'DirectorySearcher -ArgumentList \$wurzel, \$Filter, \$Felder' -and $f -notmatch '\bcatch\b|AddRange')
     $texte = @((Join-Path (Split-Path $PSScriptRoot -Parent) 'LIESMICH.txt'), (Join-Path $PSScriptRoot '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js')) | ForEach-Object { Get-Content -LiteralPath $_ -Raw -Encoding UTF8 }
     Pruefe 'Entra: Kurzanleitung und App nennen dieselben drei Leserechte' (@($texte | Where-Object { $_ -match 'Connect-MgGraph -Scopes User\.Read, Policy\.Read\.All, RoleManagement\.Read\.Directory' -and $_ -match 'drei Leserechten' }).Count -eq 2)
+    # Windows PowerShell 5.1 lässt im Constrained Language Mode keine Methoden geordneter Listen zu, PowerShell 7 schon
+    Pruefe 'Constrained Language Mode: kein .Contains() einer geordneten Liste' ($q.Ast.Extent.Text -notmatch '\.Contains\(')
     Pruefe 'Meldungstexte werden nie gelesen' (-not (Find-Ast $q.Ast 'MemberExpressionAst' | Where-Object { "$($_.Member.Extent.Text)" -eq 'Message' }))
 
     # --- Gegenprobe: Jede Prüfung muss einen Verstoss finden ---
@@ -108,6 +110,7 @@ $g = Grund 'x SRV-GEHEIM01' 'NotSpecified' 'Fehler auf SRV-GEHEIM01' -2147023838
 Pruefe "Grund: unbekannter Fehler nur mit Art und Code ($g)" ($g -match '0x80070422' -and $g -notmatch 'GEHEIM')
 
 # --- Defender ---
+function Hat($Liste, [string]$Name) { @($Liste.Keys) -contains $Name }
 function Json($Wert) { ConvertTo-Json $Wert -Depth 8 -Compress }
 Set-Lage; $d = Read-Defender
 Pruefe 'Defender: Stufen der ASR-Regeln als Zahlen' ((Json $d.Daten) -match '"AttackSurfaceReductionRules_Actions":\[1,2,0\]')
@@ -139,7 +142,7 @@ Pruefe 'Version: ohne Personen' ($j -notmatch 'erika|Registered|Email')
 Pruefe 'Version: Office-Produkte einzeln' ($j -match '"ProductReleaseIds":\["O365ProPlusRetail","VisioProRetail"\]')
 Pruefe 'Version: Updates sortiert, nur KB-Nummern' ($j -match '"Updates":\["KB5049983","KB5055526"\]')
 Set-Lage @{ UpdatesGesperrt = $true }; $v = Read-Version
-Pruefe 'Updates nicht lesbar: Bereich version bleibt teilweise gelesen' ($v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Updates' -and -not $v.Daten.Contains('Updates') -and $v.Daten.Windows.Build)
+Pruefe 'Updates nicht lesbar: Bereich version bleibt teilweise gelesen' ($v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Updates' -and -not (Hat $v.Daten 'Updates') -and $v.Daten.Windows.Build)
 Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
 Pruefe 'Version: Entra ID nicht lesbar heisst null, nicht «nein»' ($null -eq $v.Daten.Geraet.InEntra -and $v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Geraet/InEntra')
 Pruefe 'Version: ohne Office ein leeres Objekt' ((Json $v.Daten) -match '"Office":\{\}')
@@ -165,7 +168,7 @@ Pruefe 'Teams und Edge: Version als Liste, nur die zwei Richtlinien' ($t.Status 
 Set-Lage @{ TeamsFehlt = $true }
 Pruefe 'Teams nicht installiert: leere Liste, gelesen' ((Json (Read-TeamsEdge).Daten) -match '"Teams":\[\]')
 Set-Lage @{ Admin = $false }; $t = Read-TeamsEdge
-Pruefe 'Teams: ohne Administrator ein Grund, kein leerer Wert' ($t.Status -eq 'teilweise' -and @($t.NichtLesbar) -contains 'Teams' -and -not $t.Daten.Contains('Teams') -and $t.Grund -match '^Teams: ')
+Pruefe 'Teams: ohne Administrator ein Grund, kein leerer Wert' ($t.Status -eq 'teilweise' -and @($t.NichtLesbar) -contains 'Teams' -and -not (Hat $t.Daten 'Teams') -and $t.Grund -match '^Teams: ')
 
 Set-Lage; $b = Read-Ballast; $j = Json $b.Daten
 Pruefe 'Dienste pro Benutzer ohne Kennung' (@($b.Daten.Dienste | Where-Object { $_.Name -like 'CDPUserSvc*' }).Count -eq 1 -and @($b.Daten.Dienste | Where-Object { $_.Name -eq 'CDPUserSvc' })[0].Laeuft -eq $true -and $j -match '\{"Name":"VSS","Start":"Manual","Laeuft":false\}')
@@ -178,7 +181,7 @@ $falsch = @($befehle | Where-Object { (Get-Befehlsdatei $_[0]) -ne $(if ($_[1]) 
 Pruefe "Autostart: Dateiname nur bei eindeutigem Pfad $($falsch -join '; ')" ($falsch.Count -eq 0)
 Pruefe 'Ballast ohne Konten, Pfade und Parameter' ($b.Status -eq 'gelesen' -and $j -notmatch 'GEHEIM|erika|Lohnliste')
 Set-Lage @{ DiensteGesperrt = $true }; $b = Read-Ballast
-Pruefe 'Dienste nicht lesbar: Rest bleibt gelesen' ($b.Status -eq 'teilweise' -and @($b.NichtLesbar) -contains 'Dienste' -and -not $b.Daten.Contains('Dienste') -and $b.Daten.Contains('Aufgaben'))
+Pruefe 'Dienste nicht lesbar: Rest bleibt gelesen' ($b.Status -eq 'teilweise' -and @($b.NichtLesbar) -contains 'Dienste' -and -not (Hat $b.Daten 'Dienste') -and (Hat $b.Daten 'Aufgaben'))
 Set-Lage
 
 # --- Ereignisse ---
@@ -321,7 +324,7 @@ else {
     $c = Citrix @{ OhneFeld = 'UptimeInMinutes' }
     Pruefe 'Citrix: ältere Version ohne Betriebszeit bleibt lesbar' ($c.Status -eq 'gelesen' -and @($c.Anfragen -match 'Uptime').Count -eq 0)
     $c = Citrix @{ Leer = $true }
-    Pruefe 'Citrix: ohne Werte ist nichts «in Ordnung», sondern teilweise' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Anmeldung' -and @($c.NichtLesbar) -contains 'Worker' -and -not $c.Daten.Contains('Worker'))
+    Pruefe 'Citrix: ohne Werte ist nichts «in Ordnung», sondern teilweise' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Anmeldung' -and @($c.NichtLesbar) -contains 'Worker' -and -not (Hat $c.Daten 'Worker'))
 }
 Set-Lage
 
@@ -361,7 +364,7 @@ Pruefe 'Container: Platz einer einfachen Freigabe ist prüfbar' (-not (Get-Platz
 Set-Lage; $c = Read-Container '\\files01\fslogix$\GEHEIM Ordner'
 Pruefe 'Container: Unterordner als Freigabe lässt den freien Platz weg, mit Grund' ($c.Status -eq 'teilweise' -and $null -eq $c.Daten.FreiGB -and @($c.NichtLesbar) -contains 'FreiGB' -and $c.Grund -match 'ohne Unterordner')
 $c = Container @{ VerzeichnisWeg = $true }
-Pruefe 'Container: eigenes Konto nicht auflösbar → Verwaist ist null, Grund genannt' ($c.Status -eq 'teilweise' -and $c.Daten.Contains('Verwaist') -and $null -eq $c.Daten.Verwaist -and $c.Daten.KontoNichtPruefbar -eq 7 -and $c.Grund -match 'Verzeichnis' -and $c.Daten.Anzahl -eq 7)
+Pruefe 'Container: eigenes Konto nicht auflösbar → Verwaist ist null, Grund genannt' ($c.Status -eq 'teilweise' -and (Hat $c.Daten 'Verwaist') -and $null -eq $c.Daten.Verwaist -and $c.Daten.KontoNichtPruefbar -eq 7 -and $c.Grund -match 'Verzeichnis' -and $c.Daten.Anzahl -eq 7)
 $c = Container @{ OrdnerGesperrt = $true }
 Pruefe 'Container: gesperrte Ordner ergeben teilweise mit Anzahl' ($c.Status -eq 'teilweise' -and $c.Grund -match '^1 Ordner nicht lesbar' -and $c.Daten.Anzahl -eq 5 -and $c.Grund -notmatch 'hans')
 $c = Container @{ PlatzUnlesbar = $true }
@@ -396,7 +399,7 @@ Pruefe 'AD: Protected Users schützt erst ab Funktionsebene 2012 R2' ($a.Daten.K
 $a = Ad @{ AdStueck = 2 }
 Pruefe 'AD: grosse Gruppe wird in Stücken gelesen' ($a.Status -eq 'gelesen' -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4)
 $a = Ad @{ AdStamm = $true }
-Pruefe "AD: Stammdomäne nicht erreichbar → nur diese Gruppen nicht lesbar ($($a.Grund))" ($a.Status -eq 'teilweise' -and @($a.NichtLesbar) -contains 'Gruppen/OrganisationsAdmins' -and @($a.NichtLesbar) -contains 'Gruppen/SchemaAdmins' -and @($a.NichtLesbar).Count -eq 2 -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4 -and -not $a.Daten.Gruppen.Contains('SchemaAdmins'))
+Pruefe "AD: Stammdomäne nicht erreichbar → nur diese Gruppen nicht lesbar ($($a.Grund))" ($a.Status -eq 'teilweise' -and @($a.NichtLesbar) -contains 'Gruppen/OrganisationsAdmins' -and @($a.NichtLesbar) -contains 'Gruppen/SchemaAdmins' -and @($a.NichtLesbar).Count -eq 2 -and $a.Daten.Gruppen.DomaenenAdmins.Anzahl -eq 4 -and -not (Hat $a.Daten.Gruppen 'SchemaAdmins'))
 $a = Ad @{ AdWurzel = 7 }
 Pruefe "AD: Protected Users der Stammdomäne schützt deren Konten ($($a.Grund))" ($a.Status -eq 'gelesen' -and (Namen $a.Daten.Gruppen.OrganisationsAdmins) -eq '2: WURZEL\r.beispiel, WURZEL\s.beispiel' -and @($a.Daten.Konten.Delegierbar.Namen) -contains 'WURZEL\r.beispiel' -and @($a.Daten.Konten.Delegierbar.Namen) -notcontains 'WURZEL\s.beispiel')
 $a = Ad @{ AdWurzel = 5 }
@@ -410,7 +413,7 @@ Pruefe "AD: nicht lesbares Mitglied: Fund bleibt, null Konten gelten nicht als i
 $a = Ad @{ AdOhneFeld = 'useraccountcontrol' }
 Pruefe "AD: Merkmale der Konten verborgen → nicht lesbar statt null Konten ($($a.Grund))" ($a.Status -eq 'teilweise' -and @('Konten/Delegierung', 'Konten/OhneVorauthentifizierung', 'Konten/OhneSicheresKennwort', 'Konten/Unbenutzt', 'Konten/Spn', 'Konten/Delegierbar', 'GastAktiv' | Where-Object { @($a.NichtLesbar) -notcontains $_ }).Count -eq 0)
 $a = Ad @{ AdOhneFeld = 'lastlogontimestamp' }
-Pruefe 'AD: letzte Anmeldung verborgen → Unbenutzt nicht lesbar' (@($a.NichtLesbar) -contains 'Konten/Unbenutzt' -and -not $a.Daten.Konten.Contains('Unbenutzt'))
+Pruefe 'AD: letzte Anmeldung verborgen → Unbenutzt nicht lesbar' (@($a.NichtLesbar) -contains 'Konten/Unbenutzt' -and -not (Hat $a.Daten.Konten 'Unbenutzt'))
 $a = Ad @{ AdIntervall = 0 }
 Pruefe 'AD: letzte Anmeldung wird nicht nachgeführt → Unbenutzt nicht lesbar' (@($a.NichtLesbar) -contains 'Konten/Unbenutzt')
 $a = Ad @{ AdIntervall = 5 }
@@ -499,7 +502,7 @@ Pruefe 'Entra: Name nur von betroffenen Konten, kein Anzeigename' ($m.Alles -not
 Pruefe 'Entra: kein Kontoname in Testbericht und Protokoll' ($m.Text -notmatch '@|beispiel|notfall|11111111|Mehrstufig' -and (@(Get-ChildItem -LiteralPath $m.Aus -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'notfall1' } | ForEach-Object { $_.Name }) -join ',') -eq 'entra-rollen.json')
 Pruefe 'Entra: System heisst Mandant, Dateiname nennt den Modus' ((@($m.Bereiche | ForEach-Object { $_.System } | Sort-Object -Unique) -join ',') -eq 'Mandant' -and (Split-Path $m.Zip -Leaf) -like 'EntraID_*' -and $m.Text -notmatch '\[entfernt\]')
 $x = Mandant @{ Status = @{ 'conditionalAccess' = 403 } }
-Pruefe 'Entra: eine gescheiterte Abfrage lässt die übrigen stehen' ($x.Entra.Status -eq 'teilweise' -and ($x.Entra.NichtLesbar -join ',') -eq 'Richtlinien' -and $x.Entra.Daten.Sms -eq $true -and $x.Entra.Grund -match 'Bedingter Zugriff: Zugriff verweigert' -and -not $x.Entra.Daten.Contains('Richtlinien'))
+Pruefe 'Entra: eine gescheiterte Abfrage lässt die übrigen stehen' ($x.Entra.Status -eq 'teilweise' -and ($x.Entra.NichtLesbar -join ',') -eq 'Richtlinien' -and $x.Entra.Daten.Sms -eq $true -and $x.Entra.Grund -match 'Bedingter Zugriff: Zugriff verweigert' -and -not (Hat $x.Entra.Daten 'Richtlinien'))
 $x = Mandant @{ Status = @{ 'authorizationPolicy' = 403 } }
 Pruefe 'Entra: gescheiterte Abfrage mit mehreren Angaben nennt jede' ($x.Entra.NichtLesbar.Count -eq 5 -and $x.Entra.NichtLesbar -contains 'Einladen')
 $x = Mandant @{ Status = @{ 'Eligibility' = 400 } }

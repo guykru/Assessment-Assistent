@@ -376,6 +376,9 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
         Aktendatei.Schreibe(new MemoryStream(Encoding.UTF8.GetBytes(new string('x', 9000))), ziel, Passwort);
         Assert.Equal(Unlesbar, Meldung(ziel.ToArray()));
         Assert.Empty(Reste(_ziel));
+        // Windows löscht keine offene Datei: Der Klartext bliebe liegen. Unter Linux verrät es nur die Liste der offenen Dateien.
+        if (OperatingSystem.IsLinux())
+            Assert.DoesNotContain(Directory.GetFiles("/proc/self/fd"), f => new FileInfo(f).LinkTarget?.Contains(Path.Combine(Ordner(_ziel), "weitergabe-"), StringComparison.Ordinal) == true);
     }
 
     [Fact]
