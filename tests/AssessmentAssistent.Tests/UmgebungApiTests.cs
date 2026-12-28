@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Tests.Erfunden;
+using Microsoft.Extensions.DependencyInjection;
 using static AssessmentAssistent.Tests.Erfunden.Umgebungsmuster;
 
 namespace AssessmentAssistent.Tests;
@@ -69,6 +70,51 @@ public sealed class UmgebungApiTests : IAsyncLifetime
         e = await Hole(await Akte(null));
         Assert.Equal((0, JsonValueKind.Null), (e.GetProperty("worker").GetInt32(), e.GetProperty("supportende").GetProperty("inhalt").ValueKind));
         Assert.Equal(HttpStatusCode.NotFound, (await _c.GetAsync("/api/akten/99/umgebung")).StatusCode);
+    }
+
+    /// <summary>Eine neue Liste kommt mit einem Update. Die Akte zeigt weiter, was bewertet wurde.</summary>
+    [Fact]
+    public async Task Geaenderte_Liste_wirkt_erst_mit_Neu_bewerten()
+    {
+        var (listen, daten) = (Directory.CreateTempSubdirectory("aa-listen-").FullName, Directory.CreateTempSubdirectory("aa-daten-").FullName);
+        try
+        {
+            foreach (var d in Directory.GetFiles(Path.Combine(Start.Programm.Ordner, "listen"), "*.yaml")) File.Copy(d, Path.Combine(listen, Path.GetFileName(d)));
+            AppFactory App() => new() { Ordner = daten, OrdnerBehalten = true, Listenordner = listen };
+            long id;
+            await using (var app = App())
+            {
+                (_c, var bisher) = (app.Client(), _c);
+                id = await Akte(new ZipBauer().Bereich("W1", "version", Version2016));
+                Assert.Equal("12.01.2027", await Termin());
+                _c = bisher;
+            }
+            var datei = Path.Combine(listen, "support-ende.yaml");
+            File.WriteAllText(datei, File.ReadAllText(datei).Replace("2027-01-12", "2028-02-13"));
+            await using (var app = App())
+            {
+                _c = app.Client();
+                Assert.Equal("12.01.2027", await Termin());
+                (await _c.PostAsync($"/api/akten/{id}/bewerten", null)).EnsureSuccessStatusCode();
+                Assert.Equal("13.02.2028", await Termin());
+                using var scope = app.Services.CreateScope();
+                scope.ServiceProvider.GetRequiredService<Datenbank>().Schreiben(v => v.Fuehre("UPDATE bewertung SET listen=json_set(listen, '$.Termine', json('[]'))"));
+                Assert.Null(await Termin());
+                scope.ServiceProvider.GetRequiredService<Datenbank>().Schreiben(v => v.Fuehre("UPDATE bewertung SET listen=NULL")); // Bewertung von früher
+                Assert.Equal("13.02.2028", await Termin());
+            }
+
+            async Task<string?> Termin()
+            {
+                var zeilen = (await Hole(id)).GetProperty("supportende").GetProperty("inhalt").GetProperty("zeilen").EnumerateArray().ToArray();
+                return zeilen.Length == 0 ? null : zeilen[0].GetProperty("termin").GetProperty("anzeige").GetString();
+            }
+        }
+        finally
+        {
+            Directory.Delete(listen, true);
+            Directory.Delete(daten, true);
+        }
     }
 
     [Fact]

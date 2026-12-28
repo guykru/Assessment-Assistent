@@ -262,8 +262,8 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [Fact]
     public void Datei_von_Schemastand_4_wird_umgestellt()
     {
-        var id = Lies(Praepariert("ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
-        Assert.Null(new Bewertungen(_ziel.Db).Aktuelle(id)!.Grenzwerte);
+        var id = Lies(Praepariert("ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
+        Assert.Equal((null, null), (new Bewertungen(_ziel.Db).Aktuelle(id)!.Grenzwerte, new Bewertungen(_ziel.Db).Aktuelle(id)!.Listen));
         Assert.Equal(new Bearbeitungen(quelle.Test.Db).Befunde(quelle.Id).Count, new Bearbeitungen(_ziel.Db).Befunde(id).Count);
     }
 
@@ -295,6 +295,12 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE auswahl SET regel_id='XXX-' || platz")]
     [InlineData("UPDATE bewertung SET schwellen='null'")]
     [InlineData("UPDATE bewertung SET grenzwerte='x'")]
+    [InlineData("UPDATE bewertung SET listen='null'")]
+    [InlineData("UPDATE bewertung SET listen='{}'")]
+    [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Termine[0]', NULL)")]
+    [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Termine[0].Monat', 13)")]
+    [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Termine[0].Quelle', 'https://boese.example/x')")]
+    [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Ballast.Quelle', 'javascript:alert(1)')")]
     [InlineData("UPDATE ergebnis SET inhalt='kein JSON' WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt='null' WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel', NULL) WHERE regel_id='DEF-003'")]

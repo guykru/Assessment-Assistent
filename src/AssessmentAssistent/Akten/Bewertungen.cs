@@ -10,9 +10,13 @@ namespace AssessmentAssistent.Akten;
 
 /// <param name="RegelnSha256">Prüfsumme über den Inhalt aller Regeln. Der Regelstand allein ist nur ein Name.</param>
 /// <param name="Grenzwerte">Schwellen der Auswertungen. Leer bei Bewertungen von früher, dann gelten die Einstellungen.</param>
-public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string RegelnSha256, Schwellen Schwellen, Grenzwerte? Grenzwerte, IReadOnlyList<Ergebnis> Ergebnisse);
+public sealed record Bewertung(long Id, DateTime Am, string Regelstand, string RegelnSha256, Schwellen Schwellen, Grenzwerte? Grenzwerte, IReadOnlyList<Ergebnis> Ergebnisse)
+{
+    /// <summary>Termine und Ballast vom Tag der Bewertung. Leer bei Bewertungen von früher, dann gelten die mitgelieferten.</summary>
+    public Listen? Listen { get; init; }
+}
 
-/// <summary>Eine gespeicherte Bewertung ändert sich nie. Neue Regeln oder Schwellen wirken erst mit der nächsten.</summary>
+/// <summary>Eine gespeicherte Bewertung ändert sich nie. Neue Regeln, Listen oder Schwellen wirken erst mit der nächsten.</summary>
 public sealed class Bewertungen(Datenbank db)
 {
     internal static readonly JsonSerializerOptions Format = new() { Converters = { new JsonStringEnumConverter() } };
@@ -28,14 +32,14 @@ public sealed class Bewertungen(Datenbank db)
         var (am, schwellen, grenzwerte) = (DateTime.UtcNow, Einstellungen.Lesen(v), Einstellungen.Grenzwerte(v));
         var ergebnisse = Bewerter.Bewerte(satz, systeme, schwellen);
         var summe = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { satz.Regeln, satz.Ausnahmen, satz.HoheRollen }, Format)));
-        var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen, grenzwerte) VALUES($1, $2, $3, $4, $5, $6)",
-            akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen), JsonSerializer.Serialize(grenzwerte));
+        var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen, grenzwerte, listen) VALUES($1, $2, $3, $4, $5, $6, $7)",
+            akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen), JsonSerializer.Serialize(grenzwerte), satz.Listen is { } listen ? JsonSerializer.Serialize(listen) : null);
         foreach (var e in ergebnisse)
             v.Fuehre("INSERT INTO ergebnis(bewertung_id, regel_id, inhalt) VALUES($1, $2, $3)", id, e.Regel.Id, JsonSerializer.Serialize(e, Format));
         // Die App zeigt nur die letzte. Frühere nennen Werte und Konten, die nach einem neuen Import nicht mehr gelten.
         v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1 AND id<>$2", akteId, id);
         Bearbeitungen.Abgleichen(v, akteId);
-        return new Bewertung(id, am, satz.Stand, summe, schwellen, grenzwerte, ergebnisse);
+        return new Bewertung(id, am, satz.Stand, summe, schwellen, grenzwerte, ergebnisse) { Listen = satz.Listen };
     }
 
     /// <summary>Die letzte Bewertung, geordnet nach Regel-ID.</summary>
@@ -46,8 +50,18 @@ public sealed class Bewertungen(Datenbank db)
     }
 
     internal static Bewertung? Aktuelle(SqliteConnection v, long akteId) =>
-        v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen, grenzwerte FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
+        v.Lies("SELECT id, am, regelstand, regeln_sha256, schwellen, grenzwerte, listen FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1",
             r => new Bewertung(r.GetInt64(0), r.Zeit(1), r.GetString(2), r.GetString(3), JsonSerializer.Deserialize<Schwellen>(r.GetString(4))!, r.IsDBNull(5) ? null : JsonSerializer.Deserialize<Grenzwerte>(r.GetString(5)),
                 v.Lies("SELECT inhalt FROM ergebnis WHERE bewertung_id=$1 ORDER BY regel_id",
-                    e => JsonSerializer.Deserialize<Ergebnis>(e.GetString(0), Format)!, r.GetInt64(0))), akteId).SingleOrDefault();
+                    e => JsonSerializer.Deserialize<Ergebnis>(e.GetString(0), Format)!, r.GetInt64(0)))
+            { Listen = LiesListen(r, 6) }, akteId).SingleOrDefault();
+
+    /// <summary>Nur die Listen, ohne alle Ergebnisse zu lesen.</summary>
+    public Listen? Listen(long akteId)
+    {
+        using var v = db.Oeffnen();
+        return v.Lies("SELECT listen FROM bewertung WHERE akte_id=$1 ORDER BY id DESC LIMIT 1", r => LiesListen(r, 0), akteId).SingleOrDefault();
+    }
+
+    private static Listen? LiesListen(SqliteDataReader r, int spalte) => r.IsDBNull(spalte) ? null : JsonSerializer.Deserialize<Listen>(r.GetString(spalte));
 }

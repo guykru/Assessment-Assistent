@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -35,9 +36,14 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
 {
     private const string Terminliste = "support-ende.yaml", Ballastdatei = "ballast.yaml", Rollendatei = "entra-rollen.yaml";
 
+    [JsonIgnore]
     public IReadOnlyList<Rolle> HoheRollen { get; private init; } = [];
+    [JsonIgnore]
     public IReadOnlyDictionary<string, string> Rollennamen => HoheRollen.ToDictionary(r => r.Id, r => r.Name);
-    private DateOnly RollenGeprueftAm { get; init; }
+    [JsonIgnore]
+    public DateOnly RollenGeprueftAm { get; private init; }
+    [JsonIgnore]
+    public string RollenQuelle { get; private init; } = "";
 
     public static Listen Laden(string ordner)
     {
@@ -53,15 +59,14 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
             var f = Felder(w, "dienste", "aufgaben", "quelle", "stand_der_quelle");
             return new Ballastliste(Texte(f, "dienste"), Texte(f, "aufgaben"), LiesQuelle(f), Datum(f));
         });
-        var (rollen, am) = Lies(ordner, Rollendatei, w =>
+        var (rollen, am, quelle) = Lies(ordner, Rollendatei, w =>
         {
             var f = Felder(w, "rollen", "quelle", "stand_der_quelle");
-            LiesQuelle(f);
             Rolle[] alle = [.. Eintraege(f, "rollen").Select(e => { var x = Felder(e, "id", "name"); return new Rolle(Kennung(Pflicht(x, "id")), Pflicht(x, "name")); })];
             if (alle.GroupBy(r => r.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Key}: ID ist doppelt");
-            return (alle, Datum(f));
+            return (alle, Datum(f), LiesQuelle(f));
         });
-        return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am };
+        return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am, RollenQuelle = quelle };
     }
 
     /// <summary>Einträge und fest eingebaute Angaben, deren Stand der Quelle länger als die Warnfrist zurückliegt.</summary>

@@ -8,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    internal const int Schemastand = 5;
+    internal const int Schemastand = 6;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -39,6 +39,7 @@ public sealed class Datenbank(string datei)
         if (stand > Schemastand) throw new Abgelehnt(409, "Diese Akten stammen von einer neueren Version der App. Bitte die neueste Version installieren.");
         if (stand == 1) v.Fuehre("ALTER TABLE akte ADD COLUMN ki_erlaubt INTEGER NOT NULL DEFAULT 0");
         if (stand is >= 1 and <= 4) v.Fuehre("ALTER TABLE bewertung ADD COLUMN grenzwerte TEXT");
+        if (stand is >= 1 and <= 5) v.Fuehre("ALTER TABLE bewertung ADD COLUMN listen TEXT");
         v.Fuehre(schema.ReadToEnd());
         t.Commit();
     }

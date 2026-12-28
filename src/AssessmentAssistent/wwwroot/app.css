@@ -216,3 +216,15 @@ a.zeile:hover { background: #191F13; }
   .zweispaltig { grid-template-columns: minmax(0, 1fr); }
   .liste { max-height: 40vh; }
 }
+
+/* Regeln */
+.stoerung { border-color: var(--hoch); }
+.regelseite input[type=search] { width: 200px; }
+.regelseite details { margin-top: 10px; }
+.regeln th:first-child { width: 110px; }
+.regeln th:nth-child(3), .regeln th:nth-child(4) { width: 120px; }
+.klappe { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
+.klappe::before { content: "▸ " / ""; }
+.klappe[aria-expanded=true]::before { content: "▾ " / ""; }
+.regeln tr:has(.klappe[aria-expanded=true]) td:nth-child(2) { font-weight: 600; }
+.mehr p + p { margin-top: 10px; }

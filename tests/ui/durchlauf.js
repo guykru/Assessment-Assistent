@@ -22,6 +22,7 @@ regel('DEF-002', 'Erfundener Befund zwei', 'defender', 'B', 'mittel');
 regel('DEF-003', 'Erfundener Befund drei', 'defender', 'C', 'tief');
 regel('FSL-001', 'Erfundener Befund vier', 'fslogix', 'A', 'hoch');
 regel('FSL-002', 'Erfundener Befund fünf', 'fslogix', 'B', 'mittel');
+fs.writeFileSync(path.join(regeln, 'FSL-099.yaml'), 'id: FSL-099\n'); // unvollständig, fehlt in jeder Bewertung
 
 const system = { defender: { A: 0, B: 0, C: 0 }, fslogix: { A: 0, B: 1 },
   ereignis: ereignisse([['<img src=x onerror=alert(1)>', 300, 'Fehler', 4], ['Beispiel-Fachanwendung', 7, 'Warnung', 2]]) };
@@ -205,6 +206,7 @@ async function durchlauf(page, app) {
   await menue('Muster AG').click();
   await page.getByRole('link', { name: 'Bericht', exact: true }).click();
   await titel('Bericht');
+  await page.getByRole('alert').getByText('1 Regel ist nicht geladen und fehlt in jeder Bewertung.').waitFor();
   await page.getByRole('region', { name: 'Eine Seite' }).getByText('Bitte zuerst Befunde wählen.').waitFor();
   assert.ok(await page.getByRole('region', { name: 'Eine Seite' }).getByRole('button', { name: 'Als PDF' }).isDisabled());
   assert.ok(await page.getByRole('button', { name: 'Akte abschliessen' }).isDisabled());
@@ -407,7 +409,7 @@ async function durchlauf(page, app) {
   await klick('Präsentation');
   await praes.getByRole('heading', { level: 2, name: '3. Erfundener Befund zwei' }).waitFor();
   assert.equal(await praes.evaluate(() => history.length), laengeVorher);
-  await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click()]);
+  await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click().catch(() => {})]); // Mit dem Fenster endet auch der Klick
   await page.route('**/uebersicht', async r => {
     const u = await (await r.fetch()).json();
     leer(u.karte.zahlen);
@@ -635,7 +637,28 @@ async function durchlauf(page, app) {
   // Regeln
   await page.getByRole('link', { name: 'Regeln', exact: true }).click();
   await titel('Regeln');
-  await page.getByText('Regelstand 0.1 · 5 Regeln').waitFor();
+  await page.getByText('Regelstand 0.1 · 5 Regeln geladen · 0 Ausnahmen').waitFor();
+  await page.getByRole('region', { name: 'Nicht geladen' }).getByText('FSL-099.yaml').waitFor();
+  const zeilen = () => page.locator('.regeln .klappe').allInnerTexts();
+  assert.equal((await zeilen()).length, 5);
+  await klick('FSLogix 2');
+  assert.deepEqual(await zeilen(), ['FSL-001', 'FSL-002']);
+  await page.getByLabel('Suchen in ID und Titel').fill('FÜNF');
+  assert.deepEqual(await zeilen(), ['FSL-002']);
+  await page.getByLabel('Suchen in ID und Titel').fill('def-00');
+  await text('Keine Regel mit diesem Filter.');
+  await klick('Alle 5');
+  assert.deepEqual(await zeilen(), ['DEF-001', 'DEF-002', 'DEF-003']);
+  await klick('DEF-002');
+  await page.getByText('Erfundene Massnahme.').filter({ visible: true }).waitFor();
+  await page.getByText('Support-Ende (', { exact: false }).click();
+  await page.getByText('Windows Server 2016', { exact: true }).waitFor();
+  await bild('regeln');
+  await schmal('regeln');
+  await page.goto(`${URL}/#/`);
+  await page.getByRole('alert').getByText('1 Regel ist nicht geladen und fehlt in jeder Bewertung.').waitFor();
+  await page.getByRole('link', { name: 'Regeln ansehen' }).click();
+  await titel('Regeln');
 
   // Demo-Modus: einschalten, umsehen, zurücksetzen, beenden
   const band = page.getByText('Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.');

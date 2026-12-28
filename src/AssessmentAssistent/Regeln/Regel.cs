@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AssessmentAssistent.Auswertungen;
 
 namespace AssessmentAssistent.Regeln;
 
@@ -65,6 +66,9 @@ public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadO
     /// <summary>Namen von Ereignisquellen, die in den mitgelieferten Regeln stehen. Sie stammen vom Hersteller.</summary>
     public IReadOnlySet<string> Ereignisquellen => Regeln.SelectMany(r => r.Ereignis?.Ereignisse ?? []).Concat(Ausnahmen.Select(a => a.Ereignis)).Select(e => e.Quelle)
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Termine und Ballast, mit denen die Akte bewertet wird. Leer nur in Tests, dann gelten die mitgelieferten.</summary>
+    public Listen? Listen { get; init; }
 
     /// <summary>Rollen in Entra ID mit hohen Rechten, Kennung und Name, aus «listen/entra-rollen.yaml».</summary>
     public IReadOnlyDictionary<string, string> HoheRollen { get; init; } = new Dictionary<string, string>();

@@ -25,7 +25,8 @@ public static class DemoDaten
     {
         var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
         Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
-        return beispiele with { HoheRollen = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen")).Rollennamen, Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
+        var listen = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
+        return beispiele with { HoheRollen = listen.Rollennamen, Listen = listen, Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });
 
     public static Regelsatz Regeln() => Satz.Value;

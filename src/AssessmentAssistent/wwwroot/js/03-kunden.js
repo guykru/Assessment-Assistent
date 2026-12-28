@@ -7,10 +7,11 @@ async function seiteKunden() {
   const [karten, regeln] = await Promise.all([api('uebersicht'), api('regeln')]);
   const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Wo stehen die Kunden?'), h('span', { class: 'dehnen' }),
     verweis('+ Kunde', '#/kunde-neu'), verweis('ZIP importieren', '#/import', 'haupt'));
+  const fehlen = regelhinweis(regeln.fehler);
   if (!karten.length)
-    return h('div', null, kopf, h('p', { class: 'schmal' }, 'Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.'));
+    return h('div', null, kopf, fehlen, h('p', { class: 'schmal' }, 'Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.'));
   const alt = regeln.veraltet.length;
-  return h('div', null, kopf,
+  return h('div', null, kopf, fehlen,
     h('div', { class: 'spalten' }, Object.entries(STAND).map(([stand, text]) => {
       const eigene = karten.filter(k => k.akte.stand === stand);
       return h('section', { class: 'spalte', 'aria-label': text }, h('h2', null, text), eigene.length ? eigene.map(kundenkarte) : h('p', { class: 'leise' }, 'Keine'));
@@ -207,13 +208,64 @@ function stabil(s, id) {
     h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
 }
 
-async function seiteRegeln() {
+const nichtGeladen = fehler => `${anzahl(fehler.length, 'Regel ist', 'Regeln sind')} nicht geladen und ${fehler.length === 1 ? 'fehlt' : 'fehlen'} in jeder Bewertung`;
+
+/** Hinweis auf anderen Seiten, wenn Regeln fehlen. Sonst nichts. */
+const regelhinweis = fehler => fehler.length > 0 && h('div', { class: 'karte breit reihe stoerung', role: 'alert' }, h('b', { class: 'fehler' }, nichtGeladen(fehler) + '.'),
+  h('span', { class: 'dehnen' }), verweis('Regeln ansehen', '#/regeln'));
+
+const quellverweis = adresse => h('a', { href: adresse, target: '_blank', rel: 'noopener noreferrer' }, adresse);
+
+/** Zeile zum Aufklappen. Der Inhalt kommt als zweite Zeile darunter. */
+function klappzeile(name, zellen, inhalt, spalten) {
+  const mehr = h('tr', { class: 'mehr', hidden: true }, h('td'), h('td', { colspan: spalten - 1 }, inhalt));
+  const auf = h('button', { type: 'button', class: 'klappe', 'aria-expanded': 'false', click: () => {
+    mehr.hidden = !mehr.hidden;
+    auf.setAttribute('aria-expanded', String(!mehr.hidden));
+  } }, name);
+  return [h('tr', null, h('td', null, auf), zellen.map(z => h('td', null, z))), mehr];
+}
+
+async function seiteRegeln(frage) {
   const r = await api('regeln');
-  return h('div', null, h('h1', null, 'Regeln'), h('p', { class: 'leise' }, `Regelstand ${r.stand} · ${anzahl(r.anzahl, 'Regel', 'Regeln')}`),
-    h('div', { class: 'karte schmal' },
-      r.anzahl === 0 && h('p', null, 'Es sind noch keine Regeln vorhanden. Ohne Regeln gibt es keine Befunde.'),
-      h('h2', null, 'Stand der Quelle zu alt'), h('p', { class: r.veraltet.length ? '' : 'leise' }, r.veraltet.length ? r.veraltet.join(', ') : 'Keine'),
-      h('h2', { class: 'meldung' }, 'Nicht geladen'), r.fehler.length
-        ? h('table', null, h('tbody', null, r.fehler.map(f => h('tr', null, h('td', null, f.datei), h('td', null, f.grund)))))
-        : h('p', { class: 'leise' }, 'Keine')));
+  const alt = new Set(r.veraltet), tabelle = h('tbody'), leer = h('p', { class: 'leise meldung', hidden: true }, 'Keine Regel mit diesem Filter.');
+  const stand = (id, tag) => h('span', { class: alt.has(id) && 'warnung' }, datum(tag));
+  const kopf = (...texte) => h('thead', null, h('tr', null, texte.map(t => h('th', { scope: 'col' }, t))));
+  const nach = bereich => r.regeln.filter(x => !bereich || x.bereich === bereich);
+  let bereich = BEREICH[frage.get('bereich')] ? frage.get('bereich') : '';
+
+  const suche = h('input', { type: 'search', placeholder: 'Suchen', 'aria-label': 'Suchen in ID und Titel', input: () => filtere() });
+  const knoepfe = Object.entries({ '': 'Alle', ...BEREICH }).filter(([b]) => !b || nach(b).length)
+    .map(([b, text]) => [b, h('button', { type: 'button', class: 'knopf', click: () => { bereich = b; filtere(); } }, `${text} ${nach(b).length}`)]);
+
+  function filtere() {
+    const wort = suche.value.trim().toLowerCase();
+    const treffer = nach(bereich).filter(x => `${x.id} ${x.titel}`.toLowerCase().includes(wort));
+    tabelle.replaceChildren(...treffer.flatMap(regelzeile));
+    leer.hidden = treffer.length > 0;
+    for (const [b, k] of knoepfe) b === bereich ? k.setAttribute('aria-current', 'true') : k.removeAttribute('aria-current');
+  }
+
+  const regelzeile = x => klappzeile(x.id, [x.titel, schwere(x.schwere), stand(x.id, x.geprueftAm)], [
+    h('p', null, x.begruendung), h('p', null, h('span', { class: 'leise' }, 'Massnahme: '), x.massnahme),
+    h('p', null, h('span', { class: 'leise' }, 'Vorgabe: '), x.vorgabe, x.erfahrungswert && [', ', h('b', null, 'Erfahrungswert fleXunite')]),
+    h('p', { class: 'klein' }, h('span', { class: 'leise' }, 'Quelle: '), quellverweis(x.quelle)),
+    x.quelleStandard && h('p', { class: 'klein' }, h('span', { class: 'leise' }, 'Quelle zum Standardwert: '), quellverweis(x.quelleStandard))], 4);
+
+  const ausnahme = a => h('tr', null, h('td', null, a.id), h('td', null, `${a.ereignis.quelle}, ID ${a.ereignis.id}`, a.code && ` · Code ${a.code}`), h('td', null, quellverweis(a.quelle)), h('td', null, stand(a.id, a.geprueftAm)));
+  const liste = l => h('details', null, h('summary', null, `${l.name} (${anzahl(l.eintraege.length, 'Eintrag', 'Einträge')})`), h('table', null, kopf('Eintrag', 'Angabe', 'Quelle', 'Stand der Quelle'),
+    h('tbody', null, l.eintraege.map(e => h('tr', null, h('td', null, e.text), h('td', null, e.wert), h('td', null, quellverweis(e.quelle)), h('td', null, datum(e.geprueftAm)))))));
+
+  filtere();
+  return h('div', { class: 'regelseite' }, h('h1', null, 'Regeln'),
+    h('p', { class: 'leise' }, `Regelstand ${r.stand} · ${anzahl(r.anzahl, 'Regel', 'Regeln')} geladen · ${anzahl(r.ausnahmen.length, 'Ausnahme', 'Ausnahmen')}`),
+    r.fehler.length > 0 && h('section', { class: 'karte breit stoerung', 'aria-label': 'Nicht geladen' }, h('h2', { class: 'fehler' }, nichtGeladen(r.fehler)),
+      h('table', null, h('tbody', null, r.fehler.map(f => h('tr', null, h('td', null, f.datei), h('td', null, f.grund)))))),
+    r.veraltet.length > 0 && h('section', { class: 'karte breit', 'aria-label': 'Stand der Quelle zu alt' }, h('h2', null, `Stand der Quelle älter als ${anzahl(r.warnfristTage, 'Tag', 'Tage')}`), h('p', null, r.veraltet.join(', '))),
+    r.anzahl === 0 ? h('p', { class: 'karte breit' }, 'Es sind keine Regeln vorhanden. Ohne Regeln gibt es keine Befunde.') : [
+      h('div', { class: 'reihe filter' }, h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Bereich' }, knoepfe.map(([, k]) => k)), h('span', { class: 'dehnen' }), suche),
+      h('section', { class: 'karte', 'aria-label': 'Geladene Regeln' }, h('table', { class: 'regeln' }, kopf('Regel', 'Titel', 'Schwere', 'Stand der Quelle'), tabelle), leer)],
+    h('section', { class: 'karte breit', 'aria-label': 'Listen' }, h('h2', null, 'Listen'), h('p', { class: 'leise klein' }, 'Angaben der Hersteller für «Umgebung» und «Entra ID». Eine geänderte Liste gilt in einer Akte erst mit «Neu bewerten».'), r.listen.map(liste)),
+    r.ausnahmen.length > 0 && h('section', { class: 'karte breit', 'aria-label': 'Ausnahmen' }, h('h2', null, 'Ausnahmen'), h('p', { class: 'leise klein' }, 'Ereignisse, die der Hersteller als harmlos beschreibt.'),
+      h('table', null, kopf('Ausnahme', 'Ereignis', 'Quelle', 'Stand der Quelle'), h('tbody', null, r.ausnahmen.map(ausnahme)))));
 }

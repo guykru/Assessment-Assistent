@@ -476,6 +476,18 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Fact]
+    public void Bericht_nutzt_die_Listen_der_Bewertung()
+    {
+        BewerteUmgebung();
+        new Bewertungen(_test.Db).Bewerten(_id, Satz with { Listen = Mitgeliefert });
+        var andere = Mitgeliefert with { Termine = [] };
+        Berichtsinhalt Mit(Listen listen) => new Berichtssammler(_test.Db, new KiHinweise(_test.Db, Satz, null!, new(), null!), listen).Sammle(_id, Berichtsart.Voll);
+        Assert.Equal(Mit(Mitgeliefert).Pruefsumme(), Mit(andere).Pruefsumme());
+        _test.Fuehre("UPDATE bewertung SET listen=NULL");
+        Assert.NotEqual(Mit(Mitgeliefert).Pruefsumme(), Mit(andere).Pruefsumme());
+    }
+
+    [Fact]
     public void Quellen_der_Termine_stehen_im_Verzeichnis()
     {
         BewerteUmgebung();
