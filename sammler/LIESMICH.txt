@@ -60,7 +60,10 @@ Entra ID, vorbereiten
 Entra ID, lesen
   Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Sie kann hinter anderen
   Fenstern liegen. Der Sammler speichert weder Kennwort noch Anmeldung und meldet sich am
-  Ende ab. Er liest Sicherheitsstandards, bedingten Zugriff, Anmeldeverfahren, Rechte von
+  Ende ab. Das Modul von Microsoft legt während des Lesens die Datei
+  .mg\mg.authrecord.json in Ihrem Profil an und löscht sie beim Abmelden. Gibt es sie
+  schon, meldet sich der Sammler nicht an, damit Ihre Anmeldung bleibt.
+  Er liest Sicherheitsstandards, bedingten Zugriff, Anmeldeverfahren, Rechte von
   Benutzern und Gästen und wer eine Administratorrolle hat. Die Anmeldenamen von globalen
   Administratoren, Gästen und synchronisierten Administratoren kommen ins ZIP.
 
@@ -74,7 +77,8 @@ Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DeliveryController ddc01 -Containerfreigabe \\server\freigabe$
   Sammler-starten.cmd -Textmodus -Modus EntraId
-  Mit -OhneActiveDirectory bleibt Active Directory ungelesen.
+  Mit -OhneActiveDirectory bleibt Active Directory ungelesen, mit -Gruppenrichtlinien
+  werden auch die Gruppenrichtlinien gelesen.
 
 Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort
@@ -83,8 +87,10 @@ Weitere Worker
   Der Sammler fragt zuerst DNS. Zeigt ein Name nicht nur auf private Adressen,
   verbindet er sich nicht.
 
-Gruppenrichtlinien
-  Ihre Einstellungen liegen im ZIP, die App von fleXunite bewertet sie noch nicht.
+Gruppenrichtlinien, nur auf Wunsch
+  Der Sammler liest sie nur, wenn Sie den Punkt wählen. Die App von fleXunite bewertet sie
+  noch nicht. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt.
+  Namen von Richtlinien und Gruppen bleiben.
 
 Ergebnis im Ordner des Sammlers
   <System>_<Datum>.zip      Servernamen und Einstellungen, mit Active Directory und

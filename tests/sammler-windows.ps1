@@ -66,7 +66,7 @@ try {
     . "$wurzel\sammler\Sammler.ps1"
     $script:Fenster = New-Fenster
     foreach ($m in 'Worker', 'Verwaltungsserver') {
-        $script:Auftrag = @{ Modus = $m; Tage = 14; Worker = @(); Zielordner = $PWD.Path; DeliveryController = 'ddc01'; Containerfreigabe = '\\files01\x' }
+        $script:Auftrag = @{ Modus = $m; Tage = 14; Worker = @(); Zielordner = $PWD.Path; DeliveryController = 'ddc01'; Containerfreigabe = '\\files01\x'; Gruppenrichtlinien = $true }
         Set-Modus $m
         Pruefe "Fenster lässt sich aufbauen, $m" ((Get-Teil 'Liste').Children.Count -eq @(Get-Leseliste $m).Count)
     }

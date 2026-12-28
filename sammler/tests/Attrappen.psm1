@@ -93,7 +93,7 @@ function Get-Schreibweise([string]$Datei) {
 
 # --- Attrappen für Windows ---
 
-$env:COMPUTERNAME = 'CTX-W001'; $env:USERNAME = 'erika.muster'; $env:USERDNSDOMAIN = 'geheim.test'; $env:USERDOMAIN = 'GEHEIMDOM'
+$env:COMPUTERNAME = 'CTX-W001'; $env:USERNAME = 'erika.muster'; $env:USERDNSDOMAIN = 'geheim.test'; $env:USERDOMAIN = 'GEHEIMDOM'; $env:USERPROFILE = $script:basis
 
 function New-Objekt([hashtable]$Werte) { [pscustomobject]$Werte }
 function New-Fehler([string]$Id, [string]$Kategorie, $Ausnahme) { New-Object System.Management.Automation.ErrorRecord($Ausnahme, $Id, $Kategorie, $null) }
