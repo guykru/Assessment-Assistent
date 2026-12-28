@@ -14,7 +14,6 @@ public static class Probe
     {
         if (angaben["Probe:Api"] is not { Length: > 0 } api) return;
         dienste.AddSingleton(quelle with { Api = new(api), Vertraute = [angaben["Probe:Schluessel"] ?? ""] });
-        if (OperatingSystem.IsLinux()) dienste.AddSingleton<ISchluesselablage>(new ImSpeicher());
         if (angaben["Probe:Ki"] is not { Length: > 0 } ki) return;
         var ablage = new ImSpeicher();
         dienste.AddKeyedSingleton<ISchluesselablage>(Schluesselart.Ki.Name, ablage);

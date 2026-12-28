@@ -8,10 +8,10 @@ namespace AssessmentAssistent.Updates;
 
 public sealed record Fund(string Version, string Notizen, DateTime Veroeffentlicht, long Groesse);
 
-public sealed record Updatestand(string Version, bool SchluesselVorhanden, bool SchluesselAenderbar, bool ImContainer, string? LetztesErgebnis);
+public sealed record Updatestand(string Version, bool ImContainer, string? LetztesErgebnis);
 
 /// <summary>Sucht, lädt, prüft und übergibt Updates. Nichts davon geschieht ohne Klick.</summary>
-public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, ISchluesselablage ablage, IInstallierer installierer,
+public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, IInstallierer installierer,
     DemoModus demo, Umgebung umgebung, Schreibsperre sperre, ILogger<Updatedienst> log)
 {
     private const string Merker = "update_auf";
@@ -22,25 +22,13 @@ public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, ISc
     private volatile Release? _gefunden;
     private string? _ergebnis;
 
-    public Updatestand Stand() => new(quelle.Installiert, ablage.Vorhanden, ablage.Aenderbar, umgebung.ImContainer, _ergebnis);
-
-    public void SpeichereSchluessel(string? eingabe)
-    {
-        PruefeAblage();
-        ablage.Speichern(Schluesselart.GitHub.Geprueft(eingabe));
-    }
-
-    public void EntferneSchluessel()
-    {
-        PruefeAblage();
-        ablage.Entfernen();
-    }
+    public Updatestand Stand() => new(quelle.Installiert, umgebung.ImContainer, _ergebnis);
 
     public async Task<Fund?> Suchen(CancellationToken ct)
     {
         PruefeDemo();
         _gefunden = null;
-        _gefunden = await github.Neueste(quelle, Schluessel(), ct);
+        _gefunden = await github.Neueste(quelle, ct);
         return _gefunden is { } r ? new(r.Version, r.Notizen, r.Veroeffentlicht, r.Groesse) : null;
     }
 
@@ -105,10 +93,9 @@ public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, ISc
         var datei = Path.Combine(_ordner, quelle.Dateiname(release.Version));
         try
         {
-            var schluessel = Schluessel();
             using var sig = new MemoryStream();
-            await github.Datei(quelle, release.Signatur, schluessel, sig, ct);
-            await using (var ziel = File.Create(datei)) await github.Datei(quelle, release.Datei, schluessel, ziel, ct);
+            await github.Datei(quelle, release.Signatur, sig, ct);
+            await using (var ziel = File.Create(datei)) await github.Datei(quelle, release.Datei, ziel, ct);
 
             var angaben = Signatur.Pruefe(datei, System.Text.Encoding.UTF8.GetString(sig.ToArray()), quelle.Vertraute);
             if (angaben.Version != release.Version || !Versionen.IstNeuer(angaben.Version, quelle.Installiert))
@@ -152,15 +139,6 @@ public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, ISc
             log.LogError(e, "Sicherung vor dem Update gescheitert");
             throw new Abgelehnt(409, "Die Sicherung der Akten ist gescheitert. Das Update wurde nicht gestartet.");
         }
-    }
-
-    private string Schluessel() => ablage.Lesen() ?? throw new Abgelehnt(409, ablage.Aenderbar
-        ? "Bitte zuerst den Leseschlüssel eintragen." : "Der Leseschlüssel fehlt. Die Anleitung steht in LIESMICH.md bei docker-compose.yml.");
-
-    private void PruefeAblage()
-    {
-        PruefeDemo();
-        if (!ablage.Aenderbar) throw new Abgelehnt(409, "Den Leseschlüssel bekommt der Container aus einer Datei. Die Anleitung steht in LIESMICH.md bei docker-compose.yml.");
     }
 
     private void PruefeDemo()

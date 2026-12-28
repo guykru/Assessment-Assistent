@@ -24,14 +24,8 @@ public interface ISchluesselablage
 /// <param name="Falsch">Meldung, wenn eine Eingabe nicht zum Muster passt.</param>
 public sealed partial record Schluesselart(string Name, string Bezeichnung, Regex Muster, string Falsch)
 {
-    [GeneratedRegex(@"^[A-Za-z0-9_]{20,255}\z")]
-    private static partial Regex MusterGitHub();
-
     [GeneratedRegex(@"^sk-ant-[A-Za-z0-9_-]{20,250}\z")]
     private static partial Regex MusterKi();
-
-    public static readonly Schluesselart GitHub = new("github", "Leseschlüssel", MusterGitHub(),
-        "Das ist kein Leseschlüssel von GitHub. Er beginnt mit «github_pat_» und enthält keine Leerzeichen.");
 
     public static readonly Schluesselart Ki = new("ki", "KI-Schlüssel", MusterKi(),
         "Das ist kein Schlüssel von Anthropic. Er beginnt mit «sk-ant-» und enthält keine Leerzeichen.");

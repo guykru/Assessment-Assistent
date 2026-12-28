@@ -47,13 +47,11 @@ for _ in $(seq 20); do [ -s "$ort/oeffentlich.pem" ] && break; sleep 0.5; done
 Probe__Api=http://127.0.0.1:5099/ Probe__Schluessel="$(cat "$ort/oeffentlich.pem")" "$app/Contents/MacOS/AssessmentAssistent"
 warte_auf "$version_alt"
 sende POST akten '{"name":"Muster AG"}' > /dev/null
-sende PUT updates/schluessel '{"schluessel":"github_pat_ERFUNDEN123"}'
 sende POST updates/suchen | grep -q "\"version\":\"$version\""
 sende POST updates/aktualisieren
 warte_auf "$version"
 curl -fsS $url/api/akten | grep -q 'Muster AG'
 curl -fsS $url/api/updates | grep -q "Aktualisiert auf Version $version"
 [ "$(find "$ort" -maxdepth 1 -name '.assessment-assistent-*' | wc -l)" -eq 0 ]
-sende DELETE updates/schluessel
 sende POST beenden
 echo "Update auf dem Mac grün"

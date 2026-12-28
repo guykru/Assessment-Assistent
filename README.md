@@ -12,7 +12,7 @@ Fertige Pakete gibt es mit der ersten Version unter [Releases](https://github.co
 
 Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.1:5090`. Sie ist nur vom eigenen Gerät aus erreichbar. Beenden: «App beenden» unten in der Seitenleiste.
 
-- **Updates:** Einstellungen, «Updates». Einrichtung des Leseschlüssels: [docs/UPDATES.md](docs/UPDATES.md)
+- **Updates:** Einstellungen, «Updates». Sie kommen auf Klick von GitHub. Einrichtung für uns: [docs/UPDATES.md](docs/UPDATES.md)
 - **Akten:** `akten.db` im Ordner `AssessmentAssistent`, unter Windows in `%LOCALAPPDATA%`, auf dem Mac in `~/Library/Application Support`. Sie bleiben, auch wenn die App entfernt wird
 - **Demo-Modus:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
 - **Regeln:** Bisher 25 Regeln zu Ereignissen, 41 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 15 zu Entra ID, siehe `regeln/LIESMICH.md`

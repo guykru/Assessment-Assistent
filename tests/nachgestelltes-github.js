@@ -11,7 +11,7 @@ const signatur = crypto.sign('sha256', Buffer.from(`AssessmentAssistent-Update\n
 const sig = JSON.stringify({ datei: name, version, sha256, signatur: signatur.toString('base64') });
 
 http.createServer((anfrage, antwort) => {
-  if (anfrage.headers.authorization !== 'Bearer github_pat_ERFUNDEN123') antwort.writeHead(401).end();
+  if (anfrage.headers.authorization) antwort.writeHead(401).end();
   else if (anfrage.url === '/datei') antwort.end(inhalt);
   else if (anfrage.url === '/sig') antwort.end(sig);
   else if (anfrage.url.endsWith('/releases/latest')) antwort.end(JSON.stringify({ tag_name: 'v' + version, body: 'Prüfung', published_at: '2026-12-26T00:00:00Z',

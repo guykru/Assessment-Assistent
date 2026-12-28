@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using AssessmentAssistent.Akten;
 using AssessmentAssistent.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,7 +15,7 @@ public sealed class UpdatesTests : IDisposable
 
     public UpdatesTests()
     {
-        _app = new() { GitHub = _github, Ablage = new() { Wert = NachgestelltesGitHub.Schluessel } };
+        _app = new() { GitHub = _github };
         _client = _app.Client();
     }
 
@@ -53,7 +52,6 @@ public sealed class UpdatesTests : IDisposable
     {
         await _client.GetAsync("/");
         var stand = await _client.GetFromJsonAsync<JsonElement>("/api/updates");
-        Assert.True(stand.GetProperty("schluesselVorhanden").GetBoolean());
         Assert.Equal("0.2.0", stand.GetProperty("version").GetString());
         Assert.Empty(_github.Anfragen);
     }
@@ -93,13 +91,12 @@ public sealed class UpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task Schluessel_geht_nur_an_die_API()
+    public async Task Keine_Anfrage_traegt_eine_Anmeldung()
     {
         await Suche();
         await Schicke("aktualisieren");
         Assert.Equal(4, _github.Anfragen.Count);
-        foreach (var (adresse, schluessel) in _github.Anfragen)
-            Assert.Equal(adresse.StartsWith("https://api.github.com/", StringComparison.Ordinal) ? NachgestelltesGitHub.Schluessel : null, schluessel);
+        Assert.All(_github.Anfragen, a => Assert.False(a.Angemeldet, a.Adresse));
     }
 
     [Theory]
@@ -112,7 +109,7 @@ public sealed class UpdatesTests : IDisposable
         if (ziel.StartsWith("https", StringComparison.Ordinal))
         {
             Assert.Equal(HttpStatusCode.Accepted, (await Schicke("aktualisieren")).Status);
-            Assert.Null(_github.Anfragen[^1].Schluessel);
+            Assert.Equal(ziel, _github.Anfragen[^1].Adresse);
             return;
         }
         Assert.Contains("unsichere Adresse", await Fehler("aktualisieren"));
@@ -120,9 +117,9 @@ public sealed class UpdatesTests : IDisposable
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.Unauthorized, "Der Leseschlüssel ist ungültig oder abgelaufen. Bitte einen neuen eintragen.")]
-    [InlineData(HttpStatusCode.NotFound, "Kein Release gefunden, oder der Schlüssel hat keinen Zugriff auf das Repository.")]
-    [InlineData(HttpStatusCode.Forbidden, "GitHub verweigert den Zugriff. Der Schlüssel braucht Leserecht auf «Contents».")]
+    [InlineData(HttpStatusCode.NotFound, "Kein Release gefunden.")]
+    [InlineData(HttpStatusCode.Forbidden, "GitHub nimmt im Moment keine weiteren Anfragen an. Bitte in einer Stunde noch einmal versuchen.")]
+    [InlineData(HttpStatusCode.TooManyRequests, "GitHub nimmt im Moment keine weiteren Anfragen an. Bitte in einer Stunde noch einmal versuchen.")]
     [InlineData(HttpStatusCode.BadGateway, "GitHub antwortet mit einem Fehler. Bitte später noch einmal versuchen.")]
     public async Task Ablehnung_von_GitHub(HttpStatusCode status, string meldung)
     {
@@ -136,21 +133,6 @@ public sealed class UpdatesTests : IDisposable
         _github.KeinNetz = true;
         Assert.Equal("GitHub ist nicht erreichbar.", await Fehler("suchen"));
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/api/zustand")).StatusCode);
-    }
-
-    [Fact]
-    public async Task Kein_Schluessel()
-    {
-        _app.Ablage.Wert = null;
-        Assert.Equal("Bitte zuerst den Leseschlüssel eintragen.", await Fehler("suchen"));
-        Assert.Empty(_github.Anfragen);
-    }
-
-    [Fact]
-    public async Task Schluessel_nicht_lesbar()
-    {
-        _app.Ablage.Unlesbar = true;
-        Assert.Equal("Der gespeicherte Schlüssel ist nicht lesbar. Bitte neu eintragen.", await Fehler("suchen"));
     }
 
     [Fact]
@@ -188,8 +170,6 @@ public sealed class UpdatesTests : IDisposable
         await Suche();
         await _client.PostAsync("/api/demo/ein", null);
         foreach (var pfad in new[] { "suchen", "aktualisieren" }) Assert.Equal("Im Demo-Modus sind Updates gesperrt.", await Fehler(pfad));
-        Assert.Equal(HttpStatusCode.Conflict, (await _client.PutAsJsonAsync("/api/updates/schluessel", new { schluessel = "github_pat_anderer_Wert" })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await _client.DeleteAsync("/api/updates/schluessel")).StatusCode);
         Assert.Single(_github.Anfragen);
     }
 
@@ -257,11 +237,10 @@ public sealed class UpdatesTests : IDisposable
     [InlineData("0.2.0", "Das Update auf Version 0.2.1 hat nicht geklappt. Version 0.2.0 läuft weiter.")]
     public async Task Ergebnis_nach_dem_Neustart(string danach, string meldung)
     {
-        using var vorher = new AppFactory { GitHub = _github, Ablage = _app.Ablage, OrdnerBehalten = true };
+        using var vorher = new AppFactory { GitHub = _github, OrdnerBehalten = true };
         var client = vorher.Client();
         await client.PostAsync("/api/updates/suchen", null);
         await client.PostAsync("/api/updates/aktualisieren", null);
-        TestDatenbank.SchliesseVerbindungen(new Datenbank(Path.Combine(vorher.Ordner, "akten.db")));
 
         using (var neu = new AppFactory { GitHub = _github, Installiert = danach, Ordner = vorher.Ordner, OrdnerBehalten = true })
         {
@@ -275,7 +254,7 @@ public sealed class UpdatesTests : IDisposable
     [Fact]
     public async Task Im_Container_nur_die_geprüfte_Datei_und_die_Befehle()
     {
-        using var app = new AppFactory { GitHub = _github, Ablage = _app.Ablage, Umgebung = new(ImContainer: true) };
+        using var app = new AppFactory { GitHub = _github, Umgebung = new(ImContainer: true) };
         var client = app.Client();
         await client.PostAsync("/api/updates/suchen", null);
         var j = JsonDocument.Parse(await (await client.PostAsync("/api/updates/aktualisieren", null)).Content.ReadAsStringAsync()).RootElement;
