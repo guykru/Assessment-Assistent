@@ -34,6 +34,6 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 | [ ] | Präsentation am Beamer und in Teams | Nur das Fenster der Präsentation teilen | Guy | |
 | [ ] | Erster echter KI-Hinweis | Schlüssel von Anthropic eintragen, ein Ereignis aus erfundenen Daten übertragen | Guy | |
 | [ ] | Urheberhinweis und Nutzungsrecht | Wortlaut festlegen. Er kommt in Skript, App und Bericht. Das Schriftstück unterschreiben beide Seiten | Guy | |
-| [ ] | Unabhängige Prüfung | Fünfte Prüfung der ganzen App am 28.12.2026: 37 Funde, 3 hoch, 13 mittel, 21 tief, alle in @PR@ behoben. Offen: ob Guy die Behebung nachprüfen lässt | Guy startet | |
+| [ ] | Unabhängige Prüfung | Fünfte Prüfung der ganzen App am 28.12.2026: 37 Funde, 3 hoch, 13 mittel, 21 tief, alle in PR 34 behoben. Offen: ob Guy die Behebung nachprüfen lässt | Guy startet | |
 
 Der erste Lauf beim Kunden braucht das Zertifikat nicht, solange dort unsignierte Skripte erlaubt sind oder der Kunde selbst signiert. Die Markenabklärung zum Namen ist erst vor einem Marktauftritt nötig.

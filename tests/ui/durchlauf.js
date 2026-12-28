@@ -668,6 +668,17 @@ async function durchlauf(page, app) {
   await bild('demo-aus');
 
   const updates = page.getByRole('region', { name: 'Updates' });
+  // Mac im temporären Ordner: Anleitung statt Suche. Die Antwort ist nachgestellt.
+  await page.route('**/api/updates', async r => r.fulfill({ json: { ...await (await r.fetch()).json(), hindernis: 'temporaerer-ordner' } }));
+  await page.reload();
+  await updates.getByText('Updates gehen im Moment nicht').waitFor();
+  await updates.getByText('xattr -dr com.apple.quarantine "/Applications/Assessment Assistent.app"').waitFor();
+  assert.equal(await updates.getByRole('button').count(), 0);
+  await updates.scrollIntoViewIfNeeded();
+  await bild('updates-mac');
+  await page.unroute('**/api/updates');
+  await page.reload();
+  await titel('Einstellungen');
   // Updates: ohne Einrichtung suchen, danach zu viele Anfragen
   assert.equal(await updates.getByRole('textbox').count(), 0);
   await klick('Nach Updates suchen');
