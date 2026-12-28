@@ -1,6 +1,6 @@
 # Rollen, für die Microsoft mindestens eine mehrstufige Anmeldung empfiehlt. Der Sammler liest nur diese Rollen (Sammler.ps1, HoheRollen).
 quelle: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-old-require-mfa-admin
-geprueft_am: 2026-11-17
+stand_der_quelle: 2026-11-17
 rollen:
   - id: 62e90394-69f5-4237-9190-012177145e10
     name: Globaler Administrator

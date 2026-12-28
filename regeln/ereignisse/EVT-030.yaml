@@ -8,4 +8,4 @@ schwere: hoch
 begruendung: Der Worker konnte eine Richtlinie nicht vom Domänencontroller lesen, Einstellungen fehlen möglicherweise.
 massnahme: Fehlercode im Ereignis ansehen und vom Worker aus Namensauflösung, Netz und Leserecht auf SYSVOL prüfen.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
-geprueft_am: 2026-12-01
+stand_der_quelle: 2026-12-01

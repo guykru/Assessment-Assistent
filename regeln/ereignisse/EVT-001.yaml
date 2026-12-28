@@ -8,4 +8,4 @@ schwere: hoch
 begruendung: Das Programm endet mitten in der Arbeit, nicht gespeicherte Eingaben können verloren gehen.
 massnahme: Programm, Add-ins und Windows auf den neusten Stand bringen, Ausnahmen des Virenschutzes prüfen und bei weiteren Abstürzen ein Speicherabbild für den Hersteller erstellen.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
-geprueft_am: 2026-11-28
+stand_der_quelle: 2026-11-28

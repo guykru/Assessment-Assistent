@@ -6,7 +6,8 @@ function praesentationsbefund(b, i) {
   return h('section', { class: `karte oben ${SCHWERE[b.schwere]}`, 'aria-label': b.titel },
     h('div', { class: 'reihe' }, schwere(b.schwere), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, BEREICH[b.bereich])),
     h('h2', null, `${i + 1}. ${b.titel}`), h('p', { class: 'text' }, b.begruendung),
-    h('div', { class: 'tun' }, h('div', null, h('b', null, 'Was zu tun ist'), h('p', { class: 'text' }, b.massnahme))));
+    h('div', { class: 'tun' }, h('div', null, h('b', null, 'Was zu tun ist'), h('p', { class: 'text' }, b.massnahme))),
+    b.erfahrungswert && h('p', { class: 'leise klein meldung' }, 'Vorgabe: Erfahrungswert fleXunite'));
 }
 
 function praesentationsbereiche(bereiche) {

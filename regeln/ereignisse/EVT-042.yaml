@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: Ohne neue Signaturen und neue Engine erkennt Defender neue Schadsoftware schlechter.
 massnahme: Quelle der Updates und Netz prüfen, danach das Update auf einem Worker von Hand anstossen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
-geprueft_am: 2026-12-19
+stand_der_quelle: 2026-12-19

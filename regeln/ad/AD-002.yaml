@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Gewöhnliche Benutzer sollen keine eigenen Computer in der Domäne registrieren können.'
 massnahme: 'ms-DS-MachineAccountQuota auf 0 setzen. Vorher klären, wer Computer aufnimmt, und dieses Recht gezielt vergeben.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
-geprueft_am: 2026-12-09
+stand_der_quelle: 2026-12-09

@@ -24,7 +24,7 @@ public static class Auswertungskapitel
     {
         if (bild.Worker == 0) return [];
         var teile = new List<Auswertungsteil>();
-        string Quelle(string adresse, DateOnly geprueftAm) => $"[{nummer(adresse)}], geprüft {Datum(geprueftAm)}";
+        string Quelle(string adresse, DateOnly geprueftAm) => $"[{nummer(adresse)}], Stand {Datum(geprueftAm)}";
         string Vorwarnung(int tage) => $"Stand am {Datum(stichtag)}. Vorwarnung ab {Anzahl(tage, "Tag", "Tagen")}, Erfahrungswert fleXunite.";
         // Namen helfen bei den wenigen, die abweichen
         string Auf(IReadOnlyList<string> worker) => worker.Count * 2 > bild.Worker ? $"{worker.Count}" : $"{worker.Count} ({Aufzaehlung(worker, 4)})";
@@ -80,7 +80,7 @@ public static class Auswertungskapitel
     {
         if (!bild.Vorhanden) return [];
         var teile = new List<Auswertungsteil>();
-        string Quelle(string adresse) => $"Quelle: [{nummer(adresse)}], geprüft {Datum(Auswertungen.Betrieb.GeprueftAm)}.";
+        string Quelle(string adresse) => $"Quelle: [{nummer(adresse)}], Stand {Datum(Auswertungen.Betrieb.GeprueftAm)}.";
         static string Zeitraum(DateTime? von, DateTime? bis) => von is { } v && bis is { } b ? $" vom {Datum(v)} bis {Datum(b)}" : "";
         static string Sekunden(double? s) => s is null ? "keine Werte" : $"{Dezimal(s.Value)} s";
         void Teil<T>(string name, string titel, Auswertung<T> a, Func<T, Tabelle> setze) where T : class { if (!abgewaehlt.Contains(name)) teile.Add(Setze(titel, a, setze)); }

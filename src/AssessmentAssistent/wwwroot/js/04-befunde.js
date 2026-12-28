@@ -104,7 +104,7 @@ function befund(x, akte, b) {
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',
       h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung),
       h('h3', null, 'Massnahme'), h('p', null, x.massnahme),
-      h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), ` · geprüft am ${datum(x.regel.geprueftAm)}`,
+      h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), x.regel.quelleStandard && [', ', h('a', { href: x.regel.quelleStandard, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelleStandard)], ` · Stand der Quelle: ${datum(x.regel.geprueftAm)}`,
         x.bearbeitet && ' · Text angepasst'),
       x.akzeptiert ? h('p', { class: 'meldung' }, `Bewusst akzeptiert: ${x.akzeptiertWeil}`) : '',
       x.hinweis ? h('p', { class: 'meldung fehler' }, `${x.hinweis}. Bisherige Begründung: ${x.akzeptiertWeil}`) : '',

@@ -182,7 +182,7 @@ public sealed class BearbeitungenTests : IDisposable
                 begruendung: Weil.
                 massnahme: Tun.
                 quelle: https://example.com/quelle
-                geprueft_am: 2026-12-26
+                stand_der_quelle: 2026-12-26
                 """);
         try
         {

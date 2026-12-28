@@ -10,10 +10,10 @@ public static partial class RegelLader
 {
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
-         "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard"];
+         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
     private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard"];
-    private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "geprueft_am"];
+    private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "stand_der_quelle"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
     private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
@@ -64,7 +64,7 @@ public static partial class RegelLader
         { Ausnahmen = [.. ausnahmen.OrderBy(a => a.Id, StringComparer.Ordinal)] };
     }
 
-    /// <summary>IDs der Regeln und Ausnahmen, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
+    /// <summary>IDs der Regeln und Ausnahmen, deren Stand der Quelle länger als die Warnfrist zurückliegt.</summary>
     public static IReadOnlyList<string> Veraltet(Regelsatz satz, DateOnly heute, int warnfristTage) =>
         [.. satz.Regeln.Select(r => (r.Id, r.GeprueftAm)).Concat(satz.Ausnahmen.Select(a => (a.Id, a.GeprueftAm)))
             .Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Id)];
@@ -85,9 +85,9 @@ public static partial class RegelLader
             PruefeAdresse(standard);
             if (!f.ContainsKey("standardwert")) throw new Ungueltig("Feld quelle_standard braucht standardwert");
         }
-        var datum = Text(f, "geprueft_am") ?? throw new Ungueltig("Prüfdatum fehlt");
+        var datum = Text(f, "stand_der_quelle") ?? throw new Ungueltig("Stand der Quelle fehlt");
         if (!DateOnly.TryParseExact(datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var geprueftAm))
-            throw new Ungueltig("Prüfdatum ist kein Datum in der Form 2026-12-26");
+            throw new Ungueltig("Stand der Quelle ist kein Datum in der Form 2026-12-26");
 
         if (istAusnahme) return (null, LiesAusnahme(f, quelle, geprueftAm));
 

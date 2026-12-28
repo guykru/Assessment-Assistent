@@ -16,7 +16,7 @@ fs.mkdirSync(regeln);
 fs.writeFileSync(path.join(regeln, 'STAND'), '0.1');
 const regel = (id, titel, bereich, feld, schwere) => fs.writeFileSync(path.join(regeln, id + '.yaml'),
   `id: ${id}\ntitel: ${titel}\nbereich: ${bereich}\ngilt_fuer: citrix-worker\npfad: ${bereich}/${feld}\nvergleich: gleich\nsollwert: 1\nschwere: ${schwere}
-begruendung: Erfundene Begründung.\nmassnahme: Erfundene Massnahme.\nquelle: https://example.com/quelle\ngeprueft_am: 2026-12-26\n`);
+begruendung: Erfundene Begründung.\nmassnahme: Erfundene Massnahme.\nquelle: https://example.com/quelle\nstand_der_quelle: 2026-12-26\n`);
 regel('DEF-001', 'Erfundener Befund eins', 'defender', 'A', 'hoch');
 regel('DEF-002', 'Erfundener Befund zwei', 'defender', 'B', 'mittel');
 regel('DEF-003', 'Erfundener Befund drei', 'defender', 'C', 'tief');
@@ -302,8 +302,8 @@ async function durchlauf(page, app) {
   await schwellen.getByText('Gespeichert.').waitFor();
   await bild('schwellen');
 
-  // Warnfrist für das Prüfdatum der Regeln
-  const warnfrist = page.getByRole('region', { name: 'Prüfdatum der Regeln' });
+  // Warnfrist für den Stand der Quellen
+  const warnfrist = page.getByRole('region', { name: 'Stand der Quellen' });
   await warnfrist.getByLabel('Warnen nach').fill('0');
   await klick('Speichern', warnfrist);
   await warnfrist.getByText('Die Warnfrist muss zwischen 1 und 3650 Tagen liegen.').waitFor();

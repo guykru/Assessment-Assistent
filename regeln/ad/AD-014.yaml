@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Jeder angemeldete Benutzer kann ein solches Kennwort auslesen und entschlüsseln. Das Update von Microsoft entfernt bestehende Einträge nicht.'
 massnahme: 'Einstellungen mit Kennwort aus den genannten Richtlinien entfernen und die betroffenen Kennwörter ändern.'
 quelle: https://learn.microsoft.com/en-us/security-updates/SecurityBulletins/2014/ms14-025
-geprueft_am: 2026-11-14
+stand_der_quelle: 2026-11-14

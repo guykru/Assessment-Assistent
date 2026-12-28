@@ -5,4 +5,4 @@ ereignis: NETLOGON/5719
 code: "0xC00000E5"
 nur_auf: server-2025
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/event-id-5719-when-netlogon-service-restarts
-geprueft_am: 2026-11-04
+stand_der_quelle: 2026-11-04

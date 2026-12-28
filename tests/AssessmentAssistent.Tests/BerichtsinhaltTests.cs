@@ -337,6 +337,65 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Equal([1, 2, 2], i.Bereiche[0].Abweichungen.Select(b => b.Quelle));
     }
 
+    private static object Seltene(int anzahl) => new
+    {
+        TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
+        Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 20 } },
+        Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" } },
+        Gruppen = anzahl == 0 ? [] : new[] { new { Quelle = "Application Error", Id = 1000, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "", Code = "", Textklasse = "", Anzahl = anzahl } },
+        Weitere = Array.Empty<object>(),
+    };
+
+    private Berichtsbereich BewerteEreignisse(int w1, int w2)
+    {
+        var zip = new ZipBauer().Beginn($"2026-12-{++_tag:00}T09:00:00").Bereich("CTX-W001", "ereignis", Seltene(w1)).Bereich("CTX-W002", "ereignis", Seltene(w2)).Bauen();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        return Sammle().Bereiche.Single(b => b.Name == "Ereignisse");
+    }
+
+    [Fact]
+    public void Ereignis_unter_der_Schwelle_heisst_nicht_trifft_nicht_zu()
+    {
+        var b = BewerteEreignisse(5, 4);
+        Assert.Empty(b.Erfuellt);
+        var zeile = Assert.Single(b.UnterSchwelle!);
+        Assert.Equal(("EVT-001", "9-mal auf 2 Workern", true), (zeile.RegelId, zeile.Grund, zeile.Erfahrungswert));
+        Assert.Equal("Programm stürzt ab (9-mal auf 2 Workern)", Berichtstexte.Zusatz(zeile));
+        Assert.Equal("Keine Abweichung gefunden.", Berichtstexte.Aussage(b));
+    }
+
+    [Fact]
+    public void Ohne_Ereignis_gibt_es_keine_Liste_unter_der_Schwelle()
+    {
+        var b = BewerteEreignisse(0, 0);
+        Assert.Null(b.UnterSchwelle);
+        Assert.Equal("EVT-001", Assert.Single(b.Erfuellt).RegelId);
+    }
+
+    [Theory]
+    [InlineData(1, "erfuellt")]
+    [InlineData(null, "luecke")]
+    [InlineData(1, "anwendbar")]
+    public void Erfahrungswert_steht_auch_ohne_Abweichung_dabei(int? wert, string liste)
+    {
+        var regel = Satz.Regeln[0] with { Erfahrungswert = true };
+        if (liste == "anwendbar") regel = regel with { NurWenn = [new(["defender/R2"], Vergleich.Gleich, ["9"])] };
+        Bewerte(new { R1 = wert, R2 = 0, R3 = 0 }, Satz with { Regeln = [regel, .. Satz.Regeln.Skip(1)] });
+        var b = Sammle().Bereiche[0];
+        var zeile = (liste switch { "erfuellt" => b.Erfuellt, "luecke" => b.NichtPruefbar, _ => b.NichtAnwendbar }).Single(z => z.RegelId == "DEF-001");
+        Assert.EndsWith(", Stand der Quelle: 06.12.2026 · Erfahrungswert fleXunite", Berichtstexte.Herkunft(zeile));
+        Assert.All(b.Erfuellt.Concat(b.NichtPruefbar).Concat(b.NichtAnwendbar).Where(z => z.RegelId != "DEF-001"), z => Assert.DoesNotContain("Erfahrungswert", Berichtstexte.Herkunft(z)));
+    }
+
+    /// <summary>Die Prüfsummen stammen aus der App vor den neuen Feldern. Ändern sie sich, gälten alle früheren Berichte als veraltet.</summary>
+    [Fact]
+    public void Fruehere_Berichte_behalten_ihre_Pruefsumme()
+    {
+        Assert.Equal("740D96EE97F0D70FE551CD5D43902CA952A3D66320FB5655D7DDA0BC946005C8", Berichtsmuster.EineSeite(Berichtsmuster.Befund(1)).Pruefsumme());
+        Assert.Equal("F95230C8C69CE84EEC3BDC7E6035370AD0AA38139FB574B547A5ABB81A3AAB84", Berichtsmuster.Voll(Berichtsmuster.Befund(1)).Pruefsumme());
+    }
+
     [Fact]
     public void Gleicher_Stand_ergibt_gleiche_Pruefsumme()
     {
@@ -423,7 +482,7 @@ public sealed class BerichtsinhaltTests : IDisposable
         var i = Sammle();
         var nummer = i.Quellen.ToList().FindIndex(q => q.Contains("windows-server-release-info")) + 1;
         Assert.True(nummer > 0);
-        Assert.Equal($"[{nummer}], geprüft 25.12.2026", i.Auswertungen![0].Zeilen[0][4]);
+        Assert.Equal($"[{nummer}], Stand 25.12.2026", i.Auswertungen![0].Zeilen[0][4]);
     }
 
     [Fact]

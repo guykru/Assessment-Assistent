@@ -8,4 +8,4 @@ schwere: hoch
 begruendung: Ohne diese Datei wird das Profil nicht richtig geladen.
 massnahme: Schreibschutz und Berechtigungen von NTUSER.DAT und UsrClass.dat im betroffenen Profil und im Standardprofil prüfen.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/desktop-location-unavailable
-geprueft_am: 2026-11-30
+stand_der_quelle: 2026-11-30

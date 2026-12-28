@@ -13,4 +13,4 @@ schwere: tief
 begruendung: Auf der Stufe «High» blockiert Defender unbekannte Dateien strenger. Microsoft empfiehlt sie für virtuelle Desktops, nennt aber auch mehr Fehlalarme als mögliche Folge.
 massnahme: Stufe «High» zuerst auf einzelnen Workern testen, danach per Richtlinie «Select cloud protection level» verteilen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
-geprueft_am: 2026-12-02
+stand_der_quelle: 2026-12-02

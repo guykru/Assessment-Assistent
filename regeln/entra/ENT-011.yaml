@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Wer einen Mandanten erstellt, wird dort globaler Administrator. Solche Mandanten stehen ausserhalb der eigenen Kontrolle.'
 massnahme: 'Das Erstellen von Mandanten auf Administratoren beschränken und bei Bedarf die Rolle «Mandantenersteller» vergeben.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#permissions-to-create-new-tenants-are-limited-to-the-tenant-creator-role
-geprueft_am: 2026-10-06
+stand_der_quelle: 2026-10-06

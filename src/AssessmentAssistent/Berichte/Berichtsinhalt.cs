@@ -34,14 +34,24 @@ public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich
 
 /// <summary>Eine Regel ohne Abweichung. Auch «erfüllt» und «nicht prüfbar» lassen sich nur mit ID und Quelle nachprüfen.</summary>
 /// <param name="Quelle">Nummer in den Quellen des Berichts, ab 1.</param>
-/// <param name="Grund">Nur bei «nicht prüfbar».</param>
-public sealed record Regelzeile(string Titel, string RegelId, int Quelle, DateOnly GeprueftAm, string Grund = "");
+/// <param name="Grund">Bei «nicht prüfbar» der Grund, bei «unter der Schwelle» die Menge, bei erfüllten Richtlinien die Ausnahmen.</param>
+public sealed record Regelzeile(string Titel, string RegelId, int Quelle, DateOnly GeprueftAm, string Grund = "")
+{
+    /// <summary>Die Vorgabe stammt von fleXunite, nicht vom Hersteller. Trifft das nicht zu, fehlt das Feld: So behalten ältere Berichte ihre Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Erfahrungswert { get; init; }
+}
 
 /// <param name="Umfang">Zum Beispiel «5 Worker», «3 von 5 Workern» oder «nicht gelesen».</param>
 /// <param name="Zahlen">Leer, wenn es zu diesem Bereich keine bewertete Regel gibt.</param>
 /// <param name="Einschraenkungen">Welche Systeme warum nicht oder nur teilweise gelesen sind. Auf «Eine Seite» leer.</param>
 public sealed record Berichtsbereich(string Name, bool Gelesen, string Umfang, Zahlen? Zahlen, IReadOnlyList<Berichtsbefund> Abweichungen, IReadOnlyList<Regelzeile> NichtPruefbar,
-    IReadOnlyList<Regelzeile> Erfuellt, IReadOnlyList<Regelzeile> NichtAnwendbar, IReadOnlyList<string> Einschraenkungen);
+    IReadOnlyList<Regelzeile> Erfuellt, IReadOnlyList<Regelzeile> NichtAnwendbar, IReadOnlyList<string> Einschraenkungen)
+{
+    /// <summary>Ereignisse, die vorkamen, aber seltener als die Schwelle. Gibt es keine, fehlt das Feld: So behalten ältere Berichte ihre Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Regelzeile>? UnterSchwelle { get; init; }
+}
 
 /// <summary>Eine ungeprüfte Vermutung der KI, die der Berater übernommen hat.</summary>
 public sealed record KiAbsatz(string Quelle, int Id, int Anzahl, int Worker, string Ursache, string Empfehlung);
@@ -66,9 +76,9 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inhalt)));
     }
 
-    /// <summary>«Eine Seite» zeigt zu einem Befund weder Wert noch Vorgabe noch Systeme.</summary>
+    /// <summary>«Eine Seite» zeigt zu einem Befund weder Wert noch Vorgabe noch Systeme, wohl aber, dass die Vorgabe von fleXunite stammt.</summary>
     internal Berichtsinhalt Sichtbar() => Art != Berichtsart.EineSeite ? this
-        : this with { Gewaehlt = [.. Gewaehlt.Select(b => b with { Gelesen = "", Vorgabe = "", Luecken = "", AkzeptiertWeil = null, Betroffen = 0, Geprueft = 0, Erfahrungswert = false })] };
+        : this with { Gewaehlt = [.. Gewaehlt.Select(b => b with { Gelesen = "", Vorgabe = "", Luecken = "", AkzeptiertWeil = null, Betroffen = 0, Geprueft = 0, Erfahrungswert = Berichtstexte.NenntErfahrungswert(b) })] };
 
     public string Dateiname(string endung) => Dateiname(Kunde, Artname, DateOnly.FromDateTime(DatenVom), endung, Demo);
 
@@ -102,9 +112,11 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             if (nummer == 0) { quellen.Add(quelle); nummer = quellen.Count; }
             return nummer;
         }
-        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel.Quelle), b.Ergebnis.Regel.GeprueftAm, 
-            b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund)
-            : b.Ergebnis is { Status: Status.Erfuellt, Einzelheiten: { Count: > 0 } ausnahmen } && Mandant.NenntAusnahmen(b.Ergebnis.Regel) ? Berichtstexte.Ausnahmen + Sauber(string.Join("; ", ausnahmen)) : "");
+        Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel.Quelle), b.Ergebnis.Regel.GeprueftAm,
+            Ereignisse.MengeUnterSchwelle(b.Ergebnis) is { } menge ? menge
+            : b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund)
+            : b.Ergebnis is { Status: Status.Erfuellt, Einzelheiten: { Count: > 0 } ausnahmen } && Mandant.NenntAusnahmen(b.Ergebnis.Regel) ? Berichtstexte.Ausnahmen + Sauber(string.Join("; ", ausnahmen)) : "")
+        { Erfahrungswert = b.Ergebnis.Regel.Erfahrungswert || Ereignisse.MengeUnterSchwelle(b.Ergebnis) is not null };
         Berichtsbefund Setze(Befund b)
         {
             var regel = b.Ergebnis.Regel;
@@ -122,11 +134,13 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         Berichtsbereich[] bereiche = [.. Uebersicht.Bereiche(befunde, systeme).Select(z =>
         {
             Befund[] Mit(Status s) => voll ? [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == z.Bereich && b.Ergebnis.Status == s)] : [];
+            // «Trifft nicht zu» wäre falsch, wenn das Ereignis vorkam.
+            var selten = Mit(Status.Erfuellt).Where(b => Ereignisse.MengeUnterSchwelle(b.Ergebnis) is not null).ToArray();
             return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme), z.Zahlen,
                 [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(Setze)],
                 // Fehlt das ganze Verzeichnis, sagt das ein Satz. Jede Regel einzeln zu nennen, hilft niemandem.
-                [.. z.Bereich is "ad" or "entra" && !z.Gelesen ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
-                voll ? Einschraenkungen(z.Bereich, systeme) : []);
+                [.. z.Bereich is "ad" or "entra" && !z.Gelesen ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Except(selten).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
+                voll ? Einschraenkungen(z.Bereich, systeme) : []) { UnterSchwelle = selten.Length > 0 ? [.. selten.Select(Nenne)] : null };
         })];
         Berichtsbefund[] gewaehlt = [.. auswahl.Select(id => Setze(befunde.Single(b => b.Ergebnis.Regel.Id == id)))];
 

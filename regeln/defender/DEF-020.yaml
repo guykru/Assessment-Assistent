@@ -17,4 +17,4 @@ schwere: mittel
 begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber ablegen. Sie gehört zu den drei Standardregeln von Microsoft. Auf der Stufe «Audit» protokolliert sie nur, auf «Warn» kann der Benutzer die Sperre umgehen.
 massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
-geprueft_am: 2026-12-19
+stand_der_quelle: 2026-12-19

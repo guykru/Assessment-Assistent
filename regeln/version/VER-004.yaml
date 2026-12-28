@@ -14,4 +14,4 @@ schwere: mittel
 begruendung: Melden sich mehrere Benutzer mit eigenem Konto am selben Computer an, verlangt Microsoft diese Art der Aktivierung.
 massnahme: SharedComputerLicensing auf 1 stellen, am besten in der Konfiguration des Office Deployment Tool. Bei fest zugeteilten Desktops ist die Einstellung nicht nötig.
 quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/licensing-activation/overview-shared-computer-activation
-geprueft_am: 2026-12-03
+stand_der_quelle: 2026-12-03

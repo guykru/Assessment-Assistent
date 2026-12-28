@@ -50,12 +50,12 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
         });
         var ballast = Lies(ordner, Ballastdatei, w =>
         {
-            var f = Felder(w, "dienste", "aufgaben", "quelle", "geprueft_am");
+            var f = Felder(w, "dienste", "aufgaben", "quelle", "stand_der_quelle");
             return new Ballastliste(Texte(f, "dienste"), Texte(f, "aufgaben"), LiesQuelle(f), Datum(f));
         });
         var (rollen, am) = Lies(ordner, Rollendatei, w =>
         {
-            var f = Felder(w, "rollen", "quelle", "geprueft_am");
+            var f = Felder(w, "rollen", "quelle", "stand_der_quelle");
             LiesQuelle(f);
             Rolle[] alle = [.. Eintraege(f, "rollen").Select(e => { var x = Felder(e, "id", "name"); return new Rolle(Kennung(Pflicht(x, "id")), Pflicht(x, "name")); })];
             if (alle.GroupBy(r => r.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Key}: ID ist doppelt");
@@ -64,7 +64,7 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
         return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am };
     }
 
-    /// <summary>Einträge und fest eingebaute Angaben, deren Prüfdatum länger als die Warnfrist zurückliegt.</summary>
+    /// <summary>Einträge und fest eingebaute Angaben, deren Stand der Quelle länger als die Warnfrist zurückliegt.</summary>
     public IReadOnlyList<string> Veraltet(DateOnly heute, int warnfristTage) =>
         [.. Termine.Select(t => (t.Id, t.GeprueftAm)).Concat([("Liste Ballast", Ballast.GeprueftAm), ("Rollen Entra ID", GeprueftAm: RollenGeprueftAm), ("Voraussetzungen Teams", TeamsEdge.GeprueftAm), ("Quellen Betrieb", Betrieb.GeprueftAm)])
             .Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Item1)];
@@ -74,7 +74,7 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
         var id = knoten.Children.TryGetValue("id", out var k) && k is YamlScalarNode { Value: { Length: > 0 } wert } ? wert : throw new InvalidDataException("Feld fehlt: id");
         try
         {
-            var f = Felder(knoten, "id", "produkt", "windows_build", "server", "programm", "version_beginnt", "office_auf_build", "termin", "hinweis", "quelle", "geprueft_am");
+            var f = Felder(knoten, "id", "produkt", "windows_build", "server", "programm", "version_beginnt", "office_auf_build", "termin", "hinweis", "quelle", "stand_der_quelle");
             var (build, programm, office) = (Text(f, "windows_build"), Text(f, "programm"), Text(f, "office_auf_build"));
             if (new[] { build, programm, office }.Count(x => x is not null) != 1) throw new InvalidDataException("Genau eines von windows_build, programm und office_auf_build ist nötig");
             if (Terminform().Match(Pflicht(f, "termin")) is not { Success: true } m || !DateOnly.TryParseExact(m.Value.Length == 7 ? m.Value + "-01" : m.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag))
@@ -121,5 +121,5 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     }
 
     private static DateOnly Datum(Dictionary<string, YamlNode> f) =>
-        DateOnly.TryParseExact(Pflicht(f, "geprueft_am"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : throw new InvalidDataException("Prüfdatum ist kein Datum in der Form 2026-12-26");
+        DateOnly.TryParseExact(Pflicht(f, "stand_der_quelle"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : throw new InvalidDataException("Stand der Quelle ist kein Datum in der Form 2026-12-26");
 }

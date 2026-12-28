@@ -18,7 +18,7 @@ public sealed class RegelLaderTests : IDisposable
         begruendung: Warum das wichtig ist.
         massnahme: Was zu tun ist.
         quelle: https://example.com/quelle
-        geprueft_am: 2026-12-26
+        stand_der_quelle: 2026-12-26
         """;
 
     public void Dispose() => Directory.Delete(_ordner, recursive: true);
@@ -101,7 +101,7 @@ public sealed class RegelLaderTests : IDisposable
     public void Ohne_Quelle_wird_nicht_geladen() { Schreibe(Ohne("quelle")); ErwarteFehler("Quelle fehlt"); }
 
     [Fact]
-    public void Ohne_Pruefdatum_wird_nicht_geladen() { Schreibe(Ohne("geprueft_am")); ErwarteFehler("Prüfdatum fehlt"); }
+    public void Ohne_Stand_der_Quelle_wird_nicht_geladen() { Schreibe(Ohne("stand_der_quelle")); ErwarteFehler("Stand der Quelle fehlt"); }
 
     [Theory]
     [InlineData("http://example.com/quelle")]
@@ -109,7 +109,7 @@ public sealed class RegelLaderTests : IDisposable
     public void Quelle_muss_https_sein(string quelle) { Schreibe(Mit("quelle", quelle)); ErwarteFehler("Quelle ist keine https-Adresse"); }
 
     [Theory]
-    [InlineData("geprueft_am", "26.12.2026", "Prüfdatum ist kein Datum in der Form 2026-12-26")]
+    [InlineData("stand_der_quelle", "26.12.2026", "Stand der Quelle ist kein Datum in der Form 2026-12-26")]
     [InlineData("schwere", "schlimm", "Unbekannter Wert für schwere: schlimm")]
     [InlineData("schwere", "0", "Unbekannter Wert für schwere: 0")]
     [InlineData("vergleich", "ungefaehr", "Unbekannter Wert für vergleich: ungefaehr")]
@@ -169,7 +169,7 @@ public sealed class RegelLaderTests : IDisposable
         begruendung: Warum das wichtig ist.
         massnahme: Was zu tun ist.
         quelle: https://example.com/quelle
-        geprueft_am: 2026-12-26
+        stand_der_quelle: 2026-12-26
         """;
 
     private const string Ausnahme = """
@@ -179,7 +179,7 @@ public sealed class RegelLaderTests : IDisposable
         code: "0xC00000E5"
         nur_auf: server-2025
         quelle: https://example.com/quelle
-        geprueft_am: 2026-12-26
+        stand_der_quelle: 2026-12-26
         """;
 
     [Fact]

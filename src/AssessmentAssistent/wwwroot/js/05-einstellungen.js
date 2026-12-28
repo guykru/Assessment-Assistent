@@ -65,7 +65,7 @@ async function warteAufNeustart(alte) {
 
 function bereichWarnfrist(tage) {
   const ort = h('div'), feld = h('input', { type: 'number', min: 1, max: 3650, step: 1, value: tage }), speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
-  return h('section', { class: 'karte schmal', 'aria-label': 'Prüfdatum der Regeln' }, h('h2', null, 'Prüfdatum der Regeln'),
+  return h('section', { class: 'karte schmal', 'aria-label': 'Stand der Quellen' }, h('h2', null, 'Stand der Quellen'),
     h('form', { novalidate: true, submit: e => {
       e.preventDefault();
       versuche(ort, async () => {
@@ -74,7 +74,7 @@ function bereichWarnfrist(tage) {
         ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
       }, speichern);
     } }, h('label', { class: 'zahlfeld' }, h('span', null, 'Warnen nach'), feld, h('span', { class: 'leise' }, 'Tagen')),
-    h('p', { class: 'leise klein meldung' }, 'Liegt das Prüfdatum einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.'),
+    h('p', { class: 'leise klein meldung' }, 'Liegt der Stand der Quelle einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.'),
     h('div', { class: 'reihe meldung' }, speichern)), ort);
 }
 

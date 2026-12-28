@@ -115,7 +115,7 @@ public static class PdfBericht
             p.Format.Borders.DistanceFromBottom = 9;
             p.Schreibe($"{b.Bereich} · Quelle: ", Nutzbreite, groesse * 0.9, farbe: Leise);
             p.Verweise(i.Quellen[b.Quelle - 1], Berichtstexte.Adresse(i.Quellen[b.Quelle - 1]), Nutzbreite, groesse * 0.9);
-            p.Schreibe(Berichtstexte.Pruefdatum(b.RegelId, b.GeprueftAm), Nutzbreite, groesse * 0.9, farbe: Leise);
+            p.Schreibe(Berichtstexte.Quellenstand(b), Nutzbreite, groesse * 0.9, farbe: Leise);
         }
         if (i.Gewaehlt.Count == 0)
         {
@@ -303,6 +303,7 @@ public static class PdfBericht
             }
         }
         Liste(s, "Erfüllt", Berichtstexte.ErfuelltSatz, b.Erfuellt);
+        Liste(s, "Unter der Schwelle", Berichtstexte.UnterSchwelleSatz, b.UnterSchwelle ?? []);
         Liste(s, "Nicht anwendbar", Berichtstexte.NichtAnwendbarSatz, b.NichtAnwendbar);
     }
 

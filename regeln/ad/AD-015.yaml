@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Kurze Kennwörter lassen sich leichter erraten. Microsoft empfiehlt mindestens 8 Zeichen.'
 massnahme: 'Minimale Kennwortlänge in der Kennwortrichtlinie der Domäne auf mindestens 8 setzen.'
 quelle: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/minimum-password-length
-geprueft_am: 2026-12-01
+stand_der_quelle: 2026-12-01

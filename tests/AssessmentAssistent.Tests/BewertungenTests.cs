@@ -48,7 +48,7 @@ public sealed class BewertungenTests : IDisposable
             begruendung: Weil.
             massnahme: Tun.
             quelle: https://example.com/quelle
-            geprueft_am: 2026-12-26{zusatz}
+            stand_der_quelle: 2026-12-26{zusatz}
             """);
 
     private static byte[] Zip(string modus = "Worker") => new ZipBauer().Modus(modus)
@@ -154,7 +154,7 @@ public sealed class BewertungenTests : IDisposable
     {
         Importiere();
         var vorher = _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256;
-        File.WriteAllText(Path.Combine(_ordner, "AUS-001.yaml"), "art: ausnahme\nid: AUS-001\nereignis: X/1\ncode: a\nquelle: https://example.com/a\ngeprueft_am: 2026-12-26\n");
+        File.WriteAllText(Path.Combine(_ordner, "AUS-001.yaml"), "art: ausnahme\nid: AUS-001\nereignis: X/1\ncode: a\nquelle: https://example.com/a\nstand_der_quelle: 2026-12-26\n");
         Assert.NotEqual(vorher, _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256);
     }
 

@@ -13,4 +13,4 @@ schwere: mittel
 begruendung: Mit «Block at first sight» stoppt Defender neue Schadsoftware innert Sekunden. Microsoft rät davon ab, die Funktion dauerhaft auszuschalten.
 massnahme: DisableBlockAtFirstSeen auf «false» stellen. Cloudschutz und automatisches Senden von Dateien müssen ebenfalls eingeschaltet sein.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus
-geprueft_am: 2026-12-13
+stand_der_quelle: 2026-12-13

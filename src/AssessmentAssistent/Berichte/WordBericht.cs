@@ -258,7 +258,7 @@ public static class WordBericht
                 _body.Append(Befundtitel($"{nr}. {b.Titel}", b.Schwere));
                 Spaltenpaar(b.Begruendung, b.Massnahme, groesse - 0.5);
                 _body.Append(Absatz([Lauf($"{b.Bereich} · Quelle: ", farbe: Leise, groesse: klein), Verweis(i.Quellen[b.Quelle - 1], klein),
-                    Lauf(Berichtstexte.Pruefdatum(b.RegelId, b.GeprueftAm), farbe: Leise, groesse: klein)], 90, 180, linie: true));
+                    Lauf(Berichtstexte.Quellenstand(b), farbe: Leise, groesse: klein)], 90, 180, linie: true));
             }
             if (i.Gewaehlt.Count == 0) OhneBefund();
             Zwischentitel("Was geprüft wurde");
@@ -337,6 +337,7 @@ public static class WordBericht
                 _body.Append(Tabelle(breiten, b.NichtPruefbar.Select(l => new TableRow(Zelle(breiten[0], [Absatz([Lauf(l.Titel)], 50), Absatz([Lauf(Berichtstexte.Herkunft(l), farbe: Leise, groesse: 9)], 0, 50)]), Zelle(breiten[1], l.Grund))).Prepend(Kopfzeile(breiten, "Regel", "Grund"))));
             }
             Liste("Erfüllt", Berichtstexte.ErfuelltSatz, b.Erfuellt);
+            Liste("Unter der Schwelle", Berichtstexte.UnterSchwelleSatz, b.UnterSchwelle ?? []);
             Liste("Nicht anwendbar", Berichtstexte.NichtAnwendbarSatz, b.NichtAnwendbar);
         }
 

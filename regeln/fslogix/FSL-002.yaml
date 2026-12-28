@@ -15,4 +15,4 @@ schwere: mittel
 begruendung: Besteht auf dem Worker schon ein lokales Profil, arbeitet der Benutzer darin statt im Container und kann Daten verlieren.
 massnahme: Zuerst prüfen, welche lokalen Profile bestehen, und nötige Daten sichern. Danach DeleteLocalProfileWhenVHDShouldApply auf 1 stellen, FSLogix löscht diese Profile dann endgültig.
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
-geprueft_am: 2026-11-23
+stand_der_quelle: 2026-11-23

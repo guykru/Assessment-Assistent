@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Ein übernommenes Gastkonto kann so weitere fremde Konten in den Mandanten holen.'
 massnahme: 'Einladungen auf Administratoren und die Rolle «Gasteinladender» beschränken, mindestens aber Gäste ausschliessen.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#guests-cant-invite-other-guests
-geprueft_am: 2026-10-06
+stand_der_quelle: 2026-10-06

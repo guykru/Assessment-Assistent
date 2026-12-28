@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Microsoft empfiehlt zwei Notfallkonten, die nicht aus dem lokalen Verzeichnis stammen. Sonst kann sich bei einer Störung niemand mehr als Administrator anmelden. Ob ein Konto als Notfallkonto gedacht ist, erkennt der Sammler nicht. Abrufbare Rollen zählen nicht, weil Notfallkonten sie dauerhaft brauchen.'
 massnahme: 'Zwei Notfallkonten nur in der Cloud anlegen, dauerhaft als globale Administratoren einsetzen und ihre Anmeldungen überwachen.'
 quelle: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
-geprueft_am: 2026-12-19
+stand_der_quelle: 2026-12-19

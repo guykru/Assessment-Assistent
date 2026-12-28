@@ -8,4 +8,4 @@ schwere: mittel
 begruendung: Kommt die Meldung wiederholt, geht dem Worker der zugesagte Speicher aus.
 massnahme: Die im Ereignis genannten Programme mit dem höchsten Verbrauch prüfen, danach Arbeitsspeicher, Auslagerungsdatei und Anzahl Sitzungen pro Worker.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-memory-leaks
-geprueft_am: 2026-10-16
+stand_der_quelle: 2026-10-16

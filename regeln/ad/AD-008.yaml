@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Ohne Vorauthentifizierung ist die Anmeldung dieser Konten schlechter geschützt.'
 massnahme: '«Keine Kerberos-Präauthentifizierung erforderlich» in den Kontooptionen ausschalten. Bei alten Anwendungen vorher testen.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
-geprueft_am: 2026-12-23
+stand_der_quelle: 2026-12-23

@@ -80,8 +80,8 @@ public static class Berichtstexte
         { Abweichungen.Count: > 0 } => "",
         { Zahlen: null, Gelesen: true } => "Zu diesem Bereich gibt es noch keine Regel. Er ist nicht beurteilt.",
         { Gelesen: false } => "Dieser Bereich wurde nicht gelesen und ist nicht beurteilt.",
-        { Erfuellt.Count: 0, NichtPruefbar.Count: > 0 } => "Es liess sich nichts prüfen. Der Bereich ist nicht beurteilt.",
-        { Erfuellt.Count: 0 } => "Keine Regel ist anwendbar.",
+        { Erfuellt.Count: 0, UnterSchwelle: null, NichtPruefbar.Count: > 0 } => "Es liess sich nichts prüfen. Der Bereich ist nicht beurteilt.",
+        { Erfuellt.Count: 0, UnterSchwelle: null } => "Keine Regel ist anwendbar.",
         { NichtPruefbar.Count: > 0 } => "Keine Abweichung gefunden, aber nicht alles liess sich prüfen.",
         _ => "Keine Abweichung gefunden.",
     };
@@ -102,12 +102,20 @@ public static class Berichtstexte
     public static string Zusatz(Regelzeile r) => r.Grund.Length > 0 ? $"{r.Titel} ({r.Grund})" : r.Titel;
     private static bool Knapp(Berichtsbefund b) => b.Betroffen < b.Geprueft && b.Systeme.Count is > 0 and <= 5;
     public static string Herkunft(Berichtsbefund b) => Herkunft(b.RegelId, b.Quelle, b.GeprueftAm);
-    public static string Herkunft(Regelzeile r) => Herkunft(r.RegelId, r.Quelle, r.GeprueftAm);
-    private static string Herkunft(string regelId, int quelle, DateOnly geprueftAm) => $"{regelId} · Quelle [{quelle}]{Pruefdatum(regelId, geprueftAm)}";
+    public static string Herkunft(Regelzeile r) => Herkunft(r.RegelId, r.Quelle, r.GeprueftAm) + (r.Erfahrungswert ? Erfahrungswert : "");
+    private static string Herkunft(string regelId, int quelle, DateOnly geprueftAm) => $"{regelId} · Quelle [{quelle}]{Stand(regelId, geprueftAm)}";
 
     /// <summary>Die erfundenen Regeln der Demo hat niemand geprüft, siehe demo/LIESMICH.md.</summary>
-    public static string Pruefdatum(string regelId, DateOnly geprueftAm) =>
-        regelId.StartsWith("DEMO-", StringComparison.Ordinal) ? ", Beispiel, keine geprüfte Regel" : $", geprüft am {Datum(geprueftAm)}";
+    private static string Stand(string regelId, DateOnly geprueftAm) =>
+        regelId.StartsWith("DEMO-", StringComparison.Ordinal) ? ", Beispiel, keine geprüfte Regel" : $", Stand der Quelle: {Datum(geprueftAm)}";
+    public const string UnterSchwelleSatz = "Aufgetreten, aber unter der Schwelle:";
+    private const string Erfahrungswert = " · Erfahrungswert fleXunite";
+
+    /// <summary>Folgt auf «Eine Seite» der Quelle.</summary>
+    public static string Quellenstand(Berichtsbefund b) => Stand(b.RegelId, b.GeprueftAm) + (NenntErfahrungswert(b) ? Erfahrungswert : "");
+
+    /// <summary>Bei Ereignissen steht auf «Eine Seite» die ganze Schwelle samt Kennzeichnung, siehe <see cref="MitEreignis"/>.</summary>
+    public static bool NenntErfahrungswert(Berichtsbefund b) => b.Erfahrungswert && b.Bereich != "Ereignisse";
     public static string Kopf(KiAbsatz k) => $"{k.Quelle}, ID {k.Id}";
     public static string Menge(KiAbsatz k) => $" · {k.Anzahl}-mal auf {Anzahl(k.Worker, "Worker", "Workern")}";
 

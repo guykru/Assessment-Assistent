@@ -15,4 +15,4 @@ schwere: mittel
 begruendung: Microsoft will diese Einstellung nur auf Anweisung des eigenen Supports geändert haben.
 massnahme: Klären, ob der Support von Microsoft die Änderung verlangt hat. Wenn nicht, den Wert entfernen und testen.
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
-geprueft_am: 2026-12-14
+stand_der_quelle: 2026-12-14

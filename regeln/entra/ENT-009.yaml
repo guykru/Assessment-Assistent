@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Die Konten von Gästen schützt eine fremde Organisation. Wird eines übernommen, ist der eigene Mandant betroffen. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Den Gästen die Rollen entziehen. Externe Administratoren erhalten ein eigenes Konto im Mandanten.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#guests-are-not-assigned-high-privileged-directory-roles
-geprueft_am: 2026-10-06
+stand_der_quelle: 2026-10-06

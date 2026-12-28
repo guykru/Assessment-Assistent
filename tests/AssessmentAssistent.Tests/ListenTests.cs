@@ -18,7 +18,7 @@ public sealed class ListenTests : IDisposable
             termin: 2027-03
             hinweis: Erfundener Hinweis
             quelle: https://learn.microsoft.com/erfunden
-            geprueft_am: 2026-12-26
+            stand_der_quelle: 2026-12-26
         ohne_termin:
           - name: Beispielfamilie
             programm: Beispiel*
@@ -28,7 +28,7 @@ public sealed class ListenTests : IDisposable
         dienste: [A, B]
         aufgaben: [C]
         quelle: https://learn.microsoft.com/erfunden
-        geprueft_am: 2026-12-26
+        stand_der_quelle: 2026-12-26
         """;
 
     public void Dispose() => Directory.Delete(_ordner, recursive: true);
@@ -38,7 +38,7 @@ public sealed class ListenTests : IDisposable
           - id: 62e90394-69f5-4237-9190-012177145e10
             name: Globaler Administrator
         quelle: https://learn.microsoft.com/erfunden
-        geprueft_am: 2026-12-26
+        stand_der_quelle: 2026-12-26
         """;
 
     [Theory]
@@ -95,7 +95,7 @@ public sealed class ListenTests : IDisposable
     [Theory]
     [InlineData("    quelle: https://learn.microsoft.com/erfunden\n", "", "Feld fehlt: quelle")]
     [InlineData("https://learn", "http://learn", "Quelle ist keine https-Adresse")]
-    [InlineData("    geprueft_am: 2026-12-26", "", "Feld fehlt: geprueft_am")]
+    [InlineData("    stand_der_quelle: 2026-12-26", "", "Feld fehlt: stand_der_quelle")]
     [InlineData("termin: 2027-03", "termin: März", "Termin braucht die Form 2027-03 oder 2027-03-31")]
     [InlineData("    programm: Beispiel*\n    version", "    version", "Genau eines von")]
     [InlineData("programm: Beispiel*\n    version", "programm: Beispiel*\n    windows_build: 1\n    version", "Genau eines von")]

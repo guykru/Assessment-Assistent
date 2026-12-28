@@ -212,7 +212,7 @@ async function seiteRegeln() {
   return h('div', null, h('h1', null, 'Regeln'), h('p', { class: 'leise' }, `Regelstand ${r.stand} · ${anzahl(r.anzahl, 'Regel', 'Regeln')}`),
     h('div', { class: 'karte schmal' },
       r.anzahl === 0 && h('p', null, 'Es sind noch keine Regeln vorhanden. Ohne Regeln gibt es keine Befunde.'),
-      h('h2', null, 'Prüfdatum zu alt'), h('p', { class: r.veraltet.length ? '' : 'leise' }, r.veraltet.length ? r.veraltet.join(', ') : 'Keine'),
+      h('h2', null, 'Stand der Quelle zu alt'), h('p', { class: r.veraltet.length ? '' : 'leise' }, r.veraltet.length ? r.veraltet.join(', ') : 'Keine'),
       h('h2', { class: 'meldung' }, 'Nicht geladen'), r.fehler.length
         ? h('table', null, h('tbody', null, r.fehler.map(f => h('tr', null, h('td', null, f.datei), h('td', null, f.grund)))))
         : h('p', { class: 'leise' }, 'Keine')));

@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Über eigene Anwendungen können Angreifer dauerhaft Zugriff behalten, ohne aufzufallen.'
 massnahme: 'Das Registrieren von Anwendungen für Benutzer ausschalten und wenigen Personen eine passende Rolle geben.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-engineering-systems#creating-new-applications-and-service-principals-is-restricted-to-privileged-users
-geprueft_am: 2026-12-04
+stand_der_quelle: 2026-12-04

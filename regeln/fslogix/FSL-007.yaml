@@ -17,4 +17,4 @@ schwere: tief
 begruendung: Der Profilcontainer enthält die Office-Daten bereits. Microsoft empfiehlt einen einzigen Container, ausser eine Trennung ist begründet.
 massnahme: Klären, ob die Trennung gewollt ist, zum Beispiel wegen Speicherort oder Grösse. Wenn nicht, die Rückkehr zu einem Container planen und testen.
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
-geprueft_am: 2026-11-09
+stand_der_quelle: 2026-11-09

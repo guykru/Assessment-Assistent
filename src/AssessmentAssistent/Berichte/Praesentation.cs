@@ -5,7 +5,7 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Berichte;
 
-public sealed record Praesentationsbefund(string Titel, string Bereich, Schwere Schwere, string Begruendung, string Massnahme);
+public sealed record Praesentationsbefund(string Titel, string Bereich, Schwere Schwere, string Begruendung, string Massnahme, bool Erfahrungswert);
 
 /// <param name="Weil">Die Begründung des Beraters, wörtlich.</param>
 public sealed record Akzeptiert(string Titel, Schwere Schwere, string Weil);
@@ -26,7 +26,8 @@ public sealed class Praesentationssammler(Datenbank db)
 
         return new Praesentation(akte.Name, akte.DatenVom!.Value, bewertung.Regelstand,
             [.. auswahl.Select(id => befunde.Single(b => b.Ergebnis.Regel.Id == id))
-                .Select(b => new Praesentationsbefund(b.Titel, b.Ergebnis.Regel.Bereich, b.Ergebnis.Regel.Schwere, b.Begruendung, b.Massnahme))],
+                .Select(b => new Praesentationsbefund(b.Titel, b.Ergebnis.Regel.Bereich, b.Ergebnis.Regel.Schwere, b.Begruendung, b.Massnahme,
+                    b.Ergebnis.Regel.Erfahrungswert || b.Ergebnis.Regel.Ereignis is not null))],
             Uebersicht.Bereiche(befunde, systeme),
             stabilitaet is null ? null : stabilitaet with { Oben = [.. stabilitaet.Oben.Select(h => h with { Modul = "" })] },
             [.. befunde.Where(b => b.Akzeptiert).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal)

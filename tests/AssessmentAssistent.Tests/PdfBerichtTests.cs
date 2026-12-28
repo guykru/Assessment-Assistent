@@ -41,7 +41,7 @@ public sealed class PdfBerichtTests
     public void Datum_Regelstand_Schwere_und_Quelle_stehen_drauf()
     {
         var text = Lies(Seite)[0];
-        foreach (var teil in new[] { "Muster AG: drei Befunde", "Daten vom 26.12.2026 · Regelstand 0.3", "hoch", "mittel", "tief", "learn.microsoft.com/en-us/fslogix/erfunden-eins", "geprüft am 06.12.2026",
+        foreach (var teil in new[] { "Muster AG: drei Befunde", "Daten vom 26.12.2026 · Regelstand 0.3", "hoch", "mittel", "tief", "learn.microsoft.com/en-us/fslogix/erfunden-eins", "Stand der Quelle: 06.12.2026",
             "3 Abweichungen, davon 3 hoch, 2 nicht prüfbar", "Entra ID", "nicht gelesen" }) Enthaelt(teil, text);
         Fehlt("CTX-W003", text);
     }
@@ -213,8 +213,31 @@ public sealed class PdfBerichtTests
     {
         var b = Berichtsmuster.Befund(1) with { RegelId = "DEMO-VER-001" };
         Enthaelt("Beispiel, keine geprüfte Regel", Lies(Berichtsmuster.EineSeite(b))[0]);
-        Fehlt("geprüft am", Lies(Berichtsmuster.EineSeite(b))[0]);
+        Fehlt("Stand der Quelle", Lies(Berichtsmuster.EineSeite(b))[0]);
         Enthaelt("DEMO-VER-001 · Quelle [2], Beispiel, keine geprüfte Regel", string.Concat(Lies(Voll(b))));
+    }
+
+    [Fact]
+    public void Kein_Bericht_sagt_stand_der_quelle()
+    {
+        Enthaelt("Stand der Quelle: 06.12.2026", Lies(Seite)[0]);
+        foreach (var text in new[] { Lies(Seite)[0], string.Concat(Lies(Voll(Berichtsmuster.Befund(1)))) }) Fehlt("geprüft am", text);
+    }
+
+    [Fact]
+    public void Erfahrungswert_steht_auf_Eine_Seite()
+    {
+        Enthaelt("Stand der Quelle: 06.12.2026 · Erfahrungswert fleXunite", Lies(Berichtsmuster.EineSeite(Berichtsmuster.Befund(1) with { Erfahrungswert = true }))[0]);
+        Fehlt("Erfahrungswert", Lies(Berichtsmuster.EineSeite(Berichtsmuster.Befund(1)))[0]);
+    }
+
+    [Fact]
+    public void Unter_der_Schwelle_ist_eine_eigene_Liste()
+    {
+        var voll = Voll();
+        var zeile = new Regelzeile("Programm stürzt ab", "EVT-901", 1, new(2026, 12, 6), "9-mal auf 2 Workern") { Erfahrungswert = true };
+        var text = string.Concat(Lies(voll with { Bereiche = [.. voll.Bereiche.Select(b => b.Name == "Ereignisse" ? b with { Zahlen = new(0, 0, 0, 0, 1, 0), UnterSchwelle = [zeile] } : b)] }));
+        Enthaelt("Aufgetreten, aber unter der Schwelle: •  Programm stürzt ab (9-mal auf 2 Workern) EVT-901 · Quelle [1], Stand der Quelle: 06.12.2026 · Erfahrungswert fleXunite", text);
     }
 
     [Fact]
@@ -285,8 +308,8 @@ public sealed class PdfBerichtTests
     public void Nicht_pruefbar_nennt_den_Grund()
     {
         var text = string.Concat(Lies(Voll(Berichtsmuster.Befund(1))));
-        Enthaelt("Heikler Ordner ist ausgenommen DEF-901 · Quelle [1], geprüft am 06.12.2026 2 Systeme nicht prüfbar: Administratorrechte nötig", text);
-        Enthaelt("Geplante Prüfung fehlt DEF-903 · Quelle [1], geprüft am 06.12.2026", text);
+        Enthaelt("Heikler Ordner ist ausgenommen DEF-901 · Quelle [1], Stand der Quelle: 06.12.2026 2 Systeme nicht prüfbar: Administratorrechte nötig", text);
+        Enthaelt("Geplante Prüfung fehlt DEF-903 · Quelle [1], Stand der Quelle: 06.12.2026", text);
         Enthaelt("Defender: CTX-W004: Nicht lesbar, Rechte als Administrator nötig", text);
     }
 
@@ -309,7 +332,7 @@ public sealed class PdfBerichtTests
     public void Befund_nennt_Werte_Systeme_Luecken_und_Quelle()
     {
         var text = string.Concat(Lies(Voll(Berichtsmuster.Befund(1) with { Luecken = "1 System nicht prüfbar: gesperrt" }, Berichtsmuster.Befund(2) with { Erfahrungswert = true })));
-        foreach (var teil in new[] { "Vorgabe des Herstellers", "Erfahrungswert fleXunite", "1 von 5 geprüften Systemen: CTX-W003", "Lücken: 1 System nicht prüfbar: gesperrt", "DEF-001 · Quelle [2], geprüft am 06.12.2026",
+        foreach (var teil in new[] { "Vorgabe des Herstellers", "Erfahrungswert fleXunite", "1 von 5 geprüften Systemen: CTX-W003", "Lücken: 1 System nicht prüfbar: gesperrt", "DEF-001 · Quelle [2], Stand der Quelle: 06.12.2026",
             "[2] learn.microsoft.com/en-us/defender-endpoint/erfunden-zwei" }) Enthaelt(teil, text);
     }
 

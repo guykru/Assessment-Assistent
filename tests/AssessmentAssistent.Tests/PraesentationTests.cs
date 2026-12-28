@@ -15,7 +15,7 @@ public sealed class PraesentationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        for (var i = 1; i <= 3; i++) Regel($"DEF-00{i}", "defender", $"pfad: defender/A{i}\nvergleich: gleich\nsollwert: 1");
+        for (var i = 1; i <= 3; i++) Regel($"DEF-00{i}", "defender", $"pfad: defender/A{i}\nvergleich: gleich\nsollwert: 1" + (i == 3 ? "\nerfahrungswert: true" : ""));
         Regel("AD-010", "ad", "pfad: ad/Konten/Spn/Anzahl\nvergleich: gleich\nsollwert: 0\neinzelheiten: ad/Konten/Spn/Namen", "verwaltungsserver");
         Regel("EVT-001", "ereignis", "ereignis: Application Error/1000\nab: schwelle");
         _app = new AppFactory { Regelordner = _regeln };
@@ -31,7 +31,7 @@ public sealed class PraesentationTests : IAsyncLifetime
     }
 
     private void Regel(string id, string bereich, string pruefung, string gilt = "citrix-worker") => File.WriteAllText(Path.Combine(_regeln, id + ".yaml"),
-        $"id: {id}\ntitel: Titel {id}\nbereich: {bereich}\ngilt_fuer: {gilt}\n{pruefung}\nschwere: hoch\nbegruendung: Weil {id}.\nmassnahme: Tun {id}.\nquelle: https://example.com/quelle\ngeprueft_am: 2026-12-26\n");
+        $"id: {id}\ntitel: Titel {id}\nbereich: {bereich}\ngilt_fuer: {gilt}\n{pruefung}\nschwere: hoch\nbegruendung: Weil {id}.\nmassnahme: Tun {id}.\nquelle: https://example.com/quelle\nstand_der_quelle: 2026-12-26\n");
 
     private async Task<long> Anlegen(string name) =>
         (await (await _c.PostAsJsonAsync("/api/akten", new { name })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
@@ -71,6 +71,14 @@ public sealed class PraesentationTests : IAsyncLifetime
         var b = p.GetProperty("befunde")[0];
         Assert.Equal(("defender", "Hoch", "Weil DEF-003.", "Tun DEF-003."),
             (b.GetProperty("bereich").GetString(), b.GetProperty("schwere").GetString(), b.GetProperty("begruendung").GetString(), b.GetProperty("massnahme").GetString()));
+    }
+
+    [Fact]
+    public async Task Eigene_Vorgaben_sind_als_Erfahrungswert_gekennzeichnet()
+    {
+        await Worker();
+        await Waehle("DEF-001", "DEF-003", "EVT-001");
+        Assert.Equal([false, true, true], (await Praesentation()).GetProperty("befunde").EnumerateArray().Select(b => b.GetProperty("erfahrungswert").GetBoolean()));
     }
 
     [Fact]

@@ -29,7 +29,7 @@ public sealed class BerichtApiTests : IAsyncLifetime
                 begruendung: Weil.
                 massnahme: Tun.
                 quelle: https://example.com/quelle
-                geprueft_am: 2026-12-26
+                stand_der_quelle: 2026-12-26
                 """);
         _app = new AppFactory { Regelordner = _regeln };
         _c = _app.Client();

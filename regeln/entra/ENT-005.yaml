@@ -10,4 +10,4 @@ schwere: mittel
 begruendung: 'Angreifer verleiten Benutzer dazu, einen fremden Gerätecode einzugeben, und erhalten so deren Anmeldung.'
 massnahme: 'Den Gerätecodefluss per bedingtem Zugriff sperren. Ausnahmen nur für Geräte, die ihn wirklich brauchen.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
-geprueft_am: 2026-11-16
+stand_der_quelle: 2026-11-16
