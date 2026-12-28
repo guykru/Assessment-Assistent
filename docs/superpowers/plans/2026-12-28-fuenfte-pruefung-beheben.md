@@ -107,7 +107,7 @@ Annahmen, gelten mit der Freigabe als bestätigt:
 
 ### Task 4: Mac im temporären Ordner und Updates ohne Schlüssel (H3, T4)
 
-**Files:** Modify `Updates/Installierer.cs`, `Updates/Updatedienst.cs`, `Start/Starter.cs`, `Start/Systemzugriff.cs`, `Api/UpdateApi.cs`, `Api/ProgrammApi.cs`, `wwwroot/js/05-einstellungen.js`, `docs/UPDATES.md`, `.github/workflows/pakete.yml`, Test `StarterTests.cs`, `UpdateTests` (bestehend)
+**Files:** Modify `Updates/Installierer.cs`, `Updates/Updatedienst.cs`, `Start/Starter.cs`, `Start/Systemzugriff.cs`, `Api/UpdateApi.cs`, `Api/ProgrammApi.cs`, `wwwroot/js/05-einstellungen.js`, `docs/UPDATES.md`, `.github/workflows/pakete.yml`, Test `StarterTests.cs`, `UpdatesTests.cs`
 
 **Interfaces:** `Macinstallierer.ImTemporaerenOrdner(string programmordner) -> bool` (Pfad enthält `/AppTranslocation/`). `Updatestand` erhält `string? Hindernis` mit `temporaerer-ordner` oder `kein-schluessel`. `Startlage.Temporaer`: gleiche Version, läuft aber aus dem temporären Ordner
 
@@ -139,7 +139,7 @@ Annahmen, gelten mit der Freigabe als bestätigt:
 
 ### Task 7: Listen (T11, T17, T10, T21)
 
-**Files:** Modify `listen/support-ende.yaml`, `Auswertungen/Supportende.cs`, `Auswertungen/Betrieb.cs`, `Berichte/Auswertungskapitel.cs`, `wwwroot/js/10-betrieb.js`, Test `ListenTests.cs`, `BetriebTests.cs`, `UmgebungTests` (bestehend)
+**Files:** Modify `listen/support-ende.yaml`, `Auswertungen/Supportende.cs`, `Auswertungen/Betrieb.cs`, `Berichte/Auswertungskapitel.cs`, `wwwroot/js/10-betrieb.js`, Test `ListenTests.cs`, `BetriebTests.cs`, `UmgebungTests.cs`
 
 - [ ] Tests: `7.15.*` ergibt Termin 15.08.2022, `1912.*` steht bei «älter als alle belegten Versionen», `2402.*` bleibt ohne Termin. `Microsoft Office Professional Plus 2021` ergibt 13.10.2026. SUP-011 bis 013 nennen die Bedingung. Grössenklassen tragen in App und Bericht «Einteilung: Erfahrungswert fleXunite». Gruppen `ä`, `b`, `Z` in fester Reihenfolge unabhängig von der Sprache
 - [ ] Rot, umsetzen, grün. Hinweis: «Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft»
