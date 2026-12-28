@@ -16,7 +16,7 @@ public sealed partial class EreignisregelnTests
     public void Alle_Dateien_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal((25, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
+        Assert.Equal((24, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
     }
 
     [Fact]

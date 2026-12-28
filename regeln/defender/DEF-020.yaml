@@ -1,17 +1,20 @@
 id: DEF-020
-titel: Schutzregel gegen verwundbare Treiber fehlt
+titel: Schutzregel gegen verwundbare Treiber blockiert nicht
 bereich: defender
 gilt_fuer: citrix-worker
-pfad: defender/Einstellungen/AttackSurfaceReductionRules_Ids
-vergleich: enthaelt
-sollwert: 56a863a9-875e-4185-98a7-b882c64b5ce5
-standardwert: keine
+pfad: asr/56a863a9-875e-4185-98a7-b882c64b5ce5
+vergleich: gleich
+sollwert: Blockiert
+standardwert: Aus
 nur_wenn:
-  pfad: defender/Zustand/AMRunningMode
-  vergleich: gleich
-  sollwert: Normal
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+  - pfad: version/Windows/Build
+    vergleich: mindestens
+    sollwert: 10.0.17763
 schwere: mittel
-begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber ablegen. Sie gehört zu den drei Standardregeln von Microsoft.
-massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Auf Windows Server 2016 ist sie nicht verfügbar.
+begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber ablegen. Sie gehört zu den drei Standardregeln von Microsoft. Auf der Stufe «Audit» protokolliert sie nur, auf «Warn» kann der Benutzer die Sperre umgehen.
+massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
 geprueft_am: 2026-12-19

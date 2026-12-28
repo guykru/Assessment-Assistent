@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AssessmentAssistent.Regeln;
 
 public enum Schwere { Hoch, Mittel, Tief }
@@ -38,7 +40,12 @@ public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 
 /// <param name="Einzelheiten">Pfad zu einer Liste von Texten, die der Befund nennt, zum Beispiel betroffene Konten.</param>
 public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung? Pruefung, IReadOnlyList<Bedingung> NurWenn,
     string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert,
-    Ereignisbedingung? Ereignis = null, string? Einzelheiten = null);
+    Ereignisbedingung? Ereignis = null, string? Einzelheiten = null)
+{
+    /// <summary>Seite des Herstellers, die den Standardwert nennt, wenn es nicht die Quelle ist.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? QuelleStandard { get; init; }
+}
 
 /// <summary>Adressen, auf die eine Regel verweisen darf. Eine Akte von jemand anderem könnte sonst auf eine fremde Seite führen.</summary>
 public static class Herstellerseite

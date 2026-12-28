@@ -12,7 +12,7 @@ public static class Mandant
     public const string Bereich = "mandant", Einstellungen = "entra", Rollen = "entra-rollen";
     private const string GlobalerAdministrator = "62e90394-69f5-4237-9190-012177145e10";
 
-    /// <summary>Ab dieser Zahl steht der Befund fest, auch wenn einzelne Angaben fehlen. Gleich wie in ENT-006 bis ENT-009.</summary>
+    /// <summary>Ab dieser Zahl steht der Befund fest, auch wenn einzelne Angaben fehlen. Gleich wie in ENT-006 bis ENT-009 und ENT-016.</summary>
     private const int VieleAdmins = 5, GenugCloudAdmins = 2, Eines = 1;
 
     /// <param name="hoheRechte">Rollen mit hohen Rechten: Kennung und Name.</param>
@@ -85,6 +85,9 @@ public static class Mandant
             }
         }
 
+        public bool OhneGruppen => Anzahl("OhneGruppen") > 0;
+        public string OffeneGruppen => $"{Name}: nimmt {Zahl(Anzahl("OhneGruppen"), "Gruppe", "Gruppen")} aus. Ihre Mitglieder liest der Sammler nicht";
+
         public string? Ausnahmen
         {
             get
@@ -112,7 +115,7 @@ public static class Mandant
         Setze("MfaAdministratoren", r => r.Mehrstufig, aktive => Administratoren(aktive, hoheRechte));
         Setze("MfaAlle", r => r.Mehrstufig, MehrstufigFuerAlle);
         Setze("VeraltetGesperrt", SperrtVeraltete, VeralteteGesperrt);
-        Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte.Concat(r.AlleProgramme ? [] : [NichtAlleProgramme])));
+        Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte.Concat(r.AlleProgramme ? [] : [NichtAlleProgramme]), gruppenErlaubt: true));
         ergebnis["SmsOderAnruf"] = SmsOderAnruf(e, grund is null, warum);
         Rechte(ergebnis, e, grund is null, warum);
 
@@ -144,14 +147,25 @@ public static class Mandant
     private static IEnumerable<string> AusnahmenVon(Richtlinie[] gueltige, IEnumerable<string> teile, Func<Richtlinie, string, bool> deckt) =>
         teile.Select(t => gueltige.Where(r => deckt(r, t)).ToArray()).Where(g => g.All(r => r.Ausnahmen is not null)).SelectMany(g => g.Select(r => r.Ausnahmen!));
 
+    /// <summary>
+    /// «Ja» mit den Ausnahmen. Nehmen alle Richtlinien eines Teils ganze Gruppen aus, bleibt es offen: Darin können zwei Notfallkonten stehen oder die halbe Firma.
+    /// </summary>
+    /// <param name="gruppenErlaubt">Beim Gerätecode sind Ausnahmen für einzelne Geräte vorgesehen.</param>
+    private static (JsonNode, IEnumerable<string>) Ja(Richtlinie[] gueltige, IReadOnlyCollection<string> teile, Func<Richtlinie, string, bool> deckt, bool gruppenErlaubt = false)
+    {
+        string[] offen = gruppenErlaubt ? [] : [.. teile.Select(t => gueltige.Where(r => deckt(r, t)).ToArray()).Where(g => g.All(r => r.OhneGruppen))
+            .SelectMany(g => g.Select(r => r.OffeneGruppen)).Distinct()];
+        return offen.Length > 0 ? (Offen(string.Join("; ", offen)), []) : ("Ja", AusnahmenVon(gueltige, teile, deckt));
+    }
+
     private static JsonObject Vorbehalt(IEnumerable<(Richtlinie R, IEnumerable<string> Vorbehalte)> richtlinien) =>
         Offen(string.Join("; ", richtlinien.Select(x => $"{x.R.Name}: {string.Join(", ", x.Vorbehalte.Concat(x.R.Alle ? [] : ["gilt nur für einzelne Benutzer oder Gruppen"]))}")));
 
     /// <summary>Richtlinien nur für Rollen oder nur für Gäste erfassen sicher nicht alle Benutzer und lassen darum nichts offen.</summary>
-    private static (JsonNode, IEnumerable<string>) Sperre(Richtlinie[] aktive, Func<Richtlinie, IEnumerable<string>> vorbehalte)
+    private static (JsonNode, IEnumerable<string>) Sperre(Richtlinie[] aktive, Func<Richtlinie, IEnumerable<string>> vorbehalte, bool gruppenErlaubt = false)
     {
         Richtlinie[] voll = [.. aktive.Where(r => r.Alle && !vorbehalte(r).Any())];
-        if (voll.Length > 0) return ("Ja", AusnahmenVon(voll, ["alles"], (_, _) => true));
+        if (voll.Length > 0) return Ja(voll, ["alles"], (_, _) => true, gruppenErlaubt);
         Richtlinie[] unklar = [.. aktive.Where(r => r.Alle || r.FuerEinzelne)];
         return unklar.Length > 0 ? (Vorbehalt(unklar.Select(r => (r, vorbehalte(r)))), []) : ("Nein", []);
     }
@@ -166,7 +180,7 @@ public static class Mandant
             (r.Alle || r.Rollen.Contains(rolle, StringComparer.OrdinalIgnoreCase)) && !r.OhneRollen.Contains(rolle, StringComparer.OrdinalIgnoreCase);
         var erfasst = hoheRechte.Keys.Where(k => voll.Any(r => Erfasst(r, k))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         string[] fehlt = [.. hoheRechte.Where(r => !erfasst.Contains(r.Key)).Select(r => r.Value).Order(StringComparer.Ordinal)];
-        if (fehlt.Length == 0) return ("Ja", AusnahmenVon(voll, hoheRechte.Keys, Erfasst));
+        if (fehlt.Length == 0) return Ja(voll, [.. hoheRechte.Keys], Erfasst);
 
         Richtlinie[] unklar = [.. aktive.Except(voll).Where(r => r.Alle || r.FuerEinzelne || r.Rollen.Any(k => hoheRechte.ContainsKey(k) && !erfasst.Contains(k)))];
         if (unklar.Length > 0)
@@ -184,7 +198,7 @@ public static class Mandant
     {
         Richtlinie[] voll = [.. aktive.Where(r => r.Alle && !r.Vorbehalte.Any())];
         static bool SperrtProgramm(Richtlinie r, string programm) => r.Hat(programm) || r.Hat("all");
-        if (Veraltet.All(v => voll.Any(r => SperrtProgramm(r, v)))) return ("Ja", AusnahmenVon(voll, Veraltet, SperrtProgramm));
+        if (Veraltet.All(v => voll.Any(r => SperrtProgramm(r, v)))) return Ja(voll, Veraltet, SperrtProgramm);
         return Sperre(aktive, r => r.Vorbehalte.Concat(Veraltet.All(r.Hat) ? [] : ["sperrt nur einen Teil der veralteten Verfahren"]));
     }
 
@@ -251,16 +265,19 @@ public static class Mandant
             .Where(z => z.ValueKind == JsonValueKind.Object && Schalter(z, "Mandantweit") == true && hoheRechte.ContainsKey(Text(z, "Rolle")))
             .Select(z => new Zuweisung(Text(z, "Rolle"), Text(z, "Art"), Text(z, "Name"), Schalter(z, "Aktiv"), Schalter(z, "Gast"), Schalter(z, "Synchronisiert"), Schalter(z, "Abrufbar")))];
         Zuweisung[] globale = [.. hohe.Where(z => z.Rolle == GlobalerAdministrator)];
+        // Jeder Mandant hat mindestens einen. Fehlt er, ist auch «keine Gäste» keine Aussage. Eine Anwendung allein kann es nicht sein.
+        var keiner = globale.All(z => z.Art == "Anwendung");
 
         Setze("GlobaleAdmins", globale, _ => true, VieleAdmins);
         // Eine abrufbare Rolle hilft in der Störung nicht: Notfallkonten brauchen sie dauerhaft
         Setze("CloudAdmins", globale, z => Und(z.Aktiv, !z.Synchronisiert, !z.Gast, !z.Abrufbar), GenugCloudAdmins, ohneAbrufbare: true);
         Setze("Synchronisiert", hohe, z => z.Synchronisiert, Eines);
         Setze("Gaeste", hohe, z => z.Gast, Eines);
+        Setze("Anwendungen", hohe, _ => true, Eines, art: "Anwendung");
 
-        void Setze(string feld, Zuweisung[] aus, Func<Zuweisung, bool?> zaehlt, int stehtFest, bool ohneAbrufbare = false)
+        void Setze(string feld, Zuweisung[] aus, Func<Zuweisung, bool?> zaehlt, int stehtFest, bool ohneAbrufbare = false, string art = "Benutzer")
         {
-            var konten = aus.Where(z => z.Art == "Benutzer").ToLookup(zaehlt);
+            var konten = aus.Where(z => z.Art == art).ToLookup(zaehlt);
             string[] namen = [.. konten[true].Select(z => z.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
             List<string> luecken = [];
             if (konten[null].Select(z => z.Name).Distinct().Count() is > 0 and var unklar) luecken.Add($"{Zahl(unklar, "Konto", "Konten")} ohne lesbare Angaben");
@@ -269,6 +286,7 @@ public static class Mandant
                 luecken.Add($"Die Rolle hat auch {Zahl(gruppen, "Gruppe", "Gruppen")}. Ihre Mitglieder liest der Sammler nicht");
             if (fehlt is null && !ohneAbrufbare && Schalter(e, "AbrufbareGelesen") != true) luecken.Add("Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar");
             JsonNode anzahl = fehlt is not null ? Offen(fehlt)
+                : keiner && namen.Length < stehtFest ? Offen("Microsoft lieferte keinen globalen Administrator, das kann nicht stimmen")
                 : luecken.Count == 0 || namen.Length >= stehtFest ? namen.Length : Offen($"{namen.Length} gelesen. {string.Join(". ", luecken)}");
             ergebnis[feld] = new JsonObject { ["Anzahl"] = anzahl, ["Namen"] = Liste(namen) };
         }

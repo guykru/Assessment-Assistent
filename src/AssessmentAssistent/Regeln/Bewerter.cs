@@ -32,7 +32,7 @@ public static class Bewerter
 {
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s).ToArray();
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus == "Worker" ? Schutzregeln.Ergaenze(s) : s).ToArray();
         return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz.Ausnahmen, schwellen))];
     }
 
@@ -95,7 +95,7 @@ public static class Bewerter
         return alle.Length == 0 ? null : alle;
     }
 
-    private static bool NurEreignisse(SystemDaten s) => s.Bereiche.Count == 1 && s.Bereiche.ContainsKey(Ereignisse.Bereich);
+    private static bool NurEreignisse(SystemDaten s) => s.Bereiche.ContainsKey(Ereignisse.Bereich) && s.Bereiche.Keys.All(b => b is Ereignisse.Bereich or Schutzregeln.Bereich);
 
     private static string Werte(Einzelergebnis[] einzeln)
     {

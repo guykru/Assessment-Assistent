@@ -10,9 +10,9 @@ public static partial class RegelLader
 {
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
-         "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten"];
+         "geprueft_am", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
-    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "geprueft_am"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
@@ -79,8 +79,12 @@ public static partial class RegelLader
         var istAusnahme = wurzel.Children.ContainsKey("art");
         var f = FelderVon(wurzel, istAusnahme ? FelderAusnahme : [.. Felder, .. FelderEreignis], "");
         var quelle = Text(f, "quelle") ?? throw new Ungueltig("Quelle fehlt");
-        if (!Uri.TryCreate(quelle, UriKind.Absolute, out var adresse) || adresse.Scheme != Uri.UriSchemeHttps)
-            throw new Ungueltig("Quelle ist keine https-Adresse");
+        PruefeAdresse(quelle);
+        if (Text(f, "quelle_standard") is { } standard)
+        {
+            PruefeAdresse(standard);
+            if (!f.ContainsKey("standardwert")) throw new Ungueltig("Feld quelle_standard braucht standardwert");
+        }
         var datum = Text(f, "geprueft_am") ?? throw new Ungueltig("Prüfdatum fehlt");
         if (!DateOnly.TryParseExact(datum, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var geprueftAm))
             throw new Ungueltig("Prüfdatum ist kein Datum in der Form 2026-12-26");
@@ -107,7 +111,12 @@ public static partial class RegelLader
             pruefung, nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
             Pflicht(f, "begruendung"), Pflicht(f, "massnahme"), quelle, geprueftAm,
             ereignis is not null || (f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein)), ereignis,
-            pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])), null);
+            pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])) { QuelleStandard = Text(f, "quelle_standard") }, null);
+    }
+
+    private static void PruefeAdresse(string quelle)
+    {
+        if (!Uri.TryCreate(quelle, UriKind.Absolute, out var adresse) || adresse.Scheme != Uri.UriSchemeHttps) throw new Ungueltig("Quelle ist keine https-Adresse");
     }
 
     private static string? LiesEinzelheiten(Dictionary<string, YamlNode> f, string pfadDerRegel)
