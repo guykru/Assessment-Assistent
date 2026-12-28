@@ -30,8 +30,8 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
   }
   if (antwort.ok) return antwort;
   const daten = await antwort.json().catch(() => null);
-  if (daten?.veraltet && methode === 'GET') {
-    // Noch nichts ist verloren: Die Seite zeigt gleich den neuen Bestand.
+  if ((daten?.veraltet || daten?.zugang) && methode === 'GET') {
+    // Noch nichts ist verloren: Die Seite zeigt gleich den neuen Bestand oder den Weg zum Anmelden.
     location.reload();
     return new Promise(() => {});
   }

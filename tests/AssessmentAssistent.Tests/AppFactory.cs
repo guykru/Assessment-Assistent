@@ -31,7 +31,15 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     public SchluesselImSpeicher KiAblage { get; init; } = new();
     public NachgestellterInstallierer Installierer { get; } = new();
 
-    public HttpClient Client() => CreateClient();
+    /// <summary>Ein Browser, den die App schon kennt.</summary>
+    public HttpClient Client()
+    {
+        var c = ClientOhneZugang();
+        c.DefaultRequestHeaders.Add("Cookie", $"{Zugang.Cookiename}={Services.GetRequiredService<Zugang>().Cookiewert}");
+        return c;
+    }
+
+    public HttpClient ClientOhneZugang() => CreateClient();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.UseSetting("Datenordner", Ordner).UseSetting("Regelordner", Regelordner).UseSetting("Listenordner", Listenordner)

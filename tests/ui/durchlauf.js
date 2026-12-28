@@ -2,7 +2,7 @@
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
 // Mit BILDER=<Ordner> entstehen Bildschirmfotos.
 const { chromium } = require('playwright');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
@@ -10,6 +10,7 @@ const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-ui-'));
+const daten = path.join(tmp, 'daten'), PROGRAMM = path.join(APP, 'bin/Debug/net10.0/AssessmentAssistent.dll');
 const regeln = path.join(tmp, 'regeln');
 fs.mkdirSync(regeln);
 fs.writeFileSync(path.join(regeln, 'STAND'), '0.1');
@@ -74,14 +75,14 @@ const github = http.createServer((anfrage, antwort) => {
 
 async function starte() {
   await new Promise(r => github.listen(5099, '127.0.0.1', r));
-  const app = spawn('dotnet', [path.join(APP, 'bin/Debug/net10.0/AssessmentAssistent.dll'), 'dienst'],
-    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln, Probe__Api: GITHUB, Probe__Ki: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const app = spawn('dotnet', [PROGRAMM, 'dienst'],
+    { cwd: APP, env: { ...process.env, Datenordner: daten, Regelordner: regeln, Probe__Api: GITHUB, Probe__Ki: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = '';
   for (const s of [app.stdout, app.stderr]) s.on('data', d => { ausgabe += d; });
   for (let i = 0; i < 100; i++) {
     if (app.exitCode !== null) break;
-    // Erst wenn unsere eigene App läuft: Auf dem Port könnte schon eine andere antworten.
-    if (ausgabe.includes('Application started')) return app;
+    // Der Code entsteht mit unserer eigenen App. Antwortet eine andere auf dem Port, scheitert danach das Anmelden.
+    if (fs.existsSync(path.join(daten, 'zugangscode.txt')) && await fetch(URL + '/api/zustand').then(a => a.ok, () => false)) return app;
     await new Promise(r => setTimeout(r, 100));
   }
   app.kill();
@@ -137,8 +138,16 @@ async function durchlauf(page, app) {
     }
   };
 
-  // Leere Startseite
+  // Ohne Code keine Akten. Das Symbol meldet den Browser an.
   await page.goto(URL);
+  await titel('Bitte über das Symbol öffnen');
+  await bild('zugang');
+  const symbol = spawnSync('dotnet', [PROGRAMM], { env: { ...process.env, Datenordner: daten } });
+  assert.equal(symbol.status, 0, String(symbol.stderr));
+  await page.goto('file://' + path.join(daten, 'oeffnen.html'));
+  await page.waitForURL(URL + '/');
+
+  // Leere Startseite
   await text('Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.');
   await bild('leer');
 
@@ -742,7 +751,7 @@ async function durchlauf(page, app) {
   await titel('Wo stehen die Kunden?');
   await inSpalte('In Bewertung', 'Muster AG');
   // Ein zweites Fenster bleibt auf einer erfundenen Akte stehen
-  const altes = await page.context().browser().newPage();
+  const altes = await page.context().newPage();
   await altes.goto(`${URL}/#/akte/1`);
   await altes.getByRole('button', { name: 'Kunde löschen' }).click();
   await page.getByRole('link', { name: 'Demo-Modus beenden' }).click();
@@ -754,10 +763,10 @@ async function durchlauf(page, app) {
   await menue('Demo GmbH').waitFor({ state: 'detached' });
   await inSpalte('Bericht bereit', 'Muster AG');
   // Es darf keine echte Akte löschen, die zufällig dieselbe Nummer hat
-  const echte = (await (await fetch(`${URL}/api/akten`)).json()).length;
+  const echte = (await (await page.request.get(`${URL}/api/akten`)).json()).length;
   await altes.getByRole('button', { name: 'Endgültig löschen' }).click();
   await altes.getByRole('alert').first().waitFor();
-  assert.equal((await (await fetch(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
+  assert.equal((await (await page.request.get(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
   await altes.close();
   // Auch eine Präsentation aus der Demo zeigt danach keine echte Akte
   await demoPraes.reload();
@@ -906,14 +915,14 @@ async function durchlauf(page, app) {
   try {
     app = await starte();
     browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' });
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' })).newPage();
     page.setDefaultTimeout(5000);
     const fehler = [];
     const alleFenster = page.context(); // samt Präsentation
     alleFenster.on('weberror', e => fehler.push('Fehler in der Seite: ' + e.error().message));
     alleFenster.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
     alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
-    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url())) fehler.push('Fremde Adresse: ' + r.url()); });
+    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
     try { await durchlauf(page, app); }
     catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);

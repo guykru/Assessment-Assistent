@@ -2,8 +2,11 @@ using System.Net;
 
 namespace AssessmentAssistent.Start;
 
-/// <remarks>«Temporaer»: gleiche Version, aber macOS führt sie aus einem temporären Ordner aus.</remarks>
-public enum Startlage { Frei, EigeneApp, AndereVersion, FremdesProgramm, Temporaer }
+/// <remarks>
+/// «Temporaer»: gleiche Version, aber macOS führt sie aus einem temporären Ordner aus. «FremderBenutzer»: Die App kennt den Code
+/// dieses Datenordners nicht. «Container»: Er hat einen eigenen Code und lässt sich nur von aussen beenden.
+/// </remarks>
+public enum Startlage { Frei, EigeneApp, AndereVersion, FremdesProgramm, Temporaer, FremderBenutzer, Container }
 
 public interface ISystemzugriff
 {
@@ -31,20 +34,23 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
             // Zum Beispiel nach dem Ersetzen der App auf dem Mac, während die alte noch läuft.
             system.BeendeAndere();
             lage = WarteAuf(Startlage.Frei);
-            if (lage is Startlage.AndereVersion or Startlage.Temporaer) lage = Startlage.EigeneApp; // Etwa der Container: Er lässt sich nur von aussen beenden
+            if (lage == Startlage.Temporaer) lage = Startlage.EigeneApp; // Sie lässt sich nicht beenden, arbeitet aber richtig
         }
         if (lage == Startlage.Frei)
         {
             system.StarteDienst();
             lage = WarteAuf(Startlage.EigeneApp);
         }
-        if (lage == Startlage.EigeneApp)
+        // Den Code bekommt nur eine App, die sich ausgewiesen hat.
+        if (lage is Startlage.EigeneApp or Startlage.AndereVersion or Startlage.Container)
         {
-            system.OeffneBrowser(Programm.Adresse);
+            system.OeffneBrowser(lage == Startlage.EigeneApp ? Anmeldeseite() : Programm.Adresse);
             return 0;
         }
         system.OeffneBrowser(Fehlerseite(lage == Startlage.FremdesProgramm
             ? $"Port {Programm.Port} ist durch ein anderes Programm belegt. Beenden Sie es und starten Sie die App noch einmal."
+            : lage == Startlage.FremderBenutzer
+            ? "Die App läuft schon unter einem anderen Benutzer dieses Geräts. Beenden Sie sie dort in der App mit «App beenden» und starten Sie sie hier noch einmal."
             : File.Exists(_grund) ? File.ReadAllText(_grund)
             : $"Einzelheiten stehen in der Datei {Path.Combine(datenordner, Protokoll.Dateiname)}."));
         return 1;
@@ -53,7 +59,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
     /// <summary>Gibt 0 zurück, sobald keine eigene App mehr läuft.</summary>
     public int Beenden()
     {
-        if (system.Pruefe() is Startlage.Frei or Startlage.FremdesProgramm) return 0;
+        if (system.Pruefe() is Startlage.Frei or Startlage.FremdesProgramm or Startlage.FremderBenutzer or Startlage.Container) return 0;
         system.BeendeAndere();
         if (WarteAuf(Startlage.Frei) != Startlage.Frei) return 1;
         system.WarteAufEnde();
@@ -71,6 +77,20 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
             if (lage == gewuenscht || File.Exists(_grund) || DateTime.UtcNow > ende) return lage;
             Thread.Sleep(20);
         }
+    }
+
+    /// <summary>Eine Datei, die den Code als Formular an die App schickt. So steht er weder in der Adresse noch in einer Befehlszeile, die andere Benutzer sehen.</summary>
+    private string Anmeldeseite()
+    {
+        var datei = Path.Combine(datenordner, "oeffnen.html");
+        Zugang.SchreibeNurFuerMich(datei, $$"""
+            <!doctype html><html lang="de-CH"><meta charset="utf-8"><title>Assessment Assistent</title>
+            <style>body{background:#0B0E09;color:#EDF1E8;font:16px/1.5 sans-serif;margin:15vh auto;text-align:center}</style>
+            <form method="post" action="{{Programm.Adresse}}/api/zugang"><input type="hidden" name="code" value="{{new Zugang(datenordner).Code}}">
+            <noscript><button>Assessment Assistent öffnen</button></noscript></form>
+            <script>document.forms[0].submit()</script></html>
+            """);
+        return datei;
     }
 
     private string Fehlerseite(string grund)

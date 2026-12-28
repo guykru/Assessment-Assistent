@@ -183,7 +183,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 |---|---|---|
 | Technik | .NET 10, ASP.NET Core, SQLite, Oberfläche im Browser | Annahme, gleich wie Release Master |
 | Betrieb | Lokal auf Mac und Windows, erreichbar nur vom eigenen Gerät | bestätigt (Punkt 3), Bindung nur an das eigene Gerät ist Annahme |
-| Benutzer | Nur fleXunite, keine Anmeldung, keine Rollen | bestätigt (Punkt 2) |
+| Benutzer | Nur fleXunite, keine Rollen. Zugang nur mit dem Code aus dem Datenordner (seit 28.12.2026): Das Symbol meldet den Browser an, im Container gibt man ihn einmal ein | bestätigt (Punkt 2) |
 | Akte | Pro Kunde eine eigene Akte, vollständig löschbar | bestätigt |
 | PDF | PDFsharp, fest auf 6.2.x (MIT). Ab 6.5 gilt AGPL-3.0 oder eine bezahlte Lizenz | bestätigt, Version ist Annahme |
 | Word | Open XML SDK | Annahme |
@@ -446,7 +446,7 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 
 - Ein Container mit App und SQLite, kein zweiter Dienst (bestätigt)
 - Die Akten liegen in einem Ordner auf dem Gerät und überstehen ein Update (bestätigt). Für die Verschlüsselung gilt Abschnitt 14: Der Ordner gehört auf einen verschlüsselten Laptop
-- Im Container hört die App auf alle Adressen des Containers, sonst wäre sie nicht erreichbar. Die mitgelieferte `docker-compose.yml` gibt den Port nur an `127.0.0.1` frei. Die App selbst kann das nicht erzwingen, sie hat keine Anmeldung. Die Anleitung warnt deshalb davor, die Freigabe zu ändern (Annahme)
+- Im Container hört die App auf alle Adressen des Containers, sonst wäre sie nicht erreichbar. Die mitgelieferte `docker-compose.yml` gibt den Port nur an `127.0.0.1` frei. Die App selbst kann das nicht erzwingen. Der Zugangscode schützt die Akten, geht aber unverschlüsselt durch das Netz. Die Anleitung warnt deshalb davor, die Freigabe zu ändern (Annahme)
 - Ausserhalb des Containers bleibt die feste Bindung an `127.0.0.1`
 
 ### Update-Funktion

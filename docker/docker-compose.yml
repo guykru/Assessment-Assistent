@@ -6,7 +6,7 @@ services:
     # Nur unter Linux nötig, siehe LIESMICH.md
     user: "${BENUTZER:-1654:1654}"
     ports:
-      # 127.0.0.1 nicht entfernen: Die App hat keine Anmeldung. Ohne diese Angabe sieht jeder im Netz die Akten.
+      # 127.0.0.1 nicht entfernen: Ohne diese Angabe erreicht jeder im Netz die App. Der Zugangscode wäre dann der einzige Schutz und unverschlüsselt.
       - "127.0.0.1:5090:8080"
     volumes:
       # Hier liegen die Akten. Der Ordner gehört auf ein verschlüsseltes Laufwerk.

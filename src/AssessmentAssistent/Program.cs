@@ -65,6 +65,8 @@ var demo = new DemoModus(db, ordner);
 
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
 builder.Services.AddSingleton(umgebung);
+builder.Services.AddSingleton(new Zugang(ordner));
+builder.Services.AddSingleton<Zugangsseite>();
 builder.Services.AddSingleton(demo);
 builder.Services.AddSingleton(listen);
 builder.Services.AddSingleton<Schreibsperre>();
@@ -102,6 +104,7 @@ if (demo.Fortsetzen() is { } meldung) app.Logger.LogWarning("{Meldung}", meldung
 app.Services.GetRequiredService<Updatedienst>().NachStart();
 app.UseMiddleware<NurLokal>();
 app.UseMiddleware<Fehlermeldungen>();
+app.UseMiddleware<Zugangswache>();
 app.UseMiddleware<Bestandswache>();
 app.UseMiddleware<Schreibwache>();
 app.UseDefaultFiles();
@@ -109,6 +112,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = a => a.Context.Response.Headers.CacheControl = "no-cache" });
 
 ProgrammApi.Einbinden(app);
+ZugangApi.Einbinden(app);
 DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
 UebersichtApi.Einbinden(app);

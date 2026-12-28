@@ -114,6 +114,11 @@ label.zahlfeld > input { width: 80px; margin: 0; }
 .rueckfrage tbody th { font-size: inherit; color: inherit; }
 
 pre { font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--grund); border: 1px solid var(--linie); border-radius: 6px; padding: 8px 12px; margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+.zugang { width: min(560px, calc(100% - 32px)); margin: 12vh auto auto; overflow: visible; }
+.zugang img { width: 158px; display: block; margin-bottom: 24px; }
+.zugang p { margin-top: 14px; }
+.zugang form { display: flex; gap: 12px; margin-top: 16px; }
+.zugang input { flex: 1; min-width: 0; }
 .schritte { margin: 14px 0 0 20px; }
 .schritte li + li { margin-top: 10px; }
 .notizen { white-space: pre-line; overflow-wrap: anywhere; margin: 6px 0; max-height: 30vh; overflow-y: auto; }

@@ -1,7 +1,7 @@
 namespace AssessmentAssistent;
 
 /// <summary>
-/// Die App hat keine Anmeldung. Deshalb darf keine fremde Webseite im Browser des Beraters sie ansprechen:
+/// Der Browser schickt den Zugang bei jeder Anfrage mit. Deshalb darf keine fremde Webseite im Browser des Beraters sie ansprechen:
 /// weder über einen fremden Namen, der auf 127.0.0.1 zeigt, noch mit einem Formular oder Skript.
 /// </summary>
 public sealed class NurLokal(RequestDelegate weiter)
@@ -15,8 +15,15 @@ public sealed class NurLokal(RequestDelegate weiter)
             return;
         }
 
+        // Schon eine Ablehnung verriete einer fremden Seite, dass die App läuft. Ein abgebrochener Aufruf sieht aus wie ein freier Port.
+        if (anfrage.Headers["Sec-Fetch-Site"] is [{ } ort, ..] && ort is not ("same-origin" or "none") && anfrage.Headers["Sec-Fetch-Mode"] != "navigate")
+        {
+            ctx.Abort();
+            return;
+        }
+
         var liest = HttpMethods.IsGet(anfrage.Method) || HttpMethods.IsHead(anfrage.Method);
-        if (!liest && anfrage.Headers.Origin is [var herkunft, ..] && !EigeneSeite(herkunft, anfrage))
+        if (!liest && anfrage.Headers.Origin is [var herkunft, ..] && !EigeneSeite(herkunft, anfrage) && !Starterseite(herkunft, anfrage))
         {
             await Ablehnen(ctx, StatusCodes.Status403Forbidden, "Anfrage von einer fremden Seite abgelehnt.");
             return;
@@ -31,6 +38,9 @@ public sealed class NurLokal(RequestDelegate weiter)
 
     private static bool EigeneSeite(string? herkunft, HttpRequest anfrage) =>
         string.Equals(herkunft, $"{anfrage.Scheme}://{anfrage.Host.Value}", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Der Starter meldet den Browser mit einer Datei an. Dateien haben die Herkunft «null». Ohne den Code bewirkt die Anfrage nichts.</summary>
+    private static bool Starterseite(string? herkunft, HttpRequest anfrage) => herkunft == "null" && anfrage.Path == "/api/zugang";
 
     private static Task Ablehnen(HttpContext ctx, int status, string fehler)
     {
