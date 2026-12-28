@@ -27,7 +27,7 @@ public sealed class StarterTests : IDisposable
         public void OeffneBrowser(string adresse) => Ablauf.Add(adresse);
     }
 
-    private int Starte(Nachgestellt system) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150)).Ausfuehren();
+    private int Starte(Nachgestellt system, bool temporaer = false) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150), temporaer).Ausfuehren();
 
     private int Beende(Nachgestellt system) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150)).Beenden();
 
@@ -68,6 +68,26 @@ public sealed class StarterTests : IDisposable
         var system = new Nachgestellt(Startlage.AndereVersion);
         Assert.Equal(0, Starte(system));
         Assert.Equal(["beenden", "http://127.0.0.1:5090"], system.Ablauf);
+    }
+
+    [Fact]
+    public void App_aus_dem_temporaeren_Ordner_wird_ersetzt()
+    {
+        var system = new Nachgestellt(Startlage.Temporaer, Startlage.Temporaer, Startlage.Frei, Startlage.EigeneApp);
+        Assert.Equal(0, Starte(system));
+        Assert.Equal(["beenden", "dienst", "http://127.0.0.1:5090"], system.Ablauf);
+    }
+
+    /// <summary>Sonst ersetzte sich die App bei jedem Klick auf das Symbol selbst.</summary>
+    [Fact]
+    public void Aus_dem_temporaeren_Ordner_gestartet_bleibt_die_App_dort()
+    {
+        var system = new Nachgestellt(Startlage.Temporaer);
+        Assert.Equal(0, Starte(system, temporaer: true));
+        Assert.Equal(["http://127.0.0.1:5090"], system.Ablauf);
+        system = new Nachgestellt(Startlage.Frei, Startlage.Temporaer);
+        Assert.Equal(0, Starte(system, temporaer: true));
+        Assert.Equal(["dienst", "http://127.0.0.1:5090"], system.Ablauf);
     }
 
     [Fact]
@@ -138,6 +158,7 @@ public sealed class StarterTests : IDisposable
         Assert.Equal(Startlage.Frei, system.Pruefe());
 
         Assert.Equal(Startlage.EigeneApp, await LageBei($$"""{"app":"assessment-assistent","version":"{{Programm.Version}}"}"""));
+        Assert.Equal(Startlage.Temporaer, await LageBei($$"""{"app":"assessment-assistent","version":"{{Programm.Version}}","temporaer":true}"""));
         Assert.Equal(Startlage.AndereVersion, await LageBei("""{"app":"assessment-assistent","version":"99.0.0"}"""));
         Assert.Equal(Startlage.FremdesProgramm, await LageBei("""{"app":"anderes"}"""));
         Assert.Equal(Startlage.FremdesProgramm, await LageBei("[]"));

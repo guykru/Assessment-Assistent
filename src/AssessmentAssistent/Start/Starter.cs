@@ -2,7 +2,8 @@ using System.Net;
 
 namespace AssessmentAssistent.Start;
 
-public enum Startlage { Frei, EigeneApp, AndereVersion, FremdesProgramm }
+/// <remarks>«Temporaer»: gleiche Version, aber macOS führt sie aus einem temporären Ordner aus.</remarks>
+public enum Startlage { Frei, EigeneApp, AndereVersion, FremdesProgramm, Temporaer }
 
 public interface ISystemzugriff
 {
@@ -14,7 +15,8 @@ public interface ISystemzugriff
 }
 
 /// <summary>Was beim Klick auf das Symbol geschieht: App im Hintergrund starten, falls sie nicht schon läuft, und den Browser öffnen.</summary>
-public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan warten)
+/// <param name="temporaer">Auch dieser Starter läuft aus dem temporären Ordner. Dann ist die laufende App so gut wie er.</param>
+public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan warten, bool temporaer = false)
 {
     /// <summary>Hier hinein schreibt der Dienst, warum er nicht startet, wenn der Berater etwas dagegen tun kann.</summary>
     public const string Grunddatei = "start-grund.txt";
@@ -23,13 +25,13 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
     public int Ausfuehren()
     {
         File.Delete(_grund);
-        var lage = system.Pruefe();
-        if (lage == Startlage.AndereVersion)
+        var lage = Pruefe();
+        if (lage is Startlage.AndereVersion or Startlage.Temporaer)
         {
             // Zum Beispiel nach dem Ersetzen der App auf dem Mac, während die alte noch läuft.
             system.BeendeAndere();
             lage = WarteAuf(Startlage.Frei);
-            if (lage == Startlage.AndereVersion) lage = Startlage.EigeneApp; // Etwa der Container: Er lässt sich nur von aussen beenden
+            if (lage is Startlage.AndereVersion or Startlage.Temporaer) lage = Startlage.EigeneApp; // Etwa der Container: Er lässt sich nur von aussen beenden
         }
         if (lage == Startlage.Frei)
         {
@@ -58,12 +60,14 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
         return 0;
     }
 
+    private Startlage Pruefe() => system.Pruefe() is var lage && lage == Startlage.Temporaer && temporaer ? Startlage.EigeneApp : lage;
+
     private Startlage WarteAuf(Startlage gewuenscht)
     {
         var ende = DateTime.UtcNow + warten;
         while (true)
         {
-            var lage = system.Pruefe();
+            var lage = Pruefe();
             if (lage == gewuenscht || File.Exists(_grund) || DateTime.UtcNow > ende) return lage;
             Thread.Sleep(20);
         }

@@ -21,7 +21,8 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
             using var strom = antwort.Content.ReadAsStream();
             using var json = JsonDocument.Parse(strom);
             if (Text(json, "app") != Programm.Kennung) return Startlage.FremdesProgramm;
-            return Text(json, "version") == Programm.Version ? Startlage.EigeneApp : Startlage.AndereVersion;
+            if (Text(json, "version") != Programm.Version) return Startlage.AndereVersion;
+            return json.RootElement.TryGetProperty("temporaer", out var t) && t.ValueKind == JsonValueKind.True ? Startlage.Temporaer : Startlage.EigeneApp;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {

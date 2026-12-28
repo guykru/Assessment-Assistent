@@ -182,6 +182,41 @@ public sealed class UpdatesTests : IDisposable
         Assert.Single(_github.Anfragen);
     }
 
+    private static async Task<string?> Hindernis(HttpClient c) => (await c.GetFromJsonAsync<JsonElement>("/api/updates")).GetProperty("hindernis").GetString();
+
+    [Fact]
+    public async Task Hindernis_steht_schon_auf_der_Seite()
+    {
+        Assert.Null(await Hindernis(_client));
+        _app.Installierer.Temporaer = true;
+        Assert.Equal("temporaerer-ordner", await Hindernis(_client));
+    }
+
+    [Fact]
+    public async Task Ohne_eingebauten_Schluessel_wird_nichts_geladen()
+    {
+        using var app = new AppFactory { GitHub = new() { OhneSchluessel = true } };
+        var c = app.Client();
+        Assert.Equal("kein-schluessel", await Hindernis(c));
+        await c.PostAsync("/api/updates/suchen", null);
+        var antwort = await c.PostAsync("/api/updates/aktualisieren", null);
+        Assert.Equal(HttpStatusCode.Conflict, antwort.StatusCode);
+        Assert.Contains("kein Signierschlüssel", (await antwort.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fehler").GetString());
+        Assert.Single(app.GitHub.Anfragen);
+        Assert.Empty(app.Installierer.Gestartet);
+    }
+
+    [Theory]
+    [InlineData("/private/var/folders/x/AppTranslocation/y/d/Assessment Assistent.app/Contents/MacOS/", true)]
+    [InlineData("/Applications/Assessment Assistent.app/Contents/MacOS/", false)]
+    [InlineData("/Users/beispiel/Downloads/Assessment Assistent.app/Contents/MacOS/", false)]
+    public void Temporaerer_Ordner_von_macOS(string ordner, bool erwartet)
+    {
+        Assert.Equal(erwartet, Macinstallierer.ImTemporaerenOrdner(ordner));
+        Assert.Equal(erwartet, ((IInstallierer)new Macinstallierer(ordner)).Temporaer);
+        if (erwartet) Assert.Contains("temporären", Assert.Throws<Abgelehnt>(new Macinstallierer(ordner).Pruefe).Message);
+    }
+
     [Fact]
     public async Task Setup_startet_nicht()
     {

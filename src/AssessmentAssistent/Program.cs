@@ -18,7 +18,7 @@ if (args is [] or ["beenden"])
 {
     var daten = Environment.GetEnvironmentVariable("Datenordner") is { Length: > 0 } d ? d : Datenordner.Standard();
     Datenordner.Anlegen(daten);
-    var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20));
+    var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20), Macinstallierer.ImTemporaerenOrdner(AppContext.BaseDirectory));
     return args is [] ? starter.Ausfuehren() : starter.Beenden();
 }
 
