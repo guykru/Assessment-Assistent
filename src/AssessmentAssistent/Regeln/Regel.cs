@@ -40,11 +40,24 @@ public sealed record Regel(string Id, string Titel, string Bereich, string GiltF
     string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert,
     Ereignisbedingung? Ereignis = null, string? Einzelheiten = null);
 
+/// <summary>Adressen, auf die eine Regel verweisen darf. Eine Akte von jemand anderem könnte sonst auf eine fremde Seite führen.</summary>
+public static class Herstellerseite
+{
+    // «example.com» ist für Beispiele reserviert und gehört niemandem. Die Regeln der Demo nutzen es.
+    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "www.citrix.com", "example.com"];
+
+    public static bool Ist(string adresse) => Uri.TryCreate(adresse, UriKind.Absolute, out var a) && a is { Scheme: "https", IsDefaultPort: true, UserInfo: "" } && Erlaubt.Contains(a.Host);
+}
+
 public sealed record Regelfehler(string Datei, string Grund);
 
 public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadOnlyList<Regelfehler> Fehler)
 {
     public IReadOnlyList<Ausnahme> Ausnahmen { get; init; } = [];
+
+    /// <summary>Namen von Ereignisquellen, die in den mitgelieferten Regeln stehen. Sie stammen vom Hersteller.</summary>
+    public IReadOnlySet<string> Ereignisquellen => Regeln.SelectMany(r => r.Ereignis?.Ereignisse ?? []).Concat(Ausnahmen.Select(a => a.Ereignis)).Select(e => e.Quelle)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Rollen in Entra ID mit hohen Rechten, Kennung und Name, aus «listen/entra-rollen.yaml».</summary>
     public IReadOnlyDictionary<string, string> HoheRollen { get; init; } = new Dictionary<string, string>();

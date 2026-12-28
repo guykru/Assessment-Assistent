@@ -89,7 +89,7 @@ function uebertragung(o, akte, schliesse) {
   senden.disabled = eigene;
   return h('div', { class: 'rueckfrage', role: 'group', 'aria-label': 'Übertragung an den KI-Dienst' }, h('b', null, 'Das wird an den KI-Dienst übertragen'),
     h('pre', null, `Quelle: ${o.quelle}\nID: ${o.id}`),
-    eigene && h('p', { class: 'meldung' }, 'Diese Quelle gehört nicht zu Windows, Office oder Citrix. Der Name könnte den Kunden verraten.'),
+    eigene && h('p', { class: 'meldung' }, 'Die App kennt diese Quelle nicht. Der Name könnte den Kunden verraten.'),
     eigene && h('label', { class: 'wahl' }, geprueft, 'Der Name verrät den Kunden nicht'),
     h('div', { class: 'reihe' }, senden, knopf('Abbrechen', schliesse)), ort);
 }

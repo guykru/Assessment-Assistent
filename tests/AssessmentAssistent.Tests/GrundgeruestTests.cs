@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace AssessmentAssistent.Tests;
 
@@ -13,6 +15,11 @@ public sealed class GrundgeruestTests(AppFactory app) : IClassFixture<AppFactory
         Assert.True(j.GetProperty("bereit").GetBoolean());
         Assert.False(j.GetProperty("demo").GetBoolean());
     }
+
+    /// <summary>Unter Windows schriebe die App sonst auch ins Ereignisprotokoll, das andere Benutzer lesen.</summary>
+    [Fact]
+    public void Meldungen_gehen_nur_ins_eigene_Protokoll() =>
+        Assert.IsType<Start.Protokoll>(Assert.Single(app.Services.GetServices<ILoggerProvider>()));
 
     [Fact]
     public async Task Fremder_Host_wird_abgelehnt()

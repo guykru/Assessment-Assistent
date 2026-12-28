@@ -107,7 +107,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     /// <summary>Eine Datei, wie sie eine andere App oder jemand mit Absicht erzeugt haben könnte.</summary>
     private byte[] Praepariert(string sql)
     {
-        var db = Entschluesselt();
+        var db = new Datenbank(Entschluesselt().Datei) { Journal = "delete", IstDemo = true }; // Wer eine Datei fälscht, hält sich an keine Sperre
         using (var v = db.Oeffnen()) v.Fuehre("PRAGMA foreign_keys=OFF; PRAGMA writable_schema=ON; " + sql);
         using var ziel = new MemoryStream();
         using var s = File.OpenRead(db.Datei);
@@ -299,6 +299,9 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE ergebnis SET inhalt='null' WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel', NULL) WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Quelle', 'javascript:alert(1)') WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Quelle', 'https://boese.example/x') WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Quelle', 'https://learn.microsoft.com.boese.example/x') WHERE regel_id='DEF-003'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Quelle', 'https://learn.microsoft.com@boese.example/x') WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Bereich', 'fremd') WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Schwere', 9) WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Status', 9) WHERE regel_id='DEF-003'")]
@@ -347,6 +350,15 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     {
         using var v = Entschluesselt().Oeffnen();
         Assert.Throws<SqliteException>(() => v.Fuehre("ATTACH DATABASE $1 AS m", _ziel.Db.Datei));
+    }
+
+    [Fact]
+    public void In_der_Zwischendatei_laesst_sich_der_Aufbau_nicht_umschreiben()
+    {
+        using var v = Entschluesselt().Oeffnen();
+        Assert.Equal(0, v.Lies("PRAGMA trusted_schema", r => r.GetInt64(0)).Single());
+        v.Fuehre("PRAGMA writable_schema=ON");
+        Assert.Throws<SqliteException>(() => v.Fuehre("UPDATE sqlite_master SET sql=sql WHERE name='akte'"));
     }
 
     /// <summary>

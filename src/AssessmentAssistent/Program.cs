@@ -41,7 +41,8 @@ var ordner = builder.Configuration["Datenordner"] is { Length: > 0 } eigener ? e
 Datenordner.Anlegen(ordner);
 var protokoll = new Protokoll(ordner);
 if (args.Contains("dienst")) AppDomain.CurrentDomain.UnhandledException += (_, e) => protokoll.Schreibe("Die App ist abgebrochen.", e.ExceptionObject as Exception);
-builder.Logging.AddProvider(protokoll);
+// Nur das eigene Protokoll: Unter Windows ginge sonst jede Warnung auch ins Ereignisprotokoll, das andere Benutzer lesen.
+builder.Logging.ClearProviders().AddProvider(protokoll);
 var db = new Datenbank(Path.Combine(ordner, "akten.db")) { Journal = umgebung.Journal };
 try
 {

@@ -92,6 +92,7 @@ public sealed class Datenbank(string datei)
             if (Zwischendatei)
             {
                 v.Fuehre("PRAGMA trusted_schema=OFF");
+                raw.sqlite3_db_config(v.Handle, raw.SQLITE_DBCONFIG_DEFENSIVE, 1, out _); // Kein Befehl darf den Aufbau an SQLite vorbei ändern
                 raw.sqlite3_limit(v.Handle, raw.SQLITE_LIMIT_ATTACHED, 0); // Von hier führt kein Weg zu den anderen Akten
             }
             // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.

@@ -252,7 +252,7 @@ public sealed class Aktenweitergabe(Datenbank db)
             Verlange(JsonSerializer.Deserialize<Grenzwerte>(text, Streng) is not null);
         foreach (var (id, text) in v.Lies("SELECT regel_id, inhalt FROM ergebnis", r => (r.GetString(0), r.GetString(1))))
             Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
-                && regel.Quelle.StartsWith("https://", StringComparison.Ordinal) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 }
+                && Herstellerseite.Ist(regel.Quelle) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 }
                 && regel.Titel.Length <= Bearbeitungen.LaengsterTitel);
 
         // Zuletzt derselbe Weg, den auch die App geht.
