@@ -78,6 +78,7 @@ public sealed class UmgebungsauswertungTests
     [InlineData("Microsoft Office Professional Plus 2013", "Office 2013")]
     [InlineData("Microsoft Office Standard 2010", "Office 2010")]
     [InlineData("Microsoft Office LTSC Professional Plus 2021 - de-de", "Office LTSC 2021")]
+    [InlineData("Microsoft Office Professional Plus 2021 - de-de", "Office 2021")]
     [InlineData("Teams Machine-Wide Installer", "Klassisches Teams")]
     public void Programme_werden_am_Namen_erkannt(string programm, string produkt) =>
         Assert.Equal(produkt, Assert.Single(Support(Heute, Worker("W1", Version(programme: Programm(programm, "16.0")))).Zeilen, z => z.Termin.Programm is not null).Produkt);
@@ -93,6 +94,35 @@ public sealed class UmgebungsauswertungTests
         Assert.Contains(name, a.Text);
         Assert.Equal(["W1"], a.Worker);
         Assert.Empty(b.OhneTermin);
+    }
+
+    [Theory]
+    [InlineData("1912.0.6000.6", true)]
+    [InlineData("2112.0.0.100", true)]
+    [InlineData("7.16.0.100", true)]
+    [InlineData("2212.1.0.100", false)]
+    [InlineData("2402.0.100.1", false)]
+    public void Citrix_VDA_ohne_Termin(string version, bool aelter)
+    {
+        var b = Support(Heute, Worker("W1", Version(programme: Programm("Citrix Virtual Apps and Desktops 7 - Virtual Delivery Agent", version))));
+        Assert.Equal(aelter ? [$"Citrix VDA {version}"] : [], b.Aelter.Select(a => a.Text));
+        Assert.Equal(aelter ? [] : [$"Citrix VDA {version}"], b.OhneTermin);
+        Assert.DoesNotContain(b.Zeilen, z => z.Termin.Programm is not null);
+    }
+
+    [Fact]
+    public void Citrix_VDA_7_15_ist_seit_2022_ohne_Support()
+    {
+        var z = Assert.Single(Support(Heute, Worker("W1", Version(programme: Programm("Citrix Virtual Delivery Agent 7.15", "7.15.9000.1")))).Zeilen, z => z.Termin.Programm is not null);
+        Assert.Equal(("Citrix VDA 7.15 LTSR", "15.08.2022", Frist.Abgelaufen), (z.Produkt, z.Termin.Anzeige, z.Frist));
+    }
+
+    [Fact]
+    public void Office_2021_und_Bedingung_fuer_Microsoft_365_Apps()
+    {
+        Assert.All(Mitgeliefert.Termine.Where(t => t.Produkt.EndsWith("2021", StringComparison.Ordinal)), t => Assert.Equal("13.10.2026", t.Anzeige));
+        foreach (var id in new[] { "SUP-011", "SUP-012", "SUP-013" })
+            Assert.Equal("Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft", Mitgeliefert.Termine.Single(t => t.Id == id).Hinweis);
     }
 
     [Fact]

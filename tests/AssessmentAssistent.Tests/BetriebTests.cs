@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using AssessmentAssistent.Auswertungen;
@@ -35,6 +36,23 @@ public class BetriebTests
         Assert.Equal((false, 3412, 47.0, 82.0, "Gruppenrichtlinien", false), (a.NurGruppenrichtlinien, a.Anzahl, a.Median, a.Langsamste10!.Value, a.Laengste, a.Auffaellig));
         Assert.Equal([new("Brokering", 1.2), new("Start der Maschine", null), new("Gruppenrichtlinien", 18.6)], a.Phasen);
         Assert.True(Betrieb.Anmeldung([System("M1", "Verwaltungsserver", Citrix(Anmeldung))], Grenzen with { AnmeldungSekunden = 47 })!.Auffaellig);
+    }
+
+    /// <summary>Der Bericht darf nicht davon abhängen, in welcher Sprache Windows läuft.</summary>
+    [Theory]
+    [InlineData("de-CH")]
+    [InlineData("sv-SE")] // Dort steht «ä» hinter «z»
+    [InlineData("")]
+    public void Gruppen_stehen_in_jeder_Sprache_gleich(string sprache)
+    {
+        var vorher = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(sprache);
+            var worker = string.Join(", ", new[] { "ä", "Z", "b" }.Select((g, i) => Worker($"W{i}", g, 1, Stunde(9, 5, "10", "20"))));
+            Assert.Equal(["b", "Z", "ä"], Betrieb.Auslastung([System("M1", "Verwaltungsserver", Citrix("", worker))])!.Gruppen.Select(g => g.Name));
+        }
+        finally { CultureInfo.CurrentCulture = vorher; }
     }
 
     [Fact]

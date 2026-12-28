@@ -498,7 +498,7 @@ public sealed class BerichtsinhaltTests : IDisposable
         new Bewertungen(_test.Db).Bewerten(_id, Satz);
         var teil = Teil("Support-Ende");
         Assert.Equal("", teil.Einleitung);
-        Assert.Equal(["Windows Server 2008 R2 Standard, Build 7601", "1", "kein belegter Termin", "älter als alle belegten Versionen", ""], teil.Zeilen[0]);
+        Assert.Equal(["Windows Server 2008 R2 Standard, Build 7601", "1", "kein belegter Termin", "älter als Versionen mit belegtem Termin", ""], teil.Zeilen[0]);
         Assert.Contains(["Klassisches Teams", "noch auf 1"], Teil("Teams und Edge").Zeilen);
         Assert.Contains(Sammle().Quellen, q => q.Contains("teams-classic-client-end-of-availability"));
     }
@@ -554,6 +554,7 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Contains("Auffällig ab 85 %, Erfahrungswert fleXunite.", Teil("Auslastung").Fussnote);
         Assert.Contains("90 Tage: Erfahrungswert fleXunite.", Teil("FSLogix-Container").Fussnote);
         Assert.Contains("Microsoft empfiehlt unter 20 % einen Alarm", Teil("FSLogix-Container").Fussnote);
+        Assert.Contains("Einteilung nach Grösse und 90 Tage: Erfahrungswert fleXunite.", Teil("FSLogix-Container").Fussnote);
     }
 
     [Fact]

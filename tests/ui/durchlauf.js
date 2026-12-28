@@ -508,7 +508,7 @@ async function durchlauf(page, app) {
   await viele.getByText('Beispiel 34').waitFor();
   assert.match(await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Neues Teams' }).innerText(), /fehlt auf 1 \(CTX-W002\)/);
   await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Klassisches Teams' }).getByText('noch auf 1 (CTX-W001)').waitFor();
-  await auswertung('Support-Ende').getByRole('row').filter({ hasText: 'Build 7601' }).getByText('älter als alle belegten Versionen').waitFor();
+  await auswertung('Support-Ende').getByRole('row').filter({ hasText: 'Build 7601' }).getByText('älter als Versionen mit belegtem Termin').waitFor();
   const haken = auswertung('Zertifikate').getByLabel('Im vollen Bericht');
   await Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), haken.uncheck()]);
   await page.reload();

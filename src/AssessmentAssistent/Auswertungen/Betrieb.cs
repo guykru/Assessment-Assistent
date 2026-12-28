@@ -69,7 +69,7 @@ public static class Betrieb
         if (quellen.Length == 0) return null;
         // Derselbe Worker zählt nur einmal, mit dem neusten Stand
         var worker = quellen.SelectMany(d => d.Feld("Worker").Liste()).DistinctBy(w => w.Text("Name"), StringComparer.OrdinalIgnoreCase).ToArray();
-        var gruppen = worker.GroupBy(w => w.Text("Gruppe") is { Length: > 0 } n ? n : "ohne Gruppe").OrderBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase).Select(x =>
+        var gruppen = worker.GroupBy(w => w.Text("Gruppe") is { Length: > 0 } n ? n : "ohne Gruppe").OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x =>
         {
             var (cpu, cpuWorker) = Hoechster(x, "CpuMax");
             var (speicher, speicherWorker) = Hoechster(x, "SpeicherMax");

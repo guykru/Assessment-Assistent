@@ -33,7 +33,7 @@ public static class Auswertungskapitel
 
         Teil(Berichtswahl.Supportende, "Support-Ende", bild.Supportende, s => new(s.Zeilen.Count + s.Aelter.Count == 0 ? "Kein Produkt mit belegtem Termin gefunden." : "",
             ["Produkt", "Worker", "Termin", "Stand", "Quelle"],
-            s.Aelter.Select(a => new[] { a.Text, Auf(a.Worker), "kein belegter Termin", "älter als alle belegten Versionen", "" }).Concat(s.Zeilen.Select(z => new[] { z.Termin.Hinweis is { Length: > 0 } hinweis ? $"{z.Produkt} ({hinweis})" : z.Produkt, Auf(z.Worker), z.Termin.Anzeige, z.Stand, Quelle(z.Termin.Quelle, z.Termin.GeprueftAm) })),
+            s.Aelter.Select(a => new[] { a.Text, Auf(a.Worker), "kein belegter Termin", "älter als Versionen mit belegtem Termin", "" }).Concat(s.Zeilen.Select(z => new[] { z.Termin.Hinweis is { Length: > 0 } hinweis ? $"{z.Produkt} ({hinweis})" : z.Produkt, Auf(z.Worker), z.Termin.Anzeige, z.Stand, Quelle(z.Termin.Quelle, z.Termin.GeprueftAm) })),
             (s.OhneTermin.Count > 0 ? $"Ohne belegten Termin: {Aufzaehlung(s.OhneTermin, 10)}. " : "") + Vorwarnung(grenzwerte.SupportTage)));
 
         Teil(Berichtswahl.Unterschiede, "Unterschiede zwischen den Workern", bild.Unterschiede, u => new(
@@ -116,7 +116,7 @@ public static class Auswertungskapitel
                     ? ["Konto existiert nicht mehr (verwaist)", $"{Tausend(verwaist)}, zusammen {Dezimal(c.VerwaistGB ?? 0)} GB{(c.KontoNichtPruefbar > 0 ? $". Bei {Tausend(c.KontoNichtPruefbar)} nicht prüfbar" : "")}"]
                     : ["Konto existiert nicht mehr", "nicht geprüft, das Verzeichnis hat nicht geantwortet"],
             ],
-            $"Microsoft empfiehlt unter {Auswertungen.Betrieb.WenigPlatzProzent} % einen Alarm. {Quelle(Auswertungen.Betrieb.QuelleContainer)} 90 Tage: Erfahrungswert fleXunite."));
+            $"Microsoft empfiehlt unter {Auswertungen.Betrieb.WenigPlatzProzent} % einen Alarm. {Quelle(Auswertungen.Betrieb.QuelleContainer)} Einteilung nach Grösse und 90 Tage: Erfahrungswert fleXunite."));
         return teile;
     }
 

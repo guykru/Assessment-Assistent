@@ -44,7 +44,7 @@ function tabelle(spalten, zeilen) {
 }
 
 function supportende({ zeilen, ohneTermin, aelter }, u) {
-  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als alle belegten Versionen'), '']);
+  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als Versionen mit belegtem Termin'), '']);
   return [zeilen.length + zuAlt.length ? tabelle(['Produkt', 'Worker', 'Termin', 'Stand', 'Quelle'], zuAlt.concat(zeilen.map(z =>
     [[z.produkt, z.termin.hinweis && h('div', { class: 'leise klein' }, z.termin.hinweis)], workertext(z.worker, u.worker), z.termin.anzeige, fristtext(z), herstellerquelle(z.termin)])))
     : h('p', { class: 'meldung' }, 'Kein Produkt mit belegtem Termin gefunden.'),

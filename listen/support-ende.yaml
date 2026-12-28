@@ -78,23 +78,23 @@ termine:
     produkt: Microsoft 365 Apps auf Windows Server 2016
     office_auf_build: "14393"
     termin: 2025-10-14
-    hinweis: Sicherheitsupdates noch bis 10.10.2028
+    hinweis: Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    geprueft_am: 2026-11-21
   - id: SUP-012
     produkt: Microsoft 365 Apps auf Windows Server 2019
     office_auf_build: "17763"
     termin: 2025-10-14
-    hinweis: Sicherheitsupdates noch bis 10.10.2028
+    hinweis: Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    geprueft_am: 2026-11-21
   - id: SUP-013
     produkt: Microsoft 365 Apps auf Windows Server 2022
     office_auf_build: "20348"
     termin: 2026-10
-    hinweis: Sicherheitsupdates noch bis 10.10.2028
+    hinweis: Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    geprueft_am: 2026-11-21
   - id: SUP-014
     produkt: Microsoft 365 Apps auf Windows Server 2025
     office_auf_build: "26100"
@@ -145,8 +145,23 @@ termine:
     termin: 2020-10-13
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office
     geprueft_am: 2026-12-08
+  - id: SUP-022
+    produkt: Office 2021
+    programm: "Microsoft Office * 2021*"
+    termin: 2026-10-13
+    hinweis: Die Ausgabe Professional Plus führt Microsoft auf der Seite nicht einzeln auf
+    quelle: https://learn.microsoft.com/lifecycle/products/office-2021
+    geprueft_am: 2026-11-02
+  - id: SUP-023
+    produkt: Citrix VDA 7.15 LTSR
+    programm: "Citrix*Virtual Delivery Agent*"
+    version_beginnt: "7.15."
+    termin: 2022-08-15
+    hinweis: Ende des Supports
+    quelle: https://www.citrix.com/blogs/2022/06/22/planning-for-citrix-xenapp-and-xendesktop-7-15-end-of-life/
+    geprueft_am: 2026-12-28
 
-# Bekannte Produkte. Passt kein Termin von oben, meldet die App «kein belegter Termin».
+# Bekannte Produkte. Passt kein Termin von oben, meldet die App «kein belegter Termin». Ist die Version älter als eine mit Termin, hebt sie das hervor.
 ohne_termin:
   - name: Citrix VDA
     programm: "Citrix*Virtual Delivery Agent*"

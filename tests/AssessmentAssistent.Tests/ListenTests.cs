@@ -122,7 +122,7 @@ public sealed class ListenTests : IDisposable
     public void Mitgelieferte_Listen_stammen_von_den_Herstellern()
     {
         var l = Mitgeliefert();
-        Assert.All(l.Termine, t => Assert.Contains(new Uri(t.Quelle).Host, new[] { "learn.microsoft.com", "support.citrix.com" }));
+        Assert.All(l.Termine, t => Assert.Contains(new Uri(t.Quelle).Host, new[] { "learn.microsoft.com", "support.citrix.com", "www.citrix.com" }));
         Assert.Equal("learn.microsoft.com", new Uri(l.Ballast.Quelle).Host);
         Assert.Equal((31, 29), (l.Ballast.Dienste.Distinct().Count(), l.Ballast.Aufgaben.Distinct().Count()));
     }
