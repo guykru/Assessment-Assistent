@@ -350,7 +350,7 @@ function Read-Ballast {
         foreach ($d in @(Get-CimInstance -ClassName Win32_Service)) {
             # Dienste pro Benutzer tragen einen Sitzungsanhang und kommen mehrfach vor
             $name = Get-Bereinigt ("$($d.Name)" -replace '_[0-9a-f]{4,}$', '')
-            if (-not $dienste.Contains($name)) { $dienste[$name] = [ordered]@{ Name = $name; Start = "$($d.StartMode)"; Laeuft = $false } }
+            if (-not $dienste[$name]) { $dienste[$name] = [ordered]@{ Name = $name; Start = "$($d.StartMode)"; Laeuft = $false } }
             if ("$($d.State)" -eq 'Running') { $dienste[$name].Laeuft = $true }
         }
         $daten.Dienste = @($dienste.Values); $anzahl += $dienste.Count
@@ -576,7 +576,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             $stufe = Get-Stufe $e.Level
             foreach ($z in @(Get-Zeilen $e $q.Art)) {
                 $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse) -join '|'
-                if (-not $gruppen.Contains($k)) {
+                if (-not $gruppen[$k]) {
                     $gruppen[$k] = [ordered]@{ Quelle = $q.Quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
                         Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated }
                     $benutzer[$k] = @{}
@@ -611,7 +611,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             param($e)
             if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
             $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
-            if (-not $weitere.Contains($k)) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0 } }
+            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0 } }
             $weitere[$k].Anzahl++
         }
         if ($r.Grund) { $s.Grund = "Weitere Warnungen und Fehler: $($r.Grund)"; $luecken += "$($s.Name): $($r.Grund)" }
@@ -870,7 +870,7 @@ function Read-Ad {
 
     Invoke-Adteil $stand 'KrbtgtTage' 'Kennwort von krbtgt' {
         $k = @(Find-Eintraege $dom "(objectSid=$sid-502)" @('pwdlastset'))[0]
-        if ($k.pwdlastset -and [long]$k.pwdlastset[0] -gt 0) { $t = ($jetzt.ToUniversalTime() - [datetime]::FromFileTimeUtc([long]$k.pwdlastset[0])).TotalDays; [int]($t - $t % 1) }
+        if ($k.pwdlastset -and [long]$k.pwdlastset[0] -gt 0) { ($jetzt.ToUniversalTime() - [datetime]::FromFileTimeUtc([long]$k.pwdlastset[0])).Days }
     }
     Invoke-Adteil $stand 'Computerkontingent' 'Computer in die Domäne aufnehmen' { Get-Erster $kopf.'ms-ds-machineaccountquota' }
     Invoke-Adteil $stand 'Mindestlaenge' 'Mindestlänge der Kennwörter' { Get-Erster $kopf.minpwdlength }

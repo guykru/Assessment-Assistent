@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Projekt «Assessment Assistent»: Assessment-Werkzeug von fleXunite für Citrix- und Microsoft-Umgebungen.
-Repository: guykru/Assessment-Assistent (privat).
+Repository: guykru/Assessment-Assistent (seit 28.12.2026 öffentlich).
 Ausgangslage: `docs/Assessment-Assistent-Startanleitung.md`, Teil 3. Freigegebene Konzepte liegen unter `docs/superpowers/specs/`, Pläne unter `docs/superpowers/plans/`.
 
 ## Sprache

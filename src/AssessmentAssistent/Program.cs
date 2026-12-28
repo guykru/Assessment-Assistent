@@ -70,7 +70,6 @@ builder.Services.AddSingleton<Schreibsperre>();
 builder.Services.AddSingleton<Updatedienst>();
 builder.Services.AddSingleton(_ => new GitHubReleases(GitHubReleases.NeuerClient()));
 builder.Services.AddSingleton(Updatequelle.Eigene(umgebung));
-builder.Services.AddSingleton(Schluesselart.GitHub.Ablage(ordner));
 builder.Services.AddKeyedSingleton(Schluesselart.Ki.Name, Schluesselart.Ki.Ablage(ordner));
 builder.Services.AddSingleton<IKiDienst>(s => new KiDienst(KiDienst.NeuerClient(), s.GetRequiredKeyedService<ISchluesselablage>(Schluesselart.Ki.Name), KiDienst.Adresse));
 builder.Services.AddSingleton<IInstallierer>(

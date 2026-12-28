@@ -86,16 +86,24 @@ public sealed class Datenbank(string datei)
     private SqliteConnection Verbinde(SqliteOpenMode modus)
     {
         var v = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = Datei, Mode = modus, Pooling = !IstDemo && !Zwischendatei && modus == SqliteOpenMode.ReadWrite, ForeignKeys = true, DefaultTimeout = 5 }.ToString());
-        v.Open();
-        if (Zwischendatei)
+        try
         {
-            v.Fuehre("PRAGMA trusted_schema=OFF");
-            raw.sqlite3_limit(v.Handle, raw.SQLITE_LIMIT_ATTACHED, 0); // Von hier führt kein Weg zu den anderen Akten
+            v.Open();
+            if (Zwischendatei)
+            {
+                v.Fuehre("PRAGMA trusted_schema=OFF");
+                raw.sqlite3_limit(v.Handle, raw.SQLITE_LIMIT_ATTACHED, 0); // Von hier führt kein Weg zu den anderen Akten
+            }
+            // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
+            if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
+            v.Fuehre("PRAGMA secure_delete=ON");
+            return v;
         }
-        // Nur «wal» merkt sich die Datei, «truncate» gilt je Verbindung.
-        if (Journal != "wal" || modus == SqliteOpenMode.ReadWriteCreate) v.Fuehre("PRAGMA journal_mode=" + Journal);
-        v.Fuehre("PRAGMA secure_delete=ON");
-        return v;
+        catch
+        {
+            v.Dispose(); // Sonst bleibt eine unlesbare Datei offen, und Windows löscht keine offene Datei
+            throw;
+        }
     }
 
     /// <summary>Liest alles aus einem einzigen Stand, auch wenn daneben geschrieben wird.</summary>

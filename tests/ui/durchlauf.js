@@ -52,7 +52,7 @@ fs.writeFileSync(betriebszip, sammlerZip({ 'MGMT-01': {
 
 // Nachgestellter KI-Dienst und nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
 const GITHUB = 'http://127.0.0.1:5099/';
-let schluesselGilt = true;
+let gebremst = false;
 const KI_SCHLUESSEL = 'sk-ant-ERFUNDEN-1234567890-1234', kiAnfragen = [];
 const github = http.createServer((anfrage, antwort) => {
   if (anfrage.url.startsWith('/v1/messages')) {
@@ -65,7 +65,7 @@ const github = http.createServer((anfrage, antwort) => {
     });
     return;
   }
-  if (!schluesselGilt || anfrage.headers.authorization !== 'Bearer github_pat_ERFUNDEN123') { antwort.writeHead(401).end('{}'); return; }
+  if (gebremst || anfrage.headers.authorization) { antwort.writeHead(gebremst ? 403 : 401).end('{}'); return; }
   const arch = process.arch === 'arm64' ? 'arm64' : 'amd64';
   const datei = `AssessmentAssistent-99.0.0-docker-${arch}.tar.gz`;
   antwort.end(JSON.stringify({ tag_name: 'v99.0.0', body: 'Schnellerer Import.\n<img src=y onerror=alert(2)>', published_at: '2027-01-09T08:00:00Z',
@@ -636,16 +636,8 @@ async function durchlauf(page, app) {
   await bild('demo-aus');
 
   const updates = page.getByRole('region', { name: 'Updates' });
-  // Updates: Schlüssel eintragen, suchen, abgelaufener Schlüssel
-  await page.getByLabel('Leseschlüssel von GitHub').fill('mit Abstand');
-  await klick('Speichern', updates);
-  await page.getByText('Das ist kein Leseschlüssel von GitHub.').waitFor();
-  await page.getByLabel('Leseschlüssel von GitHub').fill('github_pat_ERFUNDEN123');
-  await bild('updates-schluessel');
-  await klick('Speichern', updates);
-  await text('Leseschlüssel gespeichert');
-  assert.equal(await page.getByLabel('Leseschlüssel von GitHub').count(), 0);
-  assert.ok(!(await page.content()).includes('ERFUNDEN123'));
+  // Updates: ohne Einrichtung suchen, danach zu viele Anfragen
+  assert.equal(await updates.getByRole('textbox').count(), 0);
   await klick('Nach Updates suchen');
   await page.getByText('Version 99.0.0 ist da').waitFor();
   await page.getByText('vom 09.01.2027, 48 MB').waitFor();
@@ -670,11 +662,9 @@ async function durchlauf(page, app) {
   await titel('Einstellungen');
   await page.unrouteAll({ behavior: 'ignoreErrors' }); // Eine Abfrage kann noch unterwegs sein
   await titel('Einstellungen');
-  schluesselGilt = false;
+  gebremst = true;
   await klick('Nach Updates suchen');
-  await text('Der Leseschlüssel ist ungültig oder abgelaufen. Bitte einen neuen eintragen.');
-  await klick('Schlüssel entfernen', updates);
-  await page.getByLabel('Leseschlüssel von GitHub').waitFor();
+  await text('GitHub nimmt im Moment keine weiteren Anfragen an. Bitte in einer Stunde noch einmal versuchen.');
 
   await klick('Demo-Modus einschalten');
   await titel('Wo stehen die Kunden?');

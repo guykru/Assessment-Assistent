@@ -247,7 +247,7 @@ function Get-Dn([string[]]$Namen) { @($Namen | ForEach-Object { "CN=$_,OU=Büro/
 function Get-Adbestand {
     $l = $script:lage
     @{ distinguishedname = $script:adDn; sid = 'S-1-5-21-1-2-3'; objectclass = @('top', 'domainDNS'); 'ms-ds-machineaccountquota' = $(if ($l.AdNull) { 0 } else { 10 }); minpwdlength = $(if ($l.AdNull) { 0 } else { 7 }); 'msds-logontimesyncinterval' = $l.AdIntervall }
-    New-Adeintrag 'krbtgt' 'user' 502 @{ useraccountcontrol = 514; pwdlastset = (Get-Date).AddDays(-912).ToFileTimeUtc() }
+    New-Adeintrag 'krbtgt' 'user' 502 @{ useraccountcontrol = 514; pwdlastset = (Get-Date).AddDays(-912.5).ToFileTimeUtc() }
     New-Adeintrag 'Gast' 'user' 501 @{ useraccountcontrol = $(if ($l.AdGast) { 544 } else { 546 }) }
     New-Adeintrag 'Chefkonto' 'user' 500
     New-Adeintrag 'a.beispiel.adm' 'user' 1101 @{ serviceprincipalname = @('MSSQLSvc/GEHEIM:1433', 'HTTP/GEHEIM') }

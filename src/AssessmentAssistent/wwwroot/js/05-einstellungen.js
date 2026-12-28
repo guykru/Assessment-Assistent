@@ -4,7 +4,6 @@ const zeitpunkt = text => new Date(text).toLocaleString('de-CH', { day: '2-digit
 
 function bereichUpdates(stand, demo) {
   const ort = h('div'), fund = h('div');
-  const neuZeichnen = tun => async () => { await tun(); await zeige(); };
 
   const suche = async () => {
     fund.replaceChildren();
@@ -32,20 +31,9 @@ function bereichUpdates(stand, demo) {
       h('div', { class: 'reihe' }, knopf('Jetzt aktualisieren', e => versuche(ort, aktualisiere, e.currentTarget), 'haupt'), knopf('Später', () => fund.replaceChildren())), meldung));
   };
 
-  let inhalt;
-  if (demo) inhalt = h('p', { class: 'meldung' }, 'Im Demo-Modus sind Updates gesperrt.');
-  else if (stand.schluesselVorhanden) inhalt = h('div', { class: 'reihe meldung' }, knopf('Nach Updates suchen', e => versuche(ort, suche, e.currentTarget)),
-    h('span', { class: 'leise klein' }, 'Leseschlüssel gespeichert'),
-    stand.schluesselAenderbar && knopf('Schlüssel entfernen', e => versuche(ort, neuZeichnen(() => api('updates/schluessel', 'DELETE')), e.currentTarget)));
-  else if (!stand.schluesselAenderbar) inhalt = h('p', { class: 'meldung' }, 'Für Updates braucht der Container einen Leseschlüssel. Die Anleitung steht in LIESMICH.md bei docker-compose.yml.');
-  else {
-    const feld = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false' });
-    inhalt = h('div', null, h('p', { class: 'meldung' }, 'Neue Versionen kommen aus dem privaten GitHub-Repository. Dafür braucht es einen Leseschlüssel.'),
-      h('label', null, 'Leseschlüssel von GitHub', feld),
-      h('p', { class: 'leise klein' }, 'Wird verschlüsselt auf diesem Gerät abgelegt und danach nicht mehr angezeigt. ',
-        h('a', { href: 'https://github.com/guykru/Assessment-Assistent/blob/main/docs/UPDATES.md', target: '_blank', rel: 'noreferrer' }, 'So erstellen Sie ihn')),
-      h('div', { class: 'reihe meldung' }, knopf('Speichern', e => versuche(ort, neuZeichnen(() => api('updates/schluessel', 'PUT', { schluessel: feld.value })), e.currentTarget), 'haupt')));
-  }
+  const inhalt = demo ? h('p', { class: 'meldung' }, 'Im Demo-Modus sind Updates gesperrt.')
+    : h('div', { class: 'reihe meldung' }, knopf('Nach Updates suchen', e => versuche(ort, suche, e.currentTarget)),
+      h('span', { class: 'leise klein' }, 'Neue Versionen kommen von GitHub. Die App fragt nur auf Klick.'));
   return h('section', { class: 'karte schmal', 'aria-label': 'Updates' },
     h('div', { class: 'reihe' }, h('h2', null, 'Updates'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, `Installiert: Version ${stand.version}`)),
     stand.letztesErgebnis && h('p', { class: 'meldung' }, h('b', null, stand.letztesErgebnis)), fund, inhalt, ort);

@@ -13,7 +13,7 @@ Der Assessment Assistent macht aus einer Citrix- und Microsoft-Umgebung in kurze
 - eine Seite mit drei Befunden für «Die Zweitmeinung» (bestätigt)
 - den vollen Bericht für das Festpreis-Assessment (bestätigt)
 
-Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt). Die Regelsammlung ist der eigentliche Wert und bleibt privat (bestätigt).
+Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt). Die Regelsammlung ist der eigentliche Wert (bestätigt). Seit dem 28.12.2026 ist sie mit dem Repository öffentlich (bestätigt).
 
 ## 2. Ziele, Nicht-Ziele, Scheitern
 
@@ -60,7 +60,7 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 | Zusatz | Demo-Modus | Nach dem Vorbild von Release Master, in den Einstellungen ein- und ausschaltbar | bestätigt |
 | Zusatz | Docker | Zusätzliche Variante neben den Paketen für Mac und Windows, mit SQLite in einem Ordner auf dem Gerät | bestätigt |
 | Zusatz | Installationspaket | Ein einfaches Paket für Mac und Windows schon nach Etappe 3 | bestätigt |
-| Zusatz | Updates | Per Klick direkt aus dem privaten GitHub-Repository, mit einem Leseschlüssel auf dem Gerät | bestätigt |
+| Zusatz | Updates | Per Klick direkt von GitHub. Seit das Repository öffentlich ist (28.12.2026), ohne Leseschlüssel | bestätigt |
 | Zusatz | Weitere Auswertungen | Alle acht vorgeschlagenen Ideen gehören in die erste Version | bestätigt |
 | Zusatz | Entra ID lesen | Mit dem offiziellen PowerShell-Modul von Microsoft, wenn es beim Kunden schon installiert ist | bestätigt |
 
@@ -204,7 +204,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 
 - Eine Akte lässt sich als eine Datei ausgeben und auf einem anderen Laptop einlesen: Rohdaten, Ergebnisse, Bearbeitungen, benutzter Regelstand und benutzte Einstellungen. Gebaut mit Etappe 12.
 - Die Datei ist mit einem Passwort verschlüsselt, mindestens 12 Zeichen. Die App schlägt eines vor und speichert es nicht. Jede Änderung an der Datei fällt beim Einlesen auf (bestätigt mit Teilplan F).
-- GitHub-Leseschlüssel und KI-Schlüssel stehen nie in der Datei. Schwellen und Warnfrist des anderen Geräts bleiben unverändert.
+- Der KI-Schlüssel steht nie in der Datei. Schwellen und Warnfrist des anderen Geräts bleiben unverändert.
 - Beim Einlesen einer schon vorhandenen Akte fragt die App nach: ersetzen oder abbrechen. Kein Zusammenführen (bestätigt mit Teilplan F). Die App stellt vorher beide Stände gegenüber.
 
 ### Einstellungen
@@ -452,17 +452,15 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 ### Update-Funktion
 
 - Einstellungen, Bereich «Updates»: «Nach Updates suchen» und «Jetzt aktualisieren». Ohne Klick fragt die App GitHub nie an (Annahme)
-- Quelle sind die Releases des privaten Repositorys, mit einem Leseschlüssel (bestätigt)
-- Der Schlüssel ist ein «Fine-grained personal access token» nur für dieses Repository, mit Leserecht auf «Contents» (Annahme)
-- Ablage: Windows über den Datenschutz des Benutzerkontos (DPAPI), Mac im Schlüsselbund, Docker als Secret-Datei (Annahme). Er steht nie in Datenbank, Akte, weitergegebener Akte, Protokoll oder Fehlermeldung und wird nach dem Speichern nicht mehr angezeigt
+- Quelle sind die öffentlichen Releases des Repositorys, ohne Leseschlüssel (bestätigt, Guy, 28.12.2026). Wird das Repository wieder privat, finden installierte Apps keine Updates mehr
+- GitHub begrenzt Anfragen ohne Anmeldung je Internetanschluss. Die App meldet das verständlich
 - Jedes Update trägt eine Signatur, die App prüft sie vor der Installation. Vorbild ist `Update/UpdateSignature.cs` aus Release Master (Annahme). Der private Schlüssel dafür liegt nur als Geheimnis bei GitHub
 - Vor jedem Update sichert die App die Datenbank (Annahme)
-- Ein abgelaufener Schlüssel ergibt eine klare Meldung. Die App läuft ohne Schlüssel normal weiter
 - Im Demo-Modus gesperrt, wie in Release Master
 - Ein Container kann sich nicht selbst ersetzen. In Docker zeigt die App die neue Version und den Befehl zum Aktualisieren (Annahme)
 
 - Vor dem Löschen eines Kunden entstandene Sicherungen darf es danach nicht mehr geben: Die App hält höchstens eine und entfernt sie beim Löschen, sonst nach 14 Tagen (Annahme)
-- Das Docker-Abbild kommt als Datei im Release auf das Gerät, damit derselbe Schlüssel genügt (Annahme)
+- Das Docker-Abbild kommt als Datei im Release auf das Gerät, damit auch dafür die Signatur gilt (Annahme)
 
 ## 21. KI-Hinweise zu Ereignissen (bestätigt am 26.12.2026)
 
@@ -474,7 +472,7 @@ Guy möchte auch zu Warnungen und Fehlern ohne geprüfte Regel eine mögliche Ur
 - Auch der Name einer Quelle kann den Kunden verraten, etwa bei selbst entwickelten Programmen. Vor dem Senden zeigt die App deshalb genau, was übertragen wird (Annahme)
 - Jeder Hinweis trägt «KI-Vermutung, nicht geprüft». In einen Bericht kommt er erst, wenn der Berater ihn übernimmt, und bleibt dort gekennzeichnet (Annahme)
 - Standard ist ausgeschaltet. Eingeschaltet wird je Akte, sobald der Kunde zugestimmt hat (Annahme)
-- Für den Schlüssel des KI-Dienstes gilt dasselbe wie für den Leseschlüssel in Abschnitt 20
+- Ablage des Schlüssels für den KI-Dienst: Windows über den Datenschutz des Benutzerkontos (DPAPI), Mac im Schlüsselbund, Docker als Secret-Datei (Annahme). Er steht nie in Datenbank, Akte, weitergegebener Akte, Protokoll oder Fehlermeldung und wird nach dem Speichern nicht mehr angezeigt
 - Der Sammler ist nicht betroffen, er überträgt weiterhin nichts
 - Im Demo-Modus gesperrt (Annahme)
 

@@ -17,8 +17,8 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 
 | | Punkt | So wird geprüft | Wer | Datum |
 |---|---|---|---|---|
-| [ ] | GitHub baut wieder | [Zahlung oder Ausgabenlimit](https://github.com/settings/billing) klären. Bis dahin laufen dort weder Tests noch Pakete | Guy | |
-| [ ] | Sammler unter Windows PowerShell 5.1 | Der Ablauf bei GitHub startet `tests/sammler-windows.ps1`. Bisher lief der Sammler nur mit PowerShell 7 unter Linux | GitHub | |
+| [x] | GitHub baut wieder | Seit das Repository öffentlich ist, laufen Tests und Pakete | GitHub | 28.12.2026 |
+| [ ] | Sammler unter Windows PowerShell 5.1 | Der Ablauf bei GitHub startet `tests/sammler-windows.ps1`. Er liest dort einen echten Windows Server, die App liest das ZIP, das Fenster lässt sich aufbauen | GitHub | |
 | [ ] | Kunde signiert den Sammler selbst | Nach `sammler/SIGNIEREN.txt` auf einem Testsystem mit der Vorgabe «AllSigned» signieren und starten | Guy | |
 | [ ] | Sammler im Constrained Language Mode | Auf einem Testsystem mit AppLocker oder WDAC starten. Erwartet: Textmodus statt Fenster, ZIP mit Inhalt. Bisher nur nachgestellt geprüft | Guy | |
 | [ ] | Worker ohne dauerhafte Festplatte | Einen Worker lesen, der in den letzten Tagen neu gestartet ist. Unter «Ereignisse» steht «seit letztem Start» und ein kurzer Zeitraum | Guy | |

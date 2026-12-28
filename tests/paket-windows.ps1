@@ -40,13 +40,11 @@ Start-Process $programm
 Warte $VersionAlt
 $json = @{ ContentType = 'application/json' }
 Invoke-RestMethod "$url/api/akten" -Method Post @json -Body '{"name":"Muster AG"}' | Out-Null
-Invoke-RestMethod "$url/api/updates/schluessel" -Method Put @json -Body '{"schluessel":"github_pat_ERFUNDEN123"}' | Out-Null
 Pruefe ((Invoke-RestMethod "$url/api/updates/suchen" -Method Post).neu.version -eq $VersionNeu) 'Neue Version gefunden'
 Invoke-RestMethod "$url/api/updates/aktualisieren" -Method Post | Out-Null
 Warte $VersionNeu
 Pruefe (@(Invoke-RestMethod "$url/api/akten").name -contains 'Muster AG') 'Akte ist nach dem Update noch da'
 Pruefe ((Invoke-RestMethod "$url/api/updates").letztesErgebnis -like "Aktualisiert auf*") 'App meldet das Update'
-Pruefe ((Invoke-RestMethod "$url/api/updates").schluesselVorhanden) 'Leseschlüssel ist noch da'
 Stop-Process $github
 
 Setup '/x' $Neu # Auch hier läuft sie noch

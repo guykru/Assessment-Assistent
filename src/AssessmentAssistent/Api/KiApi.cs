@@ -5,6 +5,7 @@ using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Api;
 
+public sealed record SchluesselEingabe(string? Schluessel);
 public sealed record ZustimmungEingabe(bool Erteilt);
 public sealed record HinweisEingabe(string? Quelle, int Id, bool NameGeprueft);
 public sealed record UebernahmeEingabe(bool Uebernommen);
