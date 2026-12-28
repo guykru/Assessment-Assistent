@@ -1,5 +1,7 @@
 # Teilplan A2: Pakete, Docker und Updates (Etappen 3b und 3c)
 
+> **Nachtrag 28.12.2026:** Der Leseschlüssel für Updates ist entfallen, das Repository ist öffentlich. Was hier dazu steht, gilt nicht mehr.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Die App lässt sich auf Mac und Windows per Symbol starten, läuft als Docker-Container und holt sich neue Versionen auf Klick aus dem privaten Repository.

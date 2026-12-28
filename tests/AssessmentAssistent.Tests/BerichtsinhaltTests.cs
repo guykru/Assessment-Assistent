@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
@@ -432,7 +433,8 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     /// <summary>Zwei Worker mit Windows Server 2016, dessen Support am 12.01.2027 endet, und mit abweichenden Programmen.</summary>
-    private void BewerteUmgebung(string bewertetAm = "2026-12-26T11:00:00Z", int programme = 1, object? zertifikate = null)
+    /// <param name="bewertetAm">Ortszeit: Der Stichtag ist der Tag, der beim Berater gilt, egal in welcher Zeitzone.</param>
+    private void BewerteUmgebung(string bewertetAm = "2026-12-26T12:00:00", int programme = 1, object? zertifikate = null)
     {
         object Version(int worker) => new
         {
@@ -443,7 +445,7 @@ public sealed class BerichtsinhaltTests : IDisposable
         if (zertifikate is not null) zip.Bereich("CTX-W001", "zertifikate", zertifikate).Bereich("CTX-W002", "zertifikate", null, "nicht gelesen", "Zugriff verweigert");
         new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
         new Bewertungen(_test.Db).Bewerten(_id, Satz);
-        _test.Fuehre($"UPDATE bewertung SET am='{bewertetAm}'");
+        _test.Fuehre($"UPDATE bewertung SET am='{DateTime.Parse(bewertetAm, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal).ToUniversalTime().AlsText()}'");
     }
 
     private Auswertungsteil Teil(string titel) => Sammle().Auswertungen!.Single(a => a.Titel == titel);
@@ -464,8 +466,9 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Theory]
-    [InlineData("2026-12-26T11:00:00Z", "noch 17 Tage", "26.12.2026")]
-    [InlineData("2027-01-13T11:00:00Z", "abgelaufen", "13.01.2027")]
+    [InlineData("2026-12-26T00:01:00", "noch 17 Tage", "26.12.2026")]
+    [InlineData("2026-12-26T23:59:00", "noch 17 Tage", "26.12.2026")]
+    [InlineData("2027-01-13T12:00:00", "abgelaufen", "13.01.2027")]
     public void Stichtag_ist_das_Datum_der_Bewertung(string bewertetAm, string stand, string stichtag)
     {
         BewerteUmgebung(bewertetAm);

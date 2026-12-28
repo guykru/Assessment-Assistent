@@ -1,6 +1,6 @@
 # Assessment Assistent: Konzept der ersten Version
 
-Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026, Ergänzung vom gleichen Tag (Demo-Modus, Abschnitt 18; acht weitere Auswertungen, Abschnitt 19; neue Etappen, Abschnitt 12) ebenfalls freigegeben · Grundlage: `docs/Assessment-Assistent-Startanleitung.md`
+Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026, Ergänzung vom gleichen Tag (Demo-Modus, Abschnitt 18; acht weitere Auswertungen, Abschnitt 19; neue Etappen, Abschnitt 12) ebenfalls freigegeben · Nachgeführt am 28.12.2026 nach der fünften Prüfung · Grundlage: die Startanleitung von Guy. Sie ist nicht Teil des Repositorys
 
 **Kennzeichnung:** «bestätigt» = von Guy am 26.12.2026 entschieden oder in der Startanleitung als bestätigt geführt. «Annahme» = Vorschlag, gilt mit der Freigabe dieses Konzepts als angenommen. «offen» = noch zu klären, mit Angabe bis wann.
 
@@ -20,7 +20,7 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 ### Ziele der ersten Version
 
 - Vier Prüfbereiche: Defender und FSLogix auf Citrix-Workern, lokales Active Directory, Entra ID (bestätigt, Punkt 4)
-- Regeln für Einstellungen, jede mit öffentlicher Herstellerquelle und Prüfdatum
+- Regeln für Einstellungen, jede mit öffentlicher Herstellerquelle und Stand der Quelle
 - Ereignisprotokolle auswerten: Abstürze, Office-Add-ins, Profile, Dienste, Defender, Citrix VDA
 - Import, Dashboard, Befundliste, Präsentationsansicht, eine Seite, voller Bericht als Word und PDF
 - Akte als Datei an einen Kollegen übergeben (bestätigt, Punkt 3)
@@ -55,7 +55,7 @@ Später soll die vierteljährliche Wiederholung ein Abo ermöglichen (bestätigt
 | 7 | Eigentum | Das Werkzeug gehört Guy. fleXunite erhält ein schriftliches Nutzungsrecht | bestätigt, Schriftstück offen |
 | 8 | Name | Kurze Websuche fand kein gleichnamiges Produkt. Markenregister nicht geprüft | offen bis vor dem Marktauftritt |
 | 9 | Dashboard | Für den Berater, dazu eine Präsentationsansicht für das Kundengespräch | bestätigt |
-| 10 | Schwelle für Ereignisse | Gleicher Absturz auf mindestens 3 Workern oder 10-mal in 14 Tagen, in den Einstellungen änderbar | bestätigt |
+| 10 | Schwelle für Ereignisse | Gleicher Absturz auf mindestens 3 Workern oder 10-mal im gewählten Zeitraum (Standard 14 Tage), in den Einstellungen änderbar | bestätigt |
 | 11 | Zeitraum der Ereignisse | Standard 14 Tage, beim Start des Sammlers änderbar, höchstens 30 Tage | bestätigt |
 | Zusatz | Demo-Modus | Nach dem Vorbild von Release Master, in den Einstellungen ein- und ausschaltbar | bestätigt |
 | Zusatz | Docker | Zusätzliche Variante neben den Paketen für Mac und Windows, mit SQLite in einem Ordner auf dem Gerät | bestätigt |
@@ -238,12 +238,13 @@ schwere: hoch               # hoch | mittel | tief
 begruendung: Warum das wichtig ist, in einem Satz
 massnahme: Was zu tun ist, in einem Satz
 quelle: https://PLATZHALTER-HERSTELLERSEITE
-geprueft_am: 2026-12-26
+stand_der_quelle: 2026-12-26
 ```
 
-- Ohne `quelle` und `geprueft_am` wird eine Regel nicht geladen (bestätigt).
+- Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen (bestätigt).
+- `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt. App und Berichte nennen ihn «Stand der Quelle», nicht «geprüft am» (bestätigt, Guy, 28.12.2026).
 - Vier Ergänzungen zum Aufbau aus der Arbeit am Plan (Annahme): `vergleich: hoechstens` für Obergrenzen, `standardwert` für Einstellungen, die nicht gesetzt sind, `nur_wenn` für «nicht anwendbar», und mehrere Pfade, von denen der erste vorhandene zählt. Fehlt eine Einstellung und kennt die Regel keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».
-- Ist `geprueft_am` älter als die Warnfrist, warnt die App (Annahme).
+- Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
 - Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
 
@@ -255,9 +256,9 @@ geprueft_am: 2026-12-26
 
 ## 9. Ereignisprotokolle
 
-Massgebend ist die Liste der Ereignisse in der Startanleitung, Teil E, mit Quelle und Stand je ID. Einträge mit «noch prüfen» werden erst zu Regeln, wenn eine Herstellerquelle vorliegt (bestätigt durch die feste Regel).
+Massgebend sind die Regeln in `regeln/ereignisse/`, mit Quelle und Stand je ID. Ein Ereignis wird erst zur Regel, wenn eine Herstellerquelle vorliegt (bestätigt durch die feste Regel).
 
-**Schwelle (bestätigt, Punkt 10):** Ein Ereignis wird zum Befund, wenn der gleiche Absturz auf mindestens 3 Workern auftritt oder 10-mal im gelesenen Zeitraum. Beide Werte sind in den Einstellungen änderbar und im Befund als «Erfahrungswert fleXunite» ausgewiesen. Anpassung nach dem ersten Test.
+**Schwelle (bestätigt, Punkt 10):** Ein Ereignis wird zum Befund, wenn der gleiche Absturz auf mindestens 3 Workern auftritt oder 10-mal im gewählten Zeitraum, unabhängig von dessen Länge. Hochgerechnet wird nie. Beide Werte sind in den Einstellungen änderbar und im Befund als «Erfahrungswert fleXunite» ausgewiesen. Anpassung nach dem ersten Test.
 
 **Fallen, die das Programm behandeln muss:**
 
@@ -419,7 +420,7 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 |---|---|---|---|
 | Worker untereinander vergleichen | Schon gelesene Versionen und Einstellungen, dazu Windows-Updates. Reine Auswertung in der App | Wie Modus «Worker» | Keine Herstellervorgabe. Ergebnis ist ein Hinweis, keine Abweichung (Annahme) |
 | Anmeldedauer in Phasen | Citrix Monitor Service: Brokering, HDX, Authentifizierung, Gruppenrichtlinien, Skripte, Profil, interaktive Sitzung. Ersatz ohne Citrix-Zugriff: nur Dauer der Gruppenrichtlinien aus dem Protokoll GroupPolicy/Operational | Leserolle in Citrix, z. B. Read Only Administrator | [Phasen, Citrix](https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2607-ltsr/director/troubleshoot-deployments/user-issues/user-logon.html), [Ereignisse 8001 und 5016, Microsoft](https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-vista/cc749336(v=ws.10)) |
-| Support-Ende | Gelesene Versionen gegen eine gepflegte Terminliste | Wie Modus «Worker» | Jeder Termin braucht Quelle und Prüfdatum wie eine Regel. 19 Termine belegt in `listen/support-ende.yaml`, Vorwarnung 365 Tage als «Erfahrungswert fleXunite» (bestätigt) |
+| Support-Ende | Gelesene Versionen gegen eine gepflegte Terminliste | Wie Modus «Worker» | Jeder Termin braucht Quelle und Stand der Quelle wie eine Regel. 23 Termine belegt in `listen/support-ende.yaml`, Vorwarnung 365 Tage als «Erfahrungswert fleXunite» (bestätigt) |
 | Auslastung | Citrix Monitor Service, historische Werte für CPU, Speicher und Sitzungen | Wie Anmeldedauer | Eine Momentaufnahme entfällt, weil Citrix [Stundenwerte 30 Tage aufbewahrt](https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/director/data-retention.html) |
 | Unnötiger Ballast | Dienste, geplante Aufgaben, Autostarts des Computers | Wie Modus «Worker» | [Empfehlungen von Microsoft für VDI](https://learn.microsoft.com/windows-server/remote/remote-desktop-services/remote-desktop-services-vdi-optimize-configuration), gilt für Server 2016 bis 2025 und Windows 10 und 11 |
 | FSLogix-Container | Freigabe der Container: Anzahl, Grösse, letzte Änderung, freier Platz | Leserecht auf die Freigabe | [Microsoft](https://learn.microsoft.com/en-us/fslogix/troubleshooting-container-size-space) empfiehlt einen Alarm unter 20 % freiem Platz |
@@ -454,7 +455,7 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 - Einstellungen, Bereich «Updates»: «Nach Updates suchen» und «Jetzt aktualisieren». Ohne Klick fragt die App GitHub nie an (Annahme)
 - Quelle sind die öffentlichen Releases des Repositorys, ohne Leseschlüssel (bestätigt, Guy, 28.12.2026). Wird das Repository wieder privat, finden installierte Apps keine Updates mehr
 - GitHub begrenzt Anfragen ohne Anmeldung je Internetanschluss. Die App meldet das verständlich
-- Jedes Update trägt eine Signatur, die App prüft sie vor der Installation. Vorbild ist `Update/UpdateSignature.cs` aus Release Master (Annahme). Der private Schlüssel dafür liegt nur als Geheimnis bei GitHub
+- Jedes Update trägt eine Signatur, die App prüft sie vor der Installation. Vorbild ist `Update/UpdateSignature.cs` aus Release Master (Annahme). Der private Schlüssel dafür liegt nur bei GitHub, in der Umgebung `release`. Sie gilt nur für Tags `v*` und braucht die Freigabe von Guy
 - Vor jedem Update sichert die App die Datenbank (Annahme)
 - Im Demo-Modus gesperrt, wie in Release Master
 - Ein Container kann sich nicht selbst ersetzen. In Docker zeigt die App die neue Version und den Befehl zum Aktualisieren (Annahme)

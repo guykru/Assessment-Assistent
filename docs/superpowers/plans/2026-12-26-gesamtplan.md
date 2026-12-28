@@ -2,6 +2,8 @@
 
 Stand: 26.12.2026 · Status: freigegeben von Guy am 26.12.2026 · Grundlage: `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`
 
+Nachgeführt am 28.12.2026: Das Repository ist öffentlich, die App liest Updates ohne Leseschlüssel.
+
 Dieser Plan legt Reihenfolge, Abhängigkeiten und Schnittstellen aller Etappen fest. Die Aufgaben im Einzelnen stehen in Teilplänen. Der erste ist fertig: `2026-12-26-teilplan-a-kern.md` (Etappen 1 bis 3).
 
 **Warum nicht alle Etappen im Detail?** Etappen 4 bis 10 hängen von Regeln, Testbericht oder Mockups ab, die es noch nicht gibt. Aufgaben dafür wären geraten. Jeder weitere Teilplan entsteht direkt vor seinen Etappen und wird einzeln freigegeben.
@@ -14,7 +16,7 @@ Dieser Plan legt Reihenfolge, Abhängigkeiten und Schnittstellen aller Etappen f
 | 2 Import und Akte | ZIP einlesen, Akte anlegen, bewerten, löschen | A | Etappe 1 |
 | 3 Befundliste, Befund bearbeiten, Demo-Modus | Erste bedienbare App mit erfundenen Daten | A | Etappe 2, Mockup Demo-Modus |
 | 3b Installationspaket und Docker | App ohne Terminal starten, Docker-Variante mit SQLite | A2 | Etappe 3 |
-| 3c Update-Funktion | Updates per Klick aus GitHub | A2 | Etappe 3b, Mockup, Leseschlüssel von Guy |
+| 3c Update-Funktion | Updates per Klick aus GitHub | A2 | Etappe 3b, Mockup |
 | 4 Sammler «Worker» und Gruppenrichtlinien | Skript mit Fenster und Textmodus | B | ZIP-Format aus Abschnitt 4 |
 | 5 Ereignisprotokolle | Stabilität pro Akte, Befunde nach Schwelle, KI-Hinweise auf Klick zu Ereignissen ohne Regel (Konzept Abschnitt 21) | B | Etappen 2 und 4, Ereignis-IDs geklärt |
 | 6 Dashboard, eine Seite, voller Bericht | Word und PDF, voller Durchlauf | C | Etappen 3 und 5 |
@@ -49,7 +51,7 @@ Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheide
 | KI-Hinweise: Anbieter, Modell | Entschieden: Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026) | Kosten rund 3 US-Cent pro Hinweis (eigene Schätzung) |
 | Ereignis-IDs mit «noch prüfen» | Geklärt im Teilplan B, offen bleibt 1002 | Quelle nötig, sonst kein Befund |
 | Regeln und Personennamen zu AD und Entra ID | Entschieden: je 15 Regeln, Namen kommen ins ZIP (bestätigt, Guy, 26.12.2026) | Teilplan E |
-| Belege für Support-Ende | Erledigt mit Etappe 7 | Offen: genaue Termine der Citrix LTSR |
+| Belege für Support-Ende | Erledigt mit Etappe 7, ergänzt am 28.12.2026 | 23 Termine in `listen/support-ende.yaml` |
 | Testmandant für Entra ID, Rolle «Globaler Leser», Zustimmung | Erster Lauf beim Kunden | Guy |
 | Leserolle in Citrix, Leserecht auf die Freigabe der Container | Erster Lauf beim Kunden | Kunde |
 | Test beim Kunden, PR 3 | Freigabe des Sammlers | Guy |
@@ -105,7 +107,7 @@ pruefsummen.txt       <SHA-256>  <Pfad mit Schrägstrich>, für jede Datei ausse
 
 ## 5. Inhalt der späteren Teilpläne
 
-- **A2 (3b, 3c):** Konzept Abschnitt 20. Docker zusammen mit den Paketen, weil Bau und Veröffentlichung derselbe Ablauf sind. Updates direkt danach, damit jede weitere Etappe ohne Neuinstallation bei Guy ankommt. Zu testen: Der Leseschlüssel taucht in keiner Datei, Antwort und Meldung auf. Bei einer Weiterleitung geht er nicht an einen anderen Host. Ein Paket mit falscher Signatur wird nicht installiert. Akten überstehen ein Update, auch in Docker.
+- **A2 (3b, 3c):** Konzept Abschnitt 20. Docker zusammen mit den Paketen, weil Bau und Veröffentlichung derselbe Ablauf sind. Updates direkt danach, damit jede weitere Etappe ohne Neuinstallation bei Guy ankommt. Der Leseschlüssel ist seit dem 28.12.2026 entfallen. Bei einer Weiterleitung geht er nicht an einen anderen Host. Ein Paket mit falscher Signatur wird nicht installiert. Akten überstehen ein Update, auch in Docker.
 - **B (4, 5):** Sammler mit Leseliste, Rückfrage, Fenster nach `docs/mockups/sammler-gui/` und Textmodus. Bereinigung und Fehlergründe nach dem Versuch in PR 3, neu geschrieben. Test, dass das Skript keinen ändernden Befehl enthält. Testbericht ohne Inhalte. Paket mit SHA-256. Auswertung der Ereignisse mit den fünf Fallen aus Konzept Abschnitt 9.
 - **C (6):** Startseite und Kundenakte nach `B1` und `B2`, eine Seite und voller Bericht nach `B4` und `B5` als Word und PDF. Akte abschliessen und wieder öffnen.
 - **D (7, 8):** Mockup zuerst. Danach die acht Auswertungen aus Konzept Abschnitt 19.

@@ -15,7 +15,7 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -25,6 +25,13 @@ jobs:
 
       - name: Tests
         run: dotnet test tests/AssessmentAssistent.Tests -c Release
+
+      # Der Stichtag eines Berichts ist der Tag vor Ort. West und Ost von hier liegt er an einem anderen Datum.
+      - name: Tests in anderen Zeitzonen
+        run: |
+          for zone in America/Los_Angeles Pacific/Auckland; do
+            TZ=$zone dotnet test tests/AssessmentAssistent.Tests -c Release --no-build
+          done
 
       - name: Sammler mit Attrappen
         run: bash tests/sammler.sh

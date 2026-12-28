@@ -1,5 +1,7 @@
 # Teilplan F: Präsentation, Übergabe, Auslieferung (Etappen 11 und 12)
 
+> **Nachtrag 28.12.2026:** Der Leseschlüssel für Updates ist entfallen, das Repository ist öffentlich. Was hier dazu steht, gilt nicht mehr.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Der Berater zeigt dem Kunden eine Akte ohne andere Kundennamen, gibt eine Akte verschlüsselt an eine andere Person weiter, und die erste Version ist bereit für die Abnahme.

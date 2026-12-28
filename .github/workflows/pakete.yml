@@ -181,6 +181,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, mac-apple-chip, docker]
     runs-on: ubuntu-latest
+    # Hier liegt der Signierschlüssel. Nur Tags dürfen die Umgebung nutzen, und Guy gibt jeden Lauf frei, siehe docs/UPDATES.md.
+    environment: release
     timeout-minutes: 15
     permissions:
       contents: write
