@@ -542,7 +542,11 @@ function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung
 }
 
 function Read-Ereignis([int]$Tage, [string]$Computer) {
-    $ziel = @{}; if ($Computer) { $ziel = @{ ComputerName = $Computer } }
+    $ziel = @{}
+    if ($Computer) {
+        $ziel = @{ ComputerName = $Computer }
+        $netz = Get-Netzfehler $Computer 'Worker'; if ($netz) { return New-NichtGelesen $netz }
+    }
     $jetzt = Get-Date; $von = $jetzt.AddDays(-1 * $Tage)
     $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0
 
@@ -1158,6 +1162,23 @@ function Test-ImNetz([string]$Name) {
     [bool]($env:USERDNSDOMAIN -and $Name.ToUpper().EndsWith(".$env:USERDNSDOMAIN".ToUpper()))
 }
 
+# Private Adressen, das eigene Gerät und Adressen, die nur im selben Netzabschnitt gelten. Alles andere kann im Internet liegen.
+function Test-PrivateAdresse([string]$Ip) {
+    if ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$') { return $Ip -match '^(10|127|172\.(1[6-9]|2\d|3[01])|192\.168)\.' }
+    $Ip -match '^(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):[0-9a-f:]*(%\w+)?$' -or $Ip -eq '::1'
+}
+
+# Leer heisst erlaubt. Eine Freigabe darf anders heissen als die eigene Domäne, wenn ihr Name nur auf private Adressen zeigt.
+function Get-Netzfehler([string]$Name, [string]$Was) {
+    if ($Was -ne 'Freigabe' -and -not (Test-ImNetz $Name)) { return "«$Name» steht nicht im Netz des Kunden. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben." }
+    if (Test-PrivateAdresse $Name) { return '' }
+    $adressen = @()
+    if ($Name -notmatch '^[\d.]+$') { try { $adressen = @(Resolve-DnsName -Name $Name | Where-Object { "$($_.Type)" -match '^A(AAA)?$' } | ForEach-Object { "$($_.IPAddress)" }) } catch { $adressen = @() } }
+    if ($adressen.Count -and @($adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count -eq 0) { return '' }
+    if ($Name -match '\.core\.') { return "Azure Files liest der Sammler nur über einen privaten Endpunkt. «$Name» zeigt ins Internet oder liess sich nicht auflösen." }
+    "Der Sammler liest nur im Netz des Kunden. «$Name» zeigt ins Internet oder liess sich nicht auflösen."
+}
+
 # Gilt nur für diesen Prozess: kein Umweg über einen Proxy, und TLS 1.2 auch auf älteren Systemen
 function Set-Direktverbindung {
     [Net.WebRequest]::DefaultWebProxy = $null
@@ -1289,6 +1310,7 @@ $script:NurImNetz = 'Der Delivery Controller muss im Netz des Kunden stehen. Bit
 function Read-Citrix([string]$Controller) {
     if (Test-CitrixCloud $Controller) { return New-NichtGelesen 'Citrix Cloud liegt im Internet und wird nicht abgefragt' }
     if (-not (Test-ImNetz $Controller)) { return New-NichtGelesen $script:NurImNetz }
+    $netz = Get-Netzfehler $Controller 'Controller'; if ($netz) { return New-NichtGelesen $netz }
     try { Set-Direktverbindung } catch { return New-NichtGelesen (Get-Grund $_) }
 
     # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
@@ -1411,7 +1433,10 @@ function Get-Freigabeplatz([string]$Freigabe) {
 # Das Verzeichnis antwortet nur dann verlässlich, wenn es das eigene Konto und das feste Konto «krbtgt» (502) kennt
 function Test-Verzeichnis([string]$Eigene) { (Find-Verzeichniskonto $Eigene) -and (Find-Verzeichniskonto ($Eigene -replace '-\d+$', '-502')) }
 
+function Get-Freigabeserver([string]$Freigabe) { @($Freigabe -replace '^\\\\', '' -split '\\')[0] }
+
 function Read-Container([string]$Freigabe) {
+    $netz = Get-Netzfehler (Get-Freigabeserver $Freigabe) 'Freigabe'; if ($netz) { return New-NichtGelesen $netz }
     $ebene = @($Freigabe); $dateien = @(); $gesperrt = 0; $gruende = @(); $nicht = @()
     # Direkt in der Freigabe und in höchstens zwei Ebenen von Ordnern
     foreach ($tiefe in 0, 1, 2) {
@@ -1527,13 +1552,16 @@ function Get-Angabe([string]$Text) { $Text.Trim() -replace '\\+$', '' }
 function Get-Auftragsfehler([hashtable]$Auftrag) {
     if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
     foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." }
-        if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." } }
+        if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." }
+        $netz = Get-Netzfehler $w 'Worker'; if ($netz) { return $netz } }
     if ($Auftrag.Modus -ne 'Verwaltungsserver') { return '' }
     $c = $Auftrag.DeliveryController; $f = $Auftrag.Containerfreigabe
     if ($c -and $c -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,253}$') { return 'Beim Delivery Controller bitte nur den Namen angeben, zum Beispiel ddc01.firma.example.' }
     if ($c -and (Test-CitrixCloud $c)) { return 'Der Delivery Controller muss im Netz des Kunden stehen. Citrix Cloud liegt im Internet und wird nicht abgefragt.' }
     if ($c -and -not (Test-ImNetz $c)) { return $script:NurImNetz }
+    if ($c) { $netz = Get-Netzfehler $c 'Controller'; if ($netz) { return $netz } }
     if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
+    if ($f) { return Get-Netzfehler (Get-Freigabeserver $f) 'Freigabe' }
     ''
 }
 

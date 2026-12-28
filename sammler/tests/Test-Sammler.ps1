@@ -568,6 +568,26 @@ Pruefe 'Andere Modi rufen das Modul nie auf' (@(Get-Graphrufe).Count -eq 0)
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
 function Angabe([string]$C, [string]$F) { Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); DeliveryController = $C; Containerfreigabe = $F } }
 $falsch = @(@('ddc01/x', ''), @('http://ddc01', ''), @('ddc01 x', ''), @('kunde.cloud.com', ''), @('ddc.fremd.example', ''), @('8.8.8.8', ''), @('', 'C:\Profile'), @('', '\\srv'), @('', '\\srv\a"b'), @('', '\\srv\a\..\b')) | Where-Object { -not (Angabe $_[0] $_[1]) }
+# Nur im Netz des Kunden: Der Name entscheidet, danach jede Adresse, die DNS dazu nennt
+$netz = @(@('10.1.2.3', $true), @('172.16.0.1', $true), @('172.32.0.1', $false), @('192.168.1.5', $true), @('192.169.1.5', $false), @('8.8.8.8', $false), @('fd12:3456::1', $true), @('fe80::1%4', $true), @('2001:db8::1', $false), @('::ffff:8.8.8.8', $false), @('127.0.0.1', $true), @('::1', $true), @('', $false), @('10.1.2', $false), @('10.1.2.3.example.com', $false))
+Pruefe 'Netz: nur private Adressen' (@($netz | Where-Object { (Test-PrivateAdresse $_[0]) -ne $_[1] }).Count -eq 0)
+$azure = 'konto.file.core.windows.net'
+foreach ($n in @('öffentlich', @('20.60.1.2')), @('keine', @()), @('gemischt', @('10.1.2.3', '20.60.1.2'))) {
+    Set-Lage @{ Dns = @{ $azure = $n[1] } }; $null = Get-Freigabezugriffe
+    Pruefe "Netz: Azure Files, Adresse $($n[0]), wird abgelehnt" ((Angabe '' "\\$azure\profile") -match 'nur über einen privaten Endpunkt.*konto')
+    $c = Read-Container "\\$azure\profile"
+    Pruefe "Netz: Azure Files, Adresse $($n[0]), vor dem Verbinden nochmals geprüft" ($c.Status -eq 'nicht gelesen' -and $c.Grund -match 'privaten Endpunkt' -and @(Get-Freigabezugriffe).Count -eq 0)
+}
+Set-Lage @{ Dns = @{ $azure = @('10.1.2.3') } }
+Pruefe 'Netz: Azure Files über einen privaten Endpunkt ist erlaubt' (-not (Angabe '' "\\$azure\profile"))
+Set-Lage @{ Dns = @{ 'profile' = @('20.60.1.2'); 'vda09' = @('20.60.1.2'); 'vda08' = @() } }
+Pruefe 'Netz: kurzer Name, der ins Internet zeigt, wird abgelehnt' ((Angabe '' '\\profile\x') -match '«profile»' -and (Angabe 'vda09' '') -match '«vda09»')
+function Worker([string]$N) { Get-Auftragsfehler @{ Modus = 'Worker'; Zielordner = $w.Ziel; Worker = @($N) } }
+Pruefe 'Netz: Worker ausserhalb der eigenen Domäne, mit öffentlicher Adresse oder ohne Antwort' (@('vda.example.com', '8.8.8.8', 'vda09', 'vda08' | Where-Object { -not (Worker $_) }).Count -eq 0)
+Pruefe 'Netz: Worker im Netz des Kunden' (@('vda01', 'vda01.geheim.test', '192.168.1.5' | Where-Object { Worker $_ }).Count -eq 0)
+$vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'vda09'
+Pruefe 'Netz: Worker wird vor dem Verbinden nochmals geprüft' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match 'Netz des Kunden' -and @(Get-Abfragen).Count -eq $vorher)
+Set-Lage
 Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.geheim.test' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
 # --- Textmodus ---
 function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }

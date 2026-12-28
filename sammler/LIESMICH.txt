@@ -34,6 +34,9 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             Änderung, freier Platz. Nötig ist Leserecht auf die
                             Freigabe und alle Ordner darin. Der freie Platz ist nur
                             bei \\server\freigabe lesbar, ohne Unterordner.
+                            Azure Files liest der Sammler nur über einen privaten
+                            Endpunkt, nie über das Internet. Ein DFS-Pfad verrät
+                            nicht, wohin er zeigt: Bitte prüfen Sie ihn selbst.
   Active Directory          Kennwortregeln, Administratorgruppen und auffällige Konten.
                             Die Namen der auffälligen Konten kommen ins ZIP. Gelesen
                             wird die Domäne des Kontos, das den Sammler startet. Ein
@@ -77,6 +80,8 @@ Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort
   Leserecht auf die Ereignisprotokolle und die Firewallregel
   «Remote-Ereignisprotokollverwaltung».
+  Der Sammler fragt zuerst DNS. Zeigt ein Name nicht nur auf private Adressen,
+  verbindet er sich nicht.
 
 Gruppenrichtlinien
   Ihre Einstellungen liegen im ZIP, die App von fleXunite bewertet sie noch nicht.
