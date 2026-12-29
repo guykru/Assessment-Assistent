@@ -70,10 +70,15 @@ function Get-FremdeTypen($Quelltext, $Liste) {
 # Die Stellen mit Netzzugriff stehen wörtlich fest: nur GET, zum Delivery Controller ohne Umleitung. Vom Modul Microsoft Graph sind nur vier Befehle erlaubt
 function Get-FremdeAnfragen($Quelltext) {
     $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
+    $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList ''Ziel'', $Tage, $Vermutung -SessionOption $option -AsJob'
+    $option = 'New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -ProxyAccessType NoProxyServer'
     $mg = @{ 'Connect-MgGraph -ContextScope Process -NoWelcome' = 'Connect-Mandant'; 'Get-MgContext' = 'Connect-Mandant'; 'Disconnect-MgGraph' = 'Disconnect-Mandant'
         'Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable' = 'Get-Graph' }
     foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
         if ($c.GetCommandName() -match '^(Invoke-(WebRequest|RestMethod)|iwr|irm|curl|wget|Start-BitsTransfer)$' -and ($c.Extent.Text -ne $fest -or (Get-Funktion $c) -ne 'Get-CitrixSeite')) { $c.Extent.Text }
+        # Auf andere Systeme geht nur dieses Skript, ohne Profil, ohne Proxy und ohne Kennwort
+        if ($c.GetCommandName() -match '^(Invoke-Command|icm|New-PSSession|Enter-PSSession|Start-Job)$' -and $c.Extent.Text -ne $ziel) { $c.Extent.Text }
+        if ($c.GetCommandName() -eq 'New-PSSessionOption' -and $c.Extent.Text -ne $option) { $c.Extent.Text }
         if ($c.GetCommandName() -match '^\w+-Mg' -and $mg[$c.Extent.Text] -ne (Get-Funktion $c)) { $c.Extent.Text }
     }
 }
@@ -145,7 +150,7 @@ function New-Zertifikat([string]$Name, [string]$Aussteller, [int]$Tage, [string[
         EnhancedKeyUsageList = @($Zwecke | Where-Object { $_ } | ForEach-Object { New-Objekt @{ FriendlyName = 'x'; ObjectId = $_ } }) } }
 
 $script:registry = @{
-    'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; RegisteredOwner = 'erika.muster' }
+    'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; EditionID = 'ServerStandard'; RegisteredOwner = 'erika.muster' }
     'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' = @{ VersionToReport = '16.0.17928.20000'; UpdateChannel = 'http://officecdn.example/x'; ProductReleaseIds = 'O365ProPlusRetail,VisioProRetail'; EmailAddress = 'erika@muster.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' = $null
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\A' = @{ DisplayName = 'Beispiel Virtual Delivery Agent'; DisplayVersion = '2402'; Publisher = 'Beispiel' }
@@ -156,11 +161,12 @@ $script:registry = @{
     'HKLM:\SOFTWARE\FSLogix\Profiles\Sessions\S-1-5-21-1-2-3-1105' = @{ ProfilePath = 'C:\Users\erika.muster' }
     'HKLM:\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-1-2-3-1105' = @{ Enabled = 0 }
     'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' = $null
+    'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent' = $null
     'HKLM:\SOFTWARE\Policies\Microsoft\Edge' = @{ StartupBoostEnabled = 0; HomepageLocation = 'https://GEHEIM.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
-function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') } | Sort-Object) }
+function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
 function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
@@ -171,7 +177,7 @@ function Get-Item { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Force)
 function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     if ((Get-Sichtbar) -notcontains $LiteralPath) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'fehlt' 0))) }
     $w = $script:registry[$LiteralPath]; if (-not $w) { return }
-    $o = New-Objekt $w; $o | Add-Member PSPath $LiteralPath; $o }
+    $o = New-Objekt $w; if ($script:lage.Windows -and $LiteralPath -like '*Windows NT\CurrentVersion') { $o.InstallationType, $o.EditionID = $script:lage.Windows }; $o | Add-Member PSPath $LiteralPath; $o }
 # Freigabe mit FSLogix-Containern. Grösse in GB, Alter in Tagen.
 $script:freigabe = @(
     @('S-1-5-21-1-2-3-1105_erika.muster\Profile_erika.muster.VHDX', 5, 1), @('hans.beispiel_S-1-5-21-1-2-3-1106\Profile_hans.beispiel.vhdx', 15, 100), @('hans.beispiel_S-1-5-21-1-2-3-1106\ODFC_hans.beispiel.vhdx', 30, 100),

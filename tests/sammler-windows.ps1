@@ -61,6 +61,50 @@ try {
 catch { Pruefe "Verwaltungsserver: $($_.Exception.Message)" $false }
 finally { Remove-Item -LiteralPath $ordner -Recurse -Force }
 
+# 2c. Ein anderes System lesen, über WinRM auf diesem Rechner. Das Konto ist neu und hat kein Profil: So zeigt sich, ob der Lauf eines anlegt.
+$name = 'sammlertest'; $kennwort = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+function Get-Profile { @(Get-ChildItem -LiteralPath (Split-Path $env:PUBLIC -Parent) -Force | ForEach-Object { $_.Name }) + @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' | ForEach-Object { $_.PSChildName }) | Sort-Object }
+function Get-Fernlaeufe { @(Get-Process -Name wsmprovhost -ErrorAction SilentlyContinue).Count }
+try {
+    $null = Enable-PSRemoting -Force -SkipNetworkProfileCheck
+    $null = New-LocalUser -Name $name -Password $kennwort -AccountNeverExpires
+    Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $name
+    $konto = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\$name", $kennwort)
+    # Der Aufruf des Sammlers bleibt, wie er ist. Nur das Konto kommt dazu.
+    function Invoke-Command { Microsoft.PowerShell.Core\Invoke-Command @args -Credential $konto }
+    $profile = Get-Profile; $laeufe = Get-Fernlaeufe
+    foreach ($vermutung in 'Server', 'Worker') {
+        $auftrag = Start-Ziel 'localhost' $vermutung 1; $null = Wait-Job $auftrag -Timeout 300
+        $e = $null; try { $antwort = @(Receive-Job $auftrag); $e = $antwort[0] | ConvertFrom-Json } catch { Write-Host "Fehler: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" }
+        Pruefe "Ziel als ${vermutung}: ein Text, Rolle und Administratorrechte" ($antwort.Count -eq 1 -and $e.Rolle -eq $vermutung -and $e.Administrator -and $e.System -eq $env:COMPUTERNAME)
+        foreach ($b in $e.Bereiche) { Write-Host "    $($b.Bereich): $($b.Status) $($b.Grund -replace [regex]::Escape($env:COMPUTERNAME), '[entfernt]')" }
+        foreach ($n in 'defender', 'version') { Pruefe "Ziel als ${vermutung}: $n hat einen Stand" (@($e.Bereiche | Where-Object { $_.Bereich -eq $n -and $_.Status -ne 'nicht gelesen' -and $_.Inhalt }).Count -eq 1) }
+        Remove-Job $auftrag -Force
+    }
+    # Windows räumt den Prozess auf dem Ziel erst kurz nach dem Ende weg
+    foreach ($i in 1..20) { if ((Get-Fernlaeufe) -le $laeufe) { break }; Start-Sleep -Seconds 1 }
+    Pruefe "Auf dem Ziel läuft danach nichts mehr ($(Get-Fernlaeufe) statt $laeufe)" ((Get-Fernlaeufe) -le $laeufe)
+    $neu = @(Compare-Object $profile (Get-Profile) | ForEach-Object { $_.InputObject })
+    Pruefe "Auf dem Ziel entsteht kein Profil ($($neu -join ', '))" ($neu.Count -eq 0)
+    # Gegenprobe: Ohne die Einstellung des Sammlers entsteht eines. Sonst würde die Prüfung nichts belegen.
+    $null = Invoke-Command -ComputerName localhost -ScriptBlock { 1 }
+    Start-Sleep -Seconds 3
+    Pruefe 'Gegenprobe: ohne «NoMachineProfile» entsteht ein Profil' (@(Compare-Object $profile (Get-Profile)).Count -gt 0)
+    # So melden sich Systeme, die nicht antworten oder das Konto nicht zulassen
+    foreach ($n in 'gibtsnicht-sammler', '127.0.0.9') {
+        $auftrag = Start-Ziel $n 'Server' 1; $null = Wait-Job $auftrag -Timeout 120
+        try { $null = Receive-Job $auftrag } catch { Write-Host "    ${n}: $($_.FullyQualifiedErrorId) / $($_.CategoryInfo.Category) / $($_.Exception.ErrorCode) / $($_.Exception.GetType().Name)" }
+        Remove-Job $auftrag -Force
+    }
+    $gross = ConvertTo-Json @{ a = 'x' * 5MB }; Pruefe 'Grosse Antworten lassen sich lesen' ((ConvertFrom-Json $gross).a.Length -eq 5MB)
+}
+catch { Pruefe "Anderes System: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" $false }
+finally {
+    Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.LocalPath -like "*\$name*" } | Remove-CimInstance -ErrorAction SilentlyContinue
+    Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
+    Remove-Item function:Invoke-Command -ErrorAction SilentlyContinue
+}
+
 # 3. Das Fenster lässt sich mit dem echten WPF aufbauen. Gezeigt wird es nicht.
 try {
     . "$wurzel\sammler\Sammler.ps1"

@@ -18,6 +18,9 @@
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
         'Start-Sleep'      = @('Get-CitrixSeite')
+        # Liest ein anderes System: schickt dieses Skript dorthin, wo es nur im Speicher läuft
+        'Invoke-Command'   = @('Start-Ziel')
+        'New-PSSessionOption' = @('Start-Ziel')
         # Fragt DNS, ob ein Name im Netz des Kunden liegt
         'Resolve-DnsName'  = @('Get-Netzfehler')
         # Nur Modus «Entra ID»: anmelden, lesen mit GET, abmelden

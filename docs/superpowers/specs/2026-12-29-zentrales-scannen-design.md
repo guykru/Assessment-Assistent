@@ -1,6 +1,6 @@
 # Zentral scannen: Konzept
 
-Stand: 29.12.2026 · Status: **offen, zur Freigabe durch Guy** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitte 6, 7 und 8
+Stand: 29.12.2026 · Status: **von Guy freigegeben am 29.12.2026** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitte 6, 7 und 8
 
 «bestätigt» = Guy hat entschieden. «Annahme» = gilt mit der Freigabe. «offen» = noch zu klären.
 

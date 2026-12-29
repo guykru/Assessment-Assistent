@@ -13,6 +13,8 @@
     Worker, Verwaltungsserver oder EntraId. Ohne Angabe wählen Sie im Fenster.
 .PARAMETER Tage
     Zeitraum der Ereignisse, 1 bis 30 Tage. Standard 14.
+.PARAMETER Vermutung
+    Nur intern, zusammen mit dem Modus «Ziel»: So liest der Verwaltungsserver ein anderes System.
 .PARAMETER Worker
     Namen weiterer Worker. Von ihnen werden nur Ereignisse gelesen.
 .PARAMETER DeliveryController
@@ -33,8 +35,9 @@
 #>
 # Urheberhinweis: offen
 param(
-    [ValidateSet('Worker', 'Verwaltungsserver', 'EntraId')][string]$Modus,
+    [ValidateSet('Worker', 'Verwaltungsserver', 'EntraId', 'Ziel')][string]$Modus,
     [ValidateRange(1, 30)][int]$Tage = 14,
+    [ValidateSet('', 'Worker', 'Server')][string]$Vermutung,
     [string[]]$Worker,
     [string]$DeliveryController,
     [string]$Containerfreigabe,
@@ -1630,6 +1633,41 @@ function Invoke-Bereich([hashtable]$Schritt, [scriptblock]$Aktion) {
     $e
 }
 
+# =====================================================================
+# Andere Systeme lesen, vom Verwaltungsserver aus
+# =====================================================================
+
+# Worker, Server oder Arbeitsplatz. Persönliche Arbeitsplätze heissen oft wie ihre Benutzer und werden nur gezählt.
+function Get-Rolle([string]$Vermutung) {
+    $w = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    # «ServerRdsh» ist Windows 11 für mehrere Sitzungen
+    if ("$($w.InstallationType)" -eq 'Client' -and "$($w.EditionID)" -ne 'ServerRdsh') { return 'Arbeitsplatz' }
+    if ($Vermutung -eq 'Worker' -or (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent')) { return 'Worker' }
+    'Server'
+}
+
+# Läuft auf dem anderen System, nur im Speicher. Bereinigt wird schon hier. Zurück geht ein einziger Text.
+function Read-Ziel([int]$Tage, [string]$Vermutung) {
+    $rolle = Get-Rolle $Vermutung; $name = ''; $bereiche = @()
+    if ($rolle -ne 'Arbeitsplatz') {
+        $name = Get-Systemname $env:COMPUTERNAME
+        $Auftrag = @{ Modus = 'Worker'; Tage = $Tage; Worker = @() }
+        $bereiche = @(foreach ($s in @(Get-Schritte $Auftrag | Where-Object { $rolle -eq 'Worker' -or $script:Serverbereiche -contains $_.Bereich })) {
+                $e = Invoke-Bereich $s $s.Lesen; $inhalt = ''
+                if ($e.Daten) { $inhalt = ConvertTo-Json -InputObject $e.Daten -Depth 8 }
+                [ordered]@{ Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = @($e.NichtLesbar); Anzahl = $e.Anzahl; Millisekunden = $e.Millisekunden; Inhalt = $inhalt }
+            })
+    }
+    ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Bereiche = $bereiche }) -Depth 4 -Compress
+}
+$script:Serverbereiche = 'defender', 'version', 'zertifikate'
+
+# Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
+function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage) {
+    $option = New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -ProxyAccessType NoProxyServer
+    Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList 'Ziel', $Tage, $Vermutung -SessionOption $option -AsJob
+}
+
 # Volle Angabe und kurzer Servername, für die letzte Sicherung im Testbericht
 function Get-Angabenamen([hashtable]$Auftrag) {
     $c = "$($Auftrag.DeliveryController)"; $f = "$($Auftrag.Containerfreigabe)"
@@ -2275,7 +2313,8 @@ RK5CYII=
 
 $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
-if ($MyInvocation.InvocationName -ne '.') {
+if ($Modus -eq 'Ziel') { Read-Ziel $Tage $Vermutung }
+elseif ($MyInvocation.InvocationName -ne '.') {
     Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
         DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe
         ActiveDirectory = $(if ($OhneActiveDirectory) { $false }); Gruppenrichtlinien = $(if ($Gruppenrichtlinien) { $true }) } $Textmodus

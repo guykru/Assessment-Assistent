@@ -21,13 +21,16 @@ if (-not $Eingeschraenkt) {
     Ohne 'Syntax von 5.1' (Get-NeueSyntax $q)
     Ohne 'BOM und CRLF' (Get-Schreibweise $skript)
     Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
-    $frei = @($liste.NurIn.Keys | Where-Object { $_ -ne 'Invoke-WebRequest' -or ($liste.NurIn[$_] -join ',') -ne 'Get-CitrixSeite' })
+    $frei = @($liste.NurIn.Keys | Where-Object { ($_ -ne 'Invoke-WebRequest' -or ($liste.NurIn[$_] -join ',') -ne 'Get-CitrixSeite') -and ($_ -ne 'Invoke-Command' -or ($liste.NurIn[$_] -join ',') -ne 'Start-Ziel') })
     Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $frei) -match '\bNet\.|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
     $b = Read-Quelltext 'function Get-CitrixSeite { Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Post -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt }; irm x'
     $m = Read-Quelltext 'function Get-Graph { Invoke-MgGraphRequest -Method POST -Uri $adresse -OutputType Hashtable }; Get-MgUser; function Connect-Mandant { Connect-MgGraph -Scopes a }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-WebRequest' }).Count
     Pruefe 'Netz: Invoke-WebRequest nur in Get-CitrixSeite, nur GET, ohne Umleitung' ($n -eq 1 -and @(Get-FremdeAnfragen $q).Count -eq 0 -and @(Get-FremdeAnfragen $b).Count -eq 2)
 
+    $z = Read-Quelltext 'function Start-Ziel { Invoke-Command -ComputerName x -ScriptBlock { 1 }; New-PSSessionOption -SkipCACheck; Start-Job { 1 } }'
+    $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-Command' }).Count
+    Pruefe 'Andere Systeme: nur dieses Skript, nur in Start-Ziel, ohne Profil und ohne Kennwort' ($n -eq 1 -and @(Get-FremdeAnfragen $z).Count -eq 3)
     Pruefe 'Entra: nur GET, kein anderer Befehl des Moduls erlaubt' (@($q.Ast.Extent.Text -split '\n' -match '\bInvoke-MgGraphRequest -').Count -eq 1 -and @(Get-FremdeAnfragen $m).Count -eq 3)
     $f = @(Find-Ast $q.Ast 'FunctionDefinitionAst' | Where-Object { $_.Name -eq 'Find-Eintraege' })[0].Extent.Text
     Pruefe 'AD: Die Feldliste geht immer mit der Suche mit, ohne Ausweg auf alle Felder' ($f -match 'DirectorySearcher -ArgumentList \$wurzel, \$Filter, \$Felder' -and $f -notmatch '\bcatch\b|AddRange')
@@ -240,6 +243,30 @@ $neu = @(Get-Abfragen | Select-Object -Skip $vorher)
 Pruefe 'Weiterer Worker: jede Abfrage geht an diesen Worker' ($e.Status -eq 'gelesen' -and $e.Daten.LetzterStart -and @($neu | Where-Object { $_.Computer -ne 'CTX-W002' }).Count -eq 0)
 Pruefe 'Höchstens 30 Tage in jeder Abfrage' (@($neu | Where-Object { $_.XPath -match '<= (\d+)' -and [long]$Matches[1] -gt 2592000000 }).Count -eq 0)
 Set-Lage; Set-Kultur 'en-US'
+
+# --- Ein Ziel, vom Verwaltungsserver aus gelesen ---
+function Rolle([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; Get-Rolle $Vermutung }
+Pruefe 'Rolle: Server ohne Citrix' ((Rolle @{} 'Server') -eq 'Server' -and (Rolle @{} '') -eq 'Server')
+Pruefe 'Rolle: Worker am Schlüssel von Citrix oder nach dem Delivery Controller' ((Rolle @{ Vda = $true } 'Server') -eq 'Worker' -and (Rolle @{} 'Worker') -eq 'Worker')
+Pruefe 'Rolle: Windows-Client ist ein Arbeitsplatz, auch mit Citrix' ((Rolle @{ Vda = $true; Windows = 'Client', 'Enterprise' } 'Worker') -eq 'Arbeitsplatz')
+Pruefe 'Rolle: Windows mit mehreren Sitzungen ist kein Arbeitsplatz' ((Rolle @{ Vda = $true; Windows = 'Client', 'ServerRdsh' } '') -eq 'Worker')
+function Ziel([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; $t = Read-Ziel 14 $Vermutung; $r = ConvertFrom-Json $t; $r | Add-Member Text $t; $r }
+$z = Ziel @{ Vda = $true } 'Server'
+Pruefe 'Ziel: Worker liefert alle acht Bereiche' ($z.System -eq 'CTX-W001' -and $z.Rolle -eq 'Worker' -and $z.Administrator -eq $true -and
+    (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,fslogix,version,zertifikate,teams-edge,ballast,anmeldung,ereignis' -and @($z.Bereiche | Where-Object { $_.Status -ne 'gelesen' }).Count -eq 0)
+Pruefe 'Ziel: Inhalt ist derselbe Text wie bei einem Lauf am Gerät' ((@($z.Bereiche)[0].Inhalt | ConvertFrom-Json).Einstellungen.MAPSReporting -eq 2 -and @($z.Bereiche)[3].Inhalt -eq (ConvertTo-Json -InputObject (Read-Zertifikate).Daten -Depth 8) -and @($z.Bereiche)[0].Anzahl -eq 6)
+Pruefe 'Ziel: gewählte Tage gelten auch dort' ((@($z.Bereiche)[7].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 14)
+Pruefe 'Ziel: ohne Personen, SIDs und Schlüssel' ($z.Text -notmatch 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1')
+$z = Ziel @{ Admin = $false } 'Server'; $d = @($z.Bereiche)[0]
+Pruefe 'Ziel: Server liefert genau drei Bereiche, mit Lücken' ($z.Rolle -eq 'Server' -and (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,version,zertifikate' -and $z.Administrator -eq $false -and
+    $d.Status -eq 'teilweise' -and $d.Grund -match '^Ausschlüsse' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath')
+$z = Ziel @{ DefenderAus = $true } 'Server'; $d = @($z.Bereiche)[0]
+Pruefe 'Ziel: nicht gelesener Bereich ohne Inhalt, mit Grund' ($d.Status -eq 'nicht gelesen' -and -not $d.Inhalt -and $d.Grund -match 'Defender-Dienst')
+$vorher = @(Get-Abfragen).Count; $z = Ziel @{ Windows = 'Client', 'Enterprise' } 'Worker'
+Pruefe 'Ziel: Arbeitsplatz wird weder gelesen noch genannt' ($z.Rolle -eq 'Arbeitsplatz' -and @($z.Bereiche).Count -eq 0 -and $z.Text -notmatch 'CTX-W001' -and @(Get-Abfragen).Count -eq $vorher)
+Set-Lage @{ Antworten = @('J') }; $null = Get-Ausgabe; $t = @(& $skript 'Ziel' 3 'Worker'); $z = $t[0] | ConvertFrom-Json
+Pruefe 'Ziel: Skript mit Angaben nach Position gibt genau einen Text aus, ohne Fenster und Frage' ($t.Count -eq 1 -and $z.Rolle -eq 'Worker' -and (@($z.Bereiche)[7].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 3 -and -not (Get-Ausgabe))
+Set-Lage
 
 # --- Gruppenrichtlinien ---
 function Gpo([hashtable]$Lage) {

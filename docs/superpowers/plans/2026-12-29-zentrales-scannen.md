@@ -14,7 +14,7 @@
 
 **Lieferung:** ein Branch, ein Pull Request, ein Commit pro Task
 
-**Stand:** offen, zur Freigabe durch Guy. Vorher kein Code
+**Stand:** von Guy freigegeben am 29.12.2026, Bau mit Opus 5.6
 
 ## Global Constraints
 
