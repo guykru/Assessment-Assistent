@@ -1,6 +1,6 @@
 # Programme auf Sicherheit und Aktualität prüfen: Konzept
 
-Stand: 29.12.2026 · Status: **zur Freigabe** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitte 5, 7, 8, 11 und 19
+Stand: 29.12.2026 · Status: **von Guy freigegeben am 29.12.2026** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitte 5, 7, 8, 11 und 19
 
 «bestätigt» = Guy hat entschieden. «Annahme» = gilt mit der Freigabe. «offen» = noch zu klären.
 
@@ -37,9 +37,9 @@ Guy will wissen, ob die installierten Programme bekannte Sicherheitslücken habe
 
 | Variante | Vorteil | Nachteil | Vorschlag |
 |---|---|---|---|
-| **A. Tägliche Liste bei GitHub, die App lädt sie per Klick** | Aktuell. Die App lädt immer die ganze Liste, der Abruf verrät nichts über den Kunden | Täglicher Ablauf bei GitHub, Pflege einzelner Produkte von Hand | **Empfohlen, Karte an Guy offen** |
-| B. Die App fragt das US-Verzeichnis NVD | Kein eigener Ablauf | Programmnamen des Kunden gehen ins Internet. Seit April 2026 ergänzt NIST nur noch ausgewählte Lücken | Nicht empfohlen |
-| C. Liste nur mit neuen Versionen der App | Keine neue Verbindung | Oft Wochen alt | Nicht empfohlen |
+| **A. Tägliche Liste bei GitHub, die App lädt sie per Klick** | Aktuell. Die App lädt immer die ganze Liste, der Abruf verrät nichts über den Kunden | Täglicher Ablauf bei GitHub, Pflege einzelner Produkte von Hand | **Gewählt (bestätigt mit der Freigabe)** |
+| B. Die App fragt das US-Verzeichnis NVD | Kein eigener Ablauf | Programmnamen des Kunden gehen ins Internet. Seit April 2026 ergänzt NIST nur noch ausgewählte Lücken | Verworfen |
+| C. Liste nur mit neuen Versionen der App | Keine neue Verbindung | Oft Wochen alt | Verworfen |
 
 ### Quellen
 
@@ -115,6 +115,5 @@ VER-001 bis VER-006 bleiben. Sie sagen, ob ein Produkt noch unterstützt wird, d
 
 ## 8. Offen
 
-- Entscheid zur Datenquelle (Abschnitt 4)
 - Wer die Einträge von Hand pflegt (Abschnitt 5)
 - Ob die echten Namen in der Programmliste zu den Mustern passen, besonders Citrix VDA. Zeigt der erste Lauf beim Kunden

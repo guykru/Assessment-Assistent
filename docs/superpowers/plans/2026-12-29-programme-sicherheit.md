@@ -14,7 +14,7 @@
 
 **Lieferung:** ein Branch, ein Pull Request, ein Commit pro Task
 
-**Stand:** zur Freigabe
+**Stand:** von Guy freigegeben am 29.12.2026, Bau mit Opus 5.6
 
 ## Global Constraints
 
@@ -141,6 +141,6 @@
 
 ## Was Guy tun muss
 
-1. Datenquelle wählen, Konzept, Plan und Mockups freigeben
+1. Erledigt am 29.12.2026: Datenquelle, Konzept, Plan und Mockups freigegeben
 2. Nach Task 1 die Einteilung der Produkte bestätigen
 3. Entscheiden, wer Einträge von Hand pflegt
