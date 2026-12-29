@@ -115,6 +115,12 @@ Bestätigt mit dem Teilplan B (26.12.2026):
 - Von weiteren Workern liest der Sammler nur Ereignisse, im Netz des Kunden. Nicht erreichbar heisst «nicht gelesen»
 - Neben der festen Liste zählt er alle übrigen Warnungen und Fehler aus denselben vier Protokollen, aber nur Quelle, ID, Stufe und Anzahl
 - Ein Abbruch wirkt nach dem laufenden Leseschritt
+
+Bestätigt am 29.12.2026, Einzelheiten in `2026-12-29-zentrales-scannen-design.md`:
+
+- Im Modus «Verwaltungsserver» liest der Sammler auf Wunsch weitere Server und Worker übers Netz des Kunden (WinRM). Er schlägt sie aus Citrix und Active Directory vor, ausgewählt wird im Fenster oder im Textmodus
+- Er läuft auf den Zielen nur im Speicher und legt dort keine Datei und kein Profil an
+- Persönliche Arbeitsplätze zählt er nur und nennt sie nie mit Namen
 - `Sammler-starten.cmd` umgeht die Execution Policy nur für diesen Aufruf, beim Paket «Kunde signiert selbst» nicht
 
 Offen:
@@ -125,7 +131,7 @@ Offen:
 
 | Modus | Läuft auf | Liest | Stand |
 |---|---|---|---|
-| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory (abwählbar) | bestätigt |
+| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory (abwählbar). Auf Wunsch weitere Systeme: Worker mit allen acht Bereichen, gewöhnliche Server mit Defender, Versionen und Zertifikaten | bestätigt |
 | Worker | Citrix-Worker, Ereignisse auf mehreren Workern | Defender, FSLogix, Versionen, Ereignisprotokolle | bestätigt |
 | Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten, bedingter Zugriff, Inhaber von 14 Rollen mit hohen Rechten | bestätigt |
 
@@ -195,6 +201,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 ### Import
 
 - Prüft die Prüfsummen im ZIP. Stimmen sie nicht, wird nicht importiert.
+- Liest ZIP-Format 1 und 2. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle: Worker, Server oder Verwaltungsserver (bestätigt, 29.12.2026).
 - Ordnet das ZIP über den Modus einer Akte zu. Fehlende Modi zeigt die Akte als fehlend an.
 - Bereiche mit «nicht gelesen» führen bei den betroffenen Regeln zum Ergebnis «nicht prüfbar».
 - Kein Kunde ist vorausgewählt. Das Ergebnis nennt Kunde und Systeme.
@@ -230,7 +237,7 @@ Regeln liegen als einzelne Dateien im Ordner `regeln/`, getrennt vom Programm (b
 id: FSL-001
 titel: Kurzer Titel der Regel
 bereich: fslogix            # fslogix | defender | version | ereignis | ad | entra
-gilt_fuer: citrix-worker
+gilt_fuer: citrix-worker    # oder server, verwaltungsserver, entra-id, auch [citrix-worker, server]
 pfad: Name der gelesenen Einstellung
 vergleich: gleich           # gleich | mindestens | enthaelt | fehlt | anzahl
 sollwert: PLATZHALTER
@@ -244,6 +251,8 @@ stand_der_quelle: 2026-12-26
 - Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen (bestätigt).
 - `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt. App und Berichte nennen ihn «Stand der Quelle», nicht «geprüft am» (bestätigt, Guy, 28.12.2026).
 - Vier Ergänzungen zum Aufbau aus der Arbeit am Plan (Annahme): `vergleich: hoechstens` für Obergrenzen, `standardwert` für Einstellungen, die nicht gesetzt sind, `nur_wenn` für «nicht anwendbar», und mehrere Pfade, von denen der erste vorhandene zählt. Fehlt eine Einstellung und kennt die Regel keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».
+- 20 Regeln zu Defender und Versionen gelten auch für gewöhnliche Server. Der Befund nennt Worker und Server getrennt (Umfang bestätigt am 29.12.2026, fachliche Bestätigung der Regeln offen).
+- Support-Ende und Zertifikate zählen Worker und Server, alle übrigen Auswertungen nur Worker (bestätigt, 29.12.2026).
 - Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
 - Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
