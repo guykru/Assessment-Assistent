@@ -12,15 +12,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Einträge laden
         run: |
-          mkdir -p /tmp/cve && cd /tmp/cve
+          mkdir -p /tmp/cve && cd /tmp/cve 
           url=$(gh api repos/CVEProject/cvelistV5/releases --jq '[.[].assets[]|select(.name|test("all_CVEs_at_midnight"))][0].browser_download_url'); echo "$url"
           curl -sfL "$url" -o a.zip && ls -la a.zip && unzip -q a.zip && rm a.zip
           find . -name '*.zip' -exec sh -c 'unzip -q "$1" && rm "$1"' _ {} \;
           du -sh .
       - name: Zählen
-        run: time python3 -I tools-probe/probe.py /tmp/cve
-      - name: winget
-        run: |
-          for p in g/Google/Chrome m/Mozilla/Firefox m/Mozilla/Firefox/ESR a/Adobe/Acrobat/Reader/64-bit 7/7zip/7zip n/Notepad++/Notepad++ v/VideoLAN/VLC p/PuTTY/PuTTY w/WinSCP/WinSCP o/Oracle/JavaRuntimeEnvironment o/Oracle/JDK/21 t/TeamViewer/TeamViewer z/Zoom/Zoom c/Citrix/Workspace c/Citrix/Workspace/LTSR m/Microsoft/Edge m/Microsoft/Teams m/Microsoft/FSLogix m/Microsoft/DotNet/Runtime/8 m/Microsoft/DotNet/Runtime/10 m/Microsoft/Office; do
-            echo "$p: $(gh api "repos/microsoft/winget-pkgs/contents/manifests/$(echo "$p" | sed 's/+/%2B/g')" --jq '[.[].name]|join(" ")' 2>&1 | tail -c 220)"
-          done
+        run: time python3 -I tools-probe/probe.py /tmp/cve 

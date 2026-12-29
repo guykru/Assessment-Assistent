@@ -34,3 +34,22 @@ for n,r in R.items():
   for k,c in r.items(): print("  ",k,dict(c.most_common(9)))
   for k,v in EX.items():
     if k[0]==n: print("   bsp",k[1:],v)
+print("== Einzelne")
+def alle():
+  for root,_,fs in os.walk(sys.argv[1]):
+    if "/2026/" in root:
+      for f in fs:
+        if f.startswith("CVE-"):
+          try: yield json.load(open(os.path.join(root,f)))
+          except Exception: pass
+w=collections.Counter();ed=collections.Counter()
+for d in alle():
+  c=d["containers"].get("cna",{});s=d["cveMetadata"].get("assignerShortName")
+  for a in c.get("affected",[]):
+    p=a.get("product") or ""
+    if s=="mozilla" and p.startswith("Firefox") and w["f"]<8: w["f"]+=1;print(d["cveMetadata"]["cveId"],json.dumps(a)[:500])
+    if s=="GitHub_M" and p=="notepad-plus-plus" and w["n"]<20: w["n"]+=1;print(d["cveMetadata"]["cveId"],json.dumps(a.get("versions"))[:160],[u["url"][:90] for u in c.get("references",[])][:2])
+    if s=="microsoft" and p=="Microsoft Edge (Chromium-based)":
+      for v in a["versions"]: ed[v.get("lessThan")]+=1
+    if s=="microsoft" and "Teams" in p and w["t"]<14: w["t"]+=1;print(d["cveMetadata"]["cveId"],p,json.dumps(a["versions"])[:200])
+print("Edge",dict(ed))
