@@ -899,7 +899,7 @@ else {
     function Klickzeile([string]$Name) { $k = $script:Wahlzeilen[$Name].FindName('Wahl'); & $k.Handler['Click'] $k }
     function Gruppe([string]$Titel) { @($script:Gruppenzeilen | Where-Object { $_.Titel -eq $Titel })[0] }
     $a = Auftrag 'Verwaltungsserver'; $a.DeliveryController = 'ddc01'; $a.ActiveDirectory = $false
-    Set-Lage @{ Admin = $false; AdServer = $true; Citrix = @{ Persoenlich = $true }; Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,PSSessionStateBroken' }; 'CTX-W002' = @{ Vda = $true }; 'TEST-RDS01' = @{ DefenderAus = $true } } }; $null = Get-Suchen
+    Set-Lage @{ AdServer = $true; Citrix = @{ Persoenlich = $true }; Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,PSSessionStateBroken' }; 'CTX-W002' = @{ Vda = $true }; 'TEST-RDS01' = @{ DefenderAus = $true } } }; $null = Get-Suchen
     Show-Fenster $a
     Pruefe 'Systemwahl: ohne Klick wird nichts gesucht' (@(Get-Suchen).Count -eq 0 -and (Teil 'SystemeText').Text -eq 'keine gewählt' -and (Teil 'SystemeAendern').Content -eq 'auswählen')
     Klick 'SystemeAendern'
@@ -931,6 +931,10 @@ else {
     Pruefe 'Fenster: gelesene Systeme lassen sich anzeigen' ($script:Ergebniszeilen[-1].Name -eq 'CTX-W002')
     $script:lage = $null; Set-Lage @{ AdServer = $true }; Klick 'Nochmals'
     Pruefe 'Fenster: «nochmals lesen» liest nur, was fehlte, in ein zweites ZIP' ((Dateien $a) -eq 4 -and (Teil 'Titel').Text -eq 'Fertig.' -and (Teil 'Untertitel').Text -eq '1 von 1 System gelesen. Das ZIP enthält alles, was lesbar war.' -and (Teil 'Nochmals').Visibility -eq 'Collapsed')
+
+    $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Systeme = @(Get-Handsysteme 'FILES01'); Set-Lage @{ Admin = $false }
+    Show-Fenster $a; Klick 'Starten'
+    Pruefe 'Fenster: Defender auf einem anderen System teilweise gelesen, Ergebnis steht trotzdem' ((Teil 'Titel').Text -eq 'Fertig. Eine Angabe fehlt.' -and $script:Ergebniszeilen[0].Name -eq 'FILES01')
 
     # Abbruch, während andere Systeme antworten sollten
     $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Systeme = @(Get-Handsysteme 'FILES01'); Set-Lage @{ Ziele = @{ 'FILES01' = @{ Haengt = $true } } }; $null = Get-Auftraege
