@@ -8,7 +8,8 @@ namespace AssessmentAssistent.Updates;
 
 public sealed record Fund(string Version, string Notizen, DateTime Veroeffentlicht, long Groesse);
 
-public sealed record Updatestand(string Version, bool ImContainer, string? LetztesErgebnis);
+/// <param name="Hindernis">«temporaerer-ordner» auf dem Mac oder «kein-schluessel»: Updates gehen im Moment nicht. Sonst null.</param>
+public sealed record Updatestand(string Version, bool ImContainer, string? LetztesErgebnis, string? Hindernis);
 
 /// <summary>Sucht, lädt, prüft und übergibt Updates. Nichts davon geschieht ohne Klick.</summary>
 public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, IInstallierer installierer,
@@ -22,7 +23,7 @@ public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, IIn
     private volatile Release? _gefunden;
     private string? _ergebnis;
 
-    public Updatestand Stand() => new(quelle.Installiert, umgebung.ImContainer, _ergebnis);
+    public Updatestand Stand() => new(quelle.Installiert, umgebung.ImContainer, _ergebnis, installierer.Temporaer ? "temporaerer-ordner" : quelle.Vertraute.Count == 0 ? "kein-schluessel" : null);
 
     public async Task<Fund?> Suchen(CancellationToken ct)
     {
@@ -41,6 +42,7 @@ public sealed class Updatedienst(Updatequelle quelle, GitHubReleases github, IIn
         {
             var release = _gefunden ?? throw new Abgelehnt(409, "Bitte zuerst nach Updates suchen.");
             installierer.Pruefe();
+            if (quelle.Vertraute.Count == 0) throw new Abgelehnt(409, "In dieser Version ist kein Signierschlüssel eingebaut. Updates gehen damit nicht.");
             var datei = await LadeGeprueft(release, ct);
             try
             {

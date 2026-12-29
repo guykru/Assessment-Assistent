@@ -22,6 +22,8 @@
     Ohne Angabe werden keine Container gezählt.
 .PARAMETER OhneActiveDirectory
     Active Directory nicht lesen, nur im Modus Verwaltungsserver. Sonst stehen Namen auffälliger Konten im ZIP.
+.PARAMETER Gruppenrichtlinien
+    Auch die Gruppenrichtlinien lesen, nur im Modus Verwaltungsserver. Die App bewertet sie noch nicht.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -37,13 +39,14 @@ param(
     [string]$DeliveryController,
     [string]$Containerfreigabe,
     [switch]$OhneActiveDirectory,
+    [switch]$Gruppenrichtlinien,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.5'
+$script:Version = '1.6'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -61,11 +64,14 @@ function Get-KontoNummer([string]$Sid) {
 $script:Allgemein = 'Administrator', 'Administrators', 'Admin', 'User', 'Benutzer', 'System', 'Service', 'Guest', 'Gast', 'Default', 'Public',
     'Temp', 'Tmp', 'Java', 'Citrix', 'FSLogix', 'Microsoft', 'Windows', 'Office', 'Outlook', 'Teams', 'Edge', 'Chrome', 'Defender', 'Software', 'Program', 'Profile', 'Profiles', 'Data', 'Daten', 'Apps', 'Install', 'Test', 'Demo'
 
+# Ein einfaches Wort als Kontoname kommt auch in Einstellungen und Programmnamen vor. Es zählt nur in einem Pfad und nach der Domäne.
 # Im XML dürfen Element- und Attributnamen nicht ersetzt werden, auch wenn ein Konto gleich heisst
 function Get-OhneEigenenNamen([string]$Text, [switch]$InXml) {
     $n = "$env:USERNAME"
     if ($n.Length -lt 3 -or $script:Allgemein -contains $n) { return $Text }
+    $wort = $n -notmatch '[._]|\d{4}'
     $n = [regex]::Escape($n)
+    if ($wort) { return $Text -replace "(?i)(?<=[\\/])(?<!</)$n(?=$|[\\/\s`"'<&;,)\]])", '[Benutzer]' }
     if ($InXml) { return $Text -replace "(?i)(?<![\w<:]|</)$n(?![\w=:])", '[Benutzer]' }
     $Text -replace "(?i)(?<!\w)$n(?!\w)", '[Benutzer]'
 }
@@ -98,11 +104,11 @@ function Get-Bereinigt([string]$Text) {
 function Get-Dateiname($Wert) { (Get-Bereinigt "$Wert") -replace '^.*[\\/]', '' }
 
 # Namen von Werten, die ein Geheimnis oder ein Anmeldekonto enthalten, zum Beispiel für die automatische Anmeldung
-$script:Geheim = 'passw|pwd|kennwort|secret|credential|DefaultUserName|DefaultDomainName'
+$script:Geheim = 'passw|pwd|kennwort|secret|credential|DefaultUserName|DefaultDomainName|NewAdministratorName|NewGuestName'
 
 # Berichte von Get-GPOReport: bekannte Kennwort- und Namensfelder entfernen, eingebaute Gruppen behalten
 function Get-GpoBereinigt([string]$Xml) {
-    $Xml = $Xml -replace '(?i)\b(cpassword|userName|runAs|accountName|password|fullName|description|newName|args|arguments)="[^"]+"', '$1="[entfernt]"'
+    $Xml = $Xml -replace '(?i)\b(cpassword|userName|runAs|accountName|password|fullName|description|newName|label|args|arguments)="[^"]+"', '$1="[entfernt]"'
     # Registrywerte stehen als Attribute oder als Elemente da. «$im» sind ganze Attribute innerhalb derselben Klammer.
     $im = '[^<>"]*(?:"[^"]*"[^<>"]*)*?'; $name = '\b(?:name|key|valueName)="[^"]*(?:' + $script:Geheim + ')[^"]*"'
     $Xml = $Xml -replace "(?i)(<$im$name$im\bvalue=`")[^`"]*", '$1[entfernt]'
@@ -112,6 +118,10 @@ function Get-GpoBereinigt([string]$Xml) {
     $Xml = $Xml -replace '(<(?:\w+:)?(?:Parameters|Arguments)(?:\s[^<>"]*(?:"[^"]*"[^<>"]*)*)?(?<!/)>)[^<]+', '$1[entfernt]'
     $Xml = $Xml -replace '(<(?:\w+:)?(?:FilterUser|Member|User)\b[^>]*?\bname=")[^"]*', '$1[entfernt]'
     $Xml = $Xml -replace '(<(?:\w+:)?(?:Author|UserId|RunAs)\b[^>/]*>)(?!NT AUTHORITY\\|S-1-5-\d+<)[^<]+', '$1[entfernt]'
+    # Ordner heissen oft wie Personen. Es bleiben der Server, das Laufwerk und Pfade von Windows und Programmen.
+    $rest = '(?:&amp;|[^<>"|;,&])+'
+    $Xml = $Xml -replace "(\\\\[\w.%-]+\\)$rest", '$1[Pfad]'
+    $Xml = $Xml -replace "(?i)\b([a-z]:\\)(?!Windows\b|Program Files|ProgramData\b|Users\\)$rest", '$1[Pfad]'
     $Xml = Get-OhneEigenenNamen (Get-OhneKonten $Xml -InXml) -InXml
     # Namen von Mitgliedern und Berechtigten, mit oder ohne SID, in jeder Reihenfolge. Eingebaute Gruppen von Windows nennen niemanden.
     $teile = @(); $ab = 0
@@ -290,13 +300,13 @@ function Get-Herausgeber([string]$Text) {
     Get-Bereinigt "$($Matches[1])$($Matches[2])".Trim()
 }
 
-# Nur Namen von Computern bleiben. «hans.beispiel» sieht fast gleich aus: Ohne Serverzweck zählt nur der eigene oder ein voller Name.
+# Nur Namen von Computern bleiben. «hans.beispiel.firma» sieht gleich aus: Ohne Serverzweck zählt nur der eigene Name.
 function Get-Zertifikatname([string]$Text, [string[]]$Zwecke) {
     $name = Get-Herausgeber $Text
     if ($name -eq '[Adresse]') { return $name }
     if ($Zwecke -contains '1.3.6.1.5.5.7.3.4') { return '[Person]' }
     if ($name -notmatch '^[A-Za-z0-9*][A-Za-z0-9._*-]*$') { return '[Name]' }
-    if ($Zwecke -contains '1.3.6.1.5.5.7.3.1' -or $name -match '\..+\.' -or $name -eq $env:COMPUTERNAME) { return $name }
+    if ($Zwecke -contains '1.3.6.1.5.5.7.3.1' -or @($name -split '\.')[0] -eq $env:COMPUTERNAME) { return $name }
     '[Name]'
 }
 
@@ -542,7 +552,11 @@ function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung
 }
 
 function Read-Ereignis([int]$Tage, [string]$Computer) {
-    $ziel = @{}; if ($Computer) { $ziel = @{ ComputerName = $Computer } }
+    $ziel = @{}
+    if ($Computer) {
+        $ziel = @{ ComputerName = $Computer }
+        $netz = Get-Netzfehler $Computer 'Worker'; if ($netz) { return New-NichtGelesen $netz }
+    }
     $jetzt = Get-Date; $von = $jetzt.AddDays(-1 * $Tage)
     $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0
 
@@ -667,10 +681,18 @@ function Write-Paket([string]$Zielordner, [string]$System, [datetime]$Zeit, [str
     }
     Write-Datei 'pruefsummen.txt' $summen
     $zip = Get-FreierName $Zielordner $System $Zeit 'zip'
-    Compress-Archive -Path (Join-Path $wurzel '*') -DestinationPath $zip
-    $text = Get-FreierName $Zielordner 'Testbericht' $Zeit 'txt'
-    Set-Content -LiteralPath $text -Value $Bericht -Encoding UTF8
-    @{ Zip = $zip; Sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash; Testbericht = $text }
+    # Eckige Klammern im Ordnernamen wären hier sonst Platzhalter: Das ZIP bliebe leer oder käme in einen anderen Ordner
+    Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath $wurzel | ForEach-Object { $_.FullName }) -DestinationPath ($zip -replace '([\[\]`])', '`$1')
+    # Ab hier liegt das ZIP im Zielordner. Was jetzt noch scheitert, darf es nicht verschweigen.
+    $r = @{ Zip = $zip; Sha256 = ''; Testbericht = ''; Hinweis = '' }
+    try { $r.Sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash } catch { $r.Hinweis = "Die Prüfsumme des ZIP liess sich nicht berechnen: $(Get-Grund $_). " }
+    try {
+        $text = Get-FreierName $Zielordner 'Testbericht' $Zeit 'txt'
+        Set-Content -LiteralPath $text -Value $Bericht -Encoding UTF8
+        $r.Testbericht = $text
+    }
+    catch { $r.Hinweis += "Der Testbericht liess sich nicht schreiben: $(Get-Grund $_). " }
+    $r
 }
 
 # =====================================================================
@@ -969,6 +991,10 @@ function Connect-Mandant {
         if ("$($_.FullyQualifiedErrorId)" -match 'ModuleNotFound|ModuleWithVersionNotFound') { $r.Grund = 'Das Modul «Microsoft.Graph.Authentication» ab Version 2 fehlt. Der Sammler installiert es nicht' }
         return $r
     }
+    # Das Modul merkt sich eine Anmeldung in dieser Datei und löscht sie beim Abmelden. Eine fremde bleibt so unberührt.
+    if ($env:USERPROFILE -and (Test-Path -LiteralPath (Join-Path (Join-Path $env:USERPROFILE '.mg') 'mg.authrecord.json'))) {
+        $r.Grund = 'Dieses Windows-Konto ist schon bei Microsoft Graph PowerShell angemeldet. Der Sammler würde diese Anmeldung am Ende löschen. Bitte zuerst Disconnect-MgGraph ausführen oder ein anderes Windows-Konto verwenden'; return $r
+    }
     Send-Fortschritt 'Wartet auf die Anmeldung'
     if ($script:Abbruch) { $r.Grund = 'Abgebrochen'; return $r }
     $script:Angemeldet = $true; $k = $null
@@ -1158,6 +1184,23 @@ function Test-ImNetz([string]$Name) {
     [bool]($env:USERDNSDOMAIN -and $Name.ToUpper().EndsWith(".$env:USERDNSDOMAIN".ToUpper()))
 }
 
+# Private Adressen, das eigene Gerät und Adressen, die nur im selben Netzabschnitt gelten. Alles andere kann im Internet liegen.
+function Test-PrivateAdresse([string]$Ip) {
+    if ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$') { return $Ip -match '^(10|127|172\.(1[6-9]|2\d|3[01])|192\.168)\.' }
+    $Ip -match '^(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):[0-9a-f:]*(%\w+)?$' -or $Ip -eq '::1'
+}
+
+# Leer heisst erlaubt. Eine Freigabe darf anders heissen als die eigene Domäne, wenn ihr Name nur auf private Adressen zeigt.
+function Get-Netzfehler([string]$Name, [string]$Was) {
+    if ($Was -ne 'Freigabe' -and -not (Test-ImNetz $Name)) { return "«$Name» steht nicht im Netz des Kunden. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben." }
+    if (Test-PrivateAdresse $Name) { return '' }
+    $adressen = @()
+    if ($Name -notmatch '^[\d.]+$') { try { $adressen = @(Resolve-DnsName -Name $Name | Where-Object { "$($_.Type)" -match '^A(AAA)?$' } | ForEach-Object { "$($_.IPAddress)" }) } catch { $adressen = @() } }
+    if ($adressen.Count -and @($adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count -eq 0) { return '' }
+    if ($Name -match '\.core\.') { return "Azure Files liest der Sammler nur über einen privaten Endpunkt. «$Name» zeigt ins Internet oder liess sich nicht auflösen." }
+    "Der Sammler liest nur im Netz des Kunden. «$Name» zeigt ins Internet oder liess sich nicht auflösen."
+}
+
 # Gilt nur für diesen Prozess: kein Umweg über einen Proxy, und TLS 1.2 auch auf älteren Systemen
 function Set-Direktverbindung {
     [Net.WebRequest]::DefaultWebProxy = $null
@@ -1289,6 +1332,7 @@ $script:NurImNetz = 'Der Delivery Controller muss im Netz des Kunden stehen. Bit
 function Read-Citrix([string]$Controller) {
     if (Test-CitrixCloud $Controller) { return New-NichtGelesen 'Citrix Cloud liegt im Internet und wird nicht abgefragt' }
     if (-not (Test-ImNetz $Controller)) { return New-NichtGelesen $script:NurImNetz }
+    $netz = Get-Netzfehler $Controller 'Controller'; if ($netz) { return New-NichtGelesen $netz }
     try { Set-Direktverbindung } catch { return New-NichtGelesen (Get-Grund $_) }
 
     # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
@@ -1411,7 +1455,10 @@ function Get-Freigabeplatz([string]$Freigabe) {
 # Das Verzeichnis antwortet nur dann verlässlich, wenn es das eigene Konto und das feste Konto «krbtgt» (502) kennt
 function Test-Verzeichnis([string]$Eigene) { (Find-Verzeichniskonto $Eigene) -and (Find-Verzeichniskonto ($Eigene -replace '-\d+$', '-502')) }
 
+function Get-Freigabeserver([string]$Freigabe) { @($Freigabe -replace '^\\\\', '' -split '\\')[0] }
+
 function Read-Container([string]$Freigabe) {
+    $netz = Get-Netzfehler (Get-Freigabeserver $Freigabe) 'Freigabe'; if ($netz) { return New-NichtGelesen $netz }
     $ebene = @($Freigabe); $dateien = @(); $gesperrt = 0; $gruende = @(); $nicht = @()
     # Direkt in der Freigabe und in höchstens zwei Ebenen von Ordnern
     foreach ($tiefe in 0, 1, 2) {
@@ -1527,13 +1574,17 @@ function Get-Angabe([string]$Text) { $Text.Trim() -replace '\\+$', '' }
 function Get-Auftragsfehler([hashtable]$Auftrag) {
     if (-not $Auftrag.Zielordner -or -not (Test-Path -LiteralPath $Auftrag.Zielordner)) { return 'Der Zielordner existiert nicht.' }
     foreach ($w in $Auftrag.Worker) { if ($w -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$w» ist kein gültiger Name eines Workers." }
-        if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." } }
+        if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." }
+        $netz = Get-Netzfehler $w 'Worker'; if ($netz) { return $netz } }
     if ($Auftrag.Modus -ne 'Verwaltungsserver') { return '' }
     $c = $Auftrag.DeliveryController; $f = $Auftrag.Containerfreigabe
     if ($c -and $c -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,253}$') { return 'Beim Delivery Controller bitte nur den Namen angeben, zum Beispiel ddc01.firma.example.' }
     if ($c -and (Test-CitrixCloud $c)) { return 'Der Delivery Controller muss im Netz des Kunden stehen. Citrix Cloud liegt im Internet und wird nicht abgefragt.' }
     if ($c -and -not (Test-ImNetz $c)) { return $script:NurImNetz }
+    if ($c) { $netz = Get-Netzfehler $c 'Controller'; if ($netz) { return $netz } }
     if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
+    if ($f) { $netz = Get-Netzfehler (Get-Freigabeserver $f) 'Freigabe'; if ($netz) { return $netz } }
+    if (-not $c -and -not $f -and $Auftrag.ActiveDirectory -eq $false -and -not $Auftrag.Gruppenrichtlinien) { return 'Bitte mindestens einen Bereich wählen.' }
     ''
 }
 
@@ -1545,7 +1596,7 @@ function Get-Schritte([hashtable]$Auftrag) {
         return
     }
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
-        @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } }
+        if ($Auftrag.Gruppenrichtlinien) { @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } } }
         if ($Auftrag.ActiveDirectory -ne $false) { @{ System = $eigenes; Bereich = 'ad'; Recht = 'Konto der Domäne, Leserecht auf SYSVOL'; Lesen = { Read-Ad } } }
         if ($Auftrag.DeliveryController) { @{ System = $eigenes; Bereich = 'citrix'; Recht = 'Rolle «Read Only Administrator» in Citrix'; Lesen = { Read-Citrix $Auftrag.DeliveryController } } }
         if ($Auftrag.Containerfreigabe) { @{ System = $eigenes; Bereich = 'container'; Recht = 'Leserecht auf die Freigabe und alle Ordner der Container'; Lesen = { Read-Container $Auftrag.Containerfreigabe } } }
@@ -1619,7 +1670,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
 # Der gemeinsame Ablauf für Fenster und Textmodus.
 # $Fortschritt erhält Bereich, Text und am Ende eines Schritts das Ergebnis. Antwortet er mit $true, wird abgebrochen.
 function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
-    $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}
+    $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}; $script:Rest = ''; $paket = $null
     $beginn = Get-Date; $admin = Test-Administrator; $bereiche = @()
     $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss'))"
     New-Arbeitsordner $script:Arbeit
@@ -1646,7 +1697,12 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
         $paket.Abgebrochen = $false; $paket.Bereiche = $bereiche
         $paket
     }
-    finally { Disconnect-Mandant; Remove-Arbeitsordner; $script:Melder = $null }
+    finally {
+        Disconnect-Mandant
+        try { Remove-Arbeitsordner }
+        catch { $script:Rest = "Der Arbeitsordner «$(Split-Path $script:Arbeit -Leaf)» liess sich nicht entfernen. Bitte löschen Sie ihn von Hand."; if ($paket) { $paket.Hinweis += $script:Rest } }
+        $script:Melder = $null
+    }
 }
 
 # =====================================================================
@@ -1661,7 +1717,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
         return
     }
     if ($Modus -eq 'Verwaltungsserver') {
-        @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder werden entfernt. Die App bewertet sie noch nicht'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' }
+        if (-not $Auftrag -or $Auftrag.Gruppenrichtlinien) { @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt. Die App bewertet sie noch nicht'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
         if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
@@ -1687,7 +1743,7 @@ function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
 # Sätze, die im Fenster und im Textmodus gleich lauten
 function Get-Listentitel([string]$Modus) { if ($Modus -eq 'EntraId') { 'Das wird in Entra ID gelesen' } else { "Das wird auf $env:COMPUTERNAME gelesen" } }
 function Get-Netzsatz([string]$Modus) { if ($Modus -eq 'EntraId') { 'Internet: nur Abfragen an Microsoft' } else { 'Kein Internetzugriff in diesem Modus' } }
-$script:Anmeldetext = 'Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Nötig ist ein Konto mit der Rolle «Globaler Leser». Der Sammler speichert weder Kennwort noch Anmeldung und meldet sich am Ende ab.'
+$script:Anmeldetext = 'Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Nötig ist ein Konto mit der Rolle «Globaler Leser». Der Sammler speichert weder Kennwort noch Anmeldung und meldet sich am Ende ab. Das Modul von Microsoft legt dabei eine Datei in Ihrem Profil an und löscht sie beim Abmelden.'
 
 function Get-Inhaltssatz($Bereiche) {
     $rollen = @($Bereiche | Where-Object { $_.Bereich -eq 'entra-rollen' })
@@ -1746,6 +1802,7 @@ function Show-Text([hashtable]$Auftrag) {
         if (-not $Auftrag.DeliveryController) { $Auftrag.DeliveryController = Get-Angabe (Read-Host 'Delivery Controller (leer: Citrix wird nicht gelesen)') }
         if (-not $Auftrag.Containerfreigabe) { $Auftrag.Containerfreigabe = Get-Angabe (Read-Host 'Freigabe der Container, zum Beispiel \\server\freigabe$ (leer: Container werden nicht gelesen)') }
         if ($null -eq $Auftrag.ActiveDirectory) { $Auftrag.ActiveDirectory = (Read-Host 'Active Directory lesen, mit Kontonamen? Enter heisst ja, N heisst nein') -match '^\s*(j|ja)?\s*$' }
+        if ($null -eq $Auftrag.Gruppenrichtlinien) { $Auftrag.Gruppenrichtlinien = (Read-Host 'Gruppenrichtlinien lesen? Die App bewertet sie noch nicht. J heisst ja, Enter heisst nein') -match '^\s*(j|ja)\s*$' }
     }
     $fehler = Get-Auftragsfehler $Auftrag
     if ($fehler) { Write-Host $fehler; return }
@@ -1777,7 +1834,7 @@ function Show-Text([hashtable]$Auftrag) {
             $false
         }
     }
-    catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_)"; return }
+    catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_). $script:Rest"; return }
 
     $ende = Get-Abschluss $Auftrag $e.Bereiche
     Write-Host ''
@@ -1789,8 +1846,9 @@ function Show-Text([hashtable]$Auftrag) {
     Write-Host ''
     Write-Host "Geben Sie dieses ZIP von Hand an fleXunite weiter. $(Get-Inhaltssatz $e.Bereiche)"
     Write-Host "  $($e.Zip)"
-    Write-Host "  Prüfsumme (SHA-256): $($e.Sha256)"
-    Write-Host "  Testbericht ohne Namen und Werte: $($e.Testbericht)"
+    if ($e.Sha256) { Write-Host "  Prüfsumme (SHA-256): $($e.Sha256)" }
+    if ($e.Testbericht) { Write-Host "  Testbericht ohne Namen und Werte: $($e.Testbericht)" }
+    if ($e.Hinweis) { Write-Host "  $($e.Hinweis)" }
 }
 
 # =====================================================================
@@ -1894,7 +1952,7 @@ function Get-Fensteraufbau {
           <TextBlock x:Name="Mandant" Margin="0,12,0,0" Foreground="#C6CEBB" TextWrapping="Wrap" Visibility="Collapsed"/>
           <Grid x:Name="Verwaltung" Margin="0,12,0,0" Visibility="Collapsed">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <TextBlock Text="Delivery Controller" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <TextBox x:Name="Controller" Grid.Column="1" Padding="6,4" MaxLength="254" AutomationProperties.Name="Delivery Controller"/>
             <TextBlock Grid.Column="2" Text="leer: Citrix wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
@@ -1904,6 +1962,9 @@ function Get-Fensteraufbau {
             <TextBlock Grid.Row="4" Text="Active Directory" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <CheckBox x:Name="Verzeichnis" Grid.Row="4" Grid.Column="1" Content="lesen, mit Kontonamen" AutomationProperties.Name="Active Directory lesen, mit Kontonamen"/>
             <TextBlock Grid.Row="4" Grid.Column="2" Text="aus: Active Directory wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <TextBlock Grid.Row="6" Text="Gruppenrichtlinien" VerticalAlignment="Center" Margin="0,0,24,0"/>
+            <CheckBox x:Name="Richtlinien" Grid.Row="6" Grid.Column="1" Content="lesen" AutomationProperties.Name="Gruppenrichtlinien lesen"/>
+            <TextBlock Grid.Row="6" Grid.Column="2" Text="Die App bewertet sie noch nicht" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
           </Grid>
         </StackPanel>
       </StackPanel>
@@ -2026,7 +2087,7 @@ function Set-Modus([string]$Modus) {
 function Update-Angaben {
     $vorher = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count
     $script:Auftrag.DeliveryController = Get-Angabe (Get-Teil 'Controller').Text; $script:Auftrag.Containerfreigabe = Get-Angabe (Get-Teil 'Freigabe').Text
-    $script:Auftrag.ActiveDirectory = [bool](Get-Teil 'Verzeichnis').IsChecked
+    $script:Auftrag.ActiveDirectory = [bool](Get-Teil 'Verzeichnis').IsChecked; $script:Auftrag.Gruppenrichtlinien = [bool](Get-Teil 'Richtlinien').IsChecked
     if (@(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count -ne $vorher) { Set-Modus $script:Auftrag.Modus }
 }
 
@@ -2042,7 +2103,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"
     (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
     (Get-Teil 'Controller').Text = "$($Auftrag.DeliveryController)"; (Get-Teil 'Freigabe').Text = "$($Auftrag.Containerfreigabe)"
-    (Get-Teil 'Verzeichnis').IsChecked = ($Auftrag.ActiveDirectory -ne $false)
+    (Get-Teil 'Verzeichnis').IsChecked = ($Auftrag.ActiveDirectory -ne $false); (Get-Teil 'Richtlinien').IsChecked = [bool]$Auftrag.Gruppenrichtlinien
     if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
     (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -eq 'Verwaltungsserver'); (Get-Teil 'ModusEntra').IsChecked = ($Auftrag.Modus -eq 'EntraId')
     Set-Modus $Auftrag.Modus
@@ -2054,6 +2115,7 @@ function Show-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'WorkerAendern').Add_Click({ $f = Get-Teil 'WorkerFeld'; Show-Teil $f ("$($f.Visibility)" -ne 'Visible'); Show-Workerzahl })
     (Get-Teil 'Controller').Add_TextChanged({ Update-Angaben }); (Get-Teil 'Freigabe').Add_TextChanged({ Update-Angaben })
     (Get-Teil 'Verzeichnis').Add_Checked({ Update-Angaben }); (Get-Teil 'Verzeichnis').Add_Unchecked({ Update-Angaben })
+    (Get-Teil 'Richtlinien').Add_Checked({ Update-Angaben }); (Get-Teil 'Richtlinien').Add_Unchecked({ Update-Angaben })
     (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
     (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
@@ -2107,19 +2169,20 @@ function Invoke-Fensterlauf {
     $script:Laeuft = $true; $script:Fertig = @()
     try { $e = Start-Lesen $auftrag { param($Bereich, $Text, $Ergebnis) Show-Fortschritt $Bereich $Text $Ergebnis; $script:Wunsch } }
     catch { $e = $null; $meldung.Text = "Der Lauf ist gescheitert: $(Get-Grund $_)" }
+    if ($script:Rest) { $meldung.Text = "$($meldung.Text) $script:Rest".Trim() }
     $script:Laeuft = $false
 
     Show-Teil (Get-Teil 'Abbrechen') $false; Show-Teil (Get-Teil 'Schliessen') $true
     if (-not $e -or $e.Abgebrochen) {
         (Get-Teil 'Titel').Text = 'Abgebrochen'
-        (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben. Es blieben keine Dateien zurück.'
+        (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben.' + $(if (-not $script:Rest) { ' Es blieben keine Dateien zurück.' })
         return
     }
     $ende = Get-Abschluss $auftrag $e.Bereiche
     (Get-Teil 'Titel').Text = $ende.Titel; (Get-Teil 'Untertitel').Text = $ende.Satz; (Get-Teil 'SpalteRechts').Text = 'Ergebnis'
     (Get-Teil 'ZipPfad').Text = $e.Zip; (Get-Teil 'Pruefsumme').Text = $e.Sha256; (Get-Teil 'Inhaltssatz').Text = Get-Inhaltssatz $e.Bereiche
-    $script:Testbericht = $e.Testbericht
-    Show-Teil (Get-Teil 'Zusage') $false; Show-Teil (Get-Teil 'Weitergabe') $true; Show-Teil (Get-Teil 'BerichtAnsehen') $true; Show-Teil (Get-Teil 'OrdnerOeffnen') $true
+    $script:Testbericht = $e.Testbericht; if ($e.Hinweis) { $meldung.Text = $e.Hinweis }
+    Show-Teil (Get-Teil 'Zusage') $false; Show-Teil (Get-Teil 'Weitergabe') $true; Show-Teil (Get-Teil 'BerichtAnsehen') ([bool]$e.Testbericht); Show-Teil (Get-Teil 'OrdnerOeffnen') $true
     $defender = @($e.Bereiche | Where-Object { $_.Bereich -eq 'defender' -and $_.Status -eq 'teilweise' })
     if ($defender.Count -and -not (Test-Administrator)) { Show-Teil $script:Zeilen['defender'].Zeile.FindName('AlsAdmin') $true }
 }
@@ -2164,6 +2227,7 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
     if ($verwaltung -and $Auftrag.DeliveryController) { $argumente += " -DeliveryController $($Auftrag.DeliveryController)" }
     if ($verwaltung -and $Auftrag.Containerfreigabe) { $argumente += " -Containerfreigabe `"$($Auftrag.Containerfreigabe)`"" }
     if ($verwaltung -and $Auftrag.ActiveDirectory -eq $false) { $argumente += ' -OhneActiveDirectory' }
+    if ($verwaltung -and $Auftrag.Gruppenrichtlinien) { $argumente += ' -Gruppenrichtlinien' }
     # Ein Rückstrich vor dem Anführungszeichen würde es aufheben
     $argumente += " -Zielordner `"$($Auftrag.Zielordner -replace '(\\+)$', '$1$1')`""
     Start-Process -FilePath 'powershell.exe' -ArgumentList $argumente -Verb RunAs
@@ -2214,5 +2278,5 @@ $script:Skript = $PSCommandPath
 if ($MyInvocation.InvocationName -ne '.') {
     Start-Sammler @{ Modus = $Modus; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
         DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe
-        ActiveDirectory = $(if ($OhneActiveDirectory) { $false }) } $Textmodus
+        ActiveDirectory = $(if ($OhneActiveDirectory) { $false }); Gruppenrichtlinien = $(if ($Gruppenrichtlinien) { $true }) } $Textmodus
 }

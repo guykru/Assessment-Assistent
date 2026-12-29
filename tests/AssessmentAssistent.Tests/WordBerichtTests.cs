@@ -46,13 +46,16 @@ public sealed class WordBerichtTests
     [InlineData(Berichtsart.Voll)]
     public void Word_und_PDF_sagen_dasselbe(Berichtsart art)
     {
-        var inhalt = Muster(art);
+        var inhalt = Muster(art, Berichtsmuster.Befund(1), Berichtsmuster.Befund(2, Schwere.Mittel) with { AkzeptiertWeil = "Ein anderer Dienst prüft." }, Berichtsmuster.Befund(3, Schwere.Tief) with { Erfahrungswert = true });
+        var selten = new Regelzeile("Programm stürzt ab", "EVT-901", 1, new(2026, 12, 6), "9-mal auf 2 Workern") { Erfahrungswert = true };
+        if (art == Berichtsart.Voll) inhalt = inhalt with { Bereiche = [.. inhalt.Bereiche.Select(b => b.Name == "Ereignisse" ? b with { UnterSchwelle = [selten] } : b)] };
         using var pdf = UglyToad.PdfPig.PdfDocument.Open(PdfBericht.Erstelle(inhalt));
         string Dicht(string t) => t.Replace(" ", "").Replace("\n", "");
         var texte = new[] { Dicht(string.Concat(pdf.GetPages().SelectMany(s => s.Letters).Select(b => b.Value))), Dicht(Text(inhalt)) };
         List<string> aussagen = [Berichtstexte.Kurz(inhalt.Zahlen)];
         foreach (var b in art == Berichtsart.Voll ? inhalt.Bereiche[0].Abweichungen : inhalt.Gewaehlt)
-            aussagen.AddRange([b.Titel, b.Begruendung, b.Massnahme, Berichtstexte.Wort(b.Schwere), Berichtstexte.Adresse(inhalt.Quellen[b.Quelle - 1]), Berichtstexte.Datum(b.GeprueftAm)]);
+            aussagen.AddRange([b.Titel, b.Begruendung, b.Massnahme, Berichtstexte.Wort(b.Schwere), Berichtstexte.Adresse(inhalt.Quellen[b.Quelle - 1]), art == Berichtsart.Voll ? "" : Berichtstexte.Quellenstand(b)]);
+        if (art == Berichtsart.Voll) aussagen.AddRange([Berichtstexte.UnterSchwelleSatz, Berichtstexte.Zusatz(selten), Berichtstexte.Herkunft(selten)]);
         foreach (var (bereiche, umfang) in Berichtstexte.Gelesenes(inhalt)) aussagen.AddRange([bereiche, umfang]);
         if (art == Berichtsart.Voll)
         {

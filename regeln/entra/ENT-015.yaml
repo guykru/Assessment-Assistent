@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Codes per SMS und Anruf lassen sich abfangen oder durch Täuschung erfragen.'
 massnahme: 'Beide Verfahren ausschalten, sobald alle Benutzer ein stärkeres nutzen, zum Beispiel Passkeys oder Microsoft Authenticator.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#sms-and-voice-call-authentication-methods-are-disabled
-geprueft_am: 2026-11-16
+stand_der_quelle: 2026-11-16

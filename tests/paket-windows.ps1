@@ -24,7 +24,12 @@ function Pruefe([bool]$ok, [string]$was) { if (-not $ok) { throw "FEHLER: $was" 
 
 Setup '/i' $Alt
 Warte $VersionAlt
-Pruefe ((Invoke-WebRequest "$url/praesentation.html" -UseBasicParsing).StatusCode -eq 200) 'Seite der Präsentation liegt bei'
+$gesperrt = $false
+try { Invoke-RestMethod "$url/api/akten" | Out-Null } catch { $gesperrt = [int]$_.Exception.Response.StatusCode -eq 401 }
+Pruefe $gesperrt 'Ohne Code keine Akten'
+Invoke-WebRequest "$url/api/zugang" -Method Post -Body @{ code = (Get-Content "$daten\zugangscode.txt" -Raw).Trim() } -SessionVariable sitzung -UseBasicParsing | Out-Null
+$angemeldet = @{ WebSession = $sitzung }
+Pruefe ((Invoke-WebRequest "$url/praesentation.html" @angemeldet -UseBasicParsing).StatusCode -eq 200) 'Seite der Präsentation liegt bei'
 Pruefe (Test-Path $programm) 'Programm liegt im Profil des Benutzers'
 Pruefe (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Assessment Assistent.lnk") 'Eintrag im Startmenü'
 
@@ -38,13 +43,13 @@ $env:Probe__Api = 'http://127.0.0.1:5099/'
 $env:Probe__Schluessel = Get-Content $pem -Raw
 Start-Process $programm
 Warte $VersionAlt
-$json = @{ ContentType = 'application/json' }
+$json = @{ WebSession = $sitzung; ContentType = 'application/json' }
 Invoke-RestMethod "$url/api/akten" -Method Post @json -Body '{"name":"Muster AG"}' | Out-Null
-Pruefe ((Invoke-RestMethod "$url/api/updates/suchen" -Method Post).neu.version -eq $VersionNeu) 'Neue Version gefunden'
-Invoke-RestMethod "$url/api/updates/aktualisieren" -Method Post | Out-Null
+Pruefe ((Invoke-RestMethod "$url/api/updates/suchen" @angemeldet -Method Post).neu.version -eq $VersionNeu) 'Neue Version gefunden'
+Invoke-RestMethod "$url/api/updates/aktualisieren" @angemeldet -Method Post | Out-Null
 Warte $VersionNeu
-Pruefe (@(Invoke-RestMethod "$url/api/akten").name -contains 'Muster AG') 'Akte ist nach dem Update noch da'
-Pruefe ((Invoke-RestMethod "$url/api/updates").letztesErgebnis -like "Aktualisiert auf*") 'App meldet das Update'
+Pruefe (@(Invoke-RestMethod "$url/api/akten" @angemeldet).name -contains 'Muster AG') 'Akte ist nach dem Update noch da'
+Pruefe ((Invoke-RestMethod "$url/api/updates" @angemeldet).letztesErgebnis -like "Aktualisiert auf*") 'App meldet das Update'
 Stop-Process $github
 
 Setup '/x' $Neu # Auch hier läuft sie noch

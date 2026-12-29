@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Solche Konten dürfen ein leeres Kennwort haben, oder ihr Kennwort lässt sich leicht entschlüsseln.'
 massnahme: 'Beide Merkmale am Konto entfernen und danach das Kennwort ändern.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
-geprueft_am: 2026-12-23
+stand_der_quelle: 2026-12-23

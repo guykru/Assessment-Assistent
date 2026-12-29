@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assessment Assistent</title>
+  <link rel="icon" href="/bilder/symbol.svg">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="zugang karte">
+    <img src="/bilder/logo-hell.png" alt="fleXunite">
+    <!-- Geraet -->
+    <h1>Bitte über das Symbol öffnen</h1>
+    <p>Die Akten sind nur für Ihr Benutzerkonto auf diesem Gerät zugänglich. Öffnen Sie den Assessment Assistenten über sein Symbol, dann erkennt er diesen Browser.</p>
+    <!-- /Geraet -->
+    <!-- Container -->
+    <h1>Zugangscode eingeben</h1>
+    <p id="wo">Der Code steht in der Datei «daten/zugangscode.txt» neben docker-compose.yml. Dieser Browser fragt danach nicht mehr.</p>
+    <form method="post" action="/api/zugang">
+      <input name="code" type="password" required autofocus autocomplete="off" spellcheck="false" aria-label="Zugangscode" aria-describedby="wo">
+      <button class="knopf haupt">Öffnen</button>
+    </form>
+    <!-- /Container -->
+    <!-- Falsch -->
+    <p class="meldung fehler" role="alert">Der Code stimmt nicht.</p>
+    <!-- /Falsch -->
+  </main>
+</body>
+</html>

@@ -3,7 +3,7 @@
 const DATEIART = { pdf: 'dem PDF', docx: 'der Word-Datei' };
 
 async function seiteBericht(_, id) {
-  const b = await api(`akten/${id}/berichte`);
+  const [b, regeln] = await Promise.all([api(`akten/${id}/berichte`), api('regeln')]);
   const { akte, zahlen } = b, meldung = h('div'), offen = akte.stand !== 'Abgeschlossen';
   const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Bericht'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
     h('span', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, b.regelstand && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')));
@@ -13,7 +13,7 @@ async function seiteBericht(_, id) {
   const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief;
   const schliesse = abgeschlossen => e => versuche(meldung, async () => { await api(`akten/${id}/abschluss`, 'PUT', { abgeschlossen }); await zeige(); }, e.currentTarget);
 
-  return h('div', null, kopf, h('div', { class: 'spalten zwei' },
+  return h('div', null, kopf, regelhinweis(regeln.fehler), h('div', { class: 'spalten zwei' },
     berichtskarte(id, 'eine-seite', 'Eine Seite', 'Die gewählten Befunde für das erste Gespräch.', b.eineSeite,
       b.gewaehlt.map((x, i) => zeile(`${i + 1}. ${x.titel}`, schwere(x.schwere))), offen && h('a', { href: `#/akte/${id}/befunde` }, 'Auswahl ändern')),
     berichtskarte(id, 'voll', 'Voller Bericht', 'Alle Befunde nach Bereich, mit Quellen und Lücken.', b.voll, [

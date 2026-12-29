@@ -9,4 +9,4 @@ schwere: hoch
 begruendung: 'Wer das Kennwort von krbtgt kennt, kann sich selbst gültige Kerberos-Tickets ausstellen. Je älter es ist, desto länger bleibt ein gestohlenes Kennwort nutzbar.'
 massnahme: 'Kennwort von krbtgt zweimal ändern und dazwischen mindestens 10 Stunden warten.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
-geprueft_am: 2026-12-23
+stand_der_quelle: 2026-12-23

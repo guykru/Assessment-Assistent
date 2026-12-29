@@ -8,4 +8,4 @@ schwere: hoch
 begruendung: Dateien auf dem Laufwerk können unlesbar sein.
 massnahme: Das Laufwerk mit chkdsk prüfen lassen, dazu Datenträger, Controller und Treiber. Betrifft es das Image, das Image neu erstellen.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
-geprueft_am: 2026-11-12
+stand_der_quelle: 2026-11-12

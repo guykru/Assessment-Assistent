@@ -13,4 +13,4 @@ schwere: hoch
 begruendung: Ist die Prüfung ausgeschaltet, bleiben Skripte beim Ausführen ungeprüft. Microsoft empfiehlt, sie einzuschalten.
 massnahme: DisableScriptScanning per Richtlinie auf «false» stellen. Bei Leistungsproblemen das einzelne Skript untersuchen, statt die Prüfung abzuschalten.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-using-powershell
-geprueft_am: 2026-10-27
+stand_der_quelle: 2026-10-27

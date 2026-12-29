@@ -18,4 +18,4 @@ schwere: mittel
 begruendung: VHDX unterstützt grössere Container und ist laut Microsoft weniger anfällig für Beschädigungen.
 massnahme: VolumeType für Office-Container auf «VHDX» stellen. Bestehende Container bleiben im alten Format und müssen umgewandelt werden.
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
-geprueft_am: 2026-11-09
+stand_der_quelle: 2026-11-09

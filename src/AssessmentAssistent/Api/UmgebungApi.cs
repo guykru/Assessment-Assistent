@@ -18,10 +18,11 @@ public static class UmgebungApi
         });
     }
 
-    /// <summary>Die Seite rechnet ab heute, der Bericht ab dem Datum der Bewertung.</summary>
-    private static object Zeige(long id, Aktenablage akten, Importe importe, Listen listen, Einstellungen einstellungen, Berichtswahl wahl)
+    /// <summary>Die Seite rechnet ab heute, der Bericht ab dem Datum der Bewertung. Beide nutzen die Listen der Bewertung.</summary>
+    private static object Zeige(long id, Aktenablage akten, Importe importe, Listen mitgeliefert, Bewertungen bewertungen, Einstellungen einstellungen, Berichtswahl wahl)
     {
         var akte = akten.Hole(id);
+        var listen = bewertungen.Listen(id) ?? mitgeliefert;
         var grenzwerte = einstellungen.Grenzwerte(id);
         var bild = Umgebungsbild.Berechne(importe.Daten(id), listen, grenzwerte, DateOnly.FromDateTime(DateTime.Now));
         var ohne = wahl.Abgewaehlt(id);

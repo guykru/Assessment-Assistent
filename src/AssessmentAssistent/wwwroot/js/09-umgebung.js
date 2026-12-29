@@ -2,8 +2,8 @@
 
 const HOECHSTENS_ZEILEN = 20;
 
-/** Quelle eines Herstellers mit Prüfdatum */
-const herstellerquelle = q => h('a', { href: q.quelle, target: '_blank', rel: 'noopener noreferrer' }, `${/citrix\.com\//.test(q.quelle) ? 'Citrix' : 'Microsoft'}, geprüft ${datum(q.geprueftAm)}`);
+/** Quelle eines Herstellers mit ihrem Stand */
+const herstellerquelle = q => h('a', { href: q.quelle, target: '_blank', rel: 'noopener noreferrer' }, `${/citrix\.com\//.test(q.quelle) ? 'Citrix' : 'Microsoft'}, Stand ${datum(q.geprueftAm)}`);
 /** «4» für die meisten, «1 (CTX-W005)» für die wenigen, die abweichen */
 const workertext = (namen, alle) => namen.length * 2 > alle ? `${namen.length}` : `${namen.length} (${aufzaehlung(namen, 4)})`;
 const fristtext = z => h('span', { class: z.frist !== 'Spaeter' && 'warnung' }, z.stand);
@@ -44,7 +44,7 @@ function tabelle(spalten, zeilen) {
 }
 
 function supportende({ zeilen, ohneTermin, aelter }, u) {
-  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als alle belegten Versionen'), '']);
+  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als Versionen mit belegtem Termin'), '']);
   return [zeilen.length + zuAlt.length ? tabelle(['Produkt', 'Worker', 'Termin', 'Stand', 'Quelle'], zuAlt.concat(zeilen.map(z =>
     [[z.produkt, z.termin.hinweis && h('div', { class: 'leise klein' }, z.termin.hinweis)], workertext(z.worker, u.worker), z.termin.anzeige, fristtext(z), herstellerquelle(z.termin)])))
     : h('p', { class: 'meldung' }, 'Kein Produkt mit belegtem Termin gefunden.'),

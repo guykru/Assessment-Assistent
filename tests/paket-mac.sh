@@ -21,6 +21,8 @@ pruefe_paket "$zip" "$version"
 [ "$(uname -m)" = "$arch" ] || { echo "Aufbau und Signatur grün, nicht gestartet (anderer Chip)"; exit 0; }
 
 url=http://127.0.0.1:5090
+curl() { command curl -b "$ort/cookies" -c "$ort/cookies" "$@"; }
+anmelden() { curl -fsS -o /dev/null --data-urlencode "code=$(cat "$HOME/Library/Application Support/AssessmentAssistent/zugangscode.txt")" $url/api/zugang; }
 sende() { curl -fsS -X "$1" -H 'Content-Type: application/json' -d "${3:-}" "$url/api/$2"; }
 warte_auf() { # <Version>
   for _ in $(seq 60); do curl -fsS $url/api/zustand 2>/dev/null | grep -q "\"version\":\"$1\"" && return; sleep 1; done
@@ -29,7 +31,9 @@ warte_auf() { # <Version>
 
 "$app/Contents/MacOS/AssessmentAssistent"
 warte_auf "$version"
-curl -fsS $url/ | grep -q 'Assessment Assistent'
+[ "$(command curl -s -o /dev/null -w '%{http_code}' $url/api/akten)" = 401 ]
+anmelden
+curl -fsS $url/ | grep -q 'id="seitenleiste"'
 curl -fsS -o /dev/null $url/praesentation.html
 sende POST demo/ein
 curl -fsS $url/api/akten | grep -q 'Beispiel AG'
@@ -46,6 +50,7 @@ node "$hier/nachgestelltes-github.js" "$zip" "$version" "$ort/oeffentlich.pem" &
 for _ in $(seq 20); do [ -s "$ort/oeffentlich.pem" ] && break; sleep 0.5; done
 Probe__Api=http://127.0.0.1:5099/ Probe__Schluessel="$(cat "$ort/oeffentlich.pem")" "$app/Contents/MacOS/AssessmentAssistent"
 warte_auf "$version_alt"
+anmelden
 sende POST akten '{"name":"Muster AG"}' > /dev/null
 sende POST updates/suchen | grep -q "\"version\":\"$version\""
 sende POST updates/aktualisieren

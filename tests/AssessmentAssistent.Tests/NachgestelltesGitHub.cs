@@ -26,7 +26,8 @@ public sealed class NachgestelltesGitHub : HttpMessageHandler
     public string Oeffentlich => _signierer.ExportSubjectPublicKeyInfoPem();
     public string Name => $"AssessmentAssistent-{Version}.msi";
 
-    public Updatequelle Quelle(string installiert = "0.2.0") => new(installiert, v => $"AssessmentAssistent-{v}.msi", [Oeffentlich]);
+    public Updatequelle Quelle(string installiert = "0.2.0") => new(installiert, v => $"AssessmentAssistent-{v}.msi", OhneSchluessel ? [] : [Oeffentlich]);
+    public bool OhneSchluessel { get; init; }
 
     public string Signiert(string name, string version)
     {
@@ -97,6 +98,7 @@ public sealed class SchluesselImSpeicher : ISchluesselablage
 public sealed class NachgestellterInstallierer : IInstallierer
 {
     public string? Hindernis { get; set; }
+    public bool Temporaer { get; set; }
     public Exception? Fehler { get; set; }
     public Action? BeimStart { get; set; }
     public List<string> Gestartet { get; } = [];

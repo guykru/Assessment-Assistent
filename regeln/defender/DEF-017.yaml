@@ -64,4 +64,4 @@ schwere: mittel
 begruendung: Auf Workern mit vielen Benutzern bremst eine Prüfung alle Sitzungen. Microsoft empfiehlt für virtuelle Desktops höchstens 50 Prozent. Der Wert 0 schaltet die Begrenzung aus.
 massnahme: Richtlinie «Specify the maximum percentage of CPU utilization during a scan» auf 50 stellen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
-geprueft_am: 2026-12-02
+stand_der_quelle: 2026-12-02

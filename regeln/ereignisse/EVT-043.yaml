@@ -14,4 +14,4 @@ schwere: hoch
 begruendung: Solange der Schutz fehlt, prüft Defender Dateien nicht oder nur teilweise.
 massnahme: Klären, ob ein anderer Virenschutz oder eine Richtlinie Defender abschaltet, sonst den Worker neu starten und vollständig scannen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
-geprueft_am: 2026-12-19
+stand_der_quelle: 2026-12-19

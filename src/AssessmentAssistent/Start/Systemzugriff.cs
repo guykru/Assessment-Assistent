@@ -2,12 +2,15 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace AssessmentAssistent.Start;
 
 public sealed class Systemzugriff(string datenordner, int port = Programm.Port) : ISystemzugriff
 {
+    private readonly Zugang _zugang = new(datenordner);
+
     // Kein Proxy: Die Anfrage bleibt auf dem Gerät.
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { BaseAddress = new($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(3) };
 
@@ -17,11 +20,16 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
         if (PortFrei()) return Startlage.Frei;
         try
         {
-            using var antwort = _http.Send(new HttpRequestMessage(HttpMethod.Get, "/api/zustand"));
+            var anfrage = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+            using var antwort = _http.Send(new HttpRequestMessage(HttpMethod.Get, "/api/zustand?anfrage=" + anfrage));
             using var strom = antwort.Content.ReadAsStream();
             using var json = JsonDocument.Parse(strom);
             if (Text(json, "app") != Programm.Kennung) return Startlage.FremdesProgramm;
-            return Text(json, "version") == Programm.Version ? Startlage.EigeneApp : Startlage.AndereVersion;
+            if (Wahr(json, "imContainer")) return Startlage.Container;
+            // Bis 0.1.4 gab es den Nachweis nicht. Eine solche App wird ersetzt, sonst stünden ihre Akten weiter jedem Benutzer offen.
+            if (Text(json, "nachweis") is not { } nachweis) return Startlage.AndereVersion;
+            if (!Zugang.Gleich(nachweis, _zugang.Nachweis(anfrage))) return Startlage.FremderBenutzer;
+            return Text(json, "version") != Programm.Version ? Startlage.AndereVersion : Wahr(json, "temporaer") ? Startlage.Temporaer : Startlage.EigeneApp;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {
@@ -32,6 +40,8 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
     private static string? Text(JsonDocument json, string name) =>
         json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty(name, out var wert) && wert.ValueKind == JsonValueKind.String
             ? wert.GetString() : null;
+
+    private static bool Wahr(JsonDocument json, string name) => json.RootElement.TryGetProperty(name, out var wert) && wert.ValueKind == JsonValueKind.True;
 
     private bool PortFrei()
     {
@@ -57,7 +67,7 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
 
     public void BeendeAndere()
     {
-        try { _http.Send(new HttpRequestMessage(HttpMethod.Post, "/api/beenden")).Dispose(); }
+        try { _http.Send(new HttpRequestMessage(HttpMethod.Post, "/api/beenden") { Headers = { { Zugang.Kopfzeile, _zugang.Beendewert } } }).Dispose(); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
     }
 

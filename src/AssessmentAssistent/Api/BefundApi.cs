@@ -1,5 +1,6 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
+using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Api;
@@ -30,8 +31,27 @@ public static class BefundApi
                 .Concat(listen.Veraltet(DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage)),
             einstellungen.Lesen().WarnfristTage,
             satz.Fehler,
+            Regeln = satz.Regeln.Select(r => new
+            {
+                r.Id, r.Titel, r.Bereich, r.Schwere, r.Begruendung, r.Massnahme, r.Quelle, r.QuelleStandard, r.GeprueftAm,
+                Vorgabe = r.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(r.Ereignis!, einstellungen.Lesen()),
+                Erfahrungswert = r.Erfahrungswert || r.Ereignis is not null,
+            }),
+            satz.Ausnahmen,
+            Listen = Zeige(listen),
         });
     }
+
+    private static object[] Zeige(Listen l) =>
+    [
+        new { Name = "Support-Ende", Eintraege = l.Termine.Select(t => new { Text = t.Produkt, Wert = t.Anzeige, t.Quelle, t.GeprueftAm }) },
+        new { Name = "Möglicher Ballast", Eintraege = new[]
+        {
+            new { Text = "Dienste", Wert = string.Join(", ", l.Ballast.Dienste), l.Ballast.Quelle, l.Ballast.GeprueftAm },
+            new { Text = "Aufgaben", Wert = string.Join(", ", l.Ballast.Aufgaben), l.Ballast.Quelle, l.Ballast.GeprueftAm },
+        } },
+        new { Name = "Rollen Entra ID", Eintraege = new[] { new { Text = "Rollen mit hohen Rechten", Wert = string.Join(", ", l.HoheRollen.Select(r => r.Name)), Quelle = l.RollenQuelle, GeprueftAm = l.RollenGeprueftAm } } },
+    ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
         Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen)

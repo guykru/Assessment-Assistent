@@ -15,4 +15,4 @@ schwere: mittel
 begruendung: Ohne automatisches Senden sinkt der Schutz. Mit «Never send» funktioniert die Sperre neuer Schadsoftware beim ersten Auftreten nicht.
 massnahme: Richtlinie «Send file samples when further analysis is required» auf «Send safe samples» stellen. Datenschutz vorher mit dem Kunden klären.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus
-geprueft_am: 2026-12-13
+stand_der_quelle: 2026-12-13

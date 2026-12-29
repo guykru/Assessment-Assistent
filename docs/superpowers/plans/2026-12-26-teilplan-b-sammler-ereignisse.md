@@ -1,5 +1,7 @@
 # Teilplan B: Sammler und Ereignisse (Etappen 4 und 5)
 
+> **Nachtrag 28.12.2026:** Die Startanleitung ist nicht mehr Teil des Repositorys. Massgebend sind die Regeln in `regeln/ereignisse/`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ein Sammler, den der Kunde selbst startet, liefert Einstellungen und Ereignisse als ZIP, und die App zeigt daraus auffällige Ereignisse, auf Klick mit KI-Hinweis zu Ereignissen ohne geprüfte Regel.

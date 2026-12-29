@@ -8,4 +8,4 @@ schwere: mittel
 begruendung: Ein Web-Add-in, das auf Ereignisse in Outlook reagiert, arbeitet nicht wie vorgesehen.
 massnahme: Den Eintrag der Stufe «Fehler» auf dem Worker ansehen und das Add-in mit dem Hersteller prüfen.
 quelle: https://learn.microsoft.com/en-us/office/dev/add-ins/testing/troubleshoot-event-based-and-spam-reporting-add-ins
-geprueft_am: 2026-10-28
+stand_der_quelle: 2026-10-28

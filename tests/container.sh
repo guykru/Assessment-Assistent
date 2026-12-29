@@ -11,21 +11,28 @@ cp docker/docker-compose.yml "$ort/"
 cd "$ort"
 mkdir daten
 echo "BENUTZER=$(id -u):$(id -g)" > .env
-trap 'status=$?; [ $status = 0 ] || docker compose logs; docker compose down; rm -rf "$ort"; exit $status' EXIT
+trap 'status=$?; [ $status = 0 ] || cat "$ort"/daten*/app.log; docker compose down; rm -rf "$ort"; exit $status' EXIT
 
 url=http://127.0.0.1:5090
+curl() { command curl -b "$ort/cookies" -c "$ort/cookies" "$@"; }
+anmelden() { curl -s -o /dev/null -w '%{http_code}' --data-urlencode "code=$1" $url/api/zugang; }
 erwarte() { # erwarte <Beschreibung> <Text> <Ausgabe>
   if [[ "$3" == *"$2"* ]]; then echo "ok: $1"; else echo "FEHLER: $1, erhalten: $3"; exit 1; fi
 }
 starte() {
   docker compose up -d "$@"
-  for _ in $(seq 60); do curl -sf $url/api/zustand > /dev/null && return; sleep 0.5; done
+  for _ in $(seq 60); do curl -sf $url/api/zustand > /dev/null && break; sleep 0.5; done
+  [ "$(anmelden "$(cat daten/zugangscode.txt)")" = 200 ] && return
   echo "FEHLER: Die App antwortet nicht"; exit 1
 }
 
 starte
+erwarte "Code nur für den eigenen Benutzer" '-rw-------' "$(ls -l daten/zugangscode.txt)"
+erwarte "Ohne Code keine Akten" 401 "$(command curl -s -o /dev/null -w '%{http_code}' $url/api/akten)"
+erwarte "Ohne Code die Zugangsseite" 'Zugangscode eingeben' "$(command curl -s $url/)"
+erwarte "Falscher Code" 403 "$(anmelden falsch)"
 erwarte "Zustand" '"imContainer":true' "$(curl -s $url/api/zustand)"
-erwarte "Seite" 'Assessment Assistent' "$(curl -s $url/)"
+erwarte "Seite" 'id="seitenleiste"' "$(curl -s $url/)"
 erwarte "Präsentation" 200 "$(curl -s -o /dev/null -w '%{http_code}' $url/praesentation.html)"
 erwarte "Sammler liegt bei" "$(sha256sum "$sammler" | cut -c1-64 | tr a-f A-F)" "$(curl -s $url/api/sammler)"
 erwarte "Sammler-Paket" 200 "$(curl -s -o /dev/null -w '%{http_code}' $url/api/sammler/paket)"

@@ -31,12 +31,23 @@ function bereichUpdates(stand, demo) {
       h('div', { class: 'reihe' }, knopf('Jetzt aktualisieren', e => versuche(ort, aktualisiere, e.currentTarget), 'haupt'), knopf('Später', () => fund.replaceChildren())), meldung));
   };
 
-  const inhalt = demo ? h('p', { class: 'meldung' }, 'Im Demo-Modus sind Updates gesperrt.')
+  const inhalt = stand.hindernis ? updatehindernis(stand.hindernis) : demo ? h('p', { class: 'meldung' }, 'Im Demo-Modus sind Updates gesperrt.')
     : h('div', { class: 'reihe meldung' }, knopf('Nach Updates suchen', e => versuche(ort, suche, e.currentTarget)),
       h('span', { class: 'leise klein' }, 'Neue Versionen kommen von GitHub. Die App fragt nur auf Klick.'));
   return h('section', { class: 'karte schmal', 'aria-label': 'Updates' },
     h('div', { class: 'reihe' }, h('h2', null, 'Updates'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, `Installiert: Version ${stand.version}`)),
     stand.letztesErgebnis && h('p', { class: 'meldung' }, h('b', null, stand.letztesErgebnis)), fund, inhalt, ort);
+}
+
+/** Was Updates im Moment verhindert, und was dagegen hilft. */
+function updatehindernis(art) {
+  const titel = h('p', { class: 'meldung warnung' }, 'Updates gehen im Moment nicht');
+  if (art !== 'temporaerer-ordner') return h('div', null, titel, h('p', null, 'In dieser Version ist noch kein Signierschlüssel eingebaut. Ohne ihn liesse sich nicht prüfen, ob ein Update von fleXunite stammt.'));
+  return h('div', null, titel, h('p', null, 'macOS führt die App aus einem temporären, schreibgeschützten Ordner aus. Ihre Akten sind davon nicht betroffen.'),
+    h('ol', { class: 'schritte' }, h('li', null, 'Die App im Finder in den Ordner «Programme» ziehen, falls sie noch nicht dort liegt.'),
+      h('li', null, 'Im Terminal diesen Befehl ausführen. Er entfernt die Markierung «aus dem Internet geladen» von dieser App:',
+        h('pre', null, 'xattr -dr com.apple.quarantine "/Applications/Assessment Assistent.app"')),
+      h('li', null, 'Die App über ihr Symbol neu öffnen. Sie ersetzt die laufende von selbst.')));
 }
 
 /** Lädt die Seite neu, sobald die neue Version antwortet, oder die alte nach einem Unterbruch wieder da ist. */
@@ -54,7 +65,7 @@ async function warteAufNeustart(alte) {
 
 function bereichWarnfrist(tage) {
   const ort = h('div'), feld = h('input', { type: 'number', min: 1, max: 3650, step: 1, value: tage }), speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
-  return h('section', { class: 'karte schmal', 'aria-label': 'Prüfdatum der Regeln' }, h('h2', null, 'Prüfdatum der Regeln'),
+  return h('section', { class: 'karte schmal', 'aria-label': 'Stand der Quellen' }, h('h2', null, 'Stand der Quellen'),
     h('form', { novalidate: true, submit: e => {
       e.preventDefault();
       versuche(ort, async () => {
@@ -63,7 +74,7 @@ function bereichWarnfrist(tage) {
         ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
       }, speichern);
     } }, h('label', { class: 'zahlfeld' }, h('span', null, 'Warnen nach'), feld, h('span', { class: 'leise' }, 'Tagen')),
-    h('p', { class: 'leise klein meldung' }, 'Liegt das Prüfdatum einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.'),
+    h('p', { class: 'leise klein meldung' }, 'Liegt der Stand der Quelle einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.'),
     h('div', { class: 'reihe meldung' }, speichern)), ort);
 }
 

@@ -12,7 +12,7 @@ public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, 
 public static class Ereignisse
 {
     public const string Bereich = "ereignis";
-    private const string KeinEreignis = "kein Ereignis";
+    private const string KeinEreignis = "kein Ereignis", UnterDerSchwelle = ", unter der Schwelle";
     private static readonly string[] Stufen = ["Kritisch", "Fehler", "Warnung"];
     // So nennt der Sammler eine Quelle, die es auf dem System gar nicht gibt. Alles andere ist eine echte Lücke.
     private static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
@@ -117,10 +117,14 @@ public static class Ereignisse
         return tage < gewaehlt ? $"{s.System}: gelesen {(int)tage} von {gewaehlt} Tagen" : "";
     }
 
+    /// <summary>Wie oft ein Ereignis vorkam, das die Schwelle nicht erreicht. Sonst null, auch wenn es gar nicht vorkam.</summary>
+    public static string? MengeUnterSchwelle(Ergebnis e) =>
+        e.Regel.Ereignis is not null && e.Status == Status.Erfuellt && e.Gelesen.EndsWith(UnterDerSchwelle, StringComparison.Ordinal) ? e.Gelesen[..^UnterDerSchwelle.Length] : null;
+
     private static string Gelesen(Haeufung[] alle, Haeufung[] auffaellig)
     {
         if (alle.Length == 0) return KeinEreignis;
-        if (auffaellig.Length == 0) return $"{(alle.Length > 1 ? "höchstens " : "")}{Menge(alle[0])}, unter der Schwelle";
+        if (auffaellig.Length == 0) return $"{(alle.Length > 1 ? "höchstens " : "")}{Menge(alle[0])}{UnterDerSchwelle}";
         var h = auffaellig[0];
         var was = h.Programm + (h.Modul.Length > 0 ? $"{(h.Programm.Length > 0 ? ", " : "")}auffällig in Verbindung mit {h.Modul}" : "");
         var mehr = auffaellig.Length switch { 1 => "", 2 => " und 1 weiteres", var n => $" und {n - 1} weitere" };

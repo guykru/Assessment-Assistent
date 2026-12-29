@@ -13,4 +13,4 @@ schwere: mittel
 begruendung: Schadsoftware in Archiven wie ZIP oder CAB bleibt bei Prüfungen unerkannt. Microsoft empfiehlt, Archive auch auf virtuellen Desktops zu prüfen.
 massnahme: Richtlinie «Scan archive files» auf «Enabled» stellen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
-geprueft_am: 2026-12-02
+stand_der_quelle: 2026-12-02

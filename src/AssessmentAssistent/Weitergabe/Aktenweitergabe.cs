@@ -250,9 +250,13 @@ public sealed class Aktenweitergabe(Datenbank db)
             Verlange(JsonSerializer.Deserialize<Schwellen>(text, Streng) is { MindestensAnzahl: > 0, MindestensWorker: > 0 });
         foreach (var text in v.Lies("SELECT grenzwerte FROM bewertung WHERE grenzwerte IS NOT NULL", r => r.GetString(0)))
             Verlange(JsonSerializer.Deserialize<Grenzwerte>(text, Streng) is not null);
+        foreach (var text in v.Lies("SELECT listen FROM bewertung WHERE listen IS NOT NULL", r => r.GetString(0)))
+            Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Listen>(text, Streng) is { } l && Herstellerseite.Ist(l.Ballast.Quelle)
+                && l.Termine.All(t => Herstellerseite.Ist(t.Quelle) && t.Letzter > DateOnly.MinValue && t.Anzeige.Length > 0
+                    && new[] { t.WindowsBuild, t.Programm, t.OfficeAufBuild }.Count(x => x is not null) == 1));
         foreach (var (id, text) in v.Lies("SELECT regel_id, inhalt FROM ergebnis", r => (r.GetString(0), r.GetString(1))))
             Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
-                && regel.Quelle.StartsWith("https://", StringComparison.Ordinal) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 }
+                && Herstellerseite.Ist(regel.Quelle) && (regel.QuelleStandard is null || Herstellerseite.Ist(regel.QuelleStandard)) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 }
                 && regel.Titel.Length <= Bearbeitungen.LaengsterTitel);
 
         // Zuletzt derselbe Weg, den auch die App geht.

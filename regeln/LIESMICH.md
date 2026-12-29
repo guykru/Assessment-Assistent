@@ -2,10 +2,10 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 25 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 15 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 24 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
-- 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026)
-- 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
+- 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: DEF-020, FSL-004, FSL-005 und VER-001 (28.12.2026)
+- 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - Regeln zu Ereignissen: **offen**
 
@@ -14,7 +14,7 @@ Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise,
 Weitere Grenzen:
 
 - DEF-018 nutzt 3 Tage als Erfahrungswert von fleXunite. Microsoft nennt keine Zahl.
-- DEF-020 sieht nur, ob die Regel eingetragen ist, nicht ob sie blockiert oder nur protokolliert. Auf Windows Server 2016 meldet sie eine Abweichung, obwohl es die Regel dort nicht gibt.
+- DEF-020 liest den Bereich `asr`. Ihn leitet die App aus den Kennungen und Stufen von Defender ab, siehe `Regeln/Schutzregeln.cs`. Erfüllt ist sie nur auf der Stufe «Blockiert». Unter Build 17763 (Windows Server 2019) gilt sie nicht.
 - FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.
 - FSL-007 und FSL-013 bis 015 lesen zuerst `Policies\FSLogix\ODFC`, dann `FSLogix\ODFC`. Ob FSLogix den zweiten Ort auswertet, ist **offen**: Die Quelle nennt nur den ersten.
 - FSL-010 gilt ab Build 17763. Die Quelle nennt Windows 10 und 11 nur mit mehreren Sitzungen, die Regel unterscheidet das nicht.
@@ -34,6 +34,9 @@ Weitere Grenzen:
 - ENT-006 bis 009 ergeben «nicht prüfbar», wenn eine Gruppe die Rolle hat oder die abrufbaren Rollen nicht lesbar sind, ausser der Befund steht schon ohne sie fest. Ob Microsoft die abrufbaren Rollen ohne Lizenz Entra ID P2 als Fehler oder als leere Liste liefert, ist **offen** (Testmandant).
 - ENT-008 und ENT-009 prüfen nur die 14 Rollen aus `listen/entra-rollen.yaml`. Gäste oder synchronisierte Konten mit einer anderen Rolle nennen sie nicht.
 - Mit aktiven Sicherheitsstandards ist ENT-003 erfüllt, mit einem Hinweis: Gewöhnliche Benutzer fragt Microsoft nur bei Bedarf. ENT-005 ist dann «nicht prüfbar», weil Microsoft die Sperre nur für Mandanten seit dem 01.07.2026 eindeutig nennt.
+- ENT-002 bis 004 ergeben «nicht prüfbar», wenn jede passende Richtlinie ganze Gruppen ausnimmt: Der Sammler liest deren Mitglieder nicht. Das trifft auch Mandanten, die ihre Notfallkonten in einer Gruppe führen.
+- ENT-006 bis 009 und 016 ergeben «nicht prüfbar», wenn Microsoft keinen globalen Administrator liefert. Jeder Mandant hat mindestens einen.
+- ENT-016 nennt Anwendungen mit einer der 14 Rollen. Rechte, die eine Anwendung direkt hat, liest der Sammler nicht.
 - ENT-007 zählt nur dauerhafte Zuweisungen von Konten in der Cloud. Ist eine Rolle auch abrufbar, gilt sie nicht als dauerhaft. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.
 - ENT-010 bis 014 vergleichen Bezeichnungen in Worten. Die App übersetzt die Werte von Microsoft (`Regeln/Mandant.cs`), unbekannte Werte ergeben «nicht prüfbar».
 - ENT-015 ergibt «nicht prüfbar», solange der Mandant die Umstellung der Anmeldeverfahren nicht abgeschlossen hat oder ihr Stand nicht lesbar ist.
@@ -51,11 +54,12 @@ schwere: hoch               # hoch | mittel | tief
 begruendung: Warum das wichtig ist, in einem Satz
 massnahme: Was zu tun ist, in einem Satz
 quelle: https://PLATZHALTER-HERSTELLERSEITE
-geprueft_am: 2026-12-26
+stand_der_quelle: 2026-12-26
 
 # Wahlfrei
 einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
 standardwert: 0             # gilt laut Hersteller, wenn die Einstellung nicht gesetzt ist
+quelle_standard: https://PLATZHALTER   # Seite, die den Standardwert nennt, wenn es nicht die Quelle ist
 erfahrungswert: true        # Sollwert stammt von fleXunite, nicht vom Hersteller
 nur_wenn:                   # sonst «nicht anwendbar»
   pfad: version/Windows/EditionID
@@ -70,7 +74,7 @@ Regeln zu Entra ID lesen meist den Bereich `mandant`. Ihn leitet die App aus `en
 
 ## Ereignisregeln
 
-Offen: Die Quelle von EVT-010 ist eine archivierte Seite von Microsoft. Eine aktuelle Seite, die das Ereignis 1511 nennt, wurde am 26.12.2026 nicht gefunden.
+EVT-010 (Anmeldung mit temporärem Profil, Ereignis 1511) ist seit dem 28.12.2026 entfernt: Microsoft führt dazu nur eine archivierte Wiki-Seite. Das Ereignis erscheint in der App unter «Ohne geprüfte Regel». Die Nummer wird nicht wieder vergeben.
 
 Bei `bereich: ereignis` stehen statt `pfad`, `vergleich` und `sollwert` diese Felder:
 
@@ -85,7 +89,7 @@ nicht_neben: Application Error/1000   # wahlfrei: zählt nicht, wenn dasselbe Pr
 - Die Schwelle ist immer ein Erfahrungswert von fleXunite, auch bei `ab: 1`.
 - Nur IDs verwenden, die der Sammler liest (`$script:Ereignisliste` in `sammler/Sammler.ps1`).
 - Forenbeiträge gelten nicht als Quelle, auch nicht auf learn.microsoft.com.
-- `geprueft_am` ist der Tag, von dem die gelesene Fassung der Seite stammt.
+- `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt.
 
 Bekannte harmlose Ereignisse stehen als Ausnahme in einer eigenen Datei:
 
@@ -96,12 +100,12 @@ ereignis: NETLOGON/5719
 code: "0xC00000E5"          # code oder textklasse ist Pflicht
 nur_auf: server-2025        # wahlfrei. server-2025 | nur-entra
 quelle: https://PLATZHALTER-HERSTELLERSEITE
-geprueft_am: 2026-12-26
+stand_der_quelle: 2026-12-26
 ```
 
 ## Hinweise
 
 - `pfad` und `sollwert` dürfen Listen sein. Von mehreren Pfaden zählt der erste vorhandene.
 - `anzahl` erwartet `3`, `<=3` oder `>=3`. Werte mit `>` am Anfang in Anführungszeichen setzen.
-- Ohne `quelle` und `geprueft_am` wird eine Regel nicht geladen. Dasselbe gilt bei unbekannten Feldern und doppelten IDs.
+- Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen. Dasselbe gilt bei unbekannten Feldern und doppelten IDs.
 - Fehlt eine Einstellung und die Regel kennt keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».

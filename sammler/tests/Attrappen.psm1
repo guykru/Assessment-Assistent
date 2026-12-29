@@ -93,7 +93,7 @@ function Get-Schreibweise([string]$Datei) {
 
 # --- Attrappen für Windows ---
 
-$env:COMPUTERNAME = 'CTX-W001'; $env:USERNAME = 'erika.muster'; $env:USERDNSDOMAIN = 'geheim.test'; $env:USERDOMAIN = 'GEHEIMDOM'
+$env:COMPUTERNAME = 'CTX-W001'; $env:USERNAME = 'erika.muster'; $env:USERDNSDOMAIN = 'geheim.test'; $env:USERDOMAIN = 'GEHEIMDOM'; $env:USERPROFILE = $script:basis
 
 function New-Objekt([hashtable]$Werte) { [pscustomobject]$Werte }
 function New-Fehler([string]$Id, [string]$Kategorie, $Ausnahme) { New-Object System.Management.Automation.ErrorRecord($Ausnahme, $Id, $Kategorie, $null) }
@@ -177,6 +177,14 @@ $script:freigabe = @(
     @('S-1-5-21-1-2-3-1105_erika.muster\Profile_erika.muster.VHDX', 5, 1), @('hans.beispiel_S-1-5-21-1-2-3-1106\Profile_hans.beispiel.vhdx', 15, 100), @('hans.beispiel_S-1-5-21-1-2-3-1106\ODFC_hans.beispiel.vhdx', 30, 100),
     @('S-1-5-21-9-9-9-1200_GEHEIM\Profile_x.vhd', 31, 1), @('S-1-12-1-1-2-3-4_GEHEIM\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx.lock', 1, 1), @('GEHEIM Ordner\Tief\y.vhdx', 2, 1))
 function Get-Lage([string]$Name) { $script:lage[$Name] }
+$script:freigabezugriffe = @()
+function Get-Freigabezugriffe { $a = $script:freigabezugriffe; $script:freigabezugriffe = @(); $a }
+# Ohne Angabe hat jeder Name eine private Adresse. Der CNAME steht wie bei Windows mit in der Antwort.
+function Resolve-DnsName { [CmdletBinding()] param($Name)
+    $adressen = @('10.0.0.5'); if ($script:lage.Dns -and $script:lage.Dns.ContainsKey($Name)) { $adressen = @($script:lage.Dns[$Name]) }
+    if (-not $adressen.Count) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'DNS_ERROR_RCODE_NAME_ERROR' 'ResourceUnavailable' ([ComponentModel.Win32Exception]::new(9003)))) }
+    New-Objekt @{ Name = $Name; Type = 'CNAME'; NameHost = 'ziel.example' }
+    foreach ($a in $adressen) { New-Objekt @{ Name = 'ziel.example'; Type = $(if ($a -match ':') { 'AAAA' } else { 'A' }); IPAddress = $a } } }
 function Get-Freigabeinhalt([string]$Pfad) {
     $relativ = $Pfad -replace '^\\\\files01\\fslogix\$\\?', ''; if ($relativ) { $relativ += '\' }
     $schon = @()
@@ -189,6 +197,7 @@ function Get-Freigabeinhalt([string]$Pfad) {
 }
 function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Recurse, [switch]$File, [switch]$Directory, [switch]$Force, $Filter)
     $p = "$Path$LiteralPath"
+    if ($p -like '\\*.file.core.windows.net\*') { $script:freigabezugriffe += $p; return }
     if ($p -like '\\files01\*') {
         if ($script:lage.FreigabeGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
         if ($script:lage.OrdnerGesperrt -and $p -like '*hans*') { $PSCmdlet.WriteError((New-Fehler 'DirUnauthorizedAccessError' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))); return }

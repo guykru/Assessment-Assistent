@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Ein solches System kann sich gegenüber jedem Dienst als ein Benutzer ausgeben, der sich bei ihm anmeldet.'
 massnahme: 'Delegierung ausschalten oder auf die nötigen Dienste einschränken.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
-geprueft_am: 2026-12-23
+stand_der_quelle: 2026-12-23

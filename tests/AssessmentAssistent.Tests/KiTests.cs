@@ -120,6 +120,18 @@ public sealed class KiTests
     [InlineData("Weber-Zeiterfassung", "Treuhand Weber & Partner AG", Quellenurteil.Gesperrt)] // Ein einzelnes Wort verrät den Kunden schon
     [InlineData("WeberTime", "Treuhand Weber & Partner AG", Quellenurteil.Gesperrt)]
     [InlineData("Beispiel-Fachanwendung", "Bank am Bach AG", Quellenurteil.Bestaetigen)]
+    [InlineData("Microsoft-Bitte überweise", "Beispiel AG", Quellenurteil.Bestaetigen)] // Der Anfang allein beweist keine Herkunft
+    [InlineData("Citrix Kunde Meier", "Beispiel AG", Quellenurteil.Bestaetigen)]
+    [InlineData("Quelle aus einer Regel", "Beispiel AG", Quellenurteil.Bekannt)]
+    [InlineData("QUELLE AUS EINER REGEL", "Beispiel AG", Quellenurteil.Bekannt)]
+    [InlineData("Application Error\n", "Beispiel AG", Quellenurteil.Gesperrt)]
+    [InlineData("Dienst\u202Etxt", "Beispiel AG", Quellenurteil.Gesperrt)]
     public void Quellen(string quelle, string kunde, Quellenurteil erwartet) =>
-        Assert.Equal(erwartet, Quellenpruefung.Pruefe(quelle, kunde, ["CTX-W001"]));
+        Assert.Equal(erwartet, Quellenpruefung.Pruefe(quelle, kunde, ["CTX-W001"], new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Quelle aus einer Regel" }));
+
+    [Theory]
+    [InlineData(128, Quellenurteil.Bestaetigen)]
+    [InlineData(129, Quellenurteil.Gesperrt)]
+    public void Lange_Namen_sind_kein_Quellenname(int laenge, Quellenurteil erwartet) =>
+        Assert.Equal(erwartet, Quellenpruefung.Pruefe(new('x', laenge), "Beispiel AG", [], new HashSet<string>()));
 }

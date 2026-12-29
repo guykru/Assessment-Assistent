@@ -12,21 +12,21 @@ public sealed class EinstellungsregelnTests
     // Feldnamen und Zahlenwerte wie von Get-MpPreference, Get-MpComputerStatus und aus der Registry
     private static Einzelergebnis Pruefe(string id, string einstellungen = "{}", string profile = "{}", string modus = "Normal", string echtzeit = "true",
         string zustand = "", string odfc = "{}", string version = "{}", string odfcOhneRichtlinie = "{}") =>
-        Pruefer.Pruefe(Regeln.Single(r => r.Id == id), new("CTX-W001", "Worker",
+        Pruefer.Pruefe(Regeln.Single(r => r.Id == id), Schutzregeln.Ergaenze(new("CTX-W001", "Worker",
             new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.Gelesen, "", []), ["fslogix"] = new(Bereichsstand.Gelesen, "", []), ["version"] = new(Bereichsstand.Gelesen, "", []) },
             new Dictionary<string, JsonElement>
             {
                 ["defender"] = JsonDocument.Parse($$"""{ "Einstellungen": {{einstellungen}}, "Zustand": { "AMRunningMode": "{{modus}}", "RealTimeProtectionEnabled": {{echtzeit}} {{zustand}} } }""").RootElement,
                 ["fslogix"] = JsonDocument.Parse($$"""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": {{profile}}, "HKLM\\SOFTWARE\\Policies\\FSLogix\\ODFC": {{odfc}}, "HKLM\\SOFTWARE\\FSLogix\\ODFC": {{odfcOhneRichtlinie}} }""").RootElement,
                 ["version"] = JsonDocument.Parse(version).RootElement,
-            }));
+            })));
 
     [Fact]
     public void Alle_Regeln_laden()
     {
         Assert.Empty(Satz.Fehler);
         Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer == "verwaltungsserver"));
-        Assert.Equal(15, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer == "entra-id"));
+        Assert.Equal(16, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer == "entra-id"));
         Assert.Equal((20, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
     }
 
@@ -154,8 +154,17 @@ public sealed class EinstellungsregelnTests
         var befund = PruefeEntra(id, "{}", Inhaber([.. Enumerable.Repeat(feldAbweichend, abweichend)]));
         Assert.Equal((Status.Abweichend, abweichend), (befund.Status, befund.Einzelheiten?.Count));
         Assert.Equal(Status.Erfuellt, PruefeEntra(id, "{}", Inhaber([.. Enumerable.Repeat(feldErfuellt, erfuellt)])).Status);
-        // Abrufbare Rollen zählen bei ENT-007 nicht. Sind sie nicht lesbar, ist das dort keine Lücke
-        Assert.Equal(id == "ENT-007" ? Status.Abweichend : Status.NichtPruefbar, PruefeEntra(id, "{}", """{ "AbrufbareGelesen": false, "Zuweisungen": [] }""").Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra(id, "{}", """{ "AbrufbareGelesen": false, "Zuweisungen": [] }""").Status);
+    }
+
+    [Fact]
+    public void Anwendung_mit_hohen_Rechten()
+    {
+        var befund = PruefeEntra("ENT-016", "{}", Inhaber("", ", \"Art\": \"Anwendung\", \"Name\": \"Beispiel-Sicherung\""));
+        Assert.Equal((Status.Abweichend, "1"), (befund.Status, befund.Gelesen));
+        Assert.Equal(["Beispiel-Sicherung"], befund.Einzelheiten);
+        Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-016", "{}", Inhaber("")).Status);
+        Assert.Equal(Status.NichtPruefbar, PruefeEntra("ENT-016", "{}", Inhaber("", ", \"Art\": \"Gruppe\"")).Status);
     }
 
     [Theory]
@@ -212,10 +221,75 @@ public sealed class EinstellungsregelnTests
     [InlineData("DEF-017", """{ "ScanAvgCPULoadFactor": 0 }""", Status.Abweichend)] // 0 schaltet die Begrenzung aus
     [InlineData("DEF-019", """{ "DisableArchiveScanning": false }""", Status.Erfuellt)]
     [InlineData("DEF-019", """{ "DisableArchiveScanning": true }""", Status.Abweichend)]
-    [InlineData("DEF-020", """{ "AttackSurfaceReductionRules_Ids": null }""", Status.Abweichend)]
-    [InlineData("DEF-020", """{ "AttackSurfaceReductionRules_Ids": ["e6db77e5-3df2-4cf1-b95a-636979351e5b"] }""", Status.Abweichend)]
-    [InlineData("DEF-020", """{ "AttackSurfaceReductionRules_Ids": ["e6db77e5-3df2-4cf1-b95a-636979351e5b", "56A863A9-875E-4185-98A7-B882C64B5CE5"] }""", Status.Erfuellt)]
     public void Defender(string id, string einstellungen, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, einstellungen).Status);
+
+    private const string Treiberregel = "56A863A9-875E-4185-98A7-B882C64B5CE5", AndereRegel = "e6db77e5-3df2-4cf1-b95a-636979351e5b";
+    private const string Server2019 = """{ "Windows": { "Build": "10.0.17763.1" } }""";
+
+    [Theory]
+    [InlineData("1", Status.Erfuellt, "Blockiert")]
+    [InlineData("0", Status.Abweichend, "Aus")]
+    [InlineData("2", Status.Abweichend, "Protokolliert")]
+    [InlineData("5", Status.Abweichend, "Nicht eingerichtet")]
+    [InlineData("6", Status.Abweichend, "Warnt")]
+    [InlineData("\"1\"", Status.Erfuellt, "Blockiert")]
+    [InlineData("9", Status.NichtPruefbar, "")]
+    public void Schutzregel_zaehlt_nur_wenn_sie_blockiert(string stufe, Status erwartet, string gelesen)
+    {
+        var e = Pruefe("DEF-020", $$"""{ "AttackSurfaceReductionRules_Ids": ["{{AndereRegel}}", "{{Treiberregel}}"], "AttackSurfaceReductionRules_Actions": [1, {{stufe}}] }""", version: Server2019);
+        Assert.Equal((erwartet, gelesen), (e.Status, e.Gelesen));
+    }
+
+    [Theory]
+    [InlineData("{}", Status.Abweichend)]
+    [InlineData("""{ "AttackSurfaceReductionRules_Ids": null, "AttackSurfaceReductionRules_Actions": null }""", Status.Abweichend)]
+    [InlineData($$"""{ "AttackSurfaceReductionRules_Ids": ["{{AndereRegel}}"], "AttackSurfaceReductionRules_Actions": [1] }""", Status.Abweichend)]
+    [InlineData($$"""{ "AttackSurfaceReductionRules_Ids": "{{Treiberregel}}", "AttackSurfaceReductionRules_Actions": 1 }""", Status.Erfuellt)] // Einzelwert statt Liste, PowerShell 5.1
+    [InlineData($$"""{ "AttackSurfaceReductionRules_Ids": ["{{AndereRegel}}", "{{Treiberregel}}"], "AttackSurfaceReductionRules_Actions": [1] }""", Status.NichtPruefbar)]
+    [InlineData($$"""{ "AttackSurfaceReductionRules_Ids": ["{{Treiberregel}}"] }""", Status.NichtPruefbar)]
+    [InlineData($$"""{ "AttackSurfaceReductionRules_Actions": [1] }""", Status.NichtPruefbar)]
+    [InlineData($$"""{ "AttackSurfaceReductionRules_Ids": ["{{Treiberregel}}", "{{Treiberregel}}"], "AttackSurfaceReductionRules_Actions": [1, 2] }""", Status.NichtPruefbar)]
+    public void Schutzregeln_und_Stufen_gehoeren_zusammen(string einstellungen, Status erwartet) =>
+        Assert.Equal(erwartet, Pruefe("DEF-020", einstellungen, version: Server2019).Status);
+
+    [Theory]
+    [InlineData("10.0.14393.1", Status.NichtAnwendbar)] // Windows Server 2016 kennt die Regel nicht
+    [InlineData("10.0.17763.1", Status.Abweichend)]
+    [InlineData("10.0.26100.1", Status.Abweichend)]
+    public void Schutzregel_erst_ab_Windows_Server_2019(string build, Status erwartet) =>
+        Assert.Equal(erwartet, Pruefe("DEF-020", version: $$"""{ "Windows": { "Build": "{{build}}" } }""").Status);
+
+    [Fact]
+    public void Schutzregeln_uebernehmen_die_Luecken_von_Defender()
+    {
+        var regel = Regeln.Single(r => r.Id == "DEF-020");
+        Einzelergebnis Mit(Bereichsstand? stand, string? daten)
+        {
+            var (bereiche, inhalte) = (new Dictionary<string, Bereichsstand> { ["version"] = new(Bereichsstand.Gelesen, "", []) }, new Dictionary<string, JsonElement> { ["version"] = JsonDocument.Parse(Server2019).RootElement });
+            if (stand is not null) bereiche["defender"] = stand;
+            if (daten is not null) inhalte["defender"] = JsonDocument.Parse(daten).RootElement;
+            return Pruefer.Pruefe(regel, Schutzregeln.Ergaenze(new("CTX-W001", "Worker", bereiche, inhalte)));
+        }
+        const string zustand = """{ "Zustand": { "AMRunningMode": "Normal" }, "Einstellungen": {} }""";
+        Assert.Equal((Status.NichtPruefbar, "Kein Zugriff"), Mit(new(Bereichsstand.NichtGelesen, "Kein Zugriff", []), null) is var a ? (a.Status, a.Grund) : default);
+        Assert.Equal((Status.NichtPruefbar, "Bereich defender wurde nicht gelesen"), Mit(null, null) is var b ? (b.Status, b.Grund) : default);
+        Assert.Equal((Status.NichtPruefbar, "Get-MpPreference fehlt"), Mit(new(Bereichsstand.Teilweise, "Get-MpPreference fehlt", []), zustand) is var c ? (c.Status, c.Grund) : default);
+        Assert.Equal(Status.NichtPruefbar, Mit(new(Bereichsstand.Gelesen, "", ["Einstellungen/AttackSurfaceReductionRules_Ids"]), zustand).Status);
+        Assert.Equal(Status.Abweichend, Mit(new(Bereichsstand.Gelesen, "", []), zustand).Status);
+    }
+
+    /// <summary>Den Standardwert nennt eine andere Seite von Microsoft als die Empfehlung.</summary>
+    [Fact]
+    public void Standardwert_hat_eine_eigene_Quelle()
+    {
+        Assert.Equal(["FSL-004", "FSL-005"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
+        Assert.All(Regeln.Where(r => r.QuelleStandard is not null), r => Assert.True(Herstellerseite.Ist(r.QuelleStandard!)));
+    }
+
+    /// <summary>Die Regel muss auch nach dem Termin noch stimmen.</summary>
+    [Fact]
+    public void Support_von_Server_2016_steht_mit_Datum() =>
+        Assert.StartsWith("Der erweiterte Support für Windows Server 2016 läuft bis 12. Januar 2027.", Regeln.Single(r => r.Id == "VER-001").Begruendung);
 
     [Theory]
     [InlineData("DEF-007", """, "IsTamperProtected": true""", Status.Erfuellt)]

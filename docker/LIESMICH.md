@@ -13,7 +13,7 @@ Nötig ist [Docker Desktop](https://www.docker.com/products/docker-desktop/) ode
    docker compose up -d
    ```
 
-4. Im Browser `http://127.0.0.1:5090` öffnen.
+4. Im Browser `http://127.0.0.1:5090` öffnen. Beim ersten Mal fragt die App nach dem Zugangscode. Er steht in der Datei `daten/zugangscode.txt`.
 
 Nur unter Linux vor dem ersten Start, damit der Container in den Ordner schreiben darf:
 
@@ -23,7 +23,9 @@ mkdir daten && echo "BENUTZER=$(id -u):$(id -g)" > .env
 
 ## Wichtig
 
-**Die Angabe `127.0.0.1` in `docker-compose.yml` nicht ändern.** Die App hat keine Anmeldung. Ohne diese Angabe sieht jeder im gleichen Netz alle Akten.
+**Die Angabe `127.0.0.1` in `docker-compose.yml` nicht ändern.** Ohne diese Angabe erreicht jeder im gleichen Netz die App, und der Zugangscode ginge unverschlüsselt durch das Netz.
+
+**Den Zugangscode nicht weitergeben.** Wer ihn kennt und an diesem Gerät arbeitet, sieht alle Akten. Neuer Code: die Datei `daten/zugangscode.txt` löschen und `docker compose restart` ausführen. Danach fragt jeder Browser neu.
 
 ## Aktualisieren, beenden, sichern
 

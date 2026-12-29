@@ -48,7 +48,7 @@ public sealed class BewertungenTests : IDisposable
             begruendung: Weil.
             massnahme: Tun.
             quelle: https://example.com/quelle
-            geprueft_am: 2026-12-26{zusatz}
+            stand_der_quelle: 2026-12-26{zusatz}
             """);
 
     private static byte[] Zip(string modus = "Worker") => new ZipBauer().Modus(modus)
@@ -154,7 +154,7 @@ public sealed class BewertungenTests : IDisposable
     {
         Importiere();
         var vorher = _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256;
-        File.WriteAllText(Path.Combine(_ordner, "AUS-001.yaml"), "art: ausnahme\nid: AUS-001\nereignis: X/1\ncode: a\nquelle: https://example.com/a\ngeprueft_am: 2026-12-26\n");
+        File.WriteAllText(Path.Combine(_ordner, "AUS-001.yaml"), "art: ausnahme\nid: AUS-001\nereignis: X/1\ncode: a\nquelle: https://example.com/a\nstand_der_quelle: 2026-12-26\n");
         Assert.NotEqual(vorher, _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256);
     }
 
@@ -232,5 +232,26 @@ public sealed class BewertungenTests : IDisposable
         Assert.Equal(("1.0", 6), (r.GetProperty("stand").GetString(), r.GetProperty("anzahl").GetInt32()));
         Assert.Contains("ALT-001", r.GetProperty("veraltet").EnumerateArray().Select(e => e.GetString()));
         Assert.Equal("kaputt.yaml", Assert.Single(r.GetProperty("fehler").EnumerateArray()).GetProperty("datei").GetString());
+    }
+
+    [Fact]
+    public async Task Regeln_nennen_Vorgabe_Quelle_Ausnahmen_und_Listen()
+    {
+        await using var app = new AppFactory();
+        var r = await app.Client().GetFromJsonAsync<JsonElement>("/api/regeln");
+        var regeln = r.GetProperty("regeln").EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!);
+        Assert.Equal((96, 96), (r.GetProperty("anzahl").GetInt32(), regeln.Count));
+        string? Text(string id, string feld) => regeln[id].GetProperty(feld).GetString();
+        Assert.Equal(("defender", "Hoch", "höchstens 3"), (Text("DEF-018", "bereich"), Text("DEF-018", "schwere"), Text("DEF-018", "vorgabe")));
+        Assert.StartsWith("https://learn.microsoft.com/", Text("DEF-018", "quelle"));
+        Assert.Equal("2026-12-02", Text("DEF-018", "geprueftAm"));
+        Assert.Equal(("Ab 3 Workern oder 10-mal", true, true, false), (Text("EVT-001", "vorgabe"), regeln["EVT-001"].GetProperty("erfahrungswert").GetBoolean(),
+            regeln["DEF-018"].GetProperty("erfahrungswert").GetBoolean(), regeln["DEF-001"].GetProperty("erfahrungswert").GetBoolean()));
+        Assert.StartsWith("https://", Text("FSL-004", "quelleStandard"));
+        Assert.Equal(2, r.GetProperty("ausnahmen").GetArrayLength());
+        Assert.All(r.GetProperty("ausnahmen").EnumerateArray(), a => Assert.NotEmpty(a.GetProperty("ereignis").GetProperty("quelle").GetString()!));
+        var listen = r.GetProperty("listen").EnumerateArray().ToDictionary(l => l.GetProperty("name").GetString()!);
+        Assert.Equal(["Support-Ende", "Möglicher Ballast", "Rollen Entra ID"], listen.Keys);
+        Assert.All(listen.Values, l => Assert.All(l.GetProperty("eintraege").EnumerateArray(), e => Assert.StartsWith("https://", e.GetProperty("quelle").GetString())));
     }
 }

@@ -84,7 +84,7 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
             ?? throw new Abgelehnt(400, "Dieses Ereignis steht nicht unter «Ohne geprüfte Regel».");
         if (offen.Hinweis is not null) return null;
         if (offen.Urteil == Quellenurteil.Gesperrt)
-            throw new Abgelehnt(409, "Der Name der Quelle enthält den Namen des Kunden oder eines Systems und wird nicht übertragen.");
+            throw new Abgelehnt(409, "Der Name der Quelle enthält den Namen des Kunden oder eines Systems, oder er ist kein üblicher Name einer Quelle. Er wird nicht übertragen.");
         if (offen.Urteil == Quellenurteil.Bestaetigen && !nameGeprueft)
             throw new Abgelehnt(409, "Bitte zuerst bestätigen, dass der Name der Quelle den Kunden nicht verrät.");
         if (!ablage.Vorhanden) throw new Abgelehnt(409, "Bitte zuerst den Schlüssel für die KI-Hinweise eintragen.");
@@ -97,12 +97,13 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         if (Bewertungen.Aktuelle(v, akteId) is not { } bewertung) return [];
         var systeme = Importe.Daten(v, akteId);
         string[] namen = [.. systeme.Select(s => s.System).Distinct()];
+        var ausRegeln = satz.Ereignisquellen;
         // Massgebend sind die Regeln der gespeicherten Bewertung. So steht jedes Ereignis an genau einem Ort, auch wenn die App inzwischen neue Regeln hat.
         var bewertet = satz with { Regeln = [.. bewertung.Ergebnisse.Select(e => e.Regel)] };
         var hinweise = v.Lies(Spalten + " WHERE akte_id=$1", r => (Ereignis: (r.GetString(6).ToUpperInvariant(), r.GetInt32(7)),
             Hinweis: new KiHinweis(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.Zeit(4), r.GetInt64(5) == 1)), akteId).ToDictionary(h => h.Ereignis, h => h.Hinweis);
         return [.. Ereignisse.OhneGeprueft(bewertet, [.. systeme.Where(s => s.Modus == "Worker")]).Select(o => new OffenesEreignis(o.Quelle, o.Id, o.Stufe, o.Anzahl, o.Worker,
-            Quellenpruefung.Pruefe(o.Quelle, akte.Name, namen), hinweise.GetValueOrDefault((o.Quelle.ToUpperInvariant(), o.Id))))];
+            Quellenpruefung.Pruefe(o.Quelle, akte.Name, namen, ausRegeln), hinweise.GetValueOrDefault((o.Quelle.ToUpperInvariant(), o.Id))))];
     }
 
     private void Aendern(long akteId, Func<SqliteConnection, int> arbeit) => db.Schreiben(v =>

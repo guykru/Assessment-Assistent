@@ -10,7 +10,7 @@ nur_wenn:
   vergleich: gleich
   sollwert: [Server, Server Core]
 schwere: hoch
-begruendung: Der erweiterte Support für Windows Server 2016 endet am 12. Januar 2027. Danach gibt es Sicherheitsupdates nur noch kostenpflichtig, ältere Versionen sind bereits ohne Support.
-massnahme: Ablösung der betroffenen Worker planen, am besten direkt auf Windows Server 2025. Bis dahin kostenpflichtige Updates (ESU) prüfen.
+begruendung: Der erweiterte Support für Windows Server 2016 läuft bis 12. Januar 2027. Danach gibt es Sicherheitsupdates nur noch kostenpflichtig. Ältere Versionen sind ohne Support.
+massnahme: Ablösung der betroffenen Worker planen, am besten direkt auf Windows Server 2025. Für die Zeit bis zur Ablösung kostenpflichtige Updates (ESU) prüfen.
 quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
-geprueft_am: 2026-12-25
+stand_der_quelle: 2026-12-25

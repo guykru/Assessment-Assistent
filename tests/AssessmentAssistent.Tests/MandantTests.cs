@@ -131,9 +131,9 @@ public sealed class MandantTests
     [Fact]
     public void Ausgenommene_Benutzer_aendern_Ja_nicht_und_werden_genannt()
     {
-        var m = Werte(Entra(false, Richtlinie("MFA", ("OhneBenutzer", 2), ("OhneGruppen", 1), ("OhneGaeste", true))));
+        var m = Werte(Entra(false, Richtlinie("MFA", ("OhneBenutzer", 2), ("OhneGaeste", true))));
         Assert.Equal("Ja", Wert(m, "MfaAlle"));
-        Assert.Equal(["Richtlinie «MFA»: ohne 2 Benutzer, 1 Gruppe, Gäste"], Texte(m, "MfaAlle", "Ausnahmen"));
+        Assert.Equal(["Richtlinie «MFA»: ohne 2 Benutzer, Gäste"], Texte(m, "MfaAlle", "Ausnahmen"));
         // Eine zweite Richtlinie ohne Ausnahme schliesst die Lücke
         Assert.Empty(Texte(Werte(Entra(false, Richtlinie("MFA", ("OhneBenutzer", 2)), Richtlinie("Voll"))), "MfaAlle", "Ausnahmen"));
     }
@@ -284,7 +284,7 @@ public sealed class MandantTests
     [Fact]
     public void Rolle_nur_fuer_eine_Verwaltungseinheit_zaehlt_nicht()
     {
-        var m = Werte(null, Inhaber(Zuweisung("a@muster.example", Helpdesk, sync: true, gast: true, ganz: false)));
+        var m = Werte(null, Inhaber(Zuweisung("b@muster.example"), Zuweisung("a@muster.example", Helpdesk, sync: true, gast: true, ganz: false)));
         Assert.Equal(("0", "0"), (Anzahl(m, "Synchronisiert"), Anzahl(m, "Gaeste")));
     }
 
@@ -311,6 +311,49 @@ public sealed class MandantTests
         var m = Werte(null, Inhaber(Zuweisung("a@x", aktiv: false), Zuweisung("b@x", gast: true), Zuweisung("c@x", sync: true), Zuweisung("d@x", Helpdesk), Zuweisung("e@x")));
         Assert.Equal("1", Anzahl(m, "CloudAdmins"));
         Assert.Equal(["e@x"], Texte(m, "CloudAdmins", "Namen"));
+    }
+
+    /// <summary>Jeder Mandant hat mindestens einen. Fehlt er, hat Microsoft nicht alles geliefert.</summary>
+    [Fact]
+    public void Kein_globaler_Administrator_ist_nie_ein_gutes_Ergebnis()
+    {
+        foreach (var r in new[] { Inhaber(), Inhaber(Zuweisung("a@muster.example", Helpdesk)), Inhaber(Zuweisung("Konto-3", art: "Anwendung", aktiv: null, gast: null, sync: null)) })
+        {
+            var m = Werte(null, r);
+            foreach (var feld in new[] { "GlobaleAdmins", "CloudAdmins", "Synchronisiert", "Gaeste" })
+                Assert.Equal("Offen: Microsoft lieferte keinen globalen Administrator, das kann nicht stimmen", Anzahl(m, feld));
+        }
+        // Was trotzdem feststeht, bleibt ein Befund
+        Assert.Equal("1", Anzahl(Werte(null, Inhaber(Zuweisung("g@muster.example", Helpdesk, gast: true))), "Gaeste"));
+        // Nur eine Gruppe hat die Rolle: Das kommt vor
+        Assert.StartsWith("Offen: 0 gelesen. Die Rolle hat auch 1 Gruppe", Anzahl(Werte(null, Inhaber(Gruppe())), "GlobaleAdmins"));
+    }
+
+    [Fact]
+    public void Anwendungen_mit_hohen_Rechten_werden_genannt()
+    {
+        JsonObject App(string name, string rolle = Global) => Zuweisung(name, rolle, art: "Anwendung", aktiv: null, gast: null, sync: null);
+        var m = Werte(null, Inhaber(Zuweisung("a@muster.example"), App("Beispiel-Sicherung"), App("Beispiel-Sicherung", Helpdesk), App("Beispiel-Konten", Helpdesk)));
+        Assert.Equal("2", Anzahl(m, "Anwendungen"));
+        Assert.Equal(["Beispiel-Konten", "Beispiel-Sicherung"], Texte(m, "Anwendungen", "Namen"));
+        Assert.Equal("0", Anzahl(Werte(null, Inhaber(Admins(1))), "Anwendungen"));
+    }
+
+    [Fact]
+    public void Ausgenommene_Gruppe_laesst_keine_Aussage_zu()
+    {
+        const string offen = "Offen: Richtlinie «MFA»: nimmt 2 Gruppen aus. Ihre Mitglieder liest der Sammler nicht";
+        var m = Werte(Entra(false, Richtlinie("MFA", ("OhneGruppen", 2))));
+        Assert.Equal((offen, offen), (Wert(m, "MfaAdministratoren"), Wert(m, "MfaAlle")));
+        m = Werte(Entra(false, Sperre("MFA", Liste("exchangeActiveSync", "other"), ("OhneGruppen", 2))));
+        Assert.Equal(offen, Wert(m, "VeraltetGesperrt"));
+        // Eine zweite Richtlinie ohne Gruppen schliesst die Lücke, auch wenn sie zwei Notfallkonten ausnimmt
+        m = Werte(Entra(false, Richtlinie("MFA", ("OhneGruppen", 2)), Richtlinie("Zweite", ("OhneBenutzer", 2))));
+        Assert.Equal(("Ja", "Ja"), (Wert(m, "MfaAdministratoren"), Wert(m, "MfaAlle")));
+        // Beim Gerätecode sind Ausnahmen üblich und stehen im Befund
+        m = Werte(Entra(false, Richtlinie("Code", ("Verlangt", Liste("block")), ("Verfahren", Liste("deviceCodeFlow")), ("OhneGruppen", 1))));
+        Assert.Equal("Ja", Wert(m, "GeraetecodeGesperrt"));
+        Assert.Equal(["Richtlinie «Code»: ohne 1 Gruppe"], Texte(m, "GeraetecodeGesperrt", "Ausnahmen"));
     }
 
     [Fact]

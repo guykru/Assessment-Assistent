@@ -13,4 +13,4 @@ schwere: hoch
 begruendung: Downloads und Anhänge sind ein häufiger Weg für Schadsoftware. Microsoft empfiehlt, sie auch auf virtuellen Desktops zu prüfen.
 massnahme: Richtlinie «Scan all downloaded files and attachments» auf «Enabled» stellen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
-geprueft_am: 2026-12-02
+stand_der_quelle: 2026-12-02

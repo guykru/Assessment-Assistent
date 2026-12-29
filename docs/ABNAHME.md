@@ -1,13 +1,13 @@
 # Abnahme der ersten Version
 
-Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigibt. Stand: 27.12.2026, noch nichts abgenommen. Beim Abhaken das Datum eintragen. Keine Kundennamen und keine Inhalte aus Kundendaten in diese Datei.
+Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigibt. Stand: 28.12.2026, noch nichts abgenommen. Beim Abhaken das Datum eintragen. Keine Kundennamen und keine Inhalte aus Kundendaten in diese Datei.
 
 ## Fertig ist die erste Version, wenn (Konzept, Abschnitt 13)
 
 | | Punkt | So wird geprüft | Wer | Datum |
 |---|---|---|---|---|
 | [ ] | Der Sammler läuft auf den Testsystemen in allen Modi und ändert nachweislich nichts | Schriftliche Erlaubnis einholen, sie nennt auch die Kontonamen. Zuerst ein einzelnes System, dann mehrere Worker, Verwaltungsserver, Entra ID. Vorher und nachher vergleichen: Dienste, geplante Aufgaben, installierte Module und Programme. Neu sind nur das ZIP und der Testbericht im Ordner des Sammlers. Im Modus «Entra ID» bleibt zusätzlich die Zustimmung im Mandanten, bis der Kunde sie entfernt (Anleitung in `sammler/LIESMICH.txt`). In die Entwicklung kommt nur der Testbericht zurück | Guy | |
-| [ ] | Jede Regel hat eine Quelle und ist fachlich geprüft | Quelle und Prüfdatum prüft der automatische Test. Fachlich: Seite «Regeln» in der App durchgehen. Bestätigt sind die Regeln zu Defender, FSLogix und Versionen. Offen ist der Wortlaut von 25 Regeln zu Ereignissen, 15 zu Active Directory und 15 zu Entra ID | Guy | |
+| [ ] | Jede Regel hat eine Quelle und ist fachlich geprüft | Quelle und Stand der Quelle prüft der automatische Test. Fachlich: Seite «Regeln» in der App durchgehen, sie zeigt alle 96 Regeln mit Begründung, Vorgabe und Quelle. Bestätigt sind die Regeln zu Defender, FSLogix und Versionen, ausser den am 28.12.2026 geänderten DEF-020, FSL-004, FSL-005 und VER-001. Offen sind sie, die neue Regel ENT-016 und der Wortlaut von 24 Regeln zu Ereignissen, 15 zu Active Directory und 15 zu Entra ID | Guy | |
 | [ ] | Ein Durchlauf vom ZIP bis zum Bericht gelingt ohne Handarbeit an Dateien | Mit erfundenen Daten geprüft durch `tests/ui/durchlauf.js`. Abnahme mit den ZIP-Dateien der Testsysteme: importieren, Befunde wählen, präsentieren, beide Berichte erstellen | Guy | |
 | [ ] | Alle Befunde aus dem Test sind von Hand bestätigt | Jeden Befund auf dem Testsystem nachsehen: gelesener Wert, Vorgabe, betroffene Systeme. Auch einige Regeln mit «erfüllt» und «nicht prüfbar» stichprobenweise | Guy | |
 | [ ] | Eine Kundenakte lässt sich vollständig löschen | Kunde löschen, danach den Ordner mit den Akten nach dem Namen durchsuchen. Mit erfundenen Daten prüft es der automatische Test. Ausgegebene `.akte`-Dateien und Berichte bei den Downloads löscht die App nicht | Guy | |
@@ -22,15 +22,18 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 | [ ] | Kunde signiert den Sammler selbst | Nach `sammler/SIGNIEREN.txt` auf einem Testsystem mit der Vorgabe «AllSigned» signieren und starten | Guy | |
 | [ ] | Sammler im Constrained Language Mode | Auf einem Testsystem mit AppLocker oder WDAC starten. Erwartet: Textmodus statt Fenster, ZIP mit Inhalt. Bisher nur nachgestellt geprüft | Guy | |
 | [ ] | Worker ohne dauerhafte Festplatte | Einen Worker lesen, der in den letzten Tagen neu gestartet ist. Unter «Ereignisse» steht «seit letztem Start» und ein kurzer Zeitraum | Guy | |
-| [ ] | Signierschlüssel | Nach [UPDATES.md](UPDATES.md) erstellen. Ohne ihn sind Updates abgeschaltet | Guy | |
+| [ ] | Signierschlüssel | Nach [UPDATES.md](UPDATES.md) erstellen und in der Umgebung `release` ablegen. Ohne ihn sind Updates abgeschaltet | Guy | |
+| [ ] | Schutz bei GitHub | Nach [UPDATES.md](UPDATES.md): Umgebung `release` mit Freigabe und Regel für Tags, Schutz für `main` und Tags | Guy | |
 | [ ] | Pakete für Windows, Mac und Docker | Label `pakete` am Pull Request setzen oder den Ablauf «Pakete» von Hand starten | Guy oder Claude | |
 | [ ] | Installation auf Windows | MSI ohne Administratorrechte installieren, App über das Startmenü öffnen, beenden, entfernen. Die Akten bleiben | Guy | |
 | [ ] | Installation auf dem Mac | ZIP öffnen, App nach «Programme» ziehen, Warnung bestätigen, öffnen, beenden | Guy | |
+| [ ] | Mac ohne temporären Ordner | Befehl aus [UPDATES.md](UPDATES.md) ausführen, App neu öffnen. Unter «Einstellungen», «Updates» steht der Hinweis zum temporären Ordner nicht mehr | Guy | |
+| [ ] | Zweiter Benutzer am selben Gerät | Mit einem zweiten Konto anmelden, während die App läuft, und `http://127.0.0.1:5090` öffnen. Es erscheint die Frage nach dem Zugangscode, keine Akte | Guy | |
 | [ ] | Update von einer Version zur nächsten | Mit zwei freigegebenen Versionen: «Nach Updates suchen», «Jetzt aktualisieren», die Akten sind noch da | Guy | |
 | [ ] | Berichte in Microsoft Word | «Eine Seite» und «Voller Bericht» öffnen, Umbrüche und Wasserzeichen der Demo ansehen. Bisher nur mit LibreOffice und dem Prüfer von Open XML geprüft | Guy | |
 | [ ] | Präsentation am Beamer und in Teams | Nur das Fenster der Präsentation teilen | Guy | |
 | [ ] | Erster echter KI-Hinweis | Schlüssel von Anthropic eintragen, ein Ereignis aus erfundenen Daten übertragen | Guy | |
 | [ ] | Urheberhinweis und Nutzungsrecht | Wortlaut festlegen. Er kommt in Skript, App und Bericht. Das Schriftstück unterschreiben beide Seiten | Guy | |
-| [ ] | Unabhängige Prüfung | 3 Prüfer, Funde beheben | Guy startet | |
+| [ ] | Unabhängige Prüfung | Fünfte Prüfung der ganzen App am 28.12.2026: 37 Funde, 3 hoch, 13 mittel, 21 tief, alle in PR 34 behoben. Offen: ob Guy die Behebung nachprüfen lässt | Guy startet | |
 
 Der erste Lauf beim Kunden braucht das Zertifikat nicht, solange dort unsignierte Skripte erlaubt sind oder der Kunde selbst signiert. Die Markenabklärung zum Namen ist erst vor einem Marktauftritt nötig.

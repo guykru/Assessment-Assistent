@@ -15,4 +15,4 @@ schwere: hoch
 begruendung: Der Worker kann so auf alle Container am Speicherort zugreifen. Microsoft nennt das ein mögliches Sicherheitsrisiko.
 massnahme: Rechte auf Benutzerebene einrichten und AccessNetworkAsComputerObject auf 0 stellen. Ausnahme nur, wenn der Speicher keine Benutzerrechte unterstützt.
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
-geprueft_am: 2026-12-14
+stand_der_quelle: 2026-12-14

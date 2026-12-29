@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: 'Bösartige Anwendungen verleiten Benutzer dazu, ihnen Zugriff auf Daten der Firma zu geben.'
 massnahme: 'Zustimmung durch Benutzer nur für geprüfte Herausgeber und ausgewählte Rechte erlauben. Bereits erteilte Zustimmungen getrennt prüfen, sie bleiben bestehen.'
 quelle: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-user-consent
-geprueft_am: 2026-12-19
+stand_der_quelle: 2026-12-19

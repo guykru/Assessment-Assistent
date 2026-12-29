@@ -10,4 +10,4 @@ schwere: mittel
 begruendung: Windows wartet auf den Dienst und bricht nach Ablauf der Zeit ab.
 massnahme: Auslastung des Workers beim Start prüfen und den Dienst mit dem Hersteller klären.
 quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/dd349427(v=ws.10)
-geprueft_am: 2026-11-17
+stand_der_quelle: 2026-11-17

@@ -9,4 +9,4 @@ schwere: hoch
 begruendung: Ein nicht registrierter Worker nimmt keine neuen Sitzungen an.
 massnahme: Vom Worker aus Delivery Controller und Domänencontroller prüfen, auch Port 3268 zum globalen Katalog.
 quelle: https://support.citrix.com/external/article/CTX133769/vda-registration-failure-with-event-id-1.html
-geprueft_am: 2026-12-17
+stand_der_quelle: 2026-12-17

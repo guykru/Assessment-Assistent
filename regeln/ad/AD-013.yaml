@@ -9,4 +9,4 @@ schwere: hoch
 begruendung: 'Das Konto Gast erlaubt Zugriff auf die Domäne ohne Kennwort.'
 massnahme: 'Konto Gast deaktivieren.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
-geprueft_am: 2026-12-09
+stand_der_quelle: 2026-12-09

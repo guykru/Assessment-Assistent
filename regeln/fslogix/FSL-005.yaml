@@ -15,4 +15,5 @@ schwere: tief
 begruendung: Ohne Einstellung versucht FSLogix es 12-mal im Abstand von 5 Sekunden. Microsoft empfiehlt 3 Versuche im Abstand von 15 Sekunden, damit der Fehler schneller sichtbar wird.
 massnahme: LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen. Bei häufigen Sperren nach hängenden Sitzungen suchen.
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
-geprueft_am: 2026-11-23
+quelle_standard: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+stand_der_quelle: 2026-11-23

@@ -63,6 +63,11 @@ foreach ($n in 'temp', 'java', 'fslogix', 'citrix') {
     $env:USERNAME = $n
     Pruefe "Konto «$n» nennt keine Person und verfälscht keine Werte" ((Get-Bereinigt "C:\$n\$n.exe") -eq "C:\$n\$n.exe" -and (Get-Schluesselname 'HKEY_LOCAL_MACHINE\SOFTWARE\FSLogix\Profiles') -eq 'HKLM\SOFTWARE\FSLogix\Profiles')
 }
+foreach ($n in 'normal', 'vda') {
+    $env:USERNAME = $n
+    Pruefe "Konto «$n»: ersetzt nur im Pfad und nach der Domäne" ((Get-Bereinigt 'Normal') -eq 'Normal' -and (Get-Bereinigt 'Citrix VDA 2402') -eq 'Citrix VDA 2402' -and (Get-Bereinigt "C:\x\$n.dll") -eq "C:\x\$n.dll" -and
+        (Get-Bereinigt "C:\Daten\$n\x") -eq 'C:\Daten\[Benutzer]\x' -and (Get-Bereinigt "FIRMA\$n") -eq 'FIRMA\[Benutzer]')
+}
 $env:USERNAME = 'profiles'
 Pruefe 'Namen von Registry-Schlüsseln bleiben, wie sie sind' ((Get-Schluesselname 'HKEY_LOCAL_MACHINE\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-9-9-9-1999') -match '^HKLM\\SOFTWARE\\FSLogix\\Profiles\\ObjectSpecific\\Konto-\d+$')
 $env:USERNAME = 'erika.muster'; $script:Konten = @{}
@@ -92,6 +97,8 @@ $x = Gueltig '<GPO><A password="GEHEIM1" connectionString="Server=x;pwd=GEHEIM2"
 Pruefe 'GPO: Bereinigen von Kennwörtern lässt gültiges XML zurück' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match 'Timeout=5' -and $x -match '<D>bleibt</D>')
 $x = Gueltig '<GPO xmlns:q="urn:q"><q:UserRightsAssignment><q:Name>SeBatchLogonRight</q:Name><q:Member><q:Name>GEHEIMDOM\hans.beispiel</q:Name></q:Member><q:Member><q:Name xmlns="urn:t">hans.neu</q:Name><q:SID xmlns="urn:t">S-1-5-21-1-2-3-1105</q:SID></q:Member><q:Member><q:Name>BUILTIN\Administrators</q:Name></q:Member></q:UserRightsAssignment><TrusteePermissions><Trustee><Name>GEHEIMDOM\hans.beispiel</Name><SID>S-1-5-21-1-2-3-1105</SID></Trustee></TrusteePermissions><Member/><Name>Bleibt</Name></GPO>'
 Pruefe 'GPO: Mitglieder und Berechtigte ohne Namen, auch ohne SID oder in anderer Reihenfolge' ($x -notmatch 'UNGUELTIG|hans|GEHEIM' -and $x -match 'SeBatchLogonRight' -and $x -match 'BUILTIN\\Administrators' -and $x -match '<Name>Bleibt<')
+$x = Gueltig '<GPO xmlns:q="urn:q"><Drive name="H:"><Properties path="\\files01\hans$\x" label="Hans Beispiel" letter="H"/></Drive><q:Location><q:DestinationPath>\\files01\profile\hans.beispiel &amp; co\Documents</q:DestinationPath></q:Location><Script><Command>\\files01\netlogon\hans.beispiel\start.cmd</Command></Script><Script><Command>D:\Skripte\hans\start.cmd</Command></Script><q:Account><q:Name>NewAdministratorName</q:Name><q:SettingString>hans.chef</q:SettingString></q:Account><Wert>C:\Program Files\Beispiel\x.exe</Wert></GPO>'
+Pruefe 'GPO: Laufwerke, Umleitung, Skriptpfade und neuer Administrator ohne Namen' ($x -notmatch 'UNGUELTIG|hans' -and $x -match '\\\\files01\\' -and $x -match 'C:\\Program Files\\Beispiel\\x\.exe<')
 $env:USERNAME = 'Owner'
 Pruefe 'GPO: Benutzername gleich einem Elementnamen zerstört das XML nicht' (([xml](Get-GpoBereinigt '<GPO><Owner Owner="1">x \Owner</Owner></GPO>')).GPO.Owner.Owner -eq '1')
 $env:USERNAME = 'erika.muster'
@@ -155,7 +162,7 @@ Pruefe 'Zertifikate: nur öffentlicher Teil' ($j -notmatch 'GEHEIM|Thumbprint|Pr
 Pruefe 'Zertifikate: Name einer Person wird bereinigt' ($z.Daten.Zertifikate[1].Name -eq '[Adresse]' -and $z.Daten.Zertifikate[2].Name -eq '[Person]' -and $j -notmatch 'erika|Hans')
 Pruefe 'Zertifikate: selbst signiert, Text statt Computername wird ersetzt, ohne Zweck eine leere Liste' ($z.Daten.Zertifikate[3].SelbstSigniert -eq $true -and $z.Daten.Zertifikate[3].Name -eq '[Name]' -and $z.Daten.Zertifikate[3].Herausgeber -eq '[Name]' -and $z.Daten.Zertifikate[0].SelbstSigniert -eq $false -and $j -match '"Zwecke":\[\]')
 $server = @('1.3.6.1.5.5.7.3.1'); $client = @('1.3.6.1.5.5.7.3.2')
-$namen = @(@('CN=*.muster.example', $server, '*.muster.example'), @('CN=CTX-W001', @(), 'CTX-W001'), @('CN=intranet', $server, 'intranet'), @('CN=pc7.sub.muster.example', $client, 'pc7.sub.muster.example'),
+$namen = @(@('CN=*.muster.example', $server, '*.muster.example'), @('CN=CTX-W001', @(), 'CTX-W001'), @('CN=intranet', $server, 'intranet'), @('CN=pc7.sub.muster.example', $client, '[Name]'), @('CN=vorname.nachname.firma', $client, '[Name]'), @('CN=ctx-w001.sub.muster.example', $client, 'ctx-w001.sub.muster.example'),
     @('CN=Hans Beispiel', $server, '[Name]'), @('CN=hans.beispiel', $client, '[Name]'), @('OU=Hans Beispiel, O=Muster', $server, '[Name]'))
 $falsch = @($namen | Where-Object { (Get-Zertifikatname $_[0] $_[1]) -ne $_[2] })
 Pruefe 'Zertifikate: nur Namen von Computern bleiben' ($falsch.Count -eq 0)
@@ -508,13 +515,18 @@ Pruefe 'Entra: gescheiterte Abfrage mit mehreren Angaben nennt jede' ($x.Entra.N
 $x = Mandant @{ Status = @{ 'Eligibility' = 400 } }
 Pruefe 'Entra: keine abrufbaren Rollen lesbar → AbrufbareGelesen false' ($x.Rollen.Status -eq 'teilweise' -and $x.Rollen.Daten.AbrufbareGelesen -eq $false -and $x.Rollen.Grund -match 'Abrufbare Rollen' -and $x.Rollen.Daten.Zuweisungen.Count -eq 8)
 $entrazip = $m.Zip
+$altesProfil = $env:USERPROFILE; $env:USERPROFILE = New-Testordner; $satz = Join-Path (New-Item -ItemType Directory -Path (Join-Path $env:USERPROFILE '.mg')).FullName 'mg.authrecord.json'; Set-Content -LiteralPath $satz -Value '{}'
+$x = Mandant @{}
+Pruefe 'Entra: bestehende Anmeldung von Microsoft Graph bleibt unberührt, Grund genannt' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Entra.Grund -match 'Disconnect-MgGraph' -and @($x.Rufe -match 'Anmelden|Abmelden|^GET').Count -eq 0 -and (Test-Path -LiteralPath $satz))
+$env:USERPROFILE = $altesProfil
+Pruefe 'Entra: Texte nennen die Datei, die das Modul von Microsoft anlegt' ($script:Anmeldetext -match 'Datei in Ihrem Profil' -and (Get-Content -LiteralPath (Join-Path (Split-Path $skript -Parent) 'LIESMICH.txt') -Raw -Encoding UTF8) -match 'mg\.authrecord\.json')
 
 # --- Ganzer Lauf ---
 Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
 function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel, [string]$Controller, [string]$Freigabe) {
     Set-Lage $Lage
     if (-not $Ziel) { $Ziel = New-Testordner }
-    $r = Start-Lesen @{ Modus = $Modus; Tage = 14; Worker = $Worker; Zielordner = $Ziel; DeliveryController = $Controller; Containerfreigabe = $Freigabe } $Fortschritt
+    $r = Start-Lesen @{ Modus = $Modus; Tage = 14; Worker = $Worker; Zielordner = $Ziel; DeliveryController = $Controller; Containerfreigabe = $Freigabe; Gruppenrichtlinien = $true } $Fortschritt
     $r.Ziel = $Ziel; $r.Dateien = @(Get-ChildItem -LiteralPath $Ziel); $r.Alles = ''; $r.Text = ''
     if ($r.Testbericht) { $r.Text = Get-Content -LiteralPath $r.Testbericht -Raw -Encoding UTF8 }
     if ($r.Zip) {
@@ -548,6 +560,21 @@ $o = Lauf 'Worker' @{ Admin = $false; FslogixFehlt = $true; NichtErreichbar = @(
 Pruefe 'Lücken: Recht genannt, Grund genannt' ($o.Text -match '(?m)^\[teilweise\] defender' -and $o.Text -match 'Vermutlich nötig: Lokaler Administrator' -and $o.Text -match 'FSLogix nicht installiert')
 Pruefe 'Ein Worker nicht erreichbar, die übrigen bleiben gelesen' ((@($o.Bereiche | Where-Object { $_.Bereich -eq 'ereignis' } | ForEach-Object { $_.Status }) -join ',') -eq 'gelesen,gelesen,nicht gelesen')
 
+$k = Join-Path (New-Testordner) 'Test[1]'; $null = New-Item -ItemType Directory -Path $k
+$l = Start-Lesen @{ Modus = 'Worker'; Tage = 14; Worker = @(); Zielordner = $k }; $aus = New-Testordner; $n = Join-Path $aus 'k.zip'; Copy-Item -LiteralPath $l.Zip -Destination $n; Expand-Archive -LiteralPath $n -DestinationPath $aus
+Pruefe 'Zielordner mit eckigen Klammern: ZIP mit Inhalt' ((Test-Path -LiteralPath (Join-Path $aus 'sammler.json')) -and (Test-Path -LiteralPath (Join-Path $aus 'systeme/CTX-W001/defender.json')) -and -not $l.Hinweis)
+$echt = ${function:Get-FreierName}
+function Get-FreierName([string]$Zielordner, [string]$Name, [datetime]$Zeit, [string]$Endung) { if ($Endung -eq 'txt') { throw 'GEHEIM' }; Join-Path $Zielordner "$Name.$Endung" }
+$l = Lauf 'Worker' @{} @()
+Pruefe 'Testbericht gescheitert: Ergebnis nennt ZIP, Prüfsumme und Fehler' ((Test-Path -LiteralPath $l.Zip) -and $l.Sha256 -match '^[0-9A-F]{64}$' -and -not $l.Testbericht -and $l.Hinweis -match 'Testbericht' -and $l.Hinweis -notmatch 'GEHEIM')
+$b = @{ Modus = 'Worker'; Tage = 14; Worker = @(); Zielordner = (New-Testordner) }; Set-Lage @{ Antworten = @('J') }; $null = Get-Ausgabe; Show-Text $b; $t = Get-Ausgabe
+Pruefe 'Testbericht gescheitert: Textmodus zeigt ZIP und Hinweis' ($t -match '\.zip' -and $t -match 'Testbericht liess sich nicht schreiben' -and $t -notmatch 'kein ZIP|ohne Namen und Werte')
+Set-Item function:Get-FreierName $echt
+$echt = ${function:Remove-Arbeitsordner}
+function Remove-Arbeitsordner { throw 'GEHEIM' }
+$l = Lauf 'Worker' @{} @()
+Pruefe 'Arbeitsordner lässt sich nicht entfernen: ZIP bleibt genannt, Hinweis zum Löschen' ((Test-Path -LiteralPath $l.Zip) -and $l.Hinweis -match 'Sammler-Arbeit_.* von Hand')
+Set-Item function:Remove-Arbeitsordner $echt
 $melder = { param($Bereich, $Text, $Ergebnis) [bool]$Ergebnis }
 $a = Lauf 'Worker' @{} @() $melder
 Pruefe 'Abbruch nach dem ersten Bereich: kein ZIP, kein Testbericht, kein Arbeitsordner' ($a.Abgebrochen -and $a.Dateien.Count -eq 0 -and @($a.Bereiche).Count -eq 1)
@@ -557,7 +584,9 @@ $f = Lauf 'Worker' @{} @()
 Pruefe 'Fehler in einem Bereich beendet den Lauf nicht' ($f.Zip -and $f.Text -match '(?m)^\[nicht gelesen\] defender' -and $f.Text -match '(?m)^\[gelesen\] version' -and $f.Text -notmatch 'GEHEIM')
 
 $v = Lauf 'Verwaltungsserver' @{} @() $null '' '' ''
-Pruefe 'Leeres Feld: Bereich fehlt in Schritten und Leseliste' ((@($v.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,ad' -and (@(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = ''; Containerfreigabe = '\\a\b' } | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,ad,container' -and @(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = 'a' }).Count -eq 3)
+Pruefe 'Leeres Feld: Bereich fehlt in Schritten und Leseliste' ((@($v.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,ad' -and (@(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = ''; Containerfreigabe = '\\a\b'; Gruppenrichtlinien = $true } | ForEach-Object { $_.Bereich }) -join ',') -eq 'gpo,ad,container' -and @(Get-Leseliste 'Verwaltungsserver' @{ DeliveryController = 'a' }).Count -eq 2)
+Pruefe 'Gruppenrichtlinien nur auf Wunsch' ((@(Get-Schritte @{ Modus = 'Verwaltungsserver' } | ForEach-Object { $_.Bereich }) -join ',') -eq 'ad' -and (@(Get-Leseliste 'Verwaltungsserver' @{} | ForEach-Object { $_.Bereich }) -join ',') -eq 'ad')
+Pruefe 'Verwaltungsserver: ganz ohne Auswahl startet nichts' ((Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); ActiveDirectory = $false }) -match 'mindestens')
 $v = Lauf 'Verwaltungsserver' @{} @() $null '' 'ddc01.geheim.test' '\\files01\fslogix$'
 Pruefe 'Testbericht enthält weder Controller noch Freigabe' ($v.Text -match '(?m)^\[\w+( \w+)*\] citrix: ' -and $v.Text -match '\] container: 7 Einträge' -and "$($v.Text)$($v.Alles)" -notmatch 'ddc01|files01|fslogix\$')
 Pruefe 'AD: Kontonamen im ZIP nur in ad.json, nie im Testbericht und im Protokoll' ($v.Text -match '(?m)^\[gelesen\] ad: ' -and $v.Text -notmatch 'beispiel|Chefkonto|svc-|muster|Laufwerke' -and
@@ -568,6 +597,26 @@ Pruefe 'Andere Modi rufen das Modul nie auf' (@(Get-Graphrufe).Count -eq 0)
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
 function Angabe([string]$C, [string]$F) { Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); DeliveryController = $C; Containerfreigabe = $F } }
 $falsch = @(@('ddc01/x', ''), @('http://ddc01', ''), @('ddc01 x', ''), @('kunde.cloud.com', ''), @('ddc.fremd.example', ''), @('8.8.8.8', ''), @('', 'C:\Profile'), @('', '\\srv'), @('', '\\srv\a"b'), @('', '\\srv\a\..\b')) | Where-Object { -not (Angabe $_[0] $_[1]) }
+# Nur im Netz des Kunden: Der Name entscheidet, danach jede Adresse, die DNS dazu nennt
+$netz = @(@('10.1.2.3', $true), @('172.16.0.1', $true), @('172.32.0.1', $false), @('192.168.1.5', $true), @('192.169.1.5', $false), @('8.8.8.8', $false), @('fd12:3456::1', $true), @('fe80::1%4', $true), @('2001:db8::1', $false), @('::ffff:8.8.8.8', $false), @('127.0.0.1', $true), @('::1', $true), @('', $false), @('10.1.2', $false), @('10.1.2.3.example.com', $false))
+Pruefe 'Netz: nur private Adressen' (@($netz | Where-Object { (Test-PrivateAdresse $_[0]) -ne $_[1] }).Count -eq 0)
+$azure = 'konto.file.core.windows.net'
+foreach ($n in @('öffentlich', @('20.60.1.2')), @('keine', @()), @('gemischt', @('10.1.2.3', '20.60.1.2'))) {
+    Set-Lage @{ Dns = @{ $azure = $n[1] } }; $null = Get-Freigabezugriffe
+    Pruefe "Netz: Azure Files, Adresse $($n[0]), wird abgelehnt" ((Angabe '' "\\$azure\profile") -match 'nur über einen privaten Endpunkt.*konto')
+    $c = Read-Container "\\$azure\profile"
+    Pruefe "Netz: Azure Files, Adresse $($n[0]), vor dem Verbinden nochmals geprüft" ($c.Status -eq 'nicht gelesen' -and $c.Grund -match 'privaten Endpunkt' -and @(Get-Freigabezugriffe).Count -eq 0)
+}
+Set-Lage @{ Dns = @{ $azure = @('10.1.2.3') } }
+Pruefe 'Netz: Azure Files über einen privaten Endpunkt ist erlaubt' (-not (Angabe '' "\\$azure\profile"))
+Set-Lage @{ Dns = @{ 'profile' = @('20.60.1.2'); 'vda09' = @('20.60.1.2'); 'vda08' = @() } }
+Pruefe 'Netz: kurzer Name, der ins Internet zeigt, wird abgelehnt' ((Angabe '' '\\profile\x') -match '«profile»' -and (Angabe 'vda09' '') -match '«vda09»')
+function Worker([string]$N) { Get-Auftragsfehler @{ Modus = 'Worker'; Zielordner = $w.Ziel; Worker = @($N) } }
+Pruefe 'Netz: Worker ausserhalb der eigenen Domäne, mit öffentlicher Adresse oder ohne Antwort' (@('vda.example.com', '8.8.8.8', 'vda09', 'vda08' | Where-Object { -not (Worker $_) }).Count -eq 0)
+Pruefe 'Netz: Worker im Netz des Kunden' (@('vda01', 'vda01.geheim.test', '192.168.1.5' | Where-Object { Worker $_ }).Count -eq 0)
+$vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'vda09'
+Pruefe 'Netz: Worker wird vor dem Verbinden nochmals geprüft' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match 'Netz des Kunden' -and @(Get-Abfragen).Count -eq $vorher)
+Set-Lage
 Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.geheim.test' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
 # --- Textmodus ---
 function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }
@@ -575,7 +624,7 @@ function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
 . $skript   # Read-Defender wieder herstellen
 . $kontoattrappe
 foreach ($m in 'Worker', 'Verwaltungsserver', 'EntraId') {
-    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = $(if ($m -ne 'Verwaltungsserver') { 'n' } else { '', 'n' }) }; $vorher = @(Get-Abfragen).Count
+    $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = $(if ($m -ne 'Verwaltungsserver') { 'n' } else { '', 'j', 'n' }) }; $vorher = @(Get-Abfragen).Count
     Show-Text $a; $t = Get-Ausgabe
     Pruefe "Textmodus ${m}: ohne J wird nichts gelesen und nichts geschrieben" ((Dateien $a) -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and $t -match 'Es wurde nichts gelesen')
     $alle = @(Get-Leseliste $m); $fehlt = @($alle | Where-Object { $t -notmatch [regex]::Escape($_.Beschreibung) -or $t -notmatch [regex]::Escape($_.Quellen[0]) })
@@ -588,18 +637,21 @@ Pruefe 'Textmodus: 3 liest Entra ID, Satz zur Weitergabe' ($a.Modus -eq 'EntraId
 $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J'); Admin = $false }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus mit J: ZIP, Prüfsumme, Lücke mit Grund' ((Dateien $a) -eq 2 -and $t -match 'Teilweise gelesen' -and $t -match 'Ausschlüsse fehlen' -and $t -match '[0-9A-F]{64}' -and $t -match 'Fertig\. 2 Angaben fehlen\.')
-$a = Auftrag ''; Set-Lage @{ Antworten = @('2', '', '', '', 'j') }
+$a = Auftrag ''; Set-Lage @{ Antworten = @('2', '', '', '', '', 'j') }
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus fragt nach beiden, Enter überspringt' ($t -match 'Delivery Controller' -and $t -match 'Freigabe der Container' -and $t -notmatch 'Invoke-WebRequest' -and -not $a.DeliveryController)
-$b = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @(' ddc01 ', '\\files01\fslogix$\', 'nein', 'n') }; Show-Text $b; $t2 = Get-Ausgabe
+$b = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @(' ddc01 ', '\\files01\fslogix$\', 'nein', '', 'n') }; Show-Text $b; $t2 = Get-Ausgabe
 Pruefe 'Textmodus übernimmt beide Angaben' ($b.DeliveryController -eq 'ddc01' -and $b.Containerfreigabe -eq '\\files01\fslogix$' -and $t2 -match 'Invoke-WebRequest')
 Pruefe 'Textmodus fragt nach Active Directory, Enter heisst ja' ($t -match 'Active Directory lesen, mit Kontonamen\?' -and $t -match 'LDAP-Suche' -and $t -match 'Namen der auffälligen Konten kommen ins ZIP' -and $t2 -notmatch 'LDAP-Suche' -and $b.ActiveDirectory -eq $false)
+Pruefe 'Textmodus fragt nach Gruppenrichtlinien, Enter heisst nein' ($t -match 'Gruppenrichtlinien lesen\?' -and $a.Gruppenrichtlinien -eq $false -and $t -notmatch 'Get-GPOReport')
 Pruefe 'Textmodus: Satz zur Weitergabe nennt die Kontonamen' ($t -match 'Es enthält Servernamen, Einstellungen und Namen von Konten\.')
-$b = Auftrag 'Verwaltungsserver'; $b.ActiveDirectory = $false; Set-Lage @{ Antworten = @('', '', 'j') }; $null = Get-Suchen; Show-Text $b; $t2 = Get-Ausgabe
+$b = Auftrag 'Verwaltungsserver'; $b.ActiveDirectory = $false; Set-Lage @{ Antworten = @('', '', 'j', 'j') }; $null = Get-Suchen; Show-Text $b; $t2 = Get-Ausgabe
 Pruefe 'Abgewählt: keine Frage, kein LDAP, kein Bereich, Satz ohne Kontonamen' ((Dateien $b) -eq 2 -and @(Get-Suchen).Count -eq 0 -and $t2 -notmatch 'Active Directory' -and $t2 -match 'Es enthält Servernamen und Einstellungen\.')
 foreach ($ja in $true, $false) {
     $b.ActiveDirectory = $ja; $null = Get-Prozesse; Start-AlsAdministrator $b
     Pruefe "Neustart als Administrator übergibt die Abwahl ($ja)" ((@(Get-Prozesse)[0].Argumente -match ' -OhneActiveDirectory') -ne $ja)
+    $b.Gruppenrichtlinien = $ja; Start-AlsAdministrator $b
+    Pruefe "Neustart als Administrator übergibt die Wahl der Gruppenrichtlinien ($ja)" ((@(Get-Prozesse)[0].Argumente -match ' -Gruppenrichtlinien') -eq $ja)
 }
 Pruefe 'Textmodus fragt nach dem Modus' ($a.Modus -eq 'Verwaltungsserver' -and (Dateien $a) -eq 2 -and $t -match 'Fertig\.')
 $a = Auftrag 'Worker'; $a.Zielordner = 'Z:\gibtsnicht'; Set-Lage @{ Antworten = @('J') }
@@ -671,16 +723,18 @@ else {
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
     Klick 'ModusVerwaltung' 'Checked'
-    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 2 -and (Teil 'Verzeichnis').IsChecked -eq $true -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed' -and (Teil 'Verwaltung').Visibility -eq 'Visible')
+    Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Verzeichnis').IsChecked -eq $true -and (Teil 'Richtlinien').IsChecked -eq $false -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed' -and (Teil 'Verwaltung').Visibility -eq 'Visible')
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     (Teil 'Controller').Text = 'ddc01'; Klick 'Controller' 'TextChanged'; (Teil 'Freigabe').Text = '\\files01\fslogix$'; Klick 'Freigabe' 'TextChanged'
-    Pruefe 'Fenster: Angaben ergänzen die Liste und verlangen das Häkchen neu' ((Teil 'Liste').Children.Count -eq 4 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false)
+    Pruefe 'Fenster: Angaben ergänzen die Liste und verlangen das Häkchen neu' ((Teil 'Liste').Children.Count -eq 3 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false)
     (Teil 'Controller').Text = 'http://ddc01'; Klick 'Starten'
     Pruefe 'Fenster: ungültiger Controller wird gemeldet' ((Teil 'Meldung').Text -match 'Delivery Controller' -and (Dateien $a) -eq 0)
     (Teil 'Controller').Text = ''; Klick 'Controller' 'TextChanged'
-    Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 3)
+    Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 2)
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; (Teil 'Verzeichnis').IsChecked = $false; Klick 'Verzeichnis' 'Unchecked'
-    Pruefe 'Fenster: Active Directory abgewählt verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 2 -and (Teil 'Geprueft').IsChecked -eq $false -and $a.ActiveDirectory -eq $false)
+    Pruefe 'Fenster: Active Directory abgewählt verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and $a.ActiveDirectory -eq $false)
+    (Teil 'Richtlinien').IsChecked = $true; Klick 'Richtlinien' 'Checked'
+    Pruefe 'Fenster: Gruppenrichtlinien auf Wunsch' ((Teil 'Liste').Children.Count -eq 2 -and $a.Gruppenrichtlinien -eq $true)
     Klick 'ModusEntra' 'Checked'
     Pruefe 'Entra: Fenster sagt «Internet: nur Abfragen an Microsoft»' ((Teil 'KeinInternet').Text -eq 'Internet: nur Abfragen an Microsoft' -and (Teil 'Titel').Text -eq 'Das wird in Entra ID gelesen' -and (Teil 'Liste').Children.Count -eq 2 -and (Teil 'Mandant').Visibility -eq 'Visible' -and (Teil 'Verwaltung').Visibility -eq 'Collapsed' -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
     Klick 'ModusWorker' 'Checked'

@@ -2,7 +2,7 @@
 
 Projekt «Assessment Assistent»: Assessment-Werkzeug von fleXunite für Citrix- und Microsoft-Umgebungen.
 Repository: guykru/Assessment-Assistent (seit 28.12.2026 öffentlich).
-Ausgangslage: `docs/Assessment-Assistent-Startanleitung.md`, Teil 3. Freigegebene Konzepte liegen unter `docs/superpowers/specs/`, Pläne unter `docs/superpowers/plans/`.
+Konzept: `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`. Freigegebene Konzepte liegen unter `docs/superpowers/specs/`, Pläne unter `docs/superpowers/plans/`.
 
 ## Sprache
 
@@ -32,7 +32,8 @@ Ausgangslage: `docs/Assessment-Assistent-Startanleitung.md`, Teil 3. Freigegeben
 - Der Sammler liest nur. Er ändert und installiert nichts und überträgt keine gesammelten Daten.
   Einzige Verbindung ins Internet: lesende Abfragen an Microsoft im Modus «Entra ID».
 - Der Vergleich ist reine Logik ohne KI.
-- Jede Regel braucht eine öffentliche Herstellerquelle und ein Prüfdatum.
+- Jede Regel braucht eine öffentliche Herstellerquelle und das Datum «Stand der Quelle» (`stand_der_quelle`): der Tag, von dem die
+  gelesene Fassung der Seite stammt.
 - Eigene Schwellenwerte (z. B. Abstürze pro Tag) immer als «Erfahrungswert fleXunite» ausweisen.
 - Aus Ereignisprotokollen keine Benutzernamen und Dokumentnamen übernehmen.
 - Keine Inhalte aus Unterlagen von Kunden oder Auftraggebern, auch nicht umformuliert.

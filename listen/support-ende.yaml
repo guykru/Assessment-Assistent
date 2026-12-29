@@ -7,7 +7,7 @@ termine:
     termin: 2027-01-12
     hinweis: Ende des erweiterten Supports
     quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-002
     produkt: Windows Server 2019
     windows_build: "17763"
@@ -15,7 +15,7 @@ termine:
     termin: 2029-01-09
     hinweis: Ende des erweiterten Supports
     quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-003
     produkt: Windows Server 2022
     windows_build: "20348"
@@ -23,7 +23,7 @@ termine:
     termin: 2031-10-14
     hinweis: Ende des erweiterten Supports
     quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-004
     produkt: Windows Server 2025
     windows_build: "26100"
@@ -31,100 +31,100 @@ termine:
     termin: 2034-11-14
     hinweis: Ende des erweiterten Supports
     quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-005
     produkt: Windows 10 22H2
     windows_build: "19045"
     termin: 2025-10-14
     hinweis: Enterprise und Education
     quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-006
     produkt: Windows 11 23H2
     windows_build: "22631"
     termin: 2026-11-10
     hinweis: Enterprise und Education
     quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-007
     produkt: Windows 11 24H2
     windows_build: "26100"
     termin: 2027-10-12
     hinweis: Enterprise und Education
     quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-008
     produkt: Windows 11 25H2
     windows_build: "26200"
     termin: 2028-10-10
     hinweis: Enterprise und Education
     quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-009
     produkt: Windows 11 26H1
     windows_build: "28000"
     termin: 2029-03-13
     hinweis: Enterprise und Education
     quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-010
     produkt: Windows 11 26H2
     windows_build: "26300"
     termin: 2029-10-09
     hinweis: Enterprise und Education
     quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
-    geprueft_am: 2026-12-25
+    stand_der_quelle: 2026-12-25
   - id: SUP-011
     produkt: Microsoft 365 Apps auf Windows Server 2016
     office_auf_build: "14393"
     termin: 2025-10-14
-    hinweis: Sicherheitsupdates noch bis 10.10.2028
+    hinweis: Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-11-21
   - id: SUP-012
     produkt: Microsoft 365 Apps auf Windows Server 2019
     office_auf_build: "17763"
     termin: 2025-10-14
-    hinweis: Sicherheitsupdates noch bis 10.10.2028
+    hinweis: Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-11-21
   - id: SUP-013
     produkt: Microsoft 365 Apps auf Windows Server 2022
     office_auf_build: "20348"
     termin: 2026-10
-    hinweis: Sicherheitsupdates noch bis 10.10.2028
+    hinweis: Sicherheitsupdates bis 10.10.2028, nur für nicht verwaltete Geräte mit Updates direkt von Microsoft
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-11-21
   - id: SUP-014
     produkt: Microsoft 365 Apps auf Windows Server 2025
     office_auf_build: "26100"
     termin: 2029-10
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-12-26
   - id: SUP-015
     produkt: Office 2016
     programm: "Microsoft Office * 2016*"
     termin: 2025-10-14
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-12-26
   - id: SUP-016
     produkt: Office 2019
     programm: "Microsoft Office * 2019*"
     termin: 2025-10-14
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-12-26
   - id: SUP-017
     produkt: Office LTSC 2021
     programm: "Microsoft Office LTSC * 2021*"
     termin: 2026-10-13
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-12-26
   - id: SUP-018
     produkt: Klassisches Teams
     programm: Teams Machine-Wide Installer
     termin: 2025-07-01
     quelle: https://learn.microsoft.com/en-us/microsoftteams/teams-classic-client-end-of-availability
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-12-26
   - id: SUP-019
     produkt: Citrix VDA 2203 LTSR
     programm: "Citrix*Virtual Delivery Agent*"
@@ -132,21 +132,36 @@ termine:
     termin: 2027-03
     hinweis: Ende der regulären Wartung. Citrix nennt nur den Monat
     quelle: https://support.citrix.com/external/article/205549/faq-citrix-virtual-apps-and-desktops-lon.html
-    geprueft_am: 2026-12-26
+    stand_der_quelle: 2026-12-26
   - id: SUP-020
     produkt: Office 2013
     programm: "Microsoft Office * 2013*"
     termin: 2023-04-11
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office
-    geprueft_am: 2026-12-08
+    stand_der_quelle: 2026-12-08
   - id: SUP-021
     produkt: Office 2010
     programm: "Microsoft Office * 2010*"
     termin: 2020-10-13
     quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/plan-upgrade-older-versions-office
-    geprueft_am: 2026-12-08
+    stand_der_quelle: 2026-12-08
+  - id: SUP-022
+    produkt: Office 2021
+    programm: "Microsoft Office * 2021*"
+    termin: 2026-10-13
+    hinweis: Die Ausgabe Professional Plus führt Microsoft auf der Seite nicht einzeln auf
+    quelle: https://learn.microsoft.com/lifecycle/products/office-2021
+    stand_der_quelle: 2026-11-02
+  - id: SUP-023
+    produkt: Citrix VDA 7.15 LTSR
+    programm: "Citrix*Virtual Delivery Agent*"
+    version_beginnt: "7.15."
+    termin: 2022-08-15
+    hinweis: Ende des Supports
+    quelle: https://www.citrix.com/blogs/2022/06/22/planning-for-citrix-xenapp-and-xendesktop-7-15-end-of-life/
+    stand_der_quelle: 2026-12-28
 
-# Bekannte Produkte. Passt kein Termin von oben, meldet die App «kein belegter Termin».
+# Bekannte Produkte. Passt kein Termin von oben, meldet die App «kein belegter Termin». Ist die Version älter als eine mit Termin, hebt sie das hervor.
 ohne_termin:
   - name: Citrix VDA
     programm: "Citrix*Virtual Delivery Agent*"

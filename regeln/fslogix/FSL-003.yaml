@@ -15,4 +15,4 @@ schwere: hoch
 begruendung: Microsoft empfiehlt, Anmeldedaten nicht mitzunehmen. Auf Geräten in Entra ID oder mit Intune darf die Einstellung nicht aktiv sein.
 massnahme: Einmalige Anmeldung (Single Sign-on) zu Microsoft 365 einrichten und danach RoamIdentity auf 0 stellen.
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
-geprueft_am: 2026-12-14
+stand_der_quelle: 2026-12-14

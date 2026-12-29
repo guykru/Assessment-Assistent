@@ -1,0 +1,13 @@
+id: ENT-016
+titel: Anwendungen haben hohe Rechte
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/Anwendungen/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: mandant/Anwendungen/Namen
+schwere: hoch
+begruendung: 'Eine Anwendung meldet sich ohne mehrstufige Anmeldung an. Wer ihr Geheimnis oder ihr Zertifikat hat, erhält ihre Rechte im Mandanten. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
+massnahme: 'Pro Anwendung klären, welche Rechte sie braucht, und die Rolle durch einzelne Berechtigungen ersetzen.'
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-engineering-systems#workload-identities-are-not-assigned-privileged-roles
+stand_der_quelle: 2026-12-04

@@ -18,4 +18,4 @@ schwere: tief
 begruendung: Laut Microsoft ist diese Funktion von FSLogix ab Windows Server 2019 sowie bei Windows 10 und 11 mit mehreren Sitzungen nicht mehr nötig.
 massnahme: RoamSearch auf 0 stellen und die Suche in Outlook auf einem Worker testen.
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
-geprueft_am: 2026-12-14
+stand_der_quelle: 2026-12-14

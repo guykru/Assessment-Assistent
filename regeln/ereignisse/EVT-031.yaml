@@ -9,4 +9,4 @@ schwere: mittel
 begruendung: Beim Start war kein Domänencontroller erreichbar, Richtlinien werden dann nicht verarbeitet.
 massnahme: Netzwerktreiber, Zeit bis zur IP-Adresse und Firewall prüfen. Klappt die Anmeldung an der Domäne, ist 5719 allein harmlos.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/netlogon-event-id-5719-or-group-policy-event-1129
-geprueft_am: 2026-11-25
+stand_der_quelle: 2026-11-25

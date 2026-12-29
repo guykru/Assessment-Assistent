@@ -63,9 +63,9 @@ public sealed class SicherungTests : IDisposable
     public void Neuere_Datenbank()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("PRAGMA user_version = 6");
+        _test.Fuehre("PRAGMA user_version = 7");
         Assert.Contains("neueren Version der App", Assert.Throws<Abgelehnt>(_test.Db.Anlegen).Message);
-        Assert.Equal(6, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(7, _test.Zahl("PRAGMA user_version"));
         Assert.Single(_akten.Alle());
     }
 
@@ -73,7 +73,7 @@ public sealed class SicherungTests : IDisposable
     private void SetzeStand1()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
+        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class SicherungTests : IDisposable
         SetzeStand1();
         _test.Db.Anlegen();
         _test.Db.Anlegen(); // Ein zweiter Start ändert nichts mehr
-        Assert.Equal(5, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(6, _test.Zahl("PRAGMA user_version"));
         Assert.Equal(("Muster AG", false), (_akten.Alle().Single().Name, _akten.Alle().Single().KiErlaubt));
         Assert.Contains("ki_hinweis", _test.Tabellen());
     }
@@ -91,9 +91,9 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_2_wird_ergaenzt()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; UPDATE akte SET ki_erlaubt = 1; PRAGMA user_version = 2");
+        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; UPDATE akte SET ki_erlaubt = 1; PRAGMA user_version = 2");
         _test.Db.Anlegen();
-        Assert.Equal(5, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(6, _test.Zahl("PRAGMA user_version"));
         Assert.True(_akten.Alle().Single().KiErlaubt);
         Assert.Contains("bericht", _test.Tabellen());
     }
@@ -102,11 +102,23 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_3_wird_ergaenzt()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version = 3");
+        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version = 3");
         _test.Db.Anlegen();
-        Assert.Equal(5, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(6, _test.Zahl("PRAGMA user_version"));
         Assert.Contains("nicht_im_bericht", _test.Tabellen());
         Assert.Single(_akten.Alle());
+    }
+
+    /// <summary>Bewertungen von früher nennen keine Listen. Für sie gelten die mitgelieferten.</summary>
+    [Fact]
+    public void Datenbank_mit_Stand_5_wird_ergaenzt()
+    {
+        var id = _akten.Anlegen("Muster AG").Id;
+        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN listen; PRAGMA user_version = 5");
+        _test.Fuehre($"INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES({id}, '2026-12-26T09:00:00Z', '0.5', 'x', '{{}}')");
+        _test.Db.Anlegen();
+        Assert.Equal(6, _test.Zahl("PRAGMA user_version"));
+        Assert.Null(new Bewertungen(_test.Db).Aktuelle(id)!.Listen);
     }
 
     /// <summary>Bewertungen von früher nennen keine Schwellen für Auswertungen. Für sie gelten die Einstellungen.</summary>
@@ -114,10 +126,10 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_4_wird_ergaenzt()
     {
         var id = _akten.Anlegen("Muster AG").Id;
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN grenzwerte; PRAGMA user_version = 4");
+        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; PRAGMA user_version = 4");
         _test.Fuehre($"INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES({id}, '2026-12-26T09:00:00Z', '0.5', 'x', '{{}}')");
         _test.Db.Anlegen();
-        Assert.Equal(5, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(6, _test.Zahl("PRAGMA user_version"));
         Assert.Null(new Bewertungen(_test.Db).Aktuelle(id)!.Grenzwerte);
         new Einstellungen(_test.Db).SpeichereGrenzwerte(new(SupportTage: 100));
         Assert.Equal(100, new Einstellungen(_test.Db).Grenzwerte(id).SupportTage);

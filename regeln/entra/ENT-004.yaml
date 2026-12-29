@@ -10,4 +10,4 @@ schwere: hoch
 begruendung: 'Veraltete Verfahren kennen keine mehrstufige Anmeldung. Angriffe mit gestohlenen oder erratenen Kennwörtern umgehen so den zweiten Faktor.'
 massnahme: 'Exchange ActiveSync und andere veraltete Clients per bedingtem Zugriff für alle Benutzer sperren. Vorher in den Anmeldeprotokollen prüfen, wer sie noch nutzt.'
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#block-legacy-authentication-policy-is-configured
-geprueft_am: 2026-11-16
+stand_der_quelle: 2026-11-16

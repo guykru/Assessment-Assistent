@@ -18,6 +18,8 @@
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
         'Start-Sleep'      = @('Get-CitrixSeite')
+        # Fragt DNS, ob ein Name im Netz des Kunden liegt
+        'Resolve-DnsName'  = @('Get-Netzfehler')
         # Nur Modus «Entra ID»: anmelden, lesen mit GET, abmelden
         'Connect-MgGraph'  = @('Connect-Mandant')
         'Get-MgContext'    = @('Connect-Mandant')

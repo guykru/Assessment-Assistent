@@ -13,6 +13,8 @@ public interface IInstallierer
     void Starte(string datei, string version);
     /// <summary>Beim Start der App: Reste des letzten Updates entfernen.</summary>
     void Aufraeumen();
+    /// <summary>macOS führt die App aus einem temporären, schreibgeschützten Ordner aus.</summary>
+    bool Temporaer => false;
 }
 
 public sealed class KeinInstallierer(bool imContainer) : IInstallierer
@@ -43,9 +45,15 @@ public sealed class Macinstallierer(string programmordner) : IInstallierer
     /// <summary>Der Ordner «…/Assessment Assistent.app», oder null beim Entwickeln.</summary>
     private readonly DirectoryInfo? _app = new DirectoryInfo(programmordner.TrimEnd('/')) is { Name: "MacOS", Parent: { Name: "Contents", Parent: { Extension: ".app" } app } } ? app : null;
 
+    /// <summary>Solange die App die Markierung «aus dem Internet geladen» trägt, startet macOS sie aus einem eigenen Ordner («App Translocation»), auch aus «Programme».</summary>
+    public static bool ImTemporaerenOrdner(string programmordner) => programmordner.Contains("/AppTranslocation/", StringComparison.Ordinal);
+
+    public bool Temporaer => ImTemporaerenOrdner(programmordner);
+
     public void Pruefe()
     {
         if (_app is null) throw new Abgelehnt(409, "Updates gibt es nur für die installierte App.");
+        if (Temporaer) throw new Abgelehnt(409, "macOS führt die App aus einem temporären Ordner aus. Die Anleitung dazu steht in den Einstellungen unter «Updates».");
         var probe = Path.Combine(_app.Parent!.FullName, Rest + "probe");
         try
         {
@@ -54,7 +62,6 @@ public sealed class Macinstallierer(string programmordner) : IInstallierer
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Aus «Downloads» gestartet, führt macOS die App aus einem schreibgeschützten Ordner aus.
             throw new Abgelehnt(409, "Bitte die App zuerst in den Ordner «Programme» verschieben.");
         }
     }

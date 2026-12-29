@@ -18,7 +18,7 @@ if (args is [] or ["beenden"])
 {
     var daten = Environment.GetEnvironmentVariable("Datenordner") is { Length: > 0 } d ? d : Datenordner.Standard();
     Datenordner.Anlegen(daten);
-    var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20));
+    var starter = new Starter(new Systemzugriff(daten), daten, TimeSpan.FromSeconds(20), Macinstallierer.ImTemporaerenOrdner(AppContext.BaseDirectory));
     return args is [] ? starter.Ausfuehren() : starter.Beenden();
 }
 
@@ -41,7 +41,8 @@ var ordner = builder.Configuration["Datenordner"] is { Length: > 0 } eigener ? e
 Datenordner.Anlegen(ordner);
 var protokoll = new Protokoll(ordner);
 if (args.Contains("dienst")) AppDomain.CurrentDomain.UnhandledException += (_, e) => protokoll.Schreibe("Die App ist abgebrochen.", e.ExceptionObject as Exception);
-builder.Logging.AddProvider(protokoll);
+// Nur das eigene Protokoll: Unter Windows ginge sonst jede Warnung auch ins Ereignisprotokoll, das andere Benutzer lesen.
+builder.Logging.ClearProviders().AddProvider(protokoll);
 var db = new Datenbank(Path.Combine(ordner, "akten.db")) { Journal = umgebung.Journal };
 try
 {
@@ -59,11 +60,13 @@ catch (Abgelehnt e)
 var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(Programm.Ordner, "regeln");
 
 var listen = Listen.Laden(builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen"));
-var regeln = RegelLader.Laden(regelordner) with { HoheRollen = listen.Rollennamen };
+var regeln = RegelLader.Laden(regelordner) with { HoheRollen = listen.Rollennamen, Listen = listen };
 var demo = new DemoModus(db, ordner);
 
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
 builder.Services.AddSingleton(umgebung);
+builder.Services.AddSingleton(new Zugang(ordner));
+builder.Services.AddSingleton<Zugangsseite>();
 builder.Services.AddSingleton(demo);
 builder.Services.AddSingleton(listen);
 builder.Services.AddSingleton<Schreibsperre>();
@@ -101,6 +104,7 @@ if (demo.Fortsetzen() is { } meldung) app.Logger.LogWarning("{Meldung}", meldung
 app.Services.GetRequiredService<Updatedienst>().NachStart();
 app.UseMiddleware<NurLokal>();
 app.UseMiddleware<Fehlermeldungen>();
+app.UseMiddleware<Zugangswache>();
 app.UseMiddleware<Bestandswache>();
 app.UseMiddleware<Schreibwache>();
 app.UseDefaultFiles();
@@ -108,6 +112,7 @@ app.UseDefaultFiles();
 app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = a => a.Context.Response.Headers.CacheControl = "no-cache" });
 
 ProgrammApi.Einbinden(app);
+ZugangApi.Einbinden(app);
 DemoApi.Einbinden(app);
 AktenApi.Einbinden(app);
 UebersichtApi.Einbinden(app);

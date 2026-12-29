@@ -48,7 +48,7 @@ function container(c, { quellen }) {
   h('div', { class: 'zeilen' }, zeile('Ohne Änderung seit 90 Tagen', 'lange nicht benutzt', c.ohne90Tage),
     c.verwaist !== null && c.keinesPruefbar ? zeile('Konto existiert nicht mehr', 'Kein Konto liess sich prüfen', 'nicht prüfbar') : c.verwaist === null ? zeile('Konto existiert nicht mehr', 'Das Verzeichnis hat nicht geantwortet', 'nicht geprüft')
       : zeile('Konto existiert nicht mehr', [`verwaist, zusammen ${dezimal(c.verwaistGB ?? 0)} GB`, c.kontoNichtPruefbar > 0 && `. Bei ${tausend(c.kontoNichtPruefbar)} nicht prüfbar`], c.verwaist)),
-  h('p', { class: 'leise klein meldung' }, herstellerquelle(quellen.container), '. 90 Tage: Erfahrungswert fleXunite.')];
+  h('p', { class: 'leise klein meldung' }, herstellerquelle(quellen.container), '. Einteilung nach Grösse und 90 Tage: Erfahrungswert fleXunite.')];
 }
 
 function auslastung({ gruppen, stunden, einzelplaetze, ...zeit }, { grenzwerte: { auslastungProzent: schwelle } }) {

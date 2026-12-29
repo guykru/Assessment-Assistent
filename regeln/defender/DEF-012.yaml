@@ -15,4 +15,4 @@ schwere: mittel
 begruendung: Der Netzwerkschutz meldet oder blockiert Verbindungen zu bekannten schädlichen Adressen. Microsoft empfiehlt für virtuelle Desktops mindestens den Überwachungsmodus.
 massnahme: Netzwerkschutz zuerst im Überwachungsmodus einschalten. Auf Windows Server zusätzlich AllowNetworkProtectionOnWinServer setzen, sonst bleibt die Einstellung ohne Wirkung.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
-geprueft_am: 2026-12-02
+stand_der_quelle: 2026-12-02

@@ -18,4 +18,4 @@ schwere: tief
 begruendung: Microsoft empfiehlt 3 Versuche im Abstand von 15 Sekunden, damit der Fehler schneller sichtbar wird.
 massnahme: LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen. Bei häufigen Sperren nach hängenden Sitzungen suchen.
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
-geprueft_am: 2026-11-09
+stand_der_quelle: 2026-11-09

@@ -103,7 +103,7 @@ public sealed class KiHinweiseTests : IAsyncLifetime
     {
         await Zustimmung(true);
         Assert.Equal("Gesperrt", (await Zeile(quelle)).GetProperty("urteil").GetString());
-        await Abgelehnt(HttpStatusCode.Conflict, "Der Name der Quelle enthält den Namen des Kunden oder eines Systems und wird nicht übertragen.", Hole(quelle, id, nameGeprueft: true));
+        await Abgelehnt(HttpStatusCode.Conflict, "Der Name der Quelle enthält den Namen des Kunden oder eines Systems, oder er ist kein üblicher Name einer Quelle. Er wird nicht übertragen.", Hole(quelle, id, nameGeprueft: true));
     }
 
     [Theory]

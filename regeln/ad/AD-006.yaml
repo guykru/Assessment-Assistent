@@ -10,4 +10,4 @@ schwere: mittel
 begruendung: 'Konten-, Server-, Druck- und Sicherungs-Operatoren haben weitgehende Rechte auf Servern und Dateien. Das erhöht die Gefahr von Missbrauch.'
 massnahme: 'Konten entfernen, die diese Rechte nicht brauchen, und unbenutzte Konten deaktivieren.'
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
-geprueft_am: 2026-12-23
+stand_der_quelle: 2026-12-23

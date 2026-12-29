@@ -10,4 +10,4 @@ schwere: mittel
 begruendung: 'Mitglieder können das Schema der Gesamtstruktur ändern. Laut Microsoft braucht es sie nur während einer Schemaänderung.'
 massnahme: 'Alle Konten entfernen und nur für eine Schemaänderung aufnehmen.'
 quelle: https://learn.microsoft.com/en-us/services-hub/microsoft-engage-center/health/remediation-steps-ad/remove-all-members-from-the-schema-admins-group-unless-you-are-actively-changing-the-schema
-geprueft_am: 2026-11-18
+stand_der_quelle: 2026-11-18

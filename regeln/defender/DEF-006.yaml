@@ -13,4 +13,4 @@ schwere: mittel
 begruendung: Ohne zufällige Startzeit prüfen viele Worker gleichzeitig und belasten Host und Speicher. Microsoft empfiehlt für virtuelle Desktops zufällige Startzeiten.
 massnahme: Zufällige Startzeiten für geplante Prüfungen per Richtlinie einschalten.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
-geprueft_am: 2026-12-02
+stand_der_quelle: 2026-12-02

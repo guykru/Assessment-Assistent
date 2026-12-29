@@ -18,4 +18,4 @@ schwere: hoch
 begruendung: Version 2508 im halbjährlichen Kanal wurde laut Microsoft bis 8. September 2026 unterstützt. Seither gilt auch dort Version 2606 oder neuer.
 massnahme: Microsoft 365 Apps auf eine unterstützte Version aktualisieren und den Updateweg im Image prüfen.
 quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/updates/unified-update-channels
-geprueft_am: 2026-11-28
+stand_der_quelle: 2026-11-28

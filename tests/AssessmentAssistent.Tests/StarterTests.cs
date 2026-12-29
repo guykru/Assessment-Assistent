@@ -27,7 +27,10 @@ public sealed class StarterTests : IDisposable
         public void OeffneBrowser(string adresse) => Ablauf.Add(adresse);
     }
 
-    private int Starte(Nachgestellt system) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150)).Ausfuehren();
+    /// <summary>Diese Datei meldet den Browser an.</summary>
+    private string Oeffnen => Path.Combine(_ordner, "oeffnen.html");
+
+    private int Starte(Nachgestellt system, bool temporaer = false) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150), temporaer).Ausfuehren();
 
     private int Beende(Nachgestellt system) => new Starter(system, _ordner, TimeSpan.FromMilliseconds(150)).Beenden();
 
@@ -43,7 +46,7 @@ public sealed class StarterTests : IDisposable
     {
         var system = new Nachgestellt(Startlage.Frei, Startlage.Frei, Startlage.EigeneApp);
         Assert.Equal(0, Starte(system));
-        Assert.Equal(["dienst", "http://127.0.0.1:5090"], system.Ablauf);
+        Assert.Equal(["dienst", Oeffnen], system.Ablauf);
     }
 
     [Fact]
@@ -51,7 +54,7 @@ public sealed class StarterTests : IDisposable
     {
         var system = new Nachgestellt(Startlage.EigeneApp);
         Assert.Equal(0, Starte(system));
-        Assert.Equal(["http://127.0.0.1:5090"], system.Ablauf);
+        Assert.Equal([Oeffnen], system.Ablauf);
     }
 
     [Fact]
@@ -59,7 +62,7 @@ public sealed class StarterTests : IDisposable
     {
         var system = new Nachgestellt(Startlage.AndereVersion, Startlage.AndereVersion, Startlage.Frei, Startlage.EigeneApp);
         Assert.Equal(0, Starte(system));
-        Assert.Equal(["beenden", "dienst", "http://127.0.0.1:5090"], system.Ablauf);
+        Assert.Equal(["beenden", "dienst", Oeffnen], system.Ablauf);
     }
 
     [Fact]
@@ -67,7 +70,55 @@ public sealed class StarterTests : IDisposable
     {
         var system = new Nachgestellt(Startlage.AndereVersion);
         Assert.Equal(0, Starte(system));
-        Assert.Equal(["beenden", "http://127.0.0.1:5090"], system.Ablauf);
+        Assert.Equal(["beenden", "http://127.0.0.1:5090"], system.Ablauf); // ohne Code: Sie hat sich nicht ausgewiesen
+    }
+
+    /// <summary>Der Container hat einen eigenen Code. Seine Seite fragt danach.</summary>
+    [Fact]
+    public void Container_auf_dem_Port()
+    {
+        var system = new Nachgestellt(Startlage.Container);
+        Assert.Equal(0, Starte(system));
+        Assert.Equal(["http://127.0.0.1:5090"], system.Ablauf);
+    }
+
+    [Fact]
+    public void App_eines_anderen_Benutzers()
+    {
+        var system = new Nachgestellt(Startlage.FremderBenutzer);
+        Assert.Equal(1, Starte(system));
+        Assert.Contains("Die App läuft schon unter einem anderen Benutzer dieses Geräts", Fehlerseite(system));
+        Assert.Single(system.Ablauf);
+    }
+
+    [Fact]
+    public void Code_steht_in_der_Datei_und_nicht_in_der_Adresse()
+    {
+        Starte(new Nachgestellt(Startlage.EigeneApp));
+        var seite = File.ReadAllText(Oeffnen);
+        Assert.Contains("action=\"http://127.0.0.1:5090/api/zugang\"", seite);
+        Assert.Contains($"value=\"{new Zugang(_ordner).Code}\"", seite);
+        if (!OperatingSystem.IsWindows()) Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(Oeffnen));
+    }
+
+    [Fact]
+    public void App_aus_dem_temporaeren_Ordner_wird_ersetzt()
+    {
+        var system = new Nachgestellt(Startlage.Temporaer, Startlage.Temporaer, Startlage.Frei, Startlage.EigeneApp);
+        Assert.Equal(0, Starte(system));
+        Assert.Equal(["beenden", "dienst", Oeffnen], system.Ablauf);
+    }
+
+    /// <summary>Sonst ersetzte sich die App bei jedem Klick auf das Symbol selbst.</summary>
+    [Fact]
+    public void Aus_dem_temporaeren_Ordner_gestartet_bleibt_die_App_dort()
+    {
+        var system = new Nachgestellt(Startlage.Temporaer);
+        Assert.Equal(0, Starte(system, temporaer: true));
+        Assert.Equal([Oeffnen], system.Ablauf);
+        system = new Nachgestellt(Startlage.Frei, Startlage.Temporaer);
+        Assert.Equal(0, Starte(system, temporaer: true));
+        Assert.Equal(["dienst", Oeffnen], system.Ablauf);
     }
 
     [Fact]
@@ -98,6 +149,8 @@ public sealed class StarterTests : IDisposable
     [Theory]
     [InlineData(Startlage.Frei)]
     [InlineData(Startlage.FremdesProgramm)]
+    [InlineData(Startlage.FremderBenutzer)]
+    [InlineData(Startlage.Container)]
     public void Beenden_ohne_laufende_App(Startlage lage)
     {
         var system = new Nachgestellt(lage);
@@ -137,8 +190,15 @@ public sealed class StarterTests : IDisposable
         var system = new Systemzugriff(_ordner, nummer);
         Assert.Equal(Startlage.Frei, system.Pruefe());
 
-        Assert.Equal(Startlage.EigeneApp, await LageBei($$"""{"app":"assessment-assistent","version":"{{Programm.Version}}"}"""));
-        Assert.Equal(Startlage.AndereVersion, await LageBei("""{"app":"assessment-assistent","version":"99.0.0"}"""));
+        var eigene = $$"""{"app":"assessment-assistent","version":"{{Programm.Version}}","nachweis":"RICHTIG"}""";
+        Assert.Equal(Startlage.EigeneApp, await LageBei(eigene));
+        Assert.Equal(Startlage.Temporaer, await LageBei(eigene.Replace("}", ",\"temporaer\":true}")));
+        Assert.Equal(Startlage.AndereVersion, await LageBei("""{"app":"assessment-assistent","version":"99.0.0","nachweis":"RICHTIG"}"""));
+        // Die 0.1.4 kennt den Nachweis noch nicht
+        Assert.Equal(Startlage.AndereVersion, await LageBei($$"""{"app":"assessment-assistent","version":"{{Programm.Version}}"}"""));
+        foreach (var version in new[] { Programm.Version, "99.0.0" })
+            Assert.Equal(Startlage.FremderBenutzer, await LageBei($$"""{"app":"assessment-assistent","version":"{{version}}","nachweis":"falsch"}"""));
+        Assert.Equal(Startlage.Container, await LageBei(eigene.Replace("RICHTIG", "falsch").Replace("}", ",\"imContainer\":true}")));
         Assert.Equal(Startlage.FremdesProgramm, await LageBei("""{"app":"anderes"}"""));
         Assert.Equal(Startlage.FremdesProgramm, await LageBei("[]"));
         Assert.Equal(Startlage.FremdesProgramm, await LageBei("<html>"));
@@ -151,7 +211,9 @@ public sealed class StarterTests : IDisposable
             {
                 using var c = await server.AcceptTcpClientAsync();
                 var strom = c.GetStream();
-                _ = await strom.ReadAsync(new byte[4096]);
+                var puffer = new byte[4096];
+                var frage = System.Text.Encoding.ASCII.GetString(puffer, 0, await strom.ReadAsync(puffer));
+                antwort = antwort.Replace("RICHTIG", new Zugang(_ordner).Nachweis(System.Text.RegularExpressions.Regex.Match(frage, "anfrage=([0-9A-Fa-f]+) ").Groups[1].Value));
                 await strom.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Length: {antwort.Length}\r\nConnection: close\r\n\r\n{antwort}"));
             });
             var lage = await Task.Run(system.Pruefe);

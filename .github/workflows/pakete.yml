@@ -23,7 +23,20 @@ env:
   VERSION_ALT: 0.0.1
 
 jobs:
+  # Probebauten heissen 0.1.<Nummer>. Ein Release mit so einer Nummer wäre für installierte Probebauten älter als sie selbst.
+  tag:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Tag hat drei Zahlen und beginnt nicht mit v0.1
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Der Tag braucht drei Zahlen, zum Beispiel v0.2.0"; exit 1; }
+          [[ "$GITHUB_REF_NAME" != v0.1.* ]] || { echo "::error::v0.1.* ist für Probebauten reserviert. Die erste Version heisst v0.2.0"; exit 1; }
+
   windows:
+    needs: tag
     if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
     runs-on: windows-latest
     timeout-minutes: 20
@@ -63,9 +76,9 @@ jobs:
           retention-days: 7
 
   mac:
+    needs: tag
     if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
-    # Beide Pakete auf dem Intel-Runner: Runner mit Apple-Chip sind bei GitHub knapp (Erfahrung aus Release Master, Dezember 2026).
-    # Das Paket für den Apple-Chip ist damit gebaut und signiert, aber nicht gestartet.
+    # Baut beide Pakete und startet das für Intel. Das für den Apple-Chip startet der nächste Schritt «mac-apple-chip».
     runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
@@ -100,7 +113,34 @@ jobs:
           path: zip/*.zip
           retention-days: 7
 
+  mac-apple-chip:
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version ohne «v»
+        shell: bash
+        run: echo "VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac
+          path: zip
+
+      - name: Ältere App bauen
+        run: KONFIGURATION=Debug installer/mac/bauen.sh arm64 "$VERSION_ALT" alt
+
+      - name: Paket starten und aktualisieren
+        run: tests/paket-mac.sh "zip/AssessmentAssistent-$VERSION-mac-arm64.zip" "$VERSION" arm64 "alt/AssessmentAssistent-$VERSION_ALT-mac-arm64.zip" "$VERSION_ALT"
+
   docker:
+    needs: tag
     if: github.event_name != 'pull_request' || github.event.label.name == 'pakete'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -139,8 +179,10 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows, mac, docker]
+    needs: [windows, mac-apple-chip, docker]
     runs-on: ubuntu-latest
+    # Hier liegt der Signierschlüssel. Nur Tags dürfen die Umgebung nutzen, und Guy gibt jeden Lauf frei, siehe docs/UPDATES.md.
+    environment: release
     timeout-minutes: 15
     permissions:
       contents: write

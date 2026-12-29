@@ -2,7 +2,7 @@
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
 // Mit BILDER=<Ordner> entstehen Bildschirmfotos.
 const { chromium } = require('playwright');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
@@ -10,17 +10,19 @@ const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-ui-'));
+const daten = path.join(tmp, 'daten'), PROGRAMM = path.join(APP, 'bin/Debug/net10.0/AssessmentAssistent.dll');
 const regeln = path.join(tmp, 'regeln');
 fs.mkdirSync(regeln);
 fs.writeFileSync(path.join(regeln, 'STAND'), '0.1');
 const regel = (id, titel, bereich, feld, schwere) => fs.writeFileSync(path.join(regeln, id + '.yaml'),
   `id: ${id}\ntitel: ${titel}\nbereich: ${bereich}\ngilt_fuer: citrix-worker\npfad: ${bereich}/${feld}\nvergleich: gleich\nsollwert: 1\nschwere: ${schwere}
-begruendung: Erfundene Begründung.\nmassnahme: Erfundene Massnahme.\nquelle: https://example.com/quelle\ngeprueft_am: 2026-12-26\n`);
+begruendung: Erfundene Begründung.\nmassnahme: Erfundene Massnahme.\nquelle: https://example.com/quelle\nstand_der_quelle: 2026-12-26\n`);
 regel('DEF-001', 'Erfundener Befund eins', 'defender', 'A', 'hoch');
 regel('DEF-002', 'Erfundener Befund zwei', 'defender', 'B', 'mittel');
 regel('DEF-003', 'Erfundener Befund drei', 'defender', 'C', 'tief');
 regel('FSL-001', 'Erfundener Befund vier', 'fslogix', 'A', 'hoch');
 regel('FSL-002', 'Erfundener Befund fünf', 'fslogix', 'B', 'mittel');
+fs.writeFileSync(path.join(regeln, 'FSL-099.yaml'), 'id: FSL-099\n'); // unvollständig, fehlt in jeder Bewertung
 
 const system = { defender: { A: 0, B: 0, C: 0 }, fslogix: { A: 0, B: 1 },
   ereignis: ereignisse([['<img src=x onerror=alert(1)>', 300, 'Fehler', 4], ['Beispiel-Fachanwendung', 7, 'Warnung', 2]]) };
@@ -74,14 +76,14 @@ const github = http.createServer((anfrage, antwort) => {
 
 async function starte() {
   await new Promise(r => github.listen(5099, '127.0.0.1', r));
-  const app = spawn('dotnet', [path.join(APP, 'bin/Debug/net10.0/AssessmentAssistent.dll'), 'dienst'],
-    { cwd: APP, env: { ...process.env, Datenordner: path.join(tmp, 'daten'), Regelordner: regeln, Probe__Api: GITHUB, Probe__Ki: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const app = spawn('dotnet', [PROGRAMM, 'dienst'],
+    { cwd: APP, env: { ...process.env, Datenordner: daten, Regelordner: regeln, Probe__Api: GITHUB, Probe__Ki: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = '';
   for (const s of [app.stdout, app.stderr]) s.on('data', d => { ausgabe += d; });
   for (let i = 0; i < 100; i++) {
     if (app.exitCode !== null) break;
-    // Erst wenn unsere eigene App läuft: Auf dem Port könnte schon eine andere antworten.
-    if (ausgabe.includes('Application started')) return app;
+    // Der Code entsteht mit unserer eigenen App. Antwortet eine andere auf dem Port, scheitert danach das Anmelden.
+    if (fs.existsSync(path.join(daten, 'zugangscode.txt')) && await fetch(URL + '/api/zustand').then(a => a.ok, () => false)) return app;
     await new Promise(r => setTimeout(r, 100));
   }
   app.kill();
@@ -137,8 +139,16 @@ async function durchlauf(page, app) {
     }
   };
 
-  // Leere Startseite
+  // Ohne Code keine Akten. Das Symbol meldet den Browser an.
   await page.goto(URL);
+  await titel('Bitte über das Symbol öffnen');
+  await bild('zugang');
+  const symbol = spawnSync('dotnet', [PROGRAMM], { env: { ...process.env, Datenordner: daten } });
+  assert.equal(symbol.status, 0, String(symbol.stderr));
+  await page.goto('file://' + path.join(daten, 'oeffnen.html'));
+  await page.waitForURL(URL + '/');
+
+  // Leere Startseite
   await text('Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.');
   await bild('leer');
 
@@ -196,6 +206,7 @@ async function durchlauf(page, app) {
   await menue('Muster AG').click();
   await page.getByRole('link', { name: 'Bericht', exact: true }).click();
   await titel('Bericht');
+  await page.getByRole('alert').getByText('1 Regel ist nicht geladen und fehlt in jeder Bewertung.').waitFor();
   await page.getByRole('region', { name: 'Eine Seite' }).getByText('Bitte zuerst Befunde wählen.').waitFor();
   assert.ok(await page.getByRole('region', { name: 'Eine Seite' }).getByRole('button', { name: 'Als PDF' }).isDisabled());
   assert.ok(await page.getByRole('button', { name: 'Akte abschliessen' }).isDisabled());
@@ -293,8 +304,8 @@ async function durchlauf(page, app) {
   await schwellen.getByText('Gespeichert.').waitFor();
   await bild('schwellen');
 
-  // Warnfrist für das Prüfdatum der Regeln
-  const warnfrist = page.getByRole('region', { name: 'Prüfdatum der Regeln' });
+  // Warnfrist für den Stand der Quellen
+  const warnfrist = page.getByRole('region', { name: 'Stand der Quellen' });
   await warnfrist.getByLabel('Warnen nach').fill('0');
   await klick('Speichern', warnfrist);
   await warnfrist.getByText('Die Warnfrist muss zwischen 1 und 3650 Tagen liegen.').waitFor();
@@ -398,7 +409,7 @@ async function durchlauf(page, app) {
   await klick('Präsentation');
   await praes.getByRole('heading', { level: 2, name: '3. Erfundener Befund zwei' }).waitFor();
   assert.equal(await praes.evaluate(() => history.length), laengeVorher);
-  await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click()]);
+  await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click().catch(() => {})]); // Mit dem Fenster endet auch der Klick
   await page.route('**/uebersicht', async r => {
     const u = await (await r.fetch()).json();
     leer(u.karte.zahlen);
@@ -499,7 +510,7 @@ async function durchlauf(page, app) {
   await viele.getByText('Beispiel 34').waitFor();
   assert.match(await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Neues Teams' }).innerText(), /fehlt auf 1 \(CTX-W002\)/);
   await auswertung('Teams und Edge').getByRole('row').filter({ hasText: 'Klassisches Teams' }).getByText('noch auf 1 (CTX-W001)').waitFor();
-  await auswertung('Support-Ende').getByRole('row').filter({ hasText: 'Build 7601' }).getByText('älter als alle belegten Versionen').waitFor();
+  await auswertung('Support-Ende').getByRole('row').filter({ hasText: 'Build 7601' }).getByText('älter als Versionen mit belegtem Termin').waitFor();
   const haken = auswertung('Zertifikate').getByLabel('Im vollen Bericht');
   await Promise.all([page.waitForResponse(r => r.request().method() === 'PUT' && r.ok()), haken.uncheck()]);
   await page.reload();
@@ -626,7 +637,28 @@ async function durchlauf(page, app) {
   // Regeln
   await page.getByRole('link', { name: 'Regeln', exact: true }).click();
   await titel('Regeln');
-  await page.getByText('Regelstand 0.1 · 5 Regeln').waitFor();
+  await page.getByText('Regelstand 0.1 · 5 Regeln geladen · 0 Ausnahmen').waitFor();
+  await page.getByRole('region', { name: 'Nicht geladen' }).getByText('FSL-099.yaml').waitFor();
+  const zeilen = () => page.locator('.regeln .klappe').allInnerTexts();
+  assert.equal((await zeilen()).length, 5);
+  await klick('FSLogix 2');
+  assert.deepEqual(await zeilen(), ['FSL-001', 'FSL-002']);
+  await page.getByLabel('Suchen in ID und Titel').fill('FÜNF');
+  assert.deepEqual(await zeilen(), ['FSL-002']);
+  await page.getByLabel('Suchen in ID und Titel').fill('def-00');
+  await text('Keine Regel mit diesem Filter.');
+  await klick('Alle 5');
+  assert.deepEqual(await zeilen(), ['DEF-001', 'DEF-002', 'DEF-003']);
+  await klick('DEF-002');
+  await page.getByText('Erfundene Massnahme.').filter({ visible: true }).waitFor();
+  await page.getByText('Support-Ende (', { exact: false }).click();
+  await page.getByText('Windows Server 2016', { exact: true }).waitFor();
+  await bild('regeln');
+  await schmal('regeln');
+  await page.goto(`${URL}/#/`);
+  await page.getByRole('alert').getByText('1 Regel ist nicht geladen und fehlt in jeder Bewertung.').waitFor();
+  await page.getByRole('link', { name: 'Regeln ansehen' }).click();
+  await titel('Regeln');
 
   // Demo-Modus: einschalten, umsehen, zurücksetzen, beenden
   const band = page.getByText('Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.');
@@ -636,6 +668,17 @@ async function durchlauf(page, app) {
   await bild('demo-aus');
 
   const updates = page.getByRole('region', { name: 'Updates' });
+  // Mac im temporären Ordner: Anleitung statt Suche. Die Antwort ist nachgestellt.
+  await page.route('**/api/updates', async r => r.fulfill({ json: { ...await (await r.fetch()).json(), hindernis: 'temporaerer-ordner' } }));
+  await page.reload();
+  await updates.getByText('Updates gehen im Moment nicht').waitFor();
+  await updates.getByText('xattr -dr com.apple.quarantine "/Applications/Assessment Assistent.app"').waitFor();
+  assert.equal(await updates.getByRole('button').count(), 0);
+  await updates.scrollIntoViewIfNeeded();
+  await bild('updates-mac');
+  await page.unroute('**/api/updates');
+  await page.reload();
+  await titel('Einstellungen');
   // Updates: ohne Einrichtung suchen, danach zu viele Anfragen
   assert.equal(await updates.getByRole('textbox').count(), 0);
   await klick('Nach Updates suchen');
@@ -742,7 +785,7 @@ async function durchlauf(page, app) {
   await titel('Wo stehen die Kunden?');
   await inSpalte('In Bewertung', 'Muster AG');
   // Ein zweites Fenster bleibt auf einer erfundenen Akte stehen
-  const altes = await page.context().browser().newPage();
+  const altes = await page.context().newPage();
   await altes.goto(`${URL}/#/akte/1`);
   await altes.getByRole('button', { name: 'Kunde löschen' }).click();
   await page.getByRole('link', { name: 'Demo-Modus beenden' }).click();
@@ -754,10 +797,10 @@ async function durchlauf(page, app) {
   await menue('Demo GmbH').waitFor({ state: 'detached' });
   await inSpalte('Bericht bereit', 'Muster AG');
   // Es darf keine echte Akte löschen, die zufällig dieselbe Nummer hat
-  const echte = (await (await fetch(`${URL}/api/akten`)).json()).length;
+  const echte = (await (await page.request.get(`${URL}/api/akten`)).json()).length;
   await altes.getByRole('button', { name: 'Endgültig löschen' }).click();
   await altes.getByRole('alert').first().waitFor();
-  assert.equal((await (await fetch(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
+  assert.equal((await (await page.request.get(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
   await altes.close();
   // Auch eine Präsentation aus der Demo zeigt danach keine echte Akte
   await demoPraes.reload();
@@ -906,14 +949,14 @@ async function durchlauf(page, app) {
   try {
     app = await starte();
     browser = await chromium.launch();
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' });
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' })).newPage();
     page.setDefaultTimeout(5000);
     const fehler = [];
     const alleFenster = page.context(); // samt Präsentation
     alleFenster.on('weberror', e => fehler.push('Fehler in der Seite: ' + e.error().message));
     alleFenster.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
     alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
-    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url())) fehler.push('Fremde Adresse: ' + r.url()); });
+    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
     try { await durchlauf(page, app); }
     catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
