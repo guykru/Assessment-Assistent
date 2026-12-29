@@ -1,7 +1,7 @@
 id: DEF-017
 titel: Geplante Prüfungen dürfen zu viel Prozessorleistung nutzen
 bereich: defender
-gilt_fuer: citrix-worker
+gilt_fuer: [citrix-worker, server]
 pfad: defender/Einstellungen/ScanAvgCPULoadFactor
 vergleich: fehlt
 sollwert:

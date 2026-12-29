@@ -6,6 +6,7 @@ using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Weitergabe;
 using Microsoft.Data.Sqlite;
 
@@ -270,10 +271,13 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [Fact]
     public void Datei_von_Schemastand_6_ergibt_dieselben_Befunde()
     {
-        var id = Lies(Praepariert("ALTER TABLE system DROP COLUMN rolle; PRAGMA user_version=6")).Neu!.AkteId;
+        var id = Lies(Praepariert("""
+            DELETE FROM bereich WHERE system_id IN (SELECT id FROM system WHERE rolle='Server'); DELETE FROM rohdatei WHERE system_id IN (SELECT id FROM system WHERE rolle='Server');
+            DELETE FROM system WHERE rolle='Server'; ALTER TABLE system DROP COLUMN rolle; PRAGMA user_version=6
+            """)).Neu!.AkteId; // Gewöhnliche Server gab es damals noch nicht
+        var ohneServer = new Importe(quelle.Test.Db).Daten(quelle.Id).Where(s => s.Modus != "Server").ToArray();
         new Bewertungen(_ziel.Db).Bewerten(id, DemoDaten.Regeln());
-        static string Text(Datenbank db, long nr) => JsonSerializer.Serialize(new Bewertungen(db).Aktuelle(nr)!.Ergebnisse);
-        Assert.Equal(Text(quelle.Test.Db, quelle.Id), Text(_ziel.Db, id));
+        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(DemoDaten.Regeln(), ohneServer, new())), JsonSerializer.Serialize(new Bewertungen(_ziel.Db).Aktuelle(id)!.Ergebnisse));
     }
 
     [Fact]

@@ -25,9 +25,20 @@ public sealed class EinstellungsregelnTests
     public void Alle_Regeln_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer == "verwaltungsserver"));
-        Assert.Equal(16, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer == "entra-id"));
+        Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer is ["verwaltungsserver"]));
+        Assert.Equal(16, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
         Assert.Equal((20, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
+    }
+
+    [Fact]
+    public void Diese_Regeln_gelten_auch_fuer_Server() => Assert.Equal(
+        [.. Enumerable.Range(1, 20).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "VER-001"], Satz.Regeln.Where(r => r.GiltFuer.Contains("server")).Select(r => r.Id));
+
+    [Fact]
+    public void Texte_fuer_Server_reden_nicht_nur_von_Workern()
+    {
+        // DEF-017 und DEF-018 meinen dort wirklich nur Worker
+        Assert.Equal(["DEF-017", "DEF-018"], Satz.Regeln.Where(r => r.GiltFuer.Contains("server") && $"{r.Titel} {r.Begruendung} {r.Massnahme}".Contains("Worker", StringComparison.Ordinal)).Select(r => r.Id));
     }
 
     [Fact]

@@ -15,6 +15,25 @@ public sealed class UmgebungsauswertungTests
     private static Supportbild Support(DateOnly tag, params SystemDaten[] worker) => Supportende.Berechne(worker, Mitgeliefert, new(), tag);
     private static SystemDaten Server2016(string name = "W1") => Worker(name, Version("10.0.14393.1", name: "Windows Server 2016 Standard"));
 
+    private static Umgebungsbild Bild(params SystemDaten[] systeme) => Umgebungsbild.Berechne(systeme, Mitgeliefert, new(), Heute);
+    private const string Zertifikat = """{ "zertifikate": { "Zertifikate": [{ "Name": "files01.muster.example", "Herausgeber": "Muster CA", "GueltigBis": "2027-01-10T00:00:00", "Zwecke": [], "SelbstSigniert": false }] } }""";
+
+    [Fact]
+    public void Server_zaehlen_nur_bei_Support_Ende_und_Zertifikaten()
+    {
+        SystemDaten[] worker = [Server2016(), Worker("W2", Version())];
+        var (ohne, mit) = (Bild(worker), Bild([.. worker, Server("FILES01", Version("10.0.14393.1", name: "Windows Server 2016 Standard")), Server("PRINT01", Zertifikat)]));
+        Assert.Equal((2, 2, 0), (mit.Worker, mit.Server, ohne.Server));
+        Assert.Equal(["FILES01", "W1"], mit.Supportende.Inhalt!.Zeilen.Single(z => z.Produkt == "Windows Server 2016").Worker);
+        Assert.Equal(["PRINT01"], Assert.Single(mit.Zertifikate.Inhalt!).Worker);
+        static string Text(object o) => System.Text.Json.JsonSerializer.Serialize(o);
+        Assert.Equal(Text(new { ohne.Unterschiede, ohne.TeamsEdge, ohne.Ballast }), Text(new { mit.Unterschiede, mit.TeamsEdge, mit.Ballast }));
+    }
+
+    [Fact]
+    public void Server_ohne_Antwort_steht_als_Luecke() =>
+        Assert.Equal(["Antwortet nicht: FILES01"], Bild(Server2016(), Server("FILES01", "{}", ("version", NichtGelesen("Antwortet nicht")))).Supportende.Luecken);
+
     [Theory]
     [InlineData("2027-01-12", 0, Frist.Bald)]
     [InlineData("2027-01-13", -1, Frist.Abgelaufen)]

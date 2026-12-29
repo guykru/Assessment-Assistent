@@ -5,6 +5,7 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 `ereignisse/` enthält 24 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: DEF-020, FSL-004, FSL-005 und VER-001 (28.12.2026)
+- 20 dieser Regeln gelten seit dem 29.12.2026 auch für gewöhnliche Server: DEF-001 bis 005, DEF-007 bis 020 und VER-001. Diese Ausweitung ist **offen**. DEF-007 bis 013, 016, 017 und 019 stützen sich auf Empfehlungen von Microsoft für virtuelle Desktops
 - 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - Regeln zu Ereignissen: **offen**
@@ -46,7 +47,7 @@ Weitere Grenzen:
 id: FSL-001
 titel: Kurzer Titel der Regel
 bereich: fslogix            # fslogix | defender | version | ereignis | ad | entra
-gilt_fuer: citrix-worker    # citrix-worker | verwaltungsserver | entra-id
+gilt_fuer: citrix-worker    # citrix-worker | server | verwaltungsserver | entra-id
 pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
 vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl
 sollwert: PLATZHALTER
@@ -105,6 +106,7 @@ stand_der_quelle: 2026-12-26
 
 ## Hinweise
 
+- `gilt_fuer: [citrix-worker, server]` gilt für beide. `server` meint gewöhnliche Server aus dem zentralen Lesen und geht nur bei `defender` und `version`.
 - `pfad` und `sollwert` dürfen Listen sein. Von mehreren Pfaden zählt der erste vorhandene.
 - `anzahl` erwartet `3`, `<=3` oder `>=3`. Werte mit `>` am Anfang in Anführungszeichen setzen.
 - Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen. Dasselbe gilt bei unbekannten Feldern und doppelten IDs.

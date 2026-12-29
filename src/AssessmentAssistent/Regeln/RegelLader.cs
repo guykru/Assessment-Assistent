@@ -19,7 +19,7 @@ public static partial class RegelLader
     private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
 
     private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
-    private static readonly Dictionary<string, string> Ziele = Gleichnamig("citrix-worker", "verwaltungsserver", "entra-id");
+    private static readonly Dictionary<string, string> Ziele = Gleichnamig(Bewerter.Worker, Bewerter.Server, "verwaltungsserver", "entra-id");
     private static readonly Dictionary<string, bool> JaNein = new() { ["true"] = true, ["false"] = false };
     private static readonly Dictionary<string, bool> Ab = new() { ["1"] = true, ["schwelle"] = false };
     private static readonly Dictionary<string, Zaehlweise> Zaehlweisen = new() { ["summe"] = Zaehlweise.Summe, ["hoechste"] = Zaehlweise.Hoechste };
@@ -107,11 +107,23 @@ public static partial class RegelLader
         if (ereignis is null && FelderEreignis.FirstOrDefault(f.ContainsKey) is { } fremd) throw new Ungueltig($"Feld {fremd} passt nur zu bereich: ereignis");
 
         var pruefung = ereignis is null ? LiesBedingung(f, "") : null;
-        return (new Regel(Pflicht(f, "id"), Pflicht(f, "titel"), bereich, Wahl(f, "gilt_fuer", Ziele),
+        return (new Regel(Pflicht(f, "id"), Pflicht(f, "titel"), bereich, LiesZiele(f, bereich),
             pruefung, nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
             Pflicht(f, "begruendung"), Pflicht(f, "massnahme"), quelle, geprueftAm,
             ereignis is not null || (f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein)), ereignis,
             pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])) { QuelleStandard = Text(f, "quelle_standard") }, null);
+    }
+
+    private static IReadOnlyList<string> LiesZiele(Dictionary<string, YamlNode> f, string bereich)
+    {
+        var ziele = Liste(f, "gilt_fuer");
+        if (ziele.Count == 0) throw new Ungueltig("Feld fehlt: gilt_fuer");
+        if (ziele.FirstOrDefault(z => !Ziele.ContainsKey(z)) is { } fremd) throw new Ungueltig($"Unbekannter Wert für gilt_fuer: {fremd}");
+        if (ziele.Distinct().Count() < ziele.Count) throw new Ungueltig("Feld gilt_fuer nennt einen Wert doppelt");
+        if (ziele.Count > 1 && ziele.Any(z => z is not (Bewerter.Worker or Bewerter.Server))) throw new Ungueltig("gilt_fuer als Liste geht nur für citrix-worker und server");
+        // Mehr liest der Sammler auf einem gewöhnlichen Server nicht.
+        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender oder version");
+        return ziele;
     }
 
     private static void PruefeAdresse(string quelle)
@@ -130,7 +142,7 @@ public static partial class RegelLader
     private static Ereignisbedingung LiesEreignis(Dictionary<string, YamlNode> f)
     {
         if (NurEinstellung.FirstOrDefault(f.ContainsKey) is { } fremd) throw new Ungueltig($"Feld {fremd} passt nicht zu einer Ereignisregel");
-        if (Wahl(f, "gilt_fuer", Ziele) != "citrix-worker") throw new Ungueltig("Ereignisregeln gelten nur für citrix-worker");
+        if (LiesZiele(f, Ereignisse.Bereich) is not [Bewerter.Worker]) throw new Ungueltig("Ereignisregeln gelten nur für citrix-worker");
         var ereignisse = Liste(f, "ereignis");
         if (ereignisse.Count == 0) throw new Ungueltig("Feld fehlt: ereignis");
         return new([.. ereignisse.Select(LiesId)], Wahl(f, "ab", Ab), f.ContainsKey("zaehlweise") ? Wahl(f, "zaehlweise", Zaehlweisen) : Zaehlweise.Summe,

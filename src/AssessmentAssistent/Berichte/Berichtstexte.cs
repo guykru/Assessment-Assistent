@@ -91,8 +91,16 @@ public static class Berichtstexte
 
     public static string Vorgabekopf(Berichtsbefund b) => b.Erfahrungswert ? "Erfahrungswert fleXunite" : "Vorgabe des Herstellers";
     /// <summary>Nennt die Systeme, wenn es nicht alle sind und die Liste kurz ist. Sonst stehen sie darunter, siehe <see cref="Systeme"/>.</summary>
-    public static string Betroffen(Berichtsbefund b) => $"{b.Betroffen} von {Anzahl(b.Geprueft, "geprüften System", "geprüften Systemen")}{(Knapp(b) ? ": " + string.Join(", ", b.Systeme) : "")}";
-    public static string? Systeme(Berichtsbefund b) => b.Betroffen == b.Geprueft || Knapp(b) ? null : string.Join(", ", b.Systeme);
+    public static string Betroffen(Berichtsbefund b)
+    {
+        if (b.Server is not { } server || b.Systeme.Count == 0) return Ungetrennt(b);
+        string Teil(string rolle, IReadOnlyList<string> namen) => $"{namen.Count} {rolle}{(Kurz(namen) ? $" ({string.Join(", ", namen)})" : "")}";
+        return string.Join(", ", new[] { ("Worker", Worker(b)), ("Server", server) }.Where(t => t.Item2.Count > 0).Select(t => Teil(t.Item1, t.Item2))) + $" von {Anzahl(b.Geprueft, "geprüften System", "geprüften Systemen")}";
+    }
+    private static IReadOnlyList<string> Worker(Berichtsbefund b) => [.. b.Systeme.Except(b.Server!)];
+    private static bool Kurz(IReadOnlyList<string> namen) => namen.Count <= 5;
+    private static string Ungetrennt(Berichtsbefund b) => $"{b.Betroffen} von {Anzahl(b.Geprueft, "geprüften System", "geprüften Systemen")}{(Knapp(b) ? ": " + string.Join(", ", b.Systeme) : "")}";
+    public static string? Systeme(Berichtsbefund b) => (b.Server is { } server ? Kurz(server) && Kurz(Worker(b)) : b.Betroffen == b.Geprueft || Knapp(b)) ? null : string.Join(", ", b.Systeme);
     /// <summary>Betroffene Konten in einer Zeile, sonst null.</summary>
     public static string? Namen(Berichtsbefund b) => b.Einzelheiten is not { Count: > 0 } namen ? null
         : string.Join(", ", namen) + (b.WeitereEinzelheiten > 0 ? $" und {b.WeitereEinzelheiten} weitere" : "");

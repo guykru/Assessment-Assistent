@@ -1,13 +1,19 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 namespace AssessmentAssistent.Regeln;
 
 public enum Status { Erfuellt, Abweichend, NichtPruefbar, NichtAnwendbar }
 
-public sealed record Einzelergebnis(string System, Status Status, string Gelesen, string Grund, IReadOnlyList<string>? Einzelheiten = null);
+public sealed record Einzelergebnis(string System, Status Status, string Gelesen, string Grund, IReadOnlyList<string>? Einzelheiten = null)
+{
+    /// <summary>«Worker» oder «Server». Nur gesetzt, wenn eine Regel beide geprüft hat.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Rolle { get; init; }
+}
 
 /// <summary>
 /// Prüft eine Regel gegen die Daten eines Systems. Reine Logik ohne Uhr, Netz und Datenbank.

@@ -6,7 +6,7 @@ namespace AssessmentAssistent.Tests;
 public sealed class BewerterTests
 {
     private static Regel Regel(string id = "DEF-001", Schwere schwere = Schwere.Hoch, string ziel = "citrix-worker") =>
-        new(id, "Titel", "defender", ziel, new(["defender/Wert"], Vergleich.Gleich, ["1"]), [], null, schwere,
+        new(id, "Titel", "defender", ziel.Split(' '), new(["defender/Wert"], Vergleich.Gleich, ["1"]), [], null, schwere,
             "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
 
     private static Regelsatz Satz(params Regel[] regeln) => new("1.0", regeln, []);
@@ -103,6 +103,33 @@ public sealed class BewerterTests
     {
         var e = Eines(Regel(ziel: "verwaltungsserver"), System("W1", 0), System("V1", 1, "Verwaltungsserver"));
         Assert.Equal((Status.Erfuellt, 1), (e.Status, e.Geprueft));
+    }
+
+    [Fact]
+    public void Worker_und_Server_getrennt()
+    {
+        var regel = Regel(ziel: "citrix-worker server");
+        var e = Eines(regel, System("W1", 1), System("W2", 0), System("FILES01", 0, "Server"), System("MGMT", 0, "Verwaltungsserver"));
+        Assert.Equal((Status.Abweichend, 2, 3), (e.Status, e.Betroffen, e.Geprueft));
+        Assert.Equal([("FILES01", "Server"), ("W1", "Worker"), ("W2", "Worker")], e.Einzeln.Select(x => (x.System, x.Rolle!)));
+        Assert.Contains("\"Rolle\"", JsonSerializer.Serialize(e));
+        Assert.DoesNotContain("Rolle", JsonSerializer.Serialize(Eines(regel, System("W1", 0)))); // Ohne Server bleibt das Ergebnis, wie es war
+    }
+
+    [Fact]
+    public void Regel_nur_fuer_Worker_sieht_keinen_Server() =>
+        Assert.Equal((Status.Erfuellt, 1), (Eines(Regel(), System("W1", 1), System("FILES01", 0, "Server")).Status, Eines(Regel(), System("W1", 1), System("FILES01", 0, "Server")).Geprueft));
+
+    [Fact]
+    public void Ein_Server_verdeckt_keine_Luecke_bei_den_Workern() =>
+        Assert.Equal(Status.NichtPruefbar, Eines(Regel(ziel: "citrix-worker server"), NurEreignisse("CTX-W001"), System("FILES01", 1, "Server")).Status);
+
+    [Fact]
+    public void Schutzregeln_gelten_auch_auf_Servern()
+    {
+        var regel = Regel(ziel: "citrix-worker server") with { Pruefung = new(["asr/abc"], Vergleich.Gleich, ["Blockiert"]) };
+        var server = System("FILES01", 0, "Server") with { Daten = new Dictionary<string, JsonElement> { ["defender"] = JsonDocument.Parse("""{ "Einstellungen": { "AttackSurfaceReductionRules_Ids": ["ABC"], "AttackSurfaceReductionRules_Actions": [1] } }""").RootElement } };
+        Assert.Equal(Status.Erfuellt, Eines(regel, server).Status);
     }
 
     [Fact]

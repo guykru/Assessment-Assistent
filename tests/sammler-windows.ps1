@@ -139,6 +139,7 @@ try {
         foreach ($x in $s) { $x.Adresse = "$($x.Name).muster.example".ToLowerInvariant() }
         @{ Systeme = $s; Arbeitsplaetze = 18; Gruende = @() }
     }
+    function Get-Adressen([string]$Name) { @('10.0.0.10') }
     # Dieselbe Verdrahtung wie beim Kunden, nur ohne das Fenster zu zeigen
     Initialize-Fenster @{ Modus = 'Verwaltungsserver'; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path; DeliveryController = 'ctx-ddc01'; Containerfreigabe = '\\files01\fslogix$'; ActiveDirectory = $true; Gruppenrichtlinien = $false }
     Klick (Get-Teil 'SystemeAendern'); Klick (Get-Teil 'AlleWorker')

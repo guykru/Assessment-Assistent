@@ -7,7 +7,7 @@ public sealed class PrueferTests
 {
     private const string Pfad = "defender/Einstellungen/Wert";
 
-    private static Regel RegelMit(Vergleich v, params string[] soll) => new("DEF-001", "Titel", "defender", "citrix-worker",
+    private static Regel RegelMit(Vergleich v, params string[] soll) => new("DEF-001", "Titel", "defender", ["citrix-worker"],
         new([Pfad], v, soll), [], null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/quelle", new(2026, 12, 26), false);
 
     private static SystemDaten Daten(string json, string status = Bereichsstand.Gelesen, string grund = "", params string[] nichtLesbar) =>

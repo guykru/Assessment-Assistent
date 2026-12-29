@@ -30,9 +30,21 @@ public sealed record Auffaelligkeit(string Programm, string Modul, string Code, 
 /// <summary>Bewertet alle Regeln über alle Systeme einer Akte. Gleiche Eingabe ergibt immer das gleiche Ergebnis.</summary>
 public static class Bewerter
 {
+    /// <summary>Ziele einer Regel, wie sie in der Regeldatei stehen.</summary>
+    internal const string Worker = "citrix-worker", Server = "server";
+
+    private static (string Modus, string Name) Ziel(string giltFuer) => giltFuer switch
+    {
+        Worker => ("Worker", "Worker"),
+        Server => ("Server", "Server"),
+        "verwaltungsserver" => ("Verwaltungsserver", "Verwaltungsserver"),
+        "entra-id" => ("EntraId", "Entra ID"),
+        _ => throw new ArgumentException($"Unbekanntes Ziel: {giltFuer}", nameof(giltFuer)),
+    };
+
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus == "Worker" ? Schutzregeln.Ergaenze(s) : s).ToArray();
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Schutzregeln.Ergaenze(s) : s).ToArray();
         return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz.Ausnahmen, schwellen))];
     }
 
@@ -43,22 +55,17 @@ public static class Bewerter
 
     private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, IReadOnlyList<Ausnahme> ausnahmen, Schwellen schwellen)
     {
-        var (modus, name) = regel.GiltFuer switch
-        {
-            "citrix-worker" => ("Worker", "Worker"),
-            "verwaltungsserver" => ("Verwaltungsserver", "Verwaltungsserver"),
-            "entra-id" => ("EntraId", "Entra ID"),
-            _ => throw new ArgumentException($"Unbekanntes Ziel: {regel.GiltFuer}", nameof(regel)),
-        };
-        SystemDaten[] passend = [.. systeme.Where(s => s.Modus == modus)];
+        (string Modus, string Name)[] ziele = [.. regel.GiltFuer.Select(Ziel)];
+        SystemDaten[] passend = [.. systeme.Where(s => ziele.Any(z => z.Modus == s.Modus))];
         if (regel.Ereignis is not null && passend.Length > 0) return Ereignisse.Pruefe(regel, ausnahmen, passend, schwellen);
         // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.
-        if (passend.Any(s => !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
+        if (passend.Any(s => s.Modus == "Worker" && !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
         if (regel.Bereich == Verzeichnis) passend = NeusterStandJeDomaene(passend);
         Einzelergebnis[] einzeln = [.. passend.Select(s => Pruefer.Pruefe(regel, s))];
+        if (passend.Any(s => s.Modus == "Server")) einzeln = [.. einzeln.Zip(passend, (e, s) => e with { Rolle = s.Modus })];
         if (regel.Bereich == Verzeichnis && passend.Select(Domaene).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
             einzeln = [.. einzeln.Zip(passend, MitDomaene)];
-        if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", $"ZIP «{name}» fehlt", 0, 0, einzeln);
+        if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", $"ZIP «{ziele[0].Name}» fehlt", 0, 0, einzeln);
 
         int Anzahl(Status s) => einzeln.Count(e => e.Status == s);
         var status = Anzahl(Status.Abweichend) > 0 ? Status.Abweichend

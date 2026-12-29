@@ -115,6 +115,11 @@ public sealed class RegelLaderTests : IDisposable
     [InlineData("vergleich", "ungefaehr", "Unbekannter Wert für vergleich: ungefaehr")]
     [InlineData("bereich", "drucker", "Unbekannter Wert für bereich: drucker")]
     [InlineData("gilt_fuer", "alle", "Unbekannter Wert für gilt_fuer: alle")]
+    [InlineData("gilt_fuer", "[]", "Feld fehlt: gilt_fuer")]
+    [InlineData("gilt_fuer", "[citrix-worker, alle]", "Unbekannter Wert für gilt_fuer: alle")]
+    [InlineData("gilt_fuer", "[citrix-worker, citrix-worker]", "Feld gilt_fuer nennt einen Wert doppelt")]
+    [InlineData("gilt_fuer", "[citrix-worker, entra-id]", "gilt_fuer als Liste geht nur für citrix-worker und server")]
+    [InlineData("gilt_fuer", "server", "server passt nur zu bereich: defender oder version")]
     [InlineData("erfahrungswert", "vielleicht", "Unbekannter Wert für erfahrungswert: vielleicht")]
     public void Falsche_Werte_sind_Fehler(string feld, string wert, string grund) { Schreibe(Mit(feld, wert)); ErwarteFehler(grund); }
 
@@ -217,6 +222,7 @@ public sealed class RegelLaderTests : IDisposable
     [InlineData("ab: schwelle", "ab: 5", "Unbekannter Wert für ab: 5")]
     [InlineData("ab: schwelle", "", "Feld fehlt: ab")]
     [InlineData("citrix-worker", "verwaltungsserver", "Ereignisregeln gelten nur für citrix-worker")]
+    [InlineData("gilt_fuer: citrix-worker", "gilt_fuer: [citrix-worker, server]", "Ereignisregeln gelten nur für citrix-worker")]
     public void Falsche_Ereignisregel(string alt, string neu, string grund) { Schreibe(Ereignisregel.Replace(alt, neu)); ErwarteFehler(grund); }
 
     [Fact]
