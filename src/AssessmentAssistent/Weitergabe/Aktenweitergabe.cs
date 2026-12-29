@@ -238,6 +238,7 @@ public sealed class Aktenweitergabe(Datenbank db)
             v.Lies($"SELECT {spalte} FROM {tabelle}", r => r.Zeit(0));
         void Nur(string tabelle, string spalte, IEnumerable<string> erlaubt) => Verlange(!v.Lies($"SELECT DISTINCT {spalte} FROM {tabelle}", r => r.GetString(0)).Except(erlaubt).Any());
         Nur("import", "modus", SammlerZip.Modi);
+        Verlange(!v.Lies("SELECT DISTINCT rolle FROM system WHERE rolle IS NOT NULL", r => r.GetString(0)).Except(SammlerZip.Rollen).Any());
         Nur("bereich", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
         Nur("bericht", "art", Enum.GetNames<Berichtsart>());
         Nur("bericht", "format", ["pdf", "docx"]);

@@ -144,20 +144,26 @@ async function seiteAkte(_, id) {
 }
 
 function importierteDaten(importe, akte, offen) {
-  const menge = i => i.modus === 'Worker' ? `${i.systeme.length} Worker` : i.modus === 'Verwaltungsserver' ? `${i.systeme.length} Verwaltungsserver` : 'Entra ID';
+  const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, i.systeme.filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
+  const menge = i => i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
+  const imDativ = i => gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}${s.length > 1 ? 'n' : ''}`).join(', ');
+  const ohneAntwort = i => i.modus === 'Verwaltungsserver' ? i.systeme.filter(s => s.grund && s.rolle !== 'Verwaltungsserver') : [];
+  const mitWorker = i => i.systeme.some(s => s.rolle === 'Worker');
   return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('h2', null, 'Importierte Daten'), h('table', { class: 'meldung' },
     h('thead', null, h('tr', null, ['Systeme', 'Daten vom', 'Importiert am'].map(t => h('th', { scope: 'col' }, t)), offen && h('td'))),
     h('tbody', null, importe.map(i => {
       const ort = h('td', { colspan: 4 }), darunter = h('tr', { hidden: true }, ort);
       const entfernen = () => {
-        const rest = importe.some(x => x !== i && x.modus === 'Worker'), eines = i.systeme.length === 1;
+        const rest = importe.some(x => x !== i && mitWorker(x)), eines = i.systeme.length === 1;
         darunter.hidden = false;
-        rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${menge(i).replace(/^([2-9]|\d{2,}) Worker$/, '$1 Workern')} aus «${akte.name}» entfernen?`,
-          `${aufzaehlung(i.systeme)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
-          + (rest ? 'Die App bewertet den Rest neu.' : i.modus === 'Worker' ? 'Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen».' : ''),
+        rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
+          `${aufzaehlung(i.systeme.map(s => s.name))} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
+          + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen».' : ''),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
       };
-      return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : aufzaehlung(i.systeme))),
+      return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(s.map(x => x.name))).join(' · ')),
+        ohneAntwort(i).slice(0, 5).map(s => h('p', { class: 'klein' }, h('span', { class: 'warnung' }, `${s.name} nicht gelesen`), ' ', h('span', { class: 'leise' }, s.grund))),
+        ohneAntwort(i).length > 5 && h('p', { class: 'klein warnung' }, `${ohneAntwort(i).length - 5} weitere nicht gelesen`)),
         h('td', null, datum(i.beginn)), h('td', null, tag(i.importiert)), offen && h('td', { class: 'zahl' }, knopf('Import entfernen', entfernen))), darunter];
     }))));
 }

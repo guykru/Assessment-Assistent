@@ -12,7 +12,7 @@ public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int
     IReadOnlyList<SystemDaten> Systeme, IReadOnlyDictionary<string, byte[]> Dateien);
 
 /// <summary>
-/// Liest ein ZIP des Sammlers, Format 1. Alles bleibt im Speicher, nichts wird entpackt.
+/// Liest ein ZIP des Sammlers, Format 1 oder 2. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle. Alles bleibt im Speicher, nichts wird entpackt.
 /// Die Prüfsummen zeigen Übertragungsfehler. Gegen absichtliche Änderungen schützen sie nicht.
 /// </summary>
 public static class SammlerZip
@@ -20,9 +20,11 @@ public static class SammlerZip
     /// <summary>Entpackt, in Bytes. Das grösste, was der Sammler schreibt, sind Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
     public const int GroessteDatei = 64_000_000;
 
-    private const int Format = 1;
+    private const int Format = 2;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
     public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
+    /// <summary>Was ein System sein kann. «Server» ist kein Modus: Ein Server ohne Citrix kommt nur über das zentrale Lesen in die Akte.</summary>
+    public static readonly IReadOnlyList<string> Rollen = [.. Modi, "Server"];
     private static readonly string[] Staende = [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen];
 
     public static ZipInhalt Lesen(Stream zip, long maxBytes = 256_000_000, int maxDateien = 20_000)
@@ -34,15 +36,16 @@ public static class SammlerZip
         PruefeSummen(dateien, liste);
 
         var kopf = Json(dateien, "sammler.json");
-        var (modus, beginn, tage, admin) = Auswerten("sammler.json", () =>
+        var (format, modus, beginn, tage, admin) = Auswerten("sammler.json", () =>
         {
-            if (kopf.GetProperty("Format").GetInt32() > Format)
+            var f = kopf.GetProperty("Format").GetInt32();
+            if (f > Format)
                 throw new Abgelehnt(400, "Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.");
             var m = kopf.GetProperty("Modus").GetString();
-            return Modi.Contains(m) ? (m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
+            return Modi.Contains(m) && (f < 2 || m == "Verwaltungsserver") ? (f, m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
                 : throw new FormatException();
         });
-        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus), dateien);
+        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus, format), dateien);
     }
 
     private static Dictionary<string, byte[]> Entpacken(byte[] roh, long maxBytes, int maxDateien)
@@ -106,12 +109,13 @@ public static class SammlerZip
         if (offen.Count > 0) throw new Abgelehnt(400, $"Für {offen.Order(StringComparer.Ordinal).First()} fehlt die Prüfsumme. {NichtImportiert}");
     }
 
-    private static List<SystemDaten> LiesSysteme(Dictionary<string, byte[]> dateien, string modus)
+    private static List<SystemDaten> LiesSysteme(Dictionary<string, byte[]> dateien, string modus, int format)
     {
         const string datei = "bereiche.json";
         var json = Json(dateien, datei);
         var zeilen = Auswerten(datei, () => Eintraege(json).Select(e => (
             System: PflichtText(e, "System"), Bereich: PflichtText(e, "Bereich"),
+            Rolle: format < 2 ? modus : PflichtText(e, "Rolle") is var r && r != "EntraId" && Rollen.Contains(r) ? r : throw new FormatException(),
             Stand: new Bereichsstand(PflichtText(e, "Status") is var s && Staende.Contains(s) ? s : throw new FormatException(),
                 Wahl(e, "Grund")?.GetString() ?? "",
                 [.. Wahl(e, "NichtLesbar") is { } n ? Eintraege(n).Select(x => x.GetString() ?? throw new FormatException()) : []]))).ToList());
@@ -120,15 +124,16 @@ public static class SammlerZip
         var systeme = new List<SystemDaten>();
         foreach (var gruppe in zeilen.GroupBy(z => z.System, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
+            if (gruppe.Select(z => z.Rolle).Distinct().Count() > 1) throw NichtLesbar(datei);
             var bereiche = new Dictionary<string, Bereichsstand>();
             var daten = new Dictionary<string, JsonElement>();
-            foreach (var (_, bereich, stand) in gruppe)
+            foreach (var (_, bereich, _, stand) in gruppe)
             {
                 if (!bereiche.TryAdd(bereich, stand)) throw NichtLesbar(datei);
                 var pfad = DatenPfad(gruppe.Key, bereich);
                 if (stand.Status != Bereichsstand.NichtGelesen && dateien.ContainsKey(pfad)) daten[bereich] = Json(dateien, pfad);
             }
-            systeme.Add(new(gruppe.Key, modus, bereiche, daten));
+            systeme.Add(new(gruppe.Key, gruppe.First().Rolle, bereiche, daten));
         }
         return systeme;
     }

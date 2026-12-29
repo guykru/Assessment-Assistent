@@ -54,9 +54,18 @@ public sealed class ImportEntfernenTests : IDisposable
         Importiere("Verwaltungsserver", "2026-12-02T09:00:00", ("SRV-V01", 1));
         Importiere("Worker", "2026-12-03T09:00:00", ("CTX-W002", 1));
         var alle = _importe.Alle(_id);
-        Assert.Equal(["Worker: CTX-W001", "Verwaltungsserver: SRV-V01", "Worker: CTX-W002"], alle.Select(i => $"{i.Modus}: {string.Join(", ", i.Systeme)}"));
+        Assert.Equal(["Worker: CTX-W001", "Verwaltungsserver: SRV-V01", "Worker: CTX-W002"], alle.Select(i => $"{i.Modus}: {string.Join(", ", i.Systeme.Select(s => s.Name))}"));
         Assert.Equal(new DateTime(2026, 12, 1, 9, 0, 0), alle[0].Beginn);
         Assert.Equal(DateTime.UtcNow, alle[0].Importiert, TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public void Liste_nennt_Rolle_und_was_nicht_antwortete()
+    {
+        var zip = new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Server").Bereich("A-FILES", "defender", new { }, "teilweise", "Recht fehlt")
+            .Rolle("Worker").Bereich("CTX-W004", "defender", null, "nicht gelesen", "Antwortet nicht").Bereich("CTX-W004", "version", null, "nicht gelesen", "Antwortet nicht").Bereich("CTX-W001", "defender", new { });
+        _importe.Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), false);
+        Assert.Equal([new("CTX-W001", "Worker", ""), new("CTX-W004", "Worker", "Antwortet nicht"), new Importsystem("A-FILES", "Server", "")], Assert.Single(_importe.Alle(_id)).Systeme);
     }
 
     [Fact]
