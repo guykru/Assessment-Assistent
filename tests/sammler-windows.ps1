@@ -152,7 +152,8 @@ try {
     Save-Bild '8-vor-dem-start' 900 930; Save-Bild '8-normal'
 
     # Der Lauf selbst ist nachgestellt: zuerst ein Stand unterwegs, dann das Ergebnis
-    function Start-Lesen([hashtable]$Auftrag) {
+    function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
+        $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}; $script:Rest = ''; $script:Arbeitsplaetze = 0; $script:Unbekannte = 0
         $script:Ziele = @(foreach ($s in $Auftrag.Systeme) { @{ Name = $s.Name; Adresse = $s.Adresse; Rolle = $s.Rolle; Vermutung = $s.Rolle; Bestaetigt = $true; Stand = 'Wartet'; Detail = ''; Seit = Get-Date; Fertig = $false; Fehlt = $false } })
         $z = $script:Ziele
         foreach ($i in 0..2) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = '8 von 8 Bereichen'; $z[$i].Fertig = $true }
