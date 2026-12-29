@@ -59,13 +59,23 @@ Guy will wissen, ob die installierten Programme bekannte Sicherheitslücken habe
 | Adobe, Acrobat | [CVE-2026-47918](https://cveawg.mitre.org/api/cve/CVE-2026-47918): getrennte Zweige DC und 2024 | Ja, je Zweig |
 | Citrix, VDA | [CVE-2025-6759](https://cveawg.mitre.org/api/cve/CVE-2025-6759): Version als Text, «2402 LTSR CU2» | Nein, von Hand |
 | 7-Zip | [CVE-2025-11001](https://cve.circl.lu/vuln/CVE-2025-11001): Eintrag eines Dritten, nennt nur Version 24.09 | Nein, von Hand |
-| Microsoft 365 Apps | Nicht im Einzelnen geprüft | Offen, Task 1 |
+| Microsoft 365 Apps | [CVE-2026-135339](https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-135339): Link statt Version | Nein, von Hand |
 
 ### Produkte der ersten Liste (Annahme)
 
 Windows, Microsoft 365 Apps, Teams, Edge, FSLogix, .NET Runtime, Citrix VDA, Citrix Workspace App, Chrome, Firefox, Firefox ESR, Adobe Acrobat und Reader, 7-Zip, Notepad++, VLC, PuTTY, WinSCP, Oracle Java, TeamViewer, Zoom.
 
-Task 1 prüft jedes Produkt an echten Einträgen und teilt es ein: automatisch, von Hand oder gestrichen. Das Ergebnis sieht Guy vor dem Weiterbau.
+Task 1 hat alle Einträge vom 29.12.2024 bis 29.12.2026 gezählt. Daraus folgt diese Einteilung (**offen, Karte an Guy**):
+
+| Weg | Produkte | Grund |
+|---|---|---|
+| Automatisch (9) | Windows (5303 Einträge), Edge (162), .NET Runtime (131), Chrome (5122), Firefox und Firefox ESR (1355), Adobe Acrobat und Reader (137), TeamViewer (57), Notepad++ (24) | Der Hersteller schreibt die Einträge selbst, die Versionen sind fast immer lesbar. Einzelne unlesbare zählen als «noch nicht ausgewertet» |
+| Von Hand (7) | Microsoft 365 Apps (1067, bei 966 steht statt der Version ein Link), Oracle Java (122, nennt nur betroffene Versionen), Citrix Workspace App (4), Citrix VDA (1), 7-Zip (15), PuTTY (3), VLC (einzelne) | Version nur als Text, als Link, oder Eintrag eines Dritten |
+| Nur Hinweis auf neuere Version (4) | FSLogix und WinSCP (keine Einträge), Teams (am Desktop meist ohne Version), Zoom (rund die Hälfte ohne Version, etwa 40 Meldungen im Jahr) | Keine belegbare Aussage zu Lücken. Die App sagt das |
+
+- **Aufwand von Hand:** rund 30 Nachträge im Jahr (eigene Schätzung): Microsoft 365 Apps monatlich, Java vierteljährlich, die übrigen je Meldung. Ein Nachtrag nennt die behobene Version je Zweig, nicht jede Lücke einzeln
+- **Edge:** Die Einträge nennen Lücken aus Chromium nicht. Edge gilt deshalb nur als geprüft auf eigene Lücken von Edge, die App weist darauf hin
+- **Schreibweisen:** Mozilla nennt nur, was nicht betroffen ist (140.10.1 bis 140.*, 150.0.1 und neuer). Notepad++ schreibt «>= 8.9.4, < 8.9.6». Beides liest der Listenbau
 
 ## 5. Tägliche Liste
 
