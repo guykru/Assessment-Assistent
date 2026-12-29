@@ -1196,12 +1196,17 @@ function Test-PrivateAdresse([string]$Ip) {
     $Ip -match '^(f[cd][0-9a-f]{2}|fe[89ab][0-9a-f]):[0-9a-f:]*(%\w+)?$' -or $Ip -eq '::1'
 }
 
+# Adressen, die DNS zu einem Namen nennt. Leer, wenn es den Namen nicht gibt.
+function Get-Adressen([string]$Name) {
+    try { @(Resolve-DnsName -Name $Name | Where-Object { "$($_.Type)" -match '^A(AAA)?$' } | ForEach-Object { "$($_.IPAddress)" }) } catch { @() }
+}
+
 # Leer heisst erlaubt. Eine Freigabe darf anders heissen als die eigene Domäne, wenn ihr Name nur auf private Adressen zeigt.
 function Get-Netzfehler([string]$Name, [string]$Was) {
     if ($Was -ne 'Freigabe' -and -not (Test-ImNetz $Name)) { return "«$Name» steht nicht im Netz des Kunden. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben." }
     if (Test-PrivateAdresse $Name) { return '' }
     $adressen = @()
-    if ($Name -notmatch '^[\d.]+$') { try { $adressen = @(Resolve-DnsName -Name $Name | Where-Object { "$($_.Type)" -match '^A(AAA)?$' } | ForEach-Object { "$($_.IPAddress)" }) } catch { $adressen = @() } }
+    if ($Name -notmatch '^[\d.]+$') { $adressen = @(Get-Adressen $Name) }
     if ($adressen.Count -and @($adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count -eq 0) { return '' }
     if ($Name -match '\.core\.') { return "Azure Files liest der Sammler nur über einen privaten Endpunkt. «$Name» zeigt ins Internet oder liess sich nicht auflösen." }
     "Der Sammler liest nur im Netz des Kunden. «$Name» zeigt ins Internet oder liess sich nicht auflösen."
@@ -1600,6 +1605,9 @@ function Get-Auftragsfehler([hashtable]$Auftrag) {
         if ($w -match '^(localhost(\..*)?|127\..*)$') { return "«$w» ist dieses System. Bitte nur weitere Worker angeben." }
         $netz = Get-Netzfehler $w 'Worker'; if ($netz) { return $netz } }
     if ($Auftrag.Modus -ne 'Verwaltungsserver') { return '' }
+    $n = @($Auftrag.Systeme | Where-Object { $_ }).Count
+    if ($n -gt $script:MaxSysteme) { return "Es sind höchstens $script:MaxSysteme Systeme pro Lauf möglich, gewählt sind $n." }
+    foreach ($s in $Auftrag.Systeme) { $fehler = Get-Namensfehler $s.Name; if ($fehler) { return $fehler } }
     $c = $Auftrag.DeliveryController; $f = $Auftrag.Containerfreigabe
     if ($c -and $c -notmatch '^[A-Za-z0-9][A-Za-z0-9.-]{0,253}$') { return 'Beim Delivery Controller bitte nur den Namen angeben, zum Beispiel ddc01.firma.example.' }
     if ($c -and (Test-CitrixCloud $c)) { return 'Der Delivery Controller muss im Netz des Kunden stehen. Citrix Cloud liegt im Internet und wird nicht abgefragt.' }
@@ -1607,7 +1615,7 @@ function Get-Auftragsfehler([hashtable]$Auftrag) {
     if ($c) { $netz = Get-Netzfehler $c 'Controller'; if ($netz) { return $netz } }
     if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
     if ($f) { $netz = Get-Netzfehler (Get-Freigabeserver $f) 'Freigabe'; if ($netz) { return $netz } }
-    if (-not $c -and -not $f -and $Auftrag.ActiveDirectory -eq $false -and -not $Auftrag.Gruppenrichtlinien) { return 'Bitte mindestens einen Bereich wählen.' }
+    if (-not $c -and -not $f -and $Auftrag.ActiveDirectory -eq $false -and -not $Auftrag.Gruppenrichtlinien -and -not $n) { return 'Bitte mindestens einen Bereich wählen.' }
     ''
 }
 
@@ -1727,8 +1735,140 @@ $script:Serverbereiche = 'defender', 'version', 'zertifikate'
 
 # Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
 function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage) {
-    $option = New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -ProxyAccessType NoProxyServer
+    $option = New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer
     Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList 'Ziel', $Tage, $Vermutung -SessionOption $option -AsJob
+}
+function Stop-Ziel($Job, [switch]$Laeuft) { try { if ($Laeuft) { Stop-Job -Job $Job } } catch { $null = $_ }; try { Remove-Job -Job $Job -Force } catch { $null = $_ } }
+function Receive-Ziel($Job) { @(Receive-Job -Job $Job) }
+
+$script:MaxGleichzeitig = 8
+$script:MaxZielminuten = 15
+$script:MaxSysteme = 500
+$script:Zielrecht = 'Administrator auf diesem System, WinRM über Port 5985'
+$script:Unverstaendlich = 'Antwort nicht verständlich'
+
+# Leer heisst gültig. IP-Adressen gehen nur mit HTTPS oder geänderten Einstellungen von Windows.
+function Get-Namensfehler([string]$Name) {
+    if ($Name -match '^[\d.]+$|:') { return "Bitte den Namen angeben, keine IP-Adresse: «$Name»." }
+    if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$Name» ist kein gültiger Name eines Systems." }
+    if ($Name -match '^localhost(\..*)?$' -or (Get-Systemname $Name) -eq (Get-Systemname $env:COMPUTERNAME)) { return "«$Name» ist dieser Server. Bitte nur andere Systeme wählen." }
+    ''
+}
+
+# Kein Text von Windows, er nennt Systeme und Konten
+function Get-Zielgrund($Fehler) {
+    $id = "$($Fehler.FullyQualifiedErrorId)"
+    if ($id -match 'AccessDenied|LogonFailure') { return 'Zugriff verweigert, Administratorrechte auf diesem System fehlen' }
+    if ($id -match 'ComputerNotFound|NameNotResolved') { return 'Name nicht gefunden' }
+    if ($id -match 'NetworkPathNotFound|CannotConnect|OperationTimeout|HttpError') { return 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu' }
+    if ($id -match 'ServerNotTrusted|AuthenticationFailed') { return 'Anmeldung nicht möglich: Das System gehört nicht zur Domäne, oder Kerberos kennt diesen Namen nicht' }
+    $g = Get-Grund $Fehler
+    if ($g -like 'Anderer Fehler*') { $g = "Verbindung nicht möglich oder abgebrochen ($($g -replace '^Anderer Fehler \((.*)\)$', '$1'))" }
+    $g
+}
+
+# Leer heisst: darf verbunden werden
+function Get-Zielhindernis([string]$Name) {
+    if (-not (Test-ImNetz $Name)) { return 'Steht nicht im Netz des Kunden' }
+    $adressen = @(Get-Adressen $Name)
+    if (-not $adressen.Count) { return 'Name nicht gefunden' }
+    if (@($adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count) { return 'Zeigt auf eine Adresse im Internet und wird nicht gelesen' }
+    ''
+}
+
+# Ein ausgeschalteter Arbeitsplatz sagt nicht, was er ist. Ohne Beleg aus dem Verzeichnis käme er mit Namen ins ZIP.
+function Test-Serverkonto([string]$Name) {
+    try { $e = @(Find-Eintraege (Get-Verzeichniswurzel).Domaene "(&(sAMAccountType=805306369)(sAMAccountName=$(Get-Systemname $Name)$))" @('operatingsystem'))[0]; "$(Get-Erster $e.operatingsystem)" -match 'Server|multi-session' } catch { $false }
+}
+
+# Antwort eines Systems. Geprüft wird sie, bevor daraus Dateinamen entstehen.
+function Get-Zielantwort($Texte) {
+    $gueltig = @(Get-Leseliste 'Worker' | ForEach-Object { $_.Bereich })
+    try { $a = ConvertFrom-Json "$(@($Texte)[0])" } catch { return $null }
+    if ("$($a.Rolle)" -eq 'Arbeitsplatz') { return $a }
+    if ("$($a.Rolle)" -notin 'Worker', 'Server' -or "$($a.System)" -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,62}$' -or -not @($a.Bereiche).Count) { return $null }
+    foreach ($b in @($a.Bereiche)) { if ($gueltig -notcontains $b.Bereich -or "$($b.Status)" -notin 'gelesen', 'teilweise', 'nicht gelesen') { return $null } }
+    $a
+}
+
+# Alle Bereiche einer Rolle mit demselben Grund, für ein System ohne Antwort
+function Get-Zielluecken([string]$System, [string]$Rolle, [string]$Grund) {
+    foreach ($b in @(Get-Leseliste 'Worker')) {
+        if ($Rolle -ne 'Worker' -and $script:Serverbereiche -notcontains $b.Bereich) { continue }
+        $e = New-NichtGelesen $Grund; $e.System = $System; $e.Bereich = $b.Bereich; $e.Rolle = $Rolle; $e.Recht = $script:Zielrecht; $e.Millisekunden = 0; $e
+    }
+}
+
+# Setzt den Stand eines Systems für Fenster und Textmodus und liefert, was davon ins ZIP kommt
+function Complete-Ziel([hashtable]$Ziel, $Antwort, [string]$Grund, [string[]]$Schon) {
+    $Ziel.Fertig = $true; $Ziel.Stand = 'Nicht gelesen'; $Ziel.Detail = $Grund
+    if (-not $Grund) {
+        if (-not $Antwort) { $Grund = $script:Unverstaendlich; $Ziel.Detail = $Grund }
+        elseif ("$($Antwort.Rolle)" -eq 'Arbeitsplatz') { $script:Arbeitsplaetze++; $Ziel.Rolle = 'Arbeitsplatz'; $Ziel.Detail = 'Persönlicher Arbeitsplatz, wird nur gezählt'; return }
+        else {
+            $name = Get-Systemname "$($Antwort.System)"; $Ziel.Rolle = "$($Antwort.Rolle)"
+            if ($name -eq (Get-Systemname $env:COMPUTERNAME)) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = 'Das ist dieser Server'; return }
+            if ($Schon -contains $name) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = "Gleiches System wie $name"; return }
+            $alle = @($Antwort.Bereiche); $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
+            $titel = @{}; foreach ($b in @(Get-Leseliste 'Worker')) { $titel[$b.Bereich] = $b.Titel }
+            $Ziel.Detail = "$($gelesen.Count) von $($alle.Count) Bereichen"
+            if (-not $luecken.Count) { $Ziel.Stand = 'Gelesen' }
+            else { if ($gelesen.Count) { $Ziel.Stand = 'Teilweise gelesen' }; $Ziel.Detail += '. ' + (@($luecken | ForEach-Object { "$($titel["$($_.Bereich)"]): $($_.Grund)" }) -join '. ') }
+            foreach ($b in $alle) {
+                $daten = $null; if ($b.Bereich -eq 'ereignis' -and $b.Inhalt) { try { $daten = ConvertFrom-Json "$($b.Inhalt)" } catch { $daten = $null } }
+                @{ System = $name; Bereich = "$($b.Bereich)"; Rolle = $Ziel.Rolle; Status = "$($b.Status)"; Grund = "$($b.Grund)"; NichtLesbar = @($b.NichtLesbar | Where-Object { $_ }); Anzahl = [int]$b.Anzahl; Millisekunden = [int]$b.Millisekunden; Recht = $script:Zielrecht; Daten = $daten; Inhalt = "$($b.Inhalt)" }
+            }
+            return
+        }
+    }
+    $Ziel.Fehlt = $true
+    $name = Get-Systemname $Ziel.Name; if ($Schon -contains $name) { return }
+    if (-not $Ziel.Bestaetigt -and -not (Test-Serverkonto $Ziel.Name)) { $script:Unbekannte++; return }
+    Get-Zielluecken $name $Ziel.Rolle $Grund
+}
+
+# Liest viele Systeme, höchstens acht gleichzeitig. $script:Ziele zeigt den Stand jedes Systems.
+function Read-Ziele($Systeme, [int]$Tage) {
+    $script:Ziele = @(); $script:Arbeitsplaetze = 0; $script:Unbekannte = 0; $namen = @()
+    foreach ($s in $Systeme) {
+        $name = Get-Systemname $s.Name; if ($namen -contains $name) { continue }; $namen += $name
+        $adresse = $s.Adresse; if (-not $adresse) { $adresse = $s.Name }; $rolle = 'Server'; if ($s.Rolle -eq 'Worker') { $rolle = 'Worker' }
+        $script:Ziele += @{ Name = $name; Adresse = $adresse; Rolle = $rolle; Vermutung = $rolle; Bestaetigt = [bool]$s.Bestaetigt; Stand = 'Wartet'; Detail = ''; Seit = $null; Job = $null; Fertig = $false; Fehlt = $false }
+    }
+    $script:Bereich = 'ziele'; $ergebnisse = @()
+    try {
+        while (-not $script:Abbruch) {
+            foreach ($z in $script:Ziele) {
+                if ($z.Fertig -or $script:Abbruch) { continue }
+                $antwort = $null; $grund = ''
+                if (-not $z.Job) {
+                    if (@($script:Ziele | Where-Object { $_.Job }).Count -ge $script:MaxGleichzeitig) { continue }
+                    $grund = Get-Zielhindernis $z.Adresse
+                    if (-not $grund) {
+                        try { $z.Job = Start-Ziel $z.Adresse $z.Vermutung $Tage; $z.Seit = Get-Date; $z.Stand = 'Liest'; continue }
+                        catch { $grund = Get-Zielgrund $_ }
+                    }
+                }
+                elseif ("$($z.Job.State)" -in 'NotStarted', 'Running') {
+                    if (((Get-Date) - $z.Seit).TotalMinutes -lt $script:MaxZielminuten) { continue }
+                    $grund = "Nach $script:MaxZielminuten Minuten abgebrochen"; Stop-Ziel $z.Job -Laeuft
+                }
+                else {
+                    try { $antwort = Get-Zielantwort (Receive-Ziel $z.Job) } catch { $grund = Get-Zielgrund $_ }
+                    Stop-Ziel $z.Job
+                }
+                $z.Job = $null
+                $schon = @($ergebnisse | ForEach-Object { $_.System } | Select-Object -Unique)
+                $ergebnisse += @(Complete-Ziel $z $antwort $grund $schon)
+                Send-Fortschritt '' $z
+            }
+            if (-not @($script:Ziele | Where-Object { -not $_.Fertig }).Count) { break }
+            Send-Fortschritt 'Liest'
+            if (-not $script:Abbruch) { Start-Sleep -Milliseconds 300 }
+        }
+    }
+    finally { foreach ($z in $script:Ziele) { if ($z.Job) { Stop-Ziel $z.Job -Laeuft; $z.Job = $null } } }
+    $ergebnisse
 }
 
 # Volle Angabe und kurzer Servername, für die letzte Sicherung im Testbericht
@@ -1745,10 +1885,14 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     $b += "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)"
     try { $b += 'Execution Policy: ' + ((Get-ExecutionPolicy -List | ForEach-Object { "$($_.Scope)=$($_.ExecutionPolicy)" }) -join ', ') } catch { $b += 'Execution Policy: ' + (Get-Grund $_) }
     $b += "Laufzeit: $Sekunden s"
-    $b += @('', 'Bereiche:'); $systeme = @()
+    if ($Auftrag.Systeme.Count) {
+        if ($script:Arbeitsplaetze) { $b += "Persönliche Arbeitsplätze, nicht gelesen: $script:Arbeitsplaetze" }
+        if ($script:Unbekannte) { $b += "Ohne Antwort und keinem Server zuzuordnen: $script:Unbekannte" }
+    }
+    $b += @('', 'Bereiche:'); $systeme = @(); $nummer = @{}
     foreach ($e in $Bereiche) {
-        if ($systeme -notcontains $e.System) { $systeme += $e.System }
-        $name = $e.Bereich; if ($systeme.Count -gt 1) { $name += ", Worker $($systeme.Count)" }
+        if ($systeme -notcontains $e.System) { $systeme += $e.System; $nummer[$e.System] = $systeme.Count }
+        $name = $e.Bereich; if ($e.Rolle) { $name += ", $($e.Rolle) $($nummer[$e.System])" } elseif ($systeme.Count -gt 1) { $name += ", Worker $($systeme.Count)" }
         $b += "[$($e.Status)] ${name}: $($e.Anzahl) Einträge, $($e.Millisekunden) ms"
         if ($e.Grund) { $b += "    Grund: $($e.Grund)" }
         if ($e.Status -ne 'gelesen' -and $e.Grund -match 'recht|rolle|lesbar|Modul|Zugriff|erreichbar') { $b += "    Vermutlich nötig: $($e.Recht)" }
@@ -1762,7 +1906,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     }
     $text = $b -join "`r`n"
     # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
-    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + @($systeme | Where-Object { $_ -ne 'Mandant' }) + @($Auftrag.Worker) + @(Get-Angabenamen $Auftrag)) {
+    foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + @($systeme | Where-Object { $_ -ne 'Mandant' }) + @($Auftrag.Worker) + @($Auftrag.Systeme | Where-Object { $_ } | ForEach-Object { $_.Name; $_.Adresse }) + @(Get-Angabenamen $Auftrag)) {
         if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
     }
     $text
@@ -1775,12 +1919,20 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
     $beginn = Get-Date; $admin = Test-Administrator; $bereiche = @()
     $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss'))"
     New-Arbeitsordner $script:Arbeit
+    $zentral = $Auftrag.Modus -eq 'Verwaltungsserver' -and $Auftrag.Systeme.Count -gt 0
     try {
+        if ($zentral) {
+            foreach ($e in @(Read-Ziele $Auftrag.Systeme $Auftrag.Tage)) {
+                if ($e.Inhalt) { Write-Datei "systeme/$($e.System)/$($e.Bereich).json" $e.Inhalt }
+                $bereiche += $e
+            }
+            if ($script:Abbruch) { return @{ Abgebrochen = $true; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = $bereiche } }
+        }
         foreach ($s in @(Get-Schritte $Auftrag)) {
             $script:Bereich = $s.Bereich
             Send-Fortschritt 'Liest'
             if (-not $script:Abbruch) {
-                $e = Invoke-Bereich $s $s.Lesen
+                $e = Invoke-Bereich $s $s.Lesen; if ($zentral) { $e.Rolle = 'Verwaltungsserver' }
                 # Derselbe Worker unter einem zweiten Namen zählt nur einmal
                 if (@($bereiche | Where-Object { $_.System -eq $e.System -and $_.Bereich -eq $e.Bereich })) { continue }
                 if ($e.Daten) { Write-Json "systeme/$($e.System)/$($e.Bereich).json" $e.Daten }
@@ -1790,8 +1942,8 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
             if ($script:Abbruch) { return @{ Abgebrochen = $true; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = $bereiche } }
         }
         $ende = Get-Date
-        Write-Json 'sammler.json' ([ordered]@{ Format = 1; Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
-        Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar } })
+        Write-Json 'sammler.json' ([ordered]@{ Format = $(if ($zentral) { 2 } else { 1 }); Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
+        Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { $z = [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar }; if ($zentral) { $z.Rolle = $e.Rolle }; $z })
         $bericht = Get-Testbericht $Auftrag $bereiche $admin ([int]($ende - $beginn).TotalSeconds)
         Write-Datei 'protokoll.txt' $bericht
         $paket = Write-Paket $Auftrag.Zielordner $(if ($Auftrag.Modus -eq 'EntraId') { 'EntraID' } else { Get-Systemname $env:COMPUTERNAME }) $beginn $bericht

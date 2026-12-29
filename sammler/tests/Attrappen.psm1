@@ -71,7 +71,7 @@ function Get-FremdeTypen($Quelltext, $Liste) {
 function Get-FremdeAnfragen($Quelltext) {
     $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
     $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList ''Ziel'', $Tage, $Vermutung -SessionOption $option -AsJob'
-    $option = 'New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -ProxyAccessType NoProxyServer'
+    $option = 'New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer'
     $mg = @{ 'Connect-MgGraph -ContextScope Process -NoWelcome' = 'Connect-Mandant'; 'Get-MgContext' = 'Connect-Mandant'; 'Disconnect-MgGraph' = 'Disconnect-Mandant'
         'Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable' = 'Get-Graph' }
     foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
@@ -454,7 +454,31 @@ class Webfehler : Exception { $Response; $Status; Webfehler([int]$Code, [string]
 $script:anfragen = @(); $script:pausen = @()
 function Get-Anfragen { $a = $script:anfragen; $script:anfragen = @(); $a }
 function Get-Pausen { $a = $script:pausen; $script:pausen = @(); $a }
-function Start-Sleep { [CmdletBinding()] param($Seconds) $script:pausen += $Seconds }
+function Start-Sleep { [CmdletBinding()] param($Seconds, $Milliseconds) if ($Seconds) { $script:pausen += $Seconds } else { $script:takt++ } }
+
+# Andere Systeme. Ohne Angabe antwortet jedes mit dem echten Skript unter seinem Namen. lage.Ziele: Name (ohne Domäne) und Abweichung.
+$script:takt = 0; $script:auftraege = @(); $script:hoechstens = 0
+function Get-Auftraege { $a = $script:auftraege; $h = $script:hoechstens; $script:auftraege = @(); $script:hoechstens = 0; @{ Liste = $a; Gleichzeitig = $h } }
+function New-PSSessionOption { [CmdletBinding()] param([switch]$NoMachineProfile, $OpenTimeout, $CancelTimeout, $ProxyAccessType) New-Objekt $PSBoundParameters }
+function Invoke-Command { [CmdletBinding()] param($ComputerName, $FilePath, $ArgumentList, $SessionOption, [switch]$AsJob)
+    $kurz = ($ComputerName -split '\.')[0].ToUpper(); $z = $script:lage.Ziele; if ($z) { $z = $z[$kurz] }; if (-not $z) { $z = @{} }
+    $j = New-Objekt @{ Name = $ComputerName; Kurz = $kurz; Ziel = $z; Angaben = $ArgumentList; Fertig = $script:takt + 1; Gestoppt = $false; Entfernt = $false }
+    $j | Add-Member -MemberType ScriptProperty -Name State -Value { if ($this.Gestoppt) { 'Stopped' } elseif ($this.Ziel.Haengt -or (Get-Takt) -lt $this.Fertig) { 'Running' } elseif ($this.Ziel.Fehler) { 'Failed' } else { 'Completed' } }
+    $script:auftraege += $j
+    $offen = @($script:auftraege | Where-Object { -not $_.Entfernt }).Count; if ($offen -gt $script:hoechstens) { $script:hoechstens = $offen }
+    $j }
+# Läuft im Bereich der Tests, nicht in dem dieses Moduls
+function Set-Zielskript([scriptblock]$Aktion) { $script:zielskript = $Aktion }
+function Get-Takt { $script:takt }
+function Stop-Job { [CmdletBinding()] param($Job) $Job.Gestoppt = $true }
+function Remove-Job { [CmdletBinding()] param($Job, [switch]$Force) $Job.Entfernt = $true }
+function Receive-Job { [CmdletBinding()] param($Job)
+    $z = $Job.Ziel
+    if ($z.Fehler) { $PSCmdlet.ThrowTerminatingError((New-Fehler $z.Fehler 'OpenError' ([Management.Automation.Remoting.PSRemotingTransportException]::new("GEHEIM $($Job.Name)")))) }
+    if ($z.Antwort) { return $z.Antwort }
+    $alt = $env:COMPUTERNAME; $lage = $script:lage; $env:COMPUTERNAME = $(if ($z.Heisst) { $z.Heisst } else { $Job.Kurz }); $script:lage = $lage.Clone(); foreach ($k in $z.Keys) { $script:lage[$k] = $z[$k] }
+    $a = $Job.Angaben
+    try { & $script:zielskript $a[0] $a[1] $a[2] } finally { $env:COMPUTERNAME = $alt; $script:lage = $lage } }
 $script:citrixfelder = @{
     Session = 'SessionKey', 'StartDate', 'LogOnDuration', 'UserId', 'MachineId', 'CreatedDate'
     Connection = 'Id', 'ClientName', 'ClientAddress', 'IsReconnect', 'CreatedDate', 'BrokeringDuration', 'AuthenticationDuration', 'VMStartStartDate', 'VMStartEndDate', 'HdxStartDate', 'HdxEndDate', 'GpoStartDate', 'GpoEndDate',

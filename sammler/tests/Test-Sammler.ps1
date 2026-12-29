@@ -672,6 +672,68 @@ $vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'vda09'
 Pruefe 'Netz: Worker wird vor dem Verbinden nochmals geprüft' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match 'Netz des Kunden' -and @(Get-Abfragen).Count -eq $vorher)
 Set-Lage
 Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.geheim.test' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
+
+# --- Viele Systeme in einem Lauf ---
+Set-Zielskript { param($Modus, $Tage, $Vermutung) & $skript $Modus $Tage $Vermutung }
+function Zentral([hashtable]$Lage, $Systeme, [scriptblock]$Fortschritt) {
+    Set-Lage $Lage; $null = Get-Auftraege; $ziel = New-Testordner
+    $a = @{ Modus = 'Verwaltungsserver'; Tage = 7; Worker = @(); Zielordner = $ziel; ActiveDirectory = $false; Systeme = @($Systeme) }
+    $r = Start-Lesen $a $Fortschritt; $r.Jobs = Get-Auftraege; $r.Dateien = @(Get-ChildItem -LiteralPath $ziel); $r.Text = ''; $r.Alles = ''
+    if ($r.Testbericht) { $r.Text = Get-Content -LiteralPath $r.Testbericht -Raw -Encoding UTF8 }
+    if ($r.Zip) {
+        $r.Aus = New-Testordner; Expand-Archive -LiteralPath $r.Zip -DestinationPath $r.Aus -Force
+        $r.Kopf = Get-Content -LiteralPath (Join-Path $r.Aus 'sammler.json') -Raw -Encoding UTF8 | ConvertFrom-Json; $r.Tabelle = @(Get-Content -LiteralPath (Join-Path $r.Aus 'bereiche.json') -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_ })
+        $r.Alles = @(Get-ChildItem -LiteralPath $r.Aus -Recurse -File | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8 }) -join "`n"
+    }
+    $r
+}
+function Sys([string]$Name, [string]$Rolle = 'Server', [bool]$Bestaetigt = $true) { @{ Name = $Name; Adresse = $Name; Rolle = $Rolle; Bestaetigt = $Bestaetigt } }
+function Zeilen($R, [string]$System) { @($R.Tabelle | Where-Object { $_.System -eq $System }) }
+$z = Zentral @{ Ziele = @{ 'CTX-W002' = @{ Vda = $true }; 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } } @((Sys 'CTX-W002' 'Worker'), (Sys 'FILES01'), (Sys 'CTX-W003' 'Worker'))
+Pruefe 'Zentral: ein ZIP mit Format 2 und Rolle in jeder Zeile' ($z.Dateien.Count -eq 2 -and $z.Kopf.Format -eq 2 -and $z.Kopf.Modus -eq 'Verwaltungsserver' -and $z.Kopf.Tage -eq 7 -and @($z.Tabelle | Where-Object { $_.Rolle -notin 'Worker', 'Server' }).Count -eq 0)
+Pruefe 'Zentral: Worker mit acht, Server mit drei Bereichen und Dateien' (@(Zeilen $z 'CTX-W002').Count -eq 8 -and @(Zeilen $z 'FILES01').Count -eq 3 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002') -File).Count -eq 8 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/FILES01') -File).Count -eq 3)
+$w3 = @(Zeilen $z 'CTX-W003')
+Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 8 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu' }).Count -eq 8)
+Pruefe 'Zentral: gewählte Tage gelten auf den Zielen' ((Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
+Pruefe 'Zentral: Testbericht nennt Rolle und Nummer, keine Namen' ($z.Text -match '(?m)^\[gelesen\] ereignis, Worker 1: ' -and $z.Text -match '(?m)^\[gelesen\] defender, Server 2: ' -and $z.Text -match 'Application: 7 Tage' -and $z.Text -notmatch "CTX-|FILES|$geheim")
+Pruefe 'Zentral: ZIP ohne Personen und Schlüssel' ($z.Alles -notmatch $geheim)
+if ($ZipOrdner) { Copy-Item -LiteralPath $z.Zip -Destination (Join-Path $ZipOrdner 'Zentral.zip') }
+$k = Lauf 'Verwaltungsserver' @{} @(); $kopf = Get-Content -LiteralPath (Join-Path $k.Aus 'sammler.json') -Raw -Encoding UTF8; $tab = Get-Content -LiteralPath (Join-Path $k.Aus 'bereiche.json') -Raw -Encoding UTF8
+Pruefe 'Ohne andere Systeme bleibt das ZIP bei Format 1, ohne Rolle' (($kopf | ConvertFrom-Json).Format -eq 1 -and $tab -notmatch 'Rolle' -and ((($kopf | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) -join ',') -eq 'Format,Version,Modus,Beginn,Ende,Administrator,Tage')
+$gruende = @(@('NetworkPathNotFound', 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu'), @('CannotConnect', 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu'), @('AccessDenied', 'Zugriff verweigert, Administratorrechte auf diesem System fehlen'), @('ComputerNotFound', 'Name nicht gefunden'),
+    @('ServerNotTrusted', 'Anmeldung nicht möglich: Das System gehört nicht zur Domäne, oder Kerberos kennt diesen Namen nicht'))
+foreach ($g in $gruende) { $z = Zentral @{ Ziele = @{ 'FILES01' = @{ Fehler = "$($g[0]),PSSessionStateBroken" } } } (Sys 'FILES01'); Pruefe "Zentral: Grund bei $($g[0])" (@(Zeilen $z 'FILES01')[0].Grund -eq $g[1] -and $z.Alles -notmatch 'GEHEIM') }
+$z = Zentral @{ Ziele = @{ 'FILES01' = @{ Fehler = 'Neuer Fehler GEHEIM' } } } (Sys 'FILES01')
+Pruefe "Zentral: unbekannter Fehler ohne Meldungstext ($(@(Zeilen $z 'FILES01')[0].Grund))" (@(Zeilen $z 'FILES01')[0].Grund -match '^Verbindung nicht möglich oder abgebrochen' -and $z.Alles -notmatch 'GEHEIM')
+$alt = $script:MaxZielminuten; $script:MaxZielminuten = 0
+$z = Zentral @{ Ziele = @{ 'FILES01' = @{ Haengt = $true } } } @((Sys 'FILES01'), (Sys 'PRINT01'))
+$script:MaxZielminuten = $alt
+Pruefe 'Zentral: hängendes System wird beendet, die anderen laufen weiter' (@(Zeilen $z 'FILES01')[0].Grund -match '^Nach \d+ Minuten abgebrochen$' -and @($z.Jobs.Liste)[0].Gestoppt -and @($z.Jobs.Liste | Where-Object { -not $_.Entfernt }).Count -eq 0 -and $z.Zip)
+Pruefe 'Zentral: Frist 15 Minuten, 8 gleichzeitig, höchstens 500' ($script:MaxZielminuten -eq 15 -and $script:MaxGleichzeitig -eq 8 -and $script:MaxSysteme -eq 500)
+$z = Zentral @{} @(1..20 | ForEach-Object { Sys "SRV$_" })
+Pruefe 'Zentral: 20 Systeme, nie mehr als 8 gleichzeitig' (@($z.Jobs.Liste).Count -eq 20 -and $z.Jobs.Gleichzeitig -eq 8 -and @($z.Tabelle | Where-Object { $_.Status -eq 'gelesen' }).Count -eq 60)
+$z = Zentral @{ Dns = @{ 'aussen01' = @('20.60.1.2'); 'weg01' = @() } } @((Sys 'aussen01'), (Sys 'weg01'), (Sys 'FILES01'))
+Pruefe 'Zentral: öffentliche Adresse und unbekannter Name werden nie verbunden' (@($z.Jobs.Liste).Count -eq 1 -and @(Zeilen $z 'AUSSEN01')[0].Grund -match 'Internet' -and @(Zeilen $z 'WEG01')[0].Grund -eq 'Name nicht gefunden')
+$z = Zentral @{ Ziele = @{ 'PC-HANS' = @{ Windows = 'Client', 'Enterprise' } } } @((Sys 'PC-HANS'), (Sys 'FILES01'))
+Pruefe 'Zentral: persönlicher Arbeitsplatz steht nicht im ZIP, der Testbericht nennt nur die Anzahl' ($z.Alles -notmatch 'HANS' -and $z.Text -match '(?m)^Persönliche Arbeitsplätze, nicht gelesen: 1' -and @($z.Tabelle).Count -eq 3)
+$aus = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' }
+$z = Zentral @{ AdServer = $true; Ziele = @{ 'PC01' = $aus; 'FILES01' = $aus; 'UNBEKANNT' = $aus } } @((Sys 'PC01' 'Server' $false), (Sys 'FILES01' 'Server' $false), (Sys 'UNBEKANNT' 'Server' $false))
+Pruefe 'Zentral: von Hand eingetragen und ohne Antwort: nur ein bestätigter Server steht im ZIP' ($z.Alles -notmatch 'PC01|UNBEKANNT' -and @(Zeilen $z 'FILES01').Count -eq 3 -and $z.Text -match 'Ohne Antwort und keinem Server zuzuordnen: 2')
+$z = Zentral @{ Ziele = @{ 'CLUSTER' = @{ Heisst = 'FILES01' }; 'ICH' = @{ Heisst = 'CTX-W001' } } } @((Sys 'files01'), (Sys 'FILES01.geheim.test'), (Sys 'cluster'), (Sys 'ich'))
+Pruefe 'Zentral: kurzer, voller und zweiter Name zählen einmal, der eigene Server gar nicht' (@($z.Tabelle).Count -eq 3 -and @(Zeilen $z 'FILES01').Count -eq 3 -and @($z.Jobs.Liste).Count -eq 3)
+foreach ($n in '{"System":"..\\..\\x","Rolle":"Server","Administrator":true,"Bereiche":[{"Bereich":"version","Status":"gelesen","Inhalt":"{}"}]}', '{"System":"FILES01","Rolle":"Server","Administrator":true,"Bereiche":[{"Bereich":"../x","Status":"gelesen","Inhalt":"{}"}]}', 'kein JSON') {
+    $z = Zentral @{ Ziele = @{ 'FILES01' = @{ Antwort = $n } } } (Sys 'FILES01')
+    Pruefe "Zentral: unverständliche Antwort wird nicht übernommen ($($n.Length))" (@(Zeilen $z 'FILES01' | Where-Object { $_.Grund -eq 'Antwort nicht verständlich' }).Count -eq 3 -and @(Get-ChildItem -LiteralPath $z.Aus -Recurse -Filter '*x*.json').Count -eq 0)
+}
+$script:Meldungen = 0
+$z = Zentral @{ Ziele = @{ 'SRV1' = @{ Haengt = $true }; 'SRV2' = @{ Haengt = $true } } } @(1..9 | ForEach-Object { Sys "SRV$_" }) { param($Bereich, $Text, $Ergebnis) $script:Meldungen++; $script:Meldungen -ge 3 }
+Pruefe 'Zentral: Abbruch beendet jeden offenen Auftrag, kein ZIP, kein Arbeitsordner' ($z.Abgebrochen -and $z.Dateien.Count -eq 0 -and @($z.Jobs.Liste).Count -ge 8 -and @($z.Jobs.Liste | Where-Object { -not $_.Entfernt }).Count -eq 0 -and @($z.Jobs.Liste | Where-Object { $_.Kurz -in 'SRV1', 'SRV2' -and $_.Gestoppt }).Count -eq 2)
+function Zielauftrag($Systeme) { Set-Lage; Get-Auftragsfehler @{ Modus = 'Verwaltungsserver'; Zielordner = $w.Ziel; Worker = @(); ActiveDirectory = $false; Systeme = @($Systeme) } }
+Pruefe 'Auftrag: nur andere Systeme genügt' (-not (Zielauftrag (Sys 'FILES01')))
+Pruefe 'Auftrag: IP-Adresse, eigener Server, ungültiger Name und über 500 werden vor dem Start abgelehnt' ((Zielauftrag (Sys '10.0.0.5')) -eq 'Bitte den Namen angeben, keine IP-Adresse: «10.0.0.5».' -and (Zielauftrag (Sys 'ctx-w001.geheim.test')) -match 'dieser Server' -and (Zielauftrag (Sys 'localhost')) -match 'dieser Server' -and
+    (Zielauftrag (Sys 'a b')) -match 'kein gültiger Name' -and (Zielauftrag @(1..501 | ForEach-Object { Sys "S$_" })) -match 'höchstens 500')
+Set-Lage
+
 # --- Textmodus ---
 function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Zielordner = (New-Testordner) } }
 function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }

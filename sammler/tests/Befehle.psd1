@@ -17,12 +17,15 @@
         'Compress-Archive' = @('Write-Paket')
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
-        'Start-Sleep'      = @('Get-CitrixSeite')
+        'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele')
         # Liest ein anderes System: schickt dieses Skript dorthin, wo es nur im Speicher läuft
         'Invoke-Command'   = @('Start-Ziel')
         'New-PSSessionOption' = @('Start-Ziel')
+        'Receive-Job'      = @('Receive-Ziel')
+        'Stop-Job'         = @('Stop-Ziel')
+        'Remove-Job'       = @('Stop-Ziel')
         # Fragt DNS, ob ein Name im Netz des Kunden liegt
-        'Resolve-DnsName'  = @('Get-Netzfehler')
+        'Resolve-DnsName'  = @('Get-Adressen')
         # Nur Modus «Entra ID»: anmelden, lesen mit GET, abmelden
         'Connect-MgGraph'  = @('Connect-Mandant')
         'Get-MgContext'    = @('Connect-Mandant')
