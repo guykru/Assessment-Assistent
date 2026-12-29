@@ -25,6 +25,10 @@ public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int WeitereEinzelheiten { get; init; }
 
+    /// <summary>Welche der betroffenen Systeme gewöhnliche Server sind. Hat die Regel nur Worker geprüft, fehlt das Feld: So behalten ältere Berichte ihre Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Server { get; init; }
+
     /// <summary>Die Einzelheiten sind Ausnahmen von Richtlinien, keine Konten.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool SindAusnahmen { get; init; }
@@ -127,7 +131,8 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
                 voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
                 voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm)
-            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : b.Ergebnis.EinzelheitenGesamt - namen.Length, SindAusnahmen = namen is not null && Mandant.NenntAusnahmen(regel) };
+            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : b.Ergebnis.EinzelheitenGesamt - namen.Length, Server = voll && b.Ergebnis.Einzeln.Any(e => e.Rolle is not null) ? [.. b.Ergebnis.Einzeln.Where(e => e is { Status: Status.Abweichend, Rolle: "Server" }).Select(e => Sauber(e.System))] : null,
+                SindAusnahmen = namen is not null && Mandant.NenntAusnahmen(regel) };
         }
 
         // «Eine Seite» trägt nur, was darauf steht. Sonst gälte sie nach jeder anderen Änderung als veraltet.

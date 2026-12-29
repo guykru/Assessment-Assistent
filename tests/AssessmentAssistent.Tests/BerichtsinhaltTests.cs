@@ -18,10 +18,10 @@ public sealed class BerichtsinhaltTests : IDisposable
     private readonly long _id;
     private int _tag;
 
-    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", "citrix-worker", new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), [], null,
+    private static Regel Regel(int nr, Schwere schwere, string quelle) => new($"DEF-00{nr}", $"Titel {nr}", "defender", ["citrix-worker"], new([$"defender/R{nr}"], Vergleich.Gleich, ["1", "2"]), [], null,
         schwere, $"Grund {nr}.", $"Schritt {nr}.", quelle, new(2026, 12, 6), false);
 
-    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", "citrix-worker", null, [], null, Schwere.Hoch, "Weil.", "Tun.",
+    private static readonly Regel Absturz = new("EVT-001", "Programm stürzt ab", "ereignis", ["citrix-worker"], null, [], null, Schwere.Hoch, "Weil.", "Tun.",
         "https://example.com/d", new(2026, 12, 26), false, new([new("Application Error", 1000)], false, Zaehlweise.Summe, null));
     private static readonly Regel Haenger = Absturz with { Id = "EVT-002", Titel = "Programm hängt", Ereignis = new([new("Application Hang", 1002)], true, Zaehlweise.Summe, null) };
 
@@ -106,7 +106,39 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Equal(("Ab 3 Workern oder 10-mal", true), (Befund("EVT-001").Vorgabe, Befund("EVT-001").Erfahrungswert));
     }
 
-    private static Regel AdRegel(string id, string pfad) => new(id, "Titel " + id, "ad", "verwaltungsserver", new([$"ad/{pfad}/Anzahl"], Vergleich.Gleich, ["0"]), [], null,
+    private void MitServern()
+    {
+        Bewerte();
+        var zip = new ZipBauer().Format(2).Modus("Verwaltungsserver").Beginn("2026-12-26T09:30:00").Rolle("Server")
+            .Bereich("FILES01", "defender", new { R1 = 0, R2 = 1, R3 = 1 }).Bereich("PRINT01", "defender", new { R1 = 1, R2 = 1, R3 = 1 })
+            .Bereich("PRINT01", "version", Umgebungsmuster2016).Bauen();
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
+        new Bewertungen(_test.Db).Bewerten(_id, Satz with { Regeln = [.. Satz.Regeln.Select(r => r.Bereich == "defender" ? r with { GiltFuer = ["citrix-worker", "server"] } : r)] });
+    }
+
+    private static readonly object Umgebungsmuster2016 = new { Windows = new { ProductName = "Windows Server 2016 Standard", Build = "10.0.14393.1", InstallationType = "Server" }, Office = new { }, Programme = Array.Empty<object>() };
+
+    [Fact]
+    public void Voller_Bericht_nennt_Worker_und_Server_getrennt()
+    {
+        MitServern();
+        Assert.Equal("1 Worker (CTX-W001), 1 Server (FILES01) von 4 geprüften Systemen", Berichtstexte.Betroffen(Befund("DEF-001")));
+        Assert.Null(Berichtstexte.Systeme(Befund("DEF-001")));
+        Assert.Equal("2 Worker (CTX-W001, CTX-W002) von 4 geprüften Systemen", Berichtstexte.Betroffen(Befund("DEF-002")));
+        Assert.Equal("4 Systeme", Sammle().Bereiche[0].Umfang);
+        Assert.DoesNotContain("FILES01", JsonSerializer.Serialize(Sammle().Bereiche[3]));
+    }
+
+    [Fact]
+    public void Tabelle_zum_Support_Ende_heisst_mit_Servern_Systeme()
+    {
+        MitServern();
+        var teil = Sammle().Auswertungen!.Single(t => t.Titel == "Support-Ende");
+        Assert.Equal(["Produkt", "Systeme", "Termin", "Stand", "Quelle"], teil.Spalten);
+        Assert.Equal("1 (PRINT01)", teil.Zeilen.Single(z => z[0].StartsWith("Windows Server 2016", StringComparison.Ordinal))[1]);
+    }
+
+    private static Regel AdRegel(string id, string pfad) => new(id, "Titel " + id, "ad", ["verwaltungsserver"], new([$"ad/{pfad}/Anzahl"], Vergleich.Gleich, ["0"]), [], null,
         Schwere.Hoch, "Weil.", "Tun.", "https://example.com/ad", new(2026, 12, 26), false, Einzelheiten: $"ad/{pfad}/Namen");
 
     private static readonly Regelsatz MitAd = Satz with { Regeln = [.. Satz.Regeln, AdRegel("AD-010", "Konten/Spn"), AdRegel("AD-012", "Konten/Unbenutzt")] };

@@ -6,12 +6,14 @@ const HOECHSTENS_ZEILEN = 20;
 const herstellerquelle = q => h('a', { href: q.quelle, target: '_blank', rel: 'noopener noreferrer' }, `${/citrix\.com\//.test(q.quelle) ? 'Citrix' : 'Microsoft'}, Stand ${datum(q.geprueftAm)}`);
 /** «4» für die meisten, «1 (CTX-W005)» für die wenigen, die abweichen */
 const workertext = (namen, alle) => namen.length * 2 > alle ? `${namen.length}` : `${namen.length} (${aufzaehlung(namen, 4)})`;
+/** Support-Ende und Zertifikate zählen auch gewöhnliche Server */
+const systemspalte = u => u.server ? 'Systeme' : 'Worker';
 const fristtext = z => h('span', { class: z.frist !== 'Spaeter' && 'warnung' }, z.stand);
 
 async function seiteUmgebung(_, id) {
   const [akte, u] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/umgebung`)]);
   const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Umgebung'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
-    u.worker > 0 && h('span', { class: 'leise' }, `${u.worker} Worker · Daten vom ${datum(u.datenVom)}`));
+    u.worker > 0 && h('span', { class: 'leise' }, `${u.worker} Worker${u.server ? `, ${u.server} Server` : ''} · Daten vom ${datum(u.datenVom)}`));
   if (!u.worker) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt das ZIP «Worker».'));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, zeichne);
   return h('div', null, kopf,
@@ -44,9 +46,9 @@ function tabelle(spalten, zeilen) {
 }
 
 function supportende({ zeilen, ohneTermin, aelter }, u) {
-  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als Versionen mit belegtem Termin'), '']);
-  return [zeilen.length + zuAlt.length ? tabelle(['Produkt', 'Worker', 'Termin', 'Stand', 'Quelle'], zuAlt.concat(zeilen.map(z =>
-    [[z.produkt, z.termin.hinweis && h('div', { class: 'leise klein' }, z.termin.hinweis)], workertext(z.worker, u.worker), z.termin.anzeige, fristtext(z), herstellerquelle(z.termin)])))
+  const zuAlt = aelter.map(w => [w.text, workertext(w.worker, u.worker + u.server), h('span', { class: 'leise' }, 'kein belegter Termin'), h('span', { class: 'warnung' }, 'älter als Versionen mit belegtem Termin'), '']);
+  return [zeilen.length + zuAlt.length ? tabelle(['Produkt', systemspalte(u), 'Termin', 'Stand', 'Quelle'], zuAlt.concat(zeilen.map(z =>
+    [[z.produkt, z.termin.hinweis && h('div', { class: 'leise klein' }, z.termin.hinweis)], workertext(z.worker, u.worker + u.server), z.termin.anzeige, fristtext(z), herstellerquelle(z.termin)])))
     : h('p', { class: 'meldung' }, 'Kein Produkt mit belegtem Termin gefunden.'),
   ohneTermin.length > 0 && h('details', { class: 'leise klein meldung' }, h('summary', null, `${anzahl(ohneTermin.length, 'Produkt', 'Produkte')} ohne belegten Termin`), h('p', null, ohneTermin.join(' · '))),
   h('p', { class: 'leise klein meldung' }, `Vorwarnung ab ${anzahl(u.grenzwerte.supportTage, 'Tag', 'Tagen')}, Erfahrungswert fleXunite.`)];
@@ -60,9 +62,9 @@ function unterschiede({ gleich, unterschiede: liste }) {
 }
 
 function zertifikate(liste, u) {
-  return [liste.length ? tabelle(['Name', 'Worker', 'Läuft ab'], liste.map(z => [
+  return [liste.length ? tabelle(['Name', systemspalte(u), 'Läuft ab'], liste.map(z => [
     [z.name, h('div', { class: 'leise klein' }, `${z.zweck} · ${z.selbstSigniert ? 'selbst signiert' : z.herausgeber}`)],
-    workertext(z.worker, u.worker), [datum(z.gueltigBis), z.frist !== 'Spaeter' && h('div', null, fristtext(z))]]))
+    workertext(z.worker, u.worker + u.server), [datum(z.gueltigBis), z.frist !== 'Spaeter' && h('div', null, fristtext(z))]]))
     : h('p', { class: 'meldung' }, 'Im Speicher des Computers liegen keine Zertifikate.'),
   h('p', { class: 'leise klein meldung' }, `Vorwarnung ab ${anzahl(u.grenzwerte.zertifikatTage, 'Tag', 'Tagen')}, Erfahrungswert fleXunite.`)];
 }

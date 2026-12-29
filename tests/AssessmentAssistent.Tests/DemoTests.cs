@@ -89,6 +89,18 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     [Fact]
+    public void Demo_zeigt_Worker_und_Server()
+    {
+        _demo.Einschalten();
+        var ausnahme = Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == "DEF-003").Ergebnis;
+        Assert.Equal(["FILES01"], ausnahme.Einzeln.Where(e => e is { Rolle: "Server", Status: Status.Abweichend }).Select(e => e.System));
+        var bild = Umgebungsbild.Berechne(new Importe(_demo.Aktuell).Daten(Kunden(_demo).Single(a => a.Name == "Muster AG").Id), DemoDaten.Regeln().Listen!, new(), new(2026, 12, 29));
+        Assert.Equal((5, 2), (bild.Worker, bild.Server));
+        Assert.Equal(["CTX-W005", "PRINT01"], bild.Supportende.Inhalt!.Zeilen.Single(z => z.Produkt == "Windows Server 2016").Worker);
+        Assert.Contains(bild.Zertifikate.Inhalt!, z => z.Worker.Contains("FILES01"));
+    }
+
+    [Fact]
     public void Demo_zeigt_Active_Directory()
     {
         _demo.Einschalten();

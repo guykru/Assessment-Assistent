@@ -10,6 +10,7 @@ public sealed record Bereichsstand(string Status, string Grund, IReadOnlyList<st
 }
 
 /// <summary>Alles, was der Sammler auf einem System gelesen hat. Schlüssel ist jeweils der Bereich, zum Beispiel «defender».</summary>
+/// <param name="Modus">Die Rolle des Systems: «Worker», «Server», «Verwaltungsserver» oder «EntraId».</param>
 public sealed record SystemDaten(string System, string Modus,
     IReadOnlyDictionary<string, Bereichsstand> Bereiche, IReadOnlyDictionary<string, JsonElement> Daten)
 {

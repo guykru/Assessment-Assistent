@@ -31,6 +31,7 @@ public static class UmgebungApi
         {
             akte.DatenVom,
             bild.Worker,
+            bild.Server,
             Grenzwerte = grenzwerte,
             Supportende = Mit(Berichtswahl.Supportende, bild.Supportende),
             Unterschiede = Mit(Berichtswahl.Unterschiede, bild.Unterschiede),

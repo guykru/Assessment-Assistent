@@ -17,9 +17,15 @@
         'Compress-Archive' = @('Write-Paket')
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
-        'Start-Sleep'      = @('Get-CitrixSeite')
+        'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele')
+        # Liest ein anderes System: schickt dieses Skript dorthin, wo es nur im Speicher läuft
+        'Invoke-Command'   = @('Start-Ziel')
+        'New-PSSessionOption' = @('Start-Ziel')
+        'Receive-Job'      = @('Receive-Ziel')
+        'Stop-Job'         = @('Stop-Ziel')
+        'Remove-Job'       = @('Stop-Ziel')
         # Fragt DNS, ob ein Name im Netz des Kunden liegt
-        'Resolve-DnsName'  = @('Get-Netzfehler')
+        'Resolve-DnsName'  = @('Get-Adressen')
         # Nur Modus «Entra ID»: anmelden, lesen mit GET, abmelden
         'Connect-MgGraph'  = @('Connect-Mandant')
         'Get-MgContext'    = @('Connect-Mandant')
@@ -50,7 +56,7 @@
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
     Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
-        'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
+        'ToUpper', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
         # nur für das Fenster
         '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
         'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')

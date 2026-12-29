@@ -70,10 +70,15 @@ function Get-FremdeTypen($Quelltext, $Liste) {
 # Die Stellen mit Netzzugriff stehen wörtlich fest: nur GET, zum Delivery Controller ohne Umleitung. Vom Modul Microsoft Graph sind nur vier Befehle erlaubt
 function Get-FremdeAnfragen($Quelltext) {
     $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
+    $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList ''Ziel'', $Tage, $Vermutung -SessionOption $option -AsJob'
+    $option = 'New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer'
     $mg = @{ 'Connect-MgGraph -ContextScope Process -NoWelcome' = 'Connect-Mandant'; 'Get-MgContext' = 'Connect-Mandant'; 'Disconnect-MgGraph' = 'Disconnect-Mandant'
         'Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable' = 'Get-Graph' }
     foreach ($c in Find-Ast $Quelltext.Ast 'CommandAst') {
         if ($c.GetCommandName() -match '^(Invoke-(WebRequest|RestMethod)|iwr|irm|curl|wget|Start-BitsTransfer)$' -and ($c.Extent.Text -ne $fest -or (Get-Funktion $c) -ne 'Get-CitrixSeite')) { $c.Extent.Text }
+        # Auf andere Systeme geht nur dieses Skript, ohne Profil, ohne Proxy und ohne Kennwort
+        if ($c.GetCommandName() -match '^(Invoke-Command|icm|New-PSSession|Enter-PSSession|Start-Job)$' -and $c.Extent.Text -ne $ziel) { $c.Extent.Text }
+        if ($c.GetCommandName() -eq 'New-PSSessionOption' -and $c.Extent.Text -ne $option) { $c.Extent.Text }
         if ($c.GetCommandName() -match '^\w+-Mg' -and $mg[$c.Extent.Text] -ne (Get-Funktion $c)) { $c.Extent.Text }
     }
 }
@@ -145,7 +150,7 @@ function New-Zertifikat([string]$Name, [string]$Aussteller, [int]$Tage, [string[
         EnhancedKeyUsageList = @($Zwecke | Where-Object { $_ } | ForEach-Object { New-Objekt @{ FriendlyName = 'x'; ObjectId = $_ } }) } }
 
 $script:registry = @{
-    'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; RegisteredOwner = 'erika.muster' }
+    'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; EditionID = 'ServerStandard'; RegisteredOwner = 'erika.muster' }
     'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' = @{ VersionToReport = '16.0.17928.20000'; UpdateChannel = 'http://officecdn.example/x'; ProductReleaseIds = 'O365ProPlusRetail,VisioProRetail'; EmailAddress = 'erika@muster.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' = $null
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\A' = @{ DisplayName = 'Beispiel Virtual Delivery Agent'; DisplayVersion = '2402'; Publisher = 'Beispiel' }
@@ -156,11 +161,12 @@ $script:registry = @{
     'HKLM:\SOFTWARE\FSLogix\Profiles\Sessions\S-1-5-21-1-2-3-1105' = @{ ProfilePath = 'C:\Users\erika.muster' }
     'HKLM:\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-1-2-3-1105' = @{ Enabled = 0 }
     'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' = $null
+    'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent' = $null
     'HKLM:\SOFTWARE\Policies\Microsoft\Edge' = @{ StartupBoostEnabled = 0; HomepageLocation = 'https://GEHEIM.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
-function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') } | Sort-Object) }
+function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
 function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
@@ -171,7 +177,7 @@ function Get-Item { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Force)
 function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     if ((Get-Sichtbar) -notcontains $LiteralPath) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'fehlt' 0))) }
     $w = $script:registry[$LiteralPath]; if (-not $w) { return }
-    $o = New-Objekt $w; $o | Add-Member PSPath $LiteralPath; $o }
+    $o = New-Objekt $w; if ($script:lage.Windows -and $LiteralPath -like '*Windows NT\CurrentVersion') { $o.InstallationType, $o.EditionID = $script:lage.Windows }; $o | Add-Member PSPath $LiteralPath; $o }
 # Freigabe mit FSLogix-Containern. Grösse in GB, Alter in Tagen.
 $script:freigabe = @(
     @('S-1-5-21-1-2-3-1105_erika.muster\Profile_erika.muster.VHDX', 5, 1), @('hans.beispiel_S-1-5-21-1-2-3-1106\Profile_hans.beispiel.vhdx', 15, 100), @('hans.beispiel_S-1-5-21-1-2-3-1106\ODFC_hans.beispiel.vhdx', 30, 100),
@@ -275,6 +281,15 @@ function Get-Adbestand {
     New-Adeintrag 'nie-alt' 'user' 1114 @{ lastlogontimestamp = $null; whencreated = (Get-Date).AddDays(-200) }
     New-Adeintrag 'c.unbeteiligt' 'user' 1115
     New-Adeintrag 'verteiler.beispiel' 'user' 1116
+    if ($l.AdServer) {
+        foreach ($k in @('FILES01', '2022 Standard', @{}), @('CTX-W001', '2022 Standard', @{}), @('CTX-W002', '2019 Standard', @{}), @('PC-HANS', '2022 Standard', @{}), @('DC02', '2022 Standard', @{ primarygroupid = 516 }),
+            @('RODC01', '2022 Standard', @{ primarygroupid = 521 }), @('ALT105', '2016 Standard', @{ lastlogontimestamp = (Get-Date).AddDays(-105).ToFileTimeUtc() }), @('ALT103', '2016 Standard', @{ lastlogontimestamp = (Get-Date).AddDays(-103).ToFileTimeUtc() }),
+            @('NEU01', '2025 Standard', @{ lastlogontimestamp = $null }), @('AUS01', '2022 Standard', @{ useraccountcontrol = 4098 }), @('NAME01', '2022 Standard', @{ dnshostname = 'name01.andere.example' }), @('OHNE01', '2022 Standard', @{ dnshostname = $null })) {
+            $w = @{ samaccounttype = 805306369; useraccountcontrol = 4096; primarygroupid = 515; operatingsystem = "Windows Server $($k[1])"; dnshostname = "$($k[0].ToLower()).geheim.test" }; foreach ($n in $k[2].Keys) { $w[$n] = $k[2][$n] }
+            New-Adeintrag "$($k[0])$" 'computer' 1400 $w
+        }
+        New-Adeintrag 'PC01$' 'computer' 1401 @{ samaccounttype = 805306369; operatingsystem = 'Windows 11 Enterprise'; dnshostname = 'pc01.geheim.test' }
+    }
     New-Adeintrag 'Domänen-Admins' 'group' 512 @{ member = Get-Dn (@('Chefkonto', 'a.beispiel.adm', 'g.beispiel', 'Team Eins', 'Verteiler') + @(if ($l.AdEinmalWeg -ne $null) { 'Team Drei' })) }
     New-Adeintrag 'Team Drei' 'group' 1204 @{ member = Get-Dn 'svc-web' }
     New-Adeintrag 'Team Eins' 'group' 1201 @{ member = Get-Dn 'b.beispiel', 'Team Zwei' }
@@ -316,6 +331,7 @@ function Test-Adfilter([string]$F, [hashtable]$E) {
     if ($script:lage.AdOhneFeld -eq $name) { $ist = @() }
     if (-not $ist.Count) { return $false, $rest }
     if ($soll -eq '*') { return $true, $rest }
+    if ($soll.Contains('*')) { return ("$($ist[0])" -like $soll), $rest }
     if ($ist[0] -is [datetime]) { $ist = @($ist[0].ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z') }
     if ($bit) { return (([long]$ist[0] -band [long]$soll) -eq [long]$soll), $rest }
     if ($art -eq '<=') { return $(if ($soll -match '^\d+$') { [long]$ist[0] -le [long]$soll } else { "$($ist[0])" -le $soll }), $rest }
@@ -438,7 +454,31 @@ class Webfehler : Exception { $Response; $Status; Webfehler([int]$Code, [string]
 $script:anfragen = @(); $script:pausen = @()
 function Get-Anfragen { $a = $script:anfragen; $script:anfragen = @(); $a }
 function Get-Pausen { $a = $script:pausen; $script:pausen = @(); $a }
-function Start-Sleep { [CmdletBinding()] param($Seconds) $script:pausen += $Seconds }
+function Start-Sleep { [CmdletBinding()] param($Seconds, $Milliseconds) if ($Seconds) { $script:pausen += $Seconds } else { $script:takt++ } }
+
+# Andere Systeme. Ohne Angabe antwortet jedes mit dem echten Skript unter seinem Namen. lage.Ziele: Name (ohne Domäne) und Abweichung.
+$script:takt = 0; $script:auftraege = @(); $script:hoechstens = 0
+function Get-Auftraege { $a = $script:auftraege; $h = $script:hoechstens; $script:auftraege = @(); $script:hoechstens = 0; @{ Liste = $a; Gleichzeitig = $h } }
+function New-PSSessionOption { [CmdletBinding()] param([switch]$NoMachineProfile, $OpenTimeout, $CancelTimeout, $ProxyAccessType) New-Objekt $PSBoundParameters }
+function Invoke-Command { [CmdletBinding()] param($ComputerName, $FilePath, $ArgumentList, $SessionOption, [switch]$AsJob)
+    $kurz = ($ComputerName -split '\.')[0].ToUpper(); $z = $script:lage.Ziele; if ($z) { $z = $z[$kurz] }; if (-not $z) { $z = @{} }
+    $j = New-Objekt @{ Name = $ComputerName; Kurz = $kurz; Ziel = $z; Angaben = $ArgumentList; Fertig = $script:takt + 1; Gestoppt = $false; Entfernt = $false }
+    $j | Add-Member -MemberType ScriptProperty -Name State -Value { if ($this.Gestoppt) { 'Stopped' } elseif ($this.Ziel.Haengt -or (Get-Takt) -lt $this.Fertig) { 'Running' } elseif ($this.Ziel.Fehler) { 'Failed' } else { 'Completed' } }
+    $script:auftraege += $j
+    $offen = @($script:auftraege | Where-Object { -not $_.Entfernt }).Count; if ($offen -gt $script:hoechstens) { $script:hoechstens = $offen }
+    $j }
+# Läuft im Bereich der Tests, nicht in dem dieses Moduls
+function Set-Zielskript([scriptblock]$Aktion) { $script:zielskript = $Aktion }
+function Get-Takt { $script:takt }
+function Stop-Job { [CmdletBinding()] param($Job) $Job.Gestoppt = $true }
+function Remove-Job { [CmdletBinding()] param($Job, [switch]$Force) $Job.Entfernt = $true }
+function Receive-Job { [CmdletBinding()] param($Job)
+    $z = $Job.Ziel
+    if ($z.Fehler) { $PSCmdlet.ThrowTerminatingError((New-Fehler $z.Fehler 'OpenError' ([Management.Automation.Remoting.PSRemotingTransportException]::new("GEHEIM $($Job.Name)")))) }
+    if ($z.Antwort) { return $z.Antwort }
+    $alt = $env:COMPUTERNAME; $lage = $script:lage; $env:COMPUTERNAME = $(if ($z.Heisst) { $z.Heisst } else { $Job.Kurz }); $script:lage = $lage.Clone(); foreach ($k in $z.Keys) { $script:lage[$k] = $z[$k] }
+    $a = $Job.Angaben
+    try { & $script:zielskript $a[0] $a[1] $a[2] } finally { $env:COMPUTERNAME = $alt; $script:lage = $lage } }
 $script:citrixfelder = @{
     Session = 'SessionKey', 'StartDate', 'LogOnDuration', 'UserId', 'MachineId', 'CreatedDate'
     Connection = 'Id', 'ClientName', 'ClientAddress', 'IsReconnect', 'CreatedDate', 'BrokeringDuration', 'AuthenticationDuration', 'VMStartStartDate', 'VMStartEndDate', 'HdxStartDate', 'HdxEndDate', 'GpoStartDate', 'GpoEndDate',
@@ -584,7 +624,7 @@ function Get-Prozesse { $a = $script:prozesse; $script:prozesse = @(); $a }
 
 # Ein Element des Fensters, das sich Eigenschaften merkt und Ereignisse auslösen lässt
 function New-Element([string]$Name) {
-    $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
+    $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Tag = ''; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
     $o.Dispatcher = New-Objekt @{ Zeichnet = 0 }
     $o.Dispatcher | Add-Member ScriptMethod Invoke { $this.Zeichnet++ }
     foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing', 'TextChanged') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }

@@ -27,13 +27,17 @@ public static class Auswertungskapitel
         string Quelle(string adresse, DateOnly geprueftAm) => $"[{nummer(adresse)}], Stand {Datum(geprueftAm)}";
         string Vorwarnung(int tage) => $"Stand am {Datum(stichtag)}. Vorwarnung ab {Anzahl(tage, "Tag", "Tagen")}, Erfahrungswert fleXunite.";
         // Namen helfen bei den wenigen, die abweichen
-        string Auf(IReadOnlyList<string> worker) => worker.Count * 2 > bild.Worker ? $"{worker.Count}" : $"{worker.Count} ({Aufzaehlung(worker, 4)})";
+        string Aus(IReadOnlyList<string> namen, int alle) => namen.Count * 2 > alle ? $"{namen.Count}" : $"{namen.Count} ({Aufzaehlung(namen, 4)})";
+        string Auf(IReadOnlyList<string> worker) => Aus(worker, bild.Worker);
+        // Support-Ende und Zertifikate zählen auch gewöhnliche Server
+        string AufSystemen(IReadOnlyList<string> systeme) => Aus(systeme, bild.Worker + bild.Server);
+        var spalte = bild.Server > 0 ? "Systeme" : "Worker";
 
         void Teil<T>(string name, string titel, Auswertung<T> a, Func<T, Tabelle> setze) where T : class { if (!abgewaehlt.Contains(name)) teile.Add(Setze(titel, a, setze)); }
 
         Teil(Berichtswahl.Supportende, "Support-Ende", bild.Supportende, s => new(s.Zeilen.Count + s.Aelter.Count == 0 ? "Kein Produkt mit belegtem Termin gefunden." : "",
-            ["Produkt", "Worker", "Termin", "Stand", "Quelle"],
-            s.Aelter.Select(a => new[] { a.Text, Auf(a.Worker), "kein belegter Termin", "älter als Versionen mit belegtem Termin", "" }).Concat(s.Zeilen.Select(z => new[] { z.Termin.Hinweis is { Length: > 0 } hinweis ? $"{z.Produkt} ({hinweis})" : z.Produkt, Auf(z.Worker), z.Termin.Anzeige, z.Stand, Quelle(z.Termin.Quelle, z.Termin.GeprueftAm) })),
+            ["Produkt", spalte, "Termin", "Stand", "Quelle"],
+            s.Aelter.Select(a => new[] { a.Text, AufSystemen(a.Worker), "kein belegter Termin", "älter als Versionen mit belegtem Termin", "" }).Concat(s.Zeilen.Select(z => new[] { z.Termin.Hinweis is { Length: > 0 } hinweis ? $"{z.Produkt} ({hinweis})" : z.Produkt, AufSystemen(z.Worker), z.Termin.Anzeige, z.Stand, Quelle(z.Termin.Quelle, z.Termin.GeprueftAm) })),
             (s.OhneTermin.Count > 0 ? $"Ohne belegten Termin: {Aufzaehlung(s.OhneTermin, 10)}. " : "") + Vorwarnung(grenzwerte.SupportTage)));
 
         Teil(Berichtswahl.Unterschiede, "Unterschiede zwischen den Workern", bild.Unterschiede, u => new(
@@ -46,8 +50,8 @@ public static class Auswertungskapitel
         {
             var faellig = liste.Count(z => z.Frist != Frist.Spaeter); // Sie stehen in der Liste zuoberst
             var gezeigt = Math.Clamp(faellig, HoechstensZeilen, HoechstensFaellig);
-            return new(liste.Count == 0 ? "Im Speicher des Computers liegen keine Zertifikate." : "", ["Name", "Worker", "Läuft ab"],
-                liste.Take(gezeigt).Select(z => new[] { $"{z.Name} ({z.Zweck}, {(z.SelbstSigniert ? "selbst signiert" : z.Herausgeber)})", Auf(z.Worker), Datum(z.GueltigBis) + (z.Frist == Frist.Spaeter ? "" : ", " + z.Stand) }),
+            return new(liste.Count == 0 ? "Im Speicher des Computers liegen keine Zertifikate." : "", ["Name", spalte, "Läuft ab"],
+                liste.Take(gezeigt).Select(z => new[] { $"{z.Name} ({z.Zweck}, {(z.SelbstSigniert ? "selbst signiert" : z.Herausgeber)})", AufSystemen(z.Worker), Datum(z.GueltigBis) + (z.Frist == Frist.Spaeter ? "" : ", " + z.Stand) }),
                 $"{Weitere(liste.Count - gezeigt, "weiteres Zertifikat", "weitere Zertifikate", davon: faellig > gezeigt ? $", davon {faellig - gezeigt} bald oder abgelaufen," : "")} {Vorwarnung(grenzwerte.ZertifikatTage)}".Trim());
         });
 

@@ -1,7 +1,7 @@
 id: DEF-012
 titel: Netzwerkschutz ist ausgeschaltet
 bereich: defender
-gilt_fuer: citrix-worker
+gilt_fuer: [citrix-worker, server]
 pfad: defender/Einstellungen/EnableNetworkProtection
 vergleich: gleich
 sollwert:

@@ -107,6 +107,54 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(2, _importe.Daten(_id).Count);
     }
 
+    private static ZipBauer Zentral(string worker = "CTX-W001", string server = "FILES01", string eigener = "MGMT-01", int wert = 1) => new ZipBauer().Format(2).Modus("Verwaltungsserver")
+        .Rolle("Worker").Bereich(worker, "defender", new { Wert = wert }).Rolle("Server").Bereich(server, "defender", new { Wert = wert }).Rolle("Verwaltungsserver").Bereich(eigener, "defender", new { Wert = wert });
+
+    private IEnumerable<string> Bestand() => _importe.Daten(_id).Select(s => $"{s.System} {s.Modus} {Wert(s)}");
+
+    [Fact]
+    public void Zentrales_ZIP_mit_Worker_erfuellt_beide_Modi()
+    {
+        var e = Importiere(Zentral());
+        Assert.Equal(3, e.NeueSysteme);
+        Assert.Equal(["EntraId"], e.FehlendeModi);
+        Assert.Equal(Aktenstand.InBewertung, _akten.Finde(_id)!.Stand);
+        Assert.Equal(["CTX-W001 Worker 1", "FILES01 Server 1", "MGMT-01 Verwaltungsserver 1"], Bestand());
+    }
+
+    [Fact]
+    public void Zentrales_ZIP_ohne_Worker_laesst_den_Import_offen()
+    {
+        Assert.Equal(["Worker", "Verwaltungsserver", "EntraId"], Importiere(new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Server").Bereich("FILES01", "defender", new { Wert = 1 })).FehlendeModi);
+        Assert.Equal(Aktenstand.ImportOffen, _akten.Finde(_id)!.Stand);
+    }
+
+    [Fact]
+    public void Worker_aus_zentralem_Lauf_ersetzt_den_frueheren()
+    {
+        Importiere(Zip("Worker", 0, "CTX-W001", "CTX-W002"));
+        Assert.Equal(["CTX-W001"], Assert.Throws<Abgelehnt>(() => Importiere(Zentral())).Ersetzt);
+        Importiere(Zentral(), ersetzen: true);
+        Assert.Equal(["CTX-W001 Worker 1", "CTX-W002 Worker 0", "FILES01 Server 1", "MGMT-01 Verwaltungsserver 1"], Bestand());
+    }
+
+    [Fact]
+    public void Wechsel_zwischen_Worker_und_Server_ersetzt_nicht_aber_den_Verwaltungsserver()
+    {
+        Importiere(Zentral("A", "B", "C", 0));
+        Assert.Equal(["A", "B"], Importiere(Zentral("B", "A", "D"), ersetzen: true).Ersetzt);
+        Importiere(Zip("Worker", 2, "C"), ersetzen: true);
+        Assert.Equal(["A Server 1", "B Worker 1", "C Verwaltungsserver 0", "C Worker 2", "D Verwaltungsserver 1"], Bestand());
+    }
+
+    [Fact]
+    public void Rueckfrage_warnt_wenn_ein_System_nicht_mehr_antwortet()
+    {
+        Importiere(Zip("Worker", 0, "CTX-W001"));
+        var e = Assert.Throws<Abgelehnt>(() => Importiere(new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Worker").Bereich("CTX-W001", "defender", null, "nicht gelesen", "Antwortet nicht")));
+        Assert.Equal(["CTX-W001 (danach ohne defender)"], e.Ersetzt);
+    }
+
     [Fact]
     public void Datum_der_Akte_ist_das_der_aeltesten_geltenden_Sammlung()
     {

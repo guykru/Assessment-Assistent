@@ -43,6 +43,28 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             gewöhnliches Domänenkonto genügt meistens. Wählen Sie den
                             Punkt ab, wenn Sie keine Kontonamen weitergeben wollen.
 
+Server und Worker von hier aus lesen, nur auf Wunsch
+  Der Sammler kann im Modus «Verwaltungsserver» bis zu 500 andere Server und Worker lesen.
+  «auswählen» schlägt sie aus Active Directory und vom Delivery Controller vor. Dabei liest
+  er nur Computernamen und Betriebssysteme. Gewählt ist nichts, Sie entscheiden. Namen
+  lassen sich von Hand ergänzen.
+  Von Citrix-Workern liest er alle acht Bereiche, von gewöhnlichen Servern nur Defender,
+  Versionen und Zertifikate. Persönliche Arbeitsplätze zählt er nur.
+  Nötig ist:
+    - WinRM auf jedem System und Port 5985 (HTTP) in der Firewall. Windows Server hat es
+      ab Werk eingeschaltet. Der Sammler ändert daran nichts.
+    - Ein Domänenkonto mit Administratorrechten auf diesen Systemen. Starten Sie den
+      Sammler mit diesem Konto. Nehmen Sie keinen Domänen-Admin, wenn ein Konto nur mit
+      Rechten auf den Servern genügt. Kennwörter fragt der Sammler nicht ab.
+  Was auf den Systemen entsteht:
+    - Einträge im Ereignisprotokoll wie bei jeder Anmeldung aus der Ferne. Protokolliert
+      Windows dort PowerShell-Skripte, steht auch der Text des Sammlers darin.
+    - Der Sammler läuft im Arbeitsspeicher. Er legt dort keine Datei und kein Profil an.
+  Informieren Sie das Sicherheitsteam vorher. Viele Anmeldungen in kurzer Zeit können
+  einen Alarm auslösen.
+  Die Computernamen der gelesenen Systeme stehen im ZIP. Fehlt ein System, liest
+  «Fehlende Systeme nochmals lesen» nur dieses, in ein zweites ZIP.
+
 Entra ID, vorbereiten
   Nötig ist das PowerShell-Modul «Microsoft.Graph.Authentication» ab Version 2 für
   Windows PowerShell. Der Sammler installiert es nicht.
@@ -76,6 +98,8 @@ Entra ID, Zustimmung wieder entfernen
 Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DeliveryController ddc01 -Containerfreigabe \\server\freigabe$
+  Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -SystemeSuchen
+  Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -Systeme ctx-w001,files01
   Sammler-starten.cmd -Textmodus -Modus EntraId
   Mit -OhneActiveDirectory bleibt Active Directory ungelesen, mit -Gruppenrichtlinien
   werden auch die Gruppenrichtlinien gelesen.

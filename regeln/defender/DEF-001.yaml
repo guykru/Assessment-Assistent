@@ -1,7 +1,7 @@
 id: DEF-001
 titel: Echtzeitschutz ist ausgeschaltet
 bereich: defender
-gilt_fuer: citrix-worker
+gilt_fuer: [citrix-worker, server]
 pfad: defender/Zustand/RealTimeProtectionEnabled
 vergleich: gleich
 sollwert: true

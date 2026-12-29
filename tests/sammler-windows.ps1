@@ -61,6 +61,50 @@ try {
 catch { Pruefe "Verwaltungsserver: $($_.Exception.Message)" $false }
 finally { Remove-Item -LiteralPath $ordner -Recurse -Force }
 
+# 2c. Ein anderes System lesen, über WinRM auf diesem Rechner. Das Konto ist neu und hat kein Profil: So zeigt sich, ob der Lauf eines anlegt.
+$name = 'sammlertest'; $kennwort = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+function Get-Profile { @(Get-ChildItem -LiteralPath (Split-Path $env:PUBLIC -Parent) -Force | ForEach-Object { $_.Name }) + @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' | ForEach-Object { $_.PSChildName }) | Sort-Object }
+function Get-Fernlaeufe { @(Get-Process -Name wsmprovhost -ErrorAction SilentlyContinue).Count }
+try {
+    $null = Enable-PSRemoting -Force -SkipNetworkProfileCheck
+    $null = New-LocalUser -Name $name -Password $kennwort -AccountNeverExpires
+    Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $name
+    $konto = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\$name", $kennwort)
+    # Der Aufruf des Sammlers bleibt, wie er ist. Nur das Konto kommt dazu.
+    function Invoke-Command { Microsoft.PowerShell.Core\Invoke-Command @args -Credential $konto }
+    $profile = Get-Profile; $laeufe = Get-Fernlaeufe
+    foreach ($vermutung in 'Server', 'Worker') {
+        $auftrag = Start-Ziel 'localhost' $vermutung 1; $null = Wait-Job $auftrag -Timeout 300
+        $e = $null; try { $antwort = @(Receive-Job $auftrag); $e = $antwort[0] | ConvertFrom-Json } catch { Write-Host "Fehler: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" }
+        Pruefe "Ziel als ${vermutung}: ein Text, Rolle und Administratorrechte" ($antwort.Count -eq 1 -and $e.Rolle -eq $vermutung -and $e.Administrator -and $e.System -eq $env:COMPUTERNAME)
+        foreach ($b in $e.Bereiche) { Write-Host "    $($b.Bereich): $($b.Status) $($b.Grund -replace [regex]::Escape($env:COMPUTERNAME), '[entfernt]')" }
+        foreach ($n in 'defender', 'version') { Pruefe "Ziel als ${vermutung}: $n hat einen Stand" (@($e.Bereiche | Where-Object { $_.Bereich -eq $n -and $_.Status -ne 'nicht gelesen' -and $_.Inhalt }).Count -eq 1) }
+        Remove-Job $auftrag -Force
+    }
+    # Windows räumt den Prozess auf dem Ziel erst kurz nach dem Ende weg
+    foreach ($i in 1..20) { if ((Get-Fernlaeufe) -le $laeufe) { break }; Start-Sleep -Seconds 1 }
+    Pruefe "Auf dem Ziel läuft danach nichts mehr ($(Get-Fernlaeufe) statt $laeufe)" ((Get-Fernlaeufe) -le $laeufe)
+    $neu = @(Compare-Object $profile (Get-Profile) | ForEach-Object { $_.InputObject })
+    Pruefe "Auf dem Ziel entsteht kein Profil ($($neu -join ', '))" ($neu.Count -eq 0)
+    # Gegenprobe: Ohne die Einstellung des Sammlers entsteht eines. Sonst würde die Prüfung nichts belegen.
+    $null = Invoke-Command -ComputerName localhost -ScriptBlock { 1 }
+    Start-Sleep -Seconds 3
+    Pruefe 'Gegenprobe: ohne «NoMachineProfile» entsteht ein Profil' (@(Compare-Object $profile (Get-Profile)).Count -gt 0)
+    # So melden sich Systeme, die nicht antworten oder das Konto nicht zulassen
+    foreach ($n in 'gibtsnicht-sammler', '127.0.0.9') {
+        $auftrag = Start-Ziel $n 'Server' 1; $null = Wait-Job $auftrag -Timeout 120
+        try { $null = Receive-Job $auftrag } catch { Write-Host "    ${n}: $($_.FullyQualifiedErrorId) / $($_.CategoryInfo.Category) / $($_.Exception.ErrorCode) / $($_.Exception.GetType().Name)" }
+        Remove-Job $auftrag -Force
+    }
+    $gross = ConvertTo-Json @{ a = 'x' * 5MB }; Pruefe 'Grosse Antworten lassen sich lesen' ((ConvertFrom-Json $gross).a.Length -eq 5MB)
+}
+catch { Pruefe "Anderes System: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" $false }
+finally {
+    Get-CimInstance Win32_UserProfile -ErrorAction SilentlyContinue | Where-Object { $_.LocalPath -like "*\$name*" } | Remove-CimInstance -ErrorAction SilentlyContinue
+    Remove-LocalUser -Name $name -ErrorAction SilentlyContinue
+    Remove-Item function:Invoke-Command -ErrorAction SilentlyContinue
+}
+
 # 3. Das Fenster lässt sich mit dem echten WPF aufbauen. Gezeigt wird es nicht.
 try {
     . "$wurzel\sammler\Sammler.ps1"
@@ -72,6 +116,62 @@ try {
     }
 }
 catch { Pruefe "Fenster lässt sich aufbauen: $($_.Exception.Message)" $false }
+
+# 3b. Die Ansichten zu anderen Systemen, bedient mit echtem WPF und erfundenen Namen. Die Bilder vergleicht man mit docs/mockups/sammler-gui.
+function Save-Bild([string]$Name, [int]$Breite = 900, [int]$Hoehe = 740) {
+    $inhalt = $script:Fenster.Content; $platz = [Windows.Size]::new($Breite, $Hoehe)
+    $inhalt.Measure($platz); $inhalt.Arrange([Windows.Rect]::new($platz)); $inhalt.UpdateLayout()
+    $bild = [Windows.Media.Imaging.RenderTargetBitmap]::new($Breite * 2, $Hoehe * 2, 192, 192, [Windows.Media.PixelFormats]::Pbgra32)
+    $grund = [Windows.Media.DrawingVisual]::new(); $z = $grund.RenderOpen(); $z.DrawRectangle($script:Fenster.Background, $null, [Windows.Rect]::new($platz)); $z.Close()
+    $bild.Render($grund); $bild.Render($inhalt)
+    $png = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bild))
+    $datei = [IO.File]::Create((Join-Path (Resolve-Path $Bericht).Path "Fenster_$Name.png")); $png.Save($datei); $datei.Close()
+}
+function Klick($Teil) { $Teil.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+$rechner = $env:COMPUTERNAME
+try {
+    $env:COMPUTERNAME = 'MGMT-01'
+    function Find-Systeme {
+        $s = @(foreach ($i in 1..6) { @{ Name = "CTX-W00$i"; Rolle = 'Worker'; Gruppe = 'Office Desktop'; System = 'Windows Server 2022 Standard'; Hinweis = '' } })
+        foreach ($n in 'CTX-DDC01', 'FILES01', 'PRINT01', 'SQL01') { $s += @{ Name = $n; Rolle = 'Server'; Gruppe = ''; System = 'Windows Server 2022 Standard'; Hinweis = '' } }
+        $s += @{ Name = 'DC01'; Rolle = 'Server'; Gruppe = ''; System = 'Windows Server 2022 Datacenter'; Hinweis = 'Domänencontroller, braucht hohe Rechte' }
+        $s += @{ Name = 'APP-ALT'; Rolle = 'Server'; Gruppe = ''; System = 'Windows Server 2016 Standard'; Hinweis = 'vermutlich ausser Betrieb' }
+        foreach ($x in $s) { $x.Adresse = "$($x.Name).muster.example".ToLowerInvariant() }
+        @{ Systeme = $s; Arbeitsplaetze = 18; Gruende = @() }
+    }
+    function Get-Adressen([string]$Name) { @('10.0.0.10') }
+    # Dieselbe Verdrahtung wie beim Kunden, nur ohne das Fenster zu zeigen
+    Initialize-Fenster @{ Modus = 'Verwaltungsserver'; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path; DeliveryController = 'ctx-ddc01'; Containerfreigabe = '\\files01\fslogix$'; ActiveDirectory = $true; Gruppenrichtlinien = $false }
+    Klick (Get-Teil 'SystemeAendern'); Klick (Get-Teil 'AlleWorker')
+    foreach ($n in 'CTX-DDC01', 'FILES01', 'PRINT01') { Klick $script:Wahlzeilen[$n].FindName('Wahl') }
+    (Get-Teil 'WeitereNamen').Text = 'test-rds01'; Klick (Get-Teil 'Hinzufuegen'); Klick $script:Wahlzeilen['TEST-RDS01'].FindName('Wahl')
+    Pruefe "Systemwahl mit echtem WPF: $((Get-Teil 'Gewaehlt').Text)" ((Get-Teil 'Gewaehlt').Text -eq '9 von 13 gewählt')
+    Save-Bild '7-systeme-auswaehlen' 900 1010; Save-Bild '7-klein' 780 560
+    Klick (Get-Teil 'Uebernehmen')
+    Pruefe "Auswahl übernommen: $((Get-Teil 'SystemeText').Text)" ((Get-Teil 'SystemeText').Text -eq '6 Worker, 3 Server' -and (Get-Teil 'Liste').Children.Count -eq 5)
+    Save-Bild '8-vor-dem-start' 900 930; Save-Bild '8-normal'
+
+    # Der Lauf selbst ist nachgestellt: zuerst ein Stand unterwegs, dann das Ergebnis
+    function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
+        $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}; $script:Rest = ''; $script:Arbeitsplaetze = 0; $script:Unbekannte = 0
+        $script:Ziele = @(foreach ($s in $Auftrag.Systeme) { @{ Name = $s.Name; Adresse = $s.Adresse; Rolle = $s.Rolle; Vermutung = $s.Rolle; Bestaetigt = $true; Stand = 'Wartet'; Detail = ''; Seit = Get-Date; Fertig = $false; Fehlt = $false } })
+        $z = $script:Ziele
+        foreach ($i in 0..2) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = '8 von 8 Bereichen'; $z[$i].Fertig = $true }
+        $z[3].Stand = 'Nicht gelesen'; $z[3].Detail = Get-Zielgrund 'CannotConnect,PSSessionStateBroken'; $z[3].Fertig = $true; $z[3].Fehlt = $true
+        foreach ($i in 4..7) { $z[$i].Stand = 'Liest'; $z[$i].Seit = (Get-Date).AddSeconds(-(75, 65, 25, 12)[$i - 4]) }
+        $script:Bereich = 'ziele'; Send-Fortschritt 'Liest'; Save-Bild '9-waehrend-des-lesens'
+        foreach ($i in 4..7) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = $(if ($i -lt 6) { '8 von 8 Bereichen' } else { '3 von 3 Bereichen' }); $z[$i].Fertig = $true }
+        $z[8].Stand = 'Teilweise gelesen'; $z[8].Detail = 'Defender: Befehl fehlt, Modul oder Funktion nicht installiert'; $z[8].Fertig = $true
+        Send-Fortschritt '' $z[8]
+        foreach ($b in 'ad', 'citrix', 'container') { $script:Bereich = $b; Send-Fortschritt 'Liest'; Send-Fortschritt '' @{ Bereich = $b; Status = 'gelesen'; Anzahl = 212; Grund = ''; NichtLesbar = @() } }
+        @{ Zip = 'C:\Temp\Sammler\MGMT-01_2026-12-29.zip'; Sha256 = '0' * 64; Hinweis = ''; Testbericht = 'erfunden'; Bereiche = $script:Fertig; Namen = $true }
+    }
+    Klick (Get-Teil 'Starten')
+    Pruefe "Ergebnis mit echtem WPF: $((Get-Teil 'Titel').Text) $((Get-Teil 'Meldung').Text)" ((Get-Teil 'Titel').Text -eq 'Fertig. 2 Angaben fehlen.' -and (Get-Teil 'Nochmals').Visibility -eq 'Visible')
+    Save-Bild '10-fertig' 900 780
+}
+catch { Pruefe "Ansichten zu anderen Systemen: $($_.Exception.Message) $($_.ScriptStackTrace)" $false }
+finally { $env:COMPUTERNAME = $rechner }
 
 if ($fehler) { Write-Host "$fehler Fehler"; exit 1 }
 Write-Host 'Sammler auf Windows grün'

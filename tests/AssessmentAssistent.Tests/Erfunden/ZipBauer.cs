@@ -5,18 +5,21 @@ using System.Text.Json;
 
 namespace AssessmentAssistent.Tests.Erfunden;
 
-/// <summary>Baut ZIP-Dateien im Format des Sammlers, Version 1. Alle Namen und Werte sind erfunden.</summary>
+/// <summary>Baut ZIP-Dateien im Format des Sammlers, Version 1 oder 2. Alle Namen und Werte sind erfunden.</summary>
 public sealed class ZipBauer
 {
     private readonly List<object> _bereiche = [];
     private readonly Dictionary<string, string> _dateien = [];
     private readonly HashSet<string> _ohneSumme = [], _nurSumme = [], _verfaelscht = [];
     private string _modus = "Worker", _beginn = "2026-12-26T09:00:00";
+    private string? _rolle;
     private int _format = 1;
     private bool _bom, _rueckstrich;
 
     public ZipBauer Modus(string m) { _modus = m; return this; }
     public ZipBauer Format(int f) { _format = f; return this; }
+    /// <summary>Format 2: Rolle der folgenden Systeme.</summary>
+    public ZipBauer Rolle(string? r) { _rolle = r; return this; }
     public ZipBauer Beginn(string b) { _beginn = b; return this; }
     /// <summary>Wie Set-Content -Encoding UTF8 unter PowerShell 5.1.</summary>
     public ZipBauer MitBom() { _bom = true; return this; }
@@ -30,7 +33,7 @@ public sealed class ZipBauer
 
     public ZipBauer Bereich(string system, string bereich, object? daten, string status = "gelesen", string grund = "", params string[] nichtLesbar)
     {
-        _bereiche.Add(new { System = system, Bereich = bereich, Status = status, Grund = grund, NichtLesbar = nichtLesbar });
+        _bereiche.Add(new { System = system, Bereich = bereich, Status = status, Grund = grund, NichtLesbar = nichtLesbar, Rolle = _rolle });
         if (daten is not null) Datei($"systeme/{system}/{bereich}.json", daten as string ?? JsonSerializer.Serialize(daten));
         return this;
     }

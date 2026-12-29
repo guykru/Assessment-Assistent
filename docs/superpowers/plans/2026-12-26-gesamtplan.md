@@ -26,6 +26,7 @@ Dieser Plan legt Reihenfolge, Abhängigkeiten und Schnittstellen aller Etappen f
 | 10 Entra ID | Sammler und Regeln | E | Regelrecherche Entra ID |
 | 11 Präsentationsansicht (gebaut) | Eine Akte ohne andere Kundennamen | F | Etappe 6 |
 | 12 Akten-Export, Einstellungen, Installer fertigstellen (gebaut, Abnahme offen: `docs/ABNAHME.md`) | Übergabe an Kollegen, endgültige Pakete, Signatur falls Zertifikat vorhanden | F | alle übrigen |
+| Erweiterung: zentrales Scannen (gebaut, Abnahme offen) | Sammler liest vom Verwaltungsserver aus mehrere Server und Worker | `2026-12-29-zentrales-scannen.md` | Etappen 4, 7, 8 und 9 |
 
 Pro Etappe ein Branch `etappe-<Nr>-<Thema>` und ein Pull Request. Guy entscheidet per Karte über jeden Merge.
 
@@ -84,6 +85,7 @@ protokoll.txt
 pruefsummen.txt       <SHA-256>  <Pfad mit Schrägstrich>, für jede Datei ausser dieser
 ```
 
+- Format 2 (29.12.2026) schreibt der Sammler, wenn er andere Systeme liest. Jeder Eintrag in `bereiche.json` trägt zusätzlich `Rolle`: `Worker`, `Server` oder `Verwaltungsserver`.
 - `Modus`: `Worker`, `Verwaltungsserver`, `EntraId`. Bei Entra ID steht als System `Mandant`.
 - `Status`: `gelesen`, `teilweise`, `nicht gelesen`.
 - `NichtLesbar` nennt Einstellungen, die der Sammler nicht sehen durfte. Sie gelten nie als «nicht gesetzt».

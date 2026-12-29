@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using AssessmentAssistent.Auswertungen;
 
@@ -35,17 +36,27 @@ public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, stri
 public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
 
 /// <summary>Genau eines von «Pruefung» und «Ereignis» ist gesetzt.</summary>
+/// <param name="GiltFuer">Ein oder mehrere Ziele: «citrix-worker», «server», «verwaltungsserver», «entra-id».</param>
 /// <param name="NurWenn">Trifft eine dieser Bedingungen nicht zu, ist die Regel «nicht anwendbar».</param>
 /// <param name="Standardwert">Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</param>
 /// <param name="Erfahrungswert">Der Sollwert stammt von fleXunite, nicht vom Hersteller.</param>
 /// <param name="Einzelheiten">Pfad zu einer Liste von Texten, die der Befund nennt, zum Beispiel betroffene Konten.</param>
-public sealed record Regel(string Id, string Titel, string Bereich, string GiltFuer, Bedingung? Pruefung, IReadOnlyList<Bedingung> NurWenn,
+public sealed record Regel(string Id, string Titel, string Bereich, [property: JsonConverter(typeof(TextOderListe))] IReadOnlyList<string> GiltFuer, Bedingung? Pruefung, IReadOnlyList<Bedingung> NurWenn,
     string? Standardwert, Schwere Schwere, string Begruendung, string Massnahme, string Quelle, DateOnly GeprueftAm, bool Erfahrungswert,
     Ereignisbedingung? Ereignis = null, string? Einzelheiten = null)
 {
     /// <summary>Seite des Herstellers, die den Standardwert nennt, wenn es nicht die Quelle ist.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? QuelleStandard { get; init; }
+}
+
+/// <summary>Bewertungen von früher nennen ein einzelnes Ziel als Text.</summary>
+internal sealed class TextOderListe : JsonConverter<IReadOnlyList<string>>
+{
+    public override IReadOnlyList<string>? Read(ref Utf8JsonReader leser, Type typ, JsonSerializerOptions optionen) =>
+        leser.TokenType == JsonTokenType.String ? [leser.GetString()!] : JsonSerializer.Deserialize<string[]>(ref leser, optionen);
+
+    public override void Write(Utf8JsonWriter ziel, IReadOnlyList<string> wert, JsonSerializerOptions optionen) => JsonSerializer.Serialize(ziel, wert.ToArray(), optionen);
 }
 
 /// <summary>Adressen, auf die eine Regel verweisen darf. Eine Akte von jemand anderem könnte sonst auf eine fremde Seite führen.</summary>

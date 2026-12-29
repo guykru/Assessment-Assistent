@@ -6,6 +6,7 @@ using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Weitergabe;
 using Microsoft.Data.Sqlite;
 
@@ -262,9 +263,21 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [Fact]
     public void Datei_von_Schemastand_4_wird_umgestellt()
     {
-        var id = Lies(Praepariert("ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
+        var id = Lies(Praepariert("ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
         Assert.Equal((null, null), (new Bewertungen(_ziel.Db).Aktuelle(id)!.Grenzwerte, new Bewertungen(_ziel.Db).Aktuelle(id)!.Listen));
         Assert.Equal(new Bearbeitungen(quelle.Test.Db).Befunde(quelle.Id).Count, new Bearbeitungen(_ziel.Db).Befunde(id).Count);
+    }
+
+    [Fact]
+    public void Datei_von_Schemastand_6_ergibt_dieselben_Befunde()
+    {
+        var id = Lies(Praepariert("""
+            DELETE FROM bereich WHERE system_id IN (SELECT id FROM system WHERE rolle='Server'); DELETE FROM rohdatei WHERE system_id IN (SELECT id FROM system WHERE rolle='Server');
+            DELETE FROM system WHERE rolle='Server'; ALTER TABLE system DROP COLUMN rolle; PRAGMA user_version=6
+            """)).Neu!.AkteId; // Gewöhnliche Server gab es damals noch nicht
+        var ohneServer = new Importe(quelle.Test.Db).Daten(quelle.Id).Where(s => s.Modus != "Server").ToArray();
+        new Bewertungen(_ziel.Db).Bewerten(id, DemoDaten.Regeln());
+        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(DemoDaten.Regeln(), ohneServer, new())), JsonSerializer.Serialize(new Bewertungen(_ziel.Db).Aktuelle(id)!.Ergebnisse));
     }
 
     [Fact]
@@ -313,6 +326,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Status', 9) WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET regel_id='DEF-999' WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE system SET import_id=999")]
+    [InlineData("UPDATE system SET rolle='Drucker'")]
     [InlineData("DELETE FROM einstellung")]
     [InlineData("UPDATE einstellung SET wert='x'")]
     [InlineData("PRAGMA user_version=0")]

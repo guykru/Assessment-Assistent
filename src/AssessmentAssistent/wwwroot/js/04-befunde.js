@@ -67,10 +67,18 @@ function namenzeile(x) {
     fehlen > 0 && h('div', { class: 'leise' }, `und ${fehlen} weitere, die das ZIP nicht nennt`)));
 }
 
+/** Wie viele Systeme abweichen. Hat die Regel Worker und Server geprüft, stehen sie getrennt. */
+function betroffene(x) {
+  const von = `von ${anzahl(x.geprueft, 'geprüften System', 'geprüften Systemen')}`, abweichend = x.einzeln.filter(e => e.status === 'Abweichend');
+  if (!abweichend.some(e => e.rolle)) return `${x.betroffen} ${von}`;
+  return [['Worker', 'Server'].map(rolle => [rolle, abweichend.filter(e => e.rolle === rolle).map(e => e.system)]).filter(([, namen]) => namen.length)
+    .map(([rolle, namen], i) => [i > 0 && ', ', h('b', null, `${namen.length} ${rolle}`), ` (${aufzaehlung(namen, 5)})`]), ` ${von}`];
+}
+
 /** Was gelesen wurde und was gilt: bei einer Einstellung der Wert, bei einer Ereignisregel die Häufungen. */
 function gelesenes(x, b) {
   const kopf = (...texte) => h('thead', null, h('tr', null, texte.map(t => h('th', { scope: 'col' }, t))));
-  const systeme = [h('tr', null, h('td', null, 'Betroffen'), h('td', { colspan: 2 }, `${x.betroffen} von ${anzahl(x.geprueft, 'geprüften System', 'geprüften Systemen')}`)),
+  const systeme = [h('tr', null, h('td', null, 'Betroffen'), h('td', { colspan: 2 }, betroffene(x))),
     x.grund && h('tr', null, h('td', null, 'Lücken'), h('td', { colspan: 2 }, x.grund))];
   if (x.regel.pruefung)
     return h('table', null, kopf('', 'Gelesen', x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'), h('tbody', null,

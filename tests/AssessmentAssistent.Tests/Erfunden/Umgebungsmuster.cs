@@ -14,6 +14,8 @@ internal static class Umgebungsmuster
         return new(name, "Worker", b, d);
     }
 
+    public static SystemDaten Server(string name, string daten, params (string Bereich, Bereichsstand Stand)[] staende) => Worker(name, daten, staende) with { Modus = "Server" };
+
     public static Bereichsstand Teilweise(string grund, params string[] nichtLesbar) => new(Bereichsstand.Teilweise, grund, nichtLesbar);
     public static Bereichsstand NichtGelesen(string grund) => new(Bereichsstand.NichtGelesen, grund, []);
 

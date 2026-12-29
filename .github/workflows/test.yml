@@ -63,10 +63,12 @@ jobs:
         shell: cmd
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\sammler-windows.ps1 -Bericht testbericht
 
-      # Nur der Testbericht ohne Namen und Werte, nie das ZIP.
+      # Nur der Testbericht ohne Namen und Werte und Bilder mit erfundenen Namen, nie das ZIP.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: testbericht
-          path: testbericht/Testbericht_*.txt
+          path: |
+            testbericht/Testbericht_*.txt
+            testbericht/Fenster_*.png
           retention-days: 7
