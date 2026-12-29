@@ -281,6 +281,15 @@ function Get-Adbestand {
     New-Adeintrag 'nie-alt' 'user' 1114 @{ lastlogontimestamp = $null; whencreated = (Get-Date).AddDays(-200) }
     New-Adeintrag 'c.unbeteiligt' 'user' 1115
     New-Adeintrag 'verteiler.beispiel' 'user' 1116
+    if ($l.AdServer) {
+        foreach ($k in @('FILES01', '2022 Standard', @{}), @('CTX-W001', '2022 Standard', @{}), @('CTX-W002', '2019 Standard', @{}), @('PC-HANS', '2022 Standard', @{}), @('DC02', '2022 Standard', @{ primarygroupid = 516 }),
+            @('RODC01', '2022 Standard', @{ primarygroupid = 521 }), @('ALT105', '2016 Standard', @{ lastlogontimestamp = (Get-Date).AddDays(-105).ToFileTimeUtc() }), @('ALT103', '2016 Standard', @{ lastlogontimestamp = (Get-Date).AddDays(-103).ToFileTimeUtc() }),
+            @('NEU01', '2025 Standard', @{ lastlogontimestamp = $null }), @('AUS01', '2022 Standard', @{ useraccountcontrol = 4098 }), @('NAME01', '2022 Standard', @{ dnshostname = 'name01.andere.example' }), @('OHNE01', '2022 Standard', @{ dnshostname = $null })) {
+            $w = @{ samaccounttype = 805306369; useraccountcontrol = 4096; primarygroupid = 515; operatingsystem = "Windows Server $($k[1])"; dnshostname = "$($k[0].ToLower()).geheim.test" }; foreach ($n in $k[2].Keys) { $w[$n] = $k[2][$n] }
+            New-Adeintrag "$($k[0])$" 'computer' 1400 $w
+        }
+        New-Adeintrag 'PC01$' 'computer' 1401 @{ samaccounttype = 805306369; operatingsystem = 'Windows 11 Enterprise'; dnshostname = 'pc01.geheim.test' }
+    }
     New-Adeintrag 'Domänen-Admins' 'group' 512 @{ member = Get-Dn (@('Chefkonto', 'a.beispiel.adm', 'g.beispiel', 'Team Eins', 'Verteiler') + @(if ($l.AdEinmalWeg -ne $null) { 'Team Drei' })) }
     New-Adeintrag 'Team Drei' 'group' 1204 @{ member = Get-Dn 'svc-web' }
     New-Adeintrag 'Team Eins' 'group' 1201 @{ member = Get-Dn 'b.beispiel', 'Team Zwei' }
@@ -322,6 +331,7 @@ function Test-Adfilter([string]$F, [hashtable]$E) {
     if ($script:lage.AdOhneFeld -eq $name) { $ist = @() }
     if (-not $ist.Count) { return $false, $rest }
     if ($soll -eq '*') { return $true, $rest }
+    if ($soll.Contains('*')) { return ("$($ist[0])" -like $soll), $rest }
     if ($ist[0] -is [datetime]) { $ist = @($ist[0].ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z') }
     if ($bit) { return (([long]$ist[0] -band [long]$soll) -eq [long]$soll), $rest }
     if ($art -eq '<=') { return $(if ($soll -match '^\d+$') { [long]$ist[0] -le [long]$soll } else { "$($ist[0])" -le $soll }), $rest }

@@ -883,10 +883,13 @@ function Invoke-Adteil([hashtable]$Stand, [string]$Pfad, [string]$Titel, [script
     if ($teile.Count -eq 1) { $Stand.Daten[$Pfad] = $wert } else { $Stand.Daten[$teile[0]][$teile[1]] = $wert }
 }
 
+$script:OhneVerzeichnis = 'Active Directory antwortet nicht. Bitte auf einem Server der Domäne und mit einem Konto der Domäne starten'
+function Get-Verzeichnisgrund($Fehler) { $g = Get-Grund $Fehler; if ($g -match '^Anderer|^Nicht vorhanden') { $g = $script:OhneVerzeichnis }; $g }
+
 function Read-Ad {
-    $script:Gruppen = @{}; $script:Eintraege = @{}; $ohne = 'Active Directory antwortet nicht. Bitte auf einem Server der Domäne und mit einem Konto der Domäne starten'
-    try { $w = Get-Verzeichniswurzel } catch { $g = Get-Grund $_; if ($g -match '^Anderer|^Nicht vorhanden') { $g = $ohne }; return New-NichtGelesen $g }
-    $dom = $w.Domaene; if (-not $dom) { return New-NichtGelesen $ohne }
+    $script:Gruppen = @{}; $script:Eintraege = @{}
+    try { $w = Get-Verzeichniswurzel } catch { return New-NichtGelesen (Get-Verzeichnisgrund $_) }
+    $dom = $w.Domaene; if (-not $dom) { return New-NichtGelesen $script:OhneVerzeichnis }
     $stand = @{ Nicht = @(); Gruende = @(); Anzahl = 0
         Daten = [ordered]@{ Domaene = Get-Domaenenname $dom; Gruppen = [ordered]@{}; Konten = [ordered]@{}; Richtlinien = [ordered]@{} } }
     try { $kopf = @(Find-Eintraege $dom '(objectClass=domainDNS)' @('objectsid', 'ms-ds-machineaccountquota', 'minpwdlength', 'msds-logontimesyncinterval') -NurBasis)[0]; $sid = Get-Sidtext $kopf.objectsid[0] }
@@ -1332,11 +1335,12 @@ function Get-Workerstunden($Werte) {
 
 $script:NurImNetz = 'Der Delivery Controller muss im Netz des Kunden stehen. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben.'
 
-function Read-Citrix([string]$Controller) {
-    if (Test-CitrixCloud $Controller) { return New-NichtGelesen 'Citrix Cloud liegt im Internet und wird nicht abgefragt' }
-    if (-not (Test-ImNetz $Controller)) { return New-NichtGelesen $script:NurImNetz }
-    $netz = Get-Netzfehler $Controller 'Controller'; if ($netz) { return New-NichtGelesen $netz }
-    try { Set-Direktverbindung } catch { return New-NichtGelesen (Get-Grund $_) }
+# Prüft den Namen und liest, welche Felder diese Version kennt
+function Get-Citrixzugang([string]$Controller) {
+    if (Test-CitrixCloud $Controller) { return @{ Grund = 'Citrix Cloud liegt im Internet und wird nicht abgefragt' } }
+    if (-not (Test-ImNetz $Controller)) { return @{ Grund = $script:NurImNetz } }
+    $netz = Get-Netzfehler $Controller 'Controller'; if ($netz) { return @{ Grund = $netz } }
+    try { Set-Direktverbindung } catch { return @{ Grund = Get-Grund $_ } }
 
     # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
     $basis = "https://$Controller/Citrix/Monitor/OData/v4/Data/"; $schema = $null
@@ -1348,9 +1352,40 @@ function Read-Citrix([string]$Controller) {
             $schema = [xml](Get-CitrixSeite $basis '$metadata')
         }
     }
-    catch { return New-NichtGelesen (Get-Netzgrund $_) }
+    catch { return @{ Grund = Get-Netzgrund $_ } }
     $kennt = @{}
     foreach ($s in $schema.Edmx.DataServices.Schema) { foreach ($t in $s.EntityType) { if ($t.Name) { $kennt[$t.Name] = @($t.Property | ForEach-Object { $_.Name }) } } }
+    @{ Grund = ''; Basis = $basis; Kennt = $kennt }
+}
+
+# Maschinen aus Gruppen mit mehreren Sitzungen. Persönliche Arbeitsplätze heissen oft wie ihre Benutzer und werden nur gezählt.
+# Mit -FuerSuche nennt «Ausschluss» ihre Namen, damit sie nicht über das Active Directory doch in die Vorschläge kommen.
+function Get-CitrixMaschinen([string]$Basis, $Kennt, [switch]$FuerSuche) {
+    $r = @{ Maschinen = @(); Einzeln = 0; Ausschluss = @(); Grund = '' }
+    if ($Kennt['DesktopGroup'] -notcontains 'SessionSupport') { $r.Grund = 'Diese Version von Citrix nennt nicht, welche Gruppen mehrere Sitzungen erlauben. Worker nicht gelesen'; return $r }
+    if ($script:Abbruch) { return $r }
+    $aktiv = ''; if ($Kennt['DesktopGroup'] -contains 'LifecycleState') { $aktiv = '$filter=LifecycleState%20eq%200&' }
+    $liste = Get-CitrixListe $Basis "DesktopGroups?$aktiv`$select=Id,Name,SessionSupport" 'Bereitstellungsgruppen'; $r.Grund = $liste.Grund
+    $aktiv = ''; if ($Kennt['Machine'] -contains 'LifecycleState') { $aktiv = '%20and%20LifecycleState%20eq%200' }
+    foreach ($g in $liste.Zeilen) {
+        if ("$($g.Id)" -notmatch $script:Guid) { continue }
+        $mehrere = "$($g.SessionSupport)" -in '2', 'MultiSession'; $felder = 'Id'; if ($mehrere -or $FuerSuche) { $felder = 'Id,DnsName' }
+        $teil = Get-CitrixListe $Basis "Machines?`$filter=DesktopGroupId%20eq%20$($g.Id)$aktiv&`$select=$felder" 'Maschinen'
+        if ($script:Abbruch) { break }
+        if ($teil.Grund) { $r.Grund = $teil.Grund }
+        if (-not $mehrere) {
+            $r.Einzeln += $teil.Zeilen.Count
+            if ($FuerSuche) { $r.Ausschluss += @($teil.Zeilen | Where-Object { $_.DnsName } | ForEach-Object { Get-Systemname "$($_.DnsName)" }) }
+            continue
+        }
+        foreach ($m in $teil.Zeilen) { if ($m.DnsName -and "$($m.Id)" -match $script:Guid) { $r.Maschinen += @{ Id = "$($m.Id)"; Name = Get-Systemname "$($m.DnsName)"; Adresse = "$($m.DnsName)"; Gruppe = Get-Bereinigt "$($g.Name)" } } }
+    }
+    $r
+}
+
+function Read-Citrix([string]$Controller) {
+    $zugang = Get-Citrixzugang $Controller; if ($zugang.Grund) { return New-NichtGelesen $zugang.Grund }
+    $basis = $zugang.Basis; $kennt = $zugang.Kennt
 
     $jetzt = Get-Date; $ab = $jetzt.Date.AddDays(-30)
     $abText = $ab.ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ss') + 'Z'
@@ -1375,23 +1410,8 @@ function Read-Citrix([string]$Controller) {
         })
     if ($ohneFeld.Count) { $gruende += "Diese Version von Citrix liefert keine Werte zu: $($ohneFeld -join ', ')" }
 
-    # Nur Gruppen mit mehreren Sitzungen pro Maschine. Persönliche Arbeitsplätze heissen oft wie ihre Benutzer und werden nur gezählt.
-    $maschinen = @(); $einzeln = 0; $worker = @(); $gelesen = 0; $luecke = ''; $messzeiten = @()
-    if ($kennt['DesktopGroup'] -notcontains 'SessionSupport') { $luecke = 'Diese Version von Citrix nennt nicht, welche Gruppen mehrere Sitzungen erlauben. Worker nicht gelesen' }
-    elseif (-not $script:Abbruch) {
-        $aktiv = ''; if ($kennt['DesktopGroup'] -contains 'LifecycleState') { $aktiv = '$filter=LifecycleState%20eq%200&' }
-        $liste = Get-CitrixListe $basis "DesktopGroups?$aktiv`$select=Id,Name,SessionSupport" 'Bereitstellungsgruppen'; $luecke = $liste.Grund
-        $aktiv = ''; if ($kennt['Machine'] -contains 'LifecycleState') { $aktiv = '%20and%20LifecycleState%20eq%200' }
-        foreach ($g in $liste.Zeilen) {
-            if ("$($g.Id)" -notmatch $script:Guid) { continue }
-            $mehrere = "$($g.SessionSupport)" -in '2', 'MultiSession'; $felder = 'Id'; if ($mehrere) { $felder = 'Id,DnsName' }
-            $teil = Get-CitrixListe $basis "Machines?`$filter=DesktopGroupId%20eq%20$($g.Id)$aktiv&`$select=$felder" 'Maschinen'
-            if ($script:Abbruch) { break }
-            if ($teil.Grund) { $luecke = $teil.Grund }
-            if (-not $mehrere) { $einzeln += $teil.Zeilen.Count; continue }
-            foreach ($m in $teil.Zeilen) { if ($m.DnsName -and "$($m.Id)" -match $script:Guid) { $maschinen += @{ Id = "$($m.Id)"; Name = Get-Systemname "$($m.DnsName)"; Gruppe = Get-Bereinigt "$($g.Name)" } } }
-        }
-    }
+    $worker = @(); $gelesen = 0; $messzeiten = @()
+    $park = Get-CitrixMaschinen $basis $kennt; $maschinen = $park.Maschinen; $einzeln = $park.Einzeln; $luecke = $park.Grund
     # Stunden, in denen die Maschine aus war, drücken sonst den Schnitt
     $an = ''; if ($kennt['ResourceUtilizationSummary'] -contains 'UptimeInMinutes') { $an = '%20and%20UptimeInMinutes%20gt%200' }
     foreach ($m in @($maschinen | Sort-Object { $_.Name })) {
@@ -1644,6 +1664,49 @@ function Get-Rolle([string]$Vermutung) {
     if ("$($w.InstallationType)" -eq 'Client' -and "$($w.EditionID)" -ne 'ServerRdsh') { return 'Arbeitsplatz' }
     if ($Vermutung -eq 'Worker' -or (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent')) { return 'Worker' }
     'Server'
+}
+
+# So lange ohne Anmeldung an der Domäne heisst vermutlich ausser Betrieb: 90 Tage und 14 Tage Verzögerung. Erfahrungswert fleXunite.
+$script:Stilltage = 104
+
+# Name, unter dem ein System angesprochen wird. Ausserhalb der eigenen Domäne nur der kurze.
+function Get-Ansprechname([string]$Dns, [string]$Name) { if ($Dns -and (Test-ImNetz $Dns)) { $Dns } else { $Name } }
+
+# Aktive Computerkonten mit Windows Server in der Domäne des Kontos
+function Get-Verzeichnisserver([string]$Domaene) {
+    $grenze = (Get-Date).AddDays(-1 * $script:Stilltage).ToFileTimeUtc()
+    foreach ($e in @(Find-Eintraege $Domaene "(&(sAMAccountType=805306369)(operatingSystem=*Server*)$script:Aktiv)" @('samaccountname', 'dnshostname', 'operatingsystem', 'lastlogontimestamp', 'primarygroupid'))) {
+        $dns = "$(Get-Erster $e.dnshostname)"; $kurz = "$(Get-Erster $e.samaccountname)" -replace '\$$', ''
+        $name = Get-Systemname $(if ($dns) { $dns } else { $kurz }); $hinweise = @(); $zuletzt = Get-Erster $e.lastlogontimestamp
+        if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9_-]*$') { continue }
+        if ("$(Get-Erster $e.primarygroupid)" -in '516', '521') { $hinweise += 'Domänencontroller, braucht hohe Rechte' }
+        if ($zuletzt -and [long]$zuletzt -lt $grenze) { $hinweise += 'vermutlich ausser Betrieb' }
+        @{ Name = $name; Adresse = Get-Ansprechname $dns $name; System = "$(Get-Erster $e.operatingsystem)"; Rolle = 'Server'; Gruppe = ''; Hinweis = $hinweise -join '. ' }
+    }
+}
+
+# Vorschläge aus Active Directory und vom Delivery Controller. Fällt eine Quelle aus, bleibt die andere, mit Grund.
+function Find-Systeme([hashtable]$Auftrag) {
+    $gefunden = @{}; $r = @{ Systeme = @(); Arbeitsplaetze = 0; Gruende = @() }
+    try {
+        $dom = (Get-Verzeichniswurzel).Domaene
+        if ($dom) { foreach ($s in @(Get-Verzeichnisserver $dom)) { $gefunden[$s.Name] = $s } } else { $r.Gruende += $script:OhneVerzeichnis }
+    }
+    catch { $g = Get-Verzeichnisgrund $_; if ($g -notlike 'Active Directory*') { $g = "Active Directory: $g" }; $r.Gruende += $g }
+    if ($Auftrag.DeliveryController) {
+        $zugang = Get-Citrixzugang $Auftrag.DeliveryController; $grund = $zugang.Grund
+        if (-not $grund) {
+            $park = Get-CitrixMaschinen $zugang.Basis $zugang.Kennt -FuerSuche:($gefunden.Count -gt 0); $grund = $park.Grund; $r.Arbeitsplaetze = $park.Einzeln
+            foreach ($n in $park.Ausschluss) { $gefunden[$n] = $null }
+            foreach ($m in $park.Maschinen) {
+                $s = $gefunden[$m.Name]; if (-not $s) { $s = @{ Name = $m.Name; Adresse = Get-Ansprechname $m.Adresse $m.Name; System = ''; Hinweis = '' } }
+                $s.Rolle = 'Worker'; $s.Gruppe = $m.Gruppe; $gefunden[$m.Name] = $s
+            }
+        }
+        if ($grund) { $r.Gruende += "Citrix: $grund" }
+    }
+    $r.Systeme = @($gefunden.Values | Where-Object { $_ -and $_.Name -ne (Get-Systemname $env:COMPUTERNAME) } | Sort-Object { $_.Rolle -ne 'Worker' }, { $_.Name })
+    $r
 }
 
 # Läuft auf dem anderen System, nur im Speicher. Bereinigt wird schon hier. Zurück geht ein einziger Text.

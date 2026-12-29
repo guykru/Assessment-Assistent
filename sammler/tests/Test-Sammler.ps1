@@ -470,6 +470,33 @@ $a = Ad @{}; $script:Melder = $null; $script:Abbruch = $false
 Pruefe 'AD: Abbruch wirkt auch mitten in den Gruppen' ($a.Status -eq 'nicht gelesen' -and $a.Grund -eq 'Abgebrochen' -and $script:Meldungen -lt 4)
 Pruefe 'AD: SID aus Bytes' ((Get-Sidtext (Get-Sidbytes 'S-1-5-21-4294967295-2-3-512')) -eq 'S-1-5-21-4294967295-2-3-512')
 
+# --- Server und Worker vorschlagen ---
+function Suche([hashtable]$Lage, [string]$Controller) { Set-Lage $Lage; $null = Get-Anfragen; $null = Get-Suchen; $r = Find-Systeme @{ DeliveryController = $Controller }; $r.Namen = @($r.Systeme | ForEach-Object { $_.Name }) -join ','; $r }
+function Hinweis($R, [string]$Name) { @($R.Systeme | Where-Object { $_.Name -eq $Name })[0].Hinweis }
+$v = Suche @{ AdServer = $true } ''; $such = @(Get-Suchen)
+Pruefe "Vorschläge: aktive Server der Domäne, ohne den eigenen ($($v.Namen))" ($v.Namen -eq 'ALT103,ALT105,CTX-W002,DC02,FILES01,NAME01,NEU01,OHNE01,PC-HANS,RODC01' -and $v.Gruende.Count -eq 0 -and $v.Arbeitsplaetze -eq 0)
+Pruefe 'Vorschläge: Suche verlangt aktives Konto und Windows Server, nur nötige Felder' ($such.Count -eq 1 -and $such[0] -match 'operatingSystem=\*Server\*' -and $such[0] -match '803:=2' -and $such[0] -notmatch 'mail|description|member')
+Pruefe 'Vorschläge: Domänencontroller und schreibgeschützte mit Hinweis' ((Hinweis $v 'DC02') -eq 'Domänencontroller, braucht hohe Rechte' -and (Hinweis $v 'RODC01') -eq 'Domänencontroller, braucht hohe Rechte' -and -not (Hinweis $v 'FILES01'))
+Pruefe 'Vorschläge: 105 Tage ohne Anmeldung vermutlich ausser Betrieb, 103 Tage und ohne Angabe nicht' ((Hinweis $v 'ALT105') -eq 'vermutlich ausser Betrieb' -and -not (Hinweis $v 'ALT103') -and -not (Hinweis $v 'NEU01'))
+$f = @($v.Systeme | Where-Object { $_.Name -eq 'FILES01' })[0]
+Pruefe 'Vorschläge: Rolle, Betriebssystem und Adresse' ($f.Rolle -eq 'Server' -and $f.System -eq 'Windows Server 2022 Standard' -and $f.Adresse -eq 'files01.geheim.test' -and -not $f.Gruppe)
+Pruefe 'Vorschläge: Name ausserhalb der eigenen Domäne oder ohne DNS wird kurz angesprochen' ((@($v.Systeme | Where-Object { $_.Name -in 'NAME01', 'OHNE01' } | ForEach-Object { $_.Adresse }) -join ',') -eq 'NAME01,OHNE01')
+if (-not $Eingeschraenkt) {
+    $v = Suche @{ AdServer = $true; Citrix = @{ Persoenlich = $true } } 'ddc01.geheim.test'; $c = @($v.Systeme)[0]
+    Pruefe "Vorschläge: Worker aus Citrix und AD steht einmal, zuerst, mit Gruppe und Betriebssystem ($($v.Namen))" ($v.Namen -match '^CTX-W002,ALT103' -and $v.Namen -notmatch ',CTX-W00' -and $c.Rolle -eq 'Worker' -and $c.Gruppe -eq 'Büro Standard' -and $c.System -eq 'Windows Server 2019 Standard')
+    Pruefe 'Vorschläge: persönliche Arbeitsplätze nur gezählt, auch wenn das AD sie nennt' ($v.Arbeitsplaetze -eq 2 -and $v.Namen -notmatch 'HANS' -and (Json $v) -notmatch 'hans')
+    Pruefe 'Vorschläge: Citrix wird nur nach Gruppen und Maschinen gefragt' (@(Get-Anfragen | Where-Object { $_ -notmatch 'metadata|DesktopGroups\?|Machines\?' }).Count -eq 0)
+    $v = Suche @{ AdWeg = $true; Citrix = @{ Persoenlich = $true } } 'ddc01'
+    Pruefe 'Vorschläge: AD antwortet nicht, Citrix schon' ($v.Namen -eq 'CTX-W002' -and $v.Gruende.Count -eq 1 -and $v.Gruende[0] -match '^Active Directory' -and $v.Arbeitsplaetze -eq 2 -and @(Get-Anfragen | Where-Object { $_ -match 'DnsName' }).Count -eq 1)
+    $v = Suche @{ AdServer = $true; Citrix = @{ Status = 401; Bei = '.' } } 'ddc01'
+    Pruefe 'Vorschläge: Citrix antwortet nicht, AD schon' ($v.Namen -match 'FILES01' -and ($v.Gruende -join '|') -eq 'Citrix: Leserolle in Citrix fehlt')
+    $v = Suche @{ AdOhneDomaene = $true; Citrix = @{ OhneFeld = 'SessionSupport' } } 'ddc01'
+    Pruefe 'Vorschläge: beide fehlen, leere Liste mit zwei Gründen' (@($v.Systeme).Count -eq 0 -and $v.Gruende.Count -eq 2 -and $v.Gruende[1] -match 'mehrere Sitzungen')
+    $v = Suche @{ AdServer = $true } 'kunde.cloud.com'
+    Pruefe 'Vorschläge: Citrix Cloud wird nicht gefragt' ($v.Gruende.Count -eq 1 -and $v.Gruende[0] -match 'Citrix Cloud' -and @(Get-Anfragen).Count -eq 0)
+}
+Set-Lage
+
 # --- Anmeldung aus den Gruppenrichtlinien ---
 Set-Lage; $a = Read-Anmeldung 14; $j = Json $a.Daten
 Pruefe 'Anmeldung: Dauer aus 8001, Erweiterungen nur von Anmeldungen' ($a.Status -eq 'gelesen' -and $a.Daten.Anzahl -eq 3 -and $a.Daten.MedianMs -eq 20000 -and $a.Daten.TageGelesen -eq 14 -and @($a.Daten.Erweiterungen).Count -eq 1 -and $a.Daten.Erweiterungen[0].Name -eq 'Ordnerumleitung' -and $a.Daten.Erweiterungen[0].MedianMs -eq 2000)
