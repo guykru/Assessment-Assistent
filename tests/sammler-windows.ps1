@@ -117,5 +117,59 @@ try {
 }
 catch { Pruefe "Fenster lässt sich aufbauen: $($_.Exception.Message)" $false }
 
+# 3b. Die Ansichten zu anderen Systemen, bedient mit echtem WPF und erfundenen Namen. Die Bilder vergleicht man mit docs/mockups/sammler-gui.
+function Save-Bild([string]$Name, [int]$Breite = 900, [int]$Hoehe = 740) {
+    $inhalt = $script:Fenster.Content; $platz = [Windows.Size]::new($Breite, $Hoehe)
+    $inhalt.Measure($platz); $inhalt.Arrange([Windows.Rect]::new($platz)); $inhalt.UpdateLayout()
+    $bild = [Windows.Media.Imaging.RenderTargetBitmap]::new($Breite * 2, $Hoehe * 2, 192, 192, [Windows.Media.PixelFormats]::Pbgra32)
+    $grund = [Windows.Media.DrawingVisual]::new(); $z = $grund.RenderOpen(); $z.DrawRectangle($script:Fenster.Background, $null, [Windows.Rect]::new($platz)); $z.Close()
+    $bild.Render($grund); $bild.Render($inhalt)
+    $png = [Windows.Media.Imaging.PngBitmapEncoder]::new(); $png.Frames.Add([Windows.Media.Imaging.BitmapFrame]::Create($bild))
+    $datei = [IO.File]::Create((Join-Path (Resolve-Path $Bericht).Path "Fenster_$Name.png")); $png.Save($datei); $datei.Close()
+}
+function Klick($Teil) { $Teil.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Primitives.ButtonBase]::ClickEvent)) }
+$rechner = $env:COMPUTERNAME
+try {
+    $env:COMPUTERNAME = 'MGMT-01'
+    function Find-Systeme {
+        $s = @(foreach ($i in 1..6) { @{ Name = "CTX-W00$i"; Rolle = 'Worker'; Gruppe = 'Office Desktop'; System = 'Windows Server 2022 Standard'; Hinweis = '' } })
+        foreach ($n in 'CTX-DDC01', 'FILES01', 'PRINT01', 'SQL01') { $s += @{ Name = $n; Rolle = 'Server'; Gruppe = ''; System = 'Windows Server 2022 Standard'; Hinweis = '' } }
+        $s += @{ Name = 'DC01'; Rolle = 'Server'; Gruppe = ''; System = 'Windows Server 2022 Datacenter'; Hinweis = 'Domänencontroller, braucht hohe Rechte' }
+        $s += @{ Name = 'APP-ALT'; Rolle = 'Server'; Gruppe = ''; System = 'Windows Server 2016 Standard'; Hinweis = 'vermutlich ausser Betrieb' }
+        foreach ($x in $s) { $x.Adresse = "$($x.Name).muster.example".ToLowerInvariant() }
+        @{ Systeme = $s; Arbeitsplaetze = 18; Gruende = @() }
+    }
+    # Dieselbe Verdrahtung wie beim Kunden, nur ohne das Fenster zu zeigen
+    Initialize-Fenster @{ Modus = 'Verwaltungsserver'; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path; DeliveryController = 'ctx-ddc01'; Containerfreigabe = '\\files01\fslogix$'; ActiveDirectory = $true; Gruppenrichtlinien = $false }
+    Klick (Get-Teil 'SystemeAendern'); Klick (Get-Teil 'AlleWorker')
+    foreach ($n in 'CTX-DDC01', 'FILES01', 'PRINT01') { Klick $script:Wahlzeilen[$n].FindName('Wahl') }
+    (Get-Teil 'WeitereNamen').Text = 'test-rds01'; Klick (Get-Teil 'Hinzufuegen'); Klick $script:Wahlzeilen['TEST-RDS01'].FindName('Wahl')
+    Pruefe "Systemwahl mit echtem WPF: $((Get-Teil 'Gewaehlt').Text)" ((Get-Teil 'Gewaehlt').Text -eq '9 von 13 gewählt')
+    Save-Bild '7-systeme-auswaehlen' 900 1010; Save-Bild '7-klein' 780 560
+    Klick (Get-Teil 'Uebernehmen')
+    Pruefe "Auswahl übernommen: $((Get-Teil 'SystemeText').Text)" ((Get-Teil 'SystemeText').Text -eq '6 Worker, 3 Server' -and (Get-Teil 'Liste').Children.Count -eq 5)
+    Save-Bild '8-vor-dem-start' 900 930; Save-Bild '8-normal'
+
+    # Der Lauf selbst ist nachgestellt: zuerst ein Stand unterwegs, dann das Ergebnis
+    function Start-Lesen([hashtable]$Auftrag) {
+        $script:Ziele = @(foreach ($s in $Auftrag.Systeme) { @{ Name = $s.Name; Adresse = $s.Adresse; Rolle = $s.Rolle; Vermutung = $s.Rolle; Bestaetigt = $true; Stand = 'Wartet'; Detail = ''; Seit = Get-Date; Fertig = $false; Fehlt = $false } })
+        $z = $script:Ziele
+        foreach ($i in 0..2) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = '8 von 8 Bereichen'; $z[$i].Fertig = $true }
+        $z[3].Stand = 'Nicht gelesen'; $z[3].Detail = Get-Zielgrund 'CannotConnect,PSSessionStateBroken'; $z[3].Fertig = $true; $z[3].Fehlt = $true
+        foreach ($i in 4..7) { $z[$i].Stand = 'Liest'; $z[$i].Seit = (Get-Date).AddSeconds(-(75, 65, 25, 12)[$i - 4]) }
+        $script:Bereich = 'ziele'; Send-Fortschritt 'Liest'; Save-Bild '9-waehrend-des-lesens'
+        foreach ($i in 4..7) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = $(if ($i -lt 6) { '8 von 8 Bereichen' } else { '3 von 3 Bereichen' }); $z[$i].Fertig = $true }
+        $z[8].Stand = 'Teilweise gelesen'; $z[8].Detail = 'Defender: Befehl fehlt, Modul oder Funktion nicht installiert'; $z[8].Fertig = $true
+        Send-Fortschritt '' $z[8]
+        foreach ($b in 'ad', 'citrix', 'container') { $script:Bereich = $b; Send-Fortschritt 'Liest'; Send-Fortschritt '' @{ Bereich = $b; Status = 'gelesen'; Anzahl = 212; Grund = ''; NichtLesbar = @() } }
+        @{ Zip = 'C:\Temp\Sammler\MGMT-01_2026-12-29.zip'; Sha256 = '0' * 64; Hinweis = ''; Testbericht = 'erfunden'; Bereiche = $script:Fertig; Namen = $true }
+    }
+    Klick (Get-Teil 'Starten')
+    Pruefe "Ergebnis mit echtem WPF: $((Get-Teil 'Titel').Text) $((Get-Teil 'Meldung').Text)" ((Get-Teil 'Titel').Text -eq 'Fertig. 2 Angaben fehlen.' -and (Get-Teil 'Nochmals').Visibility -eq 'Visible')
+    Save-Bild '10-fertig' 900 780
+}
+catch { Pruefe "Ansichten zu anderen Systemen: $($_.Exception.Message) $($_.ScriptStackTrace)" $false }
+finally { $env:COMPUTERNAME = $rechner }
+
 if ($fehler) { Write-Host "$fehler Fehler"; exit 1 }
 Write-Host 'Sammler auf Windows grün'

@@ -56,7 +56,7 @@
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
     Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
-        'ToUpper', 'PadLeft', 'Trim', 'AddDays', 'Substring',
+        'ToUpper', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
         # nur für das Fenster
         '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
         'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')

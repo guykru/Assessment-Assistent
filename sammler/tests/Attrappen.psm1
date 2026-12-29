@@ -624,7 +624,7 @@ function Get-Prozesse { $a = $script:prozesse; $script:prozesse = @(); $a }
 
 # Ein Element des Fensters, das sich Eigenschaften merkt und Ereignisse auslösen lässt
 function New-Element([string]$Name) {
-    $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
+    $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Tag = ''; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
     $o.Dispatcher = New-Objekt @{ Zeichnet = 0 }
     $o.Dispatcher | Add-Member ScriptMethod Invoke { $this.Zeichnet++ }
     foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing', 'TextChanged') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }
