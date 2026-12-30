@@ -98,7 +98,7 @@ public static class Programmpruefung
         var alle = (from l in stand.Luecken
                     from i in installationen
                     where i.Version is not null
-                    let f = l.Fassungen.FirstOrDefault(f => (f.Nur is null || Muster.Passt(f.Nur, i.Merkmal)) && f.Bereich.Enthaelt(i.Version!))
+                    let f = p.Art == Produkt.Windows ? Windowsfassung(stand, l, i) : l.Fassungen.FirstOrDefault(f => Gilt(f, i) && f.Bereich.Enthaelt(i.Version!))
                     where f is not null
                     select new Treffer(l, f, i, f.Unsicher is null && (l.Ausgenutzt || lesetag.DayNumber - l.Veroeffentlicht.DayNumber >= frist))).ToArray();
         string[] danach = [.. alle.Where(t => t.Luecke.Veroeffentlicht > lesetag).Select(t => t.Luecke.Cve).Distinct()];
@@ -116,6 +116,24 @@ public static class Programmpruefung
         return new(s, new(s.System, status, gelesen, grund), installationen, sicher, danach, lesetag);
 
         Befund Ohne(Status status, string grund, Installation[] gefunden) => new(s, new(s.System, status, gefunden.Length > 0 ? gefunden[0].Text : "", grund), gefunden, [], [], default);
+    }
+
+    private static bool Gilt(Fassung f, Installation i) => f.Nur is null || Muster.Passt(f.Nur, i.Merkmal);
+
+    /// <summary>
+    /// Microsoft nennt vereinzelt einen Bereich über mehrere Builds hinweg, sein Ende gehört dann zu einem fremden Build. Updates von Windows sind kumulativ:
+    /// Ist die nächste Korrektur für den eigenen Build vom gleichen Tag oder später installiert, ist auch diese Lücke behoben. Sonst bleibt sie offen, ohne Befund.
+    /// </summary>
+    private static Fassung? Windowsfassung(Produktstand stand, Luecke l, Installation i)
+    {
+        Fassung[] passend = [.. l.Fassungen.Where(f => Gilt(f, i))];
+        if (passend.Any(Eigen)) return passend.FirstOrDefault(f => Eigen(f) && f.Bereich.Enthaelt(i.Version!));
+        if (passend.FirstOrDefault(f => f.Bereich.Enthaelt(i.Version!)) is not { } fremd) return null;
+        var naechste = stand.Luecken.Where(x => x.Veroeffentlicht >= l.Veroeffentlicht).SelectMany(x => x.Fassungen.Where(f => Gilt(f, i) && f.Unsicher is null && Eigen(f)).Select(f => (x.Veroeffentlicht, f.Bereich)))
+            .GroupBy(x => x.Veroeffentlicht).MinBy(g => g.Key);
+        return naechste?.All(x => !x.Bereich.Enthaelt(i.Version!)) == true ? null : fremd with { Unsicher = "Microsoft nennt für diesen Build keine behobene Version" };
+
+        bool Eigen(Fassung f) => f.Bereich.Bis.Beginn(3) == i.Version!.Beginn(3);
     }
 
     private static Ergebnis Fasse(Produkt p, Produktstand? stand, Befund[] befunde, int frist)

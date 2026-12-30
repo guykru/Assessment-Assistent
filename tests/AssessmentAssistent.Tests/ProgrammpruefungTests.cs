@@ -184,6 +184,32 @@ public sealed class ProgrammpruefungTests
         Assert.Contains("auf Build 10.0.26100.5000 oder neuer", e.Regel.Massnahme);
     }
 
+    /// <summary>Microsoft nennt vereinzelt einen Bereich über mehrere Builds hinweg. Updates von Windows sind kumulativ, darum zählt der eigene Build.</summary>
+    [Theory]
+    [InlineData("10.0.17763.9625", 30, Status.Erfuellt)]
+    [InlineData("10.0.17763.9625", 29, Status.Erfuellt)] // Korrektur für den eigenen Build erst später genannt
+    [InlineData("10.0.17763.9625", 31, Status.NichtPruefbar)] // nur eine ältere Korrektur
+    [InlineData("10.0.17763.8000", 30, Status.Abweichend)]
+    [InlineData("10.0.19045.7000", 30, Status.Abweichend)] // hier endet der Bereich im eigenen Build
+    public void Windows_Bereich_ueber_fremde_Builds(string build, int tageB, Status erwartet)
+    {
+        var liste = Liste("PRG-001", [L("CVE-0000-000A", "10.0.19045.7417", 30, von: "10.0.0", nur: "Server*"), L("CVE-0000-000B", "10.0.17763.9000", tageB, von: "10.0.17763.0", nur: "Server*")]);
+        var e = Pruefe("PRG-001", liste, Worker("W1", Version(build))).Ergebnis;
+        Assert.Equal(erwartet, e.Status);
+        if (erwartet == Status.Abweichend) Assert.Equal([build.Contains("17763", StringComparison.Ordinal) ? "CVE-0000-000B" : "CVE-0000-000A"], e.Luecken!.Select(l => l.Cve));
+        if (erwartet == Status.NichtPruefbar) Assert.Contains("Microsoft nennt für diesen Build keine behobene Version", e.Grund);
+    }
+
+    [Fact]
+    public void Windows_Luecke_mit_eigenem_und_fremdem_Bereich_zaehlt_nach_dem_eigenen()
+    {
+        var beide = new Luecke("CVE-0000-000A", [new(Versionsbereich.Lies("10.0.0", "10.0.19045.7417", false)!, "10.0.19045.7417"), new(Versionsbereich.Lies("10.0.17763.0", "10.0.17763.9000", false)!, "10.0.17763.9000")],
+            false, Lesetag.AddDays(-30), "https://example.com/a", Lesetag, 7.5m);
+        Assert.Equal(Status.Erfuellt, Pruefe("PRG-001", Liste("PRG-001", [beide]), Worker("W1", Version("10.0.17763.9625"))).Ergebnis.Status);
+        Assert.Equal("10.0.17763.9000", Pruefe("PRG-001", Liste("PRG-001", [beide]), Worker("W1", Version("10.0.17763.8000"))).Ergebnis.BehobenAb);
+        Assert.Equal(Status.NichtPruefbar, Pruefe("PRG-001", Liste("PRG-001", [L("CVE-0000-000A", "10.0.19045.7417", 30, von: "10.0.0")]), Worker("W1", Version("10.0.17763.9625"))).Ergebnis.Status);
+    }
+
     [Fact]
     public void Office_zaehlt_nur_als_Microsoft_365()
     {
