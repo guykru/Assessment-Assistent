@@ -26,7 +26,7 @@ meldungen:
     veroeffentlicht: 2026-10-13
     sammelt: true
     # Erst Tage später im Verzeichnis, auf der Seite aber unter diesem Tag aufgeführt
-    cves: [CVE-2026-108442, CVE-2026-108443, CVE-2026-108444, CVE-2026-108446, CVE-2026-108448, CVE-2026-108450, CVE-2026-108453, CVE-2026-108454, CVE-2026-108455]
+    cves: [CVE-2026-108426, CVE-2026-108427, CVE-2026-108428, CVE-2026-108429, CVE-2026-108430, CVE-2026-108431, CVE-2026-108432, CVE-2026-108434, CVE-2026-108435, CVE-2026-108436, CVE-2026-108437, CVE-2026-108438, CVE-2026-108442, CVE-2026-108443, CVE-2026-108444, CVE-2026-108446, CVE-2026-108448, CVE-2026-108450, CVE-2026-108453, CVE-2026-108454, CVE-2026-108455]
     fassungen:
       - { behoben_ab: "16.0.19725.20796" }
       - { von: "16.0.19726.0", behoben_ab: "16.0.20228.20274" }
@@ -110,6 +110,7 @@ meldungen:
   - produkt: PRG-002
     veroeffentlicht: 2026-02-10
     sammelt: true
+    cves: [CVE-2026-21509]
     fassungen:
       - { behoben_ab: "16.0.17928.20776" }
       - { von: "16.0.17929.0", behoben_ab: "16.0.18526.20714" }
@@ -555,7 +556,7 @@ meldungen:
   # Im Verzeichnis nachgetragen, auf der Seite von Microsoft nicht aufgeführt. Sicher behoben sind sie mit dem Sammelupdate danach.
   - produkt: PRG-002
     veroeffentlicht: 2026-10-15
-    cves: [CVE-2026-108439, CVE-2026-108440, CVE-2026-108441, CVE-2026-108445, CVE-2026-108447, CVE-2026-108449, CVE-2026-108451]
+    cves: [CVE-2026-108433, CVE-2026-108439, CVE-2026-108440, CVE-2026-108441, CVE-2026-108445, CVE-2026-108447, CVE-2026-108449, CVE-2026-108451]
     fassungen:
       - { behoben_ab: "16.0.19725.20796", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
       - { von: "16.0.19726.0", behoben_ab: "16.0.20326.20318", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
@@ -574,15 +575,6 @@ meldungen:
       - { von: "16.0.20528.0", behoben_ab: "16.0.20625.20202", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
     quelle: https://learn.microsoft.com/en-us/officeupdates/microsoft365-apps-security-updates
     stand_der_quelle: 2026-12-08
-  - produkt: PRG-006
-    veroeffentlicht: 2026-10-13
-    # Das Verzeichnis nennt nur Versionen des SDK
-    cves: [CVE-2026-70161, CVE-2026-70165, CVE-2026-70190]
-    fassungen:
-      - { von: "9.0", behoben_ab: "9.0.21" }
-      - { von: "10.0", behoben_ab: "10.0.13" }
-    quelle: https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-october-2026-servicing-updates/
-    stand_der_quelle: 2026-10-13
   - produkt: PRG-006
     veroeffentlicht: 2026-09-08
     cves: [CVE-2026-58649]
@@ -678,6 +670,61 @@ meldungen:
       - { von: "3.0", behoben_ab: "3.0.22" }
     quelle: https://www.videolan.org/security/sb-vlc3022.html
     stand_der_quelle: 2026-12-30
+  - produkt: PRG-002
+    veroeffentlicht: 2026-08-03
+    cves: [CVE-2026-62870]
+    fassungen:
+      - { behoben_ab: "16.0.19127.20752", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.19128.0", behoben_ab: "16.0.19725.20796", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.19726.0", behoben_ab: "16.0.20026.20266", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20027.0", behoben_ab: "16.0.20131.20206", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20132.0", behoben_ab: "16.0.20228.20186", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+    quelle: https://learn.microsoft.com/en-us/officeupdates/microsoft365-apps-security-updates
+    stand_der_quelle: 2026-12-08
+  - produkt: PRG-002
+    veroeffentlicht: 2026-08-20
+    cves: [CVE-2026-70105]
+    fassungen:
+      - { behoben_ab: "16.0.19725.20796", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.19726.0", behoben_ab: "16.0.20131.20258", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20132.0", behoben_ab: "16.0.20228.20226", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20229.0", behoben_ab: "16.0.20326.20140", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+    quelle: https://learn.microsoft.com/en-us/officeupdates/microsoft365-apps-security-updates
+    stand_der_quelle: 2026-12-08
+  - produkt: PRG-002
+    veroeffentlicht: 2026-09-23
+    cves: [CVE-2026-70125, CVE-2026-100208]
+    fassungen:
+      - { behoben_ab: "16.0.19725.20796", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.19726.0", behoben_ab: "16.0.20228.20274", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20229.0", behoben_ab: "16.0.20326.20230", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20327.0", behoben_ab: "16.0.20430.20178", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+    quelle: https://learn.microsoft.com/en-us/officeupdates/microsoft365-apps-security-updates
+    stand_der_quelle: 2026-12-08
+  - produkt: PRG-006
+    veroeffentlicht: 2026-10-13
+    # Im November mit neuer Korrektur wieder aufgeführt
+    cves: [CVE-2026-70175]
+    fassungen:
+      - { von: "8.0", behoben_ab: "8.0.34" }
+      - { von: "9.0", behoben_ab: "9.0.23" }
+      - { von: "10.0", behoben_ab: "10.0.15" }
+    quelle: https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-november-2026-servicing-updates/
+    stand_der_quelle: 2026-11-10
+  - produkt: PRG-006
+    veroeffentlicht: 2026-10-13
+    cves: [CVE-2026-102870]
+    fassungen:
+      - { von: "10.0", behoben_ab: "10.0.14" }
+    quelle: https://devblogs.microsoft.com/dotnet/dotnet-october-2026-oob-security-updates/
+    stand_der_quelle: 2026-10-25
+  - produkt: PRG-006
+    veroeffentlicht: 2026-11-10
+    cves: [CVE-2026-114155]
+    fassungen:
+      - { von: "10.0", behoben_ab: "10.0.15", unsicher: "Microsoft nennt zu dieser Lücke nur eine Version des SDK" }
+    quelle: https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-november-2026-servicing-updates/
+    stand_der_quelle: 2026-11-10
 ausgeschlossen:
   - produkt: PRG-008
     cve: CVE-2026-18751
@@ -699,3 +746,48 @@ ausgeschlossen:
     grund: Eintrag eines Dritten zu Version 22.01 ohne behobene Version, der Hersteller nennt ihn nicht
     quelle: https://www.7-zip.org/history.txt
     stand_der_quelle: 2026-12-30
+  - produkt: PRG-006
+    cve: CVE-2026-70161
+    grund: Lücke im SDK, nicht in der Runtime
+    quelle: https://github.com/dotnet/core/blob/main/release-notes/10.0/cve.md
+    stand_der_quelle: 2026-11-09
+  - produkt: PRG-006
+    cve: CVE-2026-70165
+    grund: Lücke im SDK, nicht in der Runtime
+    quelle: https://github.com/dotnet/core/blob/main/release-notes/10.0/cve.md
+    stand_der_quelle: 2026-11-09
+  - produkt: PRG-006
+    cve: CVE-2026-70190
+    grund: Lücke im SDK, nicht in der Runtime
+    quelle: https://github.com/dotnet/core/blob/main/release-notes/10.0/cve.md
+    stand_der_quelle: 2026-11-09
+  - produkt: PRG-006
+    cve: CVE-2026-96237
+    grund: Lücke im SDK, nicht in der Runtime
+    quelle: https://github.com/dotnet/core/blob/main/release-notes/10.0/cve.md
+    stand_der_quelle: 2026-11-09
+  - produkt: PRG-006
+    cve: CVE-2026-96238
+    grund: Lücke im SDK, nicht in der Runtime
+    quelle: https://github.com/dotnet/core/blob/main/release-notes/10.0/cve.md
+    stand_der_quelle: 2026-11-09
+  - produkt: PRG-006
+    cve: CVE-2026-96957
+    grund: Lücke im SDK, nicht in der Runtime
+    quelle: https://github.com/dotnet/core/blob/main/release-notes/10.0/cve.md
+    stand_der_quelle: 2026-11-09
+  - produkt: PRG-006
+    cve: CVE-2026-114148
+    grund: Betrifft nur Linux
+    quelle: https://devblogs.microsoft.com/dotnet/dotnet-october-2026-oob-security-updates/
+    stand_der_quelle: 2026-10-25
+  - produkt: PRG-006
+    cve: CVE-2026-105544
+    grund: VSTest gehört zum SDK, nicht zur Runtime
+    quelle: https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-105544
+    stand_der_quelle: 2026-11-10
+  - produkt: PRG-006
+    cve: CVE-2026-136567
+    grund: Der NuGet Client gehört zum SDK, nicht zur Runtime
+    quelle: https://msrc.microsoft.com/update-guide/vulnerability/CVE-2026-136567
+    stand_der_quelle: 2026-12-08

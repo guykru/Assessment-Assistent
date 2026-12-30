@@ -58,7 +58,7 @@ programme:
       hersteller: ["Microsoft"]
       # Dieselben Einträge nennen auch Versionen des SDK, erkennbar an drei Ziffern am Schluss.
       produkte: [{ name: ".NET 8.0*", ohne: "*.*.???" }, { name: ".NET 9.0*", ohne: "*.*.???" }, { name: ".NET 10.0*", ohne: "*.*.???" }]
-    quellen: [msrc.microsoft.com, devblogs.microsoft.com]
+    quellen: [msrc.microsoft.com, devblogs.microsoft.com, github.com]
     winget:
       - { kennung: Microsoft.DotNet.Runtime.8, nur: "8.*" }
       - { kennung: Microsoft.DotNet.Runtime.9, nur: "9.*" }
