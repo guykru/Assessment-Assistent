@@ -30,6 +30,14 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? BehobenAb { get; init; }
 
+    /// <summary>Nur bei Abstürzen von Outlook: Hinweise auf die Ursache.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Eingrenzungsbild? Eingrenzung { get; init; }
+
+    /// <summary>Nur bei Ereignissen: wo, wann und wie oft. Leer bei Bewertungen von früher.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Vorkommen>? Vorkommen { get; init; }
+
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
     public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
@@ -40,6 +48,12 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
 /// <summary>Gleiches Programm und gleiches Modul über der Schwelle.</summary>
 /// <param name="Code">Der häufigste Fehlercode.</param>
 public sealed record Auffaelligkeit(string Programm, string Modul, string Code, int Anzahl, int Worker);
+
+/// <summary>Gleiche Ereignisse auf einem System.</summary>
+/// <param name="Benutzer">Mindestens so viele Benutzer waren betroffen. 0, wenn das Ereignis keinen nennt.</param>
+/// <param name="Zeitpunkte">Die letzten 20, neuste zuerst. Leer bei Daten von einem älteren Sammler.</param>
+public sealed record Vorkommen(string System, string Programm, string Modul, string Code, int Anzahl, int Benutzer, DateTime? Erstes, DateTime? Letztes, IReadOnlyList<DateTime> Zeitpunkte,
+    string ProgrammVersion = "", string ModulVersion = "");
 
 /// <param name="BehobenAb">Version, die diese Lücke auf dem betroffenen System behebt.</param>
 public sealed record Programmluecke(string Cve, string BehobenAb, DateOnly Veroeffentlicht, string Quelle, bool Ausgenutzt, decimal? Cvss);
