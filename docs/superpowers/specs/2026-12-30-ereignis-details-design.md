@@ -1,6 +1,6 @@
 # Ursache von Abstürzen eingrenzen
 
-Stand: 30.12.2026. Freigabe: offen.
+Stand: 30.12.2026. Von Guy freigegeben am 30.12.2026, Umsetzung mit Opus 5.6.
 
 ## Ziel
 
@@ -16,7 +16,7 @@ Scheitern würde es, wenn die App ein Add-in beschuldigt, das nichts dafür kann
 |---|---|---|
 | Umfang | App und Sammler | bestätigt, 30.12.2026 |
 | «Kein Ereignis» gilt als erfüllt | Ab 7 gelesenen Tagen, darunter «nicht prüfbar». Änderbar, «Erfahrungswert fleXunite» | bestätigt, 30.12.2026 |
-| Eingrenzung bei Outlook | Wie in den Bildern 4 und 5 | offen |
+| Eingrenzung bei Outlook | Wie in den Bildern 4 und 5 | bestätigt, 30.12.2026 |
 
 ## Varianten
 
