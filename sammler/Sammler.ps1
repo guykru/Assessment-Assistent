@@ -221,7 +221,8 @@ function Read-Defender {
         $daten[$teil] = $sichtbar; $anzahl += $sichtbar.Count
     }
     if ($daten.Count -eq 0) { return New-NichtGelesen $gruende[0] }
-    if ($nicht -like '*/*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
+    # Auch andere Felder können verborgen sein, zum Beispiel zum überwachten Ordnerzugriff. Sie stehen nur unter «NichtLesbar».
+    if ($nicht -like '*/*Exclusion*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
     New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
 }
 

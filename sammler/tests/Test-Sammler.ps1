@@ -126,11 +126,13 @@ function Hat($Liste, [string]$Name) { @($Liste.Keys) -contains $Name }
 function Json($Wert) { ConvertTo-Json $Wert -Depth 8 -Compress }
 Set-Lage; $d = Read-Defender
 Pruefe 'Defender: Stufen der ASR-Regeln als Zahlen' ((Json $d.Daten) -match '"AttackSurfaceReductionRules_Actions":\[1,2,0\]')
-Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 6 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
+Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 7 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
 Pruefe 'Defender: Ausschluss bleibt Liste' ((Json $d.Daten) -match '"ExclusionPath":\["C:\\\\Users\\\\\[Benutzer\]')
 Set-Lage @{ Admin = $false }; $d = Read-Defender
 Pruefe 'Defender ohne Administrator: teilweise, Ausschlüsse nicht lesbar' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath' -and $d.Grund -match '^Ausschlüsse fehlen')
 Pruefe 'Defender ohne Administrator: Platzhalter steht nicht in den Daten' ((Json $d.Daten) -notmatch 'N/A|ExclusionPath' -and (Json $d.Daten) -match 'DisableRealtimeMonitoring')
+Set-Lage @{ OrdnerVerborgen = $true }; $d = Read-Defender
+Pruefe 'Defender: ein anderes verborgenes Feld ist keine Lücke bei den Ausschlüssen' ($d.Status -eq 'gelesen' -and -not $d.Grund -and (@($d.NichtLesbar) -join ',') -eq 'Einstellungen/ControlledFolderAccessDefaultProtectedFolders' -and (Json $d.Daten) -match 'ExclusionPath' -and (Json $d.Daten) -notmatch 'N/A')
 Set-Lage @{ ZustandAus = $true }; $d = Read-Defender
 Pruefe 'Defender: nur der Zustand fehlt' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Zustand' -and $d.Daten.Einstellungen)
 Set-Lage @{ DefenderAus = $true }; $d = Read-Defender
@@ -256,7 +258,7 @@ function Ziel([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; $t = Read-
 $z = Ziel @{ Vda = $true } 'Server'
 Pruefe 'Ziel: Worker liefert alle acht Bereiche' ($z.System -eq 'CTX-W001' -and $z.Rolle -eq 'Worker' -and $z.Administrator -eq $true -and
     (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,fslogix,version,zertifikate,teams-edge,ballast,anmeldung,ereignis' -and @($z.Bereiche | Where-Object { $_.Status -ne 'gelesen' }).Count -eq 0)
-Pruefe 'Ziel: Inhalt ist derselbe Text wie bei einem Lauf am Gerät' ((@($z.Bereiche)[0].Inhalt | ConvertFrom-Json).Einstellungen.MAPSReporting -eq 2 -and @($z.Bereiche)[3].Inhalt -eq (ConvertTo-Json -InputObject (Read-Zertifikate).Daten -Depth 8) -and @($z.Bereiche)[0].Anzahl -eq 6)
+Pruefe 'Ziel: Inhalt ist derselbe Text wie bei einem Lauf am Gerät' ((@($z.Bereiche)[0].Inhalt | ConvertFrom-Json).Einstellungen.MAPSReporting -eq 2 -and @($z.Bereiche)[3].Inhalt -eq (ConvertTo-Json -InputObject (Read-Zertifikate).Daten -Depth 8) -and @($z.Bereiche)[0].Anzahl -eq 7)
 Pruefe 'Ziel: gewählte Tage gelten auch dort' ((@($z.Bereiche)[7].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 14)
 Pruefe 'Ziel: ohne Personen, SIDs und Schlüssel' ($z.Text -notmatch 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1')
 $z = Ziel @{ Admin = $false } 'Server'; $d = @($z.Bereiche)[0]
@@ -606,7 +608,7 @@ $summen = @(Get-Content -LiteralPath (Join-Path $w.Aus 'pruefsummen.txt') -Encod
 $falsch = @($summen | Where-Object { $h, $n = $_ -split '  ', 2; (Get-FileHash -LiteralPath (Join-Path $w.Aus $n)).Hash -ne $h })
 Pruefe 'Prüfsummen für alle Dateien und richtig' ($summen.Count -eq @(Get-ChildItem -LiteralPath $w.Aus -Recurse -File).Count - 1 -and $falsch.Count -eq 0)
 Pruefe 'Testbericht ohne Namen und Werte' ($w.Text -and $w.Text -notmatch "$geheim|CTX-|OUTLOOK|beispiel|dateiserver|2849|muster")
-Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 6 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
+Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 7 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
 Pruefe 'Testbericht: weitere Worker nur als Nummer' ($w.Text -match '(?m)^\[gelesen\] ereignis, Worker 2:')
 $inhalt = Get-Content -LiteralPath $w.Zip -Raw
 $z = Lauf 'Worker' @{} @() $null $w.Ziel

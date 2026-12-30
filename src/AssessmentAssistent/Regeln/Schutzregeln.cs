@@ -38,8 +38,9 @@ public static class Schutzregeln
         foreach (var gruppe in ids.Zip(stufen).GroupBy(p => p.First.ToLowerInvariant()))
             ergebnis[gruppe.Key] = gruppe.Select(p => p.Second).Distinct().ToArray() is [var stufe] && Worte.TryGetValue(stufe, out var wort) ? wort
                 : new JsonObject { ["Offen"] = "Stufe der Schutzregel ist nicht eindeutig" };
-        // «Teilweise» bleibt: Fehlt dann eine Regel, ist das keine Aussage.
-        return (stand with { NichtLesbar = [] }, ergebnis);
+        // Nennt der Sammler, was fehlt, und gehört es nicht hierher, ist die Liste vollständig. Sonst bleibt «teilweise»: Fehlt dann eine Regel, ist das keine Aussage.
+        var vollstaendig = stand.NichtLesbar.Count > 0 && s.Daten[Defender] is { ValueKind: JsonValueKind.Object } d && d.TryGetProperty("Einstellungen", out _);
+        return (vollstaendig ? new(Bereichsstand.Gelesen, "", []) : stand with { NichtLesbar = [] }, ergebnis);
     }
 
     private static Bereichsstand Fehlt(string grund) => new(Bereichsstand.NichtGelesen, grund, []);

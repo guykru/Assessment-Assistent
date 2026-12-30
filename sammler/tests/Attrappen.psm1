@@ -107,7 +107,7 @@ function New-Ausnahme([string]$Text, [int]$Code) { [Runtime.InteropServices.COME
 # Zustand des vorgetäuschten Systems. Set-Lage ohne Angabe stellt den Normalfall her.
 $script:lage = @{}
 function Set-Lage([hashtable]$Neu) {
-    $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OfficeFehlt = $false
+    $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OrdnerVerborgen = $false; OfficeFehlt = $false
         Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; LueckeVorStart = $false; Viele = $false; NichtErreichbar = @()
         Antworten = @(); ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false }
     if ($Neu) { foreach ($k in $Neu.Keys) { $script:lage[$k] = $Neu[$k] } }
@@ -118,7 +118,8 @@ function whoami { if ($script:lage.Admin) { 'Mandatory Label\High S-1-16-12288' 
 function Get-MpPreference { [CmdletBinding()] param()
     if ($script:lage.DefenderAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus auf GEHEIM' 0))) }
     $pfade = @('C:\Users\erika.muster\Werkzeug'); if (-not $script:lage.Admin) { $pfade = @('N/A: Must be an administrator to view exclusions') }
-    New-Objekt @{ ExclusionPath = $pfade; DisableRealtimeMonitoring = $false; MAPSReporting = [byte]2; AttackSurfaceReductionRules_Actions = [byte[]](1, 2, 0); ComputerID = 'GEHEIM-ID'; PSComputerName = $null; CimClass = 'x' } }
+    $ordner = 'C:\Windows'; if ($script:lage.OrdnerVerborgen) { $ordner = 'N/A: Controlled folder access is disabled' }
+    New-Objekt @{ ExclusionPath = $pfade; ControlledFolderAccessDefaultProtectedFolders = $ordner; DisableRealtimeMonitoring = $false; MAPSReporting = [byte]2; AttackSurfaceReductionRules_Actions = [byte[]](1, 2, 0); ComputerID = 'GEHEIM-ID'; PSComputerName = $null; CimClass = 'x' } }
 function Get-MpComputerStatus { [CmdletBinding()] param()
     if ($script:lage.DefenderAus -or $script:lage.ZustandAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus' 0))) }
     New-Objekt @{ AMRunningMode = 'Normal'; AntivirusSignatureLastUpdated = (Get-Date); ComputerID = 'GEHEIM-ID' } }

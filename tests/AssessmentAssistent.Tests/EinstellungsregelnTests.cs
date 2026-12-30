@@ -287,6 +287,11 @@ public sealed class EinstellungsregelnTests
         Assert.Equal((Status.NichtPruefbar, "Get-MpPreference fehlt"), Mit(new(Bereichsstand.Teilweise, "Get-MpPreference fehlt", []), zustand) is var c ? (c.Status, c.Grund) : default);
         Assert.Equal(Status.NichtPruefbar, Mit(new(Bereichsstand.Gelesen, "", ["Einstellungen/AttackSurfaceReductionRules_Ids"]), zustand).Status);
         Assert.Equal(Status.Abweichend, Mit(new(Bereichsstand.Gelesen, "", []), zustand).Status);
+        // So steht es in ZIP-Dateien bis Sammler 1.6: Der Satz stimmt nicht, verborgen war nur ein anderes Feld.
+        const string leer = """{ "Zustand": { "AMRunningMode": "Normal" }, "Einstellungen": { "AttackSurfaceReductionRules_Ids": null } }""", satz = "Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen";
+        Assert.Equal((Status.Abweichend, "nicht gesetzt, Standard Aus"), Mit(new(Bereichsstand.Teilweise, satz, ["Einstellungen/ControlledFolderAccessDefaultProtectedFolders"]), leer) is var d ? (d.Status, d.Gelesen) : default);
+        Assert.Equal(Status.Abweichend, Mit(new(Bereichsstand.Teilweise, satz, ["Einstellungen/ExclusionPath"]), leer).Status);
+        Assert.Equal(Status.NichtPruefbar, Mit(new(Bereichsstand.Teilweise, satz, ["Einstellungen/AttackSurfaceReductionRules_Actions"]), leer).Status);
     }
 
     /// <summary>Den Standardwert nennt eine andere Seite von Microsoft als die Empfehlung.</summary>
