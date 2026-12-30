@@ -21,7 +21,7 @@ function zeitraeume(liste) {
     h('details', { class: 'meldung', open: kuerzer > 0 }, h('summary', null, 'Gelesener Zeitraum pro Worker'), h('table', null,
       h('thead', null, h('tr', null, ['Worker', 'Ältester Eintrag', 'Letzter Start'].map(t => h('th', { scope: 'col' }, t)), zahlkopf('Gelesen'))),
       h('tbody', null, liste.map(z => h('tr', null, h('td', null, z.system), h('td', null, datum(z.aeltesterEintrag) || '–'), h('td', null, datum(z.letzterStart) || '–'),
-        zahlfeld(z.tageGelesen === null ? 'keine Einträge' : anzahl(Math.floor(z.tageGelesen), 'Tag', 'Tage') + (z.seitStart ? ', seit letztem Start' : ''))))))));
+        zahlfeld(z.tageGelesen === null ? 'keine Einträge' : tagetext(z.tageGelesen) + (z.seitStart ? ', seit letztem Start' : ''))))))));
 }
 
 function auffaellige({ auffaellig, schwellen, stabilitaet }, id) {

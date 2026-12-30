@@ -109,6 +109,7 @@ finally {
 try {
     . "$wurzel\sammler\Sammler.ps1"
     $script:Fenster = New-Fenster
+    Pruefe "Symbol in der Titelleiste, Grössen: $(@($script:Fenster.Icon.Decoder.Frames | ForEach-Object { $_.PixelWidth }) -join ', ')" (@($script:Fenster.Icon.Decoder.Frames).Count -eq 4)
     foreach ($m in 'Worker', 'Verwaltungsserver') {
         $script:Auftrag = @{ Modus = $m; Tage = 14; Worker = @(); Zielordner = $PWD.Path; DeliveryController = 'ddc01'; Containerfreigabe = '\\files01\x'; Gruppenrichtlinien = $true }
         Set-Modus $m
@@ -140,6 +141,10 @@ try {
         @{ Systeme = $s; Arbeitsplaetze = 18; Gruende = @() }
     }
     function Get-Adressen([string]$Name) { @('10.0.0.10') }
+    # Ein System ohne Virtual Delivery Agent im Modus «Citrix-Worker»
+    Initialize-Fenster @{ Modus = 'Worker'; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path }
+    Pruefe "Hinweis ohne Virtual Delivery Agent: $((Get-Teil 'Workerkopf').Text)" ((Get-Teil 'Workerkasten').Visibility -eq 'Visible')
+    Save-Bild '11-kein-worker' 900 630
     # Dieselbe Verdrahtung wie beim Kunden, nur ohne das Fenster zu zeigen
     Initialize-Fenster @{ Modus = 'Verwaltungsserver'; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path; DeliveryController = 'ctx-ddc01'; Containerfreigabe = '\\files01\fslogix$'; ActiveDirectory = $true; Gruppenrichtlinien = $false }
     Klick (Get-Teil 'SystemeAendern'); Klick (Get-Teil 'AlleWorker')
@@ -150,6 +155,11 @@ try {
     Klick (Get-Teil 'Uebernehmen')
     Pruefe "Auswahl übernommen: $((Get-Teil 'SystemeText').Text)" ((Get-Teil 'SystemeText').Text -eq '6 Worker, 3 Server' -and (Get-Teil 'Liste').Children.Count -eq 5)
     Save-Bild '8-vor-dem-start' 900 930; Save-Bild '8-normal'
+    Pruefe 'Dieser Server: Häkchen ist aus' ((Get-Teil 'Dieser').IsChecked -eq $false)
+    (Get-Teil 'Dieser').IsChecked = $true
+    Pruefe 'Dieser Server: gewählt steht er zuoberst in der Liste' ((Get-Teil 'Liste').Children.Count -eq 6 -and (Get-Leseliste 'Verwaltungsserver' $script:Auftrag)[0].Titel -eq 'Dieser Server')
+    Save-Bild '12-dieser-server' 900 930
+    (Get-Teil 'Dieser').IsChecked = $false
 
     # Der Lauf selbst ist nachgestellt: zuerst ein Stand unterwegs, dann das Ergebnis
     function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {

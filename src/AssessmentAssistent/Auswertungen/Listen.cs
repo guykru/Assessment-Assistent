@@ -19,6 +19,12 @@ public sealed record Termin(string Id, string Produkt, string? WindowsBuild, boo
 
     public string Anzeige => Tag is null ? $"{Monate[Monat - 1]} {Jahr}" : $"{Tag:00}.{Monat:00}.{Jahr}";
 
+    /// <summary>Weitere Namen desselben Produkts. Microsoft führt .NET unter vier Namen.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> Auch { get; init; } = [];
+
+    public bool Passt(string programm) => Programm is { } m && Auch.Prepend(m).Any(x => Muster.Passt(x, programm));
+
     public DateOnly Letzter => new(Jahr, Monat, Tag ?? DateTime.DaysInMonth(Jahr, Monat));
 }
 
@@ -79,13 +85,14 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
         var id = knoten.Children.TryGetValue("id", out var k) && k is YamlScalarNode { Value: { Length: > 0 } wert } ? wert : throw new InvalidDataException("Feld fehlt: id");
         try
         {
-            var f = Felder(knoten, "id", "produkt", "windows_build", "server", "programm", "version_beginnt", "office_auf_build", "termin", "hinweis", "quelle", "stand_der_quelle");
+            var f = Felder(knoten, "id", "produkt", "windows_build", "server", "programm", "programm_auch", "version_beginnt", "office_auf_build", "termin", "hinweis", "quelle", "stand_der_quelle");
             var (build, programm, office) = (Text(f, "windows_build"), Text(f, "programm"), Text(f, "office_auf_build"));
             if (new[] { build, programm, office }.Count(x => x is not null) != 1) throw new InvalidDataException("Genau eines von windows_build, programm und office_auf_build ist nötig");
             if (Terminform().Match(Pflicht(f, "termin")) is not { Success: true } m || !DateOnly.TryParseExact(m.Value.Length == 7 ? m.Value + "-01" : m.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag))
                 throw new InvalidDataException("Termin braucht die Form 2027-03 oder 2027-03-31");
             return new(id, Pflicht(f, "produkt"), build, Text(f, "server") == "true", programm, Text(f, "version_beginnt"), office,
-                tag.Year, tag.Month, m.Value.Length == 7 ? null : tag.Day, Text(f, "hinweis") ?? "", LiesQuelle(f), Datum(f));
+                tag.Year, tag.Month, m.Value.Length == 7 ? null : tag.Day, Text(f, "hinweis") ?? "", LiesQuelle(f), Datum(f))
+            { Auch = !f.ContainsKey("programm_auch") ? [] : programm is null ? throw new InvalidDataException("programm_auch braucht programm") : Texte(f, "programm_auch") };
         }
         catch (InvalidDataException e) { throw new InvalidDataException($"{id}: {e.Message}"); }
     }

@@ -23,6 +23,9 @@ public sealed partial class Produktversion : IComparable<Produktversion>, IEquat
         return new(text, zahlen);
     }
 
+    /// <summary>Die ersten Stellen, zum Beispiel «10.0.17763» als Build von Windows oder «8.0» als Zweig von .NET.</summary>
+    public string Beginn(int stellen) => string.Join('.', _zahlen.Take(stellen));
+
     public int CompareTo(Produktversion? andere) => andere is null ? 1 : _zahlen.AsSpan().SequenceCompareTo(andere._zahlen);
 
     public bool Equals(Produktversion? andere) => andere is not null && CompareTo(andere) == 0;

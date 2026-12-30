@@ -53,6 +53,8 @@ programme:
     erkennen: ["Microsoft .NET Runtime - *", "Microsoft Windows Desktop Runtime - *", "Microsoft ASP.NET Core * - Shared Framework*", "Microsoft .NET * - Windows Server Hosting"]
     hersteller: "Microsoft*"
     weg: automatisch
+    version_aus_name: true
+    nur_bekannte_zweige: true
     cve:
       aussteller: [microsoft]
       hersteller: ["Microsoft"]
@@ -77,7 +79,8 @@ programme:
   - id: PRG-008
     name: Citrix Workspace App
     art: programm
-    erkennen: ["Citrix Workspace ????", "Citrix Workspace App*", "Citrix Workspace"]
+    # Das Hauptprogramm heisst nach dem Jahr und Monat. Teile wie «Citrix Workspace (DV)» tragen eigene Versionen.
+    erkennen: ["Citrix Workspace 1???", "Citrix Workspace 2???", "Citrix Workspace App*", "Citrix Workspace"]
     hersteller: "Citrix*"
     weg: von-hand
     cve:

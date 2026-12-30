@@ -160,13 +160,43 @@ termine:
     hinweis: Ende des Supports
     quelle: https://www.citrix.com/blogs/2022/06/22/planning-for-citrix-xenapp-and-xendesktop-7-15-end-of-life/
     stand_der_quelle: 2026-12-28
+  - id: SUP-024
+    produkt: .NET 6
+    programm: "Microsoft .NET Runtime - 6.*"
+    programm_auch: ["Microsoft Windows Desktop Runtime - 6.*", "Microsoft ASP.NET Core 6.* - Shared Framework*", "Microsoft .NET 6.* - Windows Server Hosting"]
+    termin: 2024-11-12
+    hinweis: Ende des Supports
+    quelle: https://learn.microsoft.com/lifecycle/products/microsoft-net-and-net-core
+    stand_der_quelle: 2026-11-11
+  - id: SUP-025
+    produkt: .NET 8
+    programm: "Microsoft .NET Runtime - 8.*"
+    programm_auch: ["Microsoft Windows Desktop Runtime - 8.*", "Microsoft ASP.NET Core 8.* - Shared Framework*", "Microsoft .NET 8.* - Windows Server Hosting"]
+    termin: 2026-11-10
+    hinweis: Ende des Supports
+    quelle: https://learn.microsoft.com/lifecycle/products/microsoft-net-and-net-core
+    stand_der_quelle: 2026-11-11
+  - id: SUP-026
+    produkt: .NET 9
+    programm: "Microsoft .NET Runtime - 9.*"
+    programm_auch: ["Microsoft Windows Desktop Runtime - 9.*", "Microsoft ASP.NET Core 9.* - Shared Framework*", "Microsoft .NET 9.* - Windows Server Hosting"]
+    termin: 2026-11-10
+    hinweis: Ende des Supports
+    quelle: https://learn.microsoft.com/lifecycle/products/microsoft-net-and-net-core
+    stand_der_quelle: 2026-11-11
 
 # Bekannte Produkte. Passt kein Termin von oben, meldet die App «kein belegter Termin». Ist die Version älter als eine mit Termin, hebt sie das hervor.
 ohne_termin:
   - name: Citrix VDA
     programm: "Citrix*Virtual Delivery Agent*"
   - name: Citrix Workspace App
-    programm: "Citrix Workspace*"
+    programm: "Citrix Workspace 1???"
+  - name: Citrix Workspace App
+    programm: "Citrix Workspace 2???"
+  - name: Citrix Workspace App
+    programm: "Citrix Workspace App*"
+  - name: Citrix Workspace App
+    programm: Citrix Workspace
   - name: FSLogix
     programm: "Microsoft FSLogix Apps*"
   - name: Office LTSC 2024

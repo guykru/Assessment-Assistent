@@ -114,7 +114,7 @@ public static class Ereignisse
         var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
         var tage = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name"))).Min(p => Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null)); // Ein leeres Protokoll sagt nichts über die Tage davor
         var gewaehlt = Zahl(daten, "TageGewaehlt");
-        return tage < gewaehlt ? $"{s.System}: gelesen {(int)tage} von {gewaehlt} Tagen" : "";
+        return tage < gewaehlt ? $"{s.System}: gelesen {(tage < 1 ? "weniger als 1" : $"{(int)tage}")} von {gewaehlt} Tagen" : "";
     }
 
     /// <summary>Wie oft ein Ereignis vorkam, das die Schwelle nicht erreicht. Sonst null, auch wenn es gar nicht vorkam.</summary>

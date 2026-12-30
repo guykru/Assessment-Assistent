@@ -102,6 +102,23 @@ public sealed class UmgebungsauswertungTests
     public void Programme_werden_am_Namen_erkannt(string programm, string produkt) =>
         Assert.Equal(produkt, Assert.Single(Support(Heute, Worker("W1", Version(programme: Programm(programm, "16.0")))).Zeilen, z => z.Termin.Programm is not null).Produkt);
 
+    [Fact]
+    public void Dotnet_steht_je_Zweig_einmal_pro_System()
+    {
+        var b = Support(Heute, Worker("W1", Version(programme: string.Join(',', new[] { "Microsoft .NET Runtime - 6.0.36 (x64)", "Microsoft Windows Desktop Runtime - 6.0.36 (x64)", "Microsoft ASP.NET Core 8.0.34 - Shared Framework (x64)",
+            "Microsoft .NET 8.0.34 - Windows Server Hosting", "Microsoft .NET Runtime - 9.0.8 (x86)", "Microsoft .NET Runtime - 10.0.6 (x64)", "Microsoft .NET Framework 4.8 SDK" }.Select(n => Programm(n, "64.1"))))));
+        Assert.Equal([(".NET 6", "12.11.2024", "W1"), (".NET 8", "10.11.2026", "W1"), (".NET 9", "10.11.2026", "W1")],
+            b.Zeilen.Where(z => z.Produkt.StartsWith(".NET", StringComparison.Ordinal)).Select(z => (z.Produkt, z.Termin.Anzeige, Assert.Single(z.Worker))));
+    }
+
+    [Fact]
+    public void Citrix_Workspace_App_zaehlt_nur_mit_dem_Hauptprogramm()
+    {
+        var b = Support(Heute, Worker("W1", Version(programme: string.Join(',', Programm("Citrix Workspace 2409", "24.9.0.1"), Programm("Citrix Workspace (DV)", "1"), Programm("Citrix Workspace (USB)", "2"), Programm("Citrix Workspace(SSON)", "3"),
+            Programm("Citrix Workspace Inside", "4"), Programm("Citrix Workspace Environment Management Console", "5")))));
+        Assert.Equal(["Citrix Workspace App 24.9.0.1"], b.OhneTermin);
+    }
+
     [Theory]
     [InlineData("6.3.9600.1", "Server", "Windows Server 2012 R2 Standard")]
     [InlineData("10.0.19044.1", "Client", "Windows 10 Enterprise")]

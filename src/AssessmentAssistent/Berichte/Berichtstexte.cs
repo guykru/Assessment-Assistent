@@ -63,7 +63,7 @@ public static class Berichtstexte
 
     /// <summary>Zeitraum der Ereignisse. Kürzere Protokolle stehen immer dabei.</summary>
     public static string Zeitraum(Stabilitaet s) => $"{Anzahl(s.TageGewaehlt, "Tag", "Tage")} gewählt" + (s.KuerzereWorker == 0 ? ""
-        : $", {Anzahl(s.KuerzereWorker, "Worker reicht", "Worker reichen")} weniger weit zurück, am kürzesten {Anzahl((int)s.KuerzesteTage!.Value, "Tag", "Tage")}");
+        : $", {Anzahl(s.KuerzereWorker, "Worker reicht", "Worker reichen")} weniger weit zurück, am kürzesten {(s.KuerzesteTage < 1 ? "weniger als 1 Tag" : Anzahl((int)s.KuerzesteTage!.Value, "Tag", "Tage"))}");
 
     public static string Schwelle(Schwellen s) => $"Schwelle für Ereignisse: {Vorgabetext.Schwelle(s)}, Erfahrungswert fleXunite";
 

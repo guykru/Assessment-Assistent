@@ -171,6 +171,20 @@ public sealed class EreignisseTests
         Assert.Equal((Status.Erfuellt, "CTX-W002: gelesen 9 von 14 Tagen"), (e.Status, e.Grund));
     }
 
+    [Theory]
+    [InlineData(0.5, "weniger als 1")]
+    [InlineData(1.0, "1")]
+    public void Weniger_als_ein_Tag_ist_nicht_null(double tage, string text) =>
+        Assert.Equal($"CTX-W001: gelesen {text} von 14 Tagen", Eines(Bei(Absturz, 1000), W(1).Zeitraum("Application", tage)).Grund);
+
+    [Fact]
+    public void Bericht_nennt_weniger_als_einen_Tag()
+    {
+        static string Kurz(double tage) => AssessmentAssistent.Berichte.Berichtstexte.Zeitraum(new(3, 14, 1, tage, [], new()));
+        Assert.Equal("14 Tage gewählt, 1 Worker reicht weniger weit zurück, am kürzesten weniger als 1 Tag", Kurz(0.5));
+        Assert.EndsWith("am kürzesten 1 Tag", Kurz(1.0));
+    }
+
     [Fact]
     public void Protokoll_nicht_lesbar()
     {
@@ -309,7 +323,7 @@ public sealed class EreignisseTests
     public void Leeres_Protokoll_reicht_null_Tage_zurueck()
     {
         var e = Eines(Bei(Absturz, 1000), W(1).Zeitraum("Application", null));
-        Assert.Equal((Status.Erfuellt, "CTX-W001: gelesen 0 von 14 Tagen"), (e.Status, e.Grund));
+        Assert.Equal((Status.Erfuellt, "CTX-W001: gelesen weniger als 1 von 14 Tagen"), (e.Status, e.Grund));
     }
 
     /// <summary>Von weiteren Workern liest der Sammler nur Ereignisse, also nicht, ob das Gerät ein Server 2025 ist.</summary>

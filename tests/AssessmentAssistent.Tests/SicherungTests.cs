@@ -65,9 +65,9 @@ public sealed class SicherungTests : IDisposable
     public void Neuere_Datenbank()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("PRAGMA user_version = 9");
+        _test.Fuehre("PRAGMA user_version = 10");
         Assert.Contains("neueren Version der App", Assert.Throws<Abgelehnt>(_test.Db.Anlegen).Message);
-        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(10, _test.Zahl("PRAGMA user_version"));
         Assert.Single(_akten.Alle());
     }
 
@@ -75,7 +75,7 @@ public sealed class SicherungTests : IDisposable
     private void SetzeStand1()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemOhneRolle} ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; DROP TABLE ki_hinweis; ALTER TABLE akte DROP COLUMN ki_erlaubt; PRAGMA user_version = 1");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public sealed class SicherungTests : IDisposable
         SetzeStand1();
         _test.Db.Anlegen();
         _test.Db.Anlegen(); // Ein zweiter Start ändert nichts mehr
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         Assert.Equal(("Muster AG", false), (_akten.Alle().Single().Name, _akten.Alle().Single().KiErlaubt));
         Assert.Contains("ki_hinweis", _test.Tabellen());
     }
@@ -93,9 +93,9 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_2_wird_ergaenzt()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; UPDATE akte SET ki_erlaubt = 1; PRAGMA user_version = 2");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemOhneRolle} ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; DROP TABLE bericht; UPDATE akte SET ki_erlaubt = 1; PRAGMA user_version = 2");
         _test.Db.Anlegen();
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         Assert.True(_akten.Alle().Single().KiErlaubt);
         Assert.Contains("bericht", _test.Tabellen());
     }
@@ -104,11 +104,30 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_3_wird_ergaenzt()
     {
         _akten.Anlegen("Muster AG");
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version = 3");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemOhneRolle} ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version = 3");
         _test.Db.Anlegen();
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         Assert.Contains("nicht_im_bericht", _test.Tabellen());
         Assert.Single(_akten.Alle());
+    }
+
+    /// <summary>Bis Stand 8 gab es ein System je Import nur einmal. Beim Umbau darf nichts verloren gehen, was an ihm hängt.</summary>
+    [Fact]
+    public void Datenbank_mit_Stand_8_wird_umgebaut()
+    {
+        var id = _akten.Anlegen("Muster AG").Id;
+        var importe = new Importe(_test.Db);
+        ZipBauer Zip() => new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Worker").Bereich("CTX-W001", "defender", new { Wert = 1 }).Rolle("Verwaltungsserver").Bereich("MGMT-01", "ad", new { Wert = 2 });
+        importe.Importieren(id, SammlerZip.Lesen(new MemoryStream(Zip().Bauen())), false);
+        string Stand() => System.Text.Json.JsonSerializer.Serialize(importe.Daten(id));
+        var vorher = Stand();
+        _test.Fuehre($"{TestDatenbank.SystemMitRolle} PRAGMA user_version = 8");
+        _test.Db.Anlegen();
+        Assert.Equal((9, 0), (_test.Zahl("PRAGMA user_version"), _test.Zahl("SELECT COUNT(*) FROM pragma_foreign_key_check")));
+        Assert.Equal(vorher, Stand());
+        importe.Importieren(id, SammlerZip.Lesen(new MemoryStream(Zip().Format(3).Rolle("Server").Bereich("MGMT-01", "version", new { }).Bauen())), true);
+        Assert.Equal(["Worker", "Server", "Verwaltungsserver"], importe.Daten(id).Select(s => s.Modus));
+        Assert.Equal(3, _test.Zahl("SELECT COUNT(*) FROM bereich")); // Das ersetzte ZIP ist ganz weg, der Bezug wirkt weiter
     }
 
     /// <summary>Systeme von früher nennen keine Rolle. Für sie gilt der Modus des Imports.</summary>
@@ -118,9 +137,9 @@ public sealed class SicherungTests : IDisposable
         var id = _akten.Anlegen("Muster AG").Id;
         var importe = new Importe(_test.Db);
         importe.Importieren(id, SammlerZip.Lesen(new MemoryStream(new ZipBauer().Bereich("CTX-W001", "defender", new { }).Bauen())), false);
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; PRAGMA user_version = 6");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemOhneRolle} PRAGMA user_version = 6");
         _test.Db.Anlegen();
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         Assert.Equal(("CTX-W001", "Worker"), (importe.Daten(id).Single().System, importe.Daten(id).Single().Modus));
         Assert.Equal("Worker", importe.Alle(id).Single().Systeme.Single().Rolle);
     }
@@ -130,10 +149,10 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_5_wird_ergaenzt()
     {
         var id = _akten.Anlegen("Muster AG").Id;
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; PRAGMA user_version = 5");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemOhneRolle} ALTER TABLE bewertung DROP COLUMN listen; PRAGMA user_version = 5");
         _test.Fuehre($"INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES({id}, '2026-12-26T09:00:00Z', '0.5', 'x', '{{}}')");
         _test.Db.Anlegen();
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         Assert.Null(new Bewertungen(_test.Db).Aktuelle(id)!.Listen);
     }
 
@@ -142,10 +161,10 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_4_wird_ergaenzt()
     {
         var id = _akten.Anlegen("Muster AG").Id;
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; PRAGMA user_version = 4");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemOhneRolle} ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; PRAGMA user_version = 4");
         _test.Fuehre($"INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen) VALUES({id}, '2026-12-26T09:00:00Z', '0.5', 'x', '{{}}')");
         _test.Db.Anlegen();
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         Assert.Null(new Bewertungen(_test.Db).Aktuelle(id)!.Grenzwerte);
         new Einstellungen(_test.Db).SpeichereGrenzwerte(new(SupportTage: 100));
         Assert.Equal(100, new Einstellungen(_test.Db).Grenzwerte(id).SupportTage);
@@ -156,10 +175,10 @@ public sealed class SicherungTests : IDisposable
     public void Datenbank_mit_Stand_7_wird_ergaenzt()
     {
         var id = _akten.Anlegen("Muster AG").Id;
-        _test.Fuehre("ALTER TABLE bewertung DROP COLUMN programme; PRAGMA user_version = 7");
+        _test.Fuehre($"ALTER TABLE bewertung DROP COLUMN programme; {TestDatenbank.SystemMitRolle} PRAGMA user_version = 7");
         _test.Fuehre($"INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen, grenzwerte) VALUES({id}, '2026-12-26T09:00:00Z', '0.5', 'x', '{{}}', '{{\"SupportTage\":100}}')");
         _test.Db.Anlegen();
-        Assert.Equal(8, _test.Zahl("PRAGMA user_version"));
+        Assert.Equal(9, _test.Zahl("PRAGMA user_version"));
         var b = new Bewertungen(_test.Db).Aktuelle(id)!;
         Assert.Null(b.Programme);
         Assert.Equal((100, 14, 7), (b.Grenzwerte!.SupportTage, b.Grenzwerte.LueckenTage, b.Grenzwerte.ListeTage));
