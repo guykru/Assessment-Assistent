@@ -9,5 +9,13 @@ einzelheiten: ad/Gruppen/OrganisationsAdmins/Namen
 schwere: hoch
 begruendung: 'Die Gruppe hat Rechte in der ganzen Gesamtstruktur. Laut Microsoft gehört im Alltag höchstens das eingebaute Konto Administrator hinein.'
 massnahme: 'Alle Konten ausser dem eingebauten Administrator entfernen und nur für die Dauer einer Arbeit aufnehmen.'
+schritte:
+  - 'Pro Konto klären, wofür es die Rechte in der ganzen Gesamtstruktur braucht. Konten mit weiteren Befunden zuerst ansehen.'
+  - 'Bei Dienstkonten klären, welcher Dienst sie nutzt, und gezielte Rechte einrichten.'
+  - 'Alle Konten ausser dem eingebauten Administrator entfernen. Für eine Arbeit nur vorübergehend aufnehmen.'
+  - 'Eine Meldung einrichten, wenn sich die Mitglieder der Gruppe ändern.'
+risiko: 'Dienste und geplante Aufgaben, die mit einem dieser Konten laufen, können ausfallen.'
+pruefbefehl: 'Get-ADGroupMember ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-519") -Server (Get-ADForest).RootDomain -Recursive'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/implementing-least-privilege-administrative-models
 stand_der_quelle: 2026-12-26

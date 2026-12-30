@@ -9,5 +9,13 @@ einzelheiten: mandant/MfaAdministratoren/Ausnahmen
 schwere: hoch
 begruendung: 'Ein gestohlenes Kennwort genügt sonst für weitreichende Rechte. Geprüft werden 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Mehrstufige Anmeldung für alle 14 Rollen per bedingtem Zugriff verlangen, für alle Anwendungen. Zwei Notfallkonten ausnehmen und die Wirkung zuerst im Berichtsmodus prüfen.'
+schritte:
+  - 'Zwei Notfallkonten bereitstellen und prüfen (ENT-007).'
+  - 'Unter «Entra ID > Conditional Access > Policies» eine Richtlinie für die 14 Rollen und alle Ressourcen anlegen, mit «Require multifactor authentication».'
+  - 'Mit «Report-only» beginnen, die Wirkung in den Anmeldeprotokollen prüfen und erst danach auf «On» stellen.'
+  - 'Als nächsten Schritt Verfahren verlangen, die gegen Phishing schützen, zum Beispiel Passkeys.'
+risiko: 'Zwei Notfallkonten ausnehmen, sonst sperrt ein Fehler in der Richtlinie alle Administratoren aus. Skripte mit einem dieser Konten können ausfallen.'
+pruefbefehl: 'Get-MgIdentityConditionalAccessPolicy | Select-Object DisplayName, State'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-old-require-mfa-admin
 stand_der_quelle: 2026-11-17

@@ -63,7 +63,10 @@ public sealed class ZipBauer
 
     private void Schreibe(ZipArchive zip, string pfad, byte[] inhalt)
     {
-        using var s = zip.CreateEntry(_rueckstrich ? pfad.Replace('/', '\\') : pfad).Open();
+        var eintrag = zip.CreateEntry(_rueckstrich ? pfad.Replace('/', '\\') : pfad);
+        // Feste Zeit: Sonst unterscheiden sich zwei gleiche ZIP, wenn dazwischen eine Sekundengrenze liegt.
+        eintrag.LastWriteTime = new(2026, 12, 26, 9, 0, 0, TimeSpan.Zero);
+        using var s = eintrag.Open();
         s.Write(inhalt);
     }
 }

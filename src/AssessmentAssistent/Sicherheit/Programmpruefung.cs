@@ -168,7 +168,7 @@ public static partial class Programmpruefung
         var massnahme = $"{p.Name} {Auf(ab, p.Art == Produkt.Windows ? "Build" : "Version")} aktualisieren und den Updateweg{image} prüfen.";
 
         var regel = new Regel(p.Id, $"{p.Name} hat bekannte Sicherheitslücken", Bereich, [Bewerter.Worker, Bewerter.Server], null, [], null, schwere, begruendung, massnahme,
-            beleg?.Quelle ?? Verzeichnis, beleg?.StandDerQuelle ?? Einteilung, true) { Programm = new(p.Name, frist) };
+            beleg?.Quelle ?? Verzeichnis, beleg?.StandDerQuelle ?? Einteilung, true) { Programm = new(p.Name, frist), Aufwand = Aufwand.Mittel, Schritte = Schritte(p, ab, image.Length > 0) };
         var grund = string.Join("; ", einzeln.Where(e => e.Status is Status.Abweichend or Status.Erfuellt && e.Grund.Length > 0).Select(e => e.Grund).Distinct().Order(StringComparer.Ordinal).Prepend(Bewerter.Luecken(einzeln)).Where(t => t.Length > 0));
         if (einzeln.Length == 0) (status, grund) = (Status.NichtPruefbar, "ZIP «Worker» fehlt");
         return new(regel, status, Bewerter.Werte(einzeln), grund, Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln)
@@ -176,6 +176,14 @@ public static partial class Programmpruefung
             Luecken = luecken.Length == 0 ? null : [.. luecken.Take(HoechstensGenannt)], LueckenGesamt = luecken.Length, LueckenAusgenutzt = ausgenutzt, BehobenAb = ab,
         };
     }
+
+    /// <summary>Immer dieselben Schritte. Was am Produkt besonders ist, steht im Hinweis der Begründung.</summary>
+    private static string[] Schritte(Produkt p, string? ab, bool image) =>
+    [
+        $"Klären, wie {p.Name} heute aktualisiert wird{(image ? " und ob das Image denselben Weg nutzt" : "")}.",
+        $"{(image ? "Im Image" : "Auf einem System")} {Auf(ab, p.Art == Produkt.Windows ? "Build" : "Version")} aktualisieren und mit einer Testgruppe prüfen.",
+        image ? "Das Image verteilen und die Systeme danach neu lesen." : "Auf die übrigen Systeme verteilen und sie danach neu lesen.",
+    ];
 
     private static string Auf(string? ab, string was) => ab is null ? "auf die neuste Version" : ab.StartsWith("neuer als", StringComparison.Ordinal) ? $"auf {(was == "Build" ? "einen Build" : "eine Version")} {ab}" : $"auf {was} {ab} oder neuer";
 

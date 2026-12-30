@@ -16,5 +16,12 @@ nur_wenn:
 schwere: tief
 begruendung: Der Profilcontainer enthält die Office-Daten bereits. Microsoft empfiehlt einen einzigen Container, ausser eine Trennung ist begründet.
 massnahme: Klären, ob die Trennung gewollt ist, zum Beispiel wegen Speicherort oder Grösse. Wenn nicht, die Rückkehr zu einem Container planen und testen.
+schritte:
+  - 'Klären, warum der Office-Container eingerichtet wurde, zum Beispiel wegen Speicherort oder Grösse.'
+  - 'Ohne guten Grund die Rückkehr zu einem Container planen, samt Platz im Profilspeicher.'
+  - 'Mit einer kleinen Gruppe testen: Outlook, OneDrive und Teams bauen ihre lokalen Daten neu auf.'
+risiko: 'Nach dem Ausschalten lädt Outlook das Postfach neu. Das belastet Netzwerk und Speicher.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC | Select-Object Enabled, VHDLocations, IncludeOutlook, IncludeOneDrive, IncludeTeams'
+aufwand: gross
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
 stand_der_quelle: 2026-11-09

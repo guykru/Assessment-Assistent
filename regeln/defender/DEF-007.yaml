@@ -12,5 +12,12 @@ nur_wenn:
 schwere: hoch
 begruendung: Ohne Manipulationsschutz lassen sich Echtzeitschutz, Cloudschutz und Ausschlüsse auf dem System verändern oder abschalten. Microsoft empfiehlt ihn auch für virtuelle Desktops.
 massnahme: Manipulationsschutz im Microsoft-Defender-Portal oder in Intune einschalten. Dafür muss das System in Defender for Endpoint eingebunden sein.
+schritte:
+  - 'Prüfen, ob die Systeme in Defender for Endpoint eingebunden sind. Ohne das lässt sich der Schutz nicht zentral einschalten.'
+  - 'Vorher alle nötigen Änderungen an Defender abschliessen und klären, welche Skripte Einstellungen von Defender ändern.'
+  - 'Den Manipulationsschutz im Microsoft-Defender-Portal oder in Intune einschalten.'
+risiko: 'Skripte und lokale Änderungen an geschützten Einstellungen von Defender wirken danach nicht mehr.'
+pruefbefehl: 'Get-MpComputerStatus | Select-Object IsTamperProtected, AMRunningMode'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02

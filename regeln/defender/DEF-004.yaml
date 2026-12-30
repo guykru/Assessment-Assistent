@@ -76,6 +76,13 @@ nur_wenn:
 schwere: hoch
 begruendung: Dateien dieses Typs prüft Defender nirgends auf dem Gerät. Microsoft führt sie als Dateitypen, die nicht ausgeschlossen werden sollen.
 massnahme: Ausschluss des Dateityps entfernen. Ist er für ein Programm nötig, stattdessen die einzelne Datei mit vollem Pfad ausschliessen.
+schritte:
+  - 'Klären, welches Programm Dateien dieses Typs braucht und wer den Ausschluss verlangt hat.'
+  - 'Den Dateityp dort entfernen, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Extension Exclusions».'
+  - 'Ist ein Ausschluss nötig, stattdessen die einzelne Datei mit vollem Pfad ausschliessen.'
+risiko: 'Programme, die viele Dateien dieses Typs öffnen, können langsamer werden. Zuerst auf einem System testen.'
+pruefbefehl: '(Get-MpPreference).ExclusionExtension'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
 stand_der_quelle: 2026-12-20
 herkunft:

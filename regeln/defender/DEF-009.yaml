@@ -12,6 +12,11 @@ nur_wenn:
 schwere: hoch
 begruendung: Downloads und Anhänge sind ein häufiger Weg für Schadsoftware. Microsoft empfiehlt, sie auch auf virtuellen Desktops zu prüfen.
 massnahme: Richtlinie «Scan all downloaded files and attachments» auf «Enabled» stellen.
+schritte:
+  - 'Die Einstellung dort ändern, wo sie herkommt. Bei Gruppenrichtlinien steht sie unter «Windows-Komponenten > Microsoft Defender Antivirus > Real-time Protection»: «Scan all downloaded files and attachments» auf «Enabled» stellen.'
+  - 'Auf einem System den gelesenen Wert prüfen. Erwartet ist DisableIOAVProtection «False».'
+pruefbefehl: 'Get-MpPreference | Select-Object DisableIOAVProtection'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
 herkunft:

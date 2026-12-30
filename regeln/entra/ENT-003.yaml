@@ -9,5 +9,13 @@ einzelheiten: mandant/MfaAlle/Ausnahmen
 schwere: hoch
 begruendung: 'Ein einzelnes Konto ohne zweiten Faktor genügt für den Einstieg in den Mandanten. Eine mehrstufige Anmeldung, die pro Benutzer eingeschaltet ist, liest der Sammler nicht.'
 massnahme: 'Eine Richtlinie für bedingten Zugriff für alle Benutzer und alle Anwendungen einrichten. Zwei Notfallkonten ausnehmen und die Wirkung zuerst im Berichtsmodus prüfen.'
+schritte:
+  - 'Prüfen, wie viele Benutzer schon ein zweites Verfahren registriert haben, und die übrigen dazu auffordern.'
+  - 'Unter «Entra ID > Conditional Access > Policies» eine Richtlinie für alle Benutzer und alle Ressourcen anlegen.'
+  - 'Mit «Report-only» beginnen und die Wirkung prüfen, vor allem bei Dienstkonten und Geräten in Sitzungszimmern.'
+  - 'Danach auf «On» stellen und den Helpdesk vorbereiten.'
+risiko: 'Zwei Notfallkonten ausnehmen, sonst sperrt ein Fehler in der Richtlinie alle Administratoren aus. Dienstkonten ohne zweites Verfahren können ausfallen.'
+pruefbefehl: 'Get-MgIdentityConditionalAccessPolicy | Select-Object DisplayName, State'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#users-have-strong-authentication-methods-configured
 stand_der_quelle: 2026-11-16

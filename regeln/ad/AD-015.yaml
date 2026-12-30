@@ -8,5 +8,12 @@ sollwert: 8
 schwere: mittel
 begruendung: 'Kurze Kennwörter lassen sich leichter erraten. Microsoft empfiehlt mindestens 8 Zeichen.'
 massnahme: 'Minimale Kennwortlänge in der Kennwortrichtlinie der Domäne auf mindestens 8 setzen.'
+schritte:
+  - 'Benutzer rechtzeitig informieren und zu Kennwortsätzen raten. Sie sind lang und leichter zu merken.'
+  - '«Minimale Kennwortlänge» in der Richtlinie der Domäne auf mindestens 8 stellen, unter «Windows-Einstellungen > Sicherheitseinstellungen > Kontorichtlinien > Kennwortrichtlinien».'
+  - 'Kennwörter von Dienstkonten und alten Geräten getrennt prüfen. Die neue Länge gilt erst beim nächsten Wechsel.'
+risiko: 'Vergessene Kennwörter und gesperrte Konten können am Anfang zunehmen.'
+pruefbefehl: 'Get-ADDefaultDomainPasswordPolicy'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/minimum-password-length
 stand_der_quelle: 2026-12-01

@@ -8,5 +8,12 @@ sollwert: 0
 schwere: mittel
 begruendung: 'Gewöhnliche Benutzer sollen keine eigenen Computer in der Domäne registrieren können.'
 massnahme: 'ms-DS-MachineAccountQuota auf 0 setzen. Vorher klären, wer Computer aufnimmt, und dieses Recht gezielt vergeben.'
+schritte:
+  - 'Klären, wer Computer in die Domäne aufnimmt, auch automatische Abläufe wie die Bereitstellung von Citrix-Workern.'
+  - 'Diesen Konten das Recht gezielt auf der nötigen Organisationseinheit geben.'
+  - 'Danach ms-DS-MachineAccountQuota an der Domäne auf 0 stellen, zum Beispiel im ADSI-Editor.'
+risiko: 'Abläufe, die mit einem gewöhnlichen Konto Computer aufnehmen, scheitern danach.'
+pruefbefehl: 'Get-ADObject (Get-ADDomain).DistinguishedName -Properties ms-DS-MachineAccountQuota'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
 stand_der_quelle: 2026-12-09

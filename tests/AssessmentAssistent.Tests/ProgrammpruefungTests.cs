@@ -46,6 +46,7 @@ public sealed class ProgrammpruefungTests
         Assert.Equal(["CVE-0000-0001", "CVE-0000-0002"], e.Luecken!.Select(l => l.Cve));
         Assert.Equal("Beispiel Browser hat bekannte Sicherheitslücken", e.Regel.Titel);
         Assert.Equal("Beispiel Browser auf Version 2.1 oder neuer aktualisieren und den Updateweg im Image prüfen.", e.Regel.Massnahme);
+        Assert.Equal(["Klären, wie Beispiel Browser heute aktualisiert wird und ob das Image denselben Weg nutzt.", "Im Image auf Version 2.1 oder neuer aktualisieren und mit einer Testgruppe prüfen.", "Das Image verteilen und die Systeme danach neu lesen."], e.Regel.Schritte!);
         Assert.Equal("Für die gelesene Version sind 2 Sicherheitslücken bekannt, die der Hersteller in neueren Versionen behoben hat.", e.Regel.Begruendung);
         Assert.Equal(("programm", true, 14), (e.Regel.Bereich, e.Regel.Erfahrungswert, e.Regel.Programm!.Frist));
         var zeile = Assert.Single(bild.Offen);

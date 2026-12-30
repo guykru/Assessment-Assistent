@@ -12,6 +12,13 @@ nur_wenn:
 schwere: hoch
 begruendung: Die Verhaltensüberwachung erkennt Schadsoftware an dem, was ein laufendes Programm tut. Microsoft empfiehlt sie auch für virtuelle Desktops.
 massnahme: Richtlinie «Turn on behavior monitoring» auf «Enabled» stellen.
+schritte:
+  - 'Klären, ob die Überwachung wegen eines Leistungsproblems ausgeschaltet wurde.'
+  - 'Die Einstellung dort ändern, wo sie herkommt. Bei Gruppenrichtlinien steht sie unter «Windows-Komponenten > Microsoft Defender Antivirus > Real-time Protection»: «Turn on behavior monitoring» auf «Enabled» stellen.'
+  - 'Zuerst auf einem System mit den Fachanwendungen testen, danach verteilen.'
+risiko: 'Einzelne Fachanwendungen können auffallen und blockiert werden.'
+pruefbefehl: 'Get-MpPreference | Select-Object DisableBehaviorMonitoring'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
 herkunft:

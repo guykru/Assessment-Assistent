@@ -46,8 +46,26 @@ public sealed class EinstellungsregelnTests
         Assert.All(Regeln, r => Assert.StartsWith("https://learn.microsoft.com/en-us/", r.Quelle));
 
     [Fact]
+    public void Jede_Regel_nennt_Schritte_und_Aufwand()
+    {
+        Assert.Equal(72, Regeln.Count());
+        Assert.All(Regeln, r => { Assert.InRange(r.Schritte?.Count ?? 0, 2, 4); Assert.NotNull(r.Aufwand); });
+        Assert.All(Satz.Regeln.Where(r => r.Ereignis is not null), r => Assert.Null(r.Aufwand));
+        // Was der Berater liest, passt auf eine Bildschirmbreite oder zwei
+        Assert.All(Regeln, r => Assert.All(r.Schritte!.Append(r.Risiko ?? ""), t => Assert.True(t.Length <= 280, $"{r.Id}: {t.Length} Zeichen")));
+    }
+
+    /// <summary>Verweise auf andere Regeln in den Schritten müssen auf vorhandene Regeln zeigen.</summary>
+    [Fact]
+    public void Verweise_in_Schritten_stimmen()
+    {
+        var ids = Satz.Regeln.Select(r => r.Id).ToHashSet();
+        Assert.All(Regeln, r => Assert.All(System.Text.RegularExpressions.Regex.Matches(string.Join(" ", r.Schritte!), @"\b(DEF|FSL|VER|AD|ENT|EVT)-\d{3}\b"), m => Assert.Contains(m.Value, ids)));
+    }
+
+    [Fact]
     public void Schweizer_Rechtschreibung() =>
-        Assert.All(Regeln, r => Assert.DoesNotContain("ß", $"{r.Titel} {r.Begruendung} {r.Massnahme}"));
+        Assert.All(Regeln, r => Assert.DoesNotContain("ß", $"{r.Titel} {r.Begruendung} {r.Massnahme} {string.Join(" ", r.Schritte!)} {r.Risiko}"));
 
     private static Einzelergebnis PruefeAd(string id, string ad) => Pruefer.Pruefe(Regeln.Single(r => r.Id == id), new("MGMT-01", "Verwaltungsserver",
         new Dictionary<string, Bereichsstand> { ["ad"] = new(Bereichsstand.Gelesen, "", []) }, new Dictionary<string, JsonElement> { ["ad"] = JsonDocument.Parse(ad).RootElement }));

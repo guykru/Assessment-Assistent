@@ -67,6 +67,13 @@ nur_wenn:
 schwere: hoch
 begruendung: Dateien, die dieses Programm öffnet, prüft Defender nicht. Microsoft führt es unter den Programmen, die nicht ausgeschlossen werden sollen.
 massnahme: Ausschluss entfernen. Ist er für eine Fachanwendung nötig, nur deren eigenes Programm mit vollem Pfad ausschliessen.
+schritte:
+  - 'Klären, für welche Fachanwendung das Programm ausgenommen wurde.'
+  - 'Den Ausschluss dort entfernen, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Process Exclusions».'
+  - 'Ist ein Ausschluss nötig, nur das eigene Programm der Fachanwendung mit vollem Pfad eintragen.'
+risiko: 'Die Fachanwendung kann langsamer werden. Zuerst mit ihr auf einem System testen.'
+pruefbefehl: '(Get-MpPreference).ExclusionProcess'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
 stand_der_quelle: 2026-12-20
 herkunft:

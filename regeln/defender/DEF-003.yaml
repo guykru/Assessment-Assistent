@@ -36,6 +36,14 @@ nur_wenn:
 schwere: hoch
 begruendung: Schadsoftware bleibt in diesen Ordnern unerkannt. Microsoft führt sie als Ordner, die nicht ausgeschlossen werden sollen.
 massnahme: Ausschluss entfernen. Ist er für ein Programm nötig, nur die einzelne Datei oder den genauen Ordner ausschliessen und den Grund festhalten.
+schritte:
+  - 'Klären, welches Programm den Ordner braucht und wer den Ausschluss verlangt hat.'
+  - 'Den Ausschluss dort entfernen, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Path Exclusions».'
+  - 'Ist ein Ausschluss nötig, nur die einzelne Datei mit vollem Pfad eintragen und den Grund festhalten.'
+  - 'Danach den Ordner einmal vollständig prüfen lassen. Bisher blieb Schadsoftware dort unerkannt.'
+risiko: 'Ein Programm, das den Ordner stark nutzt, kann langsamer werden. Zuerst auf einem System testen.'
+pruefbefehl: '(Get-MpPreference).ExclusionPath'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
 stand_der_quelle: 2026-12-20
 herkunft:
