@@ -253,6 +253,7 @@ async function durchlauf(page, app) {
 
   // Text ändern
   await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
   await klick('Text bearbeiten');
   await page.getByLabel('Titel').fill('Eigener Titel & mehr');
   await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
@@ -271,6 +272,7 @@ async function durchlauf(page, app) {
   await titel('Wo stehen die Kunden?');
   await page.goBack();
   await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
   await klick('Text bearbeiten');
   await menue('Übersicht').click();
   await titel('Wo stehen die Kunden?'); // Ohne Änderung fragt die App nicht
@@ -284,6 +286,7 @@ async function durchlauf(page, app) {
 
   // Akzeptieren braucht eine Begründung
   await befunde().filter({ hasText: 'Erfundener Befund drei' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Erfundener Befund drei' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
   await klick('Bewusst akzeptieren');
   await klick('Akzeptieren');
   await text('Bitte begründen, warum die Abweichung akzeptiert ist.');
