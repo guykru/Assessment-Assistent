@@ -43,6 +43,14 @@ try {
 }
 finally { Remove-Item -LiteralPath $ziel -Recurse -Force }
 
+# 2a. Feldnamen, die Windows zu den Ereignissen mitliefert
+$felder = [ordered]@{ 'Microsoft-Windows-Kernel-Power' = 41; 'Service Control Manager' = 7000, 7001; 'Microsoft-Windows-GroupPolicy' = 1058, 1129; 'Microsoft-Windows-Resource-Exhaustion-Detector' = 2004
+    'Microsoft-Windows-User Profiles Service' = 1530; 'disk' = 153; 'Microsoft-Windows-Ntfs' = 55; 'Ntfs' = 55; 'Microsoft-Windows-Windows Defender' = 1008, 1116, 1117, 1118, 1119, 2001, 2003, 3002, 5013 }
+foreach ($q in $felder.Keys) {
+    try { $l = Get-WinEvent -ListProvider $q } catch { Write-Host "$q fehlt: $($_.Exception.Message)"; continue }
+    foreach ($id in $felder[$q]) { foreach ($v in @($l.Events | Where-Object { $_.Id -eq $id })) { Write-Host "$q $id v$($v.Version): $($v.Template -replace '\s+', ' ')" } }
+}
+
 # 2b. Verwaltungsserver mit einer Freigabe auf diesem Rechner. Ohne Verzeichnis darf nichts als verwaist gelten.
 . "$wurzel\sammler\Sammler.ps1"
 $a = @(Get-Addindateien @("$env:SystemRoot\System32\kernel32.dll", 'C:\gibt-es-nicht\fehlt.dll'))
