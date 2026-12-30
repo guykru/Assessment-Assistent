@@ -249,7 +249,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         Verlange(v.Lies("SELECT titel FROM bearbeitung WHERE titel IS NOT NULL", r => r.GetString(0)).All(t => t.Length <= Bearbeitungen.LaengsterTitel));
 
         foreach (var text in v.Lies("SELECT schwellen FROM bewertung", r => r.GetString(0)))
-            Verlange(JsonSerializer.Deserialize<Schwellen>(text, Streng) is { MindestensAnzahl: > 0, MindestensWorker: > 0 });
+            Verlange(JsonSerializer.Deserialize<Schwellen>(text, Streng) is { MindestensAnzahl: > 0, MindestensWorker: > 0, MindestensTage: null or (>= 1 and <= 30) });
         foreach (var text in v.Lies("SELECT grenzwerte FROM bewertung WHERE grenzwerte IS NOT NULL", r => r.GetString(0)))
             Verlange(JsonSerializer.Deserialize<Grenzwerte>(text, Streng) is not null);
         foreach (var text in v.Lies("SELECT listen FROM bewertung WHERE listen IS NOT NULL", r => r.GetString(0)))

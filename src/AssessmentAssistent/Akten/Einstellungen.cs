@@ -10,6 +10,8 @@ public sealed class Einstellungen(Datenbank db)
 {
     private const string Schluessel = "schwellen", Signaturschluessel = "signatur", Grenzschluessel = "grenzwerte";
 
+    private const int Mindestdauer = 7;
+
     public Schwellen Lesen()
     {
         using var v = db.Oeffnen();
@@ -17,12 +19,13 @@ public sealed class Einstellungen(Datenbank db)
     }
 
     internal static Schwellen Lesen(SqliteConnection v) =>
-        v.Lies("SELECT wert FROM einstellung WHERE schluessel=$1", r => JsonSerializer.Deserialize<Schwellen>(r.GetString(0)), Schluessel)
-            .SingleOrDefault() ?? new();
+        (v.Lies("SELECT wert FROM einstellung WHERE schluessel=$1", r => JsonSerializer.Deserialize<Schwellen>(r.GetString(0)), Schluessel)
+            .SingleOrDefault() ?? new()) is var s && s.MindestensTage is null ? s with { MindestensTage = Mindestdauer } : s;
 
     public void Speichern(Schwellen s)
     {
         if (s.MindestensWorker < 1 || s.MindestensAnzahl < 1) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (s.MindestensTage is < 1 or > 30) throw new Abgelehnt(400, "Die Mindestdauer muss zwischen 1 und 30 Tagen liegen.");
         if (s.WarnfristTage is < 1 or > 3650) throw new Abgelehnt(400, "Die Warnfrist muss zwischen 1 und 3650 Tagen liegen.");
         Schreiben(Schluessel, JsonSerializer.Serialize(s));
     }

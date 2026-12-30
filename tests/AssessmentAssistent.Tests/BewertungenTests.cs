@@ -182,7 +182,7 @@ public sealed class BewertungenTests : IDisposable
         var satz = RegelLader.Laden(_ordner);
         _bewertungen.Bewerten(_id, satz);
         _einstellungen.Speichern(new Schwellen(MindestensWorker: 5));
-        Assert.Equal(new Schwellen(5, 10, 180), _einstellungen.Lesen());
+        Assert.Equal(new Schwellen(5, 10, 180, 7), _einstellungen.Lesen());
         Assert.Equal(3, _bewertungen.Aktuelle(_id)!.Schwellen.MindestensWorker);
         Assert.Equal(5, _bewertungen.Bewerten(_id, satz).Schwellen.MindestensWorker);
     }
@@ -194,7 +194,7 @@ public sealed class BewertungenTests : IDisposable
     public void Unsinnige_Schwellen_werden_abgelehnt(int worker, int anzahl, int tage)
     {
         Assert.Equal(400, Assert.Throws<Abgelehnt>(() => _einstellungen.Speichern(new(worker, anzahl, tage))).Status);
-        Assert.Equal(new Schwellen(), _einstellungen.Lesen());
+        Assert.Equal(new Schwellen(MindestensTage: 7), _einstellungen.Lesen());
     }
 
     [Fact]

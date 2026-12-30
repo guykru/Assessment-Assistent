@@ -19,6 +19,9 @@ public sealed class EreignisseTests
         ];
         private readonly Dictionary<string, double?> _tage = new() { ["Application"] = 14, ["System"] = 14, ["FSLogix"] = 14 };
         private object? _version, _defender;
+        private int _gewaehlt = 14;
+        private string _aeltester = "2026-12-03T08:00:00";
+        private bool _seitStart;
 
         public Worker Gruppe(string quelle, int id, int anzahl, string programm = "", string modul = "", string code = "", string textklasse = "", string stufe = Fehler)
         {
@@ -52,6 +55,20 @@ public sealed class EreignisseTests
 
         public Worker Zeitraum(string protokoll, double? tage) { _tage[protokoll] = tage; return this; }
 
+        public Worker Gelesen(int gewaehlt, double tage)
+        {
+            _gewaehlt = gewaehlt;
+            foreach (var p in _tage.Keys) _tage[p] = tage;
+            return this;
+        }
+
+        /// <summary>Das Protokoll reicht nur bis zum letzten Start. Ein Abbild mit alten Einträgen erkennt der Sammler, ein leeres die App am ältesten Eintrag.</summary>
+        public Worker NurSeitStart(double tage, bool alteEintraege = true)
+        {
+            (_seitStart, _aeltester) = (alteEintraege, alteEintraege ? _aeltester : "2026-12-24T03:09:00");
+            return Gelesen(14, tage);
+        }
+
         public Worker Geraet(bool? inEntra, bool? inDomaene) { _version = new { Geraet = new { InEntra = inEntra, InDomaene = inDomaene } }; return this; }
         public Worker Windows(string build, string art = "Server") { _version = new { Windows = new { Build = build, InstallationType = art } }; return this; }
 
@@ -63,8 +80,8 @@ public sealed class EreignisseTests
             {
                 ["ereignis"] = JsonSerializer.SerializeToElement(new
                 {
-                    TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
-                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = true, Grund = "", AeltesterEintrag = p.Value is null ? null : "2026-12-03T08:00:00", TageGelesen = p.Value }),
+                    TageGewaehlt = _gewaehlt, LetzterStart = "2026-12-24T03:10:00",
+                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = true, Grund = "", AeltesterEintrag = p.Value is null ? null : _aeltester, TageGelesen = p.Value, SeitStart = _seitStart }),
                     Quellen = _quellen.Select(q => new { q.Quelle, q.Protokoll, q.Ids, q.Gelesen, q.Grund }),
                     Gruppen = _gruppen, Weitere = _weitere,
                 }),
@@ -176,6 +193,63 @@ public sealed class EreignisseTests
     [InlineData(1.0, "1")]
     public void Weniger_als_ein_Tag_ist_nicht_null(double tage, string text) =>
         Assert.Equal($"CTX-W001: gelesen {text} von 14 Tagen", Eines(Bei(Absturz, 1000), W(1).Zeitraum("Application", tage)).Grund);
+
+    private static readonly Schwellen AbSieben = new(MindestensTage: 7);
+
+    [Theory]
+    [InlineData(30, 6.9, Status.NichtPruefbar, "1 System nicht prüfbar: zu wenig gelesen: 6 von 30 Tagen")]
+    [InlineData(30, 0.5, Status.NichtPruefbar, "1 System nicht prüfbar: zu wenig gelesen: weniger als 1 von 30 Tagen")]
+    [InlineData(30, 7.0, Status.Erfuellt, "CTX-W001: gelesen 7 von 30 Tagen")]
+    [InlineData(3, 3.0, Status.Erfuellt, "")]
+    [InlineData(3, 2.9, Status.NichtPruefbar, "1 System nicht prüfbar: zu wenig gelesen: 2 von 3 Tagen")]
+    public void Kein_Ereignis_zaehlt_erst_ab_sieben_Tagen(int gewaehlt, double tage, Status status, string grund)
+    {
+        var e = Eines(Bei(Absturz, 1000), AbSieben, W(1).Gelesen(gewaehlt, tage));
+        Assert.Equal((status, grund), (e.Status, e.Grund));
+    }
+
+    [Fact]
+    public void Was_gefunden_wurde_zaehlt_auch_bei_kurzem_Zeitraum()
+    {
+        Assert.Equal(Status.Abweichend, Eines(Bei("Ntfs", 55, abEinem: true), AbSieben, W(1).Gelesen(30, 0.5).Gruppe("Ntfs", 55, 1)).Status);
+        Assert.Equal(Status.Abweichend, Eines(Bei(Absturz, 1000), AbSieben, Outlook(1, 1).Gelesen(30, 0.5), Outlook(2, 1), Outlook(3, 1)).Status);
+        Assert.Equal(Status.NichtPruefbar, Eines(Bei(Absturz, 1000), AbSieben, Outlook(1, 2).Gelesen(30, 0.5)).Status);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Worker_mit_Protokollen_seit_dem_Neustart_zaehlen_zusammen(bool alteEintraege)
+    {
+        Worker[] Viele(int anzahl) => [.. Enumerable.Range(1, anzahl).Select(i => W(i).NurSeitStart(1, alteEintraege))];
+        var genug = Eines(Bei(Absturz, 1000), AbSieben, Viele(7));
+        Assert.Equal((Status.Erfuellt, 7, "Protokolle von 7 Workern nur seit dem letzten Neustart, zusammen 7 Tage gelesen"), (genug.Status, genug.Geprueft, genug.Grund));
+        var zuWenig = Eines(Bei(Absturz, 1000), AbSieben, Viele(6));
+        Assert.Equal((Status.NichtPruefbar, "6 Systeme nicht prüfbar: zu wenig gelesen: Protokolle nur seit dem letzten Neustart, zusammen 6 statt 7 Tage"), (zuWenig.Status, zuWenig.Grund));
+    }
+
+    [Fact]
+    public void Nur_Worker_mit_Protokollen_seit_dem_Neustart_zaehlen_zusammen()
+    {
+        // Ein gewöhnlicher Worker braucht seine 7 Tage selbst und hilft den anderen nicht
+        var e = Eines(Bei(Absturz, 1000), AbSieben, W(1).Gelesen(14, 6), W(2).NurSeitStart(1), W(3));
+        Assert.Equal([Status.NichtPruefbar, Status.NichtPruefbar, Status.Erfuellt], e.Einzeln.Select(x => x.Status));
+        // Was sich nicht lesen liess, zählt nicht mit
+        Worker[] sieben = [.. Enumerable.Range(1, 7).Select(i => W(i).NurSeitStart(1))];
+        sieben[6].OhneQuelle(Absturz, "Kein Zugriff");
+        Assert.Equal(0, Eines(Bei(Absturz, 1000), AbSieben, sieben).Geprueft);
+    }
+
+    [Fact]
+    public void Es_zaehlt_nur_das_Protokoll_der_Regel() =>
+        Assert.Equal(Status.Erfuellt, Eines(Bei(Absturz, 1000), AbSieben, W(1).Zeitraum("System", 1)).Status);
+
+    [Fact]
+    public void Bericht_nennt_die_Mindestdauer_nur_wenn_sie_galt()
+    {
+        Assert.Equal("Schwelle für Ereignisse: Ab 3 Workern oder 10-mal, «kein Ereignis» erst ab 7 gelesenen Tagen, Erfahrungswert fleXunite", AssessmentAssistent.Berichte.Berichtstexte.Schwelle(AbSieben));
+        Assert.Equal("Schwelle für Ereignisse: Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite", AssessmentAssistent.Berichte.Berichtstexte.Schwelle(new()));
+    }
 
     [Fact]
     public void Bericht_nennt_weniger_als_einen_Tag()

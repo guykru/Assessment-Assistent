@@ -26,4 +26,7 @@ public static class Vorgabetext
     public static string Aus(Programmvorgabe p, string? behobenAb) => behobenAb is null ? $"Keine Lücke, deren Korrektur seit {p.Frist} Tagen bekannt ist" : behobenAb;
 
     public static string Schwelle(Schwellen s) => $"Ab {s.MindestensWorker} {(s.MindestensWorker == 1 ? "Worker" : "Workern")} oder {s.MindestensAnzahl}-mal";
+
+    /// <summary>Leer bei Bewertungen von früher.</summary>
+    public static string Mindestdauer(Schwellen s) => s.MindestensTage is { } tage ? $"«kein Ereignis» erst ab {tage} {(tage == 1 ? "gelesenem Tag" : "gelesenen Tagen")}" : "";
 }

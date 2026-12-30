@@ -12,7 +12,7 @@ public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, 
 public static class Ereignisse
 {
     public const string Bereich = "ereignis";
-    private const string KeinEreignis = "kein Ereignis", UnterDerSchwelle = ", unter der Schwelle";
+    private const string KeinEreignis = "kein Ereignis", UnterDerSchwelle = ", unter der Schwelle", ZuWenigGelesen = "zu wenig gelesen: ";
     private static readonly string[] Stufen = ["Kritisch", "Fehler", "Warnung"];
     // So nennt der Sammler eine Quelle, die es auf dem System gar nicht gibt. Alles andere ist eine echte Lücke.
     private static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
@@ -34,6 +34,9 @@ public static class Ereignisse
         var haeufungen = Haeufungen(b, worker.Where(s => voraussetzung[s] is null).SelectMany(s => Treffer(b, ausnahmen, s, zweifel: false)));
         Haeufung[] auffaellig = [.. haeufungen.Where(h => b.AbEinem || h.JeWorker.Count >= schwellen.MindestensWorker || h.Anzahl >= schwellen.MindestensAnzahl)];
 
+        var dauer = worker.ToDictionary(s => s, s => voraussetzung[s] is { Status: Status.NichtAnwendbar } ? null : Dauer(b, s));
+        var seitStartTage = Math.Round(worker.Where(s => dauer[s] is { SeitStart: true } && Luecke(b, s) is null).Sum(s => dauer[s]!.Tage), 1); // Der Sammler liefert Zehntel
+
         Einzelergebnis[] einzeln = [.. worker.Select(s =>
         {
             var offen = voraussetzung[s];
@@ -43,6 +46,7 @@ public static class Ereignisse
             if (Luecke(b, s) is { } grund) return new(s.System, Status.NichtPruefbar, "", grund);
             if (offen is not null && Treffer(b, ausnahmen, s, zweifel: false).Any()) return new(s.System, Status.NichtPruefbar, "", offen.Value.Grund);
             if (Treffer(b, ausnahmen, s, zweifel: true).Any()) return new(s.System, Status.NichtPruefbar, "", "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen");
+            if (ZuWenig(dauer[s], seitStartTage, schwellen) is { } wenig) return new(s.System, Status.NichtPruefbar, "", ZuWenigGelesen + wenig);
             var darunter = Summe(haeufungen.Select(h => h.JeWorker.GetValueOrDefault(s.System)));
             return new(s.System, Status.Erfuellt, darunter > 0 ? $"{darunter}-mal" : KeinEreignis, "");
         })];
@@ -50,8 +54,12 @@ public static class Ereignisse
         int Zahl(Status s) => einzeln.Count(e => e.Status == s);
         var status = auffaellig.Length > 0 ? Status.Abweichend : Zahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar
             : Zahl(Status.Erfuellt) > 0 ? Status.Erfuellt : Status.NichtAnwendbar;
-        var gruende = new[] { Bewerter.Luecken(einzeln) }.Concat(worker.Where(s => voraussetzung[s] is not { Status: Status.NichtAnwendbar }).Select(s => Verkuerzt(b, s))).Where(g => g.Length > 0);
-        return new(regel, status, Gelesen(haeufungen, auffaellig), string.Join("; ", gruende), Zahl(Status.Abweichend), Zahl(Status.Abweichend) + Zahl(Status.Erfuellt), einzeln,
+        var zuWenig = einzeln.Where(e => e.Grund.StartsWith(ZuWenigGelesen, StringComparison.Ordinal)).Select(e => e.System).ToHashSet(); // steht schon bei den Lücken
+        SystemDaten[] kurz = [.. worker.Where(s => dauer[s] is { } d && d.Tage < d.Gewaehlt && !zuWenig.Contains(s.System))];
+        var seitStart = kurz.Count(s => dauer[s]!.SeitStart);
+        string[] gruende = [Bewerter.Luecken(einzeln), .. kurz.Where(s => !dauer[s]!.SeitStart).Select(s => $"{s.System}: gelesen {VonTagen(dauer[s]!)}"),
+            seitStart == 0 ? "" : $"Protokolle von {seitStart} {(seitStart == 1 ? "Worker" : "Workern")} nur seit dem letzten Neustart, zusammen {Tagezahl(seitStartTage)} {(seitStartTage < 2 ? "Tag" : "Tage")} gelesen"];
+        return new(regel, status, Gelesen(haeufungen, auffaellig), string.Join("; ", gruende.Where(g => g.Length > 0)), Zahl(Status.Abweichend), Zahl(Status.Abweichend) + Zahl(Status.Erfuellt), einzeln,
             [.. auffaellig.Select(h => new Auffaelligkeit(h.Programm, h.Modul, h.Code, h.Anzahl, h.JeWorker.Count))]);
     }
 
@@ -107,14 +115,40 @@ public static class Ereignisse
         return gruende.FirstOrDefault(g => g.Length > 0 && !NichtVorhanden.Contains(g)) ?? (gruende.Contains("") ? null : gruende[0]);
     }
 
-    /// <summary>Weist auf einen kürzeren Zeitraum hin. Hochgerechnet wird nie.</summary>
-    private static string Verkuerzt(Ereignisbedingung b, SystemDaten s)
+    /// <summary>So weit reicht das kürzeste Protokoll zurück, das die Regel braucht. Hochgerechnet wird nie.</summary>
+    /// <param name="SeitStart">Es reicht nur bis zum letzten Start, typisch für Worker, die beim Neustart auf ihr Abbild zurückgehen.</param>
+    private sealed record Lesedauer(double Tage, int Gewaehlt, bool SeitStart);
+
+    /// <summary>
+    /// Sagt, wie viel gelesen ist, wenn das für «kein Ereignis» nicht genügt. Wer weniger Tage wählt, braucht auch nur diese.
+    /// Worker, deren Protokolle mit jedem Neustart neu beginnen, erreichen die Dauer allein nie: Ihre Tage zählen zusammen.
+    /// </summary>
+    private static string? ZuWenig(Lesedauer? d, double seitStartTage, Schwellen schwellen)
     {
-        if (!s.Daten.TryGetValue(Bereich, out var daten)) return "";
+        if (d is null || schwellen.MindestensTage is not { } tage) return null;
+        var noetig = Math.Min(tage, d.Gewaehlt);
+        if (d.Tage >= noetig) return null;
+        if (!d.SeitStart) return VonTagen(d);
+        return seitStartTage >= noetig ? null : $"Protokolle nur seit dem letzten Neustart, zusammen {Tagezahl(seitStartTage)} statt {noetig} {(noetig == 1 ? "Tag" : "Tage")}";
+    }
+
+    private static string Tagezahl(double tage) => tage < 1 ? "weniger als 1" : $"{(int)tage}";
+    private static string VonTagen(Lesedauer d) => $"{Tagezahl(d.Tage)} von {d.Gewaehlt} Tagen";
+
+    private static Lesedauer? Dauer(Ereignisbedingung b, SystemDaten s)
+    {
+        if (!s.Daten.TryGetValue(Bereich, out var daten)) return null;
         var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
-        var tage = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name"))).Min(p => Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null)); // Ein leeres Protokoll sagt nichts über die Tage davor
-        var gewaehlt = Zahl(daten, "TageGewaehlt");
-        return tage < gewaehlt ? $"{s.System}: gelesen {(tage < 1 ? "weniger als 1" : $"{(int)tage}")} von {gewaehlt} Tagen" : "";
+        var kuerzestes = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name")))
+            .Select(p => (Protokoll: p, Tage: Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null))).Where(p => p.Tage is not null).OrderBy(p => p.Tage).FirstOrDefault(); // Ein leeres Protokoll sagt nichts über die Tage davor
+        return kuerzestes.Tage is { } t ? new(t, Zahl(daten, "TageGewaehlt"), SeitStart(kuerzestes.Protokoll, daten)) : null;
+    }
+
+    /// <summary>Alte Einträge aus dem Abbild erkennt der Sammler. War das Protokoll im Abbild leer, beginnt es um den Start herum.</summary>
+    private static bool SeitStart(JsonElement protokoll, JsonElement daten)
+    {
+        if (Wahr(protokoll, "SeitStart")) return true;
+        return Zeit(protokoll, "AeltesterEintrag") is { } aeltester && Zeit(daten, "LetzterStart") is { } start && aeltester >= start.AddMinutes(-10) && aeltester <= start.AddHours(1);
     }
 
     /// <summary>Wie oft ein Ereignis vorkam, das die Schwelle nicht erreicht. Sonst null, auch wenn es gar nicht vorkam.</summary>

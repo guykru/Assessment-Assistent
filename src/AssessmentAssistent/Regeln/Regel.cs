@@ -33,7 +33,9 @@ public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, stri
 /// <param name="MindestensWorker">Gleiches Ereignis auf so vielen Workern gilt als Muster.</param>
 /// <param name="MindestensAnzahl">So viele gleiche Ereignisse im gelesenen Zeitraum gelten als Muster.</param>
 /// <param name="WarnfristTage">Ältere Prüfdaten von Regeln werden gemeldet.</param>
-public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
+/// <param name="MindestensTage">Ab so vielen gelesenen Tagen gilt «kein Ereignis» als erfüllt. Leer in Bewertungen von früher, die ohne diese Schwelle entstanden.</param>
+public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? MindestensTage = null);
 
 /// <param name="Frist">Tage, die eine Korrektur bekannt sein muss, bis ihr Fehlen ein Befund ist.</param>
 public sealed record Programmvorgabe(string Produktname, int Frist);

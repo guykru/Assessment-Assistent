@@ -115,18 +115,19 @@ function bereichSchwellen(s) {
   };
   const [worker, zeile1] = feld('Gleiches Ereignis auf mindestens', s.mindestensWorker, 'Workern');
   const [mal, zeile2] = feld('oder insgesamt mindestens', s.mindestensAnzahl, 'Mal');
+  const [tage, zeile3] = feld('«Kein Ereignis» gilt ab', s.mindestensTage, 'gelesenen Tagen als erfüllt');
   const speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
   return h('section', { class: 'karte schmal', 'aria-label': 'Schwellen für Ereignisse' }, h('h2', null, 'Schwellen für Ereignisse'),
     h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite. Bewertete Akten ändern sich erst mit «Neu bewerten».'),
     h('form', { novalidate: true, submit: e => {
       e.preventDefault();
       versuche(ort, async () => {
-        const [w, m] = [worker, mal].map(f => Number(f.value));
-        if (![w, m].every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
-        await api('einstellungen/schwellen', 'PUT', { mindestensWorker: w, mindestensAnzahl: m });
+        const [w, m, t] = [worker, mal, tage].map(f => Number(f.value));
+        if (![w, m, t].every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
+        await api('einstellungen/schwellen', 'PUT', { mindestensWorker: w, mindestensAnzahl: m, mindestensTage: t });
         ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
       }, speichern);
-    } }, zeile1, zeile2, h('div', { class: 'reihe meldung' }, speichern)), ort);
+    } }, zeile1, zeile2, zeile3, h('div', { class: 'reihe meldung' }, speichern)), ort);
 }
 
 /** Teil der Einstellungen */

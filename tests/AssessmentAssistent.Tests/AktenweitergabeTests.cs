@@ -194,7 +194,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
         Assert.Equal(Inhalt(quelle.Test.Db, quelle.Id), Inhalt(_ziel.Db, neu.AkteId));
         Assert.All(ZurAkte.Keys, t => Assert.Equal(Anzahl(quelle.Test.Db, t, quelle.Id), Anzahl(_ziel.Db, t, neu.AkteId)));
         // Die eigenen Einstellungen bleiben
-        Assert.Equal(new(), new Einstellungen(_ziel.Db).Lesen());
+        Assert.Equal(new(MindestensTage: 7), new Einstellungen(_ziel.Db).Lesen());
     }
 
     [Fact]
@@ -327,6 +327,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE nicht_im_bericht SET auswertung='alles'")]
     [InlineData("UPDATE auswahl SET regel_id='XXX-' || platz")]
     [InlineData("UPDATE bewertung SET schwellen='null'")]
+    [InlineData("UPDATE bewertung SET schwellen=json_set(schwellen, '$.MindestensTage', 0)")]
     [InlineData("UPDATE bewertung SET grenzwerte='x'")]
     [InlineData("UPDATE bewertung SET listen='null'")]
     [InlineData("UPDATE bewertung SET listen='{}'")]
