@@ -328,6 +328,7 @@ public static class WordBericht
         {
             Ueberschrift(b.Name, neueSeite);
             _body.Append(Absatz(Berichtstexte.Kopf(b), leise: true, mitNaechstem: true));
+            if (b.Grundlage is { } grundlage) _body.Append(Absatz(grundlage, mitNaechstem: true));
             if (Berichtstexte.Aussage(b) is { Length: > 0 } satz) _body.Append(Absatz(satz, 40));
             foreach (var x in b.Abweichungen) Befund(x);
             if (b.NichtPruefbar.Count > 0)
@@ -339,6 +340,7 @@ public static class WordBericht
             Liste("Erfüllt", Berichtstexte.ErfuelltSatz, b.Erfuellt);
             Liste("Unter der Schwelle", Berichtstexte.UnterSchwelleSatz, b.UnterSchwelle ?? []);
             Liste("Nicht anwendbar", Berichtstexte.NichtAnwendbarSatz, b.NichtAnwendbar);
+            Tabellen(b.Auswertungen ?? []);
         }
 
         private void Liste(string titel, string satz, IReadOnlyList<Regelzeile> punkte)
@@ -361,7 +363,7 @@ public static class WordBericht
             void Benannt(string name, string text) => _body.Append(Absatz([Lauf(name, fett: true), Lauf(text)], 80));
             if (Berichtstexte.Namen(b) is { } namen) Benannt(Berichtstexte.Namenkopf(b), namen);
             if (Berichtstexte.Systeme(b) is { } systeme) Benannt("Betroffene Systeme: ", systeme);
-            if (b.Luecken.Length > 0) Benannt("Lücken: ", b.Luecken);
+            if (b.Luecken.Length > 0) Benannt(Berichtstexte.Lueckenkopf(b), b.Luecken);
             if (b.AkzeptiertWeil is { } weil) Benannt("Bewusst akzeptiert: ", weil);
             _body.Append(Absatz([Lauf(Berichtstexte.Herkunft(b), farbe: Leise, groesse: 9)], 80, 160, linie: true));
         }
@@ -371,6 +373,11 @@ public static class WordBericht
             if (i.Auswertungen is not { } teile) return;
             Ueberschrift(Berichtstexte.UmgebungTitel, neueSeite: true);
             _body.Append(Absatz(Berichtstexte.UmgebungSatz, leise: true, mitNaechstem: true));
+            Tabellen(teile);
+        }
+
+        private void Tabellen(IReadOnlyList<Auswertungsteil> teile)
+        {
             foreach (var a in teile)
             {
                 Zwischentitel(a.Titel);
@@ -421,6 +428,7 @@ public static class WordBericht
             foreach (var satz in Berichtstexte.Einschraenkungen(i)) _body.Append(Absatz(satz, 40, leise: true));
             Zwischentitel("So wurde bewertet");
             _body.Append(Absatz(Berichtstexte.SoBewertet(i)));
+            if (i.Listenhinweis is { } hinweis) _body.Append(Absatz(hinweis, 40, leise: true));
             if (i.Quellen.Count == 0) return;
             Zwischentitel("Quellen");
             foreach (var (quelle, nr) in i.Quellen.Select((q, n) => (q, n + 1))) _body.Append(Absatz([Lauf($"[{nr}] "), Verweis(quelle, 10)], danach: 20));

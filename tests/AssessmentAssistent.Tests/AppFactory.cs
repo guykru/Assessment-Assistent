@@ -49,7 +49,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
                 s.AddSingleton(GitHub.Quelle(Installiert)).AddSingleton<IInstallierer>(Installierer)
                     .AddKeyedSingleton<ISchluesselablage>(Schluesselart.Ki.Name, KiAblage)
                     .AddSingleton<IKiDienst>(new KiDienst(new HttpClient(Ki, disposeHandler: false), KiAblage, KiDienst.Adresse))
-                    .AddSingleton(new GitHubReleases(new HttpClient(GitHub, disposeHandler: false)));
+                    .AddSingleton(new GitHubLader(new HttpClient(GitHub, disposeHandler: false)));
             });
 
     protected override void Dispose(bool disposing)

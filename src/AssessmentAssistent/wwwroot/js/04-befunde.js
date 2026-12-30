@@ -21,7 +21,7 @@ async function seiteBefunde(frage, id) {
 
   return h('div', { class: 'befundseite' },
     h('div', { class: 'reihe' }, h('h1', null, 'Befunde'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
-      h('span', { class: 'leise' }, b.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(b.datenVom)} · Regelstand ${b.regelstand}`)),
+      h('span', { class: 'leise' }, b.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(b.datenVom)} · Regelstand ${b.regelstand}${b.listeVom ? ` · Sicherheitsliste vom ${tag(b.listeVom)}` : ''}`)),
     h('div', { class: 'reihe filter' },
       h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(STATUS).map(([s, text]) =>
         h('a', { class: 'knopf', href: '#' + adresse({ status: s }), 'aria-current': s === status && 'true' }, `${text} ${imFilter.filter(x => x.status === s).length}`))),
@@ -79,10 +79,12 @@ function betroffene(x) {
 function gelesenes(x, b) {
   const kopf = (...texte) => h('thead', null, h('tr', null, texte.map(t => h('th', { scope: 'col' }, t))));
   const systeme = [h('tr', null, h('td', null, 'Betroffen'), h('td', { colspan: 2 }, betroffene(x))),
-    x.grund && h('tr', null, h('td', null, 'Lücken'), h('td', { colspan: 2 }, x.grund))];
+    x.grund && h('tr', null, h('td', null, x.regel.programm ? 'Hinweis' : 'Lücken'), h('td', { colspan: 2 }, x.grund))];
   if (x.regel.pruefung)
     return h('table', null, kopf('', 'Gelesen', x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'), h('tbody', null,
       h('tr', null, h('td', null, feldname(x.regel.pruefung.pfade[0])), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))), namenzeile(x), systeme));
+  if (x.regel.programm)
+    return h('div', null, h('table', null, kopf('', 'Gelesen', 'Behoben ab'), h('tbody', null, h('tr', null, h('td', null, 'Version'), h('td', null, x.gelesen || '–'), h('td', null, x.behobenAb || '–')), systeme)), lueckentabelle(x));
   return h('div', null,
     x.auffaellig?.length ? h('table', { class: 'haeufungen' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf('Worker'))),
       h('tbody', null, x.auffaellig.map(a => h('tr', null, h('td', null, a.programm || a.modul || x.titel, a.programm && a.modul && h('div', { class: 'leise klein' }, `auffällig in Verbindung mit ${a.modul}`),
@@ -113,7 +115,7 @@ function befund(x, akte, b) {
       h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung),
       h('h3', null, 'Massnahme'), h('p', null, x.massnahme),
       h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), x.regel.quelleStandard && [', ', h('a', { href: x.regel.quelleStandard, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelleStandard)], ` · Stand der Quelle: ${datum(x.regel.geprueftAm)}`,
-        x.bearbeitet && ' · Text angepasst'),
+        x.bearbeitet && ' · Text angepasst', x.regel.programm && [h('br'), schwerebegruendung(x)]),
       x.akzeptiert ? h('p', { class: 'meldung' }, `Bewusst akzeptiert: ${x.akzeptiertWeil}`) : '',
       x.hinweis ? h('p', { class: 'meldung fehler' }, `${x.hinweis}. Bisherige Begründung: ${x.akzeptiertWeil}`) : '',
       meldung,

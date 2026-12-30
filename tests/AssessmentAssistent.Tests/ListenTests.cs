@@ -162,6 +162,7 @@ public sealed class ListenTests : IDisposable
     public async Task Seite_Regeln_meldet_auch_alte_Listen()
     {
         await using var app = new AppFactory { Listenordner = _ordner };
+        File.Copy(Path.Combine(Start.Programm.Ordner, "listen", "programme.yaml"), Path.Combine(_ordner, "programme.yaml"));
         Lade(Gueltig.Replace("2026-12-26", "2020-01-01"));
         var r = await app.Client().GetFromJsonAsync<JsonElement>("/api/regeln");
         Assert.Contains("SUP-001", r.GetProperty("veraltet").EnumerateArray().Select(x => x.GetString()));

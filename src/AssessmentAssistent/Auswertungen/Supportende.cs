@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text.RegularExpressions;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Auswertungen;
@@ -20,7 +19,7 @@ public static class Supportende
         var (treffer, ohne) = (new List<(Termin Termin, string Worker)>(), new SortedSet<string>(StringComparer.OrdinalIgnoreCase));
         var aelter = new List<(string, string)>();
         int AeltesterBuild(bool server) => listen.Termine.Where(t => t.WindowsBuild is not null && t.Server == server).Select(t => Zahl(t.WindowsBuild!)).DefaultIfEmpty(0).Min();
-        int NeusteMitTermin(string programm) => listen.Termine.Where(t => t.VersionBeginnt is not null && Passt(t.Programm!, programm)).Select(t => Hauptversion(t.VersionBeginnt!)).DefaultIfEmpty(0).Max();
+        int NeusteMitTermin(string programm) => listen.Termine.Where(t => t.VersionBeginnt is not null && Muster.Passt(t.Programm!, programm)).Select(t => Hauptversion(t.VersionBeginnt!)).DefaultIfEmpty(0).Max();
         foreach (var w in worker)
         {
             if (w.Bereich("version") is not { } version) continue;
@@ -42,8 +41,8 @@ public static class Supportende
             foreach (var p in version.Feld("Programme").Liste())
             {
                 var (programm, stand) = (p.Text("Name"), p.Text("Version"));
-                if (listen.Termine.FirstOrDefault(t => t.Programm is { } m && Passt(m, programm) && stand.StartsWith(t.VersionBeginnt ?? "", StringComparison.Ordinal)) is { } t) treffer.Add((t, w.System));
-                else if (listen.OhneTermin.FirstOrDefault(f => Passt(f.Programm, programm)) is { } f)
+                if (listen.Termine.FirstOrDefault(t => t.Programm is { } m && Muster.Passt(m, programm) && stand.StartsWith(t.VersionBeginnt ?? "", StringComparison.Ordinal)) is { } t) treffer.Add((t, w.System));
+                else if (listen.OhneTermin.FirstOrDefault(f => Muster.Passt(f.Programm, programm)) is { } f)
                 {
                     var anzeige = $"{f.Name} {stand}".Trim();
                     if (Hauptversion(stand) is > 0 and var n && n < NeusteMitTermin(programm)) aelter.Add((anzeige, w.System));
@@ -61,7 +60,4 @@ public static class Supportende
     private static int Zahl(string build) => int.TryParse(build, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 0;
 
     private static int Hauptversion(string version) => Zahl(version.Split('.')[0]);
-
-    private static bool Passt(string muster, string name) =>
-        Regex.IsMatch(name, "^" + Regex.Escape(muster).Replace(@"\*", ".*", StringComparison.Ordinal) + @"\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 }

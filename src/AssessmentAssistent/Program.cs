@@ -9,6 +9,7 @@ using AssessmentAssistent.Import;
 using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sammler;
+using AssessmentAssistent.Sicherheit;
 using AssessmentAssistent.Start;
 using AssessmentAssistent.Updates;
 using AssessmentAssistent.Weitergabe;
@@ -24,6 +25,9 @@ if (args is [] or ["beenden"])
 
 if (args is ["signiere", ..])
     return Signierbefehl.Ausfuehren(args, Environment.GetEnvironmentVariable(Signierbefehl.Variable), Console.Out, Vertrauen.Eingebaut);
+
+if (args is ["sicherheitsliste", ..])
+    return Listenbau.Ausfuehren(args, Path.Combine(Programm.Ordner, "listen"), Console.Out, DateTime.UtcNow);
 
 // Installiert liegen die Seiten neben dem Programm, beim Entwickeln im Projektordner.
 var neben = Directory.Exists(Path.Combine(Programm.Ordner, "wwwroot")) ? Programm.Ordner : null;
@@ -59,8 +63,10 @@ catch (Abgelehnt e)
 
 var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } anderer ? anderer : Path.Combine(Programm.Ordner, "regeln");
 
-var listen = Listen.Laden(builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen"));
+var listenordner = builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen");
+var listen = Listen.Laden(listenordner);
 var regeln = RegelLader.Laden(regelordner) with { HoheRollen = listen.Rollennamen, Listen = listen };
+var produkte = Produkte.Laden(listenordner);
 var demo = new DemoModus(db, ordner);
 
 // Datenbank und Regeln gelten je Anfrage: Wird mitten in einer Anfrage umgeschaltet, arbeitet sie mit ihren Daten zu Ende.
@@ -71,7 +77,9 @@ builder.Services.AddSingleton(demo);
 builder.Services.AddSingleton(listen);
 builder.Services.AddSingleton<Schreibsperre>();
 builder.Services.AddSingleton<Updatedienst>();
-builder.Services.AddSingleton(_ => new GitHubReleases(GitHubReleases.NeuerClient()));
+builder.Services.AddSingleton(_ => new GitHubLader(GitHubLader.NeuerClient()));
+builder.Services.AddSingleton<GitHubReleases>();
+builder.Services.AddSingleton(s => new Listenablage(ordner, produkte, s.GetRequiredService<GitHubLader>()));
 builder.Services.AddSingleton(Updatequelle.Eigene(umgebung));
 builder.Services.AddKeyedSingleton(Schluesselart.Ki.Name, Schluesselart.Ki.Ablage(ordner));
 builder.Services.AddSingleton<IKiDienst>(s => new KiDienst(KiDienst.NeuerClient(), s.GetRequiredKeyedService<ISchluesselablage>(Schluesselart.Ki.Name), KiDienst.Adresse));
@@ -80,10 +88,10 @@ builder.Services.AddSingleton<IInstallierer>(
     : OperatingSystem.IsMacOS() ? new Macinstallierer(AppContext.BaseDirectory)
     : new KeinInstallierer(umgebung.ImContainer));
 #if DEBUG
-Probe.Einrichten(builder.Services, builder.Configuration, Updatequelle.Eigene(umgebung));
+Probe.Einrichten(builder.Services, builder.Configuration, Updatequelle.Eigene(umgebung), (lader, adresse) => new(ordner, produkte, lader, adresse));
 #endif
 builder.Services.AddScoped(_ => demo.Aktuell);
-builder.Services.AddScoped(s => s.GetRequiredService<Datenbank>().IstDemo ? DemoDaten.Regeln() : regeln);
+builder.Services.AddScoped(s => s.GetRequiredService<Datenbank>().IstDemo ? DemoDaten.Regeln() : regeln with { Programme = s.GetRequiredService<Listenablage>().Grundlage });
 builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
@@ -122,10 +130,12 @@ BefundApi.Einbinden(app);
 EreignisApi.Einbinden(app);
 UmgebungApi.Einbinden(app);
 BetriebApi.Einbinden(app);
+ProgrammeApi.Einbinden(app);
 KiApi.Einbinden(app);
 EinstellungenApi.Einbinden(app);
 SammlerApi.Einbinden(app);
 UpdateApi.Einbinden(app);
+SicherheitslisteApi.Einbinden(app);
 WeitergabeApi.Einbinden(app);
 
 app.Run();

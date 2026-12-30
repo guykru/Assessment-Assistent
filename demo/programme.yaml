@@ -1,0 +1,51 @@
+# Erfunden, gilt nur im Demo-Modus. Aufbau wie listen/programme.yaml.
+programme:
+  - id: PRG-001
+    name: Beispiel Server-System
+    art: windows
+    weg: automatisch
+    cve: { aussteller: [beispiel], hersteller: [Beispiel], produkte: [{ name: Beispiel Server-System }] }
+    quellen: [example.com]
+
+  - id: PRG-002
+    name: Beispiel Browser
+    art: programm
+    erkennen: ["Beispiel Browser"]
+    hersteller: Beispiel
+    weg: automatisch
+    cve: { aussteller: [beispiel], hersteller: [Beispiel], produkte: [{ name: Beispiel Browser }] }
+    quellen: [example.com]
+
+  - id: PRG-003
+    name: Beispiel Viewer
+    art: programm
+    erkennen: ["Beispiel Viewer"]
+    hersteller: Beispiel
+    weg: automatisch
+    cve: { aussteller: [beispiel], hersteller: [Beispiel], produkte: [{ name: Beispiel Viewer }] }
+    quellen: [example.com]
+
+  - id: PRG-004
+    name: Beispiel Packer
+    art: programm
+    erkennen: ["Beispiel Packer"]
+    hersteller: Beispiel
+    weg: von-hand
+    cve: { aussteller: [beispiel], hersteller: [Beispiel], produkte: [{ name: Beispiel Packer }] }
+    quellen: [example.com]
+
+  - id: PRG-005
+    name: Beispiel Büro
+    art: office
+    weg: von-hand
+    cve: { aussteller: [beispiel], hersteller: [Beispiel], produkte: [{ name: Beispiel Büro }] }
+    quellen: [example.com]
+
+  - id: PRG-006
+    name: Beispiel Player
+    art: programm
+    erkennen: ["Beispiel Player"]
+    hersteller: Beispiel
+    weg: automatisch
+    cve: { aussteller: [beispiel], hersteller: [Beispiel], produkte: [{ name: Beispiel Player }] }
+    quellen: [example.com]

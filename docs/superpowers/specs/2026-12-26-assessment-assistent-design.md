@@ -85,7 +85,7 @@ nur lesend        einsehbar          Import, Vergleich          Voller Bericht (
                                      Akte pro Kunde             Präsentationsansicht
 ```
 
-Der Vergleich ist reine Logik ohne KI (bestätigt). Die App baut keine Verbindung nach aussen auf. Ausnahmen sind die Update-Funktion (Abschnitt 20) und die KI-Hinweise zu Ereignissen (Abschnitt 21), beide nur auf Klick (bestätigt).
+Der Vergleich ist reine Logik ohne KI (bestätigt). Die App baut keine Verbindung nach aussen auf. Ausnahmen sind die Update-Funktion (Abschnitt 20), die KI-Hinweise zu Ereignissen (Abschnitt 21) und die Liste der Sicherheitslücken (Abschnitt 19), alle nur auf Klick (bestätigt, die dritte am 29.12.2026). Zur Liste überträgt die App nichts über Kunden, sie lädt immer die ganze Datei.
 
 ## 6. Sammler
 
@@ -194,7 +194,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 | PDF | PDFsharp, fest auf 6.2.x (MIT). Ab 6.5 gilt AGPL-3.0 oder eine bezahlte Lizenz | bestätigt, Version ist Annahme |
 | Word | Open XML SDK | Annahme |
 
-**Ansichten:** Dashboard (Startseite), Kundenakte, Import, Befundliste, Befund bearbeiten, Bericht, Präsentationsansicht, Einstellungen.
+**Ansichten:** Dashboard (Startseite), Kundenakte, Import, Umgebung, Programme, Betrieb, Befundliste, Befund bearbeiten, Bericht, Präsentationsansicht, Einstellungen.
 
 **Stände einer Akte:** Import offen, In Bewertung, Bericht bereit, Abgeschlossen.
 
@@ -220,6 +220,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 - Schwellenwerte für Ereignisse (Abschnitt 9)
 - Schwellen für Auswertungen (Abschnitt 19)
 - Warnfrist für alte Regeln, Standard 180 Tage, «Erfahrungswert fleXunite» (bestätigt mit Teilplan F). Sie ändert keine Befunde und macht keinen Bericht veraltet
+- Sicherheitsliste laden, Frist für Korrekturen (Standard 14 Tage) und Alter der Liste (Standard 7 Tage), beide «Erfahrungswert fleXunite» (bestätigt, 29.12.2026, Abschnitt 19)
 - Updates (Abschnitt 20) und KI-Hinweise (Abschnitt 21)
 - Demo-Modus ein- und ausschalten (bestätigt, Abschnitt 18)
 
@@ -255,6 +256,7 @@ stand_der_quelle: 2026-12-26
 - Support-Ende und Zertifikate zählen Worker und Server, alle übrigen Auswertungen nur Worker (bestätigt, 29.12.2026).
 - Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
+- Befunde im Bereich «Programme» (Kennung `PRG-…` aus `listen/programme.yaml`) stammen nicht aus Regeldateien, sondern aus der Liste der Sicherheitslücken. Auch sie nennen Quelle und «Stand der Quelle» (bestätigt, 29.12.2026, Einzelheiten in `2026-12-29-programme-sicherheit-design.md`).
 - Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
 
 **Umfang:** 30 bis 40 Regeln für Defender und FSLogix (bestätigt). Je 15 für lokales AD und Entra ID (bestätigt, Guy, 26.12.2026).
@@ -316,7 +318,7 @@ Guy hat Variante B «Dossier» gewählt, für App und Berichte. Vorlagen: `docs/
 ## 11. Berichte
 
 - **Eine Seite mit drei Befunden:** je Befund Titel, Schwere in Worten, Begründung, Massnahme, Quelle. Dazu Datum der Daten und Regelstand.
-- **Voller Bericht:** alle Befunde nach Bereich, «nicht prüfbar» mit Grund, akzeptierte Abweichungen mit Begründung, Stabilität mit Zeitraum und Anzahl Worker, benutzte Schwellenwerte, Liste der Quellen. Dazu ein Kapitel «Umgebung und Betrieb» mit den Auswertungen aus Abschnitt 19, jede abwählbar (bestätigt).
+- **Voller Bericht:** alle Befunde nach Bereich, «nicht prüfbar» mit Grund, akzeptierte Abweichungen mit Begründung, Stabilität mit Zeitraum und Anzahl Worker, benutzte Schwellenwerte, Liste der Quellen. Dazu ein Kapitel «Umgebung und Betrieb» mit den Auswertungen aus Abschnitt 19, jede abwählbar (bestätigt). Dazu ein Kapitel «Programme» mit offenen Lücken, nicht geprüften Programmen und neueren Versionen, ebenfalls einzeln abwählbar (bestätigt, 29.12.2026). Weil es Server mit offenen Lücken nennt, rät die App, den Bericht nur verschlüsselt weiterzugeben.
 - Ausgabe als Word und PDF. Texte stammen aus den Regeln und vom Berater (bestätigt). Ein KI-Hinweis (Abschnitt 21) kommt nur hinein, wenn der Berater ihn übernimmt.
 
 ## 12. Etappen der ersten Version (Annahme)
@@ -437,6 +439,8 @@ Alle Punkte sind rein lesend vorgesehen. Ob die Daten beim Kunden lesbar sind, z
 | Zertifikate | Computerspeicher `Cert:\LocalMachine\My`: Ablaufdatum, Zweck, Herausgeber | Lesen des öffentlichen Teils | Ablauf in den nächsten 90 Tagen, Frist als «Erfahrungswert fleXunite» |
 
 **Stand:** Alle acht Auswertungen sind gebaut (Etappen 7 und 8), auf den Seiten «Umgebung» und «Betrieb» und im vollen Bericht.
+
+**Neunte Auswertung, Programme (bestätigt, Guy, 29. und 30.12.2026):** Bekannte Sicherheitslücken und ältere Versionen von 20 Produkten. Der Sammler ist dafür unverändert. Die Angaben kommen aus einer Liste, die ein Ablauf bei GitHub täglich baut und die der Berater per Klick lädt. Quellen: CVE-Verzeichnis, CISA, winget, dazu Einträge von Hand mit Herstellerquelle. Einzelheiten in `2026-12-29-programme-sicherheit-design.md`.
 
 **Regeln dazu:**
 

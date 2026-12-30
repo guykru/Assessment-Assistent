@@ -6,6 +6,7 @@ using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Sicherheit;
 using AssessmentAssistent.Start;
 using Microsoft.Data.Sqlite;
 
@@ -255,10 +256,12 @@ public sealed class Aktenweitergabe(Datenbank db)
             Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Listen>(text, Streng) is { } l && Herstellerseite.Ist(l.Ballast.Quelle)
                 && l.Termine.All(t => Herstellerseite.Ist(t.Quelle) && t.Letzter > DateOnly.MinValue && t.Anzeige.Length > 0
                     && new[] { t.WindowsBuild, t.Programm, t.OfficeAufBuild }.Count(x => x is not null) == 1));
+        foreach (var text in v.Lies("SELECT programme FROM bewertung WHERE programme IS NOT NULL", r => r.GetString(0)))
+            Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Programmbild>(text, Streng) is { Frist: > 0 });
         foreach (var (id, text) in v.Lies("SELECT regel_id, inhalt FROM ergebnis", r => (r.GetString(0), r.GetString(1))))
-            Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
-                && Herstellerseite.Ist(regel.Quelle) && (regel.QuelleStandard is null || Herstellerseite.Ist(regel.QuelleStandard)) && (regel.Pruefung is null) != (regel.Ereignis is null) && regel.Pruefung is not { Pfade.Count: 0 }
-                && regel.Titel.Length <= Bearbeitungen.LaengsterTitel);
+            Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } ergebnis && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
+                && Herstellerseite.Ist(regel.Quelle) && (regel.QuelleStandard is null || Herstellerseite.Ist(regel.QuelleStandard)) && new object?[] { regel.Pruefung, regel.Ereignis, regel.Programm }.Count(x => x is not null) == 1 && (regel.Programm is null) == (regel.Bereich != Programmpruefung.Bereich) && regel.Pruefung is not { Pfade.Count: 0 }
+                && regel.Titel.Length <= Bearbeitungen.LaengsterTitel && (ergebnis.Luecken ?? []).All(l => Herstellerseite.Ist(l.Quelle) && Sicherheitsliste.IstKennung(l.Cve)));
 
         // Zuletzt derselbe Weg, den auch die App geht.
         Verlange(Importe.Daten(v, akte.Id).All(s => s.Bereiche.Values.All(b => b.NichtLesbar is not null)));

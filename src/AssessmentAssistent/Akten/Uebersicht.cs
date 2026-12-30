@@ -1,5 +1,6 @@
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Sicherheit;
 using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Akten;
@@ -49,7 +50,7 @@ public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorke
 public sealed class Uebersicht(Datenbank db)
 {
     /// <summary>Alle Bereiche in der Reihenfolge der Oberfläche und der Berichte.</summary>
-    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Ereignisse.Bereich, "ad", "entra"];
+    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Programmpruefung.Bereich, Ereignisse.Bereich, "ad", "entra"];
 
     public IReadOnlyList<Kundenkarte> Karten() => db.Lesen(v => (IReadOnlyList<Kundenkarte>)[.. Aktenablage.Alle(v).Select(a => Karte(v, a))]);
 
@@ -60,14 +61,15 @@ public sealed class Uebersicht(Datenbank db)
     public Stabilitaet? Stabilitaet(long akteId) => db.Lesen(v => Stabilitaet(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bewertungen.Aktuelle(v, akteId)?.Schwellen));
 
     internal static IReadOnlyList<Bereichszeile> Bereiche(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme) =>
-        [.. AlleBereiche.Select(bereich =>
+        // Bewertungen von früher kennen die Programme nicht. Ihre Berichte bleiben, wie sie sind.
+        [.. AlleBereiche.Where(x => x != Programmpruefung.Bereich || befunde.Any(b => b.Ergebnis.Regel.Bereich == x)).Select(bereich =>
         {
             Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
             return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => Gelesen(bereich, s)), systeme.Count(s => Teilweise(bereich, s)));
         })];
 
     /// <summary>Was der Sammler zu einem Bereich getrennt liest. «Entra ID» besteht aus zwei Teilen mit eigenen Rechten.</summary>
-    internal static string[] Teile(string bereich) => bereich == Mandant.Einstellungen ? [Mandant.Einstellungen, Mandant.Rollen] : [bereich];
+    internal static string[] Teile(string bereich) => bereich == Mandant.Einstellungen ? [Mandant.Einstellungen, Mandant.Rollen] : bereich == Programmpruefung.Bereich ? ["version"] : [bereich];
     internal static bool Gelesen(string bereich, SystemDaten s) => Teile(bereich).Any(s.Daten.ContainsKey);
     internal static bool Teilweise(string bereich, SystemDaten s) => Gelesen(bereich, s) && Teile(bereich).Any(t => !s.Daten.ContainsKey(t) || s.Bereiche[t].Status == Bereichsstand.Teilweise);
 

@@ -263,7 +263,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [Fact]
     public void Datei_von_Schemastand_4_wird_umgestellt()
     {
-        var id = Lies(Praepariert("ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
+        var id = Lies(Praepariert("ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; ALTER TABLE bewertung DROP COLUMN listen; ALTER TABLE bewertung DROP COLUMN grenzwerte; DROP TABLE nicht_im_bericht; PRAGMA user_version=4")).Neu!.AkteId;
         Assert.Equal((null, null), (new Bewertungen(_ziel.Db).Aktuelle(id)!.Grenzwerte, new Bewertungen(_ziel.Db).Aktuelle(id)!.Listen));
         Assert.Equal(new Bearbeitungen(quelle.Test.Db).Befunde(quelle.Id).Count, new Bearbeitungen(_ziel.Db).Befunde(id).Count);
     }
@@ -273,11 +273,31 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     {
         var id = Lies(Praepariert("""
             DELETE FROM bereich WHERE system_id IN (SELECT id FROM system WHERE rolle='Server'); DELETE FROM rohdatei WHERE system_id IN (SELECT id FROM system WHERE rolle='Server');
-            DELETE FROM system WHERE rolle='Server'; ALTER TABLE system DROP COLUMN rolle; PRAGMA user_version=6
+            DELETE FROM system WHERE rolle='Server'; ALTER TABLE bewertung DROP COLUMN programme; ALTER TABLE system DROP COLUMN rolle; PRAGMA user_version=6
             """)).Neu!.AkteId; // Gewöhnliche Server gab es damals noch nicht
         var ohneServer = new Importe(quelle.Test.Db).Daten(quelle.Id).Where(s => s.Modus != "Server").ToArray();
         new Bewertungen(_ziel.Db).Bewerten(id, DemoDaten.Regeln());
-        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(DemoDaten.Regeln(), ohneServer, new())), JsonSerializer.Serialize(new Bewertungen(_ziel.Db).Aktuelle(id)!.Ergebnisse));
+        Assert.Equal(JsonSerializer.Serialize(Bewerter.Bewerte(DemoDaten.Regeln(), ohneServer, new())), JsonSerializer.Serialize(new Bewertungen(_ziel.Db).Aktuelle(id)!.Ergebnisse.Where(e => e.Regel.Programm is null)));
+    }
+
+    [Fact]
+    public void Datei_von_Schemastand_7_ergibt_dieselben_Befunde()
+    {
+        var id = Lies(Praepariert("DELETE FROM auswahl; DELETE FROM ergebnis WHERE regel_id LIKE 'PRG-%'; ALTER TABLE bewertung DROP COLUMN programme; PRAGMA user_version=7")).Neu!.AkteId;
+        static string[] Texte(Datenbank db, long id) => [.. new Bearbeitungen(db).Befunde(id).Where(b => b.Ergebnis.Regel.Programm is null).Select(b => JsonSerializer.Serialize(b))];
+        Assert.Equal(Texte(quelle.Test.Db, quelle.Id), Texte(_ziel.Db, id));
+        Assert.Null(new Bewertungen(_ziel.Db).Aktuelle(id)!.Programme);
+    }
+
+    [Fact]
+    public void Datei_traegt_die_Ergebnisse_zu_Programmen_nicht_die_ganze_Liste()
+    {
+        var id = Lies(quelle.Datei).Neu!.AkteId;
+        Assert.NotNull(new Bewertungen(_ziel.Db).Aktuelle(id)!.Programme!.ListeVom);
+        Assert.Contains(new Bearbeitungen(_ziel.Db).Befunde(id), b => b.Ergebnis.Luecken is { Count: > 0 });
+        // Diese Lücke betrifft keine gelesene Version
+        Assert.Contains("CVE-0000-9999", File.ReadAllText(Path.Combine(Start.Programm.Ordner, "demo", "sicherheitsliste.json")));
+        Assert.DoesNotContain("CVE-0000-9999", Encoding.UTF8.GetString(File.ReadAllBytes(Entschluesselt().Datei)));
     }
 
     [Fact]
@@ -314,6 +334,13 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Termine[0].Monat', 13)")]
     [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Termine[0].Quelle', 'https://boese.example/x')")]
     [InlineData("UPDATE bewertung SET listen=json_set(listen, '$.Ballast.Quelle', 'javascript:alert(1)')")]
+    [InlineData("UPDATE bewertung SET programme='null'")]
+    [InlineData("UPDATE bewertung SET programme='{}'")]
+    [InlineData("UPDATE bewertung SET programme=json_set(programme, '$.Offen[0]', NULL)")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Luecken[0].Quelle', 'https://boese.example/x') WHERE regel_id='PRG-002'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Luecken[0].Cve', 'x') WHERE regel_id='PRG-002'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Programm', NULL) WHERE regel_id='PRG-002'")]
+    [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel.Bereich', 'defender') WHERE regel_id='PRG-002'")]
     [InlineData("UPDATE ergebnis SET inhalt='kein JSON' WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt='null' WHERE regel_id='DEF-003'")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Regel', NULL) WHERE regel_id='DEF-003'")]

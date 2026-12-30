@@ -11,6 +11,7 @@ const SEITEN = [
   [/^\/akte\/(\d+)\/ereignisse$/, seiteEreignisse],
   [/^\/akte\/(\d+)\/umgebung$/, seiteUmgebung],
   [/^\/akte\/(\d+)\/betrieb$/, seiteBetrieb],
+  [/^\/akte\/(\d+)\/programme$/, seiteProgramme],
   [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],

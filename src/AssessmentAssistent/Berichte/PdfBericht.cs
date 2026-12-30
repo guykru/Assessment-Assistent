@@ -278,6 +278,7 @@ public static class PdfBericht
     {
         Ueberschrift(s, b.Name, neueSeite);
         Text(s, Berichtstexte.Kopf(b), leise: true, mitNaechstem: true);
+        if (b.Grundlage is { } grundlage) Text(s, grundlage, mitNaechstem: true);
         if (Berichtstexte.Aussage(b) is { Length: > 0 } satz) Text(s, satz, 2);
         foreach (var x in b.Abweichungen) Befund(s, x);
         if (b.NichtPruefbar.Count > 0)
@@ -305,6 +306,7 @@ public static class PdfBericht
         Liste(s, "Erfüllt", Berichtstexte.ErfuelltSatz, b.Erfuellt);
         Liste(s, "Unter der Schwelle", Berichtstexte.UnterSchwelleSatz, b.UnterSchwelle ?? []);
         Liste(s, "Nicht anwendbar", Berichtstexte.NichtAnwendbarSatz, b.NichtAnwendbar);
+        Tabellen(s, b.Auswertungen ?? []);
     }
 
     private static void Liste(Section s, string titel, string satz, IReadOnlyList<Regelzeile> punkte)
@@ -342,7 +344,7 @@ public static class PdfBericht
         var (gelesen, vorgabe) = (Wert("Gelesen", b.Gelesen, breiten[0]), Wert(Berichtstexte.Vorgabekopf(b), b.Vorgabe, breiten[1]));
         if (Berichtstexte.Namen(b) is { } namen) zusatz.Add((Berichtstexte.Namenkopf(b), namen));
         if (Berichtstexte.Systeme(b) is { } systeme) zusatz.Add(("Betroffene Systeme: ", systeme));
-        if (b.Luecken.Length > 0) zusatz.Add(("Lücken: ", b.Luecken));
+        if (b.Luecken.Length > 0) zusatz.Add((Berichtstexte.Lueckenkopf(b), b.Luecken));
         if (b.AkzeptiertWeil is { } weil) zusatz.Add(("Bewusst akzeptiert: ", weil));
 
         var t = s.Tabelle(breiten);
@@ -402,6 +404,11 @@ public static class PdfBericht
         if (i.Auswertungen is not { } teile) return;
         Ueberschrift(s, Berichtstexte.UmgebungTitel, neueSeite: true);
         Text(s, Berichtstexte.UmgebungSatz, leise: true, mitNaechstem: true);
+        Tabellen(s, teile);
+    }
+
+    private static void Tabellen(Section s, IReadOnlyList<Auswertungsteil> teile)
+    {
         foreach (var a in teile)
         {
             Zwischentitel(s, a.Titel);
@@ -486,6 +493,7 @@ public static class PdfBericht
         foreach (var satz in Berichtstexte.Einschraenkungen(i)) Text(s, satz, 3, leise: true);
         Zwischentitel(s, "So wurde bewertet");
         Text(s, Berichtstexte.SoBewertet(i));
+        if (i.Listenhinweis is { } hinweis) Text(s, hinweis, 3, leise: true);
         if (i.Quellen.Count == 0) return;
         Zwischentitel(s, "Quellen");
         foreach (var (quelle, nr) in i.Quellen.Select((q, n) => (q, n + 1)))

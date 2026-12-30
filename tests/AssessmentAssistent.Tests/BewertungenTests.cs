@@ -76,7 +76,7 @@ public sealed class BewertungenTests : IDisposable
         Assert.Equal("1.0", b.GetProperty("regelstand").GetString());
         Assert.Equal("2026-12-26T09:00:00", b.GetProperty("datenVom").GetString());
         Assert.Equal(["Erfuellt", "Abweichend", "NichtPruefbar", "Abweichend", "NichtAnwendbar"],
-            b.GetProperty("befunde").EnumerateArray().Select(e => e.GetProperty("status").GetString()));
+            b.GetProperty("befunde").EnumerateArray().Where(e => e.GetProperty("regel").GetProperty("bereich").GetString() != "programm").Select(e => e.GetProperty("status").GetString()));
     }
 
     [Fact]

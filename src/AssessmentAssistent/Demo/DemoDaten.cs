@@ -7,6 +7,7 @@ using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Sicherheit;
 
 namespace AssessmentAssistent.Demo;
 
@@ -26,7 +27,7 @@ public static class DemoDaten
         var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
         Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
         var listen = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
-        return beispiele with { HoheRollen = listen.Rollennamen, Listen = listen, Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
+        return beispiele with { HoheRollen = listen.Rollennamen, Listen = listen, Programme = Programmgrundlage.Aus(Produkte.Laden(Ordner), File.ReadAllBytes(Path.Combine(Ordner, "sicherheitsliste.json"))), Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });
 
     public static Regelsatz Regeln() => Satz.Value;

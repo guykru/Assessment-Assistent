@@ -90,7 +90,7 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
         catch (InvalidDataException e) { throw new InvalidDataException($"{id}: {e.Message}"); }
     }
 
-    private static T Lies<T>(string ordner, string datei, Func<YamlMappingNode, T> lesen)
+    internal static T Lies<T>(string ordner, string datei, Func<YamlMappingNode, T> lesen)
     {
         try
         {
@@ -104,27 +104,28 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     [GeneratedRegex(@"^[0-9]{4}-[0-9]{2}(-[0-9]{2})?\z")]
     private static partial Regex Terminform();
 
-    private static Dictionary<string, YamlNode> Felder(YamlMappingNode knoten, params string[] erlaubt)
+    internal static Dictionary<string, YamlNode> Felder(YamlMappingNode knoten, params string[] erlaubt)
     {
         var f = knoten.Children.ToDictionary(c => (c.Key as YamlScalarNode)?.Value ?? "?", c => c.Value);
         return f.Keys.FirstOrDefault(n => !erlaubt.Contains(n)) is { } fremd ? throw new InvalidDataException($"Unbekanntes Feld: {fremd}") : f;
     }
 
-    private static string? Text(Dictionary<string, YamlNode> f, string feld) => f.GetValueOrDefault(feld) is YamlScalarNode { Value: { Length: > 0 } wert } ? wert.Trim() : null;
-    private static string Pflicht(Dictionary<string, YamlNode> f, string feld) => Text(f, feld) ?? throw new InvalidDataException($"Feld fehlt: {feld}");
-    private static IEnumerable<YamlMappingNode> Eintraege(Dictionary<string, YamlNode> f, string feld) =>
+    internal static string? Text(Dictionary<string, YamlNode> f, string feld) => f.GetValueOrDefault(feld) is YamlScalarNode { Value: { Length: > 0 } wert } ? wert.Trim() : null;
+    internal static string Pflicht(Dictionary<string, YamlNode> f, string feld) => Text(f, feld) ?? throw new InvalidDataException($"Feld fehlt: {feld}");
+    internal static IEnumerable<YamlMappingNode> Eintraege(Dictionary<string, YamlNode> f, string feld) =>
         f.GetValueOrDefault(feld) is YamlSequenceNode s ? s.Children.Select(c => c as YamlMappingNode ?? throw new InvalidDataException($"{feld}: Eintrag ist nicht lesbar")) : throw new InvalidDataException($"Feld fehlt: {feld}");
-    private static string[] Texte(Dictionary<string, YamlNode> f, string feld) =>
+    internal static string[] Texte(Dictionary<string, YamlNode> f, string feld) =>
         f.GetValueOrDefault(feld) is YamlSequenceNode s ? [.. s.Children.Select(c => (c as YamlScalarNode)?.Value ?? throw new InvalidDataException($"{feld}: Eintrag ist nicht lesbar"))] : throw new InvalidDataException($"Feld fehlt: {feld}");
 
     private static string Kennung(string id) => Guid.TryParseExact(id, "D", out var g) && g.ToString() == id ? id : throw new InvalidDataException($"{id}: ID ist keine Kennung in Kleinbuchstaben");
 
-    private static string LiesQuelle(Dictionary<string, YamlNode> f)
+    internal static string LiesQuelle(Dictionary<string, YamlNode> f)
     {
         var quelle = Pflicht(f, "quelle");
         return Uri.TryCreate(quelle, UriKind.Absolute, out var a) && a.Scheme == Uri.UriSchemeHttps ? quelle : throw new InvalidDataException("Quelle ist keine https-Adresse");
     }
 
-    private static DateOnly Datum(Dictionary<string, YamlNode> f) =>
-        DateOnly.TryParseExact(Pflicht(f, "stand_der_quelle"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : throw new InvalidDataException("Stand der Quelle ist kein Datum in der Form 2026-12-26");
+    internal static DateOnly Datum(Dictionary<string, YamlNode> f, string feld = "stand_der_quelle") =>
+        DateOnly.TryParseExact(Pflicht(f, feld), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d
+            : throw new InvalidDataException($"{(feld == "stand_der_quelle" ? "Stand der Quelle" : feld)} ist kein Datum in der Form 2026-12-26");
 }

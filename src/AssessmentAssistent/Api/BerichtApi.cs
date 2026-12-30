@@ -1,5 +1,6 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Berichte;
+using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Api;
 
@@ -40,6 +41,7 @@ public static class BerichtApi
         {
             karte.Akte, karte.Zahlen, bewertungen.Aktuelle(id)?.Regelstand,
             Gewaehlt = bearbeitungen.Gewaehlt(id).Where(befunde.ContainsKey).Select(r => new { RegelId = r, befunde[r].Titel, befunde[r].Ergebnis.Regel.Schwere }),
+            NenntLuecken = befunde.Values.Any(b => b.Ergebnis is { Status: Status.Abweichend, Regel.Programm: not null }) || bewertungen.Programme(id)?.Offen.Count > 0,
             Ki = ki.Offene(id).Count(o => o.Hinweis is { Uebernommen: true }),
             EineSeite = berichte.Stand(id, Berichtsart.EineSeite),
             Voll = berichte.Stand(id, Berichtsart.Voll),

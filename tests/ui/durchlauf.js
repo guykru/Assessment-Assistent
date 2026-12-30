@@ -52,11 +52,30 @@ fs.writeFileSync(betriebszip, sammlerZip({ 'MGMT-01': {
   container: { Anzahl: 412, GroesseGB: 4100, Klassen: { Bis5: 161, Bis15: 148, Bis30: 84, Ueber30: 19 }, Ohne90Tage: 58, Verwaist: null, KontoNichtPruefbar: 412, FreiGB: 1638, GesamtGB: 8192 },
 } }, { modus: 'Verwaltungsserver' }));
 
+// Ein Programm mit Lücken, ein bekanntes ohne, eines mit einem Namen, der wie HTML aussieht
+const programm = (Name, Version, Hersteller) => ({ Name, Version, Hersteller, Bit32: false });
+const programmzip = path.join(tmp, 'programme.zip');
+fs.writeFileSync(programmzip, sammlerZip(Object.fromEntries([['CTX-W001', '24.01'], ['CTX-W002', '25.00'], ['CTX-W003', '25.00']].map(([name, version]) => [name, { version: {
+  Windows: { ProductName: 'Windows Server 2022 Standard', Build: '10.0.20348.1', InstallationType: 'Server' }, Office: {}, Updates: [],
+  Programme: [programm(`7-Zip ${version} (x64)`, version, 'Igor Pavlov'), programm('WinSCP 6.1', '6.1', 'Martin Prikryl'), programm('<img src=p onerror=alert(6)>', '1.0', 'Beispiel')] } }]))));
+const luecke = (nr, cvss, ausgenutzt) => ({ cve: `CVE-0000-000${nr}`, fassungen: [{ bereich: { von: null, bis: '24.09', bisEingeschlossen: false }, behobenAb: '24.09' }], ausgenutzt,
+  veroeffentlicht: `2026-11-0${nr}`, quelle: 'https://www.7-zip.org/history.txt', standDerQuelle: '2026-11-10', cvss });
+const sicherheitsliste = tage => JSON.stringify({ format: 1, erstellt: new Date(Date.now() - tage * 864e5).toISOString(), hinweis: 'Erfundene Liste.', produkte: [
+  { id: 'PRG-013', luecken: [luecke(1, 7.5, false), luecke(2, 7.8, false), luecke(3, 5.1, false), luecke(4, 7, true)], offen: [], neuste: [{ version: '26.06' }] },
+  { id: 'PRG-017', luecken: [], offen: [], neuste: [{ version: '6.7.2' }] }] });
+let listenalter = null;
+
 // Nachgestellter KI-Dienst und nachgestelltes GitHub: eine neue Version mit Notizen, die wie HTML aussehen
 const GITHUB = 'http://127.0.0.1:5099/';
 let gebremst = false;
 const KI_SCHLUESSEL = 'sk-ant-ERFUNDEN-1234567890-1234', kiAnfragen = [];
 const github = http.createServer((anfrage, antwort) => {
+  if (anfrage.url === '/sicherheitsliste.json') {
+    if (listenalter === null) { antwort.writeHead(404).end(); return; }
+    antwort.setHeader('Content-Type', 'text/plain');
+    antwort.end(sicherheitsliste(listenalter));
+    return;
+  }
   if (anfrage.url.startsWith('/v1/messages')) {
     let inhalt = '';
     anfrage.on('data', d => { inhalt += d; }).on('end', () => {
@@ -186,15 +205,16 @@ async function durchlauf(page, app) {
   await titel('Befunde');
   assert.deepEqual([await befunde().count(), /Erfundener Befund drei/.test(await befunde().first().innerText())], [1, true]);
   await menue('Übersicht').click();
-  await karte('Muster AG').getByRole('link', { name: 'nicht prüfbar 0' }).click();
-  await text('Keine Befunde mit diesem Filter.');
+  await karte('Muster AG').getByRole('link', { name: 'nicht prüfbar 16' }).click(); // Ohne «Versionen» ist kein Programm prüfbar
+  await titel('Befunde');
+  assert.equal(await befunde().count(), 16);
 
   // Kundenakte
   await menue('Muster AG').click();
   await titel('Muster AG');
   await page.getByText('Vorschlag 1 von 3').waitFor();
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'Defender' }).getByRole('cell').allInnerTexts(), ['1', '1', '1', '0', '0']);
-  await page.getByText('Nicht gelesen: Versionen, Active Directory, Entra ID.').waitFor();
+  await page.getByText('Nicht gelesen: Versionen, Programme, Active Directory, Entra ID.').waitFor();
   await page.getByRole('region', { name: 'Bereiche' }).getByRole('link', { name: 'ZIP importieren' }).waitFor();
   await page.getByRole('region', { name: 'Stabilität' }).getByText('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.').waitFor();
   await schmal('akte');
@@ -217,7 +237,7 @@ async function durchlauf(page, app) {
   await titel('Befunde');
   await page.getByText('Daten vom 26.12.2026 · Regelstand 0.1').waitFor();
   assert.deepEqual(await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link').allInnerTexts(),
-    ['Abweichend 4', 'Erfüllt 1', 'Nicht prüfbar 0', 'Nicht anwendbar 0']);
+    ['Abweichend 4', 'Erfüllt 1', 'Nicht prüfbar 16', 'Nicht anwendbar 0']);
   assert.equal(await befunde().count(), 4);
   for (const t of await befunde().allInnerTexts()) assert.match(t, /\b(hoch|mittel|tief)\b/);
   assert.match((await befunde().allInnerTexts())[1], /Erfundener Befund vier/, 'Nach Schwere geordnet');
@@ -374,7 +394,7 @@ async function durchlauf(page, app) {
     ['Muster AG · Präsentation', ['1. Eigener Titel & mehr', '2. Erfundener Befund vier', '3. Erfundener Befund zwei']]);
   const gezeigt = await praes.locator('body').innerText();
   assert.ok(!gezeigt.includes(boese) && !/CTX-W/.test(gezeigt), 'Weder andere Kunden noch Server');
-  await praes.getByText('Nicht gelesen: Versionen, Active Directory, Entra ID.').waitFor();
+  await praes.getByText('Nicht gelesen: Versionen, Programme, Active Directory, Entra ID.').waitFor();
   await praes.getByText('Begründung: Anderswo geregelt.').waitFor();
   await praes.getByText('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.').waitFor();
   assert.equal(await praes.locator('a, input, select, textarea').count(), 0, 'Die Präsentation führt nirgends hin');
@@ -584,6 +604,92 @@ async function durchlauf(page, app) {
   await klick('Endgültig löschen');
   await titel('Wo stehen die Kunden?');
 
+  // Programme: ohne Liste nicht geprüft, Liste laden, neu bewerten, von der Seite zum Befund
+  await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
+  await titel('ZIP importieren');
+  await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
+  await page.getByLabel('Name des Kunden').fill('Programme AG');
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(programmzip);
+  await klick('Importieren');
+  await text('In «Programme AG» importiert: CTX-W001, CTX-W002 und CTX-W003.');
+  await menue('Programme AG').click();
+  await titel('Programme AG');
+  const programme = page.getByRole('region', { name: 'Programme', exact: true });
+  await programme.getByRole('link', { name: /^Bekannte Sicherheitslücken nicht geprüft/ }).click();
+  await titel('Programme');
+  await text(/3 Worker · Daten vom 26.12.2026 · keine Sicherheitsliste/);
+  await auswertung('Bekannte Sicherheitslücken').getByText('Bekannte Sicherheitslücken wurden nicht geprüft: Es war keine Sicherheitsliste geladen.').waitFor();
+  await auswertung('Nicht geprüft').getByText('<img src=p onerror=alert(6)> 1.0').waitFor();
+  assert.equal(await page.locator('img[src="p"]').count(), 0);
+  await bild('programme-ohne-liste');
+  await page.getByRole('link', { name: 'In den Einstellungen' }).click();
+  await titel('Einstellungen');
+  const listenkarte = auswertung('Sicherheitsliste');
+  await listenkarte.getByText('noch keine geladen').waitFor();
+  await klick('Neue Liste laden', listenkarte);
+  await listenkarte.getByText('Bei GitHub liegt keine Sicherheitsliste. Die bisherige Liste bleibt.').waitFor();
+  listenalter = 9;
+  await klick('Neue Liste laden', listenkarte);
+  await listenkarte.getByText(/^Geladen: Sicherheitsliste vom /).waitFor();
+  assert.equal(await listenkarte.locator('.warnung').innerText(), '9 Tage alt');
+  await listenkarte.scrollIntoViewIfNeeded();
+  await bild('programme-einstellungen');
+  const fristen = auswertung('Schwellen für Programme');
+  await fristen.getByLabel('Befund erst, wenn die Korrektur älter ist als').fill('0');
+  await klick('Speichern', fristen);
+  await fristen.getByText('Jeder Schwellenwert muss mindestens 1 sein.').waitFor();
+  await fristen.getByLabel('Befund erst, wenn die Korrektur älter ist als').fill('20');
+  await fristen.getByLabel('Liste gilt als alt nach').fill('10');
+  await klick('Speichern', fristen);
+  await fristen.getByText('Gespeichert.').waitFor();
+  await page.reload();
+  await titel('Einstellungen');
+  await listenkarte.getByText('9 Tage alt').waitFor();
+  assert.equal(await listenkarte.locator('.warnung').count(), 0);
+  await schmal('programme-einstellungen');
+  await menue('Programme AG').click();
+  await titel('Programme AG');
+  await programme.getByText('nicht geprüft').first().waitFor(); // Die Akte ändert sich nicht von selbst
+  await klick('Neu bewerten');
+  await programme.getByRole('link', { name: /^Bekannte Sicherheitslücken 7-Zip 1 Programm/ }).waitFor();
+  await bild('programme-akte');
+  await schmal('programme-akte');
+  await programme.getByRole('link', { name: /^Bekannte Sicherheitslücken/ }).click();
+  await titel('Programme');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'karte-luecken');
+  const lueckenkarte = auswertung('Bekannte Sicherheitslücken');
+  await lueckenkarte.getByText('1 von 1 geprüften Produkt hat offene Lücken, für die es eine Korrektur gibt.').waitFor();
+  assert.match(await lueckenkarte.getByRole('row').nth(1).innerText(), /^7-Zip\s+24\.01\s+24\.09\s+4, davon 1 ausgenutzt\s+älteste Korrektur seit 55 Tagen\s+1 Worker \(CTX-W001\)\s+hoch ansehen$/);
+  await lueckenkarte.getByText(/Frist von 20 Tagen sind Erfahrungswerte fleXunite/).waitFor();
+  assert.equal(await auswertung('Neuere Version vorhanden').getByRole('row').count(), 4);
+  await bild('programme');
+  await schmal('programme');
+  await lueckenkarte.getByRole('link', { name: 'Befund zu 7-Zip ansehen' }).click();
+  await titel('Befunde');
+  const programmbefund = page.getByRole('region', { name: 'Befund', exact: true });
+  await programmbefund.getByRole('heading', { level: 2, name: '7-Zip hat bekannte Sicherheitslücken' }).waitFor();
+  assert.match(await programmbefund.getByRole('row').nth(1).innerText(), /^Version\s+24\.01.*\s24\.09$/s);
+  assert.deepEqual(await programmbefund.getByRole('link', { name: /^CVE-/ }).allInnerTexts(), ['CVE-0000-0004', 'CVE-0000-0002', 'CVE-0000-0001']);
+  await programmbefund.getByText('1 weitere anzeigen').click();
+  await programmbefund.getByRole('link', { name: 'CVE-0000-0003' }).waitFor();
+  await programmbefund.getByText(/Schwere: Erfahrungswert fleXunite\. Hoch, weil eine Lücke ausgenutzt wird\./).waitFor();
+  await bild('programme-befund');
+  await schmal('programme-befund');
+  await klick('Als Befund wählen');
+  await page.getByRole('button', { name: 'Als Befund 1 gewählt ✓' }).waitFor();
+  await menue('Programme AG').click();
+  await titel('Programme AG');
+  await page.getByRole('link', { name: 'Bericht', exact: true }).click();
+  await titel('Bericht');
+  await page.getByRole('region', { name: 'Voller Bericht' }).getByText('Der Bericht nennt Systeme mit offenen Lücken. Bitte nur verschlüsselt weitergeben.').waitFor();
+  assert.equal(await page.getByRole('region', { name: 'Eine Seite' }).getByText('verschlüsselt').count(), 0);
+  await bild('programme-bericht');
+  await menue('Programme AG').click();
+  await titel('Programme AG');
+  await klick('Kunde löschen');
+  await klick('Endgültig löschen');
+  await titel('Wo stehen die Kunden?');
+
   // Nur Betriebsdaten: ohne Bewertung sichtbar
   await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
   await titel('ZIP importieren');
@@ -726,6 +832,13 @@ async function durchlauf(page, app) {
   assert.match(await page.getByRole('region', { name: 'Support-Ende', exact: true }).getByRole('row').filter({ hasText: 'Windows Server 2016' }).innerText(), /2 \(CTX-W005 und PRINT01\)/);
   await bild('demo-umgebung');
   await schmal('demo-umgebung');
+  await menue('Muster AG').click();
+  await titel('Muster AG');
+  await page.getByRole('link', { name: 'Programme', exact: true }).first().click();
+  await titel('Programme');
+  await page.getByRole('link', { name: 'Befund zu Beispiel Browser ansehen' }).waitFor();
+  await bild('demo-programme');
+  await schmal('demo-programme');
   await menue('Muster AG').click();
   await titel('Muster AG');
   await page.getByRole('link', { name: 'Alle Befunde' }).click();

@@ -21,6 +21,9 @@ public sealed class NachgestelltesGitHub : HttpMessageHandler
     public bool Abbruch { get; set; }
     public bool KeinNetz { get; set; }
     public Action? BeimLaden { get; set; }
+    public byte[]? Liste { get; set; }
+    public string? ListeNach { get; set; }
+    public List<string> Kopfzeilen { get; } = [];
     public List<(string Adresse, bool Angemeldet)> Anfragen { get; } = [];
 
     public string Oeffentlich => _signierer.ExportSubjectPublicKeyInfoPem();
@@ -46,6 +49,14 @@ public sealed class NachgestelltesGitHub : HttpMessageHandler
         if (KeinNetz) throw new HttpRequestException("kein Netz");
         var adresse = anfrage.RequestUri!.AbsoluteUri;
         lock (Anfragen) Anfragen.Add((adresse, anfrage.Headers.Authorization is not null));
+        if (adresse == Sicherheit.Listenablage.Adresse)
+        {
+            Kopfzeilen.AddRange(anfrage.Headers.Select(k => k.Key).Order());
+            if (Abbruch) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Abbrechend(Liste!)) });
+            if (ListeNach is not null) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new(ListeNach) } });
+            if (Status != HttpStatusCode.OK) return Antwort(Status, "");
+            return Liste is null ? Antwort(HttpStatusCode.NotFound, "") : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Liste) });
+        }
         const string api = "https://api.github.com/repos/guykru/Assessment-Assistent/releases/";
         if (adresse == api + "latest")
             return Antwort(Status, JsonSerializer.Serialize(new

@@ -1,6 +1,7 @@
 using System.Globalization;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
+using AssessmentAssistent.Sicherheit;
 using static AssessmentAssistent.Berichte.Berichtssammler;
 using static AssessmentAssistent.Berichte.Berichtstexte;
 
@@ -121,6 +122,42 @@ public static class Auswertungskapitel
                     : ["Konto existiert nicht mehr", "nicht geprüft, das Verzeichnis hat nicht geantwortet"],
             ],
             $"Microsoft empfiehlt unter {Auswertungen.Betrieb.WenigPlatzProzent} % einen Alarm. {Quelle(Auswertungen.Betrieb.QuelleContainer)} Einteilung nach Grösse und 90 Tage: Erfahrungswert fleXunite."));
+        return teile;
+    }
+
+    /// <summary>Die drei Karten der Seite «Programme». Sie stehen im Kapitel «Programme» unter den Befunden.</summary>
+    public static IReadOnlyList<Auswertungsteil> Programme(Programmbild bild, (int Worker, int Server) alle, DateTime datenVom, IReadOnlySet<string> abgewaehlt)
+    {
+        var teile = new List<Auswertungsteil>();
+        string Rolle(IReadOnlyList<string> namen, int von, string rolle) => $"{namen.Count} {rolle}{(namen.Count * 2 > von ? "" : $" ({Aufzaehlung(namen, 4)})")}";
+        string Auf(IReadOnlyList<string> worker, IReadOnlyList<string> server) =>
+            string.Join(", ", new[] { worker.Count > 0 ? Rolle(worker, alle.Worker, "Worker") : "", server.Count > 0 ? Rolle(server, alle.Server, "Server") : "" }.Where(t => t.Length > 0));
+        void Teil<T>(string name, string titel, Auswertung<T> a, Func<T, Tabelle> setze) where T : class { if (!abgewaehlt.Contains(name)) teile.Add(Setze(titel, a, setze)); }
+
+        // Ohne Liste steht dieser Satz schon am Anfang des Kapitels
+        if (bild.ListeVom is not null)
+            Teil(Berichtswahl.Luecken, "Bekannte Sicherheitslücken", bild.Luecken(), l => new(
+                l.Offen.Count == 0 ? $"{Anzahl(l.Geprueft, "geprüftes Produkt", "geprüfte Produkte")}, keine offenen Lücken gefunden."
+                    : $"{l.Offen.Count} von {Anzahl(l.Geprueft, "geprüften Produkt", "geprüften Produkten")} {(l.Offen.Count == 1 ? "hat" : "haben")} offene Lücken, für die es eine Korrektur gibt.",
+                ["Programm", "Gelesen", "Behoben ab", "Offene Lücken", "Systeme"],
+                l.Offen.Select(z => new[] { z.Name, z.Gelesen, z.BehobenAb, $"{z.Luecken}{(z.Ausgenutzt > 0 ? $", davon {z.Ausgenutzt} ausgenutzt" : "")}{(z.Schwere is null ? ", Korrektur noch in der Frist" : "")}", Auf(z.Worker, z.Server) }),
+                $"«Ausgenutzt» laut Verzeichnis der US-Behörde CISA. Schwere und Frist von {Anzahl(bild.Frist, "Tag", "Tagen")} sind Erfahrungswerte fleXunite."
+                    + (l.SeitDemLesen == 0 ? "" : $" Seit dem Lesen am {Datum(datenVom)} {(l.SeitDemLesen == 1 ? "ist 1 weitere Lücke" : $"sind {l.SeitDemLesen} weitere Lücken")} bekannt geworden.")));
+
+        Teil(Berichtswahl.NichtGeprueft, "Nicht geprüft", bild.NichtGeprueft(), u =>
+        {
+            var zeilen = new List<string[]>();
+            if (u.Unbekannt.Count > 0) zeilen.Add([$"{(u.Unbekannt.Count == 1 ? "1 Programm" : $"{u.Unbekannt.Count} Programme")} kennt die Liste nicht. Das heisst nicht, dass {(u.Unbekannt.Count == 1 ? "es sicher ist" : "sie sicher sind")}.",
+                string.Join(", ", Gekuerzt([.. u.Unbekannt], HoechstensFaellig, "weitere in der App auf der Seite «Programme»"))]);
+            if (u.NichtPruefbar.Count > 0) zeilen.Add([u.NichtPruefbar.Count == 1 ? "1 bekanntes Produkt ist nicht prüfbar." : $"{u.NichtPruefbar.Count} bekannte Produkte sind nicht prüfbar.", string.Join("\n", u.NichtPruefbar)]);
+            return new(zeilen.Count == 0 ? "Alle gelesenen Programme sind geprüft." : "", ["Was", "Angaben"], zeilen, "");
+        });
+
+        if (bild.ListeVom is { } vom)
+            Teil(Berichtswahl.NeuereVersion, "Neuere Version vorhanden", bild.NeuereVersion(), n => new(
+                n.Count == 0 ? "Keine neuere Version bekannt." : "Hinweis, kein Befund. Eine ältere Version kann gewollt sein.", ["Programm", "Gelesen", "Neuste Version", "Systeme"],
+                n.Take(HoechstensFaellig).Select(z => new[] { z.Name, z.Gelesen, z.Neuste, Auf(z.Worker, z.Server) }),
+                $"{Weitere(n.Count - HoechstensFaellig, "weitere Version", "weitere Versionen", "Programme")} Neuste Version laut Paketverzeichnis winget, Stand {Datum(vom.ToLocalTime())}. Die Angaben pflegt dort die Gemeinschaft, nicht immer der Hersteller.".Trim()));
         return teile;
     }
 

@@ -35,7 +35,10 @@ public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, stri
 /// <param name="WarnfristTage">Ältere Prüfdaten von Regeln werden gemeldet.</param>
 public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
 
-/// <summary>Genau eines von «Pruefung» und «Ereignis» ist gesetzt.</summary>
+/// <param name="Frist">Tage, die eine Korrektur bekannt sein muss, bis ihr Fehlen ein Befund ist.</param>
+public sealed record Programmvorgabe(string Produktname, int Frist);
+
+/// <summary>Genau eines von «Pruefung», «Ereignis» und «Programm» ist gesetzt.</summary>
 /// <param name="GiltFuer">Ein oder mehrere Ziele: «citrix-worker», «server», «verwaltungsserver», «entra-id».</param>
 /// <param name="NurWenn">Trifft eine dieser Bedingungen nicht zu, ist die Regel «nicht anwendbar».</param>
 /// <param name="Standardwert">Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</param>
@@ -48,6 +51,10 @@ public sealed record Regel(string Id, string Titel, string Bereich, [property: J
     /// <summary>Seite des Herstellers, die den Standardwert nennt, wenn es nicht die Quelle ist.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? QuelleStandard { get; init; }
+
+    /// <summary>Gesetzt bei Befunden zu bekannten Sicherheitslücken, siehe <see cref="Sicherheit.Programmpruefung"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Programmvorgabe? Programm { get; init; }
 }
 
 /// <summary>Bewertungen von früher nennen ein einzelnes Ziel als Text.</summary>
@@ -63,7 +70,10 @@ internal sealed class TextOderListe : JsonConverter<IReadOnlyList<string>>
 public static class Herstellerseite
 {
     // «example.com» ist für Beispiele reserviert und gehört niemandem. Die Regeln der Demo nutzen es.
-    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "www.citrix.com", "example.com"];
+    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "www.citrix.com", "example.com",
+        // Quellen zu bekannten Sicherheitslücken, wie in listen/programme.yaml
+        "msrc.microsoft.com", "devblogs.microsoft.com", "issues.chromium.org", "www.adobe.com", "chromereleases.googleblog.com", "www.mozilla.org", "helpx.adobe.com", "www.7-zip.org", "github.com", "notepad-plus-plus.org", "www.videolan.org",
+        "www.chiark.greenend.org.uk", "www.oracle.com", "www.teamviewer.com", "www.cve.org"];
 
     public static bool Ist(string adresse) => Uri.TryCreate(adresse, UriKind.Absolute, out var a) && a is { Scheme: "https", IsDefaultPort: true, UserInfo: "" } && Erlaubt.Contains(a.Host);
 }
@@ -80,6 +90,9 @@ public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadO
 
     /// <summary>Termine und Ballast, mit denen die Akte bewertet wird. Leer nur in Tests, dann gelten die mitgelieferten.</summary>
     public Listen? Listen { get; init; }
+
+    /// <summary>Produkte und Sicherheitsliste. Leer nur in Tests, dann werden Programme nicht geprüft.</summary>
+    public Sicherheit.Programmgrundlage? Programme { get; init; }
 
     /// <summary>Rollen in Entra ID mit hohen Rechten, Kennung und Name, aus «listen/entra-rollen.yaml».</summary>
     public IReadOnlyDictionary<string, string> HoheRollen { get; init; } = new Dictionary<string, string>();

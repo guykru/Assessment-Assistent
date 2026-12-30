@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS bewertung(
   regeln_sha256 TEXT NOT NULL,
   schwellen TEXT NOT NULL,
   grenzwerte TEXT,                        -- leer bei Bewertungen von früher, dann gelten die Einstellungen
-  listen TEXT);                           -- JSON mit Terminen und Ballast, leer bei Bewertungen von früher, dann gelten die mitgelieferten
+  listen TEXT,                            -- JSON mit Terminen und Ballast, leer bei Bewertungen von früher, dann gelten die mitgelieferten
+  programme TEXT);                        -- JSON mit dem Ergebnis der Programmprüfung, leer bei Bewertungen von früher
 
 CREATE TABLE IF NOT EXISTS ergebnis(
   bewertung_id INTEGER NOT NULL REFERENCES bewertung(id) ON DELETE CASCADE,
@@ -105,4 +106,4 @@ CREATE TABLE IF NOT EXISTS nicht_im_bericht(
   auswertung TEXT NOT NULL,
   PRIMARY KEY(akte_id, auswertung));
 
-PRAGMA user_version = 7;
+PRAGMA user_version = 8;

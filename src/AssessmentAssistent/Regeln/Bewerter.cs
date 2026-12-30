@@ -17,15 +17,32 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
         : liste.Count + (Regel.Pruefung?.Pfade[0].EndsWith("/Anzahl", StringComparison.Ordinal) == true
             ? Einzeln.Sum(e => int.TryParse(e.Gelesen, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? Math.Max(0, n - (e.Einzelheiten?.Count ?? 0)) : 0) : 0);
 
+    /// <summary>Nur bei Programmen: offene Lücken, die schwersten zuerst, gekürzt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Programmluecke>? Luecken { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LueckenGesamt { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int LueckenAusgenutzt { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? BehobenAb { get; init; }
+
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
-    public string Merkmal => Einzelheiten is not { Count: > 0 } liste ? Gelesen
+    public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
+        : Einzelheiten is not { Count: > 0 } liste ? Gelesen
         : $"{Gelesen}\n{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', liste.Order(StringComparer.Ordinal)))))}";
 }
 
 /// <summary>Gleiches Programm und gleiches Modul über der Schwelle.</summary>
 /// <param name="Code">Der häufigste Fehlercode.</param>
 public sealed record Auffaelligkeit(string Programm, string Modul, string Code, int Anzahl, int Worker);
+
+/// <param name="BehobenAb">Version, die diese Lücke auf dem betroffenen System behebt.</param>
+public sealed record Programmluecke(string Cve, string BehobenAb, DateOnly Veroeffentlicht, string Quelle, bool Ausgenutzt, decimal? Cvss);
 
 /// <summary>Bewertet alle Regeln über alle Systeme einer Akte. Gleiche Eingabe ergibt immer das gleiche Ergebnis.</summary>
 public static class Bewerter
@@ -102,9 +119,9 @@ public static class Bewerter
         return alle.Length == 0 ? null : alle;
     }
 
-    private static bool NurEreignisse(SystemDaten s) => s.Bereiche.ContainsKey(Ereignisse.Bereich) && s.Bereiche.Keys.All(b => b is Ereignisse.Bereich or Schutzregeln.Bereich);
+    internal static bool NurEreignisse(SystemDaten s) => s.Bereiche.ContainsKey(Ereignisse.Bereich) && s.Bereiche.Keys.All(b => b is Ereignisse.Bereich or Schutzregeln.Bereich);
 
-    private static string Werte(Einzelergebnis[] einzeln)
+    internal static string Werte(IReadOnlyList<Einzelergebnis> einzeln)
     {
         var gruppen = einzeln.Where(e => e.Gelesen.Length > 0).GroupBy(e => e.Gelesen, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal).ToArray();
