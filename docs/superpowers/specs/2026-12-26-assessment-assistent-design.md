@@ -257,6 +257,7 @@ stand_der_quelle: 2026-12-26
 - `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt. App und Berichte nennen ihn «Stand der Quelle», nicht «geprüft am» (bestätigt, Guy, 28.12.2026).
 - Vier Ergänzungen zum Aufbau aus der Arbeit am Plan (Annahme): `vergleich: hoechstens` für Obergrenzen, `standardwert` für Einstellungen, die nicht gesetzt sind, `nur_wenn` für «nicht anwendbar», und mehrere Pfade, von denen der erste vorhandene zählt. Fehlt eine Einstellung und kennt die Regel keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».
 - 20 Regeln zu Defender und Versionen gelten auch für gewöhnliche Server. Der Befund nennt Worker und Server getrennt (bestätigt, Guy, 29.12.2026).
+- 18 Regeln zu Ereignissen gelten nur für gewöhnliche Server (Sammler 1.10). Server zählen nie mit Workern zusammen, jeder Server braucht für «kein Ereignis» selbst 7 gelesene Tage (bestätigt, Guy, 30.12.2026).
 - Support-Ende und Zertifikate zählen Worker und Server, alle übrigen Auswertungen nur Worker (bestätigt, 29.12.2026).
 - Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).

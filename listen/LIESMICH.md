@@ -8,7 +8,7 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 | `ballast.yaml` | Dienste und Aufgaben, die Microsoft für VDI zum Abschalten vorschlägt |
 | `entra-rollen.yaml` | Rollen in Entra ID mit hohen Rechten. Dieselben Kennungen stehen in `sammler/Sammler.ps1`, ein Test vergleicht beide |
 | `programme.yaml` | Programme, die auf bekannte Sicherheitslücken und neuere Versionen geprüft werden |
-| `codes.yaml` | Bedeutung der Codes von Bluescreens, Abstürzen, Neustarts, Diensten, Gruppenrichtlinie, Netzanmeldung und Defender, aus der Beschreibung von Microsoft. Die Schritte ergänzt fleXunite. Ein Code ohne belegte Seite fehlt absichtlich |
+| `codes.yaml` | Bedeutung der Codes von Bluescreens, Abstürzen, Neustarts, Diensten, Gruppenrichtlinie, Netzanmeldung und Defender, aus der Beschreibung von Microsoft. Die Schritte ergänzt fleXunite. `schritte_server` ersetzt sie bei gewöhnlichen Servern, wo sie sonst vom Image oder vom Wartungsmodus sprächen, und «Worker» heisst dort «Server». Ein Code ohne belegte Seite fehlt absichtlich |
 | `luecken-von-hand.yaml` | Behobene Versionen zu Meldungen, deren Version im CVE-Verzeichnis nicht lesbar ist |
 
 - Jeder Eintrag braucht `quelle` (https) und `stand_der_quelle`. Alte Prüfdaten zeigt die App auf der Seite «Regeln»
