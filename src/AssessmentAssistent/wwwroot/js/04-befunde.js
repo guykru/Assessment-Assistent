@@ -36,8 +36,8 @@ function zeile(x, aktiv, adresse, b) {
   const platz = b.auswahl.indexOf(x.regel.id) + 1;
   const zusatz = platz ? `Befund ${platz} ✓` : x.akzeptiert ? 'akzeptiert' : x.hinweis ? 'Wert geändert' : '';
   return h('li', null, h('a', { href: '#' + adresse({ befund: x.regel.id }), 'aria-current': aktiv && 'true' },
-    h('div', { class: 'titel' }, x.titel),
-    h('div', { class: 'angaben' }, schwere(x.regel.schwere), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), zusatz && h('span', null, zusatz))));
+    h('div', { class: 'titel' }, befundtitel(x)),
+    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), zusatz && h('span', null, zusatz))));
 }
 
 function vorgabe({ vergleich, sollwerte }) {
@@ -106,14 +106,16 @@ function befund(x, akte, b) {
       { regelIds: platz ? b.auswahl.filter(r => r !== x.regel.id) : [...b.auswahl, x.regel.id] }), e.currentTarget);
     const uebernimm = e => speichere(() => api(`akten/${akte.id}/auswahl`, 'PUT', { regelIds: b.vorschlag }), e.currentTarget);
 
+    const ereignis = x.regel.ereignis && !(x.status === 'Abweichend' && !x.vorkommen);
+    const warum = [h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung), h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
     kasten.replaceChildren(
-      h('div', { class: 'reihe' }, schwere(x.regel.schwere), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}`)),
-      h('h2', null, x.titel),
-      gelesenes(x, b),
-      x.einzeln.length > 0 ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
+      h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}`)),
+      h('h2', null, befundtitel(x)),
+      ereignis ? ereignisansicht(x, b) : gelesenes(x, b),
+      x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',
-      h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung),
-      h('h3', null, 'Massnahme'), h('p', null, x.massnahme),
+      ...(ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),
+      ereignis ? ereignisangaben(x, b) : '',
       h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), x.regel.quelleStandard && [', ', h('a', { href: x.regel.quelleStandard, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelleStandard)], ` · Stand der Quelle: ${datum(x.regel.geprueftAm)}`,
         x.bearbeitet && ' · Text angepasst', x.regel.programm && [h('br'), schwerebegruendung(x)]),
       x.akzeptiert ? h('p', { class: 'meldung' }, `Bewusst akzeptiert: ${x.akzeptiertWeil}`) : '',

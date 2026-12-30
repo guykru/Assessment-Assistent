@@ -3,7 +3,7 @@ using AssessmentAssistent.Auswertungen;
 
 namespace AssessmentAssistent.Api;
 
-public sealed record SchwellenEingabe(int? MindestensWorker, int? MindestensAnzahl);
+public sealed record SchwellenEingabe(int? MindestensWorker, int? MindestensAnzahl, int? MindestensTage);
 
 public sealed record WarnfristEingabe(int? Tage);
 
@@ -18,7 +18,7 @@ public static class EinstellungenApi
         app.MapGet("/api/einstellungen/schwellen", (Einstellungen einstellungen) => einstellungen.Lesen());
         app.MapPut("/api/einstellungen/schwellen", (SchwellenEingabe e, Einstellungen einstellungen) =>
         {
-            einstellungen.Speichern(einstellungen.Lesen() with { MindestensWorker = Wert(e.MindestensWorker), MindestensAnzahl = Wert(e.MindestensAnzahl) });
+            einstellungen.Speichern(einstellungen.Lesen() with { MindestensWorker = Wert(e.MindestensWorker), MindestensAnzahl = Wert(e.MindestensAnzahl), MindestensTage = Wert(e.MindestensTage) });
             return Results.NoContent();
         });
         app.MapPut("/api/einstellungen/warnfrist", (WarnfristEingabe e, Einstellungen einstellungen) =>

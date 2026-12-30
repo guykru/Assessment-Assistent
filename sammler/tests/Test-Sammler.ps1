@@ -155,6 +155,8 @@ Pruefe 'Version: Office und Programme, ein Programm bleibt Liste' ($v.Daten.Offi
 Pruefe 'Version: ohne Personen' ($j -notmatch 'erika|Registered|Email')
 Pruefe 'Version: Office-Produkte einzeln' ($j -match '"ProductReleaseIds":\["O365ProPlusRetail","VisioProRetail"\]')
 Pruefe 'Version: Updates sortiert, nur KB-Nummern' ($j -match '"Updates":\["KB5049983","KB5055526"\]')
+Set-Lage @{ ZweiProgramme = $true }; $v = Read-Version
+Pruefe 'Version: Installationsdatum, sonst leer' ((@($v.Daten.Programme | ForEach-Object { $_.InstalliertAm }) -join ',') -eq '2026-12-14,')
 Set-Lage @{ UpdatesGesperrt = $true }; $v = Read-Version
 Pruefe 'Updates nicht lesbar: Bereich version bleibt teilweise gelesen' ($v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Updates' -and -not (Hat $v.Daten 'Updates') -and $v.Daten.Windows.Build)
 Set-Lage @{ EntraUnlesbar = $true; OfficeFehlt = $true }; $v = Read-Version
@@ -215,13 +217,24 @@ Pruefe 'Bluescreen mit Fehlercode' (@($x.Gruppen | Where-Object { $_.Quelle -lik
 $g = @(Gruppe 26 | ForEach-Object { $_.Textklasse })
 Pruefe 'FSLogix 26: bekannter Text oder «nicht eingeordnet»' ($g.Count -eq 2 -and $g -contains 'Gruppen-SIDs des Computers' -and $g -contains 'nicht eingeordnet')
 $w = @($x.Weitere | Where-Object { $_.Id -eq 1002 })
-Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 5)
+Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 7 -and $w[0].Erste -and $w[0].Letzte)
+$g = @(Gruppe 1000)[0]
+Pruefe 'Absturz: Versionen von Programm und Modul' ($g.ProgrammVersion -eq '16.0.1' -and $g.ModulVersion -eq '1.0')
+$g = @(Gruppe 45 'Beispiel.Addin')[0]; $g2 = @(Gruppe 45 'Zwei.Addin')[0]
+Pruefe 'Outlook 45: Name und Dateiname, nie der Pfad' ($g.Name -eq 'Beispiel Archiv' -and $g.Datei -eq 'beispiel-addin.dll' -and $g2.Name -eq 'B' -and $g2.Datei -eq 'fehlt.dll' -and $j -notmatch 'AppData|Programme\\')
+$g = @(Gruppe 59)
+Pruefe 'Outlook 59: Grund eingeteilt, ohne Text' ($g.Count -eq 3 -and (@($g | ForEach-Object { $_.Grund } | Sort-Object) -join ',') -eq 'Absturz,langsam,nicht eingeordnet' -and $g[0].Name -eq 'Beispiel Archiv' -and $j -notmatch 'close slowly')
+$a = @($x.Addins | Where-Object { $_.Datei -eq 'beispiel-addin.dll' }); $a2 = @($x.Addins | Where-Object { $_.Datei -eq 'fehlt.dll' })
+Pruefe 'Add-ins: Version und Hersteller der Datei, nicht lesbar bleibt leer' (@($x.Addins).Count -eq 2 -and $a[0].Version -eq '3.1.0' -and $a[0].Hersteller -eq 'Muster Software' -and $a2.Count -eq 1 -and $a2[0].Version -eq '' -and $e.Status -eq 'gelesen')
 Pruefe 'Weitere: ohne Ereignisse der festen Liste' (-not @($x.Weitere | Where-Object { $_.Id -in 1000, 63, 5719 }))
 Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users')
 Pruefe 'Zeitraum: gewählt und voll gelesen' ($x.TageGewaehlt -eq 14 -and $x.Protokolle[0].TageGelesen -eq 14 -and $x.LetzterStart)
 $c = @($x.Quellen | Where-Object { $_.Quelle -eq 'Citrix Desktop Service' })
 Pruefe 'Unbekannter Anbieter: nicht gelesen statt null Ereignisse' ($c[0].Gelesen -eq $false -and $c[0].Grund -eq 'Quelle auf diesem System nicht vorhanden')
 Pruefe 'Quellen mit null Ereignissen gelten als gelesen' (@($x.Quellen | Where-Object { $_.Quelle -eq 'disk' })[0].Gelesen -eq $true)
+
+Set-Lage @{ Abstuerze = 25 }; $x = (Read-Ereignis 14 '').Daten; $g = @(Gruppe 1000)[0]
+Pruefe 'Zeitpunkte: höchstens 20, neuste zuerst' ($g.Anzahl -eq 25 -and @($g.Zeitpunkte).Count -eq 20 -and $g.Zeitpunkte[0] -eq $g.Letzte -and $g.Zeitpunkte[0] -gt $g.Zeitpunkte[19] -and $g.Zeitpunkte[19] -gt $g.Erste)
 
 Set-Lage @{ AeltesterTage = 9 }; $x = (Read-Ereignis 14 '').Daten
 Pruefe 'Kurzer Zeitraum mit Punkt, auch bei deutscher Ländereinstellung' ($x.Protokolle[0].TageGelesen -ge 8.9 -and $x.Protokolle[0].TageGelesen -le 9.1 -and (Json $x) -match '"TageGelesen":(9|8\.9|9\.1)(\.0)?[,}]')
@@ -245,6 +258,7 @@ Pruefe 'Weiterer Worker nicht erreichbar: nicht gelesen, ohne Namen im Grund' ($
 $vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'CTX-W002'
 $neu = @(Get-Abfragen | Select-Object -Skip $vorher)
 Pruefe 'Weiterer Worker: jede Abfrage geht an diesen Worker' ($e.Status -eq 'gelesen' -and $e.Daten.LetzterStart -and @($neu | Where-Object { $_.Computer -ne 'CTX-W002' }).Count -eq 0)
+Pruefe 'Weiterer Worker: Dateien der Add-ins werden nicht am eigenen System gesucht' (@($e.Daten.Addins).Count -eq 0 -and @($e.Daten.Gruppen | Where-Object { $_.Datei -eq 'beispiel-addin.dll' }).Count -gt 0)
 Pruefe 'Höchstens 30 Tage in jeder Abfrage' (@($neu | Where-Object { $_.XPath -match '<= (\d+)' -and [long]$Matches[1] -gt 2592000000 }).Count -eq 0)
 Set-Lage; Set-Kultur 'en-US'
 

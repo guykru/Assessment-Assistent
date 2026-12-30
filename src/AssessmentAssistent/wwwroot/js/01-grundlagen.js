@@ -49,6 +49,8 @@ const MODUS = { Worker: 'Worker', Verwaltungsserver: 'Verwaltungsserver', EntraI
 
 /** «2026-12-26T09:00:00» wird «26.12.2026», ohne Umrechnung in eine andere Zeitzone. */
 const datum = text => text ? text.slice(0, 10).split('-').reverse().join('.') : '';
+/** Zeitpunkt eines Ereignisses in der Ortszeit des Systems: «26.12.2026, 08:51» */
+const uhrzeit = text => text ? `${datum(text)}, ${text.slice(11, 16)}` : '';
 /** Zeitpunkte der App sind Weltzeit. Gezeigt wird der Tag, der hier gilt. */
 const tag = text => new Date(text).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const anzahl = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;

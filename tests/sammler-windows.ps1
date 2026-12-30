@@ -45,6 +45,8 @@ finally { Remove-Item -LiteralPath $ziel -Recurse -Force }
 
 # 2b. Verwaltungsserver mit einer Freigabe auf diesem Rechner. Ohne Verzeichnis darf nichts als verwaist gelten.
 . "$wurzel\sammler\Sammler.ps1"
+$a = @(Get-Addindateien @("$env:SystemRoot\System32\kernel32.dll", 'C:\gibt-es-nicht\fehlt.dll'))
+Pruefe 'Datei eines Add-ins: Version und Hersteller, eine fehlende bleibt leer' ($a.Count -eq 2 -and $a[0].Version -match '^\d+\.\d+' -and $a[0].Hersteller -match 'Microsoft' -and $a[1].Datei -eq 'fehlt.dll' -and $a[1].Version -eq '')
 $ordner = Join-Path ([IO.Path]::GetTempPath()) "container-$([guid]::NewGuid().ToString('N'))"
 $null = New-Item -ItemType Directory -Path "$ordner\S-1-5-21-1-2-3-1105_beispiel" -Force
 try {

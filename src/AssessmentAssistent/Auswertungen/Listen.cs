@@ -37,10 +37,17 @@ public sealed record Ballastliste(IReadOnlyList<string> Dienste, IReadOnlyList<s
 /// <summary>Rolle in Entra ID mit hohen Rechten.</summary>
 public sealed record Rolle(string Id, string Name);
 
+/// <summary>Bedeutung eines Codes in einem Ereignis.</summary>
+/// <param name="Art">«bluescreen» oder «absturz».</param>
+public sealed record Codeeintrag(string Art, string Code, string Name, string Text, string Quelle, DateOnly GeprueftAm)
+{
+    public const string Bluescreen = "bluescreen", Absturz = "absturz";
+}
+
 /// <summary>Geprüfte Angaben der Hersteller, die keine Regel sind. Ein Fehler darin verhindert den Start: Die Listen kommen mit der App.</summary>
 public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList<Familie> OhneTermin, Ballastliste Ballast)
 {
-    private const string Terminliste = "support-ende.yaml", Ballastdatei = "ballast.yaml", Rollendatei = "entra-rollen.yaml";
+    private const string Terminliste = "support-ende.yaml", Ballastdatei = "ballast.yaml", Rollendatei = "entra-rollen.yaml", Codedatei = "codes.yaml";
 
     [JsonIgnore]
     public IReadOnlyList<Rolle> HoheRollen { get; private init; } = [];
@@ -50,6 +57,15 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     public DateOnly RollenGeprueftAm { get; private init; }
     [JsonIgnore]
     public string RollenQuelle { get; private init; } = "";
+
+    /// <summary>Erläutert nur. Deshalb steht die Liste nicht in der Bewertung und gilt auch für Bewertungen von früher.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Codeeintrag> Codes { get; private init; } = [];
+
+    /// <summary>Windows schreibt denselben Code mit und ohne führende Nullen.</summary>
+    public Codeeintrag? Code(string art, string code) => Codezahl(code) is { } zahl ? Codes.FirstOrDefault(c => c.Art == art && Codezahl(c.Code) == zahl) : null;
+
+    private static ulong? Codezahl(string code) => code.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && ulong.TryParse(code.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var z) ? z : null;
 
     public static Listen Laden(string ordner)
     {
@@ -72,12 +88,30 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
             if (alle.GroupBy(r => r.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Key}: ID ist doppelt");
             return (alle, Datum(f), LiesQuelle(f));
         });
-        return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am, RollenQuelle = quelle };
+        return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am, RollenQuelle = quelle, Codes = Lies(ordner, Codedatei, LiesCodes) };
+    }
+
+    private static Codeeintrag[] LiesCodes(YamlMappingNode w)
+    {
+        Codeeintrag[] alle = [.. Eintraege(Felder(w, "codes"), "codes").Select(e =>
+        {
+            var f = Felder(e, "art", "code", "name", "text", "quelle", "stand_der_quelle");
+            var code = Pflicht(f, "code");
+            try
+            {
+                if (Codezahl(code) is null) throw new InvalidDataException("Code braucht die Form 0x9F");
+                var art = Pflicht(f, "art");
+                if (art is not (Codeeintrag.Bluescreen or Codeeintrag.Absturz)) throw new InvalidDataException($"Unbekannte Art: {art}");
+                return new Codeeintrag(art, code, Pflicht(f, "name"), Pflicht(f, "text"), LiesQuelle(f), Datum(f));
+            }
+            catch (InvalidDataException x) { throw new InvalidDataException($"{code}: {x.Message}"); }
+        })];
+        return alle.GroupBy(c => (c.Art, Codezahl(c.Code))).FirstOrDefault(g => g.Count() > 1) is { } doppelt ? throw new InvalidDataException($"{doppelt.Last().Code}: Code ist doppelt") : alle;
     }
 
     /// <summary>Einträge und fest eingebaute Angaben, deren Stand der Quelle länger als die Warnfrist zurückliegt.</summary>
     public IReadOnlyList<string> Veraltet(DateOnly heute, int warnfristTage) =>
-        [.. Termine.Select(t => (t.Id, t.GeprueftAm)).Concat([("Liste Ballast", Ballast.GeprueftAm), ("Rollen Entra ID", GeprueftAm: RollenGeprueftAm), ("Voraussetzungen Teams", TeamsEdge.GeprueftAm), ("Quellen Betrieb", Betrieb.GeprueftAm)])
+        [.. Termine.Select(t => (t.Id, t.GeprueftAm)).Concat([("Liste Ballast", Ballast.GeprueftAm), ("Rollen Entra ID", GeprueftAm: RollenGeprueftAm), .. Codes.Select(c => ("Liste Fehlercodes", c.GeprueftAm)).OrderBy(c => c.GeprueftAm).Take(1), ("Voraussetzungen Teams", TeamsEdge.GeprueftAm), ("Quellen Betrieb", Betrieb.GeprueftAm)])
             .Where(x => heute.DayNumber - x.GeprueftAm.DayNumber > warnfristTage).Select(x => x.Item1)];
 
     private static Termin LiesTermin(YamlMappingNode knoten)

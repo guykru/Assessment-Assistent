@@ -41,6 +41,16 @@ public sealed class ListenTests : IDisposable
         stand_der_quelle: 2026-12-26
         """;
 
+    private const string Codes = """
+        codes:
+          - art: bluescreen
+            code: "0x9F"
+            name: ERFUNDENER_FEHLER
+            text: Erfundener Text.
+            quelle: https://learn.microsoft.com/erfunden
+            stand_der_quelle: 2026-12-26
+        """;
+
     [Theory]
     [InlineData("name: Globaler Administrator", "name:")]
     [InlineData("id: 62e90394", "id: x62e90394")]
@@ -48,12 +58,45 @@ public sealed class ListenTests : IDisposable
     public void Rolle_ohne_Pflichtangabe_wird_abgelehnt(string alt, string neu) =>
         Assert.Contains("entra-rollen.yaml", Assert.Throws<InvalidDataException>(() => Lade(Gueltig, Ballast, Rollen.Replace(alt, neu))).Message);
 
-    private Listen Lade(string termine, string ballast = Ballast, string rollen = Rollen)
+    private Listen Lade(string termine, string ballast = Ballast, string rollen = Rollen, string codes = Codes)
     {
         File.WriteAllText(Path.Combine(_ordner, "support-ende.yaml"), termine);
         File.WriteAllText(Path.Combine(_ordner, "ballast.yaml"), ballast);
         File.WriteAllText(Path.Combine(_ordner, "entra-rollen.yaml"), rollen);
+        File.WriteAllText(Path.Combine(_ordner, "codes.yaml"), codes);
         return Listen.Laden(_ordner);
+    }
+
+    [Theory]
+    [InlineData("bluescreen", "0x0000009f", "DRIVER_POWER_STATE_FAILURE")]
+    [InlineData("bluescreen", "0x9F", "DRIVER_POWER_STATE_FAILURE")]
+    [InlineData("bluescreen", "0x000000000000009F", "DRIVER_POWER_STATE_FAILURE")]
+    [InlineData("absturz", "0xC0000005", "STATUS_ACCESS_VIOLATION")]
+    [InlineData("absturz", "0xc0000374", "STATUS_HEAP_CORRUPTION")]
+    [InlineData("absturz", "0x9F", null)]
+    [InlineData("bluescreen", "0x12345", null)]
+    [InlineData("bluescreen", "", null)]
+    [InlineData("absturz", "System.IO.FileNotFoundException", null)]
+    public void Code_findet_seine_Bedeutung(string art, string code, string? name) => Assert.Equal(name, Mitgeliefert().Code(art, code)?.Name);
+
+    [Theory]
+    [InlineData("    quelle: https://learn.microsoft.com/erfunden\n", "", "0x9F: Feld fehlt: quelle")]
+    [InlineData("art: bluescreen", "art: anders", "0x9F: Unbekannte Art: anders")]
+    [InlineData("\"0x9F\"", "9F", "9F: Code braucht die Form 0x9F")]
+    public void Fehlerhafter_Code_bricht_das_Laden_ab(string alt, string neu, string grund)
+    {
+        var yaml = Codes.ReplaceLineEndings("\n");
+        Assert.Contains(alt, yaml);
+        var e = Assert.Throws<InvalidDataException>(() => Lade(Gueltig, codes: yaml.Replace(alt, neu)));
+        Assert.Contains("codes.yaml", e.Message);
+        Assert.Contains(grund, e.Message);
+    }
+
+    [Fact]
+    public void Doppelter_Code_wird_abgelehnt()
+    {
+        var yaml = Codes.ReplaceLineEndings("\n");
+        Assert.Contains("0x09F: Code ist doppelt", Assert.Throws<InvalidDataException>(() => Lade(Gueltig, codes: yaml + "\n" + yaml["codes:\n".Length..].Replace("0x9F", "0x09F"))).Message);
     }
 
     private static Listen Mitgeliefert() => Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
@@ -124,6 +167,8 @@ public sealed class ListenTests : IDisposable
         var l = Mitgeliefert();
         Assert.All(l.Termine, t => Assert.Contains(new Uri(t.Quelle).Host, new[] { "learn.microsoft.com", "support.citrix.com", "www.citrix.com" }));
         Assert.Equal("learn.microsoft.com", new Uri(l.Ballast.Quelle).Host);
+        Assert.Equal(12, l.Codes.Count);
+        Assert.All(l.Codes, c => Assert.Equal("learn.microsoft.com", new Uri(c.Quelle).Host));
         Assert.Equal((31, 29), (l.Ballast.Dienste.Distinct().Count(), l.Ballast.Aufgaben.Distinct().Count()));
     }
 
@@ -158,7 +203,7 @@ public sealed class ListenTests : IDisposable
     {
         var l = Lade(Gueltig);
         Assert.Empty(l.Veraltet(new(2027, 6, 24), 180));
-        Assert.Equal(["SUP-001", "Liste Ballast", "Rollen Entra ID", "Voraussetzungen Teams", "Quellen Betrieb"], l.Veraltet(new(2027, 6, 25), 180));
+        Assert.Equal(["SUP-001", "Liste Ballast", "Rollen Entra ID", "Liste Fehlercodes", "Voraussetzungen Teams", "Quellen Betrieb"], l.Veraltet(new(2027, 6, 25), 180));
     }
 
     [Fact]

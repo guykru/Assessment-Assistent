@@ -73,9 +73,10 @@ public sealed class EreignisApiTests : IAsyncLifetime
     {
         var id = await Akte();
         var vorher = (await Hole($"akten/{id}/ereignisse")).GetRawText();
-        Assert.Equal(HttpStatusCode.NoContent, (await Schwellen(new { mindestensWorker = 4, mindestensAnzahl = 20 })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Schwellen(new { mindestensWorker = 4, mindestensAnzahl = 20, mindestensTage = 5 })).StatusCode);
         var s = await Hole("einstellungen/schwellen");
         Assert.Equal((4, 20, 180), (s.GetProperty("mindestensWorker").GetInt32(), s.GetProperty("mindestensAnzahl").GetInt32(), s.GetProperty("warnfristTage").GetInt32()));
+        Assert.Equal(5, s.GetProperty("mindestensTage").GetInt32());
         Assert.Equal(vorher, (await Hole($"akten/{id}/ereignisse")).GetRawText());
 
         (await _c.PostAsync($"/api/akten/{id}/bewerten", null)).EnsureSuccessStatusCode();
@@ -89,7 +90,7 @@ public sealed class EreignisApiTests : IAsyncLifetime
     [Fact]
     public async Task Warnfrist_wirkt_auf_den_Hinweis_und_laesst_die_Schwellen_stehen()
     {
-        await Schwellen(new { mindestensWorker = 4, mindestensAnzahl = 20 });
+        await Schwellen(new { mindestensWorker = 4, mindestensAnzahl = 20, mindestensTage = 5 });
         Assert.Equal(HttpStatusCode.NoContent, (await _c.PutAsJsonAsync("/api/einstellungen/warnfrist", new { tage = 3650 })).StatusCode);
         var regeln = await Hole("regeln");
         Assert.Equal((3650, 0), (regeln.GetProperty("warnfristTage").GetInt32(), regeln.GetProperty("veraltet").GetArrayLength()));
@@ -114,9 +115,19 @@ public sealed class EreignisApiTests : IAsyncLifetime
     [InlineData(-1, 10)]
     public async Task Unsinnige_Schwellen_ergeben_400(int worker, int anzahl)
     {
-        var a = await Schwellen(new { mindestensWorker = worker, mindestensAnzahl = anzahl });
+        var a = await Schwellen(new { mindestensWorker = worker, mindestensAnzahl = anzahl, mindestensTage = 7 });
         Assert.Equal(HttpStatusCode.BadRequest, a.StatusCode);
         Assert.Equal("Jeder Schwellenwert muss mindestens 1 sein.", (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fehler").GetString());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(31)]
+    public async Task Unsinnige_Mindestdauer_wird_abgelehnt(int tage)
+    {
+        var a = await Schwellen(new { mindestensWorker = 3, mindestensAnzahl = 10, mindestensTage = tage });
+        Assert.Equal((HttpStatusCode.BadRequest, "Die Mindestdauer muss zwischen 1 und 30 Tagen liegen."), (a.StatusCode, (await a.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("fehler").GetString()));
+        Assert.Equal(7, (await Hole("einstellungen/schwellen")).GetProperty("mindestensTage").GetInt32());
     }
 
     [Fact]
@@ -124,6 +135,11 @@ public sealed class EreignisApiTests : IAsyncLifetime
     {
         var b = (await Hole($"akten/{await Akte()}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == "EVT-001");
         Assert.Equal("OUTLOOK.EXE", Assert.Single(b.GetProperty("auffaellig").EnumerateArray()).GetProperty("programm").GetString());
+        var v = b.GetProperty("vorkommen").EnumerateArray().First();
+        Assert.Equal(("absturz", "STATUS_ACCESS_VIOLATION"), (b.GetProperty("codeart").GetString(), v.GetProperty("ursache").GetProperty("name").GetString()));
+        var stand = b.GetProperty("lesestand");
+        Assert.Equal(("Application", 2), (Assert.Single(stand.GetProperty("protokolle").EnumerateArray()).GetString(), stand.GetProperty("systeme").GetArrayLength()));
+        Assert.Equal("OUTLOOK.EXE", b.GetProperty("eingrenzung").GetProperty("programm").GetString());
     }
 
     [Fact]

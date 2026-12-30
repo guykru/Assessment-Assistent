@@ -313,7 +313,7 @@ async function durchlauf(page, app) {
   await titel('Ereignisse');
   await text('2 Worker · 14 Tage gewählt');
   await text('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.');
-  assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2', '']);
+  assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2', '–', '']);
   assert.equal(await page.locator('img[src="x"]').count(), 0);
 
   // Schwellen für Ereignisse
@@ -888,8 +888,88 @@ async function durchlauf(page, app) {
   await page.getByRole('link', { name: 'Outlook hat ein Add-in abgeschaltet' }).click();
   await titel('Befunde');
   await page.getByRole('heading', { level: 2, name: 'Outlook hat ein Add-in abgeschaltet' }).waitFor();
-  assert.match(await page.getByRole('region', { name: 'Befund' }).getByRole('row').filter({ hasText: 'Beispiel.Addin' }).innerText(), /Beispiel\.Addin\s+6\s+3/);
+  await befundkarte.getByRole('heading', { level: 3, name: 'Beispiel.Addin' }).waitFor();
+  await befundkarte.getByText('6-mal auf 3 Workern').waitFor();
   await bild('demo-ereignisbefund');
+  await schmal('demo-ereignisbefund');
+
+  // Outlook: Was die Abstürze eingrenzt, als Hinweis und nie als Beweis
+  await befunde().filter({ hasText: 'Outlook stürzt ab' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
+  await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
+  await befundkarte.getByText('Add-in «Beispiel Archiv»').waitFor();
+  await befundkarte.getByText('26-mal auf 4 von 5 Workern · zuletzt 26.12.2026, 08:51 · erstmals 15.12.2026, 10:12').waitFor();
+  await befundkarte.getByText('3 von 26 Abstürzen nennen ntdll.dll.').waitFor();
+  assert.equal(await befundkarte.locator('.hinweise li.offen').filter({ hasText: 'Ein Unterschied: Windows' }).count(), 1, 'Eine andere Erklärung stützt den Verdacht nicht');
+  const vergleich = befundkarte.getByRole('table', { name: 'Vergleich der Worker' });
+  assert.equal(await vergleich.locator('tbody tr').count(), 5);
+  assert.match(await vergleich.getByRole('row').filter({ hasText: 'CTX-W005' }).innerText(), /^CTX-W005\s+0\s+3\.0\.4\s/);
+  await befundkarte.getByText('8 weitere anzeigen').first().click();
+  await bild('demo-befund-outlook');
+  for (const breite of [560, 960]) {
+    await page.setViewportSize({ width: breite, height: 800 });
+    assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0], `Befund bei Breite ${breite}`);
+  }
+  await schmal('demo-befund-outlook');
+
+  // Nachgestellte Antworten: was die Demo nicht enthält
+  const nachgestellt = async (aendern, status) => {
+    await page.route('**/befunde', async r => {
+      const j = await (await r.fetch()).json(), x = j.befunde.find(b => b.regel.id === 'DEMO-EVT-001');
+      j.befunde = [Object.assign(x, aendern(x))];
+      await r.fulfill({ json: j });
+    });
+    await page.goto('about:blank');
+    await page.goto(`${URL}/#/akte/${akteId}/befunde?status=${status}`);
+    await titel('Befunde');
+    await befundkarte.getByRole('heading', { level: 2 }).waitFor();
+    await page.unroute('**/befunde');
+  };
+  const akteId = page.url().match(/akte\/(\d+)/)[1];
+  const system = (name, tage, seitStart = false) => ({ system: name, aeltesterEintrag: '2026-12-25T02:14:00', letzterStart: '2026-12-25T02:10:00', tageGelesen: tage, tageGewaehlt: 14, seitStart });
+  const treffer = (name, weiter = {}) => ({ system: name, programm: '', modul: '', code: '0x000000AB', anzahl: 3, benutzer: 0, erstes: '2026-12-14T08:15:00', letztes: '2026-12-21T11:30:00',
+    zeitpunkte: ['2026-12-21T11:30:00', '2026-12-18T16:54:00', '2026-12-14T08:15:00'], programmVersion: '', modulVersion: '', ursache: null, ...weiter });
+  await nachgestellt(() => ({ titel: 'Bluescreen', codeart: 'bluescreen', eingrenzung: null, auffaellig: [{ programm: '', modul: '', code: '0x000000AB', anzahl: 6, worker: 2 }],
+    vorkommen: [treffer('CTX-W001'), treffer('CTX-W002', { code: '0x0000009F', ursache: { code: '0x9F', name: 'DRIVER_POWER_STATE_FAILURE', text: 'Erfundener Text.', quelle: 'https://learn.microsoft.com/de-de/', geprueftAm: '2026-12-20' } })] }), 'Abweichend');
+  await befundkarte.getByText('Zu diesem Code ist keine Ursache hinterlegt.').waitFor();
+  await befundkarte.getByText('DRIVER_POWER_STATE_FAILURE.').waitFor();
+  await befundkarte.getByText('Alle Zeitpunkte: 21.12. 11:30 · 18.12. 16:54 · 14.12. 08:15').first().waitFor();
+  await bild('befund-bluescreen');
+  await schmal('befund-bluescreen');
+
+  const ruhig = { titel: 'Bluescreen', codeart: 'bluescreen', eingrenzung: null, auffaellig: [], vorkommen: null, gelesen: 'kein Ereignis', betroffen: 0 };
+  await nachgestellt(x => ({ ...ruhig, status: 'Erfuellt', grund: '', einzeln: [{ system: 'CTX-W001', status: 'Erfuellt', gelesen: 'kein Ereignis', grund: '' }], lesestand: { protokolle: ['System'], systeme: [system('CTX-W001', 14)] } }), 'Erfuellt');
+  assert.equal(await page.locator('.schwere.hoch').count(), 0, 'Was nicht auftrat, ist nicht rot');
+  assert.equal(await befundkarte.getByText('nicht aufgetreten').count(), 2);
+  await liste.getByText('nicht aufgetreten').waitFor();
+  await befundkarte.getByText('hoch, falls es auftritt').waitFor();
+  await bild('befund-nicht-aufgetreten');
+
+  await nachgestellt(x => ({ ...ruhig, status: 'Erfuellt', grund: '', gelesen: '3-mal auf 1 Worker, unter der Schwelle', vorkommen: [treffer('CTX-W001')], einzeln: [{ system: 'CTX-W001', status: 'Erfuellt', gelesen: '3-mal', grund: '' }], lesestand: { protokolle: ['System'], systeme: [system('CTX-W001', 14)] } }), 'Erfuellt');
+  await liste.getByText('unter der Schwelle').waitFor();
+  await befundkarte.getByText('21.12.2026, 11:30').waitFor();
+
+  const kurz = 'zu wenig gelesen: Protokolle nur seit dem letzten Neustart, zusammen 1 statt 7 Tage';
+  await nachgestellt(x => ({ ...ruhig, status: 'NichtPruefbar', grund: '2 Systeme nicht prüfbar', einzeln: [{ system: 'CTX-W001', status: 'NichtPruefbar', gelesen: '', grund: kurz }, { system: 'MGMT-01', status: 'Erfuellt', gelesen: 'kein Ereignis', grund: '' },
+    { system: 'CTX-W002', status: 'NichtPruefbar', gelesen: '', grund: 'Kein Zugriff' }], lesestand: { protokolle: ['System'], systeme: [system('CTX-W001', 1.2, true), system('MGMT-01', 14)] } }), 'NichtPruefbar');
+  await liste.getByText('zu wenig gelesen').waitFor();
+  await befundkarte.getByText('Nichts gefunden, aber 2 Systeme lassen keine Aussage zu.').waitFor();
+  assert.match(await befundkarte.getByRole('row').filter({ hasText: 'CTX-W002' }).innerText(), /Kein Zugriff/);
+  await befundkarte.getByText(/beginnen mit jedem Neustart neu/).waitFor();
+  assert.match(await befundkarte.getByRole('link', { name: /move-event-viewer-log-files/ }).getAttribute('href'), /^https:\/\/learn\.microsoft\.com\//);
+  await bild('befund-zu-wenig-gelesen');
+  await schmal('befund-zu-wenig-gelesen');
+
+  // Ein Worker mit wenigen Abstürzen kann trotzdem «nicht prüfbar» sein
+  await nachgestellt(() => ({ geprueft: 3 }), 'Abweichend');
+  await befundkarte.getByText(/^26-mal auf 4 von 4 Workern/).waitFor();
+
+  // Bewertungen von früher kennen keine Zeitpunkte
+  await nachgestellt(() => ({ vorkommen: null, eingrenzung: null }), 'Abweichend');
+  assert.match(await befundkarte.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /beispiel-addin\.dll[\s\S]*Code 0xC0000005\s+23\s+4$/);
+  await menue('Muster AG').click();
+  await page.getByRole('link', { name: 'Alle Befunde' }).click();
+  await titel('Befunde');
   await klick('Vorschlag übernehmen (3)');
   await liste.getByText('Befund 1 ✓').waitFor();
   await menue('Muster AG').click();
@@ -904,6 +984,7 @@ async function durchlauf(page, app) {
   const demoPraes = await praesentiere();
   await demoPraes.getByText('Alle Namen, Firmen und Zahlen sind erfunden.').waitFor();
   assert.equal(await demoPraes.locator('#band').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
+  assert.equal(await demoPraes.getByText('Beispiel Archiv').count(), 0, 'Ein Verdacht gehört nicht vor den Kunden');
   await praesBreiten(demoPraes, 'praesentation-demo');
   await menue('Demo GmbH').click();
   await titel('Demo GmbH');

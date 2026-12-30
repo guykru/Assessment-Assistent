@@ -154,8 +154,9 @@ $script:registry = @{
     'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' = @{ ProductName = 'Windows Server 2022 Standard'; DisplayVersion = '21H2'; CurrentBuild = '20348'; UBR = 2849; InstallationType = 'Server'; EditionID = 'ServerStandard'; RegisteredOwner = 'erika.muster' }
     'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' = @{ VersionToReport = '16.0.17928.20000'; UpdateChannel = 'http://officecdn.example/x'; ProductReleaseIds = 'O365ProPlusRetail,VisioProRetail'; EmailAddress = 'erika@muster.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' = $null
-    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\A' = @{ DisplayName = 'Beispiel Virtual Delivery Agent'; DisplayVersion = '2402'; Publisher = 'Beispiel' }
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\A' = @{ DisplayName = 'Beispiel Virtual Delivery Agent'; DisplayVersion = '2402'; Publisher = 'Beispiel'; InstallDate = '20261214' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\B' = @{ NoRemove = 1 }
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\C' = @{ DisplayName = 'Beispiel ohne Datum'; DisplayVersion = '1.0'; Publisher = 'Beispiel'; InstallDate = 'gestern' }
     'HKLM:\SOFTWARE\FSLogix' = $null
     'HKLM:\SOFTWARE\FSLogix\Profiles' = @{ Enabled = 1; VHDLocations = @('\\dateiserver\profile'); CCDLocations = 'type=azure,connectionString="AccountKey=GEHEIMSCHLUESSEL=="' }
     'HKLM:\SOFTWARE\FSLogix\Profiles\Sessions' = $null
@@ -167,13 +168,15 @@ $script:registry = @{
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
-function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
+function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
 function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
     Microsoft.PowerShell.Management\Test-Path @PSBoundParameters }
 function Get-Item { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Force)
     if ($LiteralPath -like 'HKLM:*') { return New-Schluessel $LiteralPath }
+    if ($LiteralPath -like 'C:\*beispiel-addin.dll') { return New-Objekt @{ VersionInfo = New-Objekt @{ FileVersion = '3, 1, 0 (GEHEIM)'; CompanyName = 'Muster Software' } } }
+    if ($LiteralPath -like 'C:\*fehlt.dll') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'GEHEIM' 0))) }
     Microsoft.PowerShell.Management\Get-Item @PSBoundParameters }
 function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     if ((Get-Sichtbar) -notcontains $LiteralPath) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'fehlt' 0))) }
@@ -375,11 +378,14 @@ function Get-Vorrat([string]$Log) {
     if ($Log -eq 'Application') {
         $absturz = 'OUTLOOK.EXE', '16.0.1', '0', 'beispiel-addin.dll', '1.0', '0', 'c0000005', '0001', '0x1', '0', 'C:\Users\erika.muster\OUTLOOK.EXE', 'C:\Users\erika.muster\beispiel-addin.dll'
         $n = 3; if ($script:lage.Viele) { $n = 5200 }
-        $e = New-Ereignis 1000 'Application Error' $absturz; 1..$n | ForEach-Object { $e }
+        if ($script:lage.Abstuerze) { foreach ($i in 1..$script:lage.Abstuerze) { New-Ereignis 1000 'Application Error' $absturz 2 '' $i } }
+        else { $e = New-Ereignis 1000 'Application Error' $absturz; 1..$n | ForEach-Object { $e } }
         New-Ereignis 1001 'Windows Error Reporting' @('x') 4
         New-Ereignis 1026 '.NET Runtime' @("Application: beispiel.exe`nFramework Version: v4.0`nDescription: The process was terminated.`nException Info: System.IO.FileNotFoundException: C:\Users\erika.muster\Lohnliste.xlsx`n at X")
-        New-Ereignis 45 'Outlook' @("Outlook loaded the following add-in(s):`n`nName: A`nProgID: Beispiel.Addin`nGUID: {1}`nBoot Time (Milliseconds): 1200`n`nName: B`nProgID: Zwei.Addin`nBoot Time (Milliseconds): 15") 4
-        New-Ereignis 59 'Outlook' @("Outlook disabled the following add-ins`nProgID: Beispiel.Addin`nTime Taken (milliseconds): 719") 3
+        New-Ereignis 45 'Outlook' @("Outlook loaded the following add-in(s):`n`nName: Beispiel Archiv`nProgID: Beispiel.Addin`nGUID: {1}`nLocation: C:\Users\erika.muster\AppData\beispiel-addin.dll`nBoot Time (Milliseconds): 1200`n`nName: B`nProgID: Zwei.Addin`nLocation: C:\Programme\fehlt.dll`nBoot Time (Milliseconds): 15") 4
+        foreach ($grund in 'This add-in caused Outlook to crash.', 'This add-in caused Outlook to close slowly.', 'Etwas anderes GEHEIM.') {
+            New-Ereignis 59 'Outlook' @("Outlook disabled the following add-ins`nProgID: Beispiel.Addin`nName: Beispiel Archiv`nLocation: beispiel-addin.dll`nTime Taken (milliseconds): 719`nDisable Reason: $grund") 3
+        }
         New-Ereignis 63 'Outlook' @('GEHEIM') 2; New-Ereignis 63 'Outlook' @('GEHEIM') 3
         New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1105'
         New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1106'

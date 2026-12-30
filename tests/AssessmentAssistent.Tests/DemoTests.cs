@@ -336,11 +336,17 @@ public abstract class DemoTestsBasis : IDisposable
         _demo.Einschalten();
         var absturz = Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == "DEMO-EVT-001").Ergebnis;
         Assert.Equal([new("OUTLOOK.EXE", "beispiel-addin.dll", "0xC0000005", 23, 4)], absturz.Auffaellig!);
+        var bild = absturz.Eingrenzung!;
+        var verdacht = Assert.Single(bild.Verdaechtige);
+        Assert.Equal(("Beispiel Archiv", "beispiel-addin.dll", "3.1.0", "Beispiel Software AG"), (verdacht.Name, verdacht.Datei, verdacht.Version, verdacht.Hersteller));
+        Assert.Equal(["23 von 26 Abstürzen nennen die Datei dieses Add-ins, Code 0xC0000005 (Speicherzugriffsfehler).", "Outlook hat das Add-in 6-mal abgeschaltet, Grund: Absturz.",
+            "Nur die Worker mit Version 3.1.0 stürzen ab. Die mit 3.0.4 nicht.", "Version 3.1.0 kam am 14.12.2026, der erste Absturz am 15.12.2026."], verdacht.Hinweise.Select(h => h.Text));
+        Assert.Equal([("CTX-W001", 12), ("CTX-W002", 6), ("CTX-W003", 5), ("CTX-W004", 3), ("CTX-W005", 0)], bild.Vergleich.Select(z => (z.System, z.Abstuerze)));
         Assert.All(["DEMO-EVT-002", "DEMO-EVT-003"], id => Assert.Equal(Status.Abweichend, Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == id).Ergebnis.Status));
 
         var worker = new Import.Importe(_demo.Aktuell).Daten(Kunden(_demo).Single(a => a.Name == "Muster AG").Id);
         Assert.Equal([14, 9, 9, 14, 14], Ereignisse.Zeitraeume(worker).Select(z => (int)z.TageGelesen!));
-        Assert.Equal([new("Microsoft-Windows-DistributedCOM", 10016, "Warnung", 412, 5), new("Application Hang", 1002, "Fehler", 7, 2), new("Beispiel-Fachanwendung", 300, "Fehler", 4, 1)],
+        Assert.Equal([new("Microsoft-Windows-DistributedCOM", 10016, "Warnung", 412, 5, new(2026, 12, 26, 8, 12, 0)), new("Application Hang", 1002, "Fehler", 7, 2, new(2026, 12, 23, 14, 5, 0)), new("Beispiel-Fachanwendung", 300, "Fehler", 4, 1, new(2026, 12, 22, 9, 40, 0))],
             Ereignisse.OhneGeprueft(DemoDaten.Regeln(), worker));
     }
 

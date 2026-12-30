@@ -228,3 +228,38 @@ a.zeile:hover { background: #191F13; }
 .klappe[aria-expanded=true]::before { content: "▾ " / ""; }
 .regeln tr:has(.klappe[aria-expanded=true]) td:nth-child(2) { font-weight: 600; }
 .mehr p + p { margin-top: 10px; }
+
+/* Befund zu Ereignissen. Die Breite der Spalte zählt, nicht die des Fensters. */
+.gut { color: var(--gruen); font-weight: 600; }
+.ereignis > h3:first-child { margin-top: 0; }
+.ereignis .satz { font-size: 16px; margin-bottom: 12px; }
+.ereignis .knopf { margin-top: 10px; }
+.ev { margin-top: 6px; }
+.ev td:first-child:not([colspan]) { min-width: 100px; }
+.ereignis .absatz { margin-top: 6px; }
+.ev .ohne td { border-bottom: 0; }
+.ev .zeiten td { padding-top: 0; color: var(--text-leise); }
+.ev .betroffen td { background: #2A1D18; }
+.befund .ev details { margin-top: 4px; }
+.ursache { border-left: 3px solid var(--gruen); padding: 2px 0 2px 16px; margin-top: 6px; }
+.ursache p + p { margin-top: 6px; }
+.verdacht { border: 1px solid var(--linie-stark); border-radius: 8px; padding: 14px 18px; margin-top: 12px; }
+.verdacht .gross { display: block; font-size: 18px; overflow-wrap: anywhere; }
+.hinweise { list-style: none; margin-top: 8px; }
+.hinweise li { position: relative; padding: 7px 0 7px 26px; border-top: 1px solid #232A1C; overflow-wrap: anywhere; }
+.hinweise li::before { content: "✓"; position: absolute; left: 4px; color: var(--gruen); font-weight: 700; }
+.hinweise li.offen::before { content: "?"; color: var(--mittel); }
+.hinweise li.keiner::before { content: "–"; color: var(--text-leise); }
+.folge { margin: 4px 0 6px 20px; }
+.folge li { padding: 2px 0; }
+.ereignis { container-type: inline-size; }
+@container (max-width: 430px) {
+  .ev thead { display: none; }
+  .ev, .ev tbody, .ev tr:not([hidden]) { display: block; }
+  .ev tr { padding: 8px 0; border-bottom: 1px solid #232A1C; }
+  .ev tr.ohne { padding-bottom: 0; border-bottom: 0; }
+  .ev td { display: flex; gap: 10px; padding: 3px 10px; border: 0; text-align: left; }
+  .ev td[colspan] { display: block; }
+  .ev td[data-spalte]::before { content: attr(data-spalte); flex: 0 0 38%; font-size: 12px; color: var(--text-leise); }
+  .ev td > div { flex: 1; min-width: 0; }
+}

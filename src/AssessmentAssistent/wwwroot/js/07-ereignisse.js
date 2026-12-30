@@ -45,19 +45,19 @@ function ohneRegel({ ohneRegel: liste, ki }, akte) {
   const zeilen = liste.flatMap(o => {
     const name = `${o.quelle.toUpperCase()} ${o.id}`, erste = !gezeigt.has(name);
     gezeigt.add(name);
-    const darunter = h('tr', { hidden: true }, h('td', { colspan: 6 }));
+    const darunter = h('tr', { hidden: true }, h('td', { colspan: 7 }));
     const zeigeDarunter = inhalt => { darunter.hidden = !inhalt; darunter.firstChild.replaceChildren(...(inhalt ? [inhalt] : [])); };
     if (o.hinweis && erste) zeigeDarunter(hinweis(o.hinweis, akte, offen));
     const rechts = o.hinweis ? h('span', { class: 'leise klein' }, erste ? 'Hinweis geholt' : 'Hinweis siehe oben')
       : !bereit || !erste ? ''
       : o.urteil === 'Gesperrt' ? h('span', { class: 'leise klein' }, 'Name könnte den Kunden verraten')
       : knopf('KI-Hinweis holen', () => zeigeDarunter(uebertragung(o, akte, () => zeigeDarunter(null))));
-    return [h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', { class: 'zahl' }, rechts)), darunter];
+    return [h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', null, uhrzeit(o.letzte) || '–'), h('td', { class: 'zahl' }, rechts)), darunter];
   });
   return h('section', { class: 'karte breit', 'aria-label': 'Ohne geprüfte Regel' }, h('h2', null, 'Ohne geprüfte Regel'),
     h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.'),
     liste.length ? [offen && zustimmung(ki, akte), h('table', { class: 'meldung' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'), h('td'))),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'), h('th', { scope: 'col' }, 'Zuletzt'), h('td'))),
       h('tbody', null, zeilen))] : h('p', { class: 'meldung' }, 'Keine'));
 }
 
@@ -115,18 +115,19 @@ function bereichSchwellen(s) {
   };
   const [worker, zeile1] = feld('Gleiches Ereignis auf mindestens', s.mindestensWorker, 'Workern');
   const [mal, zeile2] = feld('oder insgesamt mindestens', s.mindestensAnzahl, 'Mal');
+  const [tage, zeile3] = feld('«Kein Ereignis» gilt ab', s.mindestensTage, 'gelesenen Tagen als erfüllt');
   const speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
   return h('section', { class: 'karte schmal', 'aria-label': 'Schwellen für Ereignisse' }, h('h2', null, 'Schwellen für Ereignisse'),
     h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite. Bewertete Akten ändern sich erst mit «Neu bewerten».'),
     h('form', { novalidate: true, submit: e => {
       e.preventDefault();
       versuche(ort, async () => {
-        const [w, m] = [worker, mal].map(f => Number(f.value));
-        if (![w, m].every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
-        await api('einstellungen/schwellen', 'PUT', { mindestensWorker: w, mindestensAnzahl: m });
+        const [w, m, t] = [worker, mal, tage].map(f => Number(f.value));
+        if (![w, m, t].every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
+        await api('einstellungen/schwellen', 'PUT', { mindestensWorker: w, mindestensAnzahl: m, mindestensTage: t });
         ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
       }, speichern);
-    } }, zeile1, zeile2, h('div', { class: 'reihe meldung' }, speichern)), ort);
+    } }, zeile1, zeile2, zeile3, h('div', { class: 'reihe meldung' }, speichern)), ort);
 }
 
 /** Teil der Einstellungen */
