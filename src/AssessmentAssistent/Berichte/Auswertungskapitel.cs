@@ -87,13 +87,14 @@ public static class Auswertungskapitel
         var teile = new List<Auswertungsteil>();
         string Quelle(string adresse) => $"Quelle: [{nummer(adresse)}], Stand {Datum(Auswertungen.Betrieb.GeprueftAm)}.";
         static string Zeitraum(DateTime? von, DateTime? bis) => von is { } v && bis is { } b ? $" vom {Datum(v)} bis {Datum(b)}" : "";
-        static string Sekunden(double? s) => s is null ? "keine Werte" : $"{Dezimal(s.Value)} s";
+        // Windows nennt die Dauer der Gruppenrichtlinien in ganzen Sekunden, 0 heisst dort nicht «sofort»
+        static string Sekunden(double? s) => s is null ? "keine Werte" : s <= 0 ? "unter 1 s" : $"{Dezimal(s.Value)} s";
         void Teil<T>(string name, string titel, Auswertung<T> a, Func<T, Tabelle> setze) where T : class { if (!abgewaehlt.Contains(name)) teile.Add(Setze(titel, a, setze)); }
 
         Teil(Berichtswahl.Anmeldung, "Anmeldedauer", bild.Anmeldung, a => new(
             $"Median {Sekunden(a.Median)} {(a.NurGruppenrichtlinien ? "für die Gruppenrichtlinien, mittlerer Worker," : "aus")} {Tausend(a.Anzahl)} Anmeldungen"
                 + $"{Zeitraum(a.Von, a.Bis)}."
-                + (a.Langsamste10 is { } p90 ? $" Jede zehnte dauert länger als {Sekunden(p90)}." : "") + (a.Laengste is { } laengste ? $" Am längsten dauert: {laengste}." : ""),
+                + (a.Langsamste10 is > 0 and var p90 ? $" Jede zehnte dauert länger als {Sekunden(p90)}." : "") + (a.Laengste is { } laengste ? $" Am längsten dauert: {laengste}." : ""),
             [a.NurGruppenrichtlinien ? "Erweiterung der Gruppenrichtlinien" : "Phase", "Median"],
             a.Phasen.Select(p => new[] { p.Name, Sekunden(p.Sekunden) }),
             (a.NurGruppenrichtlinien ? "" : $"Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer. {Quelle(Auswertungen.Betrieb.QuellePhasen)} ")

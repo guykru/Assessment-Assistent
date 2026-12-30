@@ -57,7 +57,7 @@ const programm = (Name, Version, Hersteller) => ({ Name, Version, Hersteller, Bi
 const programmzip = path.join(tmp, 'programme.zip');
 fs.writeFileSync(programmzip, sammlerZip(Object.fromEntries([['CTX-W001', '24.01'], ['CTX-W002', '25.00'], ['CTX-W003', '25.00']].map(([name, version]) => [name, { version: {
   Windows: { ProductName: 'Windows Server 2022 Standard', Build: '10.0.20348.1', InstallationType: 'Server' }, Office: {}, Updates: [],
-  Programme: [programm(`7-Zip ${version} (x64)`, version, 'Igor Pavlov'), programm('WinSCP 6.1', '6.1', 'Martin Prikryl'), programm('<img src=p onerror=alert(6)>', '1.0', 'Beispiel')] } }]))));
+  Programme: [programm(`7-Zip ${version} (x64)`, version, 'Igor Pavlov'), programm('Update for Beispiel Office 2013 (KB1234567) 32-Bit Edition', '', 'Beispiel'), programm('WinSCP 6.1', '6.1', 'Martin Prikryl'), programm('<img src=p onerror=alert(6)>', '1.0', 'Beispiel')] } }]))));
 const luecke = (nr, cvss, ausgenutzt) => ({ cve: `CVE-0000-000${nr}`, fassungen: [{ bereich: { von: null, bis: '24.09', bisEingeschlossen: false }, behobenAb: '24.09' }], ausgenutzt,
   veroeffentlicht: `2026-11-0${nr}`, quelle: 'https://www.7-zip.org/history.txt', standDerQuelle: '2026-11-10', cvss });
 const sicherheitsliste = tage => JSON.stringify({ format: 1, erstellt: new Date(Date.now() - tage * 864e5).toISOString(), hinweis: 'Erfundene Liste.', produkte: [
@@ -178,6 +178,9 @@ async function durchlauf(page, app) {
   await klick('Anlegen');
   await titel(boese);
   assert.equal(await page.locator('img[src="x"]').count(), 0);
+
+  // Kurze Zeiträume und Dauern sind nie «0»
+  assert.deepEqual(await page.evaluate(() => [tagetext(0.5), tagetext(1), tagetext(9.4), sekundentext(0), sekundentext(1.24)]), ['weniger als 1 Tag', '1 Tag', '9 Tage', 'unter 1 s', '1,2 s']);
 
   // Kunde mit dem Import anlegen
   await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
@@ -620,6 +623,8 @@ async function durchlauf(page, app) {
   await text(/3 Worker · Daten vom 26.12.2026 · keine Sicherheitsliste/);
   await auswertung('Bekannte Sicherheitslücken').getByText('Bekannte Sicherheitslücken wurden nicht geprüft: Es war keine Sicherheitsliste geladen.').waitFor();
   await auswertung('Nicht geprüft').getByText('<img src=p onerror=alert(6)> 1.0').waitFor();
+  await auswertung('Nicht geprüft').getByText('Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt.').waitFor();
+  assert.equal(await page.getByText('KB1234567').count(), 0);
   assert.equal(await page.locator('img[src="p"]').count(), 0);
   await bild('programme-ohne-liste');
   await page.getByRole('link', { name: 'In den Einstellungen' }).click();

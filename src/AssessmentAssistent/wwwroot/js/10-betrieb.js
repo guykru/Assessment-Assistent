@@ -1,6 +1,8 @@
 'use strict';
 
 const dezimal = z => String(Math.round(z * 10) / 10).replace('.', ',');
+/** Windows nennt die Dauer der Gruppenrichtlinien in ganzen Sekunden, 0 heisst dort nicht «sofort». */
+const sekundentext = z => z <= 0 ? 'unter 1 s' : `${dezimal(z)} s`;
 const tausend = n => String(n).replace(/\B(?=(\d{3})+$)/g, '’');
 const prozent = z => `${Math.round(z)} %`;
 /** Abgerundet: 19,9 % sollen nicht als «20 % frei» und zugleich als «unter 20 %» dastehen. */
@@ -27,11 +29,11 @@ function anmeldedauer(a, { grenzwerte, quellen }) {
     const strich = h('span', { class: 'strich' });
     strich.style.width = `${p.sekunden / laengste * 100}%`;
     return h('div', { class: 'balken' }, h('span', null, p.name), p.sekunden === null ? h('span', { class: 'leise' }, 'keine Werte')
-      : h('span', { class: 'bahn' }, laengste > 0 && strich, h('span', null, `${dezimal(p.sekunden)} s`)));
+      : h('span', { class: 'bahn' }, laengste > 0 && strich, h('span', null, sekundentext(p.sekunden))));
   };
-  return [zeitraum(a), h('p', { class: 'meldung' }, h('span', { class: 'kennzahl ' + (a.auffaellig ? 'warnung' : '') }, `${dezimal(a.median)} s`), ' ',
+  return [zeitraum(a), h('p', { class: 'meldung' }, h('span', { class: 'kennzahl ' + (a.auffaellig ? 'warnung' : '') }, sekundentext(a.median)), ' ',
     a.nurGruppenrichtlinien ? `für die Gruppenrichtlinien, mittlerer Worker, ${tausend(a.anzahl)} Anmeldungen` : `Median aus ${tausend(a.anzahl)} Anmeldungen`),
-  h('p', { class: 'leise' }, a.langsamste10 !== null && `Jede zehnte dauert länger als ${dezimal(a.langsamste10)} s. `, a.laengste && ['Am längsten dauert: ', h('b', { class: 'hell' }, a.laengste), '.']),
+  h('p', { class: 'leise' }, a.langsamste10 > 0 && `Jede zehnte dauert länger als ${dezimal(a.langsamste10)} s. `, a.laengste && ['Am längsten dauert: ', h('b', { class: 'hell' }, a.laengste), '.']),
   h('div', { class: 'meldung' }, a.phasen.map(balken)),
   h('p', { class: 'leise klein meldung' }, a.nurGruppenrichtlinien ? 'Gezeigt sind die Erweiterungen der Gruppenrichtlinien. ' : ['Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer. ', herstellerquelle(quellen.phasen), '. '],
     `Auffällig ab ${grenzwerte.anmeldungSekunden} s, Erfahrungswert fleXunite.`)];
@@ -124,7 +126,7 @@ function betriebskarte(b, id) {
   return h('section', { class: 'karte breit', 'aria-label': 'Betrieb' }, h('h2', null, h('a', { href: `#/akte/${id}/betrieb` }, 'Betrieb')), h('div', { class: 'zeilen' },
     aktenzeile(id, 'betrieb', 'anmeldung', 'Anmeldedauer', b.anmeldung, a => {
       const p = a.phasen.find(x => x.name === a.laengste);
-      return [`${dezimal(a.median)} s`, a.auffaellig, [a.nurGruppenrichtlinien && 'nur Gruppenrichtlinien', p && `am längsten: ${p.name}, ${dezimal(p.sekunden)} s`].filter(Boolean).join(', ')];
+      return [sekundentext(a.median), a.auffaellig, [a.nurGruppenrichtlinien && 'nur Gruppenrichtlinien', p && `am längsten: ${p.name}, ${sekundentext(p.sekunden)}`].filter(Boolean).join(', ')];
     }),
     aktenzeile(id, 'betrieb', 'auslastung', 'Auslastung', b.auslastung, ({ gruppen }) => {
       const werte = gruppen.flatMap(g => [['CPU', g.cpuMax, g.cpuWorker], ['Speicher', g.speicherMax, g.speicherWorker]]).filter(w => w[1] !== null).sort((x, y) => y[1] - x[1]);
