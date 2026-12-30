@@ -401,7 +401,7 @@ public sealed class EreignisseTests
     public void Liste_mit_einem_Eintrag_ohne_Klammern()
     {
         var daten = JsonDocument.Parse("""
-            { "TageGewaehlt": 14, "LetzterStart": null, "Protokolle": { "Name": "Application", "Lesbar": true, "AeltesterEintrag": null, "TageGelesen": 1.2, "SeitStart": true },
+            { "TageGewaehlt": 14, "LetzterStart": null, "Protokolle": { "Name": "Application", "Lesbar": true, "AeltesterEintrag": null, "TageGelesen": 1.2, "SeitStart": true, "VorStart": 3 },
               "Quellen": { "Quelle": "Application Error", "Protokoll": "Application", "Ids": 1000, "Gelesen": true, "Grund": "" },
               "Gruppen": { "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "x.exe", "Modul": "", "Code": "", "Textklasse": "", "Anzahl": 12 }, "Weitere": null }
             """).RootElement;
@@ -409,7 +409,7 @@ public sealed class EreignisseTests
         var e = Assert.Single(Bewerter.Bewerte(Satz(Regel(Bei(Absturz, 1000))), [s], new()));
         Assert.Equal((Status.Abweichend, "x.exe: 12-mal auf 1 Worker"), (e.Status, e.Gelesen));
         Assert.Equal([new(Absturz, 1000, Fehler, 12, 1)], Ereignisse.OhneGeprueft(Satz(), [s]));
-        Assert.Equal([new("CTX-W001", null, null, 1.2, 14, SeitStart: true)], Ereignisse.Zeitraeume([s]));
+        Assert.Equal([new("CTX-W001", null, null, 1.2, 14, SeitStart: true) { VorStart = 3 }], Ereignisse.Zeitraeume([s]));
     }
 
     [Fact]

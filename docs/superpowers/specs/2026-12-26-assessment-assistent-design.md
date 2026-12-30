@@ -167,6 +167,8 @@ Ab Sammler 1.8 stehen zu jedem Ereignis auch die neusten 20 Zeitpunkte, die Vers
 
 Ab Sammler 1.9 kommen Fehlercodes von Diensten, Gruppenrichtlinie und Defender, die Art eines Neustarts, die Zeitpunkte der Starts sowie Name, Stufe und Aktion zu Funden von Defender dazu. Texte, Pfade, Konten und Benutzer bleiben weg (bestätigt am 30.12.2026).
 
+Ab Sammler 1.11 zählen Ereignisse aus der Zeit vor dem Start eines Abbilds nicht mehr mit. Sie stehen als Zahl beim gelesenen Zeitraum. Dazu nennt der Sammler die Stunden, die bei der Umstellung auf Winterzeit doppelt vorkommen. Die App vergleicht Zeitpunkte darin nicht.
+
 ### Signatur und Bereitstellung
 
 Die App stellt das Sammler-Paket bereit. Die Einstellung «Signatur» bestimmt die Form (bestätigt):
@@ -258,6 +260,8 @@ stand_der_quelle: 2026-12-26
 - Vier Ergänzungen zum Aufbau aus der Arbeit am Plan (Annahme): `vergleich: hoechstens` für Obergrenzen, `standardwert` für Einstellungen, die nicht gesetzt sind, `nur_wenn` für «nicht anwendbar», und mehrere Pfade, von denen der erste vorhandene zählt. Fehlt eine Einstellung und kennt die Regel keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».
 - 20 Regeln zu Defender und Versionen gelten auch für gewöhnliche Server. Der Befund nennt Worker und Server getrennt (bestätigt, Guy, 29.12.2026).
 - 18 Regeln zu Ereignissen gelten nur für gewöhnliche Server (Sammler 1.10). Server zählen nie mit Workern zusammen, jeder Server braucht für «kein Ereignis» selbst 7 gelesene Tage (bestätigt, Guy, 30.12.2026).
+- Regeln zu Ausschlüssen von Defender können Muster nutzen. Ausschlüsse, die Microsoft für FSLogix empfiehlt, sind kein Befund (offen, DEF-021 bis 024 bestätigt Guy vor dem Merge).
+- Sind Regeln oder Sicherheitsliste neuer als die Bewertung, sagen das Akte, Befunde und Bericht.
 - Support-Ende und Zertifikate zählen Worker und Server, alle übrigen Auswertungen nur Worker (bestätigt, 29.12.2026).
 - Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).

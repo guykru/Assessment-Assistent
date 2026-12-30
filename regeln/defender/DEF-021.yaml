@@ -1,0 +1,25 @@
+id: DEF-021
+titel: Ausschluss mit einer Benutzervariablen zeigt auf den falschen Ordner
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: defender/Einstellungen/ExclusionPath
+vergleich: fehlt_muster
+sollwert:
+  - '*%appdata%*'
+  - '*%localappdata%*'
+  - '*%userprofile%*'
+  - '*%temp%*'
+  - '*%tmp%*'
+# Microsoft empfiehlt diese Ausschlüsse für FSLogix: https://learn.microsoft.com/en-us/fslogix/overview-prerequisites (Stand 2026-12-12)
+ausser:
+  - '%TEMP%\*\*.VHD'
+  - '%TEMP%\*\*.VHDX'
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+schwere: mittel
+begruendung: Defender läuft unter dem Systemkonto. Variablen wie %APPDATA% oder %USERPROFILE% zeigen dort laut Microsoft auf das Profil des Systems oder auf C:\Windows\TEMP, nicht auf den Ordner des Benutzers. Der Ausschluss wirkt also nicht dort, wo er soll.
+massnahme: Klären, ob der Ausschluss noch nötig ist. Wenn ja, den genauen Pfad angeben, für alle Benutzer zum Beispiel mit «C:\Users\*\AppData» und dem Ordner des Programms. Sonst entfernen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-exclusions-overview
+stand_der_quelle: 2026-12-29

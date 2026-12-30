@@ -766,6 +766,8 @@ public sealed class BerichtsinhaltTests : IDisposable
     [InlineData(Vergleich.Hoechstens, "höchstens a oder b oder c oder d")]
     [InlineData(Vergleich.Enthaelt, "enthält a, b, c, d")]
     [InlineData(Vergleich.Fehlt, "ohne a, b, c und 1 weitere")]
+    [InlineData(Vergleich.FehltMuster, "ohne a, b, c und 1 weitere")]
+    [InlineData(Vergleich.NurMuster, "nur Einträge wie a, b, c, d")]
     [InlineData(Vergleich.Anzahl, "Anzahl a oder b oder c oder d")]
     public void Vorgabe_in_den_Worten_der_Oberflaeche(Vergleich vergleich, string erwartet) => Assert.Equal(erwartet, Vorgabetext.Aus(new(["x"], vergleich, ["a", "b", "c", "d"])));
 

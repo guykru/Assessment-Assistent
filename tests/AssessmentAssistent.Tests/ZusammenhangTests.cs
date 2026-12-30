@@ -13,6 +13,7 @@ public sealed class ZusammenhangTests
     {
         private readonly List<object> _gruppen = [];
         private string? _start;
+        private string[] _doppelt = [];
         private static string[] Zeiten(string[] uhrzeiten) => [.. uhrzeiten.Select(u => $"2026-12-26T{(u.Length == 5 ? u + ":00" : u)}")];
 
         public Worker Am(string quelle, int id, string[] um, string programm = "", string code = "", string grund = "", string fund = "", string einstufung = "", int? anzahl = null)
@@ -26,12 +27,14 @@ public sealed class ZusammenhangTests
         public Worker NurGezaehlt(string quelle, int id, params string[] um) { _gruppen.Add(new { Quelle = quelle, Id = id, Stufe = "Fehler", Programm = "", Modul = "", Code = "", Textklasse = "", Anzahl = um.Length, Zeitpunkte = Zeiten(um) }); return this; }
         public Worker Gestartet(string um) { _start = $"2026-12-26T{um}:00"; return this; }
 
+        public Worker Doppelt(string stunde) { _doppelt = [$"2026-12-26T{stunde}:00:00"]; return this; }
+
         public SystemDaten Daten()
         {
             var ids = Satz.Regeln.Where(r => r.Ereignis is not null).SelectMany(r => r.Ereignis!.Ereignisse).Distinct();
             var ereignis = JsonSerializer.SerializeToElement(new
             {
-                TageGewaehlt = 14, LetzterStart = _start, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-01T08:00:00", TageGelesen = 14 } },
+                TageGewaehlt = 14, LetzterStart = _start, DoppelteStunden = _doppelt, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-01T08:00:00", TageGelesen = 14 } },
                 Quellen = ids.Select(e => new { e.Quelle, Protokoll = "System", Ids = new[] { e.Id }, Gelesen = true, Grund = "" }), Gruppen = _gruppen, Weitere = Array.Empty<object>(),
             });
             return new(name, "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new("gelesen", "", []) }, new Dictionary<string, JsonElement> { ["ereignis"] = ereignis });
@@ -67,6 +70,17 @@ public sealed class ZusammenhangTests
     {
         var bild = Bild("EVT-050", W(1).Am(Citrix, 1022, ["06:10"]).Am(Netlogon, 5719, [netz]), W(2).Am(Citrix, 1022, ["06:10"]).Am(Netlogon, 5719, [netz]));
         Assert.Equal(treffer, bild?.Ausloeser.Sum(a => a.Treffer) ?? 0);
+    }
+
+    /// <summary>Bei der Umstellung auf Winterzeit steht «02:05» für zwei verschiedene Zeitpunkte.</summary>
+    [Theory]
+    [InlineData("06", 0)]
+    [InlineData("07", 2)]
+    public void In_der_doppelten_Stunde_wird_nicht_verglichen(string stunde, int treffer)
+    {
+        var bild = Bild("EVT-050", W(1).Doppelt(stunde).Am(Citrix, 1022, ["06:10"]).Am(Netlogon, 5719, ["06:05"]), W(2).Doppelt(stunde).Am(Citrix, 1022, ["06:10"]).Am(Netlogon, 5719, ["06:05"]));
+        Assert.Equal(treffer, bild?.Ausloeser.Sum(a => a.Treffer) ?? 0);
+        Assert.Equal(treffer / 2, Ergebnis("EVT-050", W(1).Doppelt(stunde).Gestartet("06:01").Am(Citrix, 1022, ["06:04"])).Vorkommen!.Single().NachStart);
     }
 
     [Fact]

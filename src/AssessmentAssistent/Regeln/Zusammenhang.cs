@@ -66,7 +66,8 @@ public static class Zusammenhang
 
         var vorfaelle = Neustart(regel) ? Neustarts(regel, satz, worker, ausloeser.FirstOrDefault(a => Stopp(a.Regel)).Punkte)
             : [.. vorkommen.SelectMany(v => v.Zeitpunkte.Select(t => new Vorfall(v.System, t, v.Grund, v.Code, [])))];
-        Ereignispunkt[] Kurz(Vorfall v, ILookup<string, Ereignispunkt> punkte) => [.. punkte[v.System].Where(p => p.Zeit <= v.Zeit && v.Zeit - p.Zeit <= Davor)];
+        var eindeutig = worker.ToDictionary(s => s.System, Ereignisse.Eindeutig);
+        Ereignispunkt[] Kurz(Vorfall v, ILookup<string, Ereignispunkt> punkte) => !eindeutig[v.System](v.Zeit) ? [] : [.. punkte[v.System].Where(p => eindeutig[v.System](p.Zeit) && p.Zeit <= v.Zeit && v.Zeit - p.Zeit <= Davor)];
         // Den Bluescreen meldet Windows erst nach dem Neustart. Er steht deshalb beim Vorfall selbst.
         bool Trifft(Vorfall v, Regel r, ILookup<string, Ereignispunkt> punkte) => Stopp(r) ? v.Grund == "Bluescreen" : Kurz(v, punkte).Length > 0;
         vorfaelle = [.. vorfaelle.Select(v => v with { Davor = [.. ausloeser.Where(a => !Stopp(a.Regel) && Trifft(v, a.Regel, a.Punkte)).Select(a => new Verweis(a.Regel.Id, a.Regel.Titel))] })
@@ -88,16 +89,16 @@ public static class Zusammenhang
     public static IReadOnlyList<Vorkommen>? MitStart(Ergebnis ergebnis, IReadOnlyList<SystemDaten> worker)
     {
         if (ergebnis.Vorkommen is not { } vorkommen || ergebnis.Regel.Ereignis!.Ereignisse.Contains(Kernel)) return ergebnis.Vorkommen;
-        var starts = Starts(worker);
+        var (starts, eindeutig) = (Starts(worker), worker.ToDictionary(s => s.System, Ereignisse.Eindeutig));
         // Der Dienst, der den Start meldet, läuft nicht als Erster
-        return [.. vorkommen.Select(v => v with { NachStart = v.Zeitpunkte.Count(z => starts[v.System].Any(t => z >= t.AddMinutes(-1) && z - t <= NachStart)) })];
+        return [.. vorkommen.Select(v => v with { NachStart = v.Zeitpunkte.Count(z => eindeutig[v.System](z) && starts[v.System].Any(t => z >= t.AddMinutes(-1) && z - t <= NachStart)) })];
     }
 
     /// <summary>«Nicht neben» verhindert doppelte Befunde. Als Auslöser zählt das Ereignis gerade dann, wenn das andere folgt.</summary>
     private static Regel OhneNachbar(Regel r) => r with { Ereignis = r.Ereignis! with { NichtNeben = null } };
 
     private static ILookup<string, DateTime> Starts(IReadOnlyList<SystemDaten> worker) =>
-        worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzterStart(s) is { } t ? [t] : []).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
+        worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzterStart(s) is { } t ? [t] : []).Where(Ereignisse.Eindeutig(s)).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
 
     /// <summary>Windows meldet einen Neustart als 41 und als 6008. Nur 41 sagt, wie es dazu kam.</summary>
     private static Vorfall[] Neustarts(Regel regel, Regelsatz satz, IReadOnlyList<SystemDaten> worker, ILookup<string, Ereignispunkt>? bluescreens)

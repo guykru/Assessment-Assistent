@@ -27,6 +27,7 @@ function serverabschnitt({ server: s, schwellen }, id) {
 
 function zeitraeume(liste, wort) {
   const kuerzer = liste.filter(z => z.tageGelesen !== null && z.tageGelesen < z.tageGewaehlt).length;
+  const vorStart = liste.filter(z => z.vorStart > 0);
   const gewaehlt = [...new Set(liste.map(z => z.tageGewaehlt))].sort((a, b) => a - b).join(' oder ');
   return h('section', { class: 'karte breit' },
     h('div', { class: 'reihe' }, h('b', null, `${liste.length} ${wort} · ${gewaehlt === '1' ? '1 Tag' : gewaehlt + ' Tage'} gewählt`),
@@ -34,7 +35,8 @@ function zeitraeume(liste, wort) {
     h('details', { class: 'meldung', open: kuerzer > 0 }, h('summary', null, `Gelesener Zeitraum pro ${wort}`), h('table', null,
       h('thead', null, h('tr', null, [wort, 'Ältester Eintrag', 'Letzter Start'].map(t => h('th', { scope: 'col' }, t)), zahlkopf('Gelesen'))),
       h('tbody', null, liste.map(z => h('tr', null, h('td', null, z.system), h('td', null, datum(z.aeltesterEintrag) || '–'), h('td', null, datum(z.letzterStart) || '–'),
-        zahlfeld(z.tageGelesen === null ? 'keine Einträge' : tagetext(z.tageGelesen) + (z.seitStart ? ', seit letztem Start' : ''))))))));
+        zahlfeld(z.tageGelesen === null ? 'keine Einträge' : tagetext(z.tageGelesen) + (z.seitStart ? ', seit letztem Start' : ''))))))),
+    vorStart.length > 0 && h('p', { class: 'leise' }, `${vorStart.map(z => `${z.system}: ${anzahl(z.vorStart, 'Ereignis', 'Ereignisse')}`).join(', ')} aus der Zeit vor dem letzten Start. Sie stammen vermutlich aus dem Abbild und zählen nicht mit.`));
 }
 
 function auffaellige({ auffaellig, schwellen, stabilitaet }, id, wort = 'Worker', schwelle = schwellentext) {

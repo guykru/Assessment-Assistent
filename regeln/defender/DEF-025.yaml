@@ -1,0 +1,22 @@
+id: DEF-025
+titel: Netzwerkschutz ist eingestellt, wirkt auf Windows Server aber nicht
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: defender/Einstellungen/AllowNetworkProtectionOnWinServer
+vergleich: gleich
+sollwert: true
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+  - pfad: defender/Einstellungen/EnableNetworkProtection
+    vergleich: gleich
+    sollwert: ['1', '2']
+  - pfad: version/Windows/InstallationType
+    vergleich: gleich
+    sollwert: [Server, Server Core]
+schwere: mittel
+begruendung: Auf Windows Server muss der Netzwerkschutz zusätzlich erlaubt sein. Ohne AllowNetworkProtectionOnWinServer übergeht Defender die Einstellung laut Microsoft.
+massnahme: AllowNetworkProtectionOnWinServer per Richtlinie oder PowerShell auf «True» stellen und zuerst im Überwachungsmodus prüfen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/enable-network-protection
+stand_der_quelle: 2026-12-16

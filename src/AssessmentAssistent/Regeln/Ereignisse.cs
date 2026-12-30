@@ -4,7 +4,11 @@ namespace AssessmentAssistent.Regeln;
 
 /// <param name="TageGelesen">Kürzester Zeitraum aller lesbaren Protokolle. Leer, wenn kein Protokoll einen Eintrag hat.</param>
 /// <param name="SeitStart">Ältere Einträge stammen aus dem Abbild. Gelesen ist nur die Zeit seit dem letzten Start.</param>
-public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTime? LetzterStart, double? TageGelesen, int TageGewaehlt, bool SeitStart = false);
+public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTime? LetzterStart, double? TageGelesen, int TageGewaehlt, bool SeitStart = false)
+{
+    /// <summary>So viele Ereignisse stammen aus der Zeit vor dem letzten Start, vermutlich aus dem Abbild. Sie zählen nirgends mit.</summary>
+    public int VorStart { get; init; }
+}
 
 public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte = null);
 
@@ -118,8 +122,9 @@ public static class Ereignisse
     /// <summary>Bei wie vielen Abstürzen .NET fast gleichzeitig einen Fehler desselben Programms meldete, und die Art der Fehler.</summary>
     internal static (int Anzahl, string Fehler) Dotnetfehler(SystemDaten s, string programm, IReadOnlyList<DateTime> abstuerze)
     {
-        var fehler = Gruppen(s, "Gruppen").Where(g => Gleich(g.Ereignis, Dotnetabsturz) && g.Programm.Equals(programm, StringComparison.OrdinalIgnoreCase)).SelectMany(g => g.Zeitpunkte.Select(t => (Zeit: t, g.Code))).ToArray();
-        var nahe = abstuerze.Select(a => fehler.Where(f => (f.Zeit - a).Duration() <= Gleichzeitig).ToArray()).Where(f => f.Length > 0).ToArray();
+        var eindeutig = Eindeutig(s);
+        var fehler = Gruppen(s, "Gruppen").Where(g => Gleich(g.Ereignis, Dotnetabsturz) && g.Programm.Equals(programm, StringComparison.OrdinalIgnoreCase)).SelectMany(g => g.Zeitpunkte.Where(eindeutig).Select(t => (Zeit: t, g.Code))).ToArray();
+        var nahe = abstuerze.Where(eindeutig).Select(a => fehler.Where(f => (f.Zeit - a).Duration() <= Gleichzeitig).ToArray()).Where(f => f.Length > 0).ToArray();
         return (nahe.Length, string.Join(", ", nahe.SelectMany(f => f).Select(f => f.Code).Where(c => c.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)));
     }
 
@@ -161,6 +166,16 @@ public static class Ereignisse
         .Select(g => (Gruppe: g, Ereignis: ereignisse.FirstOrDefault(e => Gleich(e, g.Ereignis)))).Where(x => x.Ereignis is not null)
         .SelectMany(x => x.Gruppe.Zeitpunkte.Select(t => new Ereignispunkt(x.Gruppe.System, x.Ereignis!, t, x.Gruppe.Grund, x.Gruppe.Code, x.Gruppe.Name, x.Gruppe.Einstufung)));
 
+    /// <summary>
+    /// Bei der Umstellung auf Winterzeit kommt eine Stunde zweimal vor. Ob ein Zeitpunkt darin vor oder nach einem anderen liegt,
+    /// ist offen. Solche Zeitpunkte bleiben beim Vergleich weg. Ein Sammler vor 1.11 nennt die Stunden nicht.
+    /// </summary>
+    internal static Func<DateTime, bool> Eindeutig(SystemDaten s)
+    {
+        var doppelt = s.Daten.TryGetValue(Bereich, out var d) ? Liste(d, "DoppelteStunden").Select(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out var t) ? t : (DateTime?)null).OfType<DateTime>().ToHashSet() : [];
+        return t => !doppelt.Contains(t.Date.AddHours(t.Hour));
+    }
+
     internal static DateTime? LetzterStart(SystemDaten s) => s.Daten.TryGetValue(Bereich, out var d) ? Zeit(d, "LetzterStart") : null;
 
     /// <summary>Ein Sammler vor 1.9 hat diese Ereignisse nur gezählt.</summary>
@@ -180,7 +195,7 @@ public static class Ereignisse
             var kuerzestes = Liste(daten, "Protokolle").Where(p => Tage(p) is not null).OrderBy(p => Tage(p)).ThenBy(p => Text(p, "Name"), StringComparer.Ordinal)
                 .Select(p => (JsonElement?)p).FirstOrDefault();
             return new Zeitraum(s.System, kuerzestes is { } k ? Zeit(k, "AeltesterEintrag") : null, Zeit(daten, "LetzterStart"),
-                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"), kuerzestes is { } p && SeitStart(p, daten));
+                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"), kuerzestes is { } p && SeitStart(p, daten)) { VorStart = Summe(Liste(daten, "Protokolle").Select(x => Zahl(x, "VorStart"))) };
         })];
 
     public static Lesestand Lesestand(Ereignisbedingung b, IReadOnlyList<SystemDaten> worker) => new(
