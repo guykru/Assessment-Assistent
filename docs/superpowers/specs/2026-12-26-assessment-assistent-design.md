@@ -131,7 +131,7 @@ Offen:
 
 | Modus | Läuft auf | Liest | Stand |
 |---|---|---|---|
-| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory (abwählbar). Auf Wunsch weitere Systeme: Worker mit allen acht Bereichen, gewöhnliche Server mit Defender, Versionen und Zertifikaten | bestätigt |
+| Verwaltungsserver | Server mit den Verwaltungswerkzeugen | Gruppenrichtlinien (`Get-GPOReport`, XML), Citrix Monitor Service, FSLogix-Container, lokales Active Directory (abwählbar). Auf Wunsch weitere Systeme: Worker mit allen acht Bereichen, gewöhnliche Server mit Defender, Versionen, Zertifikaten und seit Sammler 1.10 Ereignissen | bestätigt |
 | Worker | Citrix-Worker, Ereignisse auf mehreren Workern | Defender, FSLogix, Versionen, Ereignisprotokolle | bestätigt |
 | Entra ID | Gerät mit Internetzugang und installiertem Microsoft-Modul | Einstellungen des Mandanten, bedingter Zugriff, Inhaber von 14 Rollen mit hohen Rechten | bestätigt |
 
