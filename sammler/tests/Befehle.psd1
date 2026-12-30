@@ -42,7 +42,7 @@
     Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch', 'regex', 'bool', 'byte', 'byte[]', 'uint16', 'uint32', 'uint64',
         'long', 'datetime', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
         # nur für das Fenster
-        'Windows.Markup.XamlReader', 'Windows.Media.Imaging.BitmapImage', 'Windows.Threading.DispatcherPriority', 'Action',
+        'Windows.Markup.XamlReader', 'Windows.Media.Imaging.BitmapImage', 'Windows.Media.Imaging.BitmapFrame', 'Windows.Threading.DispatcherPriority', 'Action',
         'IO.MemoryStream', 'Convert',
         # nur für den freien Platz der Freigabe
         'Scripting.FileSystemObject')
@@ -58,6 +58,6 @@
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
         'ToUpper', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
         # nur für das Fenster
-        '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
+        '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[Windows.Media.Imaging.BitmapFrame]::Create', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
         'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')
 }

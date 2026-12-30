@@ -155,10 +155,10 @@ function importierteDaten(importe, akte, offen) {
     h('tbody', null, importe.map(i => {
       const ort = h('td', { colspan: 4 }), darunter = h('tr', { hidden: true }, ort);
       const entfernen = () => {
-        const rest = importe.some(x => x !== i && mitWorker(x)), eines = i.systeme.length === 1;
+        const rest = importe.some(x => x !== i && mitWorker(x)), namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
         darunter.hidden = false;
         rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
-          `${aufzaehlung(i.systeme.map(s => s.name))} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
+          `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
           + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen».' : ''),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
       };

@@ -20,6 +20,9 @@ Starten
   Gruppenrichtlinienverwaltung: Modus «Verwaltungsserver»
   Auf einem Gerät mit Internet: Modus «Entra ID»
 
+  Fehlt im Modus «Citrix-Worker» der Virtual Delivery Agent, weist der Sammler darauf hin.
+  Lesen können Sie trotzdem.
+
   Das Fenster zeigt, was gelesen wird. Gelesen wird erst, wenn Sie es bestätigen.
 
 Angaben auf dem Verwaltungsserver, alle freiwillig
@@ -42,6 +45,10 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             wird die Domäne des Kontos, das den Sammler startet. Ein
                             gewöhnliches Domänenkonto genügt meistens. Wählen Sie den
                             Punkt ab, wenn Sie keine Kontonamen weitergeben wollen.
+
+  Dieser Server             Der Server, auf dem Sie den Sammler starten. Das Häkchen ist aus:
+                            Er wird nicht ausgewertet. Eingeschaltet liest der Sammler ihn
+                            direkt, wie jeden anderen Server oder Worker.
 
 Server und Worker von hier aus lesen, nur auf Wunsch
   Der Sammler kann im Modus «Verwaltungsserver» bis zu 500 andere Server und Worker lesen.
@@ -100,6 +107,7 @@ Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DeliveryController ddc01 -Containerfreigabe \\server\freigabe$
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -SystemeSuchen
   Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -Systeme ctx-w001,files01
+  Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -DieserServer
   Sammler-starten.cmd -Textmodus -Modus EntraId
   Mit -OhneActiveDirectory bleibt Active Directory ungelesen, mit -Gruppenrichtlinien
   werden auch die Gruppenrichtlinien gelesen.

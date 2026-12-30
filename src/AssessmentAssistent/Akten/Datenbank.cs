@@ -8,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    internal const int Schemastand = 8;
+    internal const int Schemastand = 9;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -33,6 +33,7 @@ public sealed class Datenbank(string datei)
     {
         using var schema = new StreamReader(typeof(Datenbank).Assembly.GetManifestResourceStream("Schema.sql")!);
         using var v = Verbinde(SqliteOpenMode.ReadWriteCreate);
+        v.Fuehre("PRAGMA foreign_keys=OFF"); // Gilt nur für diese Verbindung: Sonst löscht der Umbau von «system» alles, was daran hängt
         using var t = v.BeginTransaction(); // Ganz oder gar nicht, auch «user_version»
         var stand = v.Lies("PRAGMA user_version", r => r.GetInt64(0)).Single();
         // Eine neuere App hat die Datei schon umgebaut. Lieber nicht starten als sie beschädigen.
@@ -42,6 +43,13 @@ public sealed class Datenbank(string datei)
         if (stand is >= 1 and <= 5) v.Fuehre("ALTER TABLE bewertung ADD COLUMN listen TEXT");
         if (stand is >= 1 and <= 6) v.Fuehre("ALTER TABLE system ADD COLUMN rolle TEXT");
         if (stand is >= 1 and <= 7) v.Fuehre("ALTER TABLE bewertung ADD COLUMN programme TEXT");
+        // Ein Schlüssel lässt sich in SQLite nur ändern, indem man die Tabelle neu anlegt.
+        if (stand is >= 1 and <= 8) v.Fuehre("""
+            CREATE TABLE system_neu(id INTEGER PRIMARY KEY AUTOINCREMENT, import_id INTEGER NOT NULL REFERENCES import(id) ON DELETE CASCADE, name TEXT NOT NULL, rolle TEXT, UNIQUE(import_id, name, rolle));
+            INSERT INTO system_neu(id, import_id, name, rolle) SELECT id, import_id, name, rolle FROM system;
+            DROP TABLE system;
+            ALTER TABLE system_neu RENAME TO system;
+            """);
         v.Fuehre(schema.ReadToEnd());
         t.Commit();
     }

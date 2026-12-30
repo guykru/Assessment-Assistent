@@ -106,3 +106,9 @@
 - [ ] `docs/ABNAHME.md` nachführen, auch die geladene Sicherheitsliste abhaken und die offene Frage zur Anmeldedauer aufnehmen
 - [ ] Alle Tests: App, Sammler, Oberfläche. Bild der geänderten Seiten mit erfundenen Daten
 - [ ] Pull Request öffnen. Den Merge entscheidet Guy per Karte
+
+## Nachtrag: zwei Wünsche von Guy (per Karte bestätigt, 30.12.2026)
+
+- **Task 6b, Symbol:** Titelleiste und Taskleiste zeigen das grüne X auf Schwarz statt des Symbols von PowerShell. ICO als Text im Skript, vier Grössen.
+- **Task 6c, «Dieser Server»:** Häkchen im Modus «Verwaltungsserver», standardmässig aus. Im Textmodus `-DieserServer`. Der Sammler liest den eigenen Server direkt, ohne WinRM, in der Rolle, die er dort erkennt. Mockup: `docs/mockups/sammler-gui/12-dieser-server.png`.
+- **Folge für die App:** Der eigene Server steht im ZIP zweimal, als Verwaltungsserver und als Server oder Worker. Das ZIP trägt dann Format 3, ältere Apps verlangen eine neue Version. Die Tabelle `system` erlaubt neu einen Eintrag je Rolle (Schemastand 9).
