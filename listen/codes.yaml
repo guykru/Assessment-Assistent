@@ -1,0 +1,75 @@
+# Was ein Code in einem Ereignis bedeutet, laut Microsoft. Kein Beweis für eine Ursache: Die App zeigt den Text als «mögliche Ursache».
+# art: bluescreen (Stoppcode von Windows) oder absturz (Ausnahmecode in «Application Error», ID 1000)
+codes:
+  - art: bluescreen
+    code: "0x0A"
+    name: IRQL_NOT_LESS_OR_EQUAL
+    text: Windows oder ein Treiber griff im falschen Moment auf eine ungültige Speicheradresse zu. Laut Microsoft folgt das meist auf die Installation eines fehlerhaften Treibers, Systemdienstes oder BIOS.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xa--irql-not-less-or-equal
+    stand_der_quelle: 2026-11-22
+  - art: bluescreen
+    code: "0x1E"
+    name: KMODE_EXCEPTION_NOT_HANDLED
+    text: Ein Programm im Kern von Windows löste einen Fehler aus, den nichts abfing. Als Ursachen nennt Microsoft unverträgliche Hardware, einen fehlerhaften Treiber oder Systemdienst und Konflikte im BIOS oder Speicher.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x1e--kmode-exception-not-handled
+    stand_der_quelle: 2026-12-17
+  - art: bluescreen
+    code: "0x3B"
+    name: SYSTEM_SERVICE_EXCEPTION
+    text: Beim Wechsel von einem Programm in den Kern von Windows trat ein Fehler auf. Laut Microsoft steckt ein Zugriff auf eine falsche Speicheradresse dahinter, etwa nach beschädigten Daten.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x3b--system-service-exception
+    stand_der_quelle: 2026-12-30
+  - art: bluescreen
+    code: "0x50"
+    name: PAGE_FAULT_IN_NONPAGED_AREA
+    text: Windows griff auf ungültigen Speicher zu. Als Ursachen nennt Microsoft einen fehlerhaften Systemdienst oder Treiber, Virenschutz, ein beschädigtes NTFS-Laufwerk und defekte Hardware, meist Arbeitsspeicher.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x50--page-fault-in-nonpaged-area
+    stand_der_quelle: 2026-12-13
+  - art: bluescreen
+    code: "0x7E"
+    name: SYSTEM_THREAD_EXCEPTION_NOT_HANDLED
+    text: Ein Teil von Windows löste einen Fehler aus, den nichts abfing. Welcher, zeigt erst das Speicherabbild. Auch unverträgliche Hardware und Speicherkonflikte können ihn laut Microsoft auslösen.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x7e--system-thread-exception-not-handled
+    stand_der_quelle: 2026-10-22
+  - art: bluescreen
+    code: "0x9F"
+    name: DRIVER_POWER_STATE_FAILURE
+    text: Ein Treiber ist in einem ungültigen Energiezustand, oft weil ein Gerät eine Anfrage zu lange blockiert. Welcher Treiber es ist, zeigt erst das Speicherabbild.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x9f--driver-power-state-failure
+    stand_der_quelle: 2026-12-20
+  - art: bluescreen
+    code: "0xD1"
+    name: DRIVER_IRQL_NOT_LESS_OR_EQUAL
+    text: Ein Treiber griff im falschen Moment auf Speicher zu. Welcher Treiber es ist, zeigt erst das Speicherabbild.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xd1--driver-irql-not-less-or-equal
+    stand_der_quelle: 2026-10-22
+  - art: bluescreen
+    code: "0xEF"
+    name: CRITICAL_PROCESS_DIED
+    text: Ein für Windows unverzichtbarer Prozess wurde beendet, weil sein Zustand beschädigt war. Laut Microsoft kann das auch ein Dienst auslösen, der bei einem Fehler den Computer neu starten soll.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0xef--critical-process-died
+    stand_der_quelle: 2026-12-20
+  - art: bluescreen
+    code: "0x133"
+    name: DPC_WATCHDOG_VIOLATION
+    text: Ein Treiber wurde nicht in der erlaubten Zeit fertig. Laut Microsoft ist meist ein fehlerhafter Treiber die Ursache. Welcher es ist, zeigt erst das Speicherabbild.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x133-dpc-watchdog-violation
+    stand_der_quelle: 2026-11-29
+  - art: bluescreen
+    code: "0x139"
+    name: KERNEL_SECURITY_CHECK_FAILURE
+    text: Der Kern von Windows fand beschädigte Daten. Microsoft nennt als Ursachen vor allem Treiber, die eigene Daten falsch verwalten. Welcher es ist, zeigt erst das Speicherabbild.
+    quelle: https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/bug-check-0x139--kernel-security-check-failure
+    stand_der_quelle: 2026-12-29
+  - art: absturz
+    code: "0xC0000005"
+    name: STATUS_ACCESS_VIOLATION
+    text: Das Programm griff auf Speicher zu, auf den es nicht zugreifen darf.
+    quelle: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-erref/596a1078-e883-4972-9bbc-49e60bebca55
+    stand_der_quelle: 2026-12-15
+  - art: absturz
+    code: "0xC0000374"
+    name: STATUS_HEAP_CORRUPTION
+    text: Der Arbeitsspeicher des Programms ist beschädigt. Der Schaden entstand oft früher als der Absturz.
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+    stand_der_quelle: 2026-11-28

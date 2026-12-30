@@ -272,7 +272,7 @@ async function seiteRegeln(frage) {
     r.anzahl === 0 ? h('p', { class: 'karte breit' }, 'Es sind keine Regeln vorhanden. Ohne Regeln gibt es keine Befunde.') : [
       h('div', { class: 'reihe filter' }, h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Bereich' }, knoepfe.map(([, k]) => k)), h('span', { class: 'dehnen' }), suche),
       h('section', { class: 'karte', 'aria-label': 'Geladene Regeln' }, h('table', { class: 'regeln' }, kopf('Regel', 'Titel', 'Schwere', 'Stand der Quelle'), tabelle), leer)],
-    h('section', { class: 'karte breit', 'aria-label': 'Listen' }, h('h2', null, 'Listen'), h('p', { class: 'leise klein' }, 'Angaben der Hersteller für «Umgebung» und «Entra ID». Eine geänderte Liste gilt in einer Akte erst mit «Neu bewerten».'), r.listen.map(liste)),
+    h('section', { class: 'karte breit', 'aria-label': 'Listen' }, h('h2', null, 'Listen'), h('p', { class: 'leise klein' }, 'Angaben der Hersteller für «Umgebung», «Entra ID» und Ereignisse. Eine geänderte Liste gilt in einer Akte erst mit «Neu bewerten».'), r.listen.map(liste)),
     r.ausnahmen.length > 0 && h('section', { class: 'karte breit', 'aria-label': 'Ausnahmen' }, h('h2', null, 'Ausnahmen'), h('p', { class: 'leise klein' }, 'Ereignisse, die der Hersteller als harmlos beschreibt.'),
       h('table', null, kopf('Ausnahme', 'Ereignis', 'Quelle', 'Stand der Quelle'), h('tbody', null, r.ausnahmen.map(ausnahme)))));
 }

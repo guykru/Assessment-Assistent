@@ -251,7 +251,7 @@ public sealed class BewertungenTests : IDisposable
         Assert.Equal(2, r.GetProperty("ausnahmen").GetArrayLength());
         Assert.All(r.GetProperty("ausnahmen").EnumerateArray(), a => Assert.NotEmpty(a.GetProperty("ereignis").GetProperty("quelle").GetString()!));
         var listen = r.GetProperty("listen").EnumerateArray().ToDictionary(l => l.GetProperty("name").GetString()!);
-        Assert.Equal(["Support-Ende", "Möglicher Ballast", "Rollen Entra ID"], listen.Keys);
+        Assert.Equal(["Support-Ende", "Möglicher Ballast", "Rollen Entra ID", "Fehlercodes"], listen.Keys);
         Assert.All(listen.Values, l => Assert.All(l.GetProperty("eintraege").EnumerateArray(), e => Assert.StartsWith("https://", e.GetProperty("quelle").GetString())));
     }
 }

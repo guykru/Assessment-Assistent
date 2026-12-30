@@ -135,6 +135,9 @@ public sealed class EreignisApiTests : IAsyncLifetime
     {
         var b = (await Hole($"akten/{await Akte()}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == "EVT-001");
         Assert.Equal("OUTLOOK.EXE", Assert.Single(b.GetProperty("auffaellig").EnumerateArray()).GetProperty("programm").GetString());
+        var v = b.GetProperty("vorkommen").EnumerateArray().First();
+        Assert.Equal(("absturz", "STATUS_ACCESS_VIOLATION"), (b.GetProperty("codeart").GetString(), v.GetProperty("ursache").GetProperty("name").GetString()));
+        Assert.Equal("OUTLOOK.EXE", b.GetProperty("eingrenzung").GetProperty("programm").GetString());
     }
 
     [Fact]

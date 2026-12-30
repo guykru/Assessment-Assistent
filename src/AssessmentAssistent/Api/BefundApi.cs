@@ -51,10 +51,11 @@ public static class BefundApi
             new { Text = "Aufgaben", Wert = string.Join(", ", l.Ballast.Aufgaben), l.Ballast.Quelle, l.Ballast.GeprueftAm },
         } },
         new { Name = "Rollen Entra ID", Eintraege = new[] { new { Text = "Rollen mit hohen Rechten", Wert = string.Join(", ", l.HoheRollen.Select(r => r.Name)), Quelle = l.RollenQuelle, GeprueftAm = l.RollenGeprueftAm } } },
+        new { Name = "Fehlercodes", Eintraege = l.Codes.Select(c => new { Text = $"{(c.Art == Codeeintrag.Bluescreen ? "Bluescreen" : "Absturz")} {c.Code}, {c.Name}", Wert = c.Text, c.Quelle, c.GeprueftAm }) },
     ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
-        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen)
+        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Listen listen)
     {
         var akte = akten.Hole(id);
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
@@ -76,10 +77,21 @@ public static class BefundApi
                 {
                     b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
+                    b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel),
+                    Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion,
+                        Ursache = Codeart(b.Ergebnis.Regel) is { } art ? listen.Code(art, v.Code) : null }),
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
                 }),
         };
     }
+
+    /// <summary>Welche Codes ein Ereignis nennt. Leer, wenn die Liste dazu nichts enthält.</summary>
+    private static string? Codeart(Regel regel) => regel.Ereignis?.Ereignisse.Select(e => (e.Quelle, e.Id) switch
+    {
+        ("Application Error", 1000) => Codeeintrag.Absturz,
+        ("Microsoft-Windows-WER-SystemErrorReporting", 1001) => Codeeintrag.Bluescreen,
+        _ => null,
+    }).FirstOrDefault(a => a is not null);
 
     private static IResult Erledigt(Action arbeit)
     {

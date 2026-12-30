@@ -8,6 +8,7 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 | `ballast.yaml` | Dienste und Aufgaben, die Microsoft für VDI zum Abschalten vorschlägt |
 | `entra-rollen.yaml` | Rollen in Entra ID mit hohen Rechten. Dieselben Kennungen stehen in `sammler/Sammler.ps1`, ein Test vergleicht beide |
 | `programme.yaml` | Programme, die auf bekannte Sicherheitslücken und neuere Versionen geprüft werden |
+| `codes.yaml` | Bedeutung der Codes von Bluescreens und Abstürzen, aus der Beschreibung von Microsoft. Ein Code ohne belegte Seite fehlt absichtlich |
 | `luecken-von-hand.yaml` | Behobene Versionen zu Meldungen, deren Version im CVE-Verzeichnis nicht lesbar ist |
 
 - Jeder Eintrag braucht `quelle` (https) und `stand_der_quelle`. Alte Prüfdaten zeigt die App auf der Seite «Regeln»
