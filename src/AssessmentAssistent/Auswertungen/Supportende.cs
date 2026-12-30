@@ -41,7 +41,7 @@ public static class Supportende
             foreach (var p in version.Feld("Programme").Liste())
             {
                 var (programm, stand) = (p.Text("Name"), p.Text("Version"));
-                if (listen.Termine.FirstOrDefault(t => t.Programm is { } m && Muster.Passt(m, programm) && stand.StartsWith(t.VersionBeginnt ?? "", StringComparison.Ordinal)) is { } t) treffer.Add((t, w.System));
+                if (listen.Termine.FirstOrDefault(t => t.Passt(programm) && stand.StartsWith(t.VersionBeginnt ?? "", StringComparison.Ordinal)) is { } t) treffer.Add((t, w.System));
                 else if (listen.OhneTermin.FirstOrDefault(f => Muster.Passt(f.Programm, programm)) is { } f)
                 {
                     var anzeige = $"{f.Name} {stand}".Trim();

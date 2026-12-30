@@ -184,6 +184,32 @@ public sealed class ProgrammpruefungTests
         Assert.Contains("auf Build 10.0.26100.5000 oder neuer", e.Regel.Massnahme);
     }
 
+    /// <summary>Microsoft nennt vereinzelt einen Bereich über mehrere Builds hinweg. Updates von Windows sind kumulativ, darum zählt der eigene Build.</summary>
+    [Theory]
+    [InlineData("10.0.17763.9625", 30, Status.Erfuellt)]
+    [InlineData("10.0.17763.9625", 29, Status.Erfuellt)] // Korrektur für den eigenen Build erst später genannt
+    [InlineData("10.0.17763.9625", 31, Status.NichtPruefbar)] // nur eine ältere Korrektur
+    [InlineData("10.0.17763.8000", 30, Status.Abweichend)]
+    [InlineData("10.0.19045.7000", 30, Status.Abweichend)] // hier endet der Bereich im eigenen Build
+    public void Windows_Bereich_ueber_fremde_Builds(string build, int tageB, Status erwartet)
+    {
+        var liste = Liste("PRG-001", [L("CVE-0000-000A", "10.0.19045.7417", 30, von: "10.0.0", nur: "Server*"), L("CVE-0000-000B", "10.0.17763.9000", tageB, von: "10.0.17763.0", nur: "Server*")]);
+        var e = Pruefe("PRG-001", liste, Worker("W1", Version(build))).Ergebnis;
+        Assert.Equal(erwartet, e.Status);
+        if (erwartet == Status.Abweichend) Assert.Equal([build.Contains("17763", StringComparison.Ordinal) ? "CVE-0000-000B" : "CVE-0000-000A"], e.Luecken!.Select(l => l.Cve));
+        if (erwartet == Status.NichtPruefbar) Assert.Contains("Microsoft nennt für diesen Build keine behobene Version", e.Grund);
+    }
+
+    [Fact]
+    public void Windows_Luecke_mit_eigenem_und_fremdem_Bereich_zaehlt_nach_dem_eigenen()
+    {
+        var beide = new Luecke("CVE-0000-000A", [new(Versionsbereich.Lies("10.0.0", "10.0.19045.7417", false)!, "10.0.19045.7417"), new(Versionsbereich.Lies("10.0.17763.0", "10.0.17763.9000", false)!, "10.0.17763.9000")],
+            false, Lesetag.AddDays(-30), "https://example.com/a", Lesetag, 7.5m);
+        Assert.Equal(Status.Erfuellt, Pruefe("PRG-001", Liste("PRG-001", [beide]), Worker("W1", Version("10.0.17763.9625"))).Ergebnis.Status);
+        Assert.Equal("10.0.17763.9000", Pruefe("PRG-001", Liste("PRG-001", [beide]), Worker("W1", Version("10.0.17763.8000"))).Ergebnis.BehobenAb);
+        Assert.Equal(Status.NichtPruefbar, Pruefe("PRG-001", Liste("PRG-001", [L("CVE-0000-000A", "10.0.19045.7417", 30, von: "10.0.0")]), Worker("W1", Version("10.0.17763.9625"))).Ergebnis.Status);
+    }
+
     [Fact]
     public void Office_zaehlt_nur_als_Microsoft_365()
     {
@@ -237,5 +263,64 @@ public sealed class ProgrammpruefungTests
         SystemDaten[] systeme = [Browser("W1", "1.0"), Browser("W2", "1.1")];
         string Text(IEnumerable<SystemDaten> s) => JsonSerializer.Serialize(Pruefe("PRG-002", Liste("PRG-002", [L("CVE-0000-0001", "2.0", 30), L("CVE-0000-0002", "2.0", 30)]), [.. s]));
         Assert.Equal(Text(systeme), Text(systeme.Reverse()));
+    }
+
+    // --- Mitgelieferte Liste der Produkte ---
+
+    private static readonly IReadOnlyList<Produkt> Eigene = Produkte.Laden(SicherheitslisteTests.Listenordner);
+
+    private static (Ergebnis Ergebnis, Programmbild Bild) Echt(string id, string hersteller, Luecke[] luecken, Neuste[] neuste, params (string Name, string Version)[] programme)
+    {
+        var w = Worker("W1", Version(programme: string.Join(",", programme.Select(p => JsonSerializer.Serialize(new { p.Name, p.Version, Hersteller = hersteller }))))) with { Beginn = "2026-12-11T08:00:00Z" };
+        var liste = new Sicherheitsliste(1, new(2026, 12, 29, 4, 37, 0, DateTimeKind.Utc), "Erfunden", [.. Eigene.Select(p => p.Id == id ? new Produktstand(id, luecken, [], neuste) : new Produktstand(p.Id, [], [], []))]);
+        var (ergebnisse, bild) = Programmpruefung.Pruefe(Eigene, liste, "AB", [w], 14);
+        return (ergebnisse.Single(e => e.Regel.Id == id), bild);
+    }
+
+    private static (Ergebnis Ergebnis, Programmbild Bild) DotNet(params (string Name, string Version)[] programme) =>
+        Echt("PRG-006", "Microsoft Corporation", [L("CVE-0000-0001", "8.0.20", 30, von: "8.0.0"), L("CVE-0000-0002", "10.0.2", 30, von: "10.0.0")], [new(Produktversion.Lies("8.0.34")!, "8.*")], programme);
+
+    [Theory]
+    [InlineData("Microsoft .NET Runtime - 8.0.34 (x86)")]
+    [InlineData("Microsoft Windows Desktop Runtime - 8.0.34 (x64)")]
+    [InlineData("Microsoft ASP.NET Core 8.0.34 - Shared Framework (x64)")]
+    [InlineData("Microsoft .NET 8.0.34 - Windows Server Hosting")]
+    public void Dotnet_Version_steht_im_Namen(string name)
+    {
+        var (e, bild) = DotNet((name, "64.136.61665"));
+        Assert.Equal((Status.Erfuellt, "8.0.34"), (e.Status, e.Gelesen));
+        Assert.Empty(bild.Neuer);
+        Assert.Empty(bild.NichtPruefbar);
+    }
+
+    [Fact]
+    public void Dotnet_Zweig_ohne_Angabe_ist_nicht_pruefbar()
+    {
+        var (e, bild) = DotNet(("Microsoft .NET Runtime - 6.0.36 (x64)", "6.0.36.34217"));
+        Assert.Equal((Status.NichtPruefbar, "6.0.36"), (e.Status, e.Gelesen));
+        Assert.Contains("Zweig 6.0 steht nicht in der Sicherheitsliste", e.Grund);
+        Assert.Equal([".NET Runtime: Zweig 6.0 steht nicht in der Sicherheitsliste (W1)"], bild.NichtPruefbar);
+        Assert.Equal(Status.NichtPruefbar, DotNet(("Microsoft .NET Runtime - 6.0.36 (x64)", "1"), ("Microsoft .NET Runtime - 8.0.34 (x64)", "1")).Ergebnis.Status);
+        // Eine Lücke in 8 bleibt sichtbar
+        Assert.Equal((Status.Abweichend, "8.0.10"), DotNet(("Microsoft .NET Runtime - 6.0.36 (x64)", "1"), ("Microsoft .NET Runtime - 8.0.10 (x64)", "1")).Ergebnis is var beide ? (beide.Status, beide.Gelesen) : default);
+    }
+
+    [Fact]
+    public void Citrix_Workspace_App_zaehlt_nur_mit_dem_Hauptprogramm()
+    {
+        var (e, bild) = Echt("PRG-008", "Citrix Systems, Inc.", [], [new(Produktversion.Lies("25.9.0")!)], ("Citrix Workspace 2409", "24.9.0.1"), ("Citrix Workspace (DV)", "24.9.1.2"), ("Citrix Workspace (USB)", "24.9.1.3"),
+            ("Citrix Workspace(SSON)", "24.9.1.4"), ("Citrix Workspace Inside", "24.9.1.5"), ("Citrix Workspace Environment Management Console", "2407.1"));
+        Assert.Equal("24.9.0.1", e.Gelesen);
+        Assert.Equal(["24.9.0.1"], bild.Neuer.Select(n => n.Gelesen));
+        Assert.Equal(5, bild.Unbekannt.Count);
+    }
+
+    [Fact]
+    public void Office_Updates_sind_keine_Programme()
+    {
+        var bild = Echt("PRG-008", "Microsoft Corporation", [], [], ("Security Update for Microsoft Office 2013 (KB5002198) 32-Bit Edition", ""), ("Beispiel Fachanwendung", "1.0")).Bild;
+        Assert.Equal(["Beispiel Fachanwendung 1.0"], bild.Unbekannt);
+        Assert.Equal((1, true), (bild.Updates, bild.NichtGeprueft().Inhalt!.OhneUpdates));
+        Assert.False(Echt("PRG-008", "x", [], [], ("Beispiel Fachanwendung", "1.0")).Bild.NichtGeprueft().Inhalt!.OhneUpdates);
     }
 }

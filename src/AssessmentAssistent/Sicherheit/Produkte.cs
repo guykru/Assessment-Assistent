@@ -17,8 +17,10 @@ public sealed record Paket(string Kennung, string? Nur);
 
 /// <param name="Weg">«automatisch», «von-hand» oder «hinweis», siehe listen/LIESMICH.md.</param>
 /// <param name="Hinweis">Was die Prüfung nicht abdeckt.</param>
+/// <param name="VersionAusName">Die Version steht im Namen. Einzelne Pakete von .NET tragen daneben eine andere Nummer.</param>
+/// <param name="NurBekannteZweige">Ein Zweig (erste zwei Stellen), zu dem die Sicherheitsliste nichts nennt, ist nicht prüfbar. Er bekommt oft keine Updates und keine Meldungen mehr.</param>
 public sealed record Produkt(string Id, string Name, string Art, IReadOnlyList<string> Erkennen, IReadOnlyList<string> Ausser, string? Hersteller, string Weg, string? Hinweis,
-    Verzeichniseintrag? Cve, IReadOnlyList<string> Quellen, IReadOnlyList<Paket> Winget)
+    Verzeichniseintrag? Cve, IReadOnlyList<string> Quellen, IReadOnlyList<Paket> Winget, bool VersionAusName = false, bool NurBekannteZweige = false)
 {
     public const string Automatisch = "automatisch", VonHand = "von-hand", NurHinweis = "hinweis";
     public const string Programm = "programm", Windows = "windows", Office = "office", Teams = "teams";
@@ -41,14 +43,15 @@ public static class Produkte
         var id = (knoten.Children.TryGetValue("id", out var k) ? (k as YamlScalarNode)?.Value : null) ?? throw new InvalidDataException("Feld fehlt: id");
         try
         {
-            var f = Felder(knoten, "id", "name", "art", "erkennen", "ausser", "hersteller", "weg", "hinweis", "cve", "quellen", "winget");
+            var f = Felder(knoten, "id", "name", "art", "erkennen", "ausser", "hersteller", "weg", "hinweis", "cve", "quellen", "winget", "version_aus_name", "nur_bekannte_zweige");
             string[] Freiwillig(string feld) => f.ContainsKey(feld) ? Texte(f, feld) : [];
             var (art, weg) = (Pflicht(f, "art"), Pflicht(f, "weg"));
             if (art is not (Produkt.Programm or Produkt.Windows or Produkt.Office or Produkt.Teams)) throw new InvalidDataException($"Unbekannte Art: {art}");
             if (weg is not (Produkt.Automatisch or Produkt.VonHand or Produkt.NurHinweis)) throw new InvalidDataException($"Unbekannter Weg: {weg}");
             var produkt = new Produkt(id, Pflicht(f, "name"), art, Freiwillig("erkennen"), Freiwillig("ausser"), Text(f, "hersteller"), weg, Text(f, "hinweis"),
                 f.GetValueOrDefault("cve") is YamlMappingNode c ? LiesCve(c) : null, Freiwillig("quellen"),
-                f.ContainsKey("winget") ? [.. Eintraege(f, "winget").Select(e => { var x = Felder(e, "kennung", "nur"); return new Paket(Pflicht(x, "kennung"), Text(x, "nur")); })] : []);
+                f.ContainsKey("winget") ? [.. Eintraege(f, "winget").Select(e => { var x = Felder(e, "kennung", "nur"); return new Paket(Pflicht(x, "kennung"), Text(x, "nur")); })] : [],
+                Text(f, "version_aus_name") == "true", Text(f, "nur_bekannte_zweige") == "true");
             if (art == Produkt.Programm && (produkt.Erkennen.Count == 0 || produkt.Hersteller is null)) throw new InvalidDataException("Ein Programm braucht erkennen und hersteller");
             if (weg == Produkt.NurHinweis ? produkt.Hinweis is null : produkt.Cve is null || produkt.Quellen.Count == 0)
                 throw new InvalidDataException("Für den Weg «hinweis» ist hinweis nötig, sonst cve und quellen");

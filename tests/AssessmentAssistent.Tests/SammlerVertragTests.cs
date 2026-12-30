@@ -72,6 +72,13 @@ public sealed class SammlerVertragTests
     }
 
     [SammlerZipsFact]
+    public void Zip_mit_dem_eigenen_Server_laesst_sich_lesen()
+    {
+        var zip = Lies("Dieser.zip");
+        Assert.Equal([("CTX-W001", "Server", 3), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
+    }
+
+    [SammlerZipsFact]
     public void Zip_aus_Entra_ID_laesst_sich_lesen()
     {
         var zip = Lies("entra.zip");

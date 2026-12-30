@@ -84,7 +84,7 @@ public sealed class SammlerZipTests
 
     [Fact]
     public void Neueres_Format() =>
-        Assert.Equal("Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.", Fehler(Worker().Format(3).Bauen()));
+        Assert.Equal("Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.", Fehler(Worker().Format(4).Bauen()));
 
     private static ZipBauer Zentral() => new ZipBauer().Format(2).Modus("Verwaltungsserver");
 
@@ -103,6 +103,23 @@ public sealed class SammlerZipTests
     [InlineData("EntraId")]
     public void Format_2_ohne_bekannte_Rolle(string? rolle) =>
         Assert.Equal("Die Datei bereiche.json im ZIP ist nicht lesbar. Das ZIP wurde nicht importiert.", Fehler(Zentral().Rolle(rolle).Bereich("CTX-W001", "defender", new { }).Bauen()));
+
+    /// <summary>Format 3 stammt vom zentralen Lesen samt dem eigenen Server: Er ist Verwaltungsserver und daneben Server oder Worker.</summary>
+    [Theory]
+    [InlineData("Server")]
+    [InlineData("Worker")]
+    public void Format_3_liest_auch_den_eigenen_Server(string rolle)
+    {
+        var z = Lies(Zentral().Format(3).Rolle(rolle).Bereich("MGMT-01", "defender", new { Wert = 1 }).Rolle("Verwaltungsserver").Bereich("mgmt-01", "ad", new { }));
+        Assert.Equal([("MGMT-01", rolle, "defender"), ("MGMT-01", "Verwaltungsserver", "ad")], z.Systeme.OrderBy(s => s.Modus == "Verwaltungsserver").Select(s => (s.System, s.Modus, s.Bereiche.Keys.Single())));
+        Assert.All(z.Systeme, s => Assert.Single(s.Daten));
+    }
+
+    [Theory]
+    [InlineData("Worker", "Server", "version")]
+    [InlineData("Verwaltungsserver", "Server", "defender")]
+    public void Format_3_mit_unmoeglichen_Rollen(string eine, string andere, string bereich) =>
+        Assert.StartsWith("Die Datei bereiche.json", Fehler(Zentral().Format(3).Rolle(eine).Bereich("X", "defender", new { }).Rolle(andere).Bereich("X", bereich, new { }).Bauen()));
 
     [Fact]
     public void Ein_System_mit_zwei_Rollen() =>

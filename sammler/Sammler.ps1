@@ -22,6 +22,8 @@
     Nötig sind WinRM und Administratorrechte auf diesen Systemen.
 .PARAMETER SystemeSuchen
     Im Textmodus Server und Worker aus Active Directory und Citrix vorschlagen und auswählen.
+.PARAMETER DieserServer
+    Auch den Server lesen, auf dem der Sammler läuft, nur im Modus Verwaltungsserver. Sonst wird er nicht ausgewertet.
 .PARAMETER DeliveryController
     Name eines Delivery Controllers, nur im Modus Verwaltungsserver. Ohne Angabe wird Citrix nicht gelesen.
 .PARAMETER Containerfreigabe
@@ -48,6 +50,7 @@ param(
     [string[]]$Worker,
     [string[]]$Systeme,
     [switch]$SystemeSuchen,
+    [switch]$DieserServer,
     [string]$DeliveryController,
     [string]$Containerfreigabe,
     [switch]$OhneActiveDirectory,
@@ -58,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.6'
+$script:Version = '1.7'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -221,7 +224,8 @@ function Read-Defender {
         $daten[$teil] = $sichtbar; $anzahl += $sichtbar.Count
     }
     if ($daten.Count -eq 0) { return New-NichtGelesen $gruende[0] }
-    if ($nicht -like '*/*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
+    # Auch andere Felder können verborgen sein, zum Beispiel zum überwachten Ordnerzugriff. Sie stehen nur unter «NichtLesbar».
+    if ($nicht -like '*/*Exclusion*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
     New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
 }
 
@@ -1624,9 +1628,12 @@ function Get-Auftragsfehler([hashtable]$Auftrag) {
     if ($c) { $netz = Get-Netzfehler $c 'Controller'; if ($netz) { return $netz } }
     if ($f -and ($f -notmatch '^\\\\[A-Za-z0-9][A-Za-z0-9._-]*(\\[^\\/:*?"<>|]+)+$' -or $f -match '\\\.\.?(\\|$)')) { return 'Die Freigabe der Container bitte als \\server\freigabe angeben.' }
     if ($f) { $netz = Get-Netzfehler (Get-Freigabeserver $f) 'Freigabe'; if ($netz) { return $netz } }
-    if (-not $c -and -not $f -and $Auftrag.ActiveDirectory -eq $false -and -not $Auftrag.Gruppenrichtlinien -and -not $n) { return 'Bitte mindestens einen Bereich wählen.' }
+    if (-not $c -and -not $f -and $Auftrag.ActiveDirectory -eq $false -and -not $Auftrag.Gruppenrichtlinien -and -not (Test-Zentral $Auftrag)) { return 'Bitte mindestens einen Bereich wählen.' }
     ''
 }
+
+# Liest der Verwaltungsserver andere Systeme oder sich selbst? Dann nennt das ZIP zu jeder Zeile die Rolle.
+function Test-Zentral([hashtable]$Auftrag) { $Auftrag.Modus -eq 'Verwaltungsserver' -and ($Auftrag.Systeme.Count -gt 0 -or [bool]$Auftrag.Dieser) }
 
 function Get-Schritte([hashtable]$Auftrag) {
     $eigenes = Get-Systemname $env:COMPUTERNAME
@@ -1683,6 +1690,12 @@ function Get-Rolle([string]$Vermutung) {
     'Server'
 }
 
+# Leer auf einem Citrix-Worker. Sonst würde ein Verwaltungsserver unbemerkt als Worker bewertet.
+function Get-Workerhinweis {
+    if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent') { return '' }
+    "$env:COMPUTERNAME ist vermutlich kein Citrix-Worker. Der Virtual Delivery Agent ist nicht installiert. Um Worker von hier aus zu lesen, wählen Sie «Verwaltungsserver» und dort die Systeme."
+}
+
 # So lange ohne Anmeldung an der Domäne heisst vermutlich ausser Betrieb: 90 Tage und 14 Tage Verzögerung. Erfahrungswert fleXunite.
 $script:Stilltage = 104
 
@@ -1726,13 +1739,14 @@ function Find-Systeme([hashtable]$Auftrag) {
     $r
 }
 
-# Läuft auf dem anderen System, nur im Speicher. Bereinigt wird schon hier. Zurück geht ein einziger Text.
+# Läuft auf dem anderen System, nur im Speicher, oder hier für «Dieser Server». Bereinigt wird schon hier. Zurück geht ein einziger Text.
 function Read-Ziel([int]$Tage, [string]$Vermutung) {
     $rolle = Get-Rolle $Vermutung; $name = ''; $bereiche = @()
     if ($rolle -ne 'Arbeitsplatz') {
         $name = Get-Systemname $env:COMPUTERNAME
         $Auftrag = @{ Modus = 'Worker'; Tage = $Tage; Worker = @() }
         $bereiche = @(foreach ($s in @(Get-Schritte $Auftrag | Where-Object { $rolle -eq 'Worker' -or $script:Serverbereiche -contains $_.Bereich })) {
+                Send-Fortschritt 'Liest'; if ($script:Abbruch) { break }
                 $e = Invoke-Bereich $s $s.Lesen; $inhalt = ''
                 if ($e.Daten) { $inhalt = ConvertTo-Json -InputObject $e.Daten -Depth 8 }
                 [ordered]@{ Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = @($e.NichtLesbar); Anzahl = $e.Anzahl; Millisekunden = $e.Millisekunden; Inhalt = $inhalt }
@@ -1760,7 +1774,7 @@ $script:Unverstaendlich = 'Antwort nicht verständlich'
 function Get-Namensfehler([string]$Name) {
     if ($Name -match '^[\d.]+$|:') { return "Bitte den Namen angeben, keine IP-Adresse: «$Name»." }
     if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return "«$Name» ist kein gültiger Name eines Systems." }
-    if ($Name -match '^localhost(\..*)?$' -or (Get-Systemname $Name) -eq (Get-Systemname $env:COMPUTERNAME)) { return "«$Name» ist dieser Server. Bitte nur andere Systeme wählen." }
+    if ($Name -match '^localhost(\..*)?$' -or (Get-Systemname $Name) -eq (Get-Systemname $env:COMPUTERNAME)) { return "«$Name» ist dieser Server. Ihn liest das Häkchen «Dieser Server», im Textmodus «-DieserServer»." }
     ''
 }
 
@@ -1801,22 +1815,22 @@ function Get-Zielantwort($Texte) {
 }
 
 # Alle Bereiche einer Rolle mit demselben Grund, für ein System ohne Antwort
-function Get-Zielluecken([string]$System, [string]$Rolle, [string]$Grund) {
+function Get-Zielluecken([string]$System, [string]$Rolle, [string]$Grund, [string]$Recht) {
     foreach ($b in @(Get-Leseliste 'Worker')) {
         if ($Rolle -ne 'Worker' -and $script:Serverbereiche -notcontains $b.Bereich) { continue }
-        $e = New-NichtGelesen $Grund; $e.System = $System; $e.Bereich = $b.Bereich; $e.Rolle = $Rolle; $e.Recht = $script:Zielrecht; $e.Millisekunden = 0; $e
+        $e = New-NichtGelesen $Grund; $e.System = $System; $e.Bereich = $b.Bereich; $e.Rolle = $Rolle; $e.Recht = $Recht; $e.Millisekunden = 0; $e
     }
 }
 
 # Setzt den Stand eines Systems für Fenster und Textmodus und liefert, was davon ins ZIP kommt
 function Complete-Ziel([hashtable]$Ziel, $Antwort, [string]$Grund, [string[]]$Schon) {
-    $Ziel.Fertig = $true; $Ziel.Stand = 'Nicht gelesen'; $Ziel.Detail = $Grund
+    $Ziel.Fertig = $true; $Ziel.Stand = 'Nicht gelesen'; $Ziel.Detail = $Grund; $recht = $script:Zielrecht; if ($Ziel.Eigen) { $recht = 'Lokaler Administrator' }
     if (-not $Grund) {
         if (-not $Antwort) { $Grund = $script:Unverstaendlich; $Ziel.Detail = $Grund }
         elseif ("$($Antwort.Rolle)" -eq 'Arbeitsplatz') { $script:Arbeitsplaetze++; $Ziel.Rolle = 'Arbeitsplatz'; $Ziel.Detail = 'Persönlicher Arbeitsplatz, wird nur gezählt'; return }
         else {
             $name = Get-Systemname "$($Antwort.System)"; $Ziel.Rolle = "$($Antwort.Rolle)"
-            if ($name -eq (Get-Systemname $env:COMPUTERNAME)) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = 'Das ist dieser Server'; return }
+            if (-not $Ziel.Eigen -and $name -eq (Get-Systemname $env:COMPUTERNAME)) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = 'Das ist dieser Server'; return }
             if ($Schon -contains $name) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = "Gleiches System wie $name"; return }
             $alle = @($Antwort.Bereiche); $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
             $titel = @{}; foreach ($b in @(Get-Leseliste 'Worker')) { $titel[$b.Bereich] = $b.Titel }
@@ -1825,20 +1839,24 @@ function Complete-Ziel([hashtable]$Ziel, $Antwort, [string]$Grund, [string[]]$Sc
             else { if ($gelesen.Count) { $Ziel.Stand = 'Teilweise gelesen' }; $Ziel.Detail += '. ' + (@($luecken | ForEach-Object { "$($titel["$($_.Bereich)"]): $($_.Grund)" }) -join '. ') }
             foreach ($b in $alle) {
                 $daten = $null; if ($b.Bereich -eq 'ereignis' -and $b.Inhalt) { try { $daten = ConvertFrom-Json "$($b.Inhalt)" } catch { $daten = $null } }
-                @{ System = $name; Bereich = "$($b.Bereich)"; Rolle = $Ziel.Rolle; Status = "$($b.Status)"; Grund = "$($b.Grund)"; NichtLesbar = @($b.NichtLesbar | Where-Object { $_ }); Anzahl = [int]$b.Anzahl; Millisekunden = [int]$b.Millisekunden; Recht = $script:Zielrecht; Daten = $daten; Inhalt = "$($b.Inhalt)" }
+                @{ System = $name; Bereich = "$($b.Bereich)"; Rolle = $Ziel.Rolle; Status = "$($b.Status)"; Grund = "$($b.Grund)"; NichtLesbar = @($b.NichtLesbar | Where-Object { $_ }); Anzahl = [int]$b.Anzahl; Millisekunden = [int]$b.Millisekunden; Recht = $recht; Daten = $daten; Inhalt = "$($b.Inhalt)" }
             }
             return
         }
     }
-    $Ziel.Fehlt = $true
+    $Ziel.Fehlt = -not $Ziel.Eigen # Nochmals verbinden hilft nur bei anderen Systemen
     $name = Get-Systemname $Ziel.Name; if ($Schon -contains $name) { return }
     if (-not $Ziel.Bestaetigt -and -not (Test-Serverkonto $Ziel.Name)) { $script:Unbekannte++; return }
-    Get-Zielluecken $name $Ziel.Rolle $Grund
+    Get-Zielluecken $name $Ziel.Rolle $Grund $recht
 }
 
-# Liest viele Systeme, höchstens acht gleichzeitig. $script:Ziele zeigt den Stand jedes Systems.
-function Read-Ziele($Systeme, [int]$Tage) {
+# Liest viele Systeme, höchstens acht gleichzeitig, auf Wunsch zuerst dieses hier, ohne Verbindung. $script:Ziele zeigt den Stand jedes Systems.
+function Read-Ziele($Systeme, [int]$Tage, [bool]$Dieser) {
     $script:Ziele = @(); $script:Arbeitsplaetze = 0; $script:Unbekannte = 0; $namen = @()
+    if ($Dieser) {
+        $name = Get-Systemname $env:COMPUTERNAME; $rolle = Get-Rolle ''; $namen += $name
+        $script:Ziele += @{ Name = $name; Adresse = ''; Rolle = $rolle; Vermutung = ''; Bestaetigt = $true; Eigen = $true; Stand = 'Wartet'; Detail = ''; Seit = $null; Job = $null; Fertig = $false; Fehlt = $false }
+    }
     foreach ($s in $Systeme) {
         $name = Get-Systemname $s.Name; if ($namen -contains $name) { continue }; $namen += $name
         $adresse = $s.Adresse; if (-not $adresse) { $adresse = $s.Name }; $rolle = 'Server'; if ($s.Rolle -eq 'Worker') { $rolle = 'Worker' }
@@ -1850,7 +1868,12 @@ function Read-Ziele($Systeme, [int]$Tage) {
             foreach ($z in $script:Ziele) {
                 if ($z.Fertig -or $script:Abbruch) { continue }
                 $antwort = $null; $grund = ''
-                if (-not $z.Job) {
+                if ($z.Eigen) {
+                    $z.Stand = 'Liest'; $z.Seit = Get-Date
+                    try { $antwort = Get-Zielantwort (Read-Ziel $Tage '') } catch { $grund = Get-Zielgrund $_ }
+                    if ($script:Abbruch) { continue }
+                }
+                elseif (-not $z.Job) {
                     if (@($script:Ziele | Where-Object { $_.Job }).Count -ge $script:MaxGleichzeitig) { continue }
                     $grund = Get-Zielhindernis $z.Adresse
                     if (-not $grund) {
@@ -1894,7 +1917,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     $b += "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)"
     try { $b += 'Execution Policy: ' + ((Get-ExecutionPolicy -List | ForEach-Object { "$($_.Scope)=$($_.ExecutionPolicy)" }) -join ', ') } catch { $b += 'Execution Policy: ' + (Get-Grund $_) }
     $b += "Laufzeit: $Sekunden s"
-    if ($Auftrag.Systeme.Count) {
+    if (Test-Zentral $Auftrag) {
         if ($script:Arbeitsplaetze) { $b += "Persönliche Arbeitsplätze, nicht gelesen: $script:Arbeitsplaetze" }
         if ($script:Unbekannte) { $b += "Ohne Antwort und keinem Server zuzuordnen: $script:Unbekannte" }
     }
@@ -1928,10 +1951,10 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
     $beginn = Get-Date; $admin = Test-Administrator; $bereiche = @()
     $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss'))"
     New-Arbeitsordner $script:Arbeit
-    $zentral = $Auftrag.Modus -eq 'Verwaltungsserver' -and $Auftrag.Systeme.Count -gt 0
+    $zentral = Test-Zentral $Auftrag
     try {
         if ($zentral) {
-            foreach ($e in @(Read-Ziele $Auftrag.Systeme $Auftrag.Tage)) {
+            foreach ($e in @(Read-Ziele $Auftrag.Systeme $Auftrag.Tage ([bool]$Auftrag.Dieser))) {
                 if ($e.Inhalt) { Write-Datei "systeme/$($e.System)/$($e.Bereich).json" $e.Inhalt }
                 $bereiche += $e
             }
@@ -1951,7 +1974,7 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
             if ($script:Abbruch) { return @{ Abgebrochen = $true; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = $bereiche } }
         }
         $ende = Get-Date
-        Write-Json 'sammler.json' ([ordered]@{ Format = $(if ($zentral) { 2 } else { 1 }); Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
+        Write-Json 'sammler.json' ([ordered]@{ Format = $(if ($zentral -and $Auftrag.Dieser) { 3 } elseif ($zentral) { 2 } else { 1 }); Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
         Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { $z = [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar }; if ($zentral) { $z.Rolle = $e.Rolle }; $z })
         $bericht = Get-Testbericht $Auftrag $bereiche $admin ([int]($ende - $beginn).TotalSeconds)
         Write-Datei 'protokoll.txt' $bericht
@@ -1992,6 +2015,14 @@ function Get-Zielliste($Systeme) {
     if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen und Zertifikate. Keine Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
 }
 
+# Zeile des eigenen Servers. Was er ist, weiss der Sammler hier schon vor dem Lesen.
+function Get-Eigenzeile {
+    $text = 'Defender, Versionen und Zertifikate. Keine Ereignisse'; $rolle = Get-Rolle ''
+    if ($rolle -eq 'Worker') { $text = 'Ein Citrix-Worker. Defender, FSLogix, Versionen, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse' }
+    elseif ($rolle -eq 'Arbeitsplatz') { $text = 'Ein persönlicher Arbeitsplatz. Er wird nur gezählt und nicht gelesen' }
+    @{ Ziel = $true; Bereich = 'ziel-eigen'; Titel = 'Dieser Server'; Beschreibung = $text; Quellen = 'dieselben Befehle wie im', 'Modus «Citrix-Worker»' }
+}
+
 function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     if ($Modus -eq 'EntraId') {
         @{ Bereich = 'entra'; Titel = 'Einstellungen des Mandanten'; Laufend = 'Einstellungen des Mandanten werden gelesen'; Beschreibung = 'Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte von Benutzern und Gästen'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'Policy.Read.All' }
@@ -1999,6 +2030,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
         return
     }
     if ($Modus -eq 'Verwaltungsserver') {
+        if ($Auftrag.Dieser) { Get-Eigenzeile }
         if ($Auftrag.Systeme.Count) { Get-Zielliste $Auftrag.Systeme }
         if (-not $Auftrag -or $Auftrag.Gruppenrichtlinien) { @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt. Die App bewertet sie noch nicht'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Ordnernamen in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
@@ -2025,6 +2057,8 @@ function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
 # Was im ZIP steht. Kontonamen nennt der Satz nur, wenn wirklich welche darin sind.
 # Sätze, die im Fenster und im Textmodus gleich lauten
 function Get-Listentitel([string]$Modus, $Systeme) { if ($Modus -eq 'EntraId') { 'Das wird in Entra ID gelesen' } elseif ($Modus -eq 'Verwaltungsserver' -and $Systeme.Count) { "Das wird von $env:COMPUTERNAME aus gelesen" } else { "Das wird auf $env:COMPUTERNAME gelesen" } }
+# Ereignisse gibt es nur von Workern. Ob andere Systeme Worker sind, zeigt sich teils erst beim Lesen.
+function Test-Zeitraum([hashtable]$Auftrag) { $Auftrag.Modus -eq 'Verwaltungsserver' -and ($Auftrag.Systeme.Count -gt 0 -or ($Auftrag.Dieser -and (Get-Rolle '') -eq 'Worker')) }
 function Get-Netzsatz([string]$Modus) { if ($Modus -eq 'EntraId') { 'Internet: nur Abfragen an Microsoft' } else { 'Kein Internetzugriff in diesem Modus' } }
 $script:Anmeldetext = 'Nach «Lesen starten» öffnet sich die Anmeldung von Microsoft. Nötig ist ein Konto mit der Rolle «Globaler Leser». Der Sammler speichert weder Kennwort noch Anmeldung und meldet sich am Ende ab. Das Modul von Microsoft legt dabei eine Datei in Ihrem Profil an und löscht sie beim Abmelden.'
 
@@ -2058,7 +2092,7 @@ function Get-Zusammenfassung($Bereiche, [string]$Bereich) {
 }
 
 function Get-Abschluss([hashtable]$Auftrag, $Bereiche) {
-    $zentral = $Auftrag.Modus -eq 'Verwaltungsserver' -and $Auftrag.Systeme.Count -gt 0
+    $zentral = Test-Zentral $Auftrag
     $luecken = @(if ($zentral) { $script:Ziele | Where-Object { $_.Stand -in 'Nicht gelesen', 'Teilweise gelesen' } | ForEach-Object { "$($_.Name): $($_.Detail)" } }
         foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag | Where-Object { -not $_.Ziel })) {
             $z = Get-Zusammenfassung $Bereiche $b.Bereich
@@ -2115,7 +2149,7 @@ function Select-Systeme([hashtable]$Auftrag) {
     if (@($alle | Where-Object { $_.Hinweis -match 'ausser Betrieb' }).Count) { Write-Host "  Ausser Betrieb: $script:Stillsatz" }
     if (-not $alle.Count) { Write-Host '  Keine Vorschläge gefunden. Mit -Systeme geben Sie Namen von Hand an.'; return }
     while ($true) {
-        $eingabe = Read-Host 'Nummern wählen, zum Beispiel 1,3-8, oder «alle» (leer: nur dieser Server)'
+        $eingabe = Read-Host 'Nummern wählen, zum Beispiel 1,3-8, oder «alle» (leer: keine anderen Systeme)'
         if (-not "$eingabe".Trim()) { return }
         $nummern = @(Get-Auswahl $eingabe $alle.Count)
         if ($nummern.Count) { foreach ($n in $nummern) { $s = $alle[$n - 1]; $s.Bestaetigt = $true; $s }; return }
@@ -2137,11 +2171,13 @@ function Show-Text([hashtable]$Auftrag) {
         if ($null -eq $Auftrag.Gruppenrichtlinien) { $Auftrag.Gruppenrichtlinien = (Read-Host 'Gruppenrichtlinien lesen? Die App bewertet sie noch nicht. J heisst ja, Enter heisst nein') -match '^\s*(j|ja)\s*$' }
         if ($Auftrag.SystemeSuchen) { $Auftrag.Systeme = @(@($Auftrag.Systeme) + @(Select-Systeme $Auftrag) | Where-Object { $_ }) }
         elseif (-not $Auftrag.Systeme.Count) { Write-Host 'Andere Server und Worker lesen: mit -SystemeSuchen oder -Systeme name1,name2 starten.' }
+        if (-not $Auftrag.Dieser) { Write-Host 'Diesen Server mitlesen: mit -DieserServer starten.' }
     }
     $fehler = Get-Auftragsfehler $Auftrag
     if ($fehler) { Write-Host $fehler; return }
 
     Write-Host ''
+    if ($Auftrag.Modus -eq 'Worker') { $hinweis = Get-Workerhinweis; if ($hinweis) { Write-Host $hinweis; Write-Host '' } }
     Write-Host "$(Get-Listentitel $Auftrag.Modus $Auftrag.Systeme):"
     foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag)) {
         Write-Host "  $($b.Titel): $($b.Beschreibung)"
@@ -2154,9 +2190,9 @@ function Show-Text([hashtable]$Auftrag) {
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
         if ($Auftrag.Systeme.Count) {
             Write-Host "  Andere Systeme: $(@($Auftrag.Systeme | ForEach-Object { $_.Name }) -join ', ')"
-            Write-Host "  Ereignisse der Worker: letzte $($Auftrag.Tage) Tage"
             Write-Host "  $(Get-Zielhinweis $Auftrag.Systeme)"
         }
+        if (Test-Zeitraum $Auftrag) { Write-Host "  Ereignisse der Worker: letzte $($Auftrag.Tage) Tage" }
         if ($Auftrag.DeliveryController) { Write-Host "  Delivery Controller: $($Auftrag.DeliveryController)" }
         if ($Auftrag.Containerfreigabe) { Write-Host "  Freigabe der Container: $($Auftrag.Containerfreigabe)" }
     }
@@ -2179,7 +2215,7 @@ function Show-Text([hashtable]$Auftrag) {
     $ende = Get-Abschluss $Auftrag $e.Bereiche
     Write-Host ''
     Write-Host $ende.Titel
-    if ($Auftrag.Systeme.Count) { Write-Host "  $($ende.Satz)" }
+    if (Test-Zentral $Auftrag) { Write-Host "  $($ende.Satz)" }
     foreach ($b in @(Get-Leseliste $Auftrag.Modus $Auftrag | Where-Object { -not $_.Ziel })) {
         $z = Get-Zusammenfassung $e.Bereiche $b.Bereich
         Write-Host "  $($b.Titel): $($z.Status), $($z.Text)"
@@ -2278,6 +2314,9 @@ function Get-Fensteraufbau {
               <RadioButton x:Name="ModusEntra" GroupName="Modus" Content="Entra ID"/>
             </StackPanel>
           </Border>
+          <Border x:Name="Workerkasten" BorderBrush="#FFBA4A" BorderThickness="3,0,0,0" Padding="12,2,0,2" Margin="0,12,0,0" Visibility="Collapsed">
+            <TextBlock Foreground="#C6CEBB" TextWrapping="Wrap"><Run x:Name="Workerkopf" FontWeight="SemiBold" Foreground="#FFBA4A"/><Run x:Name="Workerrest"/></TextBlock>
+          </Border>
           <StackPanel x:Name="Zeitraum" Margin="0,12,0,0">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Ereignisse der letzten" VerticalAlignment="Center"/>
@@ -2300,9 +2339,12 @@ function Get-Fensteraufbau {
               <TextBlock x:Name="SystemeText" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
               <Button x:Name="SystemeAendern" Style="{StaticResource Verweis}" Content="auswählen" VerticalAlignment="Center" AutomationProperties.Name="Server und Worker auswählen"/>
             </StackPanel>
-            <TextBlock Grid.Column="2" Text="leer: nur dieser Server" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
-            <TextBlock x:Name="ZielTageText" Grid.Row="2" Text="Ereignisse der Worker" VerticalAlignment="Center" Margin="0,0,24,8" Visibility="Collapsed"/>
-            <StackPanel x:Name="ZielTageFeld" Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
+            <TextBlock Grid.Column="2" Text="leer: keine anderen Systeme" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <TextBlock Grid.Row="2" Text="Dieser Server" VerticalAlignment="Center" Margin="0,0,24,8"/>
+            <CheckBox x:Name="Dieser" Grid.Row="2" Grid.Column="1" Margin="0,0,0,8" AutomationProperties.Name="Diesen Server mitlesen"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="aus: er wird nicht ausgewertet" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,8"/>
+            <TextBlock x:Name="ZielTageText" Grid.Row="3" Text="Ereignisse der Worker" VerticalAlignment="Center" Margin="0,0,24,8" Visibility="Collapsed"/>
+            <StackPanel x:Name="ZielTageFeld" Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
               <TextBlock Text="letzte" VerticalAlignment="Center"/>
               <TextBox x:Name="ZielTage" Width="36" Margin="7,0" TextAlignment="Center" MaxLength="2" AutomationProperties.Name="Anzahl Tage für andere Systeme"/>
               <TextBlock Text="Tage" VerticalAlignment="Center"/>
@@ -2481,6 +2523,8 @@ function New-Fenster {
     $bild = [Windows.Media.Imaging.BitmapImage]::new()
     $bild.BeginInit(); $bild.StreamSource = [IO.MemoryStream]::new([Convert]::FromBase64String($script:Logo)); $bild.EndInit()
     $f.FindName('Logo').Source = $bild
+    # Titelleiste und Taskleiste. Ohne Symbol bliebe das von PowerShell, mehr nicht.
+    try { $f.Icon = [Windows.Media.Imaging.BitmapFrame]::Create([IO.MemoryStream]::new([Convert]::FromBase64String($script:Symbol))) } catch { $null = $_ }
     $f
 }
 
@@ -2506,7 +2550,10 @@ function Set-Modus([string]$Modus) {
     Show-Liste
     $n = $script:Auftrag.Systeme.Count; $ziele = $Modus -eq 'Verwaltungsserver' -and $n -gt 0
     (Get-Teil 'SystemeText').Text = $(if ($n) { Get-Systemzahl $script:Auftrag.Systeme } else { 'keine gewählt' }); (Get-Teil 'SystemeAendern').Content = $(if ($n) { 'ändern' } else { 'auswählen' })
-    foreach ($t in 'ZielTageText', 'ZielTageFeld', 'Zielkasten') { Show-Teil (Get-Teil $t) $ziele }
+    $zeitraum = Test-Zeitraum $script:Auftrag; Show-Teil (Get-Teil 'Zielkasten') $ziele
+    foreach ($t in 'ZielTageText', 'ZielTageFeld') { Show-Teil (Get-Teil $t) $zeitraum }
+    $hinweis = ''; if ($Modus -eq 'Worker') { $hinweis = Get-Workerhinweis }
+    $kopf, $rest = $hinweis -split '(?<=\.)(?= )', 2; (Get-Teil 'Workerkopf').Text = "$kopf"; (Get-Teil 'Workerrest').Text = "$rest"; Show-Teil (Get-Teil 'Workerkasten') ([bool]$hinweis)
     if ($ziele) { (Get-Teil 'Zielhinweis').Text = Get-Zielhinweis $script:Auftrag.Systeme }
     Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver'); Show-Teil (Get-Teil 'Mandant') ($Modus -eq 'EntraId')
     (Get-Teil 'Titel').Text = Get-Listentitel $Modus $script:Auftrag.Systeme; (Get-Teil 'KeinInternet').Text = Get-Netzsatz $Modus
@@ -2518,6 +2565,7 @@ function Update-Angaben {
     $vorher = @(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count
     $script:Auftrag.DeliveryController = Get-Angabe (Get-Teil 'Controller').Text; $script:Auftrag.Containerfreigabe = Get-Angabe (Get-Teil 'Freigabe').Text
     $script:Auftrag.ActiveDirectory = [bool](Get-Teil 'Verzeichnis').IsChecked; $script:Auftrag.Gruppenrichtlinien = [bool](Get-Teil 'Richtlinien').IsChecked
+    $script:Auftrag.Dieser = [bool](Get-Teil 'Dieser').IsChecked
     if (@(Get-Leseliste $script:Auftrag.Modus $script:Auftrag).Count -ne $vorher) { Set-Modus $script:Auftrag.Modus }
 }
 
@@ -2541,6 +2589,7 @@ function Initialize-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Worker').Text = $Auftrag.Worker -join ', '
     (Get-Teil 'Controller').Text = "$($Auftrag.DeliveryController)"; (Get-Teil 'Freigabe').Text = "$($Auftrag.Containerfreigabe)"
     (Get-Teil 'Verzeichnis').IsChecked = ($Auftrag.ActiveDirectory -ne $false); (Get-Teil 'Richtlinien').IsChecked = [bool]$Auftrag.Gruppenrichtlinien
+    $Auftrag.Dieser = [bool]$Auftrag.Dieser; (Get-Teil 'Dieser').IsChecked = $Auftrag.Dieser; (Get-Teil 'Dieser').Content = "$env:COMPUTERNAME mitlesen"
     if (-not $Auftrag.Modus) { $Auftrag.Modus = 'Worker' }
     (Get-Teil 'ModusWorker').IsChecked = ($Auftrag.Modus -eq 'Worker'); (Get-Teil 'ModusVerwaltung').IsChecked = ($Auftrag.Modus -eq 'Verwaltungsserver'); (Get-Teil 'ModusEntra').IsChecked = ($Auftrag.Modus -eq 'EntraId')
     Set-Modus $Auftrag.Modus
@@ -2553,6 +2602,7 @@ function Initialize-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Controller').Add_TextChanged({ Update-Angaben }); (Get-Teil 'Freigabe').Add_TextChanged({ Update-Angaben })
     (Get-Teil 'Verzeichnis').Add_Checked({ Update-Angaben }); (Get-Teil 'Verzeichnis').Add_Unchecked({ Update-Angaben })
     (Get-Teil 'Richtlinien').Add_Checked({ Update-Angaben }); (Get-Teil 'Richtlinien').Add_Unchecked({ Update-Angaben })
+    (Get-Teil 'Dieser').Add_Checked({ Update-Angaben }); (Get-Teil 'Dieser').Add_Unchecked({ Update-Angaben })
     (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
     (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
@@ -2762,7 +2812,7 @@ function Invoke-Fensterlauf {
     }
     elseif ($auftrag.Modus -eq 'Verwaltungsserver') {
         Update-Angaben
-        if ($auftrag.Systeme.Count) {
+        if (Test-Zeitraum $auftrag) {
             $tage = "$((Get-Teil 'ZielTage').Text)".Trim(); if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return }
             $auftrag.Tage = [int]$tage
         }
@@ -2774,7 +2824,7 @@ function Invoke-Fensterlauf {
 
 function Start-Fensterlauf([hashtable]$auftrag) {
     $meldung = Get-Teil 'Meldung'; $meldung.Text = ''; $script:Laufauftrag = $auftrag; $script:Wunsch = $false; $script:Ergebniszeilen = @()
-    $zentral = $auftrag.Modus -eq 'Verwaltungsserver' -and $auftrag.Systeme.Count -gt 0
+    $zentral = Test-Zentral $auftrag
     foreach ($t in 'Zielkasten', 'Nochmals', 'Schliessen', 'BerichtAnsehen', 'OrdnerOeffnen', 'Weitergabe', 'Bericht') { Show-Teil (Get-Teil $t) $false }
     Show-Teil (Get-Teil 'Zusage') $true; Show-Teil (Get-Teil 'Liste') $true; Show-Teil (Get-Teil 'Abbrechen') $true; (Get-Teil 'Abbrechen').IsEnabled = $true; (Get-Teil 'BerichtAnsehen').Content = 'Testbericht ansehen'
     if ($zentral) {
@@ -2833,7 +2883,7 @@ function Show-Eigenerstand([string]$Bereich, [string]$Text, $Ergebnis) {
     if ($Ergebnis) { $script:Fertig += $Ergebnis; $e = Get-Zusammenfassung $script:Fertig $Bereich; Set-Ergebnis $r $e.Status $e.Text '' }
     else {
         Set-Ergebnis $r 'Liest' $(if ($Text -ne 'Liest') { $Text }) ''; (Get-Teil 'Titel').Text = $script:Zeilen[$Bereich].Titel; Show-Teil (Get-Teil 'Danach') $false
-        if (-not $script:Wunsch) { (Get-Teil 'Untertitel').Text = 'Die anderen Systeme sind fertig. Bei Abbruch wird kein ZIP geschrieben.' }
+        if (-not $script:Wunsch) { (Get-Teil 'Untertitel').Text = "$(if ($script:Laufauftrag.Systeme.Count) { 'Die anderen Systeme sind' } else { 'Dieser Server ist' }) fertig. Bei Abbruch wird kein ZIP geschrieben." }
     }
     Update-Fenster
 }
@@ -2861,6 +2911,7 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
     if ($Auftrag.Worker.Count) { $argumente += " -Worker $($Auftrag.Worker -join ',')" }
     $verwaltung = $Auftrag.Modus -eq 'Verwaltungsserver'
     if ($verwaltung -and $Auftrag.Systeme.Count) { $argumente += " -Systeme $(@($Auftrag.Systeme | ForEach-Object { $_.Name }) -join ',')" }
+    if ($verwaltung -and $Auftrag.Dieser) { $argumente += ' -DieserServer' }
     if ($verwaltung -and $Auftrag.DeliveryController) { $argumente += " -DeliveryController $($Auftrag.DeliveryController)" }
     if ($verwaltung -and $Auftrag.Containerfreigabe) { $argumente += " -Containerfreigabe `"$($Auftrag.Containerfreigabe)`"" }
     if ($verwaltung -and $Auftrag.ActiveDirectory -eq $false) { $argumente += ' -OhneActiveDirectory' }
@@ -2878,6 +2929,7 @@ function Start-Sammler([hashtable]$Auftrag, [bool]$OhneFenster) {
         return
     }
     if (($Auftrag.Systeme.Count -or $Auftrag.SystemeSuchen) -and $Auftrag.Modus -ne 'Verwaltungsserver') { Write-Host 'Andere Systeme liest der Sammler nur im Modus «Verwaltungsserver». Es wurde nichts gelesen.'; return }
+    if ($Auftrag.Dieser -and $Auftrag.Modus -ne 'Verwaltungsserver') { Write-Host '«-DieserServer» gibt es nur im Modus «Verwaltungsserver». Es wurde nichts gelesen.'; return }
     if (-not $OhneFenster) {
         $script:Gezeigt = $false
         try { Show-Fenster $Auftrag; return }
@@ -2888,6 +2940,47 @@ function Start-Sammler([hashtable]$Auftrag, [bool]$OhneFenster) {
     }
     Show-Text $Auftrag
 }
+
+# Symbol der App, ICO mit 16, 24, 32 und 48 Bildpunkten, aus installer/symbole
+$script:Symbol = @'
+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
+'@
 
 # fleXunite-Logo, PNG
 $script:Logo = @'
@@ -2915,8 +3008,8 @@ $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($Modus -eq 'Ziel') { Read-Ziel $Tage $Vermutung }
 elseif ($MyInvocation.InvocationName -ne '.') {
-    if (-not $Modus -and ($Systeme -or $SystemeSuchen)) { $Modus = 'Verwaltungsserver' }
-    Start-Sammler @{ Modus = $Modus; Systeme = @(Get-Handsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
+    if (-not $Modus -and ($Systeme -or $SystemeSuchen -or $DieserServer)) { $Modus = 'Verwaltungsserver' }
+    Start-Sammler @{ Modus = $Modus; Systeme = @(Get-Handsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Dieser = [bool]$DieserServer; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
         DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe
         ActiveDirectory = $(if ($OhneActiveDirectory) { $false }); Gruppenrichtlinien = $(if ($Gruppenrichtlinien) { $true }) } $Textmodus
 }

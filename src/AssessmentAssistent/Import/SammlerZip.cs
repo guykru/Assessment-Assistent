@@ -12,7 +12,7 @@ public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int
     IReadOnlyList<SystemDaten> Systeme, IReadOnlyDictionary<string, byte[]> Dateien);
 
 /// <summary>
-/// Liest ein ZIP des Sammlers, Format 1 oder 2. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle. Alles bleibt im Speicher, nichts wird entpackt.
+/// Liest ein ZIP des Sammlers, Format 1 bis 3. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle. In Format 3 steht der eigene Server zweimal: als Verwaltungsserver und als Server oder Worker. Alles bleibt im Speicher, nichts wird entpackt.
 /// Die Prüfsummen zeigen Übertragungsfehler. Gegen absichtliche Änderungen schützen sie nicht.
 /// </summary>
 public static class SammlerZip
@@ -20,7 +20,7 @@ public static class SammlerZip
     /// <summary>Entpackt, in Bytes. Das grösste, was der Sammler schreibt, sind Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
     public const int GroessteDatei = 64_000_000;
 
-    private const int Format = 2;
+    private const int Format = 3;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
     public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
     /// <summary>Was ein System sein kann. «Server» ist kein Modus: Ein Server ohne Citrix kommt nur über das zentrale Lesen in die Akte.</summary>
@@ -124,16 +124,22 @@ public static class SammlerZip
         var systeme = new List<SystemDaten>();
         foreach (var gruppe in zeilen.GroupBy(z => z.System, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.Ordinal))
         {
-            if (gruppe.Select(z => z.Rolle).Distinct().Count() > 1) throw NichtLesbar(datei);
-            var bereiche = new Dictionary<string, Bereichsstand>();
-            var daten = new Dictionary<string, JsonElement>();
-            foreach (var (_, bereich, _, stand) in gruppe)
+            string[] rollen = [.. gruppe.Select(z => z.Rolle).Distinct().Order(StringComparer.Ordinal)];
+            if (rollen.Length > 1 && (format < 3 || rollen.Count(r => r != "Verwaltungsserver") > 1)) throw NichtLesbar(datei);
+            // Beide Rollen teilen sich einen Ordner. Ein Bereich gehört deshalb nur zu einer.
+            if (gruppe.DistinctBy(z => z.Bereich).Count() < gruppe.Count()) throw NichtLesbar(datei);
+            foreach (var rolle in rollen)
             {
-                if (!bereiche.TryAdd(bereich, stand)) throw NichtLesbar(datei);
-                var pfad = DatenPfad(gruppe.Key, bereich);
-                if (stand.Status != Bereichsstand.NichtGelesen && dateien.ContainsKey(pfad)) daten[bereich] = Json(dateien, pfad);
+                var bereiche = new Dictionary<string, Bereichsstand>();
+                var daten = new Dictionary<string, JsonElement>();
+                foreach (var (_, bereich, _, stand) in gruppe.Where(z => z.Rolle == rolle))
+                {
+                    bereiche.Add(bereich, stand);
+                    var pfad = DatenPfad(gruppe.Key, bereich);
+                    if (stand.Status != Bereichsstand.NichtGelesen && dateien.ContainsKey(pfad)) daten[bereich] = Json(dateien, pfad);
+                }
+                systeme.Add(new(gruppe.Key, rolle, bereiche, daten));
             }
-            systeme.Add(new(gruppe.Key, gruppe.First().Rolle, bereiche, daten));
         }
         return systeme;
     }

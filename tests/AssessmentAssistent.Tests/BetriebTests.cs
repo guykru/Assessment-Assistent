@@ -55,6 +55,19 @@ public class BetriebTests
         finally { CultureInfo.CurrentCulture = vorher; }
     }
 
+    /// <summary>Windows nennt die Dauer der Gruppenrichtlinien in ganzen Sekunden. 0 heisst also: unter einer Sekunde.</summary>
+    [Fact]
+    public void Null_Sekunden_heissen_unter_einer_Sekunde()
+    {
+        AssessmentAssistent.Berichte.Auswertungsteil Teil(long median) =>
+            AssessmentAssistent.Berichte.Auswertungskapitel.Betrieb(Betriebsbild.Berechne([System("W1", "Worker", Gpo(4, median))], Grenzen), Grenzen, new HashSet<string>(), _ => 1).Single(t => t.Titel == "Anmeldedauer");
+        Assert.StartsWith("Median unter 1 s für die Gruppenrichtlinien", Teil(0).Einleitung);
+        Assert.Equal(["Ordnerumleitung", "unter 1 s"], Teil(0).Zeilen.Single());
+        Assert.StartsWith("Median 1 s ", Teil(1000).Einleitung);
+        var citrix = Citrix(Anmeldung.Replace("82000", "0").Replace("47000", "0"), Worker("W1", "Büro", 1, Stunde(9, 5, "10", "20")));
+        Assert.DoesNotContain("Jede zehnte", AssessmentAssistent.Berichte.Auswertungskapitel.Betrieb(Betriebsbild.Berechne([System("V1", "Verwaltungsserver", citrix)], Grenzen), Grenzen, new HashSet<string>(), _ => 1).Single(t => t.Titel == "Anmeldedauer").Einleitung);
+    }
+
     [Fact]
     public void Ohne_Citrix_nur_Gruppenrichtlinien()
     {

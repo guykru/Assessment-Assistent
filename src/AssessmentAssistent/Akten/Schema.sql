@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS system(
   import_id INTEGER NOT NULL REFERENCES import(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   rolle TEXT,                             -- Worker, Server, Verwaltungsserver oder EntraId. Leer bei Importen von früher, dann gilt der Modus des Imports
-  UNIQUE(import_id, name));
+  UNIQUE(import_id, name, rolle));        -- Wer den Sammler auf einem Verwaltungsserver startet, kann diesen auch als Server oder Worker lesen
 
 CREATE TABLE IF NOT EXISTS bereich(
   system_id INTEGER NOT NULL REFERENCES system(id) ON DELETE CASCADE,
@@ -106,4 +106,4 @@ CREATE TABLE IF NOT EXISTS nicht_im_bericht(
   auswertung TEXT NOT NULL,
   PRIMARY KEY(akte_id, auswertung));
 
-PRAGMA user_version = 8;
+PRAGMA user_version = 9;

@@ -139,6 +139,19 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
+    public void Eigener_Server_steht_in_beiden_Rollen()
+    {
+        ZipBauer Eigener(int wert) => new ZipBauer().Format(3).Modus("Verwaltungsserver").Rolle("Server").Bereich("MGMT-01", "version", new { Wert = wert })
+            .Rolle("Verwaltungsserver").Bereich("MGMT-01", "defender", new { Wert = wert });
+        var e = Importiere(Eigener(1));
+        Assert.Equal((1, "MGMT-01"), (e.NeueSysteme, Assert.Single(e.Systeme)));
+        Assert.Equal([("Server", "version"), ("Verwaltungsserver", "defender")], _importe.Daten(_id).Select(s => (s.Modus, s.Daten.Keys.Single())));
+        var zweiter = Importiere(Eigener(2), ersetzen: true);
+        Assert.Equal((0, "MGMT-01"), (zweiter.NeueSysteme, Assert.Single(zweiter.Ersetzt)));
+        Assert.All(_importe.Daten(_id), s => Assert.Equal(2, s.Daten.Values.Single().GetProperty("Wert").GetInt32()));
+    }
+
+    [Fact]
     public void Wechsel_zwischen_Worker_und_Server_ersetzt_nicht_aber_den_Verwaltungsserver()
     {
         Importiere(Zentral("A", "B", "C", 0));

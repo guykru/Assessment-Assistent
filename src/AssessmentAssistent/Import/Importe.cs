@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Import;
 
-/// <param name="NeueSysteme">Systeme, die es in der Akte in dieser Rolle noch nicht gab.</param>
+/// <param name="NeueSysteme">Systeme, die es in der Akte in dieser Rolle noch nicht gab. Der eigene Server zählt einmal, auch wenn er in zwei Rollen im ZIP steht.</param>
 /// <param name="Systeme">Alle Systeme aus dem ZIP. Zusammen mit dem Kunden fällt so ein Import am falschen Ort auf.</param>
 public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList<string> Ersetzt, IReadOnlyList<string> FehlendeModi, string Kunde, IReadOnlyList<string> Systeme);
 
@@ -26,17 +26,17 @@ public sealed class Importe(Datenbank db)
             throw new Abgelehnt(409, "Dieses ZIP ist schon importiert.");
 
         var alte = Ersetzte(v, akteId, zip);
-        string[] ersetzt = [.. alte.Select(a => a.Name)];
+        string[] ersetzt = [.. alte.Select(a => a.Name).Distinct()], namen = [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];
         if (alte.Count > 0 && !ersetzen) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt);
-        foreach (var (id, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
+        foreach (var (id, _, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
         // Ein ZIP, von dem kein System mehr gilt, verschwindet ganz.
         v.Fuehre("DELETE FROM import WHERE akte_id=$1 AND NOT EXISTS (SELECT 1 FROM system WHERE import_id=import.id)", akteId);
 
         Speichern(v, akteId, zip);
 
         var modi = FuehreNach(v, akte);
-        return new Importergebnis(zip.Modus, zip.Systeme.Count - ersetzt.Length, ersetzt,
-            [.. SammlerZip.Modi.Except(modi)], akte.Name, [.. zip.Systeme.Select(s => s.System).Order(StringComparer.Ordinal)]);
+        return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
+            [.. SammlerZip.Modi.Except(modi)], akte.Name, namen);
     });
 
     /// <summary>Setzt Stand und Datum der Akte nach den geltenden Importen. Gibt die Rollen ihrer Systeme zurück.</summary>
@@ -131,19 +131,19 @@ public sealed class Importe(Datenbank db)
     }
 
     /// <summary>Systeme, die das ZIP ersetzt. Der Name nennt Bereiche, die danach fehlen: Es kommen nur noch Ereignisse, oder das System antwortete diesmal nicht.</summary>
-    private static List<(long Id, string Name)> Ersetzte(SqliteConnection v, long akteId, ZipInhalt zip)
+    private static List<(long Id, string System, string Name)> Ersetzte(SqliteConnection v, long akteId, ZipInhalt zip)
     {
-        var neu = zip.Systeme.ToDictionary(s => s.System, s => s, StringComparer.OrdinalIgnoreCase);
+        var neu = zip.Systeme.ToDictionary(s => (s.System.ToUpperInvariant(), Art(s.Modus)));
         var alte = v.Lies($"SELECT s.id, s.name, {Rolle} FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1",
             r => (Id: r.GetInt64(0), Name: r.GetString(1), Art: Art(r.GetString(2))), akteId);
         var andererMandant = zip.Modus == "EntraId" && Kennung(zip.Systeme.Select(s => s.Daten)) is { } jetzt
             && Kennung(alte.Where(s => s.Art == "EntraId").Select(s => LiesSystem(v, s.Id, s.Name, zip.Modus).Daten)) is { } bisher && !jetzt.Equals(bisher, StringComparison.OrdinalIgnoreCase);
-        return [.. alte.Where(s => neu.TryGetValue(s.Name, out var n) && Art(n.Modus) == s.Art).OrderBy(s => s.Name, StringComparer.Ordinal).Select(s =>
+        return [.. alte.Where(s => neu.ContainsKey((s.Name.ToUpperInvariant(), s.Art))).OrderBy(s => s.Name, StringComparer.Ordinal).Select(s =>
         {
             string[] ohne = [.. v.Lies("SELECT name FROM bereich WHERE system_id=$1 AND status<>$2", r => r.GetString(0), s.Id, Bereichsstand.NichtGelesen)
-                .Where(b => !neu[s.Name].Bereiche.TryGetValue(b, out var jetzt) || jetzt.Status == Bereichsstand.NichtGelesen).Order(StringComparer.Ordinal)];
+                .Where(b => !neu[(s.Name.ToUpperInvariant(), s.Art)].Bereiche.TryGetValue(b, out var jetzt) || jetzt.Status == Bereichsstand.NichtGelesen).Order(StringComparer.Ordinal)];
             string[] zusatz = [.. andererMandant ? ["anderer Mandant als bisher"] : Array.Empty<string>(), .. ohne.Length == 0 ? Array.Empty<string>() : [$"danach ohne {string.Join(", ", ohne)}"]];
-            return (s.Id, zusatz.Length == 0 ? s.Name : $"{s.Name} ({string.Join(", ", zusatz)})");
+            return (s.Id, s.Name, zusatz.Length == 0 ? s.Name : $"{s.Name} ({string.Join(", ", zusatz)})");
         })];
 
         // Ob eine Maschine Worker oder Server ist, erkennt erst das zentrale Lesen. Der Verwaltungsserver liefert andere Bereiche und bleibt daneben stehen.
@@ -157,18 +157,22 @@ public sealed class Importe(Datenbank db)
     {
         var import = v.Einfuegen("INSERT INTO import(akte_id, modus, sha256, beginn, tage, administrator, importiert) VALUES($1, $2, $3, $4, $5, $6, $7)",
             akteId, zip.Modus, zip.Sha256, zip.Beginn.AlsText(), zip.Tage, zip.Administrator, DateTime.UtcNow.AlsText());
-        var ids = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        // Der eigene Server kann in zwei Rollen vorkommen. Welche Datei zu welcher gehört, sagt der Bereich.
+        Dictionary<string, long> ids = new(StringComparer.OrdinalIgnoreCase), dateien = new(StringComparer.OrdinalIgnoreCase);
         foreach (var s in zip.Systeme)
         {
             var id = ids[s.System] = v.Einfuegen("INSERT INTO system(import_id, name, rolle) VALUES($1, $2, $3)", import, s.System, s.Modus);
             foreach (var (name, stand) in s.Bereiche)
+            {
+                dateien[SammlerZip.DatenPfad(s.System, name)] = id;
                 v.Fuehre("INSERT INTO bereich(system_id, name, status, grund, nicht_lesbar) VALUES($1, $2, $3, $4, $5)",
                     id, name, stand.Status, stand.Grund, JsonSerializer.Serialize(stand.NichtLesbar));
+            }
         }
         foreach (var (pfad, inhalt) in zip.Dateien)
         {
             var teile = pfad.Split('/');
-            long? system = teile.Length > 2 && teile[0].Equals("systeme", StringComparison.OrdinalIgnoreCase) && ids.TryGetValue(teile[1], out var id) ? id : null;
+            long? system = dateien.TryGetValue(pfad, out var genau) ? genau : teile.Length > 2 && teile[0].Equals("systeme", StringComparison.OrdinalIgnoreCase) && ids.TryGetValue(teile[1], out var id) ? id : null;
             v.Fuehre("INSERT INTO rohdatei(import_id, system_id, pfad, inhalt) VALUES($1, $2, $3, $4)", import, system, pfad, inhalt);
         }
     }

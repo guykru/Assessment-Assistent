@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Regeln;
 
@@ -15,24 +16,25 @@ public sealed record Versionszeile(string Name, string Gelesen, string Neuste, I
 /// <param name="Unbekannt">Programme, die nicht in der Liste der Produkte stehen.</param>
 /// <param name="NichtPruefbar">Bekannte und installierte Produkte ohne Aussage, je mit Grund.</param>
 /// <param name="SeitDemLesen">Lücken, die erst nach dem Lesen bekannt wurden.</param>
+/// <param name="Updates">Einträge mit KB-Nummer. Windows führt Updates zu Office in derselben Liste, sie sind keine Programme.</param>
 public sealed record Programmbild(DateTime? ListeVom, string? Pruefsumme, string? Hinweis, int Geprueft, IReadOnlyList<Programmzeile> Offen, IReadOnlyList<string> Unbekannt,
-    IReadOnlyList<string> NichtPruefbar, IReadOnlyList<Versionszeile> Neuer, int SeitDemLesen, int Frist)
+    IReadOnlyList<string> NichtPruefbar, IReadOnlyList<Versionszeile> Neuer, int SeitDemLesen, int Frist, int Updates = 0)
 {
     private const string OhneListe = "Es war keine Sicherheitsliste geladen";
 
     public Auswertung<Lueckenkarte> Luecken() => ListeVom is null ? new(["Bekannte Sicherheitslücken wurden nicht geprüft: " + OhneListe], null) { Kurz = "nicht geprüft" } : new([], new(Offen, Geprueft, SeitDemLesen));
-    public Auswertung<Ungeprueft> NichtGeprueft() => new([], new(Unbekannt, NichtPruefbar));
+    public Auswertung<Ungeprueft> NichtGeprueft() => new([], new(Unbekannt, NichtPruefbar, Updates > 0));
     public Auswertung<IReadOnlyList<Versionszeile>> NeuereVersion() => ListeVom is null ? new(["Neuste Versionen sind nicht bekannt: " + OhneListe], null) { Kurz = "nicht geprüft" } : new([], Neuer);
 }
 
 public sealed record Lueckenkarte(IReadOnlyList<Programmzeile> Offen, int Geprueft, int SeitDemLesen);
-public sealed record Ungeprueft(IReadOnlyList<string> Unbekannt, IReadOnlyList<string> NichtPruefbar);
+public sealed record Ungeprueft(IReadOnlyList<string> Unbekannt, IReadOnlyList<string> NichtPruefbar, bool OhneUpdates);
 
 /// <summary>
 /// Vergleicht die gelesenen Versionen mit der Sicherheitsliste. Reine Logik ohne Uhr und Netz: Es zählt der Tag, an dem der Sammler gelesen hat.
 /// Im Zweifel «nicht prüfbar». Ein falscher Befund ist schlimmer als eine sichtbare Lücke.
 /// </summary>
-public static class Programmpruefung
+public static partial class Programmpruefung
 {
     public const string Bereich = "programm";
     internal const int HoechstensGenannt = 100;
@@ -68,12 +70,12 @@ public static class Programmpruefung
             nichtPruefbar.AddRange(befunde.Where(b => b.Einzel.Status == Status.NichtPruefbar && (b.Installationen.Count > 0 || liste is null)).GroupBy(b => b.Einzel.Grund)
                 .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{p.Name}: {g.Key}{(stand is null || g.Key.Contains("noch nicht ausgewertet", StringComparison.Ordinal) ? "" : $" ({string.Join(", ", g.Select(b => b.System.System))})")}"));
         }
-        string[] unbekannt = [.. passend.SelectMany(Programmliste).Where(x => !produkte.Any(p => Ist(p, x.Name, x.Hersteller))).Select(x => $"{x.Name} {x.Version}".Trim()).Where(t => t.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+        var fremd = passend.SelectMany(Programmliste).Where(x => !produkte.Any(p => Ist(p, x.Name, x.Hersteller))).ToLookup(x => Kbnummer().IsMatch(x.Name), x => $"{x.Name} {x.Version}".Trim());
+        string[] Einmal(bool updates) => [.. fremd[updates].Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
         // Ohne Liste sagt der eine Satz «nicht geprüft» alles, je Produkt braucht es ihn nicht.
         return (ergebnisse, new(liste?.Erstellt, liste is null ? null : pruefsumme, liste?.Hinweis, ergebnisse.Count(e => e.Geprueft > 0),
             [.. offen.OrderBy(z => z.Schwere is null).ThenBy(z => z.Schwere).ThenByDescending(z => z.Luecken).ThenBy(z => z.Id, StringComparer.Ordinal)],
-            unbekannt, liste is null ? [] : nichtPruefbar, neuer, seitDemLesen.Count, fristTage));
+            Einmal(false), liste is null ? [] : nichtPruefbar, neuer, seitDemLesen.Count, fristTage, Einmal(true).Length));
     }
 
     private static bool Zaehlt(SystemDaten s) => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s));
@@ -98,7 +100,7 @@ public static class Programmpruefung
         var alle = (from l in stand.Luecken
                     from i in installationen
                     where i.Version is not null
-                    let f = l.Fassungen.FirstOrDefault(f => (f.Nur is null || Muster.Passt(f.Nur, i.Merkmal)) && f.Bereich.Enthaelt(i.Version!))
+                    let f = p.Art == Produkt.Windows ? Windowsfassung(stand, l, i) : l.Fassungen.FirstOrDefault(f => Gilt(f, i) && f.Bereich.Enthaelt(i.Version!))
                     where f is not null
                     select new Treffer(l, f, i, f.Unsicher is null && (l.Ausgenutzt || lesetag.DayNumber - l.Veroeffentlicht.DayNumber >= frist))).ToArray();
         string[] danach = [.. alle.Where(t => t.Luecke.Veroeffentlicht > lesetag).Select(t => t.Luecke.Cve).Distinct()];
@@ -111,11 +113,32 @@ public static class Programmpruefung
         var (status, grund) = sicher.Any(t => t.Faellig) ? (Status.Abweichend, offen > 0 ? meldungen : "")
             : installationen.FirstOrDefault(i => i.Version is null) is { } unlesbar ? (Status.NichtPruefbar, unlesbar.Text.Length == 0 ? "Keine Version angegeben" : $"Version «{unlesbar.Text}» ist nicht lesbar")
             : bekannt.FirstOrDefault(t => t.Fassung.Unsicher is not null) is { } u ? (Status.NichtPruefbar, u.Fassung.Unsicher!)
+            : p.NurBekannteZweige && installationen.Where(i => !Zweige(stand).Contains(i.Version!.Beginn(2))).MinBy(i => i.Version) is { } ohneAngabe ? (Status.NichtPruefbar, $"Zweig {ohneAngabe.Version!.Beginn(2)} steht nicht in der Sicherheitsliste")
             : offen > 0 ? (Status.NichtPruefbar, meldungen)
             : (Status.Erfuellt, sicher.Select(t => t.Luecke.Cve).Distinct().Count() switch { 0 => "", 1 => "1 Lücke, Korrektur noch in der Frist", var n => $"{n} Lücken, Korrektur noch in der Frist" });
         return new(s, new(s.System, status, gelesen, grund), installationen, sicher, danach, lesetag);
 
         Befund Ohne(Status status, string grund, Installation[] gefunden) => new(s, new(s.System, status, gefunden.Length > 0 ? gefunden[0].Text : "", grund), gefunden, [], [], default);
+    }
+
+    private static HashSet<string> Zweige(Produktstand stand) => [.. stand.Luecken.SelectMany(l => l.Fassungen).Select(f => f.Bereich.Bis).Concat(stand.Neuste.Select(n => n.Version)).Select(v => v.Beginn(2))];
+
+    private static bool Gilt(Fassung f, Installation i) => f.Nur is null || Muster.Passt(f.Nur, i.Merkmal);
+
+    /// <summary>
+    /// Microsoft nennt vereinzelt einen Bereich über mehrere Builds hinweg, sein Ende gehört dann zu einem fremden Build. Updates von Windows sind kumulativ:
+    /// Ist die nächste Korrektur für den eigenen Build vom gleichen Tag oder später installiert, ist auch diese Lücke behoben. Sonst bleibt sie offen, ohne Befund.
+    /// </summary>
+    private static Fassung? Windowsfassung(Produktstand stand, Luecke l, Installation i)
+    {
+        Fassung[] passend = [.. l.Fassungen.Where(f => Gilt(f, i))];
+        if (passend.Any(Eigen)) return passend.FirstOrDefault(f => Eigen(f) && f.Bereich.Enthaelt(i.Version!));
+        if (passend.FirstOrDefault(f => f.Bereich.Enthaelt(i.Version!)) is not { } fremd) return null;
+        var naechste = stand.Luecken.Where(x => x.Veroeffentlicht >= l.Veroeffentlicht).SelectMany(x => x.Fassungen.Where(f => Gilt(f, i) && f.Unsicher is null && Eigen(f)).Select(f => (x.Veroeffentlicht, f.Bereich)))
+            .GroupBy(x => x.Veroeffentlicht).MinBy(g => g.Key);
+        return naechste?.All(x => !x.Bereich.Enthaelt(i.Version!)) == true ? null : fremd with { Unsicher = "Microsoft nennt für diesen Build keine behobene Version" };
+
+        bool Eigen(Fassung f) => f.Bereich.Bis.Beginn(3) == i.Version!.Beginn(3);
     }
 
     private static Ergebnis Fasse(Produkt p, Produktstand? stand, Befund[] befunde, int frist)
@@ -192,10 +215,16 @@ public static class Programmpruefung
             Produkt.Windows => [version.Feld("Windows").Feld("Build").Text()],
             Produkt.Office => version.Feld("Office").Feld("ProductReleaseIds").Texte().Any(i => i.Contains("O365", StringComparison.OrdinalIgnoreCase)) ? [version.Feld("Office").Feld("VersionToReport").Text()] : [],
             Produkt.Teams => s.Bereich("teams-edge").Feld("Teams").Texte(),
-            _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).Select(x => x.Version),
+            _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).Select(x => p.VersionAusName && VersionImNamen().Match(x.Name) is { Success: true } m ? m.Value : x.Version),
         };
         return texte.Select(t => t.Trim()).Distinct().Select(t => new Installation(t, Produktversion.Lies(t), p.Art == Produkt.Windows ? version.Feld("Windows").Feld("InstallationType").Text() : t));
     }
+
+    [GeneratedRegex(@"(?<![\d.])\d+\.\d+\.\d+(?![\d.])")]
+    private static partial Regex VersionImNamen();
+
+    [GeneratedRegex(@"\(KB\d+\)", RegexOptions.IgnoreCase)]
+    private static partial Regex Kbnummer();
 
     private static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Muster.Passt(p.Hersteller!, hersteller)
         && p.Erkennen.Any(m => Muster.Passt(m, name)) && !p.Ausser.Any(m => Muster.Passt(m, name));
