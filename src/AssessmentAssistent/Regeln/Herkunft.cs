@@ -35,7 +35,7 @@ public static class Herkunft
 
     public static Herkunftsbild? Rechne(Regel regel, IReadOnlyList<Einzelergebnis> einzeln, IReadOnlyList<SystemDaten> systeme)
     {
-        if (regel.Pruefung is not { } pruefung || (regel.Bereich == "defender" ? regel.Herkunft is null : regel.Bereich != "fslogix")) return null;
+        if (regel.Pruefung is not { } pruefung || (regel.Bereich == "defender" ? regel.Herkunft is null : regel.Bereich != "fslogix" || !pruefung.Pfade.All(RegistryPfad))) return null;
         var abweichend = einzeln.Where(e => e.Status == Status.Abweichend).ToArray();
         if (abweichend.Length == 0) return null;
 
@@ -51,6 +51,9 @@ public static class Herkunft
             .Select(r => r.TryGetProperty("Name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString()! : "").Where(n => n.Length > 0).Distinct().Order(StringComparer.Ordinal)];
         return new(orte, namen, gelesen.Length > 0, orte.Any(o => o.Art == Herkunftsart.Offen) && regel.Bereich == "fslogix");
     }
+
+    /// <summary>Bereich, Schlüssel unter HKLM und Name. Eigene Regeln können auch anderes prüfen, dazu gibt es keine Aussage.</summary>
+    private static bool RegistryPfad(string pfad) => pfad.Split('/') is [_, var schluessel, _] && schluessel.StartsWith(@"HKLM\", StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<(Herkunftsart Art, string Eintrag)> Defender(Regel regel, Bedingung pruefung, SystemDaten daten)
     {

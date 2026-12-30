@@ -254,6 +254,10 @@ a.zeile:hover { background: #191F13; }
 .hinweise li.keiner::before { content: "–"; color: var(--text-leise); }
 .folge { margin: 4px 0 6px 20px; }
 .folge li { padding: 2px 0; }
+.befehl { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.sortierung { margin-bottom: 8px; }
+.ev[aria-label='Vergleich der Systeme'] td:not([colspan]):not(:first-child) { min-width: 62px; }
+.ev + table, .ereignis > div + table { margin-top: 14px; }
 .ereignis { container-type: inline-size; }
 @container (max-width: 430px) {
   .ev thead { display: none; }
