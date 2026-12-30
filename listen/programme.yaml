@@ -56,8 +56,9 @@ programme:
     cve:
       aussteller: [microsoft]
       hersteller: ["Microsoft"]
-      produkte: [{ name: ".NET 8.0*" }, { name: ".NET 9.0*" }, { name: ".NET 10.0*" }]
-    quellen: [msrc.microsoft.com]
+      # Dieselben Einträge nennen auch Versionen des SDK, erkennbar an drei Ziffern am Schluss.
+      produkte: [{ name: ".NET 8.0*", ohne: "*.*.???" }, { name: ".NET 9.0*", ohne: "*.*.???" }, { name: ".NET 10.0*", ohne: "*.*.???" }]
+    quellen: [msrc.microsoft.com, devblogs.microsoft.com]
     winget:
       - { kennung: Microsoft.DotNet.Runtime.8, nur: "8.*" }
       - { kennung: Microsoft.DotNet.Runtime.9, nur: "9.*" }
@@ -99,7 +100,7 @@ programme:
       aussteller: [Chrome]
       hersteller: ["Google"]
       produkte: [{ name: Chrome }]
-    quellen: [chromereleases.googleblog.com]
+    quellen: [chromereleases.googleblog.com, issues.chromium.org]
     winget: [{ kennung: Google.Chrome }]
   - id: PRG-010
     name: Mozilla Firefox
@@ -141,9 +142,12 @@ programme:
         - { name: "Acrobat Reader 20??", nur: "*.*.3????" }
         - { name: "Acrobat DC", nur: "*.*.2????" }
         - { name: "Acrobat Reader DC", nur: "*.*.2????" }
-        - { name: "Acrobat Reader" }
-        - { name: "Adobe Acrobat" }
-    quellen: [helpx.adobe.com]
+        # Ohne Zusatz im Namen entscheidet die behobene Version über den Zweig.
+        - { name: "Acrobat Reader", nur: "*.*.2????" }
+        - { name: "Acrobat Reader", nur: "*.*.3????" }
+        - { name: "Adobe Acrobat", nur: "*.*.2????" }
+        - { name: "Adobe Acrobat", nur: "*.*.3????" }
+    quellen: [helpx.adobe.com, www.adobe.com]
     winget: [{ kennung: Adobe.Acrobat.Reader.64-bit, nur: "*.*.2????" }]
   - id: PRG-013
     name: 7-Zip

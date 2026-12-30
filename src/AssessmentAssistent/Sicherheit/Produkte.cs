@@ -7,7 +7,8 @@ namespace AssessmentAssistent.Sicherheit;
 
 /// <param name="Nur">Muster auf die Version oder, bei Windows, auf die Art der Installation. Trennt Zweige, die sonst gleich aussehen.</param>
 /// <param name="Fest">Nur feste Zweige wie Firefox ESR. Gilt für Einträge, die nur nennen, was nicht betroffen ist.</param>
-public sealed record Verzeichnisname(string Name, string? Nur, bool Fest);
+/// <param name="Ohne">Behobene Versionen, die zu einem anderen Paket gehören, wie die des SDK bei .NET.</param>
+public sealed record Verzeichnisname(string Name, string? Nur, bool Fest, string? Ohne);
 
 /// <summary>Wie das Produkt im CVE-Verzeichnis heisst und wer Einträge dazu schreiben darf. Alles Muster.</summary>
 public sealed record Verzeichniseintrag(IReadOnlyList<string> Aussteller, IReadOnlyList<string> Hersteller, IReadOnlyList<Verzeichnisname> Produkte);
@@ -59,7 +60,7 @@ public static class Produkte
     private static Verzeichniseintrag LiesCve(YamlMappingNode knoten)
     {
         var f = Felder(knoten, "aussteller", "hersteller", "produkte");
-        return new(Texte(f, "aussteller"), Texte(f, "hersteller"), [.. Eintraege(f, "produkte").Select(e => { var x = Felder(e, "name", "nur", "zweige"); return new Verzeichnisname(Pflicht(x, "name"), Text(x, "nur"), Text(x, "zweige") == "fest"); })]);
+        return new(Texte(f, "aussteller"), Texte(f, "hersteller"), [.. Eintraege(f, "produkte").Select(e => { var x = Felder(e, "name", "nur", "zweige", "ohne"); return new Verzeichnisname(Pflicht(x, "name"), Text(x, "nur"), Text(x, "zweige") == "fest", Text(x, "ohne")); })]);
     }
 }
 
@@ -89,7 +90,7 @@ public sealed record Handliste(IReadOnlyList<Handmeldung> Meldungen, IReadOnlySe
             var x = Felder(e, "produkt", "veroeffentlicht", "sammelt", "cves", "cvss", "fassungen", "quelle", "stand_der_quelle");
             var ort = $"{Pflicht(x, "produkt")} vom {Pflicht(x, "veroeffentlicht")}";
             var (sammelt, cves) = (Text(x, "sammelt") == "true", x.ContainsKey("cves") ? Texte(x, "cves") : []);
-            if (sammelt == cves.Length > 0) throw new InvalidDataException($"{ort}: Genau eines von sammelt und cves ist nötig");
+            if (!sammelt && cves.Length == 0) throw new InvalidDataException($"{ort}: sammelt oder cves ist nötig");
             decimal? cvss = Text(x, "cvss") is not { } c ? null : decimal.TryParse(c, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var d) && d <= 10 ? d : throw new InvalidDataException($"{ort}: cvss ist keine Zahl bis 10");
             return new Handmeldung(Pflicht(x, "produkt"), Datum(x, "veroeffentlicht"), sammelt, cves, cvss, [.. Eintraege(x, "fassungen").Select(n =>
             {

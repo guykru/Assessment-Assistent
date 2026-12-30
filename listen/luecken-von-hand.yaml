@@ -14,6 +14,7 @@ meldungen:
   - produkt: PRG-002
     veroeffentlicht: 2026-11-10
     sammelt: true
+    cves: [CVE-2026-112732]
     fassungen:
       - { behoben_ab: "16.0.19725.20796" }
       - { von: "16.0.19726.0", behoben_ab: "16.0.20326.20318" }
@@ -24,6 +25,8 @@ meldungen:
   - produkt: PRG-002
     veroeffentlicht: 2026-10-13
     sammelt: true
+    # Erst Tage später im Verzeichnis, auf der Seite aber unter diesem Tag aufgeführt
+    cves: [CVE-2026-108442, CVE-2026-108443, CVE-2026-108444, CVE-2026-108446, CVE-2026-108448, CVE-2026-108450, CVE-2026-108453, CVE-2026-108454, CVE-2026-108455]
     fassungen:
       - { behoben_ab: "16.0.19725.20796" }
       - { von: "16.0.19726.0", behoben_ab: "16.0.20228.20274" }
@@ -295,7 +298,8 @@ meldungen:
       - { nennt: "17.", von: "17.0", behoben_ab: "17.0.21" }
       - { nennt: "21.", von: "21.0", behoben_ab: "21.0.13" }
       - { nennt: "25.", von: "25.0", behoben_ab: "25.0.5" }
-      - { nennt: "27.", von: "27.0", behoben_ab: "27.0.1" }
+      - { nennt: "26.", von: "26.0", behoben_ab: "27.0", empfohlen: "27.0.1" }
+      - { nennt: "27", von: "27.0", behoben_ab: "27.0.1" }
     quelle: https://www.oracle.com/security-alerts/cpuoct2026.html
     stand_der_quelle: 2026-10-20
   - produkt: PRG-018
@@ -363,6 +367,7 @@ meldungen:
       - { nennt: "11.", von: "11.0", behoben_ab: "11.0.28" }
       - { nennt: "17.", von: "17.0", behoben_ab: "17.0.16" }
       - { nennt: "21.", von: "21.0", behoben_ab: "21.0.8" }
+      - { nennt: "24.", von: "24.0", behoben_ab: "24.0.2" }
     quelle: https://www.oracle.com/security-alerts/cpujul2025.html
     stand_der_quelle: 2025-07-15
   - produkt: PRG-018
@@ -547,9 +552,150 @@ meldungen:
       - { von: "0.71", behoben_ab: "0.84" }
     quelle: https://www.chiark.greenend.org.uk/~sgtatham/putty/wishlist/ecdsa-remotely-triggerable-assertion.html
     stand_der_quelle: 2026-12-30
+  # Im Verzeichnis nachgetragen, auf der Seite von Microsoft nicht aufgeführt. Sicher behoben sind sie mit dem Sammelupdate danach.
+  - produkt: PRG-002
+    veroeffentlicht: 2026-10-15
+    cves: [CVE-2026-108439, CVE-2026-108440, CVE-2026-108441, CVE-2026-108445, CVE-2026-108447, CVE-2026-108449, CVE-2026-108451]
+    fassungen:
+      - { behoben_ab: "16.0.19725.20796", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.19726.0", behoben_ab: "16.0.20326.20318", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20327.0", behoben_ab: "16.0.20430.20262", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20431.0", behoben_ab: "16.0.20527.20192", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+    quelle: https://learn.microsoft.com/en-us/officeupdates/microsoft365-apps-security-updates
+    stand_der_quelle: 2026-12-08
+  - produkt: PRG-002
+    veroeffentlicht: 2026-11-24
+    cves: [CVE-2026-124222, CVE-2026-126526, CVE-2026-120787]
+    fassungen:
+      - { behoben_ab: "16.0.19725.20796", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.19726.0", behoben_ab: "16.0.20326.20440", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20327.0", behoben_ab: "16.0.20430.20332", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20431.0", behoben_ab: "16.0.20527.20276", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+      - { von: "16.0.20528.0", behoben_ab: "16.0.20625.20202", unsicher: "Microsoft nennt zu dieser Lücke keinen Build" }
+    quelle: https://learn.microsoft.com/en-us/officeupdates/microsoft365-apps-security-updates
+    stand_der_quelle: 2026-12-08
+  - produkt: PRG-006
+    veroeffentlicht: 2026-10-13
+    # Das Verzeichnis nennt nur Versionen des SDK
+    cves: [CVE-2026-70161, CVE-2026-70165, CVE-2026-70190]
+    fassungen:
+      - { von: "9.0", behoben_ab: "9.0.21" }
+      - { von: "10.0", behoben_ab: "10.0.13" }
+    quelle: https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-october-2026-servicing-updates/
+    stand_der_quelle: 2026-10-13
+  - produkt: PRG-006
+    veroeffentlicht: 2026-09-08
+    cves: [CVE-2026-58649]
+    fassungen:
+      - { von: "8.0", behoben_ab: "8.0.31" }
+      - { von: "9.0", behoben_ab: "9.0.20" }
+      - { von: "10.0", behoben_ab: "10.0.12" }
+    quelle: https://devblogs.microsoft.com/dotnet/dotnet-and-dotnet-framework-september-2026-servicing-updates/
+    stand_der_quelle: 2026-09-08
+  - produkt: PRG-018
+    veroeffentlicht: 2026-08-26
+    cves: [CVE-2026-71054]
+    fassungen:
+      - { von: "7.0", behoben_ab: "8.0", empfohlen: "8", unsicher: "Zu Java 7 veröffentlicht Oracle keine Angaben ohne Anmeldung" }
+    quelle: https://www.oracle.com/security-alerts/cspuaug2026.html
+    stand_der_quelle: 2026-08-18
+  - produkt: PRG-013
+    veroeffentlicht: 2026-11-06
+    # Der Hersteller nennt zu dieser und den folgenden Versionen behobene Lücken ohne Nummer. Die Zuordnung stammt aus dem Verzeichnis.
+    cves: [CVE-2026-125742]
+    fassungen:
+      - { behoben_ab: "26.06" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2026-09-03
+    cves: [CVE-2026-104086, CVE-2026-130067]
+    fassungen:
+      - { behoben_ab: "26.03" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2025-01-25
+    cves: [CVE-2025-0411]
+    fassungen:
+      - { behoben_ab: "24.09" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2026-12-07
+    cves: [CVE-2026-139948]
+    fassungen:
+      - { behoben_ab: "24.05" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2026-12-07
+    cves: [CVE-2026-139949]
+    fassungen:
+      - { behoben_ab: "23.01" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2026-12-07
+    cves: [CVE-2026-138296, CVE-2026-139947]
+    fassungen:
+      - { behoben_ab: "21.02" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2026-12-07
+    cves: [CVE-2026-139951]
+    fassungen:
+      - { behoben_ab: "17.00" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    veroeffentlicht: 2026-12-07
+    cves: [CVE-2026-139950]
+    fassungen:
+      - { behoben_ab: "16.03" }
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-015
+    veroeffentlicht: 2026-09-30
+    # Laut Bericht von Talos steckt die Korrektur zu CVE-2026-28731 im neuen FFmpeg von 3.0.24
+    cves: [CVE-2026-102875, CVE-2026-28731]
+    fassungen:
+      - { behoben_ab: "3.0.24" }
+    quelle: https://www.videolan.org/security/sb-vlc3024.html
+    stand_der_quelle: 2026-12-29
+  - produkt: PRG-015
+    veroeffentlicht: 2026-11-16
+    cves: [CVE-2026-32789]
+    fassungen:
+      - { behoben_ab: "3.0.25", empfohlen: "neuer als 3.0.24", unsicher: "Der Hersteller nennt zu CVE-2026-32789 keine behobene Version" }
+    quelle: https://www.videolan.org/security/sb-vlc3024.html
+    stand_der_quelle: 2026-12-29
+  - produkt: PRG-015
+    veroeffentlicht: 2025-12-31
+    cves: [CVE-2026-144479, CVE-2026-144480, CVE-2026-144481]
+    fassungen:
+      - { von: "3.0", behoben_ab: "3.0.22" }
+    quelle: https://www.videolan.org/security/sb-vlc3022.html
+    stand_der_quelle: 2026-12-30
 ausgeschlossen:
   - produkt: PRG-008
     cve: CVE-2026-18751
     grund: Betrifft nur die Workspace App für Mac
     quelle: https://support.citrix.com/external/article/CTX696911
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-004
+    cve: CVE-2026-32208
+    grund: Lücke in einem Clouddienst, laut Microsoft behoben und ohne Handlung des Kunden
+    quelle: https://msrc.microsoft.com/csaf/advisories/2026/msrc_cve-2026-32208.json
+    stand_der_quelle: 2026-06-18
+  - produkt: PRG-013
+    cve: CVE-2022-47111
+    grund: Eintrag eines Dritten zu Version 22.01 ohne behobene Version, der Hersteller nennt ihn nicht
+    quelle: https://www.7-zip.org/history.txt
+    stand_der_quelle: 2026-12-30
+  - produkt: PRG-013
+    cve: CVE-2022-47112
+    grund: Eintrag eines Dritten zu Version 22.01 ohne behobene Version, der Hersteller nennt ihn nicht
+    quelle: https://www.7-zip.org/history.txt
     stand_der_quelle: 2026-12-30

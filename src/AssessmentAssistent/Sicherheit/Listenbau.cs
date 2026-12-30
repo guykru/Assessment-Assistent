@@ -78,7 +78,7 @@ public static partial class Listenbau
         foreach (var e in eintraege.Where(e => !erledigt.Contains(e.Cve) && !hand.Ausgeschlossen.Contains((p.Id, e.Cve))))
         {
             if (meldungen.Where(m => m.Sammelt && e.Veroeffentlicht.DayNumber - m.Veroeffentlicht.DayNumber is 0 or 1).MaxBy(m => m.Veroeffentlicht) is { } sammel
-                && sammel.Fassungen.Where(f => f.Nennt is null || e.Genannt.Any(v => v.StartsWith(f.Nennt, StringComparison.OrdinalIgnoreCase))).Select(f => f.AlsFassung).ToArray() is { Length: > 0 } fassungen)
+                && sammel.Fassungen.Where(f => f.Nennt is null || e.Genannt.Any(v => v[(v.LastIndexOf(':') + 1)..].StartsWith(f.Nennt, StringComparison.OrdinalIgnoreCase))).Select(f => f.AlsFassung).ToArray() is { Length: > 0 } fassungen)
                 luecken.Add(new(e.Cve, fassungen, ausgenutzt.Contains(e.Cve), sammel.Veroeffentlicht, sammel.Quelle, sammel.StandDerQuelle, sammel.Cvss ?? e.Cvss));
             else if (p.Weg == Produkt.Automatisch && e is { VomHersteller: true, Quelle: { } quelle })
             {
@@ -122,20 +122,23 @@ public static partial class Listenbau
     {
         var (meta, cna) = (wurzel.Feld("cveMetadata"), wurzel.Feld("containers").Feld("cna"));
         if (meta.Feld("state").Text() != "PUBLISHED" || cna.Feld("affected") is not { } affected) return null;
-        var (cve, namen) = (p.Cve!, new List<(JsonElement Teil, Verzeichnisname Name)>());
+        var (cve, namen) = (p.Cve!, new List<(JsonElement Teil, Verzeichnisname[] Namen)>());
         foreach (var a in ((JsonElement?)affected).Liste())
-            if (cve.Hersteller.Any(h => Muster.Passt(h, a.Text("vendor").Trim())) && NichtNurFremd(a) && cve.Produkte.FirstOrDefault(n => Muster.Passt(n.Name, a.Text("product").Trim())) is { } name)
-                namen.Add((a, name));
+            if (cve.Hersteller.Any(h => Muster.Passt(h, a.Text("vendor").Trim())) && NichtNurFremd(a) && cve.Produkte.Where(n => Muster.Passt(n.Name, a.Text("product").Trim())).ToArray() is { Length: > 0 } passend)
+                namen.Add((a, passend));
         if (namen.Count == 0 || Tag(meta.Feld("datePublished").Text()) is not { } tag || tag < ab) return null;
 
-        var (fassungen, unlesbar) = (new List<Fassung>(), false);
-        foreach (var (teil, name) in namen)
+        var (fassungen, fremde, unlesbar) = (new List<Fassung>(), new List<string>(), false);
+        foreach (var (teil, passend) in namen)
         {
-            var (gelesen, ganz) = LiesFassungen(teil, name);
+            var (gelesen, ganz) = LiesFassungen(teil, passend, p.Art == Produkt.Windows, fremde);
             unlesbar |= !ganz;
             fassungen.AddRange(gelesen.Where(f => !fassungen.Contains(f)));
         }
+        // Nennt der Hersteller zu einem Zweig nur ein anderes Paket, fehlt die Angabe zu diesem
+        unlesbar |= fremde.Any(von => fassungen.All(f => (f.Bereich.Von?.ToString() ?? "0") != von));
         if (fassungen.Count == 0 && !unlesbar) return null; // nur Vorabversionen
+        fassungen = Bereinige(fassungen, p.Art == Produkt.Programm);
         var aussteller = meta.Feld("assignerShortName").Text();
         return new(meta.Feld("cveId").Text(), cve.Aussteller.Any(m => Muster.Passt(m, aussteller)), fassungen, unlesbar,
             [.. namen.SelectMany(n => n.Teil.Feld("versions").Liste()).Where(v => v.Text("status") == "affected").Select(v => v.Text("version"))],
@@ -157,21 +160,70 @@ public static partial class Listenbau
     }
 
     /// <summary>Ganz ist falsch, sobald eine Angabe nicht lesbar war.</summary>
-    private static (List<Fassung> Fassungen, bool Ganz) LiesFassungen(JsonElement teil, Verzeichnisname name)
+    /// <param name="namen">Bei mehreren gilt je Angabe der, dessen «nur» auf die behobene Version passt.</param>
+    /// <param name="fremde">Nimmt den Beginn der Bereiche auf, die zu einem anderen Paket gehören.</param>
+    private static (List<Fassung> Fassungen, bool Ganz) LiesFassungen(JsonElement teil, Verzeichnisname[] namen, bool windows, List<string> fremde)
     {
         JsonElement[] alle = [.. teil.Feld("versions").Liste()], betroffen = [.. alle.Where(v => v.Text("status") == "affected")], frei = [.. alle.Where(v => v.Text("status") == "unaffected")];
-        if (betroffen.Length == 0) return teil.Text("defaultStatus") != "unaffected" && Umgekehrt(frei, name) is { } u ? (u, true) : ([], false);
+        if (betroffen.Length == 0) return teil.Text("defaultStatus") != "unaffected" && Umgekehrt(frei, namen[0]) is { } u ? (u, true) : ([], false);
         var (fassungen, ganz) = (new List<Fassung>(), true);
         foreach (var v in betroffen)
         {
-            var (von, vor, bis) = (v.Text("version").Trim(), v.Text("lessThan").Trim(), v.Text("lessThanOrEqual").Trim());
+            var (von, vor, bis) = (OhneZusatz(v.Text("version")), OhneZusatz(v.Text("lessThan")), OhneZusatz(v.Text("lessThanOrEqual")));
             if (Vorab().IsMatch(vor.Length > 0 ? vor : bis.Length > 0 ? bis : von)) continue; // Vorabversionen, nicht im Einsatz
-            if (Lies(von, vor, bis) is not { } bereich) { ganz = false; continue; }
+            if (namen[0].Ohne is { } ohne && Muster.Passt(ohne, vor.Length > 0 ? vor : bis)) { fremde.Add(von); continue; }
+            if (windows) vor = RichtigerBuild(von, vor);
+            if (Lies(von, vor, bis) is not { } bereich || (namen.Length == 1 ? namen[0] : namen.FirstOrDefault(n => n.Nur is null || Muster.Passt(n.Nur, bereich.Bis.ToString()))) is not { } name) { ganz = false; continue; }
             var ab = !bereich.BisEingeschlossen ? bereich.Bis
                 : frei.Select(f => Produktversion.Lies(f.Text("version").Trim())).OfType<Produktversion>().Where(f => f.CompareTo(bereich.Bis) > 0).Min();
             fassungen.Add(new(bereich, ab?.ToString() ?? $"neuer als {bereich.Bis}", name.Nur));
         }
         return (fassungen, ganz);
+    }
+
+    /// <summary>TeamViewer: «15.64.8 (Legacy Windows 7 &amp; 8)» wird zu «15.64.8».</summary>
+    private static string OhneZusatz(string version) => MitZusatz().Match(version.Trim()) is { Success: true } m ? m.Groups[1].Value : version.Trim();
+
+    // Windows mit gleichen Korrekturen: Nur der Build unterscheidet sich, die letzte Stelle ist dieselbe.
+    private static readonly string[][] Geschwister = [["19041", "19042", "19043", "19044", "19045"], ["22621", "22631"], ["26100", "26200"]];
+
+    /// <summary>Microsoft schreibt manchmal «10.0.19044.0 vor 10.0.19043.6332». Bei Geschwistern ist klar, was gemeint ist, sonst ist die Angabe nicht lesbar.</summary>
+    private static string RichtigerBuild(string von, string vor)
+    {
+        var (a, b) = (von.Split('.'), vor.Split('.'));
+        if (a.Length != 4 || b.Length != 4 || a[2] == b[2]) return vor;
+        return Geschwister.Any(g => g.Contains(a[2]) && g.Contains(b[2])) ? $"{b[0]}.{b[1]}.{a[2]}.{b[3]}" : "nicht lesbar";
+    }
+
+    /// <summary>Gleicher Beginn mit zwei Enden: Nur bis zum kleineren ist die Lücke sicher. Ein eigener Zweig geht dem grösseren Bereich vor, in dem er liegt.</summary>
+    private static List<Fassung> Bereinige(List<Fassung> alle, bool zweige)
+    {
+        var eindeutig = alle.Where(f => f.Unsicher is not null).ToList();
+        foreach (var g in alle.Where(f => f.Unsicher is null).GroupBy(f => (Von: f.Bereich.Von?.ToString(), f.Nur)))
+        {
+            Fassung[] sortiert = [.. g.OrderBy(f => f.Bereich.Bis).ThenBy(f => f.Bereich.BisEingeschlossen)];
+            var (erste, letzte) = (sortiert[0], sortiert[^1]);
+            eindeutig.Add(erste);
+            if (letzte.Bereich.Bis.CompareTo(erste.Bereich.Bis) > 0)
+                eindeutig.Add(letzte with { Bereich = letzte.Bereich with { Von = erste.Bereich.Bis }, Unsicher = $"Der Hersteller nennt für diesen Zweig zwei behobene Versionen: {erste.BehobenAb} und {letzte.BehobenAb}" });
+        }
+        if (zweige)
+            foreach (var aussen in eindeutig.Where(f => f.Unsicher is null).ToArray())
+            {
+                var innen = eindeutig.Where(f => f != aussen && f.Unsicher is null && f.Nur == aussen.Nur && f.Bereich.Von is { } v && v.CompareTo(aussen.Bereich.Von) > 0 && f.Bereich.Bis.CompareTo(aussen.Bereich.Bis) < 0)
+                    .OrderBy(f => f.Bereich.Von).ToArray();
+                if (innen.Length == 0) continue;
+                eindeutig.Remove(aussen);
+                var rest = aussen.Bereich;
+                foreach (var f in innen)
+                {
+                    if (rest.Von is null || f.Bereich.Von!.CompareTo(rest.Von) > 0) eindeutig.Add(aussen with { Bereich = new(rest.Von, f.Bereich.Von!, false) });
+                    var teile = f.Bereich.Von!.ToString().Split('.');
+                    rest = rest with { Von = Produktversion.Lies($"{teile[0]}.{(teile.Length > 1 ? long.Parse(teile[1], CultureInfo.InvariantCulture) : 0) + 1}") };
+                }
+                if (rest.Von!.CompareTo(rest.Bis) < 0) eindeutig.Add(aussen with { Bereich = rest });
+            }
+        return [.. eindeutig.OrderBy(f => f.Nur, StringComparer.Ordinal).ThenBy(f => f.Bereich.Von).ThenBy(f => f.Bereich.Bis)];
     }
 
     private static Versionsbereich? Lies(string von, string vor, string bis)
@@ -194,12 +246,14 @@ public static partial class Listenbau
         if (grenzen.Length == 0 || grenzen.Any(g => g.Von is null || !(g.Bis is "" or "*" || g.Ende.Success))) return null;
         if (!name.Fest) return grenzen.Where(g => !g.Ende.Success).ToArray() is [var offen] ? [new(new(null, offen.Von!, false), offen.Von!.ToString(), name.Nur)] : null;
         var (fassungen, start) = (new List<Fassung>(), (string?)null);
-        foreach (var (von, _, ende) in grenzen.Where(g => g.Ende.Success).OrderBy(g => g.Von))
+        foreach (var g in grenzen.Where(g => g.Ende.Success).GroupBy(g => int.Parse(g.Ende.Groups[1].Value, CultureInfo.InvariantCulture)).OrderBy(g => g.Key))
         {
-            var zweig = int.Parse(ende.Groups[1].Value, CultureInfo.InvariantCulture);
+            // Zwei Angaben zum gleichen Zweig: Den Zwischenraum klärt «Bereinige».
+            var (zweig, von) = (g.Key, g.Min(x => x.Von));
             if (Versionsbereich.Lies(start, $"{zweig}", false) is not { } davor || Versionsbereich.Lies($"{zweig}", von!.ToString(), false) is not { } betroffen) return null;
             fassungen.Add(new(davor, von.ToString(), name.Nur, "Der Hersteller nennt diesen älteren Zweig nicht mehr"));
             if (betroffen.Von is not null) fassungen.Add(new(betroffen, von.ToString(), name.Nur)); // sonst war der Zweig von Anfang an nicht betroffen
+            fassungen.AddRange(g.Where(x => x.Von!.CompareTo(von) > 0).Select(x => new Fassung(new(Produktversion.Lies($"{zweig}"), x.Von!, false), x.Von!.ToString(), name.Nur)));
             start = $"{zweig + 1}";
         }
         return fassungen;
@@ -227,6 +281,8 @@ public static partial class Listenbau
 
     [GeneratedRegex(@"^(>=\s*(?<von>[0-9.]+)\s*,\s*)?(?<art><=|<)\s*(?<bis>[0-9.]+)\z|^=\s*(?<gleich>[0-9.]+)\z")]
     private static partial Regex Ausdruck();
+    [GeneratedRegex(@"^([0-9.]+)\s*\([^()]*\)\z")]
+    private static partial Regex MitZusatz();
     [GeneratedRegex(@"^([0-9.]+) \(Win\)")]
     private static partial Regex FuerWindows();
     [GeneratedRegex(@"^([0-9]{1,6})\.\*\z")]

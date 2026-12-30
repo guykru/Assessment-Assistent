@@ -218,6 +218,82 @@ public sealed class ListenbauTests : IDisposable
         Assert.Equal(c, Assert.Single(fest.Offen).Cve);
     }
 
+    private static string MitZweifel(Luecke l) => string.Join(" | ", l.Fassungen.Select(f => $"{f.Bereich.Von}..{f.Bereich.Bis}{(f.Unsicher is null ? "" : " ?")}"));
+
+    [Fact]
+    public void Zwei_behobene_Versionen_im_gleichen_Zweig_lassen_den_Zwischenraum_offen()
+    {
+        // Zum Beispiel Hotpatch und gewöhnliches Update bei Windows Server 2025
+        var a = Eintrag("System Server 2", Bereich("10.0.26100.0", "10.0.26100.700"), Bereich("10.0.26100.0", "10.0.26100.500"));
+        var l = Stand("PRG-001").Luecken.Single(x => x.Cve == a);
+        Assert.Equal("10.0.26100.0..10.0.26100.500 | 10.0.26100.500..10.0.26100.700 ?", MitZweifel(l));
+        Assert.Equal("Der Hersteller nennt für diesen Zweig zwei behobene Versionen: 10.0.26100.500 und 10.0.26100.700", l.Fassungen[1].Unsicher);
+
+        object Frei(string version, string bis) => new { status = "unaffected", version, lessThanOrEqual = bis };
+        var b = Schreibe("Browser", [Frei("140.15", "140.*"), Frei("140.13", "140.*"), Frei("153", "*")], standard: "affected");
+        File.WriteAllText(Pfad("listen/programme.yaml"), Produkte.Replace("produkte: [{ name: Browser }]", "produkte: [{ name: Browser, zweige: fest }]"));
+        Assert.Equal("..140 ? | 140..140.13 | 140.13..140.15 ?", MitZweifel(Stand("PRG-002").Luecken.Single(x => x.Cve == b)));
+    }
+
+    [Fact]
+    public void Windows_mit_verwechseltem_Build()
+    {
+        // Windows 10 21H2 und 22H2 tragen dieselben Korrekturen, der Hersteller verwechselt den Build manchmal
+        var a = Eintrag("System 10", Bereich("10.0.19044.0", "10.0.19043.6332"), Bereich("10.0.22621.0", "10.0.22631.5335"));
+        var b = Eintrag("System 10", Bereich("10.0.17763.0", "10.0.14393.6332"));
+        var c = Eintrag("System 10", Bereich("10.0.14393.0", "10.0.17763.6332"));
+        var stand = Stand("PRG-001");
+        Assert.Equal("10.0.19044.0..10.0.19044.6332 | 10.0.22621.0..10.0.22621.5335", MitZweifel(stand.Luecken.Single(l => l.Cve == a)));
+        Assert.Equal([b, c], stand.Offen.Select(o => o.Cve));
+    }
+
+    [Fact]
+    public void Eigener_Zweig_im_groesseren_Bereich()
+    {
+        // TeamViewer: alles vor 15.82, aber 15.64 für ältere Systeme ist schon ab 15.64.8 behoben
+        var a = Eintrag("Browser", Bereich("15.0", "15.82"), Bereich("15.64.0 (Legacy)", "15.64.8  (Legacy)"), Bereich("14.7.0", "14.7.488"));
+        Assert.Equal("14.7.0..14.7.488 | 15.0..15.64.0 | 15.64.0..15.64.8 | 15.65..15.82", MitZweifel(Stand("PRG-002").Luecken.Single(l => l.Cve == a)));
+    }
+
+    [Fact]
+    public void Versionen_eines_anderen_Pakets_zaehlen_nicht()
+    {
+        // .NET nennt im gleichen Eintrag Versionen des SDK (10.0.403) und der Runtime (10.0.13)
+        File.WriteAllText(Pfad("listen/programme.yaml"), Produkte.Replace("produkte: [{ name: Browser }]", "produkte: [{ name: Browser, ohne: \"*.*.???\" }]"));
+        var a = Eintrag("Browser", Bereich("10.0.0", "10.0.403"), Bereich("10.0.0", "10.0.13"));
+        var b = Eintrag("Browser", Bereich("10.0.0", "10.0.403"));
+        var c = Eintrag("Browser", Bereich("9.0.0", "9.0.319"), Bereich("10.0.0", "10.0.13"));
+        var stand = Stand("PRG-002");
+        Assert.Equal("10.0.0..10.0.13", MitZweifel(stand.Luecken.Single(l => l.Cve == a)));
+        Assert.Equal([b, c], stand.Offen.Select(o => o.Cve));
+    }
+
+    [Fact]
+    public void Gleicher_Name_fuer_zwei_Zweige()
+    {
+        // Adobe: «Acrobat Reader» meint den fortlaufenden oder den festen Zweig, erkennbar an der Version
+        File.WriteAllText(Pfad("listen/programme.yaml"), Produkte.Replace("produkte: [{ name: Browser }]", "produkte: [{ name: Browser, nur: \"*.*.2????\" }, { name: Browser, nur: \"*.*.3????\" }]"));
+        var a = Eintrag("Browser", Bereich("0", "26.003.22210"));
+        var b = Eintrag("Browser", Bereich("0", "24.001.30529"));
+        var c = Eintrag("Browser", Bereich("0", "24.5"));
+        var stand = Stand("PRG-002");
+        Assert.Equal("..26.003.22210 26.003.22210 nur *.*.2????", Fassungen(stand.Luecken.Single(l => l.Cve == a)));
+        Assert.Equal("..24.001.30529 24.001.30529 nur *.*.3????", Fassungen(stand.Luecken.Single(l => l.Cve == b)));
+        Assert.Contains(c, stand.Offen.Select(o => o.Cve));
+    }
+
+    [Fact]
+    public void Sammelmeldung_mit_Nachzueglern()
+    {
+        File.WriteAllText(Pfad("listen/luecken-von-hand.yaml"), Meldungen.Replace("sammelt: true", "sammelt: true\n    cves: [CVE-0000-9100]"));
+        var a = Schreibe("Packer", [new { status = "affected", version = "Beispiel Packer:3.0.9" }], id: "CVE-0000-9100", hersteller: "Packer", datum: "2026-07-20T01:00:00.000Z");
+        var b = Schreibe("Packer", [new { status = "affected", version = "Beispiel Packer:3.0.9" }], hersteller: "Packer", datum: "2026-07-14T20:00:00.000Z");
+        var stand = Stand("PRG-003");
+        Assert.Contains(a, stand.Luecken.Select(l => l.Cve));
+        Assert.Equal("3.0..3.1 3.1", Fassungen(stand.Luecken.Single(l => l.Cve == b))); // Oracle stellt den Namen vor die Version
+        Assert.Empty(stand.Offen);
+    }
+
     [Fact]
     public void Server_und_Arbeitsplatz_bleiben_getrennt()
     {

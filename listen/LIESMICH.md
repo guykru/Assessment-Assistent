@@ -23,14 +23,14 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 - `art`: `programm` (Name in der Liste der Programme), `windows`, `office` oder `teams`
 - `erkennen` und `ausser`: Muster auf den Namen, `hersteller`: Muster auf den Hersteller. `*` steht für beliebigen Text, `?` für ein Zeichen
 - `weg`: `automatisch` (die Version steht im CVE-Verzeichnis), `von-hand` (die Version steht in `luecken-von-hand.yaml`) oder `hinweis` (keine Aussage zu Lücken, nur neuere Version)
-- `cve`: wer die Einträge schreiben darf (`aussteller`) und wie Hersteller und Produkt dort heissen (`hersteller`, `produkte`). `nur` schränkt auf einen Zweig ein: Muster auf die Version, bei Windows auf die Art der Installation. `zweige: fest` liest bei Mozilla nur die Angaben zu ESR
+- `cve`: wer die Einträge schreiben darf (`aussteller`) und wie Hersteller und Produkt dort heissen (`hersteller`, `produkte`). `nur` schränkt auf einen Zweig ein: Muster auf die Version, bei Windows auf die Art der Installation. `zweige: fest` liest bei Mozilla nur die Angaben zu ESR. `ohne` übergeht behobene Versionen, die zu einem anderen Paket gehören (SDK bei .NET). Steht ein Name mehrmals da, entscheidet die behobene Version, welches `nur` gilt
 - `quellen`: Hosts des Herstellers. Nur eine Adresse von dort gilt als Quelle eines Befunds
 - `winget`: Kennungen für die neuste Version. Der erste Eintrag, dessen `nur` passt, gilt
 
 `luecken-von-hand.yaml`, je Meldung:
 
 - `fassungen` nennt je Zweig die Version, ab der die Lücken behoben sind (`behoben_ab`), und wo der Zweig beginnt (`von`, leer heisst von Anfang an)
-- `sammelt: true`: gilt für alle Lücken, die das CVE-Verzeichnis zu diesem Produkt an diesem Tag oder am Tag danach nennt. So genügt bei Microsoft 365 Apps ein Nachtrag im Monat, bei Java einer je Sammelupdate. Sonst nennt `cves` die Lücken
+- `sammelt: true`: gilt für alle Lücken, die das CVE-Verzeichnis zu diesem Produkt an diesem Tag oder am Tag danach nennt. So genügt bei Microsoft 365 Apps ein Nachtrag im Monat, bei Java einer je Sammelupdate. `cves` nennt Lücken einzeln, auch als Nachzügler neben `sammelt`
 - `nennt`: Die Fassung gilt nur, wenn der Eintrag im Verzeichnis eine Version mit diesem Beginn als betroffen nennt (Java)
 - `unsicher`: Die Version allein beweist die Lücke nicht. Die App meldet dann «nicht prüfbar» mit diesem Grund
 - `empfohlen`: Text für die Massnahme, wenn `behoben_ab` für Menschen nicht lesbar ist
