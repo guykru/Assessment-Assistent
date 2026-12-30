@@ -9,6 +9,7 @@ using AssessmentAssistent.Import;
 using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sammler;
+using AssessmentAssistent.Sicherheit;
 using AssessmentAssistent.Start;
 using AssessmentAssistent.Updates;
 using AssessmentAssistent.Weitergabe;
@@ -24,6 +25,9 @@ if (args is [] or ["beenden"])
 
 if (args is ["signiere", ..])
     return Signierbefehl.Ausfuehren(args, Environment.GetEnvironmentVariable(Signierbefehl.Variable), Console.Out, Vertrauen.Eingebaut);
+
+if (args is ["sicherheitsliste", ..])
+    return Listenbau.Ausfuehren(args, Path.Combine(Programm.Ordner, "listen"), Console.Out, DateTime.UtcNow);
 
 // Installiert liegen die Seiten neben dem Programm, beim Entwickeln im Projektordner.
 var neben = Directory.Exists(Path.Combine(Programm.Ordner, "wwwroot")) ? Programm.Ordner : null;

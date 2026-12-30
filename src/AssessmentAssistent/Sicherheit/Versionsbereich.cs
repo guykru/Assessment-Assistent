@@ -1,7 +1,9 @@
+using System.Text.Json.Serialization;
+
 namespace AssessmentAssistent.Sicherheit;
 
 /// <param name="Von">Leer heisst von Anfang an.</param>
-public sealed record Versionsbereich(Produktversion? Von, Produktversion Bis, bool BisEingeschlossen)
+public sealed record Versionsbereich([property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] Produktversion? Von, Produktversion Bis, bool BisEingeschlossen)
 {
     /// <summary>Leer, wenn eine Grenze keine Version ist oder der Bereich verkehrt herum steht.</summary>
     public static Versionsbereich? Lies(string? von, string? bis, bool bisEingeschlossen)

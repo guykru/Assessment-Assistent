@@ -1,0 +1,108 @@
+name: Sicherheitsliste
+
+# Baut täglich die Liste bekannter Sicherheitslücken, die die App per Klick lädt. Er schreibt nur in den Branch «sicherheitsliste».
+# Im Pull Request baut er zur Probe und schreibt nichts. Bricht er ab, bleibt die bisherige Liste stehen.
+# GitHub schaltet geplante Abläufe nach 60 Tagen ohne Aktivität ab, dann hier von Hand starten.
+on:
+  schedule:
+    - cron: '37 4 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['listen/**', 'src/AssessmentAssistent/Sicherheit/**', '.github/workflows/sicherheitsliste.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  bauen:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: CVE-Verzeichnis laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/cve" && cd "$RUNNER_TEMP/cve"
+          url=$(gh api repos/CVEProject/cvelistV5/releases --jq '[.[].assets[] | select(.name | test("all_CVEs_at_midnight"))][0].browser_download_url')
+          case "$url" in https://github.com/CVEProject/cvelistV5/releases/download/*) ;; *) echo "::error::Keine Tagesdatei gefunden"; exit 1;; esac
+          curl -sSfL --retry 3 "$url" -o a.zip && unzip -q a.zip && rm a.zip
+          # Die Tagesdatei enthält selbst wieder ein ZIP
+          find . -name '*.zip' -exec sh -c 'unzip -q "$1" && rm "$1"' _ {} \;
+
+      - name: Ausgenutzte Lücken und neuste Versionen laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json -o cisa.json
+          for k in $(grep -oP 'kennung: \K[^,} ]+' "$GITHUB_WORKSPACE/listen/programme.yaml" | sort -u); do
+            pfad="manifests/$(echo "${k:0:1}" | tr '[:upper:]' '[:lower:]')/$(echo "$k" | tr . / | sed 's/+/%2B/g')"
+            gh api "repos/microsoft/winget-pkgs/contents/$pfad" --jq "{\"$k\": [.[] | select(.type == \"dir\") | .name]}"
+          done | jq -s 'add' > winget.json
+          # Fehlt die alte Liste, ist es der erste Lauf. Jeder andere Fehler bricht ab, sonst entfiele der Vergleich mit ihr.
+          stand=$(curl -sSL --retry 3 -o alt.json -w '%{http_code}' "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/sicherheitsliste/sicherheitsliste.json")
+          case "$stand" in 200) ;; 404) rm alt.json;; *) echo "::error::Alte Liste nicht lesbar ($stand)"; exit 1;; esac
+
+      - name: Liste bauen
+        run: |
+          mkdir -p "$RUNNER_TEMP/ziel"
+          alt="$RUNNER_TEMP/alt.json"; [ -f "$alt" ] || alt=-
+          dotnet run -c Release --project src/AssessmentAssistent -- sicherheitsliste "$RUNNER_TEMP/cve" "$RUNNER_TEMP/cisa.json" "$RUNNER_TEMP/winget.json" "$alt" "$RUNNER_TEMP/ziel/sicherheitsliste.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sicherheitsliste
+          path: ${{ runner.temp }}/ziel/sicherheitsliste.json
+          if-no-files-found: error
+          retention-days: 7
+
+      # Vorübergehend
+      - name: Stichprobe
+        if: github.event_name == 'pull_request'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/spdx/license-list-data/main/text/cve-tou.txt
+          python3 -I - "$RUNNER_TEMP/ziel/sicherheitsliste.json" "$RUNNER_TEMP/cve" <<'P'
+          import json,sys,collections,glob,os
+          d=json.load(open(sys.argv[1]))
+          files={os.path.basename(f)[:-5]:f for f in glob.glob(sys.argv[2]+'/**/CVE-*.json',recursive=True)}
+          for p in d['produkte']:
+              print('##',p['id'],len(json.dumps(p)),'ausgenutzt',[l['cve'] for l in p['luecken'] if l['ausgenutzt']],'ohne cvss',sum('cvss' not in l for l in p['luecken']))
+              for l in p['luecken'][-2:]: print('   ',json.dumps(l)[:900])
+              mehr=[l for l in p['luecken'] if len({(f.get('nur'),(f['bereich']['von'] or '')) for f in l['fassungen']})<len(l['fassungen'])]
+              print('   gleicher Beginn, anderes Ende:',len(mehr),json.dumps(mehr[-1])[:900] if mehr else '')
+              for o in p['offen'][-12:]:
+                  c=json.load(open(files[o['cve']])); a=c['containers']['cna'].get('affected',[])
+                  print('   offen',o['cve'],o['veroeffentlicht'],c['cveMetadata']['assignerShortName'],json.dumps([(x.get('vendor'),x.get('product'),x.get('platforms'),x.get('versions',[])[:4],x.get('defaultStatus')) for x in a[:2]])[:420],[r['url'] for r in c['containers']['cna'].get('references',[])][:2])
+              print('   offen je Tag',collections.Counter(o['veroeffentlicht'] for o in p['offen']).most_common(12))
+          P
+
+  schreiben:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Als einzigen Commit in den Branch «sicherheitsliste» schreiben
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n sicherheitsliste
+          r="repos/$GITHUB_REPOSITORY/git"
+          blob=$(base64 -w0 sicherheitsliste.json | jq -Rs '{content: ., encoding: "base64"}' | gh api "$r/blobs" --input - --jq .sha)
+          tree=$(jq -n --arg b "$blob" '{tree: [{path: "sicherheitsliste.json", mode: "100644", type: "blob", sha: $b}]}' | gh api "$r/trees" --input - --jq .sha)
+          commit=$(gh api "$r/commits" -f message="Sicherheitsliste vom $(date -u +%d.%m.%Y)" -f tree="$tree" --jq .sha)
+          gh api -X PATCH "$r/refs/heads/sicherheitsliste" -f sha="$commit" -F force=true --silent \
+            || gh api "$r/refs" -f ref=refs/heads/sicherheitsliste -f sha="$commit" --silent

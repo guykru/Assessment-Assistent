@@ -6,6 +6,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [microsoft]
+      hersteller: ["Microsoft"]
       produkte:
         - { name: "Windows Server*", nur: "Server*" }
         - { name: "Windows 1*", nur: "Client" }
@@ -16,6 +17,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: [microsoft]
+      hersteller: ["Microsoft"]
       produkte: [{ name: "Microsoft 365 Apps for Enterprise*" }]
     quellen: [learn.microsoft.com]
   - id: PRG-003
@@ -33,6 +35,7 @@ programme:
     hinweis: Geprüft sind nur die eigenen Lücken von Edge. Lücken aus Chromium nennt Microsoft im CVE-Verzeichnis nicht
     cve:
       aussteller: [microsoft]
+      hersteller: ["Microsoft"]
       produkte: [{ name: "Microsoft Edge (Chromium-based)" }]
     quellen: [msrc.microsoft.com]
     winget: [{ kennung: Microsoft.Edge }]
@@ -52,6 +55,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [microsoft]
+      hersteller: ["Microsoft"]
       produkte: [{ name: ".NET 8.0*" }, { name: ".NET 9.0*" }, { name: ".NET 10.0*" }]
     quellen: [msrc.microsoft.com]
     winget:
@@ -66,6 +70,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: [Citrix]
+      hersteller: ["Citrix*"]
       produkte: [{ name: "*Virtual Delivery Agent*" }]
     quellen: [support.citrix.com]
   - id: PRG-008
@@ -76,6 +81,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: [Citrix]
+      hersteller: ["Citrix*"]
       produkte: [{ name: "*Workspace app*" }]
     quellen: [support.citrix.com]
     winget:
@@ -91,6 +97,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [Chrome]
+      hersteller: ["Google"]
       produkte: [{ name: Chrome }]
     quellen: [chromereleases.googleblog.com]
     winget: [{ kennung: Google.Chrome }]
@@ -103,6 +110,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [mozilla]
+      hersteller: ["Mozilla"]
       produkte: [{ name: Firefox }]
     quellen: [www.mozilla.org]
     winget: [{ kennung: Mozilla.Firefox }]
@@ -114,6 +122,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [mozilla]
+      hersteller: ["Mozilla"]
       produkte: [{ name: Firefox }]
     quellen: [www.mozilla.org]
     winget: [{ kennung: Mozilla.Firefox.ESR }]
@@ -125,6 +134,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [adobe]
+      hersteller: ["Adobe"]
       # Der fortlaufende Zweig hat an dritter Stelle 2xxxx, der feste Zweig 3xxxx.
       produkte:
         - { name: "Acrobat 20??", nur: "*.*.3????" }
@@ -143,6 +153,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: ["*"]
+      hersteller: ["7-Zip*", "7zip*", "Igor Pavlov*", "ip7z*"]
       produkte: [{ name: "7-Zip*" }, { name: "7zip*" }]
     quellen: [www.7-zip.org]
     winget: [{ kennung: 7zip.7zip }]
@@ -154,6 +165,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: ["*"]
+      hersteller: ["notepad-plus-plus*", "Notepad++*", "Don Ho*"]
       produkte: [{ name: "notepad-plus-plus" }, { name: "Notepad++" }]
     quellen: [github.com, notepad-plus-plus.org]
     winget: [{ kennung: Notepad++.Notepad++ }]
@@ -165,6 +177,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: ["*"]
+      hersteller: ["VideoLAN*"]
       produkte: [{ name: "VLC media player" }, { name: "VLC" }]
     quellen: [www.videolan.org]
     winget: [{ kennung: VideoLAN.VLC }]
@@ -176,6 +189,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: ["*"]
+      hersteller: ["PuTTY*", "Simon Tatham*"]
       produkte: [{ name: PuTTY }]
     quellen: [www.chiark.greenend.org.uk]
     winget: [{ kennung: PuTTY.PuTTY }]
@@ -196,6 +210,7 @@ programme:
     weg: von-hand
     cve:
       aussteller: [oracle]
+      hersteller: ["Oracle*"]
       produkte: [{ name: "Oracle Java SE*" }]
     quellen: [www.oracle.com]
     winget:
@@ -211,6 +226,7 @@ programme:
     weg: automatisch
     cve:
       aussteller: [TV]
+      hersteller: ["TeamViewer"]
       produkte: [{ name: "*Full Client*" }, { name: "*Host*" }]
     quellen: [www.teamviewer.com]
     winget: [{ kennung: TeamViewer.TeamViewer }]
