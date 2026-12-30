@@ -147,6 +147,9 @@ public sealed class ListenTests : IDisposable
     [InlineData("Office LTSC 2021", "2026-10-13")]
     [InlineData("Klassisches Teams", "2025-07-01")]
     [InlineData("Citrix VDA 2203 LTSR", "2027-03-31")]
+    [InlineData(".NET 6", "2024-11-12")]
+    [InlineData(".NET 8", "2026-11-10")]
+    [InlineData(".NET 9", "2026-11-10")]
     public void Mitgelieferter_Termin(string produkt, string termin) =>
         Assert.Equal(DateOnly.Parse(termin, CultureInfo.InvariantCulture), Assert.Single(Mitgeliefert().Termine, t => t.Produkt == produkt).Letzter);
 

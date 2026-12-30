@@ -31,14 +31,15 @@ function lueckenkarte({ offen, geprueft, seitDemLesen }, p, id) {
     seitDemLesen > 0 && [h('br'), `Seit dem Lesen am ${datum(p.datenVom)} ${seitDemLesen === 1 ? 'ist 1 weitere Lücke' : `sind ${seitDemLesen} weitere Lücken`} bekannt geworden. Für eine Aussage dazu bitte neu lesen.`])];
 }
 
-function ungeprueft({ unbekannt, nichtPruefbar }) {
+function ungeprueft({ unbekannt, nichtPruefbar, ohneUpdates }) {
   const rest = unbekannt.slice(UNBEKANNT_SOFORT);
   return [unbekannt.length > 0 && [h('p', null, h('b', null, anzahl(unbekannt.length, 'Programm', 'Programme')), ` kennt die Liste nicht. Das heisst nicht, dass ${unbekannt.length === 1 ? 'es sicher ist' : 'sie sicher sind'}.`),
     h('p', { class: 'leise klein' }, unbekannt.slice(0, UNBEKANNT_SOFORT).join(' · ')),
     rest.length > 0 && h('details', { class: 'leise klein' }, h('summary', null, `${rest.length} weitere anzeigen`), h('p', null, rest.join(' · ')))],
   nichtPruefbar.length > 0 && [h('p', { class: 'meldung' }, h('b', null, anzahl(nichtPruefbar.length, 'bekanntes Produkt', 'bekannte Produkte')), nichtPruefbar.length === 1 ? ' ist nicht prüfbar:' : ' sind nicht prüfbar:'),
     nichtPruefbar.map(t => h('p', { class: 'leise klein' }, t))],
-  !unbekannt.length && !nichtPruefbar.length && h('p', { class: 'meldung' }, 'Alle gelesenen Programme sind geprüft.')];
+  !unbekannt.length && !nichtPruefbar.length && h('p', { class: 'meldung' }, 'Alle gelesenen Programme sind geprüft.'),
+  ohneUpdates && h('p', { class: 'leise klein meldung' }, 'Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt.')];
 }
 
 function neuereVersion(zeilen, p) {

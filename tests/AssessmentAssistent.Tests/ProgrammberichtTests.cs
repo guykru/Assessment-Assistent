@@ -41,7 +41,7 @@ public sealed class ProgrammberichtTests : IDisposable
             Windows = new { ProductName = "Windows Server 2022", Build = "10.0.20348.1", InstallationType = "Server" }, Office = new { }, Updates = Array.Empty<string>(),
             Programme = programme.Select(p => new { p.Name, p.Version, Hersteller = "Beispiel", Bit32 = false }),
         };
-        var zip = new ZipBauer().Beginn("2026-12-26T09:00:00").Bereich("CTX-W001", "version", Version(("Beispiel Browser", "1.0"), ("Beispiel Player", "3.0"), ("Beispiel Fachanwendung", "12.3")))
+        var zip = new ZipBauer().Beginn("2026-12-26T09:00:00").Bereich("CTX-W001", "version", Version(("Beispiel Browser", "1.0"), ("Beispiel Player", "3.0"), ("Beispiel Fachanwendung", "12.3"), ("Update for Beispiel Office 2013 (KB1234567) 32-Bit Edition", "")))
             .Bereich("CTX-W002", "version", Version(("Beispiel Browser", "2.0"), ("Beispiel Viewer", "7.0"))).Bauen();
         new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip)), true);
         new Bewertungen(_test.Db).Bewerten(_id, new("0.3", [], []) { Programme = new(Produkte, liste, liste is null ? null : "AB") });
@@ -66,6 +66,7 @@ public sealed class ProgrammberichtTests : IDisposable
         var offen = Teil(i, "Nicht geprüft");
         Assert.Contains(offen.Zeilen, z => z[0] == "1 Programm kennt die Liste nicht. Das heisst nicht, dass es sicher ist." && z[1] == "Beispiel Fachanwendung 12.3");
         Assert.Contains(offen.Zeilen, z => z[1] == "Beispiel Player: Erfundener Grund");
+        Assert.Equal("Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt.", offen.Fussnote);
         Assert.Equal(["Beispiel Browser", "1.0", "2.1", "1 Worker (CTX-W001)"], Teil(i, "Neuere Version vorhanden").Zeilen[0]);
         Assert.Equal("Erfundener Urheberhinweis", i.Listenhinweis);
     }

@@ -150,7 +150,7 @@ public static class Auswertungskapitel
             if (u.Unbekannt.Count > 0) zeilen.Add([$"{(u.Unbekannt.Count == 1 ? "1 Programm" : $"{u.Unbekannt.Count} Programme")} kennt die Liste nicht. Das heisst nicht, dass {(u.Unbekannt.Count == 1 ? "es sicher ist" : "sie sicher sind")}.",
                 string.Join(", ", Gekuerzt([.. u.Unbekannt], HoechstensFaellig, "weitere in der App auf der Seite «Programme»"))]);
             if (u.NichtPruefbar.Count > 0) zeilen.Add([u.NichtPruefbar.Count == 1 ? "1 bekanntes Produkt ist nicht prüfbar." : $"{u.NichtPruefbar.Count} bekannte Produkte sind nicht prüfbar.", string.Join("\n", u.NichtPruefbar)]);
-            return new(zeilen.Count == 0 ? "Alle gelesenen Programme sind geprüft." : "", ["Was", "Angaben"], zeilen, "");
+            return new(zeilen.Count == 0 ? "Alle gelesenen Programme sind geprüft." : "", ["Was", "Angaben"], zeilen, u.OhneUpdates ? "Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt." : "");
         });
 
         if (bild.ListeVom is { } vom)
