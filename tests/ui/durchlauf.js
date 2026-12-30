@@ -548,7 +548,7 @@ async function durchlauf(page, app) {
   await menue('Umgebung AG').click();
   await titel('Umgebung AG');
   await page.getByRole('link', { name: 'Betrieb', exact: true }).first().click();
-  await page.getByText('Dafür fehlt das ZIP «Verwaltungsserver».').waitFor();
+  await page.getByText('Dafür fehlt ein gelesener Verwaltungsserver.').waitFor();
   await menue('Umgebung AG').click();
   await page.getByRole('link', { name: 'ZIP importieren' }).last().click();
   await page.getByLabel('ZIP des Sammlers').setInputFiles(betriebszip);
@@ -658,6 +658,8 @@ async function durchlauf(page, app) {
   await menue('Programme AG').click();
   await titel('Programme AG');
   await programme.getByText('nicht geprüft').first().waitFor(); // Die Akte ändert sich nicht von selbst
+  await page.getByRole('region', { name: 'Bewertung ist veraltet' }).waitFor();
+  await bild('programme-veraltet');
   await klick('Neu bewerten');
   await programme.getByRole('link', { name: /^Bekannte Sicherheitslücken 7-Zip 1 Programm/ }).waitFor();
   await bild('programme-akte');

@@ -141,7 +141,7 @@ async function seiteAkte(_, id) {
       : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt ein gelesener Worker.'), betriebsteil],
     importe.length > 0 && importierteDaten(importe, akte, offen),
     karteWeitergeben(akte, demo),
-    h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
+    h('div', { class: 'reihe breit' }, bewertet && offen && !b.veraltet && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
     meldung);
 }
 
