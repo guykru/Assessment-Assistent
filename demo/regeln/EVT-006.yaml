@@ -1,0 +1,12 @@
+id: DEMO-EVT-006
+titel: Dienst startet nicht
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Service Control Manager/7000, Service Control Manager/7001]
+ab: schwelle
+zaehlweise: hoechste
+schwere: mittel
+begruendung: Eine Funktion auf dem Worker fehlt. (Beispiel, keine geprüfte Regel)
+massnahme: Fehlertext, Abhängigkeiten und Dienstkonto prüfen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

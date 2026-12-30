@@ -1,0 +1,11 @@
+id: DEMO-EVT-009
+titel: Schadsoftware erkannt
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-Windows Defender/1116
+ab: 1
+schwere: hoch
+begruendung: Defender hat Schadsoftware gefunden. (Beispiel, keine geprüfte Regel)
+massnahme: Fund und Bereinigung im Schutzverlauf ansehen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

@@ -1,5 +1,6 @@
 # Was ein Code in einem Ereignis bedeutet, laut Microsoft. Kein Beweis für eine Ursache: Die App zeigt den Text als «mögliche Ursache».
-# art: bluescreen (Stoppcode von Windows) oder absturz (Ausnahmecode in «Application Error», ID 1000)
+# art: bluescreen (Stoppcode von Windows), absturz (Ausnahmecode in «Application Error», ID 1000), neustart (Angabe in «Kernel-Power», ID 41),
+# dienst (Fehler beim Start), richtlinie (Fehler in «GroupPolicy», ID 1058), netzanmeldung (NETLOGON, ID 5719) oder defender
 codes:
   - art: bluescreen
     code: "0x0A"
@@ -73,3 +74,302 @@ codes:
     text: Der Arbeitsspeicher des Programms ist beschädigt. Der Schaden entstand oft früher als der Absturz.
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
     stand_der_quelle: 2026-11-28
+  # Ab hier mit Titel und Schritten. Die Bedeutung stammt aus der Quelle, die Reihenfolge der Schritte ist ein Erfahrungswert fleXunite.
+  - art: neustart
+    code: "Bluescreen"
+    name: BugcheckCode
+    titel: Windows hat mit einem Bluescreen angehalten
+    text: "Das Ereignis nennt einen Stoppcode. Laut Microsoft hat damit ein schwerer Fehler von Windows den Neustart ausgelöst."
+    schritte:
+      - "Im Befund «Bluescreen» den Stoppcode und die mögliche Ursache ansehen."
+      - "Nach Treibern und Updates suchen, die kurz vor dem ersten Neustart dazukamen."
+      - "Kommt der Fehler wieder, das Speicherabbild auswerten."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
+    stand_der_quelle: 2026-12-29
+  - art: neustart
+    code: "Einschaltknopf"
+    name: PowerButtonTimestamp
+    titel: Der Einschaltknopf wurde lange gedrückt
+    text: "Das Ereignis nennt einen Zeitpunkt für den Einschaltknopf. Laut Microsoft geschieht das meist, wenn ein Computer nicht mehr reagiert. Bei einer virtuellen Maschine kommt der Befehl vom Hypervisor."
+    schritte:
+      - "Im Hypervisor und in der Energieverwaltung von Citrix nachsehen, wer den Worker zu diesem Zeitpunkt ausgeschaltet hat."
+      - "War er vorher hängen geblieben, die Ereignisse kurz davor ansehen."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
+    stand_der_quelle: 2026-12-29
+  - art: neustart
+    code: "keine Angabe"
+    name: Kernel-Power 41
+    titel: Das Ereignis nennt keinen Grund
+    text: "Weder ein Stoppcode noch der Einschaltknopf ist vermerkt. Laut Microsoft kommen Strom, Hardware oder ein hängendes System in Frage."
+    schritte:
+      - "Im Hypervisor nachsehen, ob der Host zur gleichen Zeit ausfiel oder die Maschine zurückgesetzt wurde."
+      - "Überwachung im Hypervisor prüfen, die eine Maschine ohne Lebenszeichen neu startet."
+      - "Prüfen, ob Windows ein Speicherabbild schreiben kann. Fehlt die Auslagerungsdatei, bleibt ein Bluescreen ohne Code."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
+    stand_der_quelle: 2026-12-29
+  - art: dienst
+    code: "1053"
+    name: ERROR_SERVICE_REQUEST_TIMEOUT
+    titel: Der Dienst meldet sich beim Start zu spät
+    text: "Der Dienst hat nicht rechtzeitig auf den Startbefehl geantwortet."
+    schritte:
+      - "Prüfen, ob der Dienst nur beim Start des Workers scheitert. Dann ist meist die Last zu hoch."
+      - "In den Eigenschaften des Dienstes «Automatisch (Verzögerter Start)» wählen und im Image übernehmen."
+      - "Bleibt der Fehler, den Hersteller des Dienstes fragen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1058"
+    name: ERROR_SERVICE_DISABLED
+    titel: Der Dienst ist abgeschaltet
+    text: "Der Dienst ist deaktiviert oder ihm ist kein aktives Gerät zugeordnet."
+    schritte:
+      - "Klären, ob der Dienst auf dem Worker gebraucht wird."
+      - "Wenn ja, den Starttyp im Image ändern. Wenn nein, die Stelle finden, die ihn trotzdem starten will."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1064"
+    name: ERROR_EXCEPTION_IN_SERVICE
+    titel: Im Dienst trat ein Fehler auf
+    text: "Der Dienst hat beim Ausführen des Startbefehls einen Fehler ausgelöst."
+    schritte:
+      - "Im Befund zu Abstürzen nach dem Programm des Dienstes suchen."
+      - "Version prüfen und den Hersteller des Dienstes fragen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1067"
+    name: ERROR_PROCESS_ABORTED
+    titel: Der Prozess des Dienstes brach ab
+    text: "Der Prozess wurde unerwartet beendet."
+    schritte:
+      - "Im Befund zu Abstürzen nach dem Programm des Dienstes suchen."
+      - "Konfiguration und Protokoll des Dienstes auf einem Worker prüfen."
+      - "Version prüfen und den Hersteller des Dienstes fragen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1068"
+    name: ERROR_SERVICE_DEPENDENCY_FAIL
+    titel: Ein anderer Dienst fehlt
+    text: "Ein Dienst, von dem dieser abhängt, ist nicht gestartet."
+    schritte:
+      - "Zuerst den anderen Dienst beheben. Er steht in den Eigenschaften unter «Abhängigkeiten»."
+      - "Danach den Worker neu starten und prüfen, ob beide Dienste laufen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1069"
+    name: ERROR_SERVICE_LOGON_FAILED
+    titel: Anmeldung des Dienstkontos fehlgeschlagen
+    text: "Laut Microsoft wurde das Kennwort geändert, das gespeicherte Kennwort ist beschädigt, oder dem Konto fehlt das Recht «Anmelden als Dienst»."
+    schritte:
+      - "Auf einem Worker in services.msc in den Eigenschaften des Dienstes unter «Anmelden» das Konto ansehen."
+      - "Das Kennwort dort und im Image neu setzen."
+      - "Fehlt das Recht: Computerkonfiguration, Windows-Einstellungen, Sicherheitseinstellungen, Lokale Richtlinien, Zuweisen von Benutzerrechten, «Anmelden als Dienst»."
+      - "Den Dienst auf einem Worker starten. Klappt es, das Image übernehmen."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/service-startup-permissions
+    stand_der_quelle: 2026-12-22
+  - art: dienst
+    code: "1070"
+    name: ERROR_SERVICE_START_HANG
+    titel: Der Dienst bleibt beim Start hängen
+    text: "Der Dienst wurde gestartet, kam aber nie im laufenden Zustand an."
+    schritte:
+      - "Last des Workers beim Start prüfen."
+      - "Protokoll des Dienstes ansehen und den Hersteller fragen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1075"
+    name: ERROR_SERVICE_DEPENDENCY_DELETED
+    titel: Ein nötiger Dienst ist nicht installiert
+    text: "Ein Dienst, von dem dieser abhängt, existiert nicht oder ist zum Löschen vorgemerkt."
+    schritte:
+      - "In den Eigenschaften unter «Abhängigkeiten» nachsehen, welcher Dienst fehlt."
+      - "Das zugehörige Programm im Image neu installieren oder den nicht mehr gebrauchten Dienst entfernen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: dienst
+    code: "1079"
+    name: ERROR_DIFFERENT_SERVICE_ACCOUNT
+    titel: Das Dienstkonto passt nicht
+    text: "Das Konto dieses Dienstes ist ein anderes als das der übrigen Dienste im gleichen Prozess."
+    schritte:
+      - "In den Eigenschaften unter «Anmelden» das Konto mit einem Worker vergleichen, auf dem der Dienst läuft."
+      - "Das Konto im Image auf denselben Wert setzen."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
+    stand_der_quelle: 2026-11-24
+  - art: richtlinie
+    code: "3"
+    name: ERROR_PATH_NOT_FOUND
+    titel: Der Ordner der Richtlinie fehlt
+    text: "Der Worker findet den Pfad der Richtlinie auf dem Domänencontroller nicht."
+    schritte:
+      - "Im Ereignis auf dem Worker Domänencontroller und Pfad zur Datei gpt.ini ablesen."
+      - "Diese Datei vom Worker aus öffnen. Fehlt sie nur auf einem Domänencontroller, die Replikation von SYSVOL prüfen."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - art: richtlinie
+    code: "5"
+    name: ERROR_ACCESS_DENIED
+    titel: Kein Leserecht auf die Richtlinie
+    text: "Benutzer oder Computer dürfen den Pfad der Richtlinie nicht lesen."
+    schritte:
+      - "Im Ereignis auf dem Worker den Pfad zur Datei gpt.ini ablesen."
+      - "Auf dem Domänencontroller die Rechte auf diesen Pfad prüfen, für Computer und Benutzer."
+      - "Danach auf dem Worker gpupdate /force ausführen."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - art: richtlinie
+    code: "53"
+    name: ERROR_BAD_NETPATH
+    titel: Der Domänencontroller ist unter seinem Namen nicht erreichbar
+    text: "Laut Microsoft kann der Worker den Namen im Netzwerkpfad meist nicht auflösen."
+    schritte:
+      - "Im Ereignis auf dem Worker den Namen des Domänencontrollers ablesen."
+      - "Vom Worker aus die Freigabe netlogon auf diesem Domänencontroller öffnen."
+      - "Klappt das nicht, DNS-Server des Workers und Firewall prüfen."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - art: netzanmeldung
+    code: "0xC000005E"
+    name: STATUS_NO_LOGON_SERVERS
+    titel: Kein Domänencontroller gefunden
+    text: "Der Worker suchte einen Domänencontroller, bevor das Netz bereit war, oder erreicht keinen. Laut Microsoft ist die Meldung harmlos, wenn die Anmeldung an der Domäne klappt."
+    schritte:
+      - "Prüfen, ob die Meldung nur kurz nach dem Start kommt. Dann ist das Netz zu spät bereit."
+      - "Treiber der Netzwerkkarte aktualisieren und auf dem Switch PortFast einschalten."
+      - "Richtlinie «Wartezeit für Richtlinienverarbeitung beim Systemstart angeben» setzen: Computerkonfiguration, Administrative Vorlagen, System, Gruppenrichtlinie."
+      - "Kommt sie auch später, Firewall und DNS zwischen Worker und Domänencontroller prüfen."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/netlogon-event-id-5719-or-group-policy-event-1129
+    stand_der_quelle: 2026-11-25
+  - art: defender
+    code: "0x80508007"
+    name: ERR_MP_NO_MEMORY
+    titel: Zu wenig Arbeitsspeicher
+    text: "Defender hatte laut Microsoft vermutlich zu wenig Speicher."
+    schritte:
+      - "Freien Speicher des Workers prüfen."
+      - "Den Worker neu starten und den Vorgang wiederholen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x8050800C"
+    name: ERR_MP_BAD_INPUT_DATA
+    titel: Fehler im Virenschutz selbst
+    text: "Laut Microsoft liegt vielleicht ein Problem mit dem Virenschutz vor."
+    schritte:
+      - "Signaturen aktualisieren: Update-MpSignature."
+      - "Vollständig scannen, neu starten und erneut prüfen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508020"
+    name: ERR_MP_BAD_CONFIGURATION
+    titel: Konfiguration der Engine ist fehlerhaft
+    text: "Laut Microsoft hindern meist fehlerhafte Eingabedaten die Engine daran, richtig zu arbeiten."
+    schritte:
+      - "Einstellungen von Defender mit einem Worker vergleichen, auf dem der Fehler fehlt."
+      - "Signaturen aktualisieren: Update-MpSignature."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508022"
+    name: ERR_MP_REBOOT_REQUIRED
+    titel: Ein Neustart ist nötig
+    text: "Laut Microsoft braucht es einen Neustart, um den Fund ganz zu entfernen."
+    schritte:
+      - "Den Worker in den Wartungsmodus nehmen und neu starten."
+      - "Danach vollständig scannen und mit Get-MpThreatDetection das Ergebnis prüfen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508023"
+    name: ERR_MP_THREAT_NOT_FOUND
+    titel: Der Fund ist nicht mehr da
+    text: "Laut Microsoft liegt die Datei vielleicht nicht mehr auf dem Datenträger, oder Schadsoftware stört den Scan."
+    schritte:
+      - "Mit dem Microsoft Safety Scanner prüfen."
+      - "Danach Signaturen aktualisieren und erneut scannen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508024"
+    name: ERR_MP_FULL_SCAN_REQUIRED
+    titel: Ein vollständiger Scan ist nötig
+    text: "Defender verlangt einen vollständigen Scan."
+    schritte:
+      - "Den Worker in den Wartungsmodus nehmen und vollständig scannen: Start-MpScan -ScanType FullScan."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508025"
+    name: ERR_MP_MANUAL_STEPS_REQUIRED
+    titel: Schritte von Hand sind nötig
+    text: "Defender kann den Fund nicht allein entfernen."
+    schritte:
+      - "Im Schutzverlauf des Workers den Link zum Fund öffnen und die Schritte von Microsoft ausführen."
+      - "Danach vollständig scannen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508026"
+    name: ERR_MP_REMOVE_NOT_SUPPORTED
+    titel: Der Fund steckt in einem Archiv
+    text: "Laut Microsoft kann Defender Funde in solchen Dateien nicht entfernen."
+    schritte:
+      - "Mit Get-MpThreatDetection auf dem Worker die Datei finden und das Archiv von Hand löschen."
+      - "Danach erneut scannen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508027"
+    name: ERR_MP_REMOVE_LOW_MEDIUM_DISABLED
+    titel: Leichte Funde werden nicht entfernt
+    text: "Laut Microsoft ist das Entfernen von Funden niedriger und mittlerer Stufe vielleicht abgeschaltet."
+    schritte:
+      - "Die Funde einzeln prüfen und entfernen."
+      - "Die Standardaktion für niedrige und mittlere Stufe in der Richtlinie von Defender prüfen."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508029"
+    name: ERROR_MP_RESCAN_REQUIRED
+    titel: Ein neuer Scan ist nötig
+    text: "Defender muss den Fund erneut prüfen."
+    schritte:
+      - "Vollständig scannen: Start-MpScan -ScanType FullScan."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508030"
+    name: ERROR_MP_CALLISTO_REQUIRED
+    titel: Ein Offline-Scan ist nötig
+    text: "Der Fund lässt sich im laufenden Windows nicht entfernen."
+    schritte:
+      - "Bei einem Worker aus einem Image den Worker neu bereitstellen."
+      - "Sonst einen Offline-Scan starten: Start-MpWDOScan. Er startet das System neu."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80508031"
+    name: ERROR_MP_PLATFORM_OUTDATED
+    titel: Die Plattform von Defender ist zu alt
+    text: "Diese Version der Plattform wird nicht mehr unterstützt."
+    schritte:
+      - "Das Update der Antischadsoftware-Plattform im Image installieren."
+      - "Danach Signaturen aktualisieren: Update-MpSignature."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - art: defender
+    code: "0x80501004"
+    name: ERROR_MP_NO_INTERNET_CONN
+    titel: Keine Verbindung ins Internet
+    text: "Defender erreichte die Quelle nicht."
+    schritte:
+      - "Prüfen, ob der Worker die Quelle der Updates erreicht, auch über den Proxy."
+      - "Danach das Update von Hand anstossen: Update-MpSignature."
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29

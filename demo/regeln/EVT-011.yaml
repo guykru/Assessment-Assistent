@@ -1,0 +1,11 @@
+id: DEMO-EVT-011
+titel: Aktion gegen Schadsoftware fehlgeschlagen
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-Windows Defender/1119
+ab: 1
+schwere: hoch
+begruendung: Der Fund ist möglicherweise noch auf dem Worker. (Beispiel, keine geprüfte Regel)
+massnahme: Erneut scannen und prüfen, ob der Fund entfernt ist.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

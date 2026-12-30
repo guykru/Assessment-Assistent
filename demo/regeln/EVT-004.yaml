@@ -1,0 +1,12 @@
+id: DEMO-EVT-004
+titel: Unerwarteter Neustart
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]
+ab: 1
+zaehlweise: hoechste
+schwere: hoch
+begruendung: Offene Dateien gehen verloren, und die Sitzungen brechen ab. (Beispiel, keine geprüfte Regel)
+massnahme: Prüfen, ob der Hypervisor den Worker ausschaltet, und nach Bluescreens suchen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

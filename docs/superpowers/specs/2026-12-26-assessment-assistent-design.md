@@ -165,6 +165,8 @@ Standard 14 Tage, beim Start änderbar, höchstens 30 Tage (bestätigt). Der Sam
 
 Ab Sammler 1.8 stehen zu jedem Ereignis auch die neusten 20 Zeitpunkte, die Versionen von Programm und Modul und zu Outlook die geladenen und abgeschalteten Add-ins im ZIP. Benutzer sind weiterhin nur gezählt (bestätigt am 30.12.2026).
 
+Ab Sammler 1.9 kommen Fehlercodes von Diensten, Gruppenrichtlinie und Defender, die Art eines Neustarts, die Zeitpunkte der Starts sowie Name, Stufe und Aktion zu Funden von Defender dazu. Texte, Pfade, Konten und Benutzer bleiben weg (bestätigt am 30.12.2026).
+
 ### Signatur und Bereitstellung
 
 Die App stellt das Sammler-Paket bereit. Die Einstellung «Signatur» bestimmt die Form (bestätigt):
@@ -276,6 +278,8 @@ Massgebend sind die Regeln in `regeln/ereignisse/`, mit Quelle und Stand je ID. 
 **«Kein Ereignis» (bestätigt am 30.12.2026):** Gilt erst ab 7 gelesenen Tagen als erfüllt, sonst ist der Befund «nicht prüfbar». Beginnen die Protokolle von Workern mit jedem Neustart neu, zählen ihre Tage zusammen. Änderbar, «Erfahrungswert fleXunite».
 
 **Mögliche Ursache (bestätigt am 30.12.2026):** Der Befund zeigt Zeitpunkte, die Bedeutung des Codes laut Microsoft (`listen/codes.yaml`) und bei Outlook, welches Add-in wahrscheinlich beteiligt ist, immer als «nicht bewiesen». Bericht und Präsentation nennen den Verdacht nicht. Einzelheiten: `2026-12-30-ereignis-details-design.md`.
+
+**Gemeinsame Ursache (bestätigt am 30.12.2026):** Kam ein anderes Ereignis bei mindestens der Hälfte der Vorkommen höchstens 10 Minuten davor auf demselben Worker vor, verbindet die App beide Befunde als «wahrscheinlich beteiligt, nicht bewiesen» (Erfahrungswert fleXunite). Das gilt nur für feste Paare. Einzelheiten: `2026-12-30-uebrige-ereignisse-design.md`.
 
 **Fallen, die das Programm behandeln muss:**
 
