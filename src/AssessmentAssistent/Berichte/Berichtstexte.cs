@@ -11,7 +11,7 @@ public static class Berichtstexte
     public const string UmgebungTitel = "Umgebung und Betrieb", UmgebungSatz = "Auswertungen der gelesenen Daten. Sie zählen in keiner Übersicht mit.", Luecke = "Lücke: ";
 
     /// <summary>Breite der Spalten einer Auswertung, für PDF und Word.</summary>
-    public static double[] Spalten(Auswertungsteil a) => a.Spalten.Count switch { 5 when a.Titel == "Auslastung" => [0.25, 0.1, 0.17, 0.24, 0.24], 5 => [0.34, 0.17, 0.14, 0.15, 0.2], 3 => [0.4, 0.25, 0.35], _ => [0.35, 0.65] };
+    public static double[] Spalten(Auswertungsteil a) => a.Spalten.Count switch { 5 when a.Titel == "Auslastung" => [0.25, 0.1, 0.17, 0.24, 0.24], 5 when a.Titel == "Bekannte Sicherheitslücken" => [0.25, 0.17, 0.17, 0.18, 0.23], 5 => [0.34, 0.17, 0.14, 0.15, 0.2], 4 => [0.3, 0.2, 0.2, 0.3], 3 => [0.4, 0.25, 0.35], _ => [0.35, 0.65] };
 
     public static string Datum(DateTime d) => d.ToString("dd.MM.yyyy");
     public static string Datum(DateOnly d) => d.ToString("dd.MM.yyyy");
@@ -105,7 +105,7 @@ public static class Berichtstexte
     public static string? Namen(Berichtsbefund b) => b.Einzelheiten is not { Count: > 0 } namen ? null
         : string.Join(", ", namen) + (b.WeitereEinzelheiten > 0 ? $" und {b.WeitereEinzelheiten} weitere" : "");
     public const string Ausnahmen = "Ausnahmen: ";
-    public static string Namenkopf(Berichtsbefund b) => b.SindAusnahmen ? Ausnahmen : "Namen: ";
+    public static string Namenkopf(Berichtsbefund b) => b.SindAusnahmen ? Ausnahmen : b.Bereich == "Programme" ? "Offene Sicherheitslücken: " : "Namen: ";
     /// <summary>Was hinter einer erfüllten Regel steht, zum Beispiel Ausnahmen einer Richtlinie.</summary>
     public static string Zusatz(Regelzeile r) => r.Grund.Length > 0 ? $"{r.Titel} ({r.Grund})" : r.Titel;
     private static bool Knapp(Berichtsbefund b) => b.Betroffen < b.Geprueft && b.Systeme.Count is > 0 and <= 5;
@@ -129,6 +129,10 @@ public static class Berichtstexte
 
     public static string SoBewertet(Berichtsinhalt i) => $"Regelstand {i.Regelstand}, Bewertung vom {Datum(i.BewertetAm.ToLocalTime())}. Die gelesenen Werte sind mit den Vorgaben der Hersteller verglichen, ohne KI. "
         + "Eigene Vorgaben und die Schwellen für Ereignisse sind als «Erfahrungswert fleXunite» gekennzeichnet. «Nicht prüfbar» heisst: Der Wert liess sich nicht lesen, es gibt dazu keine Aussage.";
+
+    /// <summary>Was die Prüfung der Programme trägt oder verhindert. Steht unter dem Titel des Kapitels.</summary>
+    public static string Grundlage(DateTime? listeVom) => listeVom is { } vom ? $"Sicherheitsliste vom {Datum(vom.ToLocalTime())}" : "Bekannte Sicherheitslücken wurden nicht geprüft: Es war keine Sicherheitsliste geladen.";
+    public const string LueckenUngeprueft = ", bekannte Lücken nicht geprüft";
 
     public static bool MitEreignis(Berichtsinhalt i) => i.Gewaehlt.Any(b => b.Bereich == "Ereignisse");
 }

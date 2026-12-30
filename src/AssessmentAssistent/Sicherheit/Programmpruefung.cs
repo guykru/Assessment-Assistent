@@ -16,7 +16,17 @@ public sealed record Versionszeile(string Name, string Gelesen, string Neuste, I
 /// <param name="NichtPruefbar">Bekannte und installierte Produkte ohne Aussage, je mit Grund.</param>
 /// <param name="SeitDemLesen">Lücken, die erst nach dem Lesen bekannt wurden.</param>
 public sealed record Programmbild(DateTime? ListeVom, string? Pruefsumme, string? Hinweis, int Geprueft, IReadOnlyList<Programmzeile> Offen, IReadOnlyList<string> Unbekannt,
-    IReadOnlyList<string> NichtPruefbar, IReadOnlyList<Versionszeile> Neuer, int SeitDemLesen, int Frist);
+    IReadOnlyList<string> NichtPruefbar, IReadOnlyList<Versionszeile> Neuer, int SeitDemLesen, int Frist)
+{
+    private const string OhneListe = "Es war keine Sicherheitsliste geladen";
+
+    public Auswertung<Lueckenkarte> Luecken() => ListeVom is null ? new(["Bekannte Sicherheitslücken wurden nicht geprüft: " + OhneListe], null) { Kurz = "nicht geprüft" } : new([], new(Offen, Geprueft, SeitDemLesen));
+    public Auswertung<Ungeprueft> NichtGeprueft() => new([], new(Unbekannt, NichtPruefbar));
+    public Auswertung<IReadOnlyList<Versionszeile>> NeuereVersion() => ListeVom is null ? new(["Neuste Versionen sind nicht bekannt: " + OhneListe], null) { Kurz = "nicht geprüft" } : new([], Neuer);
+}
+
+public sealed record Lueckenkarte(IReadOnlyList<Programmzeile> Offen, int Geprueft, int SeitDemLesen);
+public sealed record Ungeprueft(IReadOnlyList<string> Unbekannt, IReadOnlyList<string> NichtPruefbar);
 
 /// <summary>
 /// Vergleicht die gelesenen Versionen mit der Sicherheitsliste. Reine Logik ohne Uhr und Netz: Es zählt der Tag, an dem der Sammler gelesen hat.
@@ -40,7 +50,7 @@ public static class Programmpruefung
 
     public static (IReadOnlyList<Ergebnis> Ergebnisse, Programmbild Bild) Pruefe(IReadOnlyList<Produkt> produkte, Sicherheitsliste? liste, string? pruefsumme, IReadOnlyList<SystemDaten> systeme, int fristTage)
     {
-        SystemDaten[] passend = [.. systeme.Where(s => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s))).OrderBy(s => s.System, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal)];
+        SystemDaten[] passend = [.. systeme.Where(Zaehlt).OrderBy(s => s.System, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal)];
         var (ergebnisse, offen, nichtPruefbar, neuer, seitDemLesen) = (new List<Ergebnis>(), new List<Programmzeile>(), new List<string>(), new List<Versionszeile>(), new HashSet<string>());
         foreach (var p in produkte)
         {
@@ -65,6 +75,11 @@ public static class Programmpruefung
             [.. offen.OrderBy(z => z.Schwere is null).ThenBy(z => z.Schwere).ThenByDescending(z => z.Luecken).ThenBy(z => z.Id, StringComparer.Ordinal)],
             unbekannt, liste is null ? [] : nichtPruefbar, neuer, seitDemLesen.Count, fristTage));
     }
+
+    private static bool Zaehlt(SystemDaten s) => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s));
+
+    /// <summary>So viele Systeme nimmt die Prüfung auf.</summary>
+    public static (int Worker, int Server) Anzahl(IReadOnlyList<SystemDaten> systeme) => (systeme.Count(s => Zaehlt(s) && s.Modus == "Worker"), systeme.Count(s => s.Modus == "Server"));
 
     private static Befund Pruefe(Produkt p, bool geladen, Produktstand? stand, SystemDaten s, int frist)
     {
@@ -164,7 +179,9 @@ public static class Programmpruefung
 
     private static IEnumerable<Versionszeile> Neuer(Produkt p, Produktstand? stand, Befund[] befunde) => stand is null ? [] :
         befunde.SelectMany(b => b.Installationen.Where(i => i.Version is not null).Select(i => (Befund: b, i.Text, i.Version, Neuste: stand.Neuste.FirstOrDefault(n => n.Nur is null || Muster.Passt(n.Nur, i.Merkmal))?.Version)))
-            .Where(x => x.Neuste is not null && x.Neuste.CompareTo(x.Version) > 0).GroupBy(x => (x.Text, Neuste: x.Neuste!.ToString())).OrderBy(g => g.First().Version)
+            .Where(x => x.Neuste is not null && x.Neuste.CompareTo(x.Version) > 0
+                // Das Paketverzeichnis hinkt manchmal nach
+                && !x.Befund.Treffer.Any(t => t.Installation.Text == x.Text && t.Fassung.Bereich.Bis.CompareTo(x.Neuste) > 0)).GroupBy(x => (x.Text, Neuste: x.Neuste!.ToString())).OrderBy(g => g.First().Version)
             .Select(g => new Versionszeile(p.Name, g.Key.Text, g.Key.Neuste, [.. Namen(g.Select(x => x.Befund), "Worker").Distinct()], [.. Namen(g.Select(x => x.Befund), "Server").Distinct()]));
 
     private static IEnumerable<Installation> Finde(Produkt p, SystemDaten s)

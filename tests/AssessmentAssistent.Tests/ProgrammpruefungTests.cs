@@ -53,6 +53,14 @@ public sealed class ProgrammpruefungTests
         Assert.Equal(["W1"], zeile.Worker);
     }
 
+    /// <summary>Das Paketverzeichnis hinkt manchmal nach. Zwei verschiedene Ziele nebeneinander wären ein Widerspruch.</summary>
+    [Fact]
+    public void Neuste_Version_unter_der_behobenen_wird_nicht_genannt()
+    {
+        Assert.Empty(Pruefe("PRG-002", Liste("PRG-002", [L("CVE-0000-0001", "2.0", 20)], 0, new Neuste(Produktversion.Lies("1.5")!)), Browser("W1", "1.0")).Bild.Neuer);
+        Assert.Single(Pruefe("PRG-002", Liste("PRG-002", [L("CVE-0000-0001", "2.0", 20)], 0, new Neuste(Produktversion.Lies("2.0")!)), Browser("W1", "1.0")).Bild.Neuer);
+    }
+
     [Fact]
     public void In_der_Frist_ist_erfuellt_aber_sichtbar()
     {

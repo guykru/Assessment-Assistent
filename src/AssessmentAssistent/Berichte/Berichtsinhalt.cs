@@ -5,6 +5,7 @@ using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
+using AssessmentAssistent.Sicherheit;
 using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Berichte;
@@ -55,6 +56,14 @@ public sealed record Berichtsbereich(string Name, bool Gelesen, string Umfang, Z
     /// <summary>Ereignisse, die vorkamen, aber seltener als die Schwelle. Gibt es keine, fehlt das Feld: So behalten ältere Berichte ihre Prüfsumme.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Regelzeile>? UnterSchwelle { get; init; }
+
+    /// <summary>Nur bei «Programme»: die Sicherheitsliste oder dass keine geladen war. Sonst fehlt das Feld, wie die folgenden wegen der Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Grundlage { get; init; }
+
+    /// <summary>Tabellen unter den Befunden, nur bei «Programme».</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Auswertungsteil>? Auswertungen { get; init; }
 }
 
 /// <summary>Eine ungeprüfte Vermutung der KI, die der Berater übernommen hat.</summary>
@@ -69,6 +78,10 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
     /// <summary>Das Kapitel «Umgebung und Betrieb». Fehlt es, fehlt auch das Feld: So behalten Berichte ohne das Kapitel ihre Prüfsumme.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Auswertungsteil>? Auswertungen { get; init; }
+
+    /// <summary>Urheberhinweis zu den Angaben über Sicherheitslücken.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Listenhinweis { get; init; }
 
     public string Artname => Art == Berichtsart.EineSeite ? "Eine Seite" : "Voller Bericht";
 
@@ -125,27 +138,32 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         {
             var regel = b.Ergebnis.Regel;
             var nummer = Nummer(regel.Quelle);
-            string[]? namen = voll && b.Ergebnis is { Status: Status.Abweichend, Einzelheiten: { Count: > 0 } liste } ? [.. liste.Take(Berichtsbefund.HoechstensNamen).Select(Sauber)] : null;
+            string[]? namen = !voll || b.Ergebnis.Status != Status.Abweichend ? null
+                : b.Ergebnis.Luecken is { Count: > 0 } luecken ? [.. luecken.Take(HoechstensLuecken).Select(l => l.Cve + (l.Ausgenutzt ? " (ausgenutzt)" : ""))]
+                : b.Ergebnis.Einzelheiten is { Count: > 0 } liste ? [.. liste.Take(Berichtsbefund.HoechstensNamen).Select(Sauber)] : null;
             return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
                 Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : regel.Programm is { } programm ? Vorgabetext.Aus(programm, b.Ergebnis.BehobenAb) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
                 voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
                 voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm)
-            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : b.Ergebnis.EinzelheitenGesamt - namen.Length, Server = voll && b.Ergebnis.Einzeln.Any(e => e.Rolle is not null) ? [.. b.Ergebnis.Einzeln.Where(e => e is { Status: Status.Abweichend, Rolle: "Server" }).Select(e => Sauber(e.System))] : null,
+            { Einzelheiten = namen, WeitereEinzelheiten = namen is null ? 0 : (b.Ergebnis.Luecken is null ? b.Ergebnis.EinzelheitenGesamt : b.Ergebnis.LueckenGesamt) - namen.Length, Server = voll && b.Ergebnis.Einzeln.Any(e => e.Rolle is not null) ? [.. b.Ergebnis.Einzeln.Where(e => e is { Status: Status.Abweichend, Rolle: "Server" }).Select(e => Sauber(e.System))] : null,
                 SindAusnahmen = namen is not null && Mandant.NenntAusnahmen(regel) };
         }
 
+        var (programme, abgewaehlt) = (bewertung.Programme, Berichtswahl.Abgewaehlt(v, akteId));
         // «Eine Seite» trägt nur, was darauf steht. Sonst gälte sie nach jeder anderen Änderung als veraltet.
         Berichtsbereich[] bereiche = [.. Uebersicht.Bereiche(befunde, systeme).Select(z =>
         {
             Befund[] Mit(Status s) => voll ? [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == z.Bereich && b.Ergebnis.Status == s)] : [];
             // «Trifft nicht zu» wäre falsch, wenn das Ereignis vorkam.
             var selten = Mit(Status.Erfuellt).Where(b => Ereignisse.MengeUnterSchwelle(b.Ergebnis) is not null).ToArray();
-            return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme), z.Zahlen,
+            var bild = z.Bereich == Programmpruefung.Bereich ? programme : null;
+            var tabellen = voll && bild is not null ? Auswertungskapitel.Programme(bild, Programmpruefung.Anzahl(systeme), akte.DatenVom!.Value, abgewaehlt) : [];
+            return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme) + (z.Gelesen && bild is { ListeVom: null } ? Berichtstexte.LueckenUngeprueft : ""), z.Zahlen,
                 [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(Setze)],
-                // Fehlt das ganze Verzeichnis, sagt das ein Satz. Jede Regel einzeln zu nennen, hilft niemandem.
-                [.. z.Bereich is "ad" or "entra" && !z.Gelesen ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Except(selten).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
-                voll ? Einschraenkungen(z.Bereich, systeme) : []) { UnterSchwelle = selten.Length > 0 ? [.. selten.Select(Nenne)] : null };
+                // Fehlt das ganze Verzeichnis oder die Sicherheitsliste, sagt das ein Satz. Jede Regel einzeln zu nennen, hilft niemandem.
+                [.. (z.Bereich is "ad" or "entra" && !z.Gelesen) || bild is { ListeVom: null } ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Except(selten).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
+                voll ? Einschraenkungen(z.Bereich, systeme) : []) { UnterSchwelle = selten.Length > 0 ? [.. selten.Select(Nenne)] : null, Grundlage = voll && bild is not null ? Berichtstexte.Grundlage(bild.ListeVom) : null, Auswertungen = tabellen.Count > 0 ? tabellen : null };
         })];
         Berichtsbefund[] gewaehlt = [.. auswahl.Select(id => Setze(befunde.Single(b => b.Ergebnis.Regel.Id == id)))];
 
@@ -159,7 +177,6 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             // Ab dem Tag der Bewertung gerechnet, sonst gälte jeder Bericht am nächsten Tag als veraltet.
             var (stichtag, grenzwerte) = (DateOnly.FromDateTime(bewertung.Am.ToLocalTime()), bewertung.Grenzwerte ?? Einstellungen.Grenzwerte(v));
             var benutzt = bewertung.Listen ?? listen;
-            var abgewaehlt = Berichtswahl.Abgewaehlt(v, akteId);
             auswertungen = [.. Auswertungskapitel.Umgebung(Umgebungsbild.Berechne(systeme, benutzt, grenzwerte, stichtag), benutzt, grenzwerte, stichtag, abgewaehlt, Nummer),
                 .. Auswertungskapitel.Betrieb(Betriebsbild.Berechne(systeme, grenzwerte), grenzwerte, abgewaehlt, Nummer)];
         }
@@ -167,7 +184,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         return new Berichtsinhalt(art, Sauber(akte.Name), akte.DatenVom!.Value, bewertung.Regelstand, bewertung.Am, bewertung.Schwellen, Zahlen.Aus(befunde), gewaehlt, bereiche, stabilitaet,
             voll ? [.. ki.Offene(v, akteId).Where(o => o.Hinweis is { Uebernommen: true })
                 .Select(o => new KiAbsatz(Sauber(o.Quelle), o.Id, o.Anzahl, o.Worker, Sauber(o.Hinweis!.Ursache), Sauber(o.Hinweis.Empfehlung)))] : [],
-            quellen, db.IstDemo) { Auswertungen = auswertungen.Count > 0 ? auswertungen : null };
+            quellen, db.IstDemo) { Auswertungen = auswertungen.Count > 0 ? auswertungen : null, Listenhinweis = voll && programme?.Hinweis is { Length: > 0 } hinweis ? Sauber(hinweis) : null };
     });
 
     internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren.");
@@ -191,6 +208,8 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
     }
 
     private const int HoechstensGenannt = 5;
+    /// <summary>Alle Lücken eines Browsers füllten Seiten. Die schwersten stehen zuoberst.</summary>
+    private const int HoechstensLuecken = 10;
 
     /// <summary>Gleiche Gründe stehen einmal da, mit den Namen der Systeme.</summary>
     private static string[] Einschraenkungen(string bereich, IReadOnlyList<SystemDaten> systeme) => bereich == Mandant.Einstellungen ? ZumMandanten(systeme) :

@@ -6,8 +6,9 @@ namespace AssessmentAssistent.Akten;
 public sealed class Berichtswahl(Datenbank db)
 {
     public const string Supportende = "supportende", Unterschiede = "unterschiede", Zertifikate = "zertifikate", TeamsEdge = "teams-edge", Ballast = "ballast",
-        Anmeldung = "anmeldung", Auslastung = "auslastung", Container = "container";
-    internal static readonly HashSet<string> Namen = [Supportende, Unterschiede, Zertifikate, TeamsEdge, Ballast, Anmeldung, Auslastung, Container];
+        Anmeldung = "anmeldung", Auslastung = "auslastung", Container = "container",
+        Luecken = "luecken", NichtGeprueft = "nicht-geprueft", NeuereVersion = "neuere-version";
+    internal static readonly HashSet<string> Namen = [Supportende, Unterschiede, Zertifikate, TeamsEdge, Ballast, Anmeldung, Auslastung, Container, Luecken, NichtGeprueft, NeuereVersion];
 
     public IReadOnlySet<string> Abgewaehlt(long akteId) => db.Lesen(v => Abgewaehlt(v, akteId));
 
