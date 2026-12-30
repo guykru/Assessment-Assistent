@@ -79,7 +79,7 @@ function bereichWarnfrist(tage) {
 }
 
 async function seiteEinstellungen(frage) {
-  const [demo, updates, sammler, schwellen, grenzwerte, ki] = await Promise.all([api('demo'), api('updates'), api('sammler'), api('einstellungen/schwellen'), api('einstellungen/grenzwerte'), api('ki')]);
+  const [demo, updates, sammler, schwellen, grenzwerte, ki, liste] = await Promise.all([api('demo'), api('updates'), api('sammler'), api('einstellungen/schwellen'), api('einstellungen/grenzwerte'), api('ki'), api('sicherheitsliste')]);
   const ort = h('div');
   // Nach dem Umschalten gibt es die offene Akte nicht mehr, deshalb immer zurück zur Startseite.
   const schalte = was => async () => { await api('demo/' + was, 'POST'); location.hash = '/'; location.reload(); };
@@ -87,7 +87,7 @@ async function seiteEinstellungen(frage) {
   const zurueck = () => rueckfrage(ort, 'Demo-Daten zurücksetzen?', 'Alles, was in der Demo erfasst wurde, wird durch den Anfangsstand ersetzt.', 'Zurücksetzen', schalte('zurueck'), 'hell');
   if (demo.aktiv && frage.has('beenden')) beenden();
 
-  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichWarnfrist(schwellen.warnfristTage), bereichSchwellen(schwellen), bereichGrenzwerte(grenzwerte), bereichKi(ki, demo.aktiv), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
+  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichWarnfrist(schwellen.warnfristTage), bereichSchwellen(schwellen), bereichGrenzwerte(grenzwerte), bereichSicherheitsliste(liste, demo.aktiv), bereichProgrammschwellen(grenzwerte), bereichKi(ki, demo.aktiv), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
     h('div', { class: 'reihe' }, h('h2', null, 'Demo-Modus'), h('span', { class: 'dehnen' }),
       demo.aktiv ? h('b', null, `Eingeschaltet seit ${zeitpunkt(demo.seit)}`) : h('span', { class: 'leise' }, 'Ausgeschaltet')),
     h('p', { class: 'meldung' }, demo.aktiv

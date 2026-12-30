@@ -363,7 +363,7 @@ public static class WordBericht
             void Benannt(string name, string text) => _body.Append(Absatz([Lauf(name, fett: true), Lauf(text)], 80));
             if (Berichtstexte.Namen(b) is { } namen) Benannt(Berichtstexte.Namenkopf(b), namen);
             if (Berichtstexte.Systeme(b) is { } systeme) Benannt("Betroffene Systeme: ", systeme);
-            if (b.Luecken.Length > 0) Benannt("Lücken: ", b.Luecken);
+            if (b.Luecken.Length > 0) Benannt(Berichtstexte.Lueckenkopf(b), b.Luecken);
             if (b.AkzeptiertWeil is { } weil) Benannt("Bewusst akzeptiert: ", weil);
             _body.Append(Absatz([Lauf(Berichtstexte.Herkunft(b), farbe: Leise, groesse: 9)], 80, 160, linie: true));
         }

@@ -106,6 +106,7 @@ public static class Berichtstexte
         : string.Join(", ", namen) + (b.WeitereEinzelheiten > 0 ? $" und {b.WeitereEinzelheiten} weitere" : "");
     public const string Ausnahmen = "Ausnahmen: ";
     public static string Namenkopf(Berichtsbefund b) => b.SindAusnahmen ? Ausnahmen : b.Bereich == "Programme" ? "Offene Sicherheitslücken: " : "Namen: ";
+    public static string Lueckenkopf(Berichtsbefund b) => b.Bereich == "Programme" ? "Hinweis: " : "Lücken: ";
     /// <summary>Was hinter einer erfüllten Regel steht, zum Beispiel Ausnahmen einer Richtlinie.</summary>
     public static string Zusatz(Regelzeile r) => r.Grund.Length > 0 ? $"{r.Titel} ({r.Grund})" : r.Titel;
     private static bool Knapp(Berichtsbefund b) => b.Betroffen < b.Geprueft && b.Systeme.Count is > 0 and <= 5;

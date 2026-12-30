@@ -19,7 +19,8 @@ async function seiteBericht(_, id) {
     berichtskarte(id, 'voll', 'Voller Bericht', 'Alle Befunde nach Bereich, mit Quellen und Lücken.', b.voll, [
       zeile('Abweichungen', abweichungen + (zahlen.akzeptiert ? `, davon ${zahlen.akzeptiert} akzeptiert` : ''), { status: 'Abweichend' }),
       zeile('Nicht prüfbar, mit Grund', zahlen.nichtPruefbar, { status: 'NichtPruefbar' }),
-      zeile('KI-Vermutungen, übernommen', b.ki)])),
+      zeile('KI-Vermutungen, übernommen', b.ki)],
+      null, b.nenntLuecken && h('p', { class: 'warnung klein' }, 'Der Bericht nennt Systeme mit offenen Lücken. Bitte nur verschlüsselt weitergeben.'))),
   h('section', { class: 'karte breit', 'aria-label': 'Abschluss' }, h('div', { class: 'reihe' },
     h('div', { class: 'dehnen' }, h('h2', null, offen ? 'Akte abschliessen' : 'Akte ist abgeschlossen'),
       h('p', { class: 'leise' }, !offen ? 'Berichte bleiben möglich. Zum Ändern die Akte wieder öffnen.'
@@ -27,7 +28,7 @@ async function seiteBericht(_, id) {
     offen ? h('button', { type: 'button', class: 'knopf', disabled: !b.eineSeite.moeglich, click: schliesse(true) }, 'Akte abschliessen') : knopf('Wieder öffnen', schliesse(false))), meldung));
 }
 
-function berichtskarte(id, art, titel, text, { moeglich, grund, letzter }, zeilen, aendern) {
+function berichtskarte(id, art, titel, text, { moeglich, grund, letzter }, zeilen, aendern, hinweis) {
   const ort = h('div');
   const stand = !moeglich ? grund : !letzter ? 'Noch nicht erstellt'
     : letzter.geaendert ? h('b', { class: 'warnung' }, `Seit ${DATEIART[letzter.format]} vom ${tag(letzter.am)} hat sich etwas geändert.`)
@@ -41,7 +42,7 @@ function berichtskarte(id, art, titel, text, { moeglich, grund, letzter }, zeile
     }, e.currentTarget),
   }, name);
   return h('section', { class: 'karte bericht', 'aria-label': titel }, h('h2', null, titel), h('p', { class: 'leise' }, text), h('div', { class: 'zeilen' }, zeilen),
-    h('p', { class: 'leise klein meldung' }, stand, aendern && [' · ', aendern]),
+    h('p', { class: 'leise klein meldung' }, stand, aendern && [' · ', aendern]), hinweis || '',
     h('div', { class: 'reihe aktionen' }, laden('pdf', 'Als PDF', 'haupt'), laden('docx', 'Als Word', '')), ort);
 }
 
