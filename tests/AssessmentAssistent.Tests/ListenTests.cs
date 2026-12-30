@@ -121,6 +121,7 @@ public sealed class ListenTests : IDisposable
             Assert.DoesNotMatch("Worker|Image|Wartungsmodus|Citrix|Sitzung", $"{s.Titel} {s.Text} {string.Join(' ', s.Schritte)}");
         });
         Assert.Contains("wer den Server zu diesem Zeitpunkt ausgeschaltet hat", Mitgeliefert().Code("neustart", "Einschaltknopf")!.FuerServer().Schritte[0]);
+        Assert.Contains("«Bluescreen auf Servern»", Mitgeliefert().Code("neustart", "Bluescreen")!.FuerServer().Schritte[0]);
     }
 
     [Fact]

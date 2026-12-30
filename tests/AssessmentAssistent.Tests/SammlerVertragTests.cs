@@ -66,16 +66,16 @@ public sealed class SammlerVertragTests
     {
         var zip = Lies("Zentral.zip");
         Assert.Equal(("Verwaltungsserver", 7), (zip.Modus, zip.Tage));
-        Assert.Equal([("CTX-W002", "Worker", 8), ("CTX-W003", "Worker", 8), ("FILES01", "Server", 3)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
+        Assert.Equal([("CTX-W002", "Worker", 8), ("CTX-W003", "Worker", 8), ("FILES01", "Server", 4)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
         Assert.Empty(zip.Systeme[1].Daten);
-        Assert.Equal(["defender", "version", "zertifikate"], zip.Systeme[2].Daten.Keys.Order());
+        Assert.Equal(["defender", "ereignis", "version", "zertifikate"], zip.Systeme[2].Daten.Keys.Order());
     }
 
     [SammlerZipsFact]
     public void Zip_mit_dem_eigenen_Server_laesst_sich_lesen()
     {
         var zip = Lies("Dieser.zip");
-        Assert.Equal([("CTX-W001", "Server", 3), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
+        Assert.Equal([("CTX-W001", "Server", 4), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
     }
 
     [SammlerZipsFact]

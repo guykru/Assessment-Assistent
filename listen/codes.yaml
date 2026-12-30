@@ -84,6 +84,10 @@ codes:
       - "Im Befund «Bluescreen» den Stoppcode und die mögliche Ursache ansehen."
       - "Nach Treibern und Updates suchen, die kurz vor dem ersten Neustart dazukamen."
       - "Kommt der Fehler wieder, das Speicherabbild auswerten."
+    schritte_server:
+      - "Im Befund «Bluescreen auf Servern» den Stoppcode und die mögliche Ursache ansehen."
+      - "Nach Treibern und Updates suchen, die kurz vor dem ersten Neustart dazukamen."
+      - "Kommt der Fehler wieder, das Speicherabbild auswerten."
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
     stand_der_quelle: 2026-12-29
   - art: neustart

@@ -94,7 +94,7 @@ try {
         $e = $null; try { $antwort = @(Receive-Job $auftrag); $e = $antwort[0] | ConvertFrom-Json } catch { Write-Host "Fehler: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" }
         Pruefe "Ziel als ${vermutung}: ein Text, Rolle und Administratorrechte" ($antwort.Count -eq 1 -and $e.Rolle -eq $vermutung -and $e.Administrator -and $e.System -eq $env:COMPUTERNAME)
         foreach ($b in $e.Bereiche) { Write-Host "    $($b.Bereich): $($b.Status) $($b.Grund -replace [regex]::Escape($env:COMPUTERNAME), '[entfernt]')" }
-        foreach ($n in 'defender', 'version') { Pruefe "Ziel als ${vermutung}: $n hat einen Stand" (@($e.Bereiche | Where-Object { $_.Bereich -eq $n -and $_.Status -ne 'nicht gelesen' -and $_.Inhalt }).Count -eq 1) }
+        foreach ($n in 'defender', 'version', 'ereignis') { Pruefe "Ziel als ${vermutung}: $n hat einen Stand" (@($e.Bereiche | Where-Object { $_.Bereich -eq $n -and $_.Status -ne 'nicht gelesen' -and $_.Inhalt }).Count -eq 1) }
         Remove-Job $auftrag -Force
     }
     # Windows räumt den Prozess auf dem Ziel erst kurz nach dem Ende weg
@@ -186,7 +186,7 @@ try {
         $z[3].Stand = 'Nicht gelesen'; $z[3].Detail = Get-Zielgrund 'CannotConnect,PSSessionStateBroken'; $z[3].Fertig = $true; $z[3].Fehlt = $true
         foreach ($i in 4..7) { $z[$i].Stand = 'Liest'; $z[$i].Seit = (Get-Date).AddSeconds(-(75, 65, 25, 12)[$i - 4]) }
         $script:Bereich = 'ziele'; Send-Fortschritt 'Liest'; Save-Bild '9-waehrend-des-lesens'
-        foreach ($i in 4..7) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = $(if ($i -lt 6) { '8 von 8 Bereichen' } else { '3 von 3 Bereichen' }); $z[$i].Fertig = $true }
+        foreach ($i in 4..7) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = $(if ($i -lt 6) { '8 von 8 Bereichen' } else { '4 von 4 Bereichen' }); $z[$i].Fertig = $true }
         $z[8].Stand = 'Teilweise gelesen'; $z[8].Detail = 'Defender: Befehl fehlt, Modul oder Funktion nicht installiert'; $z[8].Fertig = $true
         Send-Fortschritt '' $z[8]
         foreach ($b in 'ad', 'citrix', 'container') { $script:Bereich = $b; Send-Fortschritt 'Liest'; Send-Fortschritt '' @{ Bereich = $b; Status = 'gelesen'; Anzahl = 212; Grund = ''; NichtLesbar = @() } }
