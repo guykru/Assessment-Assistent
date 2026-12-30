@@ -197,11 +197,25 @@ public sealed class ListenbauTests : IDisposable
     }
 
     [Fact]
-    public void Nur_nicht_betroffene_Versionen_ergeben_die_Luecken_dazwischen()
+    public void Nur_nicht_betroffene_Versionen_je_Zweig()
     {
-        object[] versionen = [new { status = "unaffected", version = "150.0.1", lessThanOrEqual = "*" }, new { status = "unaffected", version = "140.10.1", lessThanOrEqual = "140.*" }];
-        var id = Schreibe("Browser", versionen, standard: "affected");
-        Assert.Equal("..140.10.1 140.10.1 | 141..150.0.1 150.0.1", Fassungen(Stand("PRG-002").Luecken.Single(l => l.Cve == id)));
+        object Frei(string version, string? bis = null) => bis is null ? new { status = "unaffected", version } : new { status = "unaffected", version, lessThanOrEqual = bis };
+        var a = Schreibe("Browser", [Frei("150.0.1", "*"), Frei("140.10.1", "140.*"), Frei("115.30", "115.*")], standard: "affected");
+        var b = Schreibe("Browser", [Frei("162")], standard: "unknown");
+        var c = Schreibe("Browser", [Frei("162")]); // Alles unbetroffen: widerspricht sich
+        var laufend = Stand("PRG-002");
+        Assert.Equal("..150.0.1 150.0.1", Fassungen(laufend.Luecken.Single(l => l.Cve == a)));
+        Assert.Equal("..162 162", Fassungen(laufend.Luecken.Single(l => l.Cve == b)));
+        Assert.Equal(c, Assert.Single(laufend.Offen).Cve);
+
+        // Der feste Zweig: Ältere, nicht mehr gepflegte Zweige nennt der Hersteller nicht. Ohne eigenen Eintrag ist er nicht betroffen.
+        File.WriteAllText(Pfad("listen/programme.yaml"), Produkte.Replace("produkte: [{ name: Browser }]", "produkte: [{ name: Browser, zweige: fest }]"));
+        var fest = Stand("PRG-002");
+        var l = fest.Luecken.Single(x => x.Cve == a);
+        Assert.Equal("..115 115.30 | 115..115.30 115.30 | 116..140 140.10.1 | 140..140.10.1 140.10.1", Fassungen(l));
+        Assert.Equal([true, false, true, false], l.Fassungen.Select(f => f.Unsicher is not null));
+        Assert.DoesNotContain(fest.Luecken, x => x.Cve == b);
+        Assert.Equal(c, Assert.Single(fest.Offen).Cve);
     }
 
     [Fact]

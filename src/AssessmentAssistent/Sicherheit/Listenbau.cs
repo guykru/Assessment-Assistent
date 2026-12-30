@@ -131,7 +131,7 @@ public static partial class Listenbau
         var (fassungen, unlesbar) = (new List<Fassung>(), false);
         foreach (var (teil, name) in namen)
         {
-            var (gelesen, ganz) = LiesFassungen(teil, name.Nur);
+            var (gelesen, ganz) = LiesFassungen(teil, name);
             unlesbar |= !ganz;
             fassungen.AddRange(gelesen.Where(f => !fassungen.Contains(f)));
         }
@@ -157,10 +157,10 @@ public static partial class Listenbau
     }
 
     /// <summary>Ganz ist falsch, sobald eine Angabe nicht lesbar war.</summary>
-    private static (List<Fassung> Fassungen, bool Ganz) LiesFassungen(JsonElement teil, string? nur)
+    private static (List<Fassung> Fassungen, bool Ganz) LiesFassungen(JsonElement teil, Verzeichnisname name)
     {
         JsonElement[] alle = [.. teil.Feld("versions").Liste()], betroffen = [.. alle.Where(v => v.Text("status") == "affected")], frei = [.. alle.Where(v => v.Text("status") == "unaffected")];
-        if (betroffen.Length == 0) return teil.Text("defaultStatus") == "affected" && Dazwischen(frei, nur) is { } d ? (d, true) : ([], false);
+        if (betroffen.Length == 0) return teil.Text("defaultStatus") != "unaffected" && Umgekehrt(frei, name) is { } u ? (u, true) : ([], false);
         var (fassungen, ganz) = (new List<Fassung>(), true);
         foreach (var v in betroffen)
         {
@@ -169,7 +169,7 @@ public static partial class Listenbau
             if (Lies(von, vor, bis) is not { } bereich) { ganz = false; continue; }
             var ab = !bereich.BisEingeschlossen ? bereich.Bis
                 : frei.Select(f => Produktversion.Lies(f.Text("version").Trim())).OfType<Produktversion>().Where(f => f.CompareTo(bereich.Bis) > 0).Min();
-            fassungen.Add(new(bereich, ab?.ToString() ?? $"neuer als {bereich.Bis}", nur));
+            fassungen.Add(new(bereich, ab?.ToString() ?? $"neuer als {bereich.Bis}", name.Nur));
         }
         return (fassungen, ganz);
     }
@@ -184,21 +184,25 @@ public static partial class Listenbau
             : Versionsbereich.Lies(anfang, m.Groups["bis"].Value, m.Groups["art"].Value == "<=");
     }
 
-    /// <summary>Mozilla nennt nur, was nicht betroffen ist: «140.10.1 bis 140.*» und «150.0.1 bis *». Betroffen ist alles dazwischen.</summary>
-    private static List<Fassung>? Dazwischen(JsonElement[] frei, string? nur)
+    /// <summary>
+    /// Mozilla nennt nur, was nicht betroffen ist: «140.10.1 bis 140.*» für den festen Zweig (ESR) und «150.0.1 bis *» oder nur «162» für den laufenden.
+    /// Fehlt der feste Zweig, ist er nach den Meldungen von Mozilla nicht betroffen.
+    /// </summary>
+    private static List<Fassung>? Umgekehrt(JsonElement[] frei, Verzeichnisname name)
     {
+        var grenzen = frei.Select(f => (Von: Produktversion.Lies(f.Text("version").Trim()), Bis: f.Text("lessThanOrEqual").Trim(), Ende: Zweig().Match(f.Text("lessThanOrEqual").Trim()))).ToArray();
+        if (grenzen.Length == 0 || grenzen.Any(g => g.Von is null || !(g.Bis is "" or "*" || g.Ende.Success))) return null;
+        if (!name.Fest) return grenzen.Where(g => !g.Ende.Success).ToArray() is [var offen] ? [new(new(null, offen.Von!, false), offen.Von!.ToString(), name.Nur)] : null;
         var (fassungen, start) = (new List<Fassung>(), (string?)null);
-        var grenzen = frei.Select(f => (Von: Produktversion.Lies(f.Text("version").Trim()), Bis: f.Text("lessThanOrEqual").Trim())).ToArray();
-        if (grenzen.Length == 0 || grenzen.Any(g => g.Von is null)) return null;
-        foreach (var (i, (von, bis)) in grenzen.OrderBy(g => g.Von).Index())
+        foreach (var (von, _, ende) in grenzen.Where(g => g.Ende.Success).OrderBy(g => g.Von))
         {
-            if (Versionsbereich.Lies(start, von!.ToString(), false) is not { } bereich) return null;
-            fassungen.Add(new(bereich, von.ToString(), nur));
-            if (bis == "*") return i == grenzen.Length - 1 ? fassungen : null;
-            if (Zweig().Match(bis) is not { Success: true } z) return null;
-            start = z.Groups[1].Value + (long.Parse(z.Groups[2].Value, CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
+            var zweig = int.Parse(ende.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (Versionsbereich.Lies(start, $"{zweig}", false) is not { } davor || Versionsbereich.Lies($"{zweig}", von!.ToString(), false) is not { } betroffen) return null;
+            fassungen.Add(new(davor, von.ToString(), name.Nur, "Der Hersteller nennt diesen älteren Zweig nicht mehr"));
+            if (betroffen.Von is not null) fassungen.Add(new(betroffen, von.ToString(), name.Nur)); // sonst war der Zweig von Anfang an nicht betroffen
+            start = $"{zweig + 1}";
         }
-        return null; // Der neuste Zweig hat kein offenes Ende
+        return fassungen;
     }
 
     private static HashSet<string> LiesCisa(string datei)
@@ -225,7 +229,7 @@ public static partial class Listenbau
     private static partial Regex Ausdruck();
     [GeneratedRegex(@"^([0-9.]+) \(Win\)")]
     private static partial Regex FuerWindows();
-    [GeneratedRegex(@"^((?:[0-9]+\.)*)([0-9]{1,9})\.\*\z")]
+    [GeneratedRegex(@"^([0-9]{1,6})\.\*\z")]
     private static partial Regex Zweig();
     [GeneratedRegex(@"^[0-9.]+-(preview|rc|alpha|beta)", RegexOptions.IgnoreCase)]
     private static partial Regex Vorab();

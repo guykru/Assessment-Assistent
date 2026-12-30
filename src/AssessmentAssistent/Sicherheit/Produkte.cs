@@ -6,7 +6,8 @@ using static AssessmentAssistent.Auswertungen.Listen;
 namespace AssessmentAssistent.Sicherheit;
 
 /// <param name="Nur">Muster auf die Version oder, bei Windows, auf die Art der Installation. Trennt Zweige, die sonst gleich aussehen.</param>
-public sealed record Verzeichnisname(string Name, string? Nur);
+/// <param name="Fest">Nur feste Zweige wie Firefox ESR. Gilt für Einträge, die nur nennen, was nicht betroffen ist.</param>
+public sealed record Verzeichnisname(string Name, string? Nur, bool Fest);
 
 /// <summary>Wie das Produkt im CVE-Verzeichnis heisst und wer Einträge dazu schreiben darf. Alles Muster.</summary>
 public sealed record Verzeichniseintrag(IReadOnlyList<string> Aussteller, IReadOnlyList<string> Hersteller, IReadOnlyList<Verzeichnisname> Produkte);
@@ -58,7 +59,7 @@ public static class Produkte
     private static Verzeichniseintrag LiesCve(YamlMappingNode knoten)
     {
         var f = Felder(knoten, "aussteller", "hersteller", "produkte");
-        return new(Texte(f, "aussteller"), Texte(f, "hersteller"), [.. Eintraege(f, "produkte").Select(e => { var x = Felder(e, "name", "nur"); return new Verzeichnisname(Pflicht(x, "name"), Text(x, "nur")); })]);
+        return new(Texte(f, "aussteller"), Texte(f, "hersteller"), [.. Eintraege(f, "produkte").Select(e => { var x = Felder(e, "name", "nur", "zweige"); return new Verzeichnisname(Pflicht(x, "name"), Text(x, "nur"), Text(x, "zweige") == "fest"); })]);
     }
 }
 

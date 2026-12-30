@@ -23,7 +23,7 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 - `art`: `programm` (Name in der Liste der Programme), `windows`, `office` oder `teams`
 - `erkennen` und `ausser`: Muster auf den Namen, `hersteller`: Muster auf den Hersteller. `*` steht für beliebigen Text, `?` für ein Zeichen
 - `weg`: `automatisch` (die Version steht im CVE-Verzeichnis), `von-hand` (die Version steht in `luecken-von-hand.yaml`) oder `hinweis` (keine Aussage zu Lücken, nur neuere Version)
-- `cve`: wer die Einträge schreiben darf (`aussteller`) und wie Hersteller und Produkt dort heissen (`hersteller`, `produkte`). `nur` schränkt auf einen Zweig ein: Muster auf die Version, bei Windows auf die Art der Installation
+- `cve`: wer die Einträge schreiben darf (`aussteller`) und wie Hersteller und Produkt dort heissen (`hersteller`, `produkte`). `nur` schränkt auf einen Zweig ein: Muster auf die Version, bei Windows auf die Art der Installation. `zweige: fest` liest bei Mozilla nur die Angaben zu ESR
 - `quellen`: Hosts des Herstellers. Nur eine Adresse von dort gilt als Quelle eines Befunds
 - `winget`: Kennungen für die neuste Version. Der erste Eintrag, dessen `nur` passt, gilt
 

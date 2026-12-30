@@ -123,7 +123,7 @@ programme:
     cve:
       aussteller: [mozilla]
       hersteller: ["Mozilla"]
-      produkte: [{ name: Firefox }]
+      produkte: [{ name: Firefox, zweige: fest }]
     quellen: [www.mozilla.org]
     winget: [{ kennung: Mozilla.Firefox.ESR }]
   - id: PRG-012
