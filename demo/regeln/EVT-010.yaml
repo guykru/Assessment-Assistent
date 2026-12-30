@@ -1,0 +1,11 @@
+id: DEMO-EVT-010
+titel: Virtueller Speicher wird knapp
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-Resource-Exhaustion-Detector/2004
+ab: schwelle
+schwere: mittel
+begruendung: Programme stürzen ab, wenn der Speicher ausgeht. (Beispiel, keine geprüfte Regel)
+massnahme: Programme mit dem höchsten Verbrauch prüfen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

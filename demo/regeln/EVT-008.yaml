@@ -1,0 +1,11 @@
+id: DEMO-EVT-008
+titel: VDA kann sich bei keinem Delivery Controller registrieren
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Citrix Desktop Service/1022
+ab: schwelle
+schwere: hoch
+begruendung: Der Worker nimmt keine Sitzungen an. (Beispiel, keine geprüfte Regel)
+massnahme: Vom Worker aus Delivery Controller und Domänencontroller prüfen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

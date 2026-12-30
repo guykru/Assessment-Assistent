@@ -325,7 +325,7 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Empty(satz.Fehler);
         Assert.Equal("Demo", satz.Stand);
         var beispiele = satz.Regeln.Where(r => !Echt.Contains(r.Id)).ToArray();
-        Assert.Equal(["DEMO-EVT-001", "DEMO-EVT-002", "DEMO-EVT-003", "DEMO-VER-001", "DEMO-VER-002", "DEMO-VER-003"], beispiele.Select(r => r.Id));
+        Assert.Equal(["DEMO-EVT-001", "DEMO-EVT-002", "DEMO-EVT-003", "DEMO-EVT-004", "DEMO-EVT-005", "DEMO-EVT-006", "DEMO-EVT-007", "DEMO-EVT-008", "DEMO-EVT-009", "DEMO-EVT-010", "DEMO-EVT-011", "DEMO-VER-001", "DEMO-VER-002", "DEMO-VER-003"], beispiele.Select(r => r.Id));
         Assert.All(beispiele, r => Assert.EndsWith("(Beispiel, keine geprüfte Regel)", r.Begruendung));
         Assert.Equal(["ad", "defender", "entra", "ereignis", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
     }
@@ -363,7 +363,7 @@ public abstract class DemoTestsBasis : IDisposable
 
         await Schalte("ein");
         Assert.True((await Hole("zustand")).GetProperty("demo").GetBoolean());
-        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 72);
+        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 80);
         var muster = (await Hole("akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
         // Auch eine neue Bewertung in der Demo nutzt die Beispielregeln.
         (await c.PostAsync($"/api/akten/{muster}/bewerten", null)).EnsureSuccessStatusCode();

@@ -1,0 +1,12 @@
+id: DEMO-EVT-007
+titel: Kein Netz zum Domänencontroller
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Microsoft-Windows-GroupPolicy/1129, NETLOGON/5719]
+ab: schwelle
+zaehlweise: hoechste
+schwere: mittel
+begruendung: Beim Start war kein Domänencontroller erreichbar. (Beispiel, keine geprüfte Regel)
+massnahme: Netzwerktreiber, Zeit bis zur IP-Adresse und Firewall prüfen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

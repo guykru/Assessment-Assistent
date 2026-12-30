@@ -1,6 +1,6 @@
 # Übrige Ereignisse: Ursache und genaue Schritte (Paket 2)
 
-Stand: 30.12.2026. Entwurf, wartet auf die Freigabe von Guy. Baut auf `2026-12-30-ereignis-details-design.md` auf.
+Stand: 30.12.2026. Von Guy freigegeben (30.12.2026). Baut auf `2026-12-30-ereignis-details-design.md` auf.
 
 ## Ziel
 

@@ -177,6 +177,14 @@ public sealed class ZusammenhangTests
     }
 
     [Fact]
+    public void Aelterer_Sammler_behauptet_nichts_zur_Art_des_Neustarts()
+    {
+        var bild = Bild("EVT-020", W(1).NurGezaehlt(Kernel, 41, "03:12", "09:40").Am("Microsoft-Windows-WER-SystemErrorReporting", 1001, ["09:41"], code: "0x0000009F"))!;
+        Assert.True(bild.EinzelheitenFehlen);
+        Assert.Equal(["Bluescreen", "nicht gelesen"], bild.Vorfaelle.Select(v => v.Grund));
+    }
+
+    [Fact]
     public void Einzelheiten_aendern_weder_Status_noch_Anzahl()
     {
         var ohne = Ergebnis("EVT-023", W(1).NurGezaehlt(Dienste, 7000, "06:00", "07:00", "08:00"));

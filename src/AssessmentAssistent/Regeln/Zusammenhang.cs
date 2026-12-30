@@ -29,6 +29,8 @@ public static class Zusammenhang
     /// <summary>Erfahrungswerte fleXunite.</summary>
     private static readonly TimeSpan Davor = TimeSpan.FromMinutes(10), NachStart = TimeSpan.FromMinutes(5);
     private const int MindestensTreffer = 2, HoechstensVorfaelle = 20, HoechstensSchritte = 8;
+    /// <summary>Ein Sammler vor 1.9 kennt die Art des Neustarts nicht. «keine Angabe» wäre dort eine falsche Aussage.</summary>
+    private const string NichtGelesen = "nicht gelesen";
     private const string Defender = "Microsoft-Windows-Windows Defender", Dienste = "Service Control Manager", Citrix = "Citrix Desktop Service";
     private static readonly EreignisId Kernel = new("Microsoft-Windows-Kernel-Power", 41), Bluescreen = new("Microsoft-Windows-WER-SystemErrorReporting", 1001), KeinNetz = new("NETLOGON", 5719),
         Datentraeger = new("disk", 153), Dateisystem = new("Ntfs", 55);
@@ -100,7 +102,7 @@ public static class Zusammenhang
         Ereignispunkt[] alle = [.. Ereignisse.Punkte(regel, satz.Ausnahmen, worker)], kernel = [.. alle.Where(p => p.Ereignis == Kernel)];
         bool Nahe(Ereignispunkt a, Ereignispunkt c, TimeSpan abstand) => a.System == c.System && (a.Zeit - c.Zeit).Duration() <= abstand;
         return [.. kernel.Concat(alle.Where(p => p.Ereignis != Kernel && !kernel.Any(k => Nahe(p, k, NachStart)))).Select(p =>
-            p.Grund != "Bluescreen" && bluescreens?[p.System].FirstOrDefault(s => Nahe(p, s, Davor)) is { } s ? new Vorfall(p.System, p.Zeit, "Bluescreen", s.Code, []) : new Vorfall(p.System, p.Zeit, p.Grund, p.Code, []))];
+            p.Grund != "Bluescreen" && bluescreens?[p.System].FirstOrDefault(s => Nahe(p, s, Davor)) is { } s ? new Vorfall(p.System, p.Zeit, "Bluescreen", s.Code, []) : new Vorfall(p.System, p.Zeit, p.Ereignis == Kernel && p.Grund.Length == 0 ? NichtGelesen : p.Grund, p.Code, []))];
     }
 
     private static Ablaufschritt[] Ablauf(Vorfall v, Regel regel, Regel ausloeser, Ereignispunkt[] davor, IEnumerable<DateTime> starts) =>

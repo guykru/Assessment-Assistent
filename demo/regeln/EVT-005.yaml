@@ -1,0 +1,11 @@
+id: DEMO-EVT-005
+titel: Bluescreen
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Microsoft-Windows-WER-SystemErrorReporting/1001
+ab: 1
+schwere: hoch
+begruendung: Alle Sitzungen auf dem Worker brechen ab. (Beispiel, keine geprüfte Regel)
+massnahme: Neue Treiber und Updates prüfen und das Speicherabbild auswerten.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

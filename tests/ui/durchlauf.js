@@ -880,7 +880,7 @@ async function durchlauf(page, app) {
   await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
   await titel('Ereignisse');
   await text('2 Worker reichen weniger weit zurück');
-  await text('Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite');
+  await text('Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite. Schwere Ereignisse schon ab dem ersten Mal.');
   await text('KI-Vermutung, nicht geprüft');
   assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
   assert.match(await page.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /auffällig in Verbindung mit beispiel-addin\.dll\s+23\s+4/);
@@ -889,7 +889,7 @@ async function durchlauf(page, app) {
   await titel('Befunde');
   await page.getByRole('heading', { level: 2, name: 'Outlook hat ein Add-in abgeschaltet' }).waitFor();
   await befundkarte.getByRole('heading', { level: 3, name: 'Beispiel.Addin' }).waitFor();
-  await befundkarte.getByText('6-mal auf 3 Workern').waitFor();
+  await befundkarte.getByText('6-mal auf 3 von 5 Workern · zuletzt 24.12.2026, 13:03 · erstmals 17.12.2026, 14:22').waitFor();
   await bild('demo-ereignisbefund');
   await schmal('demo-ereignisbefund');
 
@@ -911,6 +911,54 @@ async function durchlauf(page, app) {
     assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0], `Befund bei Breite ${breite}`);
   }
   await schmal('demo-befund-outlook');
+
+  // Übrige Ereignisse: Ursache aus dem Code, gemeinsame Ursache und genaue Schritte
+  const zeige = async (name, datei) => {
+    await befunde().filter({ hasText: name }).click();
+    await page.getByRole('heading', { level: 2, name }).waitFor();
+    await bild(datei);
+    for (const breite of [560, 960]) {
+      await page.setViewportSize({ width: breite, height: 800 });
+      assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0], `${name} bei Breite ${breite}`);
+    }
+    await schmal(datei);
+  };
+  await zeige('Unerwarteter Neustart', 'demo-befund-neustart');
+  await befundkarte.getByText('4-mal auf 2 von 5 Workern · zuletzt 23.12.2026, 14:05 · erstmals 17.12.2026, 09:40').waitFor();
+  await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
+  await befundkarte.getByText('Bluescreen bei 2 von 4 Neustarts').waitFor();
+  await befundkarte.getByText(/^CTX-W004: 2-mal Bluescreen 0x0000009F\. DRIVER_POWER_STATE_FAILURE\./).waitFor();
+  const neustarts = befundkarte.getByRole('table', { name: 'Zeitpunkte' });
+  assert.equal(await neustarts.locator('tbody tr').count(), 4);
+  assert.match(await neustarts.getByRole('row').filter({ hasText: 'Einschaltknopf' }).innerText(), /^CTX-W001\s+22\.12\.2026, 07:31\s+Einschaltknopf\s+Virtueller Speicher wird knapp$/);
+  assert.equal(await neustarts.getByRole('link').count(), 0, 'Ein Befund unter der Schwelle ist kein Ziel');
+  await befundkarte.getByRole('link', { name: 'Befund «Bluescreen» öffnen' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Bluescreen' }).waitFor();
+
+  await zeige('Dienst startet nicht', 'demo-befund-dienst');
+  await befundkarte.getByText('Anmeldung des Dienstkontos fehlgeschlagen').waitFor();
+  await befundkarte.getByText('Der Dienst meldet sich beim Start zu spät').waitFor();
+  await befundkarte.getByText('Fehler 1069 bei allen 8 Meldungen, auf 3 Workern.').waitFor();
+  assert.equal(await befundkarte.getByText('Immer innert 5 Minuten nach einem Start des Workers').count(), 2);
+  await befundkarte.getByText('Auf einem Worker in services.msc').waitFor();
+
+  await zeige('VDA kann sich bei keinem Delivery Controller registrieren', 'demo-befund-vda');
+  await befundkarte.getByText('Bei 8 von 9 Meldungen kam das bis 10 Minuten davor auf demselben Worker vor.').waitFor();
+  await befundkarte.getByText('CTX-W002 und CTX-W003: keine der beiden Meldungen.').waitFor();
+  const ablauf = befundkarte.getByRole('table', { name: 'Ablauf' });
+  assert.match(await ablauf.innerText(), /03:10\s+Worker gestartet[\s\S]*Kein Netz zum Domänencontroller \(NETLOGON 5719\)[\s\S]*03:13\s+VDA kann sich/);
+  await befundkarte.getByText('Danach neu lesen. Verschwinden beide Befunde, war es dieselbe Ursache.').waitFor();
+  await befundkarte.getByRole('link', { name: 'Befund «Kein Netz zum Domänencontroller» öffnen' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Kein Netz zum Domänencontroller' }).waitFor();
+
+  await zeige('Schadsoftware erkannt', 'demo-befund-schadsoftware');
+  await befundkarte.getByText('1 von 2 Funden ist nicht bereinigt').waitFor();
+  await befundkarte.getByText(/^Trojan:Win32\/Beispiel\.A auf CTX-W002: Entfernen fehlgeschlagen, Code 0x80508022\. Laut Microsoft/).waitFor();
+  const funde = befundkarte.getByRole('table', { name: 'Funde' });
+  assert.match(await funde.getByRole('row').nth(1).innerText(), /^Trojan:Win32\/Beispiel\.A\s+schwerwiegend\s+CTX-W002\s+23\.12\.2026, 10:18\s+nicht bereinigt$/);
+  assert.match(await funde.getByRole('row').nth(2).innerText(), /CTX-W001 und CTX-W002\s+21\.12\.2026, 16:40\s+✓ in Quarantäne$/);
+  await befunde().filter({ hasText: 'Outlook stürzt ab' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
 
   // Nachgestellte Antworten: was die Demo nicht enthält
   const nachgestellt = async (aendern, status) => {
@@ -959,6 +1007,27 @@ async function durchlauf(page, app) {
   assert.match(await befundkarte.getByRole('link', { name: /move-event-viewer-log-files/ }).getAttribute('href'), /^https:\/\/learn\.microsoft\.com\//);
   await bild('befund-zu-wenig-gelesen');
   await schmal('befund-zu-wenig-gelesen');
+
+  // Ein älterer Sammler hat nur gezählt. Ein Name mit HTML bleibt Text, ein unbekannter Code heisst «offen».
+  const ohneBild = { ausloeser: [], vorfaelle: [], funde: [], einzelheitenFehlen: true, bluescreen: null, verweise: {} };
+  const dienst = { titel: 'Dienst startet nicht', codeart: 'dienst', eingrenzung: null, auffaellig: [{ programm: 'Beispieldienst', modul: '', code: '', anzahl: 6, worker: 2 }] };
+  await nachgestellt(() => ({ ...dienst, zusammenhang: ohneBild, vorkommen: [treffer('CTX-W001', { programm: 'Beispieldienst', code: '' })] }), 'Abweichend');
+  await befundkarte.getByText(/^Einzelheiten fehlen\..*Mit Sammler 1\.9 neu lesen\.$/).waitFor();
+  await nachgestellt(() => ({ ...dienst, zusammenhang: null, vorkommen: [treffer('CTX-W001', { programm: 'Beispieldienst', code: '4711', name: '<img src=n onerror=alert(7)>', grund: '', nachStart: 0 })] }), 'Abweichend');
+  await befundkarte.getByText('Ursache offen').waitFor();
+  await befundkarte.getByText('<img src=n onerror=alert(7)>').waitFor();
+  assert.equal(await befundkarte.locator('img').count(), 0);
+  await nachgestellt(() => ({ ...dienst, codeart: null, zusammenhang: { ...ohneBild, einzelheitenFehlen: false, funde: [
+    { name: 'PUA:Win32/Beispiel', einstufung: '', worker: ['CTX-W001'], zuletzt: null, bereinigt: false, aktion: 'Quarantäne', gescheitert: false, code: '', ursache: null },
+    { name: 'PUA:Win32/Muster', einstufung: 'niedrig', worker: ['CTX-W001'], zuletzt: null, bereinigt: false, aktion: 'Zulassen', gescheitert: false, code: '', ursache: null }] }, vorkommen: [treffer('CTX-W001')] }), 'Abweichend');
+  await befundkarte.getByText('2 von 2 Funden sind nicht bereinigt').waitFor();
+  await befundkarte.getByText('PUA:Win32/Beispiel auf CTX-W001: nach «Quarantäne» erneut gefunden.').waitFor();
+  await befundkarte.getByText('PUA:Win32/Muster auf CTX-W001: zugelassen.').waitFor();
+
+  await nachgestellt(() => ({ titel: 'Unerwarteter Neustart', codeart: 'neustart', eingrenzung: null, auffaellig: [{ programm: '', modul: '', code: '', anzahl: 3, worker: 1 }], vorkommen: [treffer('CTX-W001', { code: '' })],
+    zusammenhang: { ...ohneBild, vorfaelle: [{ system: 'CTX-W001', zeit: '2026-12-21T11:30:00', grund: 'nicht gelesen', code: '', davor: [], ursache: null, stoppcode: null }] } }), 'Abweichend');
+  await befundkarte.getByText(/Der ältere Sammler hat die Art des Neustarts nicht gelesen\./).waitFor();
+  assert.equal(await befundkarte.getByText('Laut Microsoft').count(), 0);
 
   // Ein Worker mit wenigen Abstürzen kann trotzdem «nicht prüfbar» sein
   await nachgestellt(() => ({ geprueft: 3 }), 'Abweichend');

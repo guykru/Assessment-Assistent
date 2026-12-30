@@ -245,6 +245,7 @@ a.zeile:hover { background: #191F13; }
 .ursache p + p { margin-top: 6px; }
 .verdacht { border: 1px solid var(--linie-stark); border-radius: 8px; padding: 14px 18px; margin-top: 12px; }
 .verdacht .gross { display: block; font-size: 18px; overflow-wrap: anywhere; }
+.verdacht + .klein { margin-top: 8px; }
 .hinweise { list-style: none; margin-top: 8px; }
 .hinweise li { position: relative; padding: 7px 0 7px 26px; border-top: 1px solid #232A1C; overflow-wrap: anywhere; }
 .hinweise li::before { content: "✓"; position: absolute; left: 4px; color: var(--gruen); font-weight: 700; }
