@@ -104,3 +104,4 @@
 - [ ] Gesamtkonzept Abschnitt 6 und 9, `README.md` und `docs/ABNAHME.md` nachführen. Dort offen: Wortlaut von Ereignis 59 am ersten echten ZIP prüfen
 - [ ] Alle Tests: App, Sammler, Oberfläche. Bilder mit Demo-Daten
 - [ ] Pull Request öffnen. Den Merge entscheidet Guy per Karte
+- [ ] Nach dem Merge: neue App-Version (Mac) und neuen Sammler zusammen bereitstellen. Vorher nichts davon (Guy, 30.12.2026: «sammler erst bereitstellen wenn alles erledigt ist»)
