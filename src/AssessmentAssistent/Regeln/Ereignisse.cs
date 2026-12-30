@@ -269,7 +269,7 @@ public static class Ereignisse
 
     private static string Erster(IEnumerable<string> namen) => namen.Order(StringComparer.Ordinal).First();
 
-    private static JsonElement? QuelleVon(EreignisId e, SystemDaten s) => Liste(s.Daten[Bereich], "Quellen")
+    private static JsonElement? QuelleVon(EreignisId e, SystemDaten s) => !s.Daten.TryGetValue(Bereich, out var daten) ? null : Liste(daten, "Quellen")
         .Where(q => Text(q, "Quelle").Equals(e.Quelle, StringComparison.OrdinalIgnoreCase) && Liste(q, "Ids").Any(i => i.ValueKind == JsonValueKind.Number && i.TryGetInt32(out var id) && id == e.Id))
         .Select(q => (JsonElement?)q).FirstOrDefault();
 

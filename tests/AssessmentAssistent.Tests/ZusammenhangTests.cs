@@ -79,6 +79,19 @@ public sealed class ZusammenhangTests
         Assert.Equal(["CTX-W003"], a.OhneBeide);
     }
 
+    /// <summary>Ein abgewählter oder gescheiterter Bereich darf die Bewertung der ganzen Akte nicht abbrechen.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("EVT-020")]
+    public void Worker_ohne_gelesene_Ereignisse_bricht_nichts_ab(string? regel)
+    {
+        var ohne = new SystemDaten("CTX-W009", "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new(Bereichsstand.NichtGelesen, "Kein Zugriff", []) }, new Dictionary<string, JsonElement>());
+        var mit = regel is null ? W(1).Am(Citrix, 1022, ["06:04", "07:04"]).Am(Netlogon, 5719, ["06:02", "07:02"])
+            : W(1).Am(Kernel, 41, ["06:04", "07:04"]).Am("Microsoft-Windows-Resource-Exhaustion-Detector", 2004, ["06:02", "07:02"]);
+        var e = Bewerter.Bewerte(Satz, [mit.Daten(), W(3).Daten(), ohne], new()).Single(e => e.Regel.Id == (regel ?? "EVT-050"));
+        Assert.Equal(["CTX-W003"], Assert.Single(e.Zusammenhang!.Ausloeser).OhneBeide);
+    }
+
     [Fact]
     public void Paare_haengen_am_Ereignis_und_nicht_an_der_ID_der_Regel()
     {
