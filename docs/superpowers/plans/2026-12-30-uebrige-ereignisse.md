@@ -58,14 +58,14 @@ Neu in der Liste: `EventLog` 6005 und Defender 1117. Dazu `Get-Feldnummern([stri
 
 ### Task 2: Codes mit Titel und Schritten
 
-**Files:** Modify `listen/codes.yaml`, `Auswertungen/Listen.cs` (`Codeeintrag`), `Api/BefundApi.cs`. Test `ListenTests.cs`, `.cs`
+**Files:** Modify `listen/codes.yaml`, `Auswertungen/Listen.cs` (`Codeeintrag`), `Api/BefundApi.cs`. Test `ListenTests.cs`, `EreignisApiTests.cs`
 
 **Interfaces:** Produces `Codeeintrag` neu mit `string Titel` und `IReadOnlyList<string> Schritte` (beide dürfen leer sein). Neue Werte für `art`: `dienst`, `richtlinie`, `netzanmeldung`, `defender`, `neustart`. `Listen.Code(art, code)` bleibt
 
 Einträge: Dienst 1053, 1058, 1064, 1067, 1068, 1069, 1070, 1075, 1079. Richtlinie 3, 5, 53. Defender 0x80508007, 0x8050800C, 0x80508020, 0x80508022, 0x80508023, 0x80508024, 0x80508025, 0x80508026, 0x80508027, 0x80508029, 0x80508030, 0x80508031, 0x80501004. Neustart `Bluescreen`, `Einschaltknopf`, `keine Angabe`. Netzanmeldung nur Codes, zu denen Microsoft eine Bedeutung nennt
 
 - [ ] **Step 1:** Tests. Jeder neue Eintrag hat Titel, Text, mindestens einen Schritt, `https`-Quelle und Datum. `Code("dienst", "1069")` nennt «Anmeldung des Dienstkontos fehlgeschlagen». Unbekannter Code ergibt null. Doppelte Einträge: Ablehnung beim Laden. Ein ZIP von 1.8 ergibt `EinzelheitenFehlen` true
-- [ ] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --filter "ListenTests|"`, erwartet: scheitert
+- [ ] **Step 2:** `dotnet test tests/AssessmentAssistent.Tests --filter "ListenTests|EreignisApiTests"`, erwartet: scheitert
 - [ ] **Step 3:** Umsetzen, jede Quelle vorher lesen
 - [ ] **Step 4:** Test bestanden. Commit
 
