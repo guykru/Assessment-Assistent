@@ -1,0 +1,13 @@
+id: EVT-127
+titel: Dienst antwortet auf Servern nicht rechtzeitig
+bereich: ereignis
+gilt_fuer: server
+ereignis: [Service Control Manager/7009, Service Control Manager/7011]
+ab: schwelle
+zaehlweise: hoechste
+nicht_neben: Service Control Manager/7000
+schwere: mittel
+begruendung: Windows wartet auf den Dienst und bricht nach Ablauf der Zeit ab.
+massnahme: Auslastung des Servers beim Start prüfen und den Dienst mit dem Hersteller klären.
+quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/dd349427(v=ws.10)
+stand_der_quelle: 2026-11-17

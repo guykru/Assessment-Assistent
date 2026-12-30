@@ -1,0 +1,12 @@
+id: EVT-120
+titel: Unerwarteter Neustart auf Servern
+bereich: ereignis
+gilt_fuer: server
+ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]
+ab: 1
+zaehlweise: hoechste
+schwere: hoch
+begruendung: Der Server wurde nicht sauber heruntergefahren. Was er für andere Systeme bereitstellt, war so lange weg.
+massnahme: Prüfen, ob der Hypervisor den Server hart ausschaltet, und nach Bluescreens und neuen Treibern suchen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs
+stand_der_quelle: 2026-12-23

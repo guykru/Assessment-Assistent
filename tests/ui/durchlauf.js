@@ -887,7 +887,13 @@ async function durchlauf(page, app) {
   await text('KI-Vermutung, nicht geprüft');
   assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
   assert.match(await page.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /auffällig in Verbindung mit beispiel-addin\.dll\s+23\s+4/);
+  const server = page.getByRole('region', { name: 'Ereignisse von Servern' });
+  await server.getByText('2 Server · 14 Tage gewählt').waitFor();
+  await server.getByText('Ab 10-mal auf demselben Server oder auf 3 Servern, Erfahrungswert fleXunite. Schwere Ereignisse schon ab dem ersten Mal.').waitFor();
+  assert.match(await server.getByRole('row').filter({ hasText: 'Unerwarteter Neustart auf Servern' }).innerText(), /4\s+2$/);
+  assert.match(await server.getByRole('table', { name: 'Server ohne geprüfte Regel' }).innerText(), /Microsoft-Windows-PrintService\s+372\s+Fehler\s+6\s+1/);
   await bild('demo-ereignisse');
+  await schmal('demo-ereignisse');
   await page.getByRole('link', { name: 'Outlook hat ein Add-in abgeschaltet' }).click();
   await titel('Befunde');
   await page.getByRole('heading', { level: 2, name: 'Outlook hat ein Add-in abgeschaltet' }).waitFor();
@@ -917,8 +923,8 @@ async function durchlauf(page, app) {
 
   // Übrige Ereignisse: Ursache aus dem Code, gemeinsame Ursache und genaue Schritte
   const zeige = async (name, datei) => {
-    await befunde().filter({ hasText: name }).click();
-    await page.getByRole('heading', { level: 2, name }).waitFor();
+    await befunde().filter({ has: page.getByText(name, { exact: true }) }).click();
+    await page.getByRole('heading', { level: 2, name, exact: true }).waitFor();
     await bild(datei);
     for (const breite of [560, 960]) {
       await page.setViewportSize({ width: breite, height: 800 });
@@ -936,7 +942,18 @@ async function durchlauf(page, app) {
   assert.match(await neustarts.getByRole('row').filter({ hasText: 'Einschaltknopf' }).innerText(), /^CTX-W001\s+22\.12\.2026, 07:31\s+Einschaltknopf\s+Virtueller Speicher wird knapp$/);
   assert.equal(await neustarts.getByRole('link').count(), 0, 'Ein Befund unter der Schwelle ist kein Ziel');
   await befundkarte.getByRole('link', { name: 'Befund «Bluescreen» öffnen' }).click();
-  await page.getByRole('heading', { level: 2, name: 'Bluescreen' }).waitFor();
+  await page.getByRole('heading', { level: 2, name: 'Bluescreen', exact: true }).waitFor();
+
+  // Gewöhnliche Server haben eigene Befunde. Kein Text spricht dort von Workern, Images oder Wartungsmodus.
+  await zeige('Unerwarteter Neustart auf Servern', 'demo-befund-neustart-server');
+  await befundkarte.getByText('4-mal auf 2 von 2 Servern · zuletzt 23.12.2026, 14:05 · erstmals 17.12.2026, 09:40').waitFor();
+  await befundkarte.getByText(/^FILES01: 2-mal Bluescreen 0x0000009F\. DRIVER_POWER_STATE_FAILURE\./).waitFor();
+  assert.match(await befundkarte.getByRole('table', { name: 'Zeitpunkte' }).getByRole('row').filter({ hasText: 'Einschaltknopf' }).innerText(), /^PRINT01\s+22\.12\.2026, 07:31\s+Einschaltknopf\s+Virtueller Speicher auf Servern wird knapp$/);
+  await befundkarte.getByText('Im Hypervisor nachsehen, wer den Server zu diesem Zeitpunkt ausgeschaltet hat.').waitFor();
+  assert.doesNotMatch(await befundkarte.innerText(), /Worker|Image|Wartungsmodus|Citrix/);
+  await befundkarte.getByRole('link', { name: 'Befund «Bluescreen auf Servern» öffnen' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Bluescreen auf Servern' }).waitFor();
+  assert.doesNotMatch(await befundkarte.innerText(), /Worker|Image|Wartungsmodus|Citrix/);
 
   await zeige('Dienst startet nicht', 'demo-befund-dienst');
   await befundkarte.getByText('Anmeldung des Dienstkontos fehlgeschlagen').waitFor();
@@ -1015,7 +1032,7 @@ async function durchlauf(page, app) {
   const ohneBild = { ausloeser: [], vorfaelle: [], funde: [], einzelheitenFehlen: true, bluescreen: null, verweise: {} };
   const dienst = { titel: 'Dienst startet nicht', codeart: 'dienst', eingrenzung: null, auffaellig: [{ programm: 'Beispieldienst', modul: '', code: '', anzahl: 6, worker: 2 }] };
   await nachgestellt(() => ({ ...dienst, zusammenhang: ohneBild, vorkommen: [treffer('CTX-W001', { programm: 'Beispieldienst', code: '' })] }), 'Abweichend');
-  await befundkarte.getByText(/^Einzelheiten fehlen\..*Mit Sammler 1\.9 neu lesen\.$/).waitFor();
+  await befundkarte.getByText(/^Einzelheiten fehlen\..*Mit Sammler 1\.9 oder neuer neu lesen\.$/).waitFor();
   await nachgestellt(() => ({ ...dienst, zusammenhang: null, vorkommen: [treffer('CTX-W001', { programm: 'Beispieldienst', code: '4711', name: '<img src=n onerror=alert(7)>', grund: '', nachStart: 0 })] }), 'Abweichend');
   await befundkarte.getByText('Ursache offen').waitFor();
   await befundkarte.getByText('<img src=n onerror=alert(7)>').waitFor();

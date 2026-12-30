@@ -1,0 +1,11 @@
+id: EVT-121
+titel: Bluescreen auf Servern
+bereich: ereignis
+gilt_fuer: server
+ereignis: Microsoft-Windows-WER-SystemErrorReporting/1001
+ab: 1
+schwere: hoch
+begruendung: Windows wurde mit einem schweren Fehler angehalten, alle Dienste auf dem Server fallen dabei aus.
+massnahme: Neue Treiber, Programme und Updates prüfen, einen verdächtigen Treiber zurücknehmen und sonst das Speicherabbild auswerten.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs
+stand_der_quelle: 2026-12-23

@@ -16,7 +16,7 @@ public sealed partial class EreignisregelnTests
     public void Alle_Dateien_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal((24, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
+        Assert.Equal((42, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
     }
 
     [Fact]
@@ -42,8 +42,12 @@ public sealed partial class EreignisregelnTests
     [Fact]
     public void Kein_Ereignis_in_zwei_Regeln()
     {
-        var alle = Regeln.SelectMany(r => r.Ereignis!.Ereignisse).ToArray();
-        Assert.Equal(alle.Length, alle.Distinct().Count());
+        // Worker und Server haben eigene Befunde zum selben Ereignis
+        Assert.All(Regeln.GroupBy(r => r.GiltFuer[0]), ziel =>
+        {
+            var alle = ziel.SelectMany(r => r.Ereignis!.Ereignisse).ToArray();
+            Assert.Equal(alle.Length, alle.Distinct().Count());
+        });
     }
 
     [Fact]

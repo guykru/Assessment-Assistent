@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.9'
+$script:Version = '1.10'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -1889,7 +1889,7 @@ function Read-Ziel([int]$Tage, [string]$Vermutung) {
     }
     ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Bereiche = $bereiche }) -Depth 4 -Compress
 }
-$script:Serverbereiche = 'defender', 'version', 'zertifikate'
+$script:Serverbereiche = 'defender', 'version', 'zertifikate', 'ereignis'
 
 # Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
 function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage) {
@@ -2147,12 +2147,12 @@ function Get-Zielhinweis($Systeme) {
 function Get-Zielliste($Systeme) {
     $w = @($Systeme | Where-Object { $_.Rolle -eq 'Worker' }).Count; $s = @($Systeme | Where-Object { $_ }).Count - $w
     if ($w) { @{ Ziel = $true; Bereich = 'ziele-worker'; Titel = "$w Worker"; Beschreibung = 'Defender, FSLogix, Versionen, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse'; Quellen = 'PowerShell-Remoting (WinRM)', 'dieselben Befehle wie auf', 'dem Worker selbst' } }
-    if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen und Zertifikate. Keine Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
+    if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen, Zertifikate und Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
 }
 
 # Zeile des eigenen Servers. Was er ist, weiss der Sammler hier schon vor dem Lesen.
 function Get-Eigenzeile {
-    $text = 'Defender, Versionen und Zertifikate. Keine Ereignisse'; $rolle = Get-Rolle ''
+    $text = 'Defender, Versionen, Zertifikate und Ereignisse'; $rolle = Get-Rolle ''
     if ($rolle -eq 'Worker') { $text = 'Ein Citrix-Worker. Defender, FSLogix, Versionen, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse' }
     elseif ($rolle -eq 'Arbeitsplatz') { $text = 'Ein persönlicher Arbeitsplatz. Er wird nur gezählt und nicht gelesen' }
     @{ Ziel = $true; Bereich = 'ziel-eigen'; Titel = 'Dieser Server'; Beschreibung = $text; Quellen = 'dieselben Befehle wie im', 'Modus «Citrix-Worker»' }

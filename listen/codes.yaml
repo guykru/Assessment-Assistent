@@ -84,6 +84,10 @@ codes:
       - "Im Befund «Bluescreen» den Stoppcode und die mögliche Ursache ansehen."
       - "Nach Treibern und Updates suchen, die kurz vor dem ersten Neustart dazukamen."
       - "Kommt der Fehler wieder, das Speicherabbild auswerten."
+    schritte_server:
+      - "Im Befund «Bluescreen auf Servern» den Stoppcode und die mögliche Ursache ansehen."
+      - "Nach Treibern und Updates suchen, die kurz vor dem ersten Neustart dazukamen."
+      - "Kommt der Fehler wieder, das Speicherabbild auswerten."
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
     stand_der_quelle: 2026-12-29
   - art: neustart
@@ -93,6 +97,9 @@ codes:
     text: "Das Ereignis nennt einen Zeitpunkt für den Einschaltknopf. Laut Microsoft geschieht das meist, wenn ein Computer nicht mehr reagiert. Bei einer virtuellen Maschine kommt der Befehl vom Hypervisor."
     schritte:
       - "Im Hypervisor und in der Energieverwaltung von Citrix nachsehen, wer den Worker zu diesem Zeitpunkt ausgeschaltet hat."
+      - "War er vorher hängen geblieben, die Ereignisse kurz davor ansehen."
+    schritte_server:
+      - "Im Hypervisor nachsehen, wer den Server zu diesem Zeitpunkt ausgeschaltet hat."
       - "War er vorher hängen geblieben, die Ereignisse kurz davor ansehen."
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
     stand_der_quelle: 2026-12-29
@@ -116,6 +123,10 @@ codes:
       - "Prüfen, ob der Dienst nur beim Start des Workers scheitert. Dann ist meist die Last zu hoch."
       - "In den Eigenschaften des Dienstes «Automatisch (Verzögerter Start)» wählen und im Image übernehmen."
       - "Bleibt der Fehler, den Hersteller des Dienstes fragen."
+    schritte_server:
+      - "Prüfen, ob der Dienst nur beim Start des Servers scheitert. Dann ist meist die Last zu hoch."
+      - "In den Eigenschaften des Dienstes «Automatisch (Verzögerter Start)» wählen."
+      - "Bleibt der Fehler, den Hersteller des Dienstes fragen."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
     stand_der_quelle: 2026-11-24
   - art: dienst
@@ -126,6 +137,9 @@ codes:
     schritte:
       - "Klären, ob der Dienst auf dem Worker gebraucht wird."
       - "Wenn ja, den Starttyp im Image ändern. Wenn nein, die Stelle finden, die ihn trotzdem starten will."
+    schritte_server:
+      - "Klären, ob der Dienst auf dem Server gebraucht wird."
+      - "Wenn ja, den Starttyp ändern. Wenn nein, die Stelle finden, die ihn trotzdem starten will."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
     stand_der_quelle: 2026-11-24
   - art: dienst
@@ -147,6 +161,10 @@ codes:
       - "Im Befund zu Abstürzen nach dem Programm des Dienstes suchen."
       - "Konfiguration und Protokoll des Dienstes auf einem Worker prüfen."
       - "Version prüfen und den Hersteller des Dienstes fragen."
+    schritte_server:
+      - "Im Befund zu Abstürzen nach dem Programm des Dienstes suchen."
+      - "Konfiguration und Protokoll des Dienstes auf dem Server prüfen."
+      - "Version prüfen und den Hersteller des Dienstes fragen."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
     stand_der_quelle: 2026-11-24
   - art: dienst
@@ -157,6 +175,9 @@ codes:
     schritte:
       - "Zuerst den anderen Dienst beheben. Er steht in den Eigenschaften unter «Abhängigkeiten»."
       - "Danach den Worker neu starten und prüfen, ob beide Dienste laufen."
+    schritte_server:
+      - "Zuerst den anderen Dienst beheben. Er steht in den Eigenschaften unter «Abhängigkeiten»."
+      - "Danach den Server in einem Wartungsfenster neu starten und prüfen, ob beide Dienste laufen."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
     stand_der_quelle: 2026-11-24
   - art: dienst
@@ -169,6 +190,11 @@ codes:
       - "Das Kennwort dort und im Image neu setzen."
       - "Fehlt das Recht: Computerkonfiguration, Windows-Einstellungen, Sicherheitseinstellungen, Lokale Richtlinien, Zuweisen von Benutzerrechten, «Anmelden als Dienst»."
       - "Den Dienst auf einem Worker starten. Klappt es, das Image übernehmen."
+    schritte_server:
+      - "Auf dem Server in services.msc in den Eigenschaften des Dienstes unter «Anmelden» das Konto ansehen."
+      - "Das Kennwort dort neu setzen."
+      - "Fehlt das Recht: Computerkonfiguration, Windows-Einstellungen, Sicherheitseinstellungen, Lokale Richtlinien, Zuweisen von Benutzerrechten, «Anmelden als Dienst»."
+      - "Den Dienst starten und prüfen, ob er läuft."
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/service-startup-permissions
     stand_der_quelle: 2026-12-22
   - art: dienst
@@ -189,6 +215,9 @@ codes:
     schritte:
       - "In den Eigenschaften unter «Abhängigkeiten» nachsehen, welcher Dienst fehlt."
       - "Das zugehörige Programm im Image neu installieren oder den nicht mehr gebrauchten Dienst entfernen."
+    schritte_server:
+      - "In den Eigenschaften unter «Abhängigkeiten» nachsehen, welcher Dienst fehlt."
+      - "Das zugehörige Programm neu installieren oder den nicht mehr gebrauchten Dienst entfernen."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
     stand_der_quelle: 2026-11-24
   - art: dienst
@@ -199,6 +228,9 @@ codes:
     schritte:
       - "In den Eigenschaften unter «Anmelden» das Konto mit einem Worker vergleichen, auf dem der Dienst läuft."
       - "Das Konto im Image auf denselben Wert setzen."
+    schritte_server:
+      - "In den Eigenschaften unter «Anmelden» das Konto mit einem Server vergleichen, auf dem der Dienst läuft."
+      - "Das Konto auf denselben Wert setzen."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--1000-1299-
     stand_der_quelle: 2026-11-24
   - art: richtlinie
@@ -253,6 +285,9 @@ codes:
     schritte:
       - "Freien Speicher des Workers prüfen."
       - "Den Worker neu starten und den Vorgang wiederholen."
+    schritte_server:
+      - "Freien Speicher des Servers prüfen."
+      - "Den Server in einem Wartungsfenster neu starten und den Vorgang wiederholen."
     quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
     stand_der_quelle: 2026-12-29
   - art: defender
@@ -283,6 +318,9 @@ codes:
     schritte:
       - "Den Worker in den Wartungsmodus nehmen und neu starten."
       - "Danach vollständig scannen und mit Get-MpThreatDetection das Ergebnis prüfen."
+    schritte_server:
+      - "Den Server in einem Wartungsfenster neu starten."
+      - "Danach vollständig scannen und mit Get-MpThreatDetection das Ergebnis prüfen."
     quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
     stand_der_quelle: 2026-12-29
   - art: defender
@@ -302,6 +340,8 @@ codes:
     text: "Defender verlangt einen vollständigen Scan."
     schritte:
       - "Den Worker in den Wartungsmodus nehmen und vollständig scannen: Start-MpScan -ScanType FullScan."
+    schritte_server:
+      - "In einem Wartungsfenster vollständig scannen: Start-MpScan -ScanType FullScan."
     quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
     stand_der_quelle: 2026-12-29
   - art: defender
@@ -351,6 +391,8 @@ codes:
     schritte:
       - "Bei einem Worker aus einem Image den Worker neu bereitstellen."
       - "Sonst einen Offline-Scan starten: Start-MpWDOScan. Er startet das System neu."
+    schritte_server:
+      - "In einem Wartungsfenster einen Offline-Scan starten: Start-MpWDOScan. Er startet das System neu."
     quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
     stand_der_quelle: 2026-12-29
   - art: defender
@@ -360,6 +402,9 @@ codes:
     text: "Diese Version der Plattform wird nicht mehr unterstützt."
     schritte:
       - "Das Update der Antischadsoftware-Plattform im Image installieren."
+      - "Danach Signaturen aktualisieren: Update-MpSignature."
+    schritte_server:
+      - "Das Update der Antischadsoftware-Plattform installieren."
       - "Danach Signaturen aktualisieren: Update-MpSignature."
     quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
     stand_der_quelle: 2026-12-29

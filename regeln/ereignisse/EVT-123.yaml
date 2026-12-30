@@ -1,0 +1,12 @@
+id: EVT-123
+titel: Dienst startet auf Servern nicht
+bereich: ereignis
+gilt_fuer: server
+ereignis: [Service Control Manager/7000, Service Control Manager/7001, Service Control Manager/7022]
+ab: schwelle
+zaehlweise: hoechste
+schwere: mittel
+begruendung: Ein Dienst scheitert beim Start, hängt oder wartet auf einen anderen Dienst.
+massnahme: Fehlertext, Abhängigkeiten und Dienstkonto auf dem Server prüfen oder einen nicht benötigten Dienst abschalten.
+quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/cc756310(v=ws.10)
+stand_der_quelle: 2026-10-20

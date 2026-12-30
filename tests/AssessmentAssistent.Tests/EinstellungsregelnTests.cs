@@ -32,7 +32,7 @@ public sealed class EinstellungsregelnTests
 
     [Fact]
     public void Diese_Regeln_gelten_auch_fuer_Server() => Assert.Equal(
-        [.. Enumerable.Range(1, 20).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "VER-001"], Satz.Regeln.Where(r => r.GiltFuer.Contains("server")).Select(r => r.Id));
+        [.. Enumerable.Range(1, 20).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
 
     [Fact]
     public void Texte_fuer_Server_reden_nicht_nur_von_Workern()

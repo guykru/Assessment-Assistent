@@ -61,6 +61,7 @@ function aufzaehlung(namen, hoechstens = 10) {
 }
 
 const schwellentext = s => `Ab ${anzahl(s.mindestensWorker, 'Worker', 'Workern')} oder ${s.mindestensAnzahl}-mal`;
+const serverschwelle = s => `Ab ${s.mindestensAnzahl}-mal auf demselben Server oder auf ${anzahl(s.mindestensWorker, 'Server', 'Servern')}`;
 
 /** Was neben den Zahlen je Bereich offen bleibt. Leer, wenn nichts fehlt. */
 function bereichsluecken(bereiche) {

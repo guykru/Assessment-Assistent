@@ -119,7 +119,7 @@ public sealed class RegelLaderTests : IDisposable
     [InlineData("gilt_fuer", "[citrix-worker, alle]", "Unbekannter Wert für gilt_fuer: alle")]
     [InlineData("gilt_fuer", "[citrix-worker, citrix-worker]", "Feld gilt_fuer nennt einen Wert doppelt")]
     [InlineData("gilt_fuer", "[citrix-worker, entra-id]", "gilt_fuer als Liste geht nur für citrix-worker und server")]
-    [InlineData("gilt_fuer", "server", "server passt nur zu bereich: defender oder version")]
+    [InlineData("gilt_fuer", "server", "server passt nur zu bereich: defender, version oder ereignis")]
     [InlineData("erfahrungswert", "vielleicht", "Unbekannter Wert für erfahrungswert: vielleicht")]
     public void Falsche_Werte_sind_Fehler(string feld, string wert, string grund) { Schreibe(Mit(feld, wert)); ErwarteFehler(grund); }
 
@@ -221,8 +221,8 @@ public sealed class RegelLaderTests : IDisposable
     [InlineData("ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]", "", "Feld fehlt: ereignis")]
     [InlineData("ab: schwelle", "ab: 5", "Unbekannter Wert für ab: 5")]
     [InlineData("ab: schwelle", "", "Feld fehlt: ab")]
-    [InlineData("citrix-worker", "verwaltungsserver", "Ereignisregeln gelten nur für citrix-worker")]
-    [InlineData("gilt_fuer: citrix-worker", "gilt_fuer: [citrix-worker, server]", "Ereignisregeln gelten nur für citrix-worker")]
+    [InlineData("citrix-worker", "verwaltungsserver", "Ereignisregeln gelten für citrix-worker oder server, nicht für beide")]
+    [InlineData("gilt_fuer: citrix-worker", "gilt_fuer: [citrix-worker, server]", "Ereignisregeln gelten für citrix-worker oder server, nicht für beide")]
     public void Falsche_Ereignisregel(string alt, string neu, string grund) { Schreibe(Ereignisregel.Replace(alt, neu)); ErwarteFehler(grund); }
 
     [Fact]

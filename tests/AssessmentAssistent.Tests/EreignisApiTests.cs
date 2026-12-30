@@ -165,6 +165,31 @@ public sealed class EreignisApiTests : IAsyncLifetime
         Assert.Equal(("Trojan:Win32/Beispiel.A", "ERR_MP_REBOOT_REQUIRED"), (fund.GetProperty("name").GetString(), fund.GetProperty("ursache").GetProperty("name").GetString()));
     }
 
+    /// <summary>Worker und Server stehen auf der Seite getrennt. Die Zahlen der Worker bleiben, wie sie ohne Server wären.</summary>
+    [Fact]
+    public async Task Server_stehen_in_einem_eigenen_Abschnitt()
+    {
+        var id = await Akte();
+        var zip = new ZipBauer().Format(2).Modus("Verwaltungsserver").Beginn("2026-12-26T09:30:00").Rolle("Server").Bereich("SRV-APP01", "ereignis", Daten(12)).Bereich("SRV-ALT01", "defender", new { }).Bauen();
+        (await _c.PostAsync($"/api/akten/{id}/import", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        var e = await Hole($"akten/{id}/ereignisse");
+        Assert.Equal(["CTX-W001", "CTX-W002"], e.GetProperty("zeitraeume").EnumerateArray().Select(z => z.GetProperty("system").GetString()));
+        Assert.Equal("EVT-001", Assert.Single(e.GetProperty("auffaellig").EnumerateArray()).GetProperty("regelId").GetString());
+        Assert.Equal("EVT-001", Assert.Single(e.GetProperty("stabilitaet").GetProperty("oben").EnumerateArray()).GetProperty("regelId").GetString());
+        Assert.Equal(8, Assert.Single(e.GetProperty("ohneRegel").EnumerateArray()).GetProperty("anzahl").GetInt32());
+
+        var s = e.GetProperty("server");
+        Assert.Equal("SRV-APP01", Assert.Single(s.GetProperty("zeitraeume").EnumerateArray()).GetProperty("system").GetString());
+        Assert.Equal("SRV-ALT01", Assert.Single(s.GetProperty("ohneEreignisse").EnumerateArray()).GetString());
+        var a = Assert.Single(s.GetProperty("auffaellig").EnumerateArray());
+        Assert.Equal(("EVT-101", 12, 1), (a.GetProperty("regelId").GetString(), a.GetProperty("anzahl").GetInt32(), a.GetProperty("worker").GetInt32()));
+        Assert.Equal(4, Assert.Single(s.GetProperty("ohneRegel").EnumerateArray()).GetProperty("anzahl").GetInt32());
+
+        var b = (await Hole($"akten/{id}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == "EVT-101");
+        Assert.True(b.GetProperty("fuerServer").GetBoolean());
+        Assert.Contains("SRV-APP01", b.GetProperty("lesestand").GetProperty("systeme").EnumerateArray().Select(x => x.GetProperty("system").GetString()));
+    }
+
     [Fact]
     public async Task Befund_einer_Ereignisregel_nennt_die_Haeufungen()
     {

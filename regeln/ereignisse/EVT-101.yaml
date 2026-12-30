@@ -1,0 +1,11 @@
+id: EVT-101
+titel: Programm stürzt auf Servern ab
+bereich: ereignis
+gilt_fuer: server
+ereignis: Application Error/1000
+ab: schwelle
+schwere: hoch
+begruendung: Das Programm endet mitten in der Arbeit. Dienste für andere Systeme können dabei ausfallen.
+massnahme: Programm und Windows auf den neusten Stand bringen, Ausnahmen des Virenschutzes prüfen und bei weiteren Abstürzen ein Speicherabbild für den Hersteller erstellen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+stand_der_quelle: 2026-11-28

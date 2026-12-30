@@ -2,13 +2,14 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 24 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 42 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: DEF-020, FSL-004, FSL-005 und VER-001 (28.12.2026)
 - 20 dieser Regeln gelten seit dem 29.12.2026 auch für gewöhnliche Server: DEF-001 bis 005, DEF-007 bis 020 und VER-001. Diese Ausweitung hat Guy am 29.12.2026 bestätigt. DEF-007 bis 013, 016, 017 und 019 stützen sich auf Empfehlungen von Microsoft für virtuelle Desktops
 - 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
-- Regeln zu Ereignissen: **offen**
+- 24 Regeln zu Ereignissen von Workern: **offen**
+- 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang und Schwellen bestätigt (Guy, 30.12.2026), Wortlaut **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
 
@@ -106,7 +107,8 @@ stand_der_quelle: 2026-12-26
 
 ## Hinweise
 
-- `gilt_fuer: [citrix-worker, server]` gilt für beide. `server` meint gewöhnliche Server aus dem zentralen Lesen und geht nur bei `defender` und `version`.
+- `gilt_fuer: [citrix-worker, server]` gilt für beide. `server` meint gewöhnliche Server aus dem zentralen Lesen und geht nur bei `defender`, `version` und `ereignis`. Eine Ereignisregel gilt entweder für Worker oder für Server, nie für beide.
+- `ab: schwelle` heisst bei Workern «ab 3 Workern oder 10-mal», bei Servern «ab 10-mal auf demselben Server oder auf 3 Servern». Die Zahlen sind Erfahrungswerte von fleXunite und in den Einstellungen änderbar.
 - `pfad` und `sollwert` dürfen Listen sein. Von mehreren Pfaden zählt der erste vorhandene.
 - `anzahl` erwartet `3`, `<=3` oder `>=3`. Werte mit `>` am Anfang in Anführungszeichen setzen.
 - Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen. Dasselbe gilt bei unbekannten Feldern und doppelten IDs.

@@ -21,7 +21,9 @@ public static class Vorgabetext
         };
     }
 
-    public static string Aus(Ereignisbedingung b, Schwellen schwellen) => b.AbEinem ? "Schon ab einem Ereignis" : Schwelle(schwellen);
+    /// <summary>Nur für Regeln zu Ereignissen.</summary>
+    public static string Aus(Regel r, Schwellen s) => r.Ereignis!.AbEinem ? "Schon ab einem Ereignis"
+        : !r.NurServer ? Schwelle(s) : $"Ab {s.MindestensAnzahl}-mal auf demselben Server oder auf {s.MindestensWorker} {(s.MindestensWorker == 1 ? "Server" : "Servern")}";
 
     public static string Aus(Programmvorgabe p, string? behobenAb) => behobenAb is null ? $"Keine Lücke, deren Korrektur seit {p.Frist} Tagen bekannt ist" : behobenAb;
 

@@ -54,6 +54,10 @@ public sealed record Regel(string Id, string Titel, string Bereich, [property: J
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? QuelleStandard { get; init; }
 
+    /// <summary>Ein Befund nur für gewöhnliche Server.</summary>
+    [JsonIgnore]
+    public bool NurServer => GiltFuer is [Bewerter.Server];
+
     /// <summary>Gesetzt bei Befunden zu bekannten Sicherheitslücken, siehe <see cref="Sicherheit.Programmpruefung"/>.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Programmvorgabe? Programm { get; init; }

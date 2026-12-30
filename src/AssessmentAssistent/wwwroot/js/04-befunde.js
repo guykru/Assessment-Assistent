@@ -86,11 +86,11 @@ function gelesenes(x, b) {
   if (x.regel.programm)
     return h('div', null, h('table', null, kopf('', 'Gelesen', 'Behoben ab'), h('tbody', null, h('tr', null, h('td', null, 'Version'), h('td', null, x.gelesen || '–'), h('td', null, x.behobenAb || '–')), systeme)), lueckentabelle(x));
   return h('div', null,
-    x.auffaellig?.length ? h('table', { class: 'haeufungen' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf('Worker'))),
+    x.auffaellig?.length ? h('table', { class: 'haeufungen' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf(system(x)))),
       h('tbody', null, x.auffaellig.map(a => h('tr', null, h('td', null, a.programm || a.modul || x.titel, a.programm && a.modul && h('div', { class: 'leise klein' }, `auffällig in Verbindung mit ${a.modul}`),
         a.code && h('div', { class: 'leise klein' }, `Code ${a.code}`)), zahlfeld(a.anzahl), zahlfeld(a.worker))))) : '',
     h('table', null, h('tbody', null, !x.auffaellig?.length && h('tr', null, h('td', null, 'Gelesen'), h('td', { colspan: 2 }, x.gelesen || '–')),
-      h('tr', null, h('td', null, 'Auffällig'), h('td', { colspan: 2 }, `${x.regel.ereignis.abEinem ? 'Schon ab einem Ereignis' : schwellentext(b.schwellen)}, Erfahrungswert fleXunite`)), systeme)));
+      h('tr', null, h('td', null, 'Auffällig'), h('td', { colspan: 2 }, `${x.regel.ereignis.abEinem ? 'Schon ab einem Ereignis' : (x.fuerServer ? serverschwelle : schwellentext)(b.schwellen)}, Erfahrungswert fleXunite`)), systeme)));
 }
 
 function befund(x, akte, b) {

@@ -1,0 +1,11 @@
+id: EVT-145
+titel: Teilschritt beim Bereinigen auf Servern fehlgeschlagen
+bereich: ereignis
+gilt_fuer: server
+ereignis: Microsoft-Windows-Windows Defender/1118
+ab: schwelle
+schwere: tief
+begruendung: Laut Microsoft ist das einzeln nicht kritisch, eine Häufung lohnt aber einen Blick.
+massnahme: Im Schutzverlauf prüfen, ob die Funde trotzdem bereinigt sind.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+stand_der_quelle: 2026-12-19

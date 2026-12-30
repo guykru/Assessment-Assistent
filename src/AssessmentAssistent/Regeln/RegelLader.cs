@@ -122,7 +122,7 @@ public static partial class RegelLader
         if (ziele.Distinct().Count() < ziele.Count) throw new Ungueltig("Feld gilt_fuer nennt einen Wert doppelt");
         if (ziele.Count > 1 && ziele.Any(z => z is not (Bewerter.Worker or Bewerter.Server))) throw new Ungueltig("gilt_fuer als Liste geht nur für citrix-worker und server");
         // Mehr liest der Sammler auf einem gewöhnlichen Server nicht.
-        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender oder version");
+        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender, version oder ereignis");
         return ziele;
     }
 
@@ -142,7 +142,7 @@ public static partial class RegelLader
     private static Ereignisbedingung LiesEreignis(Dictionary<string, YamlNode> f)
     {
         if (NurEinstellung.FirstOrDefault(f.ContainsKey) is { } fremd) throw new Ungueltig($"Feld {fremd} passt nicht zu einer Ereignisregel");
-        if (LiesZiele(f, Ereignisse.Bereich) is not [Bewerter.Worker]) throw new Ungueltig("Ereignisregeln gelten nur für citrix-worker");
+        if (LiesZiele(f, Ereignisse.Bereich) is not [Bewerter.Worker or Bewerter.Server]) throw new Ungueltig("Ereignisregeln gelten für citrix-worker oder server, nicht für beide");
         var ereignisse = Liste(f, "ereignis");
         if (ereignisse.Count == 0) throw new Ungueltig("Feld fehlt: ereignis");
         return new([.. ereignisse.Select(LiesId)], Wahl(f, "ab", Ab), f.ContainsKey("zaehlweise") ? Wahl(f, "zaehlweise", Zaehlweisen) : Zaehlweise.Summe,

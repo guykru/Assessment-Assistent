@@ -1,0 +1,12 @@
+id: DEMO-EVT-012
+titel: Unerwarteter Neustart auf Servern
+bereich: ereignis
+gilt_fuer: server
+ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]
+ab: 1
+zaehlweise: hoechste
+schwere: hoch
+begruendung: Was der Server für andere Systeme bereitstellt, war so lange weg. (Beispiel, keine geprüfte Regel)
+massnahme: Prüfen, ob der Hypervisor den Server ausschaltet, und nach Bluescreens suchen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

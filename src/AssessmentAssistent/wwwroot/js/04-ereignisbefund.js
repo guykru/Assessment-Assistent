@@ -8,6 +8,10 @@ const ZEILEN_SOFORT = 10, ZEITEN_SOFORT = 4;
 const ALTE_CODES = ['absturz', 'bluescreen'];
 const VERSCHIEBEN = { quelle: 'https://learn.microsoft.com/en-us/troubleshoot/windows-server/application-management/move-event-viewer-log-files', stand: '2026-11-10' };
 
+/** Ein Befund gilt für Worker oder für gewöhnliche Server. Beide Wörter beugen sich gleich. */
+const system = x => x.fuerServer ? 'Server' : 'Worker';
+const systeme = (x, zahl) => anzahl(zahl, system(x), `${system(x)}n`);
+
 const gleich = (a, b) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
 const summe = zahlen => zahlen.reduce((a, b) => a + b, 0);
 const ohneTreffer = x => x.status !== 'Abweichend';
@@ -94,7 +98,7 @@ function outlookansicht(x) {
 /** Kopfzeile: wie oft, wo und wann */
 function kopfzeile(x, liste) {
   const worker = new Set(liste.map(v => v.system)).size, letzte = liste.map(v => v.letztes).filter(Boolean).sort().at(-1), erste = liste.map(v => v.erstes).filter(Boolean).sort()[0];
-  return h('p', { class: 'leise' }, [`${summe(liste.map(v => v.anzahl))}-mal auf ${worker} von ${anzahl(Math.max(x.geprueft, worker), 'Worker', 'Workern')}`,
+  return h('p', { class: 'leise' }, [`${summe(liste.map(v => v.anzahl))}-mal auf ${worker} von ${systeme(x, Math.max(x.geprueft, worker))}`,
     letzte && `zuletzt ${uhrzeit(letzte)}`, erste && erste !== letzte && `erstmals ${uhrzeit(erste)}`].filter(Boolean).join(' · '));
 }
 
@@ -109,7 +113,7 @@ const kasten = (vor, titel, hinweise, dringend) => h('div', { class: 'verdacht' 
   h('ul', { class: 'hinweise' }, hinweise.filter(Boolean).map(([art, ...inhalt]) => h('li', { class: art }, inhalt))));
 const schrittliste = schritte => h('ol', { class: 'folge' }, schritte.map(s => h('li', null, s)));
 const REIHENFOLGE = () => h('p', { class: 'leise klein' }, 'Reihenfolge: Erfahrungswert fleXunite');
-const einzelheitenFehlen = x => x.zusammenhang?.einzelheitenFehlen && h('p', { class: 'warnung absatz' }, 'Einzelheiten fehlen. Ein älterer Sammler hat diese Ereignisse nur gezählt. Mit Sammler 1.9 neu lesen.');
+const einzelheitenFehlen = x => x.zusammenhang?.einzelheitenFehlen && h('p', { class: 'warnung absatz' }, 'Einzelheiten fehlen. Ein älterer Sammler hat diese Ereignisse nur gezählt. Mit Sammler 1.9 oder neuer neu lesen.');
 
 /** Ein anderer Befund kam oft kurz davor auf demselben Worker vor */
 function gemeinsameUrsache(x) {
@@ -117,8 +121,8 @@ function gemeinsameUrsache(x) {
   return (x.zusammenhang?.ausloeser ?? []).filter(a => a.ablauf.length > 0).map(a => {
     const meldungen = a.bekannt < alle ? `${a.bekannt} Meldungen mit bekanntem Zeitpunkt` : `${a.bekannt} Meldungen`, start = summe(x.vorkommen.map(v => v.nachStart ?? 0));
     return [kasten('Wahrscheinlich beteiligt, nicht bewiesen', a.titel, [
-      ['', `Bei ${a.treffer} von ${meldungen} kam das bis 10 Minuten davor auf demselben Worker vor. `, befundlink(x, a.regelId)],
-      start * 2 >= a.bekannt && ['', `${start} von ${meldungen} kamen innert 5 Minuten nach einem Start des Workers.`],
+      ['', `Bei ${a.treffer} von ${meldungen} kam das bis 10 Minuten davor auf demselben ${system(x)} vor. `, befundlink(x, a.regelId)],
+      start * 2 >= a.bekannt && ['', `${start} von ${meldungen} kamen innert 5 Minuten nach einem Start des ${system(x)}s.`],
       a.ohneBeide.length > 0 && ['keiner', `${aufzaehlung(a.ohneBeide, 5)}: keine der beiden Meldungen.`]]),
     h('p', { class: 'leise klein' }, 'Zeitspannen: Erfahrungswert fleXunite'),
     h('h3', null, `Ablauf auf ${a.system} am ${datum(a.ablauf.at(-1).zeit)}`),
@@ -139,29 +143,29 @@ const NAMENSART = { 'Service Control Manager': 'Wartet auf den Dienst', 'Microso
 const GRUNDART = { Computer: 'Richtlinien für Computer', Benutzer: 'Richtlinien für Benutzer', Engine: 'Update der Engine', Signaturen: 'Update der Signaturen' };
 
 const gruppiert = (liste, schluessel) => [...liste.reduce((m, x) => m.set(schluessel(x), [...(m.get(schluessel(x)) ?? []), x]), new Map())];
-const menge = liste => `${summe(liste.map(v => v.anzahl))}-mal auf ${anzahl(new Set(liste.map(v => v.system)).size, 'Worker', 'Workern')}`;
+const menge = (liste, x) => `${summe(liste.map(v => v.anzahl))}-mal auf ${systeme(x, new Set(liste.map(v => v.system)).size)}`;
 
 /** Was im Ereignis selbst steht, ausser dem Code */
 function einzelheiten(liste, x) {
   const art = NAMENSART[x.regel.ereignis.ereignisse[0].quelle] ?? 'Betroffen';
-  return [...gruppiert(liste.filter(v => v.name), v => v.name).map(([name, eigene]) => ['', `${art}: ${name}, ${menge(eigene)}.`]),
-    ...gruppiert(liste.filter(v => GRUNDART[v.grund]), v => v.grund).map(([grund, eigene]) => ['', `${GRUNDART[grund]}: ${menge(eigene)}.`])];
+  return [...gruppiert(liste.filter(v => v.name), v => v.name).map(([name, eigene]) => ['', `${art}: ${name}, ${menge(eigene, x)}.`]),
+    ...gruppiert(liste.filter(v => GRUNDART[v.grund]), v => v.grund).map(([grund, eigene]) => ['', `${GRUNDART[grund]}: ${menge(eigene, x)}.`])];
 }
 
-function startHinweis(liste) {
+function startHinweis(liste, x) {
   const bekannt = summe(liste.map(v => v.zeitpunkte.length)), start = summe(liste.map(v => v.nachStart ?? 0));
-  return start > 0 && start * 2 >= bekannt && ['', `${start === bekannt ? 'Immer' : `${start} von ${bekannt}-mal`} innert 5 Minuten nach einem Start des Workers (Erfahrungswert fleXunite).`];
+  return start > 0 && start * 2 >= bekannt && ['', `${start === bekannt ? 'Immer' : `${start} von ${bekannt}-mal`} innert 5 Minuten nach einem Start des ${system(x)}s (Erfahrungswert fleXunite).`];
 }
 
 /** Ursache und Schritte aus dem Code im Ereignis */
 function codeansicht(liste, x) {
   const alle = summe(liste.map(v => v.anzahl)), mit = gruppiert(liste.filter(v => v.code), v => v.code), ohne = liste.filter(v => !v.code), verbunden = x.zusammenhang?.ausloeser.some(a => a.ablauf.length > 0);
   const bei = eigene => { const n = summe(eigene.map(v => v.anzahl)); return n === alle ? `bei allen ${alle} Meldungen` : `bei ${n} von ${alle} Meldungen`; };
-  const angaben = eigene => [...einzelheiten(eigene, x), !verbunden && startHinweis(eigene)];
+  const angaben = eigene => [...einzelheiten(eigene, x), !verbunden && startHinweis(eigene, x)];
   const teile = mit.map(([code, eigene]) => {
     const u = eigene[0].ursache;
     return [kasten(u ? 'Mögliche Ursache' : 'Ursache offen', u?.titel || `Fehler ${code}`, [
-      ['', `Fehler ${code} ${alle === 1 ? 'im Ereignis' : bei(eigene)}, auf ${anzahl(new Set(eigene.map(v => v.system)).size, 'Worker', 'Workern')}.`],
+      ['', `Fehler ${code} ${alle === 1 ? 'im Ereignis' : bei(eigene)}, auf ${systeme(x, new Set(eigene.map(v => v.system)).size)}.`],
       u ? ['', u.text] : ['offen', 'Zu diesem Code ist keine Ursache hinterlegt.'], ...angaben(eigene)], !u),
     u && quellenzeile(u.quelle, u.geprueftAm), u?.schritte.length > 0 && [h('h3', null, 'Nächste Schritte'), schrittliste(u.schritte), REIHENFOLGE()]];
   });
@@ -184,9 +188,9 @@ function neustartansicht(x) {
   const davor = v => v.davor.length ? v.davor.map((d, i) => [i > 0 && ', ', befundlink(x, d.regelId, d.titel, d.titel)]) : '–';
   const schritte = gruppiert(z.vorfaelle, v => NEUSTART[v.grund] ?? v.grund);
   return [z.vorfaelle.length > 0 && [kasten(oft ? 'Wahrscheinlich beteiligt, nicht bewiesen' : arten.every(([, l]) => offen(l[0])) ? 'Ursache offen' : 'Mögliche Ursache', titel ?? 'Unerwarteter Neustart',
-    [...z.ausloeser.filter(a => a.ablauf.length).map(a => ['', `Bei ${a.treffer} von ${a.bekannt} Neustarts kam bis 10 Minuten davor «${a.titel}» auf demselben Worker vor. `, befundlink(x, a.regelId)]), ...hinweise], arten.every(([, l]) => offen(l[0]))),
+    [...z.ausloeser.filter(a => a.ablauf.length).map(a => ['', `Bei ${a.treffer} von ${a.bekannt} Neustarts kam bis 10 Minuten davor «${a.titel}» auf demselben ${system(x)} vor. `, befundlink(x, a.regelId)]), ...hinweise], arten.every(([, l]) => offen(l[0]))),
   quellen.map(([q, stand]) => quellenzeile(q, stand)),
-  h('h3', null, 'Zeitpunkte'), ereignistabelle('Zeitpunkte', ['Worker', 'Neustart', 'Wie es dazu kam', 'Bis 10 Minuten davor'], z.vorfaelle.map((v, i) => ({ versteckt: i >= ZEILEN_SOFORT,
+  h('h3', null, 'Zeitpunkte'), ereignistabelle('Zeitpunkte', [system(x), 'Neustart', 'Wie es dazu kam', 'Bis 10 Minuten davor'], z.vorfaelle.map((v, i) => ({ versteckt: i >= ZEILEN_SOFORT,
     felder: [v.system, uhrzeit(v.zeit), [NEUSTART[v.grund] ?? v.grund, v.code && ` ${v.code}`], davor(v)] }))),
   alle > z.vorfaelle.length && h('p', { class: 'leise klein' }, `Von ${alle} Neustarts sind hier die ${z.vorfaelle.length} neusten mit bekanntem Zeitpunkt.`),
   h('h3', null, 'Nächste Schritte'), schritte.map(([art, liste]) => [schritte.length > 1 && h('p', { class: 'absatz' }, h('b', null, art), ` (${worker(liste)})`), schrittliste(liste[0].ursache?.schritte ?? [x.massnahme])]), REIHENFOLGE()]];
@@ -199,14 +203,14 @@ function fundansicht(x) {
   const funde = x.zusammenhang.funde, offen = funde.filter(f => !f.bereinigt);
   const ergebnis = f => f.bereinigt ? BEHOBEN[f.aktion] : f.gescheitert ? `${f.aktion || 'Aktion'} fehlgeschlagen${f.code ? `, Code ${f.code}` : ''}` : BEHOBEN[f.aktion] ? `nach «${f.aktion}» erneut gefunden` : NICHT_BEHOBEN[f.aktion] ?? 'keine Aktion gemeldet';
   const codes = [...new Map(offen.filter(f => f.ursache).map(f => [f.ursache.code, f.ursache])).values()], betroffen = [...new Set(offen.flatMap(f => f.worker))];
-  const schritte = [...(codes.length ? codes.flatMap(u => u.schritte) : offen.length ? [`${aufzaehlung(betroffen, 5)} in den Wartungsmodus nehmen und vollständig scannen: Start-MpScan -ScanType FullScan.`] : []),
-    'Auf dem Worker prüfen: Get-MpThreatDetection zeigt Datei und Ergebnis.', 'Klären, wie die Datei auf den Worker kam. Liegt sie im Image oder im Profil, dort entfernen.'];
+  const schritte = [...(codes.length ? codes.flatMap(u => u.schritte) : offen.length ? [`${aufzaehlung(betroffen, 5)} ${x.fuerServer ? 'in einem Wartungsfenster' : 'in den Wartungsmodus nehmen und'} vollständig scannen: Start-MpScan -ScanType FullScan.`] : []),
+    `Auf dem ${system(x)} prüfen: Get-MpThreatDetection zeigt Datei und Ergebnis.`, `Klären, wie die Datei auf den ${system(x)} kam.${x.fuerServer ? ' Liegt sie in einer Freigabe, auch die Geräte prüfen, die darauf zugreifen.' : ' Liegt sie im Image oder im Profil, dort entfernen.'}`];
   return [kasten(offen.length ? 'Sofort ansehen' : 'Kein offener Fund', offen.length ? `${offen.length} von ${anzahl(funde.length, 'Fund', 'Funden')} ${offen.length === 1 ? 'ist' : 'sind'} nicht bereinigt` : 'Alle Funde sind bereinigt',
     funde.slice(0, ZEILEN_SOFORT).map(f => [f.bereinigt ? '' : 'offen', `${f.name} auf ${aufzaehlung(f.worker, 5)}: ${ergebnis(f)}.${f.ursache ? ` ${f.ursache.text}` : ''}`]), offen.length > 0),
   codes.length > 0 && quellenzeile(codes[0].quelle, codes[0].geprueftAm),
-  h('h3', null, 'Funde'), ereignistabelle('Funde', ['Fund', 'Worker', 'Zuletzt', 'Ergebnis'], funde.map((f, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: !f.bereinigt && 'betroffen',
+  h('h3', null, 'Funde'), ereignistabelle('Funde', ['Fund', system(x), 'Zuletzt', 'Ergebnis'], funde.map((f, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: !f.bereinigt && 'betroffen',
     felder: [[f.name, f.einstufung && h('div', { class: 'leise' }, f.einstufung)], aufzaehlung(f.worker, 5), uhrzeit(f.zuletzt) || '–', h('span', { class: f.bereinigt ? 'gut' : 'warnung' }, f.bereinigt ? `✓ ${ergebnis(f)}` : 'nicht bereinigt')] }))),
-  h('p', { class: 'leise klein' }, 'Pfad, Dateiname und Benutzer liest der Sammler absichtlich nicht. Sie stehen im Schutzverlauf auf dem Worker.'),
+  h('p', { class: 'leise klein' }, `Pfad, Dateiname und Benutzer liest der Sammler absichtlich nicht. Sie stehen im Schutzverlauf auf dem ${system(x)}.`),
   h('h3', null, 'Nächste Schritte'), schrittliste(schritte), REIHENFOLGE()];
 }
 
@@ -216,7 +220,7 @@ function haeufungsansicht(a, x) {
   const codes = new Set(eigene.map(v => v.code).filter(Boolean)), name = a.programm || a.modul, bluescreen = x.codeart === 'bluescreen';
   const versionen = feld => [...new Set(eigene.map(v => v[feld]).filter(Boolean))].join(', ');
   const [programm, modul] = [versionen('programmVersion'), versionen('modulVersion')];
-  const angaben = [a.programm && a.modul && `auffällig in Verbindung mit ${a.modul}`, !bluescreen && codes.size === 1 && `Code ${[...codes][0]}`, x.auffaellig.length > 1 && `${a.anzahl}-mal auf ${anzahl(a.worker, 'Worker', 'Workern')}`].filter(Boolean);
+  const angaben = [a.programm && a.modul && `auffällig in Verbindung mit ${a.modul}`, !bluescreen && codes.size === 1 && `Code ${[...codes][0]}`, x.auffaellig.length > 1 && `${a.anzahl}-mal auf ${systeme(x, a.worker)}`].filter(Boolean);
   return [name && h('h3', null, name),
     angaben.length > 0 && h('p', { class: 'leise' }, angaben.join(' · ')),
     (programm || modul) && h('p', { class: 'leise' }, [programm && `Version ${programm}`, modul && `Modul ${modul}`].filter(Boolean).join(', ')),
@@ -250,15 +254,15 @@ function ruhigeansicht(x) {
   return h('div', { class: 'ereignis' }, h('p', { class: 'satz' }, h('b', null, satz)),
     x.eingrenzung && x.vorkommen ? outlookansicht(x) : '',
     x.vorkommen?.length > 0 && [vorkommenstabelle(x.vorkommen, x.vorkommen.some(v => v.code) && 'Code'), ursachen(x.vorkommen, x), einzelheitenFehlen(x), !ALTE_CODES.includes(x.codeart) && codeansicht(x.vorkommen, x), h('h3', null, 'Gelesene Systeme')],
-    zeilen.length > 0 && ereignistabelle('Gelesene Systeme', ['System', 'Ergebnis', 'Gelesen', 'Ältester Eintrag'], zeilen), wasTun(offen, lesestand));
+    zeilen.length > 0 && ereignistabelle('Gelesene Systeme', ['System', 'Ergebnis', 'Gelesen', 'Ältester Eintrag'], zeilen), wasTun(offen, lesestand, x));
 }
 
-function wasTun(offen, lesestand) {
+function wasTun(offen, lesestand, x) {
   const neu = [...lesestand.values()].filter(s => s.seitStart).map(s => s.system), kurz = offen.filter(e => zuWenig(e) && !neu.includes(e.system)).map(e => e.system);
   if (!neu.length && !kurz.length) return '';
   return [h('h3', null, 'Was tun'),
     kurz.length > 0 && h('p', null, `${aufzaehlung(kurz, 5)} später noch einmal lesen, sobald die Protokolle weiter zurückreichen.`),
-    neu.length > 0 && [h('p', { class: 'absatz' }, `Die Protokolle von ${aufzaehlung(neu, 5)} beginnen mit jedem Neustart neu. Diese Worker kurz vor dem nächsten Neustart lesen.`),
+    neu.length > 0 && [h('p', { class: 'absatz' }, `Die Protokolle von ${aufzaehlung(neu, 5)} beginnen mit jedem Neustart neu. Diese ${system(x)} kurz vor dem nächsten Neustart lesen.`),
       h('p', { class: 'absatz' }, 'Dauerhaft: In der Ereignisanzeige unter «Eigenschaften» des Protokolls einen Pfad auf einem Laufwerk eintragen, das den Neustart übersteht. «NT SERVICE\\EventLog» braucht dort Vollzugriff.'),
       quellenzeile(VERSCHIEBEN.quelle, VERSCHIEBEN.stand)]];
 }
@@ -270,7 +274,7 @@ function ereignisangaben(x, b) {
   return h('div', null, h('h3', null, 'Angaben zum Ereignis'), h('table', null, h('tbody', null,
     zeile('Ereignis', e.ereignisse.map(q => h('div', null, `ID ${q.id}, ${q.quelle}`))),
     zeile(protokolle.length === 1 ? 'Protokoll' : 'Protokolle', protokolle.length > 0 && protokolle.map(p => `«${p}»`).join(', ')),
-    zeile('Auffällig', `${e.abEinem ? 'Schon ab einem Ereignis' : schwellentext(b.schwellen)}, Erfahrungswert fleXunite`),
+    zeile('Auffällig', `${e.abEinem ? 'Schon ab einem Ereignis' : (x.fuerServer ? serverschwelle : schwellentext)(b.schwellen)}, Erfahrungswert fleXunite`),
     ohneTreffer(x) ? [b.schwellen.mindestensTage && zeile('Genug gelesen', `Ab ${anzahl(b.schwellen.mindestensTage, 'Tag', 'Tagen')}, Erfahrungswert fleXunite`), zeile('Schwere', `${SCHWERE[x.regel.schwere]}, falls es auftritt`)]
       : [zeile('Betroffen', betroffene(x)), voll && zeile('Gelesen', 'Ganzer gewählter Zeitraum auf allen gelesenen Systemen')],
     zeile('Lücken', x.status !== 'NichtAnwendbar' && x.grund))));
