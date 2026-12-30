@@ -35,7 +35,10 @@ public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, stri
 /// <param name="WarnfristTage">Ältere Prüfdaten von Regeln werden gemeldet.</param>
 public sealed record Schwellen(int MindestensWorker = 3, int MindestensAnzahl = 10, int WarnfristTage = 180);
 
-/// <summary>Genau eines von «Pruefung» und «Ereignis» ist gesetzt.</summary>
+/// <param name="Frist">Tage, die eine Korrektur bekannt sein muss, bis ihr Fehlen ein Befund ist.</param>
+public sealed record Programmvorgabe(string Produktname, int Frist);
+
+/// <summary>Genau eines von «Pruefung», «Ereignis» und «Programm» ist gesetzt.</summary>
 /// <param name="GiltFuer">Ein oder mehrere Ziele: «citrix-worker», «server», «verwaltungsserver», «entra-id».</param>
 /// <param name="NurWenn">Trifft eine dieser Bedingungen nicht zu, ist die Regel «nicht anwendbar».</param>
 /// <param name="Standardwert">Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</param>
@@ -48,6 +51,10 @@ public sealed record Regel(string Id, string Titel, string Bereich, [property: J
     /// <summary>Seite des Herstellers, die den Standardwert nennt, wenn es nicht die Quelle ist.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? QuelleStandard { get; init; }
+
+    /// <summary>Gesetzt bei Befunden zu bekannten Sicherheitslücken, siehe <see cref="Sicherheit.Programmpruefung"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Programmvorgabe? Programm { get; init; }
 }
 
 /// <summary>Bewertungen von früher nennen ein einzelnes Ziel als Text.</summary>
