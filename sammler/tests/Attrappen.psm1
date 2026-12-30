@@ -372,7 +372,7 @@ $script:abfragen = @()
 function Get-Abfragen { $script:abfragen }
 function Set-Kultur([string]$Name) { [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::new($Name) }
 function New-Ereignis([int]$Id, [string]$Quelle, $Werte, [int]$Stufe = 2, [string]$Sid, [int]$VorStunden = 5) {
-    New-Objekt @{ Id = $Id; ProviderName = $Quelle; TimeCreated = (Get-Date).AddHours(-1 * $VorStunden); UserId = $Sid; Level = [byte]$Stufe; Message = 'GEHEIM Meldungstext'
+    New-Objekt @{ Id = $Id; Version = [byte]2; ProviderName = $Quelle; TimeCreated = (Get-Date).AddHours(-1 * $VorStunden); UserId = $Sid; Level = [byte]$Stufe; Message = 'GEHEIM Meldungstext'
         Properties = @(foreach ($w in $Werte) { New-Objekt @{ Value = $w } }) } }
 function Get-Vorrat([string]$Log) {
     if ($Log -eq 'Application') {
@@ -389,6 +389,7 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 63 'Outlook' @('GEHEIM') 2; New-Ereignis 63 'Outlook' @('GEHEIM') 3
         New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1105'
         New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1106'
+        New-Ereignis 1530 'Microsoft-Windows-User Profiles Service' @("2 user registry handles leaked from \Registry\User\S-1-5-21-1-2-3-1105:`nProcess 2428 (\Device\HarddiskVolume1\Users\erika.muster\beispiel.exe) has opened key \REGISTRY\USER\S-1-5-21-1-2-3-1105`nProcess 99 (\Device\HarddiskVolume1\GEHEIM\zweites.exe) has opened key \REGISTRY\USER\S-1-5-21-1-2-3-1105") 3
         New-Ereignis 1002 'Application Hang' @('GEHEIM.exe'); New-Ereignis 1002 'Application Hang' @('GEHEIM.exe')
         New-Ereignis 77 'Werkzeug erika.muster' @('GEHEIM') 3
     }
@@ -397,6 +398,27 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 7031 'Service Control Manager' @('Beispieldienst_1a2b3c', '1'); New-Ereignis 7009 'Service Control Manager' @('30000', 'Zweitdienst')
         New-Ereignis 1001 'Microsoft-Windows-WER-SystemErrorReporting' @('0x0000009f (0x1, 0x2, 0x3, 0x4)', 'C:\GEHEIM.dmp')
         New-Ereignis 6005 'EventLog' @() 4 '' 30
+        $null41 = @([uint32]0, [uint64]0, [uint64]0, [uint64]0, [uint64]0, [uint32]0)
+        New-Ereignis 41 'Microsoft-Windows-Kernel-Power' (@([uint32]159) + $null41[1..5] + @([uint64]0)) 1
+        New-Ereignis 41 'Microsoft-Windows-Kernel-Power' ($null41 + @([uint64]131728546170882432)) 1
+        New-Ereignis 41 'Microsoft-Windows-Kernel-Power' ($null41 + @([uint64]0)) 1
+        New-Ereignis 7000 'Service Control Manager' @('Beispieldienst', '%%1069'); New-Ereignis 7001 'Service Control Manager' @('Beispieldienst', 'Anderer Dienst', '%%1068')
+        New-Ereignis 1058 'Microsoft-Windows-GroupPolicy' @([uint32]1, [uint32]2, [uint32]0, [uint32]300, [uint32]5, 'GEHEIM Zugriff', '\\SRV-GEHEIM01', 'cn={1}', '\\GEHEIMDOM\SysVol\gpt.ini') 2 'S-1-5-18'
+        New-Ereignis 1058 'Microsoft-Windows-GroupPolicy' @([uint32]1, [uint32]2, [uint32]0, [uint32]300, [uint32]53, 'GEHEIM', '\\SRV-GEHEIM01', 'cn={1}', '\\GEHEIMDOM\SysVol\gpt.ini') 2 'S-1-5-21-1-2-3-1105'
+        New-Ereignis 2004 'Microsoft-Windows-Resource-Exhaustion-Detector' @([uint64]9, 'beispiel.exe', [uint32]4711, 'C:\Users\erika.muster\zweites.exe', [uint32]4712, '', [uint32]0, 'viertes.exe') 3
+        New-Ereignis 153 'disk' @('\Device\Harddisk2\DR2', '0x1') 3
+        New-Ereignis 55 'Ntfs' @('C:', '\Device\GEHEIM')
+        New-Ereignis 55 'Ntfs' @('\\?\Volume{GEHEIM}', '\Device\GEHEIM')
+    }
+    if ($Log -like '*Windows Defender*') {
+        function Fund([int]$Id, [string]$Name, [string]$Aktion, [string]$Code, [string]$Stufe) { New-Ereignis $Id 'Microsoft-Windows-Windows Defender' @('GEHEIM', $Name, '5', $Stufe, 'GEHEIMDOM\erika.muster', 'file:_C:\Users\erika.muster\geheim.docx', $Aktion, $Code) 3 }
+        Fund 1116 'Trojan:Win32/Beispiel.A' '9' '0x00000000' 'Severe'; Fund 1117 'Trojan:Win32/Beispiel.A' '2' '0x00000000' 'Schwerwiegend'
+        Fund 1119 'Trojan:Win32/Beispiel.A' '3' '0x80508022' 'Severe'; Fund 1117 'PUA:Win32/Beispiel' '6' '0x0' 'Low'
+        Fund 1118 'C:\Users\erika.muster\geheim.docx' '77' 'GEHEIM' 'GEHEIM'
+        New-Ereignis 2001 'Microsoft-Windows-Windows Defender' @('GEHEIM', '0x80501004') 2; New-Ereignis 2003 'Microsoft-Windows-Windows Defender' @('GEHEIM', '0x80508007') 2
+        New-Ereignis 3002 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'On Access', '0x80508020') 2
+        New-Ereignis 5013 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection\DisableRealtimeMonitoring = 0x1()') 4
+        New-Ereignis 5013 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\Users\erika.muster = 0x0') 4
     }
     if ($Log -like '*GroupPolicy/Operational') {
         # Drei Anmeldungen. Die letzte 5016 gehört zu einer Aktualisierung im Hintergrund.
@@ -411,6 +433,23 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 26 'Microsoft-FSLogix-Apps' @('LoadProfile failed for erika.muster on \\SRV-GEHEIM01\profile (0x00000020)')
     }
 }
+# So beschreibt Windows die Felder. Ältere Fassungen eines Ereignisses haben andere Felder.
+function Get-Feldvorlagen([string]$Quelle) {
+    $f = switch ($Quelle) {
+        'Microsoft-Windows-Kernel-Power' { @{ 41 = 'BugcheckCode', 'BugcheckParameter1', 'BugcheckParameter2', 'BugcheckParameter3', 'BugcheckParameter4', 'SleepInProgress', 'PowerButtonTimestamp' } }
+        'Microsoft-Windows-GroupPolicy' { @{ 1058 = 'SupportInfo1', 'SupportInfo2', 'ProcessingMode', 'ProcessingTimeInMilliseconds', 'ErrorCode', 'ErrorDescription', 'DCName', 'GPOCNName', 'FilePath' } }
+        'Microsoft-Windows-Resource-Exhaustion-Detector' { @{ 2004 = 'SystemCommitLimit', 'Process_1_Name', 'Process_1_ID', 'Process_2_Name', 'Process_2_ID', 'Process_3_Name', 'Process_3_ID', 'Process_4_Name' } }
+        'Microsoft-Windows-User Profiles Service' { @{ 1530 = @('Detail') } }
+        'Ntfs' { @{ 55 = 'DriveName', 'DeviceName' } }
+        'Microsoft-Windows-Windows Defender' { $x = 'Product Name', 'Threat Name', 'Severity ID', 'Severity Name', 'Detection User', 'Path', 'Action ID', 'Error Code'
+            @{ 1116 = $x; 1117 = $x; 1118 = $x; 1119 = $x; 2001 = 'Product Name', 'Error Code'; 2003 = 'Product Name', 'Error Code'; 3002 = 'Product Name', 'Feature Name', 'Error Code'; 5013 = 'Product Name', 'Value' } }
+        default { @{} }
+    }
+    foreach ($id in $f.Keys) {
+        New-Objekt @{ Id = [long]$id; Version = [byte]0; Template = '<template xmlns="x"><data name="Alt" inType="a"/></template>' }
+        New-Objekt @{ Id = [long]$id; Version = [byte]2; Template = '<template xmlns="x">' + (@($f[$id] | ForEach-Object { "`n  <data name=`"$_`" inType=`"win:UnicodeString`"/>" }) -join '') + '</template>' }
+    }
+}
 function Get-WinEvent {
     [CmdletBinding()] param($LogName, $ListLog, $ListProvider, $FilterXPath, $MaxEvents, [switch]$Oldest, $ComputerName)
     $script:abfragen += New-Objekt @{ Computer = "$ComputerName"; Log = "$LogName$ListLog"; XPath = "$FilterXPath" }
@@ -419,7 +458,8 @@ function Get-WinEvent {
     if ($ComputerName -and $script:lage.NichtErreichbar -contains $ComputerName) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'System.Diagnostics.Eventing.Reader.EventLogException' 'NotSpecified' ([Exception]::new("RPC $ComputerName")))) }
     if ($ListProvider) {
         if ($ListProvider -eq 'Citrix Desktop Service') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'NoMatchingProvidersFound' 'ObjectNotFound' ([Exception]::new('kein Anbieter')))) }
-        return New-Objekt @{ Name = $ListProvider }
+        if ($script:lage.OhneFeldnamen) { return New-Objekt @{ Name = $ListProvider; Events = @() } }
+        return New-Objekt @{ Name = $ListProvider; Events = @(Get-Feldvorlagen $ListProvider) }
     }
     if ($script:lage.LogFehlt -contains $log) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'NoMatchingLogsFound' 'ObjectNotFound' ([Exception]::new('kein Protokoll auf SRV-GEHEIM01')))) }
     if ($script:lage.Gesperrt -contains $log) {

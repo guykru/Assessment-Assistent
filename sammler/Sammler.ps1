@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.8'
+$script:Version = '1.9'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -425,19 +425,21 @@ $script:Ereignisliste = @(
     @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(45, 59); Art = 'Addin' }
     @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
     @{ Quelle = 'Microsoft Office 16'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
-    @{ Quelle = 'Microsoft-Windows-User Profiles Service'; Protokoll = 'Application'; Ids = @(1511, 1530, 1542); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-User Profiles Service'; Protokoll = 'Application'; Ids = @(1511, 1530, 1542); Art = 'Profil' }
     @{ Quelle = 'Citrix Desktop Service'; Protokoll = 'Application'; Ids = @(1001, 1002, 1017, 1022); Art = 'Zahl' }
-    @{ Quelle = 'Microsoft-Windows-Kernel-Power'; Protokoll = 'System'; Ids = @(41); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Kernel-Power'; Protokoll = 'System'; Ids = @(41); Art = 'Neustart' }
     @{ Quelle = 'EventLog'; Protokoll = 'System'; Ids = @(6008); Art = 'Zahl' }
+    # Starts des Systems: Damit erkennt die App, was kurz nach einem Start geschah
+    @{ Quelle = 'EventLog'; Protokoll = 'System'; Ids = @(6005); Art = 'Zahl' }
     @{ Quelle = 'Microsoft-Windows-WER-SystemErrorReporting'; Protokoll = 'System'; Ids = @(1001); Art = 'Bluescreen' }
     @{ Quelle = 'Service Control Manager'; Protokoll = 'System'; Ids = @(7000, 7001, 7009, 7011, 7022, 7031, 7034); Art = 'Dienst' }
-    @{ Quelle = 'Microsoft-Windows-Resource-Exhaustion-Detector'; Protokoll = 'System'; Ids = @(2004); Art = 'Zahl' }
-    @{ Quelle = 'Microsoft-Windows-GroupPolicy'; Protokoll = 'System'; Ids = @(1058, 1129); Art = 'Zahl' }
+    @{ Quelle = 'Microsoft-Windows-Resource-Exhaustion-Detector'; Protokoll = 'System'; Ids = @(2004); Art = 'Speicher' }
+    @{ Quelle = 'Microsoft-Windows-GroupPolicy'; Protokoll = 'System'; Ids = @(1058, 1129); Art = 'Richtlinie' }
     @{ Quelle = 'NETLOGON'; Protokoll = 'System'; Ids = @(5719); Art = 'Netlogon' }
-    @{ Quelle = 'disk'; Protokoll = 'System'; Ids = @(153); Art = 'Zahl' }
-    @{ Quelle = 'Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Zahl' }
-    @{ Quelle = 'Microsoft-Windows-Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Zahl' }
-    @{ Quelle = 'Microsoft-Windows-Windows Defender'; Protokoll = $script:LogDefender; Ids = @(1008, 1116, 1118, 1119, 2001, 2003, 3002, 5001, 5007, 5008, 5010, 5012, 5013); Art = 'Zahl' }
+    @{ Quelle = 'disk'; Protokoll = 'System'; Ids = @(153); Art = 'Datentraeger' }
+    @{ Quelle = 'Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Dateisystem' }
+    @{ Quelle = 'Microsoft-Windows-Ntfs'; Protokoll = 'System'; Ids = @(55); Art = 'Dateisystem' }
+    @{ Quelle = 'Microsoft-Windows-Windows Defender'; Protokoll = $script:LogDefender; Ids = @(1008, 1116, 1117, 1118, 1119, 2001, 2003, 3002, 5001, 5007, 5008, 5010, 5012, 5013); Art = 'Defender' }
     @{ Quelle = 'Microsoft-FSLogix-Apps'; Protokoll = $script:LogFSLogix; Ids = @(26); Art = 'FSLogix' }
 )
 
@@ -503,6 +505,41 @@ function Get-Feld($Ereignis, [int]$Nr) {
     $null
 }
 
+# Windows beschreibt zu jeder Quelle die Felder ihrer Ereignisse. Über den Namen findet sich das Feld in jeder Fassung.
+$script:Feldnummern = @{}; $script:Feldziel = @{}
+function Get-Feldnummern([string]$Quelle, [hashtable]$Ziel) {
+    $r = @{}
+    try {
+        foreach ($e in @((Get-WinEvent @Ziel -ListProvider $Quelle).Events)) {
+            $namen = @{}; $nr = 0
+            foreach ($t in @([regex]::Matches("$($e.Template)", '<data name="([^"]+)"'))) { $namen[$t.Groups[1].Value] = $nr; $nr++ }
+            $r["$($e.Id)|$($e.Version)"] = $namen
+        }
+    }
+    catch { $r = @{} }
+    $r
+}
+# Leer, wenn Windows das Feld nicht kennt
+function Get-Feldwert($Ereignis, [string]$Name) {
+    $q = "$($Ereignis.ProviderName)"
+    if (-not $script:Feldnummern.ContainsKey($q)) { $script:Feldnummern[$q] = Get-Feldnummern $q $script:Feldziel }
+    $namen = $script:Feldnummern[$q]["$($Ereignis.Id)|$($Ereignis.Version)"]
+    if ($namen -and $namen.ContainsKey($Name)) { return Get-Feld $Ereignis $namen[$Name] }
+    $null
+}
+
+function Get-Dienstfehler($Wert) { if ("$Wert" -match '^%%(\d{1,5})$') { return $Matches[1] }; '' }
+
+# Die Nummern der Stufen sind nicht eindeutig dokumentiert, deshalb der Name. Unbekannte Namen bleiben leer.
+function Get-Fundstufe([string]$Name) {
+    switch -Regex ($Name) { '^(Low|Niedrig)$' { return 'niedrig' } '^(Moderate|Mittel)$' { return 'mittel' } '^(High|Hoch)$' { return 'hoch' } '^(Severe|Schwerwiegend)$' { return 'schwerwiegend' } }
+    ''
+}
+# Nummern laut Microsoft, Klasse MSFT_MpPreference
+function Get-Fundaktion([string]$Nummer) {
+    switch ($Nummer) { '1' { 'Bereinigen' } '2' { 'Quarantäne' } '3' { 'Entfernen' } '6' { 'Zulassen' } '9' { 'keine' } '10' { 'Blockieren' } default { 'andere' } }
+}
+
 function Get-Versionsnummer($Wert) { if ("$Wert" -replace ',\s*', '.' -match '^\d+(\.\d+){0,3}') { return $Matches[0] }; '' }
 
 # Teilt den Grund ein, aus dem Outlook ein Add-in abgeschaltet hat. Der Text selbst wird nicht übernommen.
@@ -516,7 +553,7 @@ function Get-Abschaltgrund([string]$Text) {
 
 # Liefert zu einem Ereignis eine oder mehrere Zeilen mit bereinigten Feldern. Freitext wird nie übernommen.
 function Get-Zeilen($Ereignis, [string]$Art) {
-    $z = @{ Programm = ''; Modul = ''; Code = ''; Textklasse = ''; Ms = 0; ProgrammVersion = ''; ModulVersion = ''; Name = ''; Datei = ''; Grund = ''; Pfad = '' }
+    $z = @{ Programm = ''; Modul = ''; Code = ''; Textklasse = ''; Ms = 0; ProgrammVersion = ''; ModulVersion = ''; Name = ''; Datei = ''; Grund = ''; Pfad = ''; Einstufung = '' }
     switch ($Art) {
         'Absturz' {
             $z.Programm = Get-Dateiname (Get-Feld $Ereignis 0); $z.Modul = Get-Dateiname (Get-Feld $Ereignis 3)
@@ -536,6 +573,55 @@ function Get-Zeilen($Ereignis, [string]$Art) {
             $nr = 0; if ($Ereignis.Id -eq 7009 -or $Ereignis.Id -eq 7011) { $nr = 1 }
             # Dienste pro Benutzer tragen einen Sitzungsanhang
             $z.Programm = (Get-Bereinigt "$(Get-Feld $Ereignis $nr)") -replace '_[0-9a-f]{4,}$', ''
+            # 7001 nennt zuerst den Dienst, auf den gewartet wird
+            if ($Ereignis.Id -eq 7000) { $z.Code = Get-Dienstfehler (Get-Feld $Ereignis 1) }
+            if ($Ereignis.Id -eq 7001) { $z.Name = (Get-Bereinigt "$(Get-Feld $Ereignis 1)") -replace '_[0-9a-f]{4,}$', ''; $z.Code = Get-Dienstfehler (Get-Feld $Ereignis 2) }
+        }
+        'Neustart' {
+            $code = Get-Feldwert $Ereignis 'BugcheckCode'; $knopf = Get-Feldwert $Ereignis 'PowerButtonTimestamp'
+            if ($null -ne $code) {
+                if ($code -ne 0) { $z.Grund = 'Bluescreen'; $z.Code = '0x{0:X8}' -f $code }
+                elseif ($knopf) { $z.Grund = 'Einschaltknopf' }
+                else { $z.Grund = 'keine Angabe' }
+            }
+        }
+        'Richtlinie' {
+            $code = Get-Feldwert $Ereignis 'ErrorCode'
+            if ("$code" -match '^\d+$') { $z.Code = "$code" }
+            if ($Ereignis.Id -eq 1058 -and $z.Code) { $z.Grund = 'Benutzer'; if ("$($Ereignis.UserId)" -eq 'S-1-5-18') { $z.Grund = 'Computer' } }
+        }
+        'Speicher' { $z.Name = @(foreach ($nr in 1..3) { Get-Dateiname (Get-Feldwert $Ereignis "Process_${nr}_Name") }) -ne '' -join ', ' }
+        'Profil' {
+            if ($Ereignis.Id -eq 1530) {
+                # Der Text nennt auch SID und Pfad. Übernommen wird nur der Dateiname in der Klammer.
+                $dateien = @([regex]::Matches("$(Get-Feldwert $Ereignis 'Detail')", '\((\\Device\\[^\r\n]+?\.\w{2,4})\)') | ForEach-Object { Get-Dateiname $_.Groups[1].Value })
+                $z.Name = @($dateien | Sort-Object -Unique | Select-Object -First 3) -join ', '
+            }
+        }
+        'Datentraeger' { if ("$(Get-Feld $Ereignis 0)" -match 'Harddisk(\d{1,4})\\') { $z.Name = "Datenträger $($Matches[1])" } }
+        'Dateisystem' { if ("$(Get-Feldwert $Ereignis 'DriveName')" -match '^[A-Za-z]:$') { $z.Name = $Matches[0].ToUpper() } }
+        'Defender' {
+            if ("$(Get-Feldwert $Ereignis 'Error Code')" -match '^0x([0-9a-fA-F]{8})$' -and $Matches[1] -ne '00000000') { $z.Code = '0x' + $Matches[1].ToUpper() }
+            switch ($Ereignis.Id) {
+                2001 { $z.Grund = 'Signaturen' }
+                2003 { $z.Grund = 'Engine' }
+                3002 { if ("$(Get-Feldwert $Ereignis 'Feature Name')" -match '^[\w ,-]{1,60}$') { $z.Name = Get-Bereinigt $Matches[0] } }
+                5013 {
+                    # «Schlüssel\Name = Wert». Ein Ausschluss trägt den Pfad im Namen.
+                    $wert = "$(Get-Feldwert $Ereignis 'Value')"
+                    if ($wert -match '(?i)exclusion') { $z.Name = 'Ausschluss' }
+                    elseif ($wert -match '^HK[^=]*\\(\w+)\s*=') { $z.Name = $Matches[1] }
+                }
+                { $_ -in 1008, 1116, 1117, 1118, 1119 } {
+                    # So benennt Microsoft einen Fund: «Art:Plattform/Familie». Alles andere könnte ein Pfad sein.
+                    if ("$(Get-Feldwert $Ereignis 'Threat Name')" -match '^[A-Za-z]{3,}:\w+/[\w.!@&#-]+$') { $z.Name = $Matches[0] }
+                    $z.Einstufung = Get-Fundstufe "$(Get-Feldwert $Ereignis 'Severity Name')"
+                    if ($Ereignis.Id -ne 1116) {
+                        $aktion = Get-Feldwert $Ereignis 'Action ID'; if ($null -eq $aktion) { $aktion = Get-Feldwert $Ereignis 'Cleaning Action Index' }
+                        if ($null -ne $aktion) { $z.Grund = Get-Fundaktion "$aktion" }
+                    }
+                }
+            }
         }
         'Netlogon' {
             foreach ($p in @($Ereignis.Properties)) {
@@ -563,7 +649,7 @@ function Get-Zeilen($Ereignis, [string]$Art) {
                 if ($Ereignis.Id -eq 59) { $grund = Get-Abschaltgrund $teil }
                 $ms = 0; if ($teil -match '(?im)^\s*(Boot Time|Time Taken)[^:\r\n]*:\s*(\d{1,9})') { $ms = [int]$Matches[2] }
                 @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $ms
-                    ProgrammVersion = ''; ModulVersion = ''; Name = $name; Datei = Get-Dateiname $pfad; Grund = $grund; Pfad = $pfad }
+                    ProgrammVersion = ''; ModulVersion = ''; Name = $name; Datei = Get-Dateiname $pfad; Grund = $grund; Pfad = $pfad; Einstufung = '' }
             }
             return
         }
@@ -609,6 +695,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
         $ziel = @{ ComputerName = $Computer }
         $netz = Get-Netzfehler $Computer 'Worker'; if ($netz) { return New-NichtGelesen $netz }
     }
+    $script:Feldnummern = @{}; $script:Feldziel = $ziel
     $jetzt = Get-Date; $von = $jetzt.AddDays(-1 * $Tage)
     $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0; $pfade = @{}
 
@@ -641,11 +728,13 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             param($e)
             $stufe = Get-Stufe $e.Level
             foreach ($z in @(Get-Zeilen $e $q.Art)) {
-                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse, $z.ProgrammVersion, $z.ModulVersion, $z.Datei, $z.Grund) -join '|'
+                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse, $z.ProgrammVersion, $z.ModulVersion, $z.Datei, $z.Grund, $z.Einstufung) -join '|'
+                # Der Name eines Add-ins hängt schon am Programm
+                if ($q.Art -ne 'Addin') { $k += "|$($z.Name)" }
                 if (-not $gruppen[$k]) {
                     $gruppen[$k] = [ordered]@{ Quelle = $q.Quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
                         Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated
-                        ProgrammVersion = $z.ProgrammVersion; ModulVersion = $z.ModulVersion; Name = $z.Name; Datei = $z.Datei; Grund = $z.Grund; Zeitpunkte = @() }
+                        ProgrammVersion = $z.ProgrammVersion; ModulVersion = $z.ModulVersion; Name = $z.Name; Datei = $z.Datei; Grund = $z.Grund; Einstufung = $z.Einstufung; Zeitpunkte = @() }
                     $benutzer[$k] = @{}
                 }
                 $g = $gruppen[$k]; $g.Anzahl++
@@ -2091,7 +2180,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
     @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016', 'Get-CimInstance' }
-    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkt'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
+    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Neustarts, Dienste und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Defender: Name des Funds, Aktion und Fehlercode, ohne Datei. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkt'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
 function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {

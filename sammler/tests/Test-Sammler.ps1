@@ -226,12 +226,33 @@ $g = @(Gruppe 59)
 Pruefe 'Outlook 59: Grund eingeteilt, ohne Text' ($g.Count -eq 3 -and (@($g | ForEach-Object { $_.Grund } | Sort-Object) -join ',') -eq 'Absturz,langsam,nicht eingeordnet' -and $g[0].Name -eq 'Beispiel Archiv' -and $j -notmatch 'close slowly')
 $a = @($x.Addins | Where-Object { $_.Datei -eq 'beispiel-addin.dll' }); $a2 = @($x.Addins | Where-Object { $_.Datei -eq 'fehlt.dll' })
 Pruefe 'Add-ins: Version und Hersteller der Datei, nicht lesbar bleibt leer' (@($x.Addins).Count -eq 2 -and $a[0].Version -eq '3.1.0' -and $a[0].Hersteller -eq 'Muster Software' -and $a2.Count -eq 1 -and $a2[0].Version -eq '' -and $e.Status -eq 'gelesen')
+function Angaben([int]$Id) { @(Gruppe $Id | ForEach-Object { "$($_.Code)|$($_.Grund)|$($_.Name)|$($_.Einstufung)" } | Sort-Object) -join ' ; ' }
+function Gleich([string]$Name, [string]$Ist, [string]$Soll) { Pruefe "$Name$(if ($Ist -ne $Soll) { " (ist: $Ist)" })" ($Ist -eq $Soll) }
+Gleich 'Neustart: Stoppcode, Einschaltknopf oder keine Angabe' (Angaben 41) '|Einschaltknopf|| ; |keine Angabe|| ; 0x0000009F|Bluescreen||'
+Gleich 'Dienst startet nicht: Fehlercode' (Angaben 7000) '1069|||'
+Gleich 'Dienst wartet auf einen anderen: dessen Name' (Angaben 7001) '1068||Anderer Dienst|'
+Gleich 'Gruppenrichtlinie: Fehlercode, Computer oder Benutzer' (Angaben 1058) '5|Computer|| ; 53|Benutzer||'
+Gleich 'Speicher: Dateinamen der grössten Verbraucher' (Angaben 2004) '||beispiel.exe, zweites.exe|'
+Gleich 'Profil: Dateinamen der Programme' (Angaben 1530) '||beispiel.exe, zweites.exe|'
+Gleich 'Datenträger: Nummer' (Angaben 153) '||Datenträger 2|'
+Gleich 'Dateisystem: nur der Laufwerksbuchstabe' (Angaben 55) '||| ; ||C:|'
+Gleich 'Defender: Fund und Stufe' (Angaben 1116) '||Trojan:Win32/Beispiel.A|schwerwiegend'
+Gleich 'Defender: Aktion gelungen oder nur zugelassen' (Angaben 1117) '|Quarantäne|Trojan:Win32/Beispiel.A|schwerwiegend ; |Zulassen|PUA:Win32/Beispiel|niedrig'
+Gleich 'Defender: Aktion gescheitert, mit Code' (Angaben 1119) '0x80508022|Entfernen|Trojan:Win32/Beispiel.A|schwerwiegend'
+Gleich 'Defender: ein Pfad ist kein Fund' (Angaben 1118) '|andere||'
+Gleich 'Defender: Update' ((Angaben 2001) + ' ; ' + (Angaben 2003)) '0x80501004|Signaturen|| ; 0x80508007|Engine||'
+Gleich 'Defender: ausgefallene Funktion' (Angaben 3002) '0x80508020||On Access|'
+Gleich 'Defender: blockierte Einstellung, Ausschluss ohne Pfad' (Angaben 5013) '||Ausschluss| ; ||DisableRealtimeMonitoring|'
+Pruefe 'Starts des Systems mit Zeitpunkt' (@(@(Gruppe 6005)[0].Zeitpunkte).Count -eq 1)
 Pruefe 'Weitere: ohne Ereignisse der festen Liste' (-not @($x.Weitere | Where-Object { $_.Id -in 1000, 63, 5719 }))
 Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users')
 Pruefe 'Zeitraum: gewählt und voll gelesen' ($x.TageGewaehlt -eq 14 -and $x.Protokolle[0].TageGelesen -eq 14 -and $x.LetzterStart)
 $c = @($x.Quellen | Where-Object { $_.Quelle -eq 'Citrix Desktop Service' })
 Pruefe 'Unbekannter Anbieter: nicht gelesen statt null Ereignisse' ($c[0].Gelesen -eq $false -and $c[0].Grund -eq 'Quelle auf diesem System nicht vorhanden')
 Pruefe 'Quellen mit null Ereignissen gelten als gelesen' (@($x.Quellen | Where-Object { $_.Quelle -eq 'disk' })[0].Gelesen -eq $true)
+
+Set-Lage @{ OhneFeldnamen = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten
+Pruefe 'Ohne Feldnamen: Angaben leer, keine Lücke' ($e.Status -eq 'gelesen' -and (Angaben 41) -eq '|||' -and @(Gruppe 41)[0].Anzahl -eq 3 -and @(Gruppe 1116).Count -eq 1)
 
 Set-Lage @{ Abstuerze = 25 }; $x = (Read-Ereignis 14 '').Daten; $g = @(Gruppe 1000)[0]
 Pruefe 'Zeitpunkte: höchstens 20, neuste zuerst' ($g.Anzahl -eq 25 -and @($g.Zeitpunkte).Count -eq 20 -and $g.Zeitpunkte[0] -eq $g.Letzte -and $g.Zeitpunkte[0] -gt $g.Zeitpunkte[19] -and $g.Zeitpunkte[19] -gt $g.Erste)
@@ -880,7 +901,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { "$zeile$(Get-Wahlzeile $true)$(Get-Ergebniszeile)" -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'gpo' = 'Read-Gpo'
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo'
         'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '

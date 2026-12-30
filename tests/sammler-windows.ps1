@@ -43,18 +43,24 @@ try {
 }
 finally { Remove-Item -LiteralPath $ziel -Recurse -Force }
 
-# 2a. Feldnamen, die Windows zu den Ereignissen mitliefert
-$felder = [ordered]@{ 'Microsoft-Windows-Kernel-Power' = 41; 'Service Control Manager' = 7000, 7001; 'Microsoft-Windows-GroupPolicy' = 1058, 1129; 'Microsoft-Windows-Resource-Exhaustion-Detector' = 2004
-    'Microsoft-Windows-User Profiles Service' = 1530; 'disk' = 153; 'Microsoft-Windows-Ntfs' = 55; 'Ntfs' = 55; 'Microsoft-Windows-Windows Defender' = 1008, 1116, 1117, 1118, 1119, 2001, 2003, 3002, 5013 }
-foreach ($q in $felder.Keys) {
-    try { $l = Get-WinEvent -ListProvider $q } catch { Write-Host "$q fehlt: $($_.Exception.Message)"; continue }
-    foreach ($id in $felder[$q]) { foreach ($v in @($l.Events | Where-Object { $_.Id -eq $id })) { Write-Host "$q $id v$($v.Version): $($v.Template -replace '\s+', ' ')" } }
-}
-
 # 2b. Verwaltungsserver mit einer Freigabe auf diesem Rechner. Ohne Verzeichnis darf nichts als verwaist gelten.
 . "$wurzel\sammler\Sammler.ps1"
 $a = @(Get-Addindateien @("$env:SystemRoot\System32\kernel32.dll", 'C:\gibt-es-nicht\fehlt.dll'))
 Pruefe 'Datei eines Add-ins: Version und Hersteller, eine fehlende bleibt leer' ($a.Count -eq 2 -and $a[0].Version -match '^\d+\.\d+' -and $a[0].Hersteller -match 'Microsoft' -and $a[1].Datei -eq 'fehlt.dll' -and $a[1].Version -eq '')
+# Heisst ein Feld auf diesem Windows anders, bliebe die Angabe im ZIP leer, ohne dass es jemand merkt
+$felder = [ordered]@{ 'Microsoft-Windows-Kernel-Power|41' = 'BugcheckCode', 'PowerButtonTimestamp'; 'Microsoft-Windows-GroupPolicy|1058' = 'ErrorCode'; 'Microsoft-Windows-GroupPolicy|1129' = 'ErrorCode'
+    'Microsoft-Windows-Resource-Exhaustion-Detector|2004' = 'Process_1_Name', 'Process_3_Name'; 'Microsoft-Windows-User Profiles Service|1530' = 'Detail'; 'Ntfs|55' = 'DriveName'
+    'Microsoft-Windows-Windows Defender|1008' = 'Threat Name', 'Severity Name', 'Cleaning Action Index', 'Error Code'; 'Microsoft-Windows-Windows Defender|2001' = 'Error Code'; 'Microsoft-Windows-Windows Defender|2003' = 'Error Code'
+    'Microsoft-Windows-Windows Defender|3002' = 'Feature Name', 'Error Code'; 'Microsoft-Windows-Windows Defender|5013' = 'Value' }
+foreach ($id in 1116, 1117, 1118, 1119) { $felder["Microsoft-Windows-Windows Defender|$id"] = 'Threat Name', 'Severity Name', 'Action ID', 'Error Code' }
+foreach ($k in $felder.Keys) {
+    $q, $id = $k -split '\|'; $n = Get-Feldnummern $q @{}
+    $fassung = @($n.Keys | Where-Object { $_ -like "$id|*" } | Sort-Object { [int]($_ -split '\|')[1] })[-1]
+    $fehlt = @($felder[$k] | Where-Object { -not $fassung -or -not $n[$fassung].ContainsKey($_) })
+    Pruefe "Felder von $q $id $($fehlt -join ', ')" ($fehlt.Count -eq 0)
+}
+$script:Feldnummern = @{}; $start = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-Kernel-General'; Id = 12 } -MaxEvents 1
+Pruefe 'Ein Feld eines echten Ereignisses wird über seinen Namen gefunden' ("$(Get-Feldwert $start 'MajorVersion')" -eq '10')
 $ordner = Join-Path ([IO.Path]::GetTempPath()) "container-$([guid]::NewGuid().ToString('N'))"
 $null = New-Item -ItemType Directory -Path "$ordner\S-1-5-21-1-2-3-1105_beispiel" -Force
 try {

@@ -134,6 +134,7 @@ Ergebnis im Ordner des Sammlers
 
 Nicht im ZIP
   Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
+  Meldet Defender Schadsoftware, steht nur ihr Name im ZIP, nicht die Datei und nicht ihr Ort.
   Benutzer erscheinen nur als Nummer. Einzige Ausnahme: Aus Active Directory und Entra ID
   stehen die Anmeldenamen betroffener Konten im ZIP, zum Beispiel von Administratoren oder
   von Konten ohne sicheres Kennwort. Von Ausnahmen im bedingten Zugriff steht nur die Zahl
