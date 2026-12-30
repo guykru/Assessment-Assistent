@@ -1085,9 +1085,18 @@ async function durchlauf(page, app) {
   await band.waitFor();
   await text('Im Demo-Modus sind Updates gesperrt.');
   assert.equal(await page.getByRole('button', { name: 'Nach Updates suchen' }).count(), 0);
-  await klick('Demo-Daten zurücksetzen');
-  await klick('Zurücksetzen');
-  await titel('Wo stehen die Kunden?');
+  // Die alte Seite darf nicht mehr zeichnen: Ihre Anfragen gälten dem alten Bestand, und sie würde ein zweites Mal neu laden
+  const alteAnfragen = [], merke = a => { if (a.status() === 409) alteAnfragen.push(a.url()); };
+  page.on('response', merke);
+  for (let i = 0; i < 3; i++) {
+    await menue('Einstellungen').click();
+    await titel('Einstellungen');
+    await klick('Demo-Daten zurücksetzen');
+    await klick('Zurücksetzen');
+    await titel('Wo stehen die Kunden?');
+  }
+  page.off('response', merke);
+  assert.deepEqual(alteAnfragen, []);
   await inSpalte('In Bewertung', 'Muster AG');
   // Ein zweites Fenster bleibt auf einer erfundenen Akte stehen
   const altes = await page.context().newPage();
@@ -1263,7 +1272,7 @@ async function durchlauf(page, app) {
     alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
     alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
     try { await durchlauf(page, app); }
-    catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
+    catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
     console.log('Durchlauf grün');
   } catch (e) {
