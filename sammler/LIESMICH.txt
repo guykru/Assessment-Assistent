@@ -139,6 +139,7 @@ Nicht im ZIP
   von Konten ohne sicheres Kennwort. Von Ausnahmen im bedingten Zugriff steht nur die Zahl
   im ZIP. Steht in einer Gruppenrichtlinie ein Kennwort, nennt
   der Sammler nur die Richtlinie, nie das Kennwort. Von FSLogix-Containern stehen nur Zahlen im ZIP,
-  keine Ordner- und Dateinamen. Von Zertifikaten steht nur der öffentliche Teil
+  keine Ordner- und Dateinamen. Von Add-ins für Outlook stehen Name, Dateiname, Version und
+  Hersteller im ZIP, nie der Pfad. Von Zertifikaten steht nur der öffentliche Teil
   im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
   Diensten und Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.

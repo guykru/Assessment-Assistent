@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.7'
+$script:Version = '1.8'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -291,8 +291,10 @@ function Read-Version {
             try {
                 $v = Get-ItemProperty -LiteralPath $k.PSPath
                 if ($v.DisplayName) {
+                    # Windows Installer schreibt das Datum als 20261214, andere Programme teils frei
+                    $seit = ''; if ("$($v.InstallDate)" -match '^(20\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$') { $seit = $Matches[1] + '-' + $Matches[2] + '-' + $Matches[3] }
                     $programme += [ordered]@{ Name = Get-Einfach $v.DisplayName; Version = Get-Einfach $v.DisplayVersion
-                        Hersteller = Get-Einfach $v.Publisher; Bit32 = ($wurzel -like '*WOW6432*') }
+                        Hersteller = Get-Einfach $v.Publisher; Bit32 = ($wurzel -like '*WOW6432*'); InstalliertAm = $seit }
                 }
             }
             catch { $fehlt++ }
@@ -413,6 +415,7 @@ $script:LogFSLogix = 'Microsoft-FSLogix-Apps/Operational'
 $script:Protokolle = 'Application', 'System', $script:LogDefender, $script:LogFSLogix
 $script:MaxProQuelle = 5000
 $script:MaxWeitere = 20000
+$script:MaxZeitpunkte = 20
 
 # Feste Liste. «Art» bestimmt, welche Felder übernommen werden. «Zahl» heisst: nur zählen.
 $script:Ereignisliste = @(
@@ -500,12 +503,24 @@ function Get-Feld($Ereignis, [int]$Nr) {
     $null
 }
 
+function Get-Versionsnummer($Wert) { if ("$Wert" -replace ',\s*', '.' -match '^\d+(\.\d+){0,3}') { return $Matches[0] }; '' }
+
+# Teilt den Grund ein, aus dem Outlook ein Add-in abgeschaltet hat. Der Text selbst wird nicht übernommen.
+function Get-Abschaltgrund([string]$Text) {
+    if ($Text -notmatch '(?im)^[^:\r\n]*(Reason|Grund)[^:\r\n]*:\s*([^\r\n]+)') { return 'nicht eingeordnet' }
+    $t = $Matches[2]
+    if ($t -match '(?i)crash|absturz|abgestürzt') { return 'Absturz' }
+    if ($t -match '(?i)slow|langsam') { return 'langsam' }
+    'nicht eingeordnet'
+}
+
 # Liefert zu einem Ereignis eine oder mehrere Zeilen mit bereinigten Feldern. Freitext wird nie übernommen.
 function Get-Zeilen($Ereignis, [string]$Art) {
-    $z = @{ Programm = ''; Modul = ''; Code = ''; Textklasse = ''; Ms = 0 }
+    $z = @{ Programm = ''; Modul = ''; Code = ''; Textklasse = ''; Ms = 0; ProgrammVersion = ''; ModulVersion = ''; Name = ''; Datei = ''; Grund = ''; Pfad = '' }
     switch ($Art) {
         'Absturz' {
             $z.Programm = Get-Dateiname (Get-Feld $Ereignis 0); $z.Modul = Get-Dateiname (Get-Feld $Ereignis 3)
+            $z.ProgrammVersion = Get-Versionsnummer (Get-Feld $Ereignis 1); $z.ModulVersion = Get-Versionsnummer (Get-Feld $Ereignis 4)
             $c = Get-Feld $Ereignis 6
             if ($c -is [string]) { $c = $c -replace '^0x', '' } elseif ($null -ne $c) { $c = '{0:x8}' -f $c }
             if ($c -match '^[0-9a-fA-F]{1,8}$') { $z.Code = '0x' + $c.ToUpper().PadLeft(8, '0') }
@@ -536,16 +551,37 @@ function Get-Zeilen($Ereignis, [string]$Art) {
         }
         'Addin' {
             # Pro Add-in ein Abschnitt, der bis zum nächsten ProgID reicht
-            $teile = @("$(Get-Feld $Ereignis 0)" -split '(?im)^\s*ProgID\s*:' | Select-Object -Skip 1)
+            $abschnitte = @("$(Get-Feld $Ereignis 0)" -split '(?im)^\s*ProgID\s*:'); $teile = @($abschnitte | Select-Object -Skip 1)
             if ($teile.Count -eq 0) { $z.Textklasse = 'nicht erkannt'; return $z }
+            # Bei 45 steht der Name vor dem ProgID, bei 59 danach
+            $namensmuster = '(?im)^\s*Name\s*:\s*([^\r\n]+)'; $davor = $abschnitte[0] -match $namensmuster; $nr = -1
             foreach ($teil in $teile) {
+                $nr++; $name = ''; $pfad = ''; $grund = ''
+                $beiName = $teil; if ($davor) { $beiName = $abschnitte[$nr] }
+                if ($beiName -match $namensmuster) { $name = Get-Bereinigt $Matches[1].Trim() }
+                if ($teil -match '(?im)^\s*Location\s*:\s*([^\r\n]+)') { $pfad = $Matches[1].Trim() }
+                if ($Ereignis.Id -eq 59) { $grund = Get-Abschaltgrund $teil }
                 $ms = 0; if ($teil -match '(?im)^\s*(Boot Time|Time Taken)[^:\r\n]*:\s*(\d{1,9})') { $ms = [int]$Matches[2] }
-                @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $ms }
+                @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $ms
+                    ProgrammVersion = ''; ModulVersion = ''; Name = $name; Datei = Get-Dateiname $pfad; Grund = $grund; Pfad = $pfad }
             }
             return
         }
     }
     $z
+}
+
+# Version und Hersteller der Dateien von Add-ins. Nur auf Laufwerken des gelesenen Systems, nie auf Freigaben.
+# Der Pfad kann einen Benutzernamen enthalten und bleibt deshalb im Speicher.
+function Get-Addindateien([string[]]$Pfade) {
+    $gesehen = @{}
+    foreach ($p in $Pfade) {
+        $a = [ordered]@{ Datei = Get-Dateiname $p; Version = ''; Hersteller = '' }
+        try { $i = (Get-Item -LiteralPath $p).VersionInfo; $a.Version = Get-Versionsnummer $i.FileVersion; $a.Hersteller = Get-Bereinigt "$($i.CompanyName)".Trim() }
+        catch { $a.Version = ''; $a.Hersteller = '' }
+        $k = "$($a.Datei)|$($a.Version)|$($a.Hersteller)"
+        if (-not $gesehen[$k]) { $gesehen[$k] = 1; $a }
+    }
 }
 
 # Liest ein Protokoll und ruft pro Ereignis $Aktion auf. Liefert Anzahl und Grund einer Lücke.
@@ -574,7 +610,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
         $netz = Get-Netzfehler $Computer 'Worker'; if ($netz) { return New-NichtGelesen $netz }
     }
     $jetzt = Get-Date; $von = $jetzt.AddDays(-1 * $Tage)
-    $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0
+    $luecken = @(); $quellen = @(); $staende = [ordered]@{}; $gruppen = [ordered]@{}; $benutzer = @{}; $weitere = [ordered]@{}; $anzahl = 0; $pfade = @{}
 
     foreach ($p in $script:Protokolle) {
         $s = $staende[$p] = Get-Protokollstand $p $ziel
@@ -605,15 +641,20 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             param($e)
             $stufe = Get-Stufe $e.Level
             foreach ($z in @(Get-Zeilen $e $q.Art)) {
-                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse) -join '|'
+                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse, $z.ProgrammVersion, $z.ModulVersion, $z.Datei, $z.Grund) -join '|'
                 if (-not $gruppen[$k]) {
                     $gruppen[$k] = [ordered]@{ Quelle = $q.Quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
-                        Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated }
+                        Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated
+                        ProgrammVersion = $z.ProgrammVersion; ModulVersion = $z.ModulVersion; Name = $z.Name; Datei = $z.Datei; Grund = $z.Grund; Zeitpunkte = @() }
                     $benutzer[$k] = @{}
                 }
                 $g = $gruppen[$k]; $g.Anzahl++
                 if ($e.TimeCreated -lt $g.Erste) { $g.Erste = $e.TimeCreated }
                 if ($e.TimeCreated -gt $g.Letzte) { $g.Letzte = $e.TimeCreated }
+                if ($g.Zeitpunkte.Count -lt $script:MaxZeitpunkte -or $e.TimeCreated -gt $g.Zeitpunkte[-1]) {
+                    $g.Zeitpunkte = @($g.Zeitpunkte + @($e.TimeCreated) | Sort-Object -Descending | Select-Object -First $script:MaxZeitpunkte)
+                }
+                if ($z.Pfad -match '^[A-Za-z]:\\') { $pfade[$z.Pfad] = 1 }
                 if ($z.Ms -gt $g.MaxMillisekunden) { $g.MaxMillisekunden = $z.Ms }
                 # Benutzer nur zählen, die SID wird nicht übernommen
                 if ("$($e.UserId)" -match '^S-1-(5-21|12-1)-') { $benutzer[$k]["$($e.UserId)"] = 1; $g.AnzahlBenutzer = $benutzer[$k].Count }
@@ -631,7 +672,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
         }
     }
 
-    # Alle übrigen Warnungen und Fehler: nur Quelle, ID, Stufe und Anzahl
+    # Alle übrigen Warnungen und Fehler: nur Quelle, ID, Stufe, Anzahl, erster und letzter Zeitpunkt
     $fest = @{}; foreach ($q in $script:Ereignisliste) { foreach ($id in $q.Ids) { $fest["$($q.Quelle)|$id"] = 1 } }
     foreach ($s in $staende.Values) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
@@ -641,8 +682,10 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             param($e)
             if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
             $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
-            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0 } }
-            $weitere[$k].Anzahl++
+            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated } }
+            $w = $weitere[$k]; $w.Anzahl++
+            if ($e.TimeCreated -lt $w.Erste) { $w.Erste = $e.TimeCreated }
+            if ($e.TimeCreated -gt $w.Letzte) { $w.Letzte = $e.TimeCreated }
         }
         if ($r.Grund) { $s.Grund = "Weitere Warnungen und Fehler: $($r.Grund)"; $luecken += "$($s.Name): $($r.Grund)" }
     }
@@ -652,9 +695,12 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     $protokolle = @(foreach ($s in $staende.Values) {
             [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage $seit; SeitStart = [bool]($seit -and $s.Aeltester -and $s.Aeltester -lt $seit) }
         })
-    foreach ($g in $gruppen.Values) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
+    foreach ($g in @($gruppen.Values) + @($weitere.Values)) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
+    foreach ($g in $gruppen.Values) { $g.Zeitpunkte = @($g.Zeitpunkte | ForEach-Object { Get-Einfach $_ }) }
+    # Dateien liegen auf dem gelesenen System. Von einem weiteren Worker kommen nur die Ereignisse.
+    $addins = @(); if (-not $Computer) { $addins = @(Get-Addindateien @($pfade.Keys | Sort-Object)) }
     $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach $start
-        Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Weitere = @($weitere.Values) }
+        Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Addins = $addins; Weitere = @($weitere.Values) }
     $e = New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
     $e.Heisst = $heisst
     $e
@@ -2040,12 +2086,12 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     }
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
-    @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build, installierte Updates und Programme'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
+    @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build, installierte Updates und Programme mit Version und Installationsdatum'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
     @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
     @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016', 'Get-CimInstance' }
-    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Add-ins, FSLogix. Namen werden durch Nummern ersetzt. Andere Warnungen und Fehler: nur Quelle, ID und Anzahl'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
+    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkt'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
 function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {
