@@ -65,7 +65,7 @@ Guy will wissen, ob die installierten Programme bekannte Sicherheitslücken habe
 
 Windows, Microsoft 365 Apps, Teams, Edge, FSLogix, .NET Runtime, Citrix VDA, Citrix Workspace App, Chrome, Firefox, Firefox ESR, Adobe Acrobat und Reader, 7-Zip, Notepad++, VLC, PuTTY, WinSCP, Oracle Java, TeamViewer, Zoom.
 
-Task 1 hat alle Einträge vom 29.12.2024 bis 29.12.2026 gezählt. Daraus folgt diese Einteilung (**offen, Karte an Guy**):
+Task 1 hat alle Einträge vom 29.12.2024 bis 29.12.2026 gezählt. Daraus folgt diese Einteilung (**bestätigt, Guy, 30.12.2026**):
 
 | Weg | Produkte | Grund |
 |---|---|---|

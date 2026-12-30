@@ -1,0 +1,224 @@
+# Programme, die die App auf bekannte Sicherheitslücken und neuere Versionen prüft. Aufbau und Pflege: LIESMICH.md
+programme:
+  - id: PRG-001
+    name: Windows
+    art: windows
+    weg: automatisch
+    cve:
+      aussteller: [microsoft]
+      produkte:
+        - { name: "Windows Server*", nur: "Server*" }
+        - { name: "Windows 1*", nur: "Client" }
+    quellen: [msrc.microsoft.com]
+  - id: PRG-002
+    name: Microsoft 365 Apps
+    art: office
+    weg: von-hand
+    cve:
+      aussteller: [microsoft]
+      produkte: [{ name: "Microsoft 365 Apps for Enterprise*" }]
+    quellen: [learn.microsoft.com]
+  - id: PRG-003
+    name: Microsoft Teams
+    art: teams
+    weg: hinweis
+    hinweis: Microsoft nennt zu Lücken in Teams am Arbeitsplatz meist keine Version
+    winget: [{ kennung: Microsoft.Teams }]
+  - id: PRG-004
+    name: Microsoft Edge
+    art: programm
+    erkennen: [Microsoft Edge]
+    hersteller: "Microsoft*"
+    weg: automatisch
+    hinweis: Geprüft sind nur die eigenen Lücken von Edge. Lücken aus Chromium nennt Microsoft im CVE-Verzeichnis nicht
+    cve:
+      aussteller: [microsoft]
+      produkte: [{ name: "Microsoft Edge (Chromium-based)" }]
+    quellen: [msrc.microsoft.com]
+    winget: [{ kennung: Microsoft.Edge }]
+  - id: PRG-005
+    name: Microsoft FSLogix
+    art: programm
+    erkennen: [Microsoft FSLogix Apps]
+    hersteller: "Microsoft*"
+    weg: hinweis
+    hinweis: Das CVE-Verzeichnis nennt in den letzten 24 Monaten keine Lücke
+    winget: [{ kennung: Microsoft.FSLogix }]
+  - id: PRG-006
+    name: .NET Runtime
+    art: programm
+    erkennen: ["Microsoft .NET Runtime - *", "Microsoft Windows Desktop Runtime - *", "Microsoft ASP.NET Core * - Shared Framework*", "Microsoft .NET * - Windows Server Hosting"]
+    hersteller: "Microsoft*"
+    weg: automatisch
+    cve:
+      aussteller: [microsoft]
+      produkte: [{ name: ".NET 8.0*" }, { name: ".NET 9.0*" }, { name: ".NET 10.0*" }]
+    quellen: [msrc.microsoft.com]
+    winget:
+      - { kennung: Microsoft.DotNet.Runtime.8, nur: "8.*" }
+      - { kennung: Microsoft.DotNet.Runtime.9, nur: "9.*" }
+      - { kennung: Microsoft.DotNet.Runtime.10, nur: "10.*" }
+  - id: PRG-007
+    name: Citrix Virtual Delivery Agent
+    art: programm
+    erkennen: ["Citrix*Virtual Delivery Agent*"]
+    hersteller: "Citrix*"
+    weg: von-hand
+    cve:
+      aussteller: [Citrix]
+      produkte: [{ name: "*Virtual Delivery Agent*" }]
+    quellen: [support.citrix.com]
+  - id: PRG-008
+    name: Citrix Workspace App
+    art: programm
+    erkennen: ["Citrix Workspace ????", "Citrix Workspace App*", "Citrix Workspace"]
+    hersteller: "Citrix*"
+    weg: von-hand
+    cve:
+      aussteller: [Citrix]
+      produkte: [{ name: "*Workspace app*" }]
+    quellen: [support.citrix.com]
+    winget:
+      - { kennung: Citrix.Workspace.LTSR, nur: "24.2.*" }
+      - { kennung: Citrix.Workspace.LTSR, nur: "25.7.*" }
+      - { kennung: Citrix.Workspace.LTSR, nur: "26.7.*" }
+      - { kennung: Citrix.Workspace }
+  - id: PRG-009
+    name: Google Chrome
+    art: programm
+    erkennen: [Google Chrome]
+    hersteller: "Google*"
+    weg: automatisch
+    cve:
+      aussteller: [Chrome]
+      produkte: [{ name: Chrome }]
+    quellen: [chromereleases.googleblog.com]
+    winget: [{ kennung: Google.Chrome }]
+  - id: PRG-010
+    name: Mozilla Firefox
+    art: programm
+    erkennen: ["Mozilla Firefox*"]
+    ausser: ["* ESR*"]
+    hersteller: "Mozilla*"
+    weg: automatisch
+    cve:
+      aussteller: [mozilla]
+      produkte: [{ name: Firefox }]
+    quellen: [www.mozilla.org]
+    winget: [{ kennung: Mozilla.Firefox }]
+  - id: PRG-011
+    name: Mozilla Firefox ESR
+    art: programm
+    erkennen: ["Mozilla Firefox* ESR*"]
+    hersteller: "Mozilla*"
+    weg: automatisch
+    cve:
+      aussteller: [mozilla]
+      produkte: [{ name: Firefox }]
+    quellen: [www.mozilla.org]
+    winget: [{ kennung: Mozilla.Firefox.ESR }]
+  - id: PRG-012
+    name: Adobe Acrobat und Reader
+    art: programm
+    erkennen: ["Adobe Acrobat*", "Adobe Reader*"]
+    hersteller: "Adobe*"
+    weg: automatisch
+    cve:
+      aussteller: [adobe]
+      # Der fortlaufende Zweig hat an dritter Stelle 2xxxx, der feste Zweig 3xxxx.
+      produkte:
+        - { name: "Acrobat 20??", nur: "*.*.3????" }
+        - { name: "Acrobat Reader 20??", nur: "*.*.3????" }
+        - { name: "Acrobat DC", nur: "*.*.2????" }
+        - { name: "Acrobat Reader DC", nur: "*.*.2????" }
+        - { name: "Acrobat Reader" }
+        - { name: "Adobe Acrobat" }
+    quellen: [helpx.adobe.com]
+    winget: [{ kennung: Adobe.Acrobat.Reader.64-bit, nur: "*.*.2????" }]
+  - id: PRG-013
+    name: 7-Zip
+    art: programm
+    erkennen: ["7-Zip *"]
+    hersteller: "Igor Pavlov*"
+    weg: von-hand
+    cve:
+      aussteller: ["*"]
+      produkte: [{ name: "7-Zip*" }, { name: "7zip*" }]
+    quellen: [www.7-zip.org]
+    winget: [{ kennung: 7zip.7zip }]
+  - id: PRG-014
+    name: Notepad++
+    art: programm
+    erkennen: ["Notepad++*"]
+    hersteller: "Notepad++*"
+    weg: automatisch
+    cve:
+      aussteller: ["*"]
+      produkte: [{ name: "notepad-plus-plus" }, { name: "Notepad++" }]
+    quellen: [github.com, notepad-plus-plus.org]
+    winget: [{ kennung: Notepad++.Notepad++ }]
+  - id: PRG-015
+    name: VLC media player
+    art: programm
+    erkennen: ["VLC media player*"]
+    hersteller: "VideoLAN*"
+    weg: von-hand
+    cve:
+      aussteller: ["*"]
+      produkte: [{ name: "VLC media player" }, { name: "VLC" }]
+    quellen: [www.videolan.org]
+    winget: [{ kennung: VideoLAN.VLC }]
+  - id: PRG-016
+    name: PuTTY
+    art: programm
+    erkennen: ["PuTTY release *", PuTTY]
+    hersteller: "Simon Tatham*"
+    weg: von-hand
+    cve:
+      aussteller: ["*"]
+      produkte: [{ name: PuTTY }]
+    quellen: [www.chiark.greenend.org.uk]
+    winget: [{ kennung: PuTTY.PuTTY }]
+  - id: PRG-017
+    name: WinSCP
+    art: programm
+    erkennen: ["WinSCP*"]
+    hersteller: "Martin Prikryl*"
+    weg: hinweis
+    hinweis: Das CVE-Verzeichnis nennt in den letzten 24 Monaten keine Lücke
+    winget: [{ kennung: WinSCP.WinSCP }]
+  - id: PRG-018
+    name: Oracle Java
+    art: programm
+    erkennen: ["Java * Update *", "Java(TM) *", "Java SE Development Kit *"]
+    ausser: ["Java Auto Updater"]
+    hersteller: "Oracle*"
+    weg: von-hand
+    cve:
+      aussteller: [oracle]
+      produkte: [{ name: "Oracle Java SE*" }]
+    quellen: [www.oracle.com]
+    winget:
+      - { kennung: Oracle.JavaRuntimeEnvironment, nur: "8.*" }
+      - { kennung: Oracle.JDK.17, nur: "17.*" }
+      - { kennung: Oracle.JDK.21, nur: "21.*" }
+      - { kennung: Oracle.JDK.25, nur: "25.*" }
+  - id: PRG-019
+    name: TeamViewer
+    art: programm
+    erkennen: [TeamViewer, "TeamViewer Host", "TeamViewer ??", "TeamViewer ?? Host"]
+    hersteller: "TeamViewer*"
+    weg: automatisch
+    cve:
+      aussteller: [TV]
+      produkte: [{ name: "*Full Client*" }, { name: "*Host*" }]
+    quellen: [www.teamviewer.com]
+    winget: [{ kennung: TeamViewer.TeamViewer }]
+  - id: PRG-020
+    name: Zoom Workplace
+    art: programm
+    erkennen: ["Zoom", "Zoom(*", "Zoom Workplace*"]
+    hersteller: "Zoom*"
+    weg: hinweis
+    hinweis: Zoom nennt bei rund der Hälfte der Lücken keine Version
+    winget: [{ kennung: Zoom.Zoom }]
