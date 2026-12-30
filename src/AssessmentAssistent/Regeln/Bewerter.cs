@@ -38,6 +38,9 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Vorkommen>? Vorkommen { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Weggelassen>? Weggelassen { get; init; }
+
     /// <summary>Nur bei Ereignissen: was kurz davor geschah und welche Funde offen sind.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Zusammenhangsbild? Zusammenhang { get; init; }
@@ -56,8 +59,15 @@ public sealed record Auffaelligkeit(string Programm, string Modul, string Code, 
 /// <summary>Gleiche Ereignisse auf einem System.</summary>
 /// <param name="Benutzer">Mindestens so viele Benutzer waren betroffen. 0, wenn das Ereignis keinen nennt.</param>
 /// <param name="Zeitpunkte">Die letzten 20, neuste zuerst. Leer bei Daten von einem älteren Sammler.</param>
+/// <param name="Dotnet">Nur bei Abstürzen: Bei so vielen Zeitpunkten meldete .NET fast gleichzeitig einen Fehler desselben Programms.</param>
 public sealed record Vorkommen(string System, string Programm, string Modul, string Code, int Anzahl, int Benutzer, DateTime? Erstes, DateTime? Letztes, IReadOnlyList<DateTime> Zeitpunkte,
-    string ProgrammVersion = "", string ModulVersion = "", string Grund = "", string Name = "", string Einstufung = "", int NachStart = 0);
+    string ProgrammVersion = "", string ModulVersion = "", string Grund = "", string Name = "", string Einstufung = "", int NachStart = 0,
+    int Dotnet = 0, string Dotnetfehler = "");
+
+/// <summary>Ereignisse, die eine Regel nicht als Befund zählt. Sie bleiben sichtbar, damit «kein Ereignis» wörtlich stimmt.</summary>
+/// <param name="Quelle">Seite des Herstellers, die das Ereignis als harmlos einstuft. Leer, wenn es bei einem anderen Befund steht.</param>
+/// <param name="RegelId">Der andere Befund. Leer, wenn der Hersteller das Ereignis als harmlos einstuft.</param>
+public sealed record Weggelassen(int Anzahl, IReadOnlyList<string> Systeme, string Quelle, DateOnly? Stand, string RegelId, string Titel);
 
 /// <param name="BehobenAb">Version, die diese Lücke auf dem betroffenen System behebt.</param>
 public sealed record Programmluecke(string Cve, string BehobenAb, DateOnly Veroeffentlicht, string Quelle, bool Ausgenutzt, decimal? Cvss);
@@ -96,7 +106,7 @@ public static class Bewerter
         if (regel is { Ereignis: not null, NurServer: true } && passend.Length == 0) return new(regel, Status.NichtAnwendbar, "", "Es sind keine gewöhnlichen Server gelesen", 0, 0, []);
         if (regel.Ereignis is not null && passend.Length > 0)
         {
-            var e = Ereignisse.Pruefe(regel, satz.Ausnahmen, passend, schwellen);
+            var e = Ereignisse.Pruefe(regel, satz, passend, schwellen);
             if (regel.NurServer) e = e with { Einzeln = [.. e.Einzeln.Select(x => x with { Rolle = "Server" })] };
             return e with { Vorkommen = Zusammenhang.MitStart(e, passend), Zusammenhang = Zusammenhang.Rechne(e, satz, passend) };
         }

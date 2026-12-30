@@ -22,20 +22,20 @@ public sealed record Eingrenzungsbild(string Programm, IReadOnlyList<Verdacht> V
 /// <summary>Grenzt ein, warum Outlook abstürzt. Reine Logik: Sie sammelt Hinweise und nennt nie eine bewiesene Ursache.</summary>
 public static class Eingrenzung
 {
-    private const string Outlookdatei = "OUTLOOK.EXE", AbsturzQuelle = "Application Error", AddinQuelle = "Outlook", Fehlt = "fehlt", Dotnet = "mscoree.dll";
+    private const string Outlookdatei = "OUTLOOK.EXE", AbsturzQuelle = "Application Error", AddinQuelle = "Outlook", Fehlt = "fehlt", Dotnet = "mscoree.dll", DotnetCode = "0xE0434352";
     /// <summary>Erfahrungswert fleXunite: So viele Tage nach einer Installation gilt ein erster Absturz als auffällig nah.</summary>
     private const int TageNachInstallation = 7;
     private const int HoechstensModule = 3, HoechstensUnterschiede = 4;
     private static readonly string[] Windowsmodule = ["ntdll.dll", "kernel32.dll", "kernelbase.dll"];
     private static readonly StringComparer Egal = StringComparer.OrdinalIgnoreCase;
 
-    private sealed record Absturz(string Modul, string Code, string ModulVersion, int Anzahl, DateTime? Erster);
+    private sealed record Absturz(string Modul, string Code, string ModulVersion, int Anzahl, DateTime? Erster, DateTime[] Zeitpunkte);
     private sealed record Eintrag(string ProgId, string Name, string Datei, string Grund, int Anzahl);
     private sealed record Programm(string Version, string Hersteller, DateOnly? Am);
 
     /// <summary>Was ein Worker zu Outlook sagt.</summary>
     private sealed record Stand(SystemDaten Quelle, Absturz[] Abstuerze, Eintrag[] Geladen, Eintrag[] Abgeschaltet, (string Datei, string Version, string Hersteller)[] Dateien, Programm[] Programme,
-        string Office, string Windows, DateTime? LiestAb)
+        string Office, string Windows, DateTime? LiestAb, bool GeladenUnlesbar, int AbgeschaltetUnlesbar)
     {
         public string Name => Quelle.System;
         public int Anzahl => Summe(Abstuerze.Select(a => a.Anzahl));
@@ -45,12 +45,12 @@ public static class Eingrenzung
     /// <summary>Ein Add-in über alle Worker. Schreiben mehrere Add-ins dieselbe Datei, sind sie von aussen nicht zu unterscheiden.</summary>
     private sealed record Addin(string Name, string Datei, string[] ProgIds);
 
-    public static Eingrenzungsbild? Outlook(IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
+    public static Eingrenzungsbild? Outlook(IReadOnlyList<SystemDaten> worker)
     {
         Stand[] alle = [.. worker.Where(s => s.Daten.ContainsKey(Ereignisse.Bereich)).Select(Lies).OrderByDescending(s => s.Anzahl).ThenBy(s => s.Name, StringComparer.Ordinal)];
         Stand[] mit = [.. alle.Where(s => s.Anzahl > 0)];
         if (mit.Length == 0) return null;
-        var genug = Ereignisse.LangeGenug([new(AbsturzQuelle, 1000)], [.. alle.Where(s => s.Anzahl == 0).Select(s => s.Quelle)], schwellen);
+        var genug = Ereignisse.LangeGenug([new(AbsturzQuelle, 1000)], [.. alle.Where(s => s.Anzahl == 0).Select(s => s.Quelle)]);
         Stand[] ohne = [.. alle.Where(s => genug.Contains(s.Quelle))];
         var ohneVergleich = ohne.Length > 0 ? "" : mit.Length == alle.Length ? "Kein Worker ohne Abstürze" : "Worker ohne Abstürze sind zu kurz gelesen";
 
@@ -66,7 +66,7 @@ public static class Eingrenzung
         var unterschiede = uebrige.Select(a => (Addin: a, Text: Unterschied(a, mit, ohne))).Where(x => x.Text is not null).ToArray();
         string?[] indirekt = [.. unterschiede.Select(x => x.Text), .. uebrige.Select(a => Installation(a, mit) is { } t ? $"«{a.Name}»: {t}" : null),
             NurMitAbstuerzen("Office", s => s.Office, mit, ohne), NurMitAbstuerzen("Windows", s => s.Windows, mit, ohne)];
-        Hinweis[] offen = [.. Module(mit, addins, gesamt, verdacht.Length == 0), .. Unklar(uebrige, mit, alle, verdacht.Length == 0), .. Texte([.. indirekt.Where(t => t is not null).Take(HoechstensUnterschiede)])];
+        Hinweis[] offen = [.. Module(mit, alle, addins, gesamt, verdacht.Length == 0), .. AusDotnet(mit), .. Unklar(uebrige, mit, alle, verdacht.Length == 0), .. Texte([.. indirekt.Where(t => t is not null).Take(HoechstensUnterschiede)])];
 
         var imVergleich = verdaechtig.Length > 0 ? verdaechtig[0].Addin : unterschiede.Length > 0 ? unterschiede[0].Addin : null;
         return new(Outlookdatei, verdacht, offen, ohneVergleich.Length > 0 ? [] : [.. mit.Concat(ohne).Select(s => new Workerzeile(s.Name, s.Anzahl, imVergleich is null ? "" : Anzeige(imVergleich, s), s.Office, s.Windows))],
@@ -91,7 +91,7 @@ public static class Eingrenzung
     private static string Anteil(int anzahl, int gesamt) => $"{anzahl} von {gesamt} {(gesamt == 1 ? "Absturz" : "Abstürzen")} {(anzahl == 1 ? "nennt" : "nennen")}";
 
     /// <summary>Module, die zu keinem Add-in führen.</summary>
-    private static IEnumerable<Hinweis> Module(Stand[] mit, Addin[] addins, int gesamt, bool ursacheOffen) => mit.SelectMany(s => s.Abstuerze)
+    private static IEnumerable<Hinweis> Module(Stand[] mit, Stand[] alle, Addin[] addins, int gesamt, bool ursacheOffen) => mit.SelectMany(s => s.Abstuerze)
         .Where(a => !addins.Any(x => Egal.Equals(x.Datei, a.Modul)))
         .GroupBy(a => a.Modul, Egal).Select(g => (Modul: g.Key, Anzahl: Summe(g.Select(a => a.Anzahl)))).OrderByDescending(g => g.Anzahl).ThenBy(g => g.Modul, StringComparer.Ordinal).Take(HoechstensModule)
         .Select(g =>
@@ -100,16 +100,43 @@ public static class Eingrenzung
             return new Hinweis(Hinweisart.Offen, g.Modul.Length == 0 ? $"{menge} kein Modul."
                 : Windowsmodule.Contains(g.Modul, Egal) ? $"{menge} {g.Modul}. Das gehört zu Windows und {(ursacheOffen ? "ist laut Microsoft oft nur das Opfer eines anderen Moduls" : "zeigt die Ursache oft nicht")}."
                 : Egal.Equals(g.Modul, Dotnet) ? $"{menge} {g.Modul}. Darüber laufen Add-ins mit .NET, welches es war, bleibt offen."
-                : $"{menge} {g.Modul}. Zu dieser Datei ist kein Add-in protokolliert.");
+                : $"{menge} {g.Modul}. {OhneAddin(alle, addins)}");
         });
+
+    /// <summary>Ohne Dateinamen lässt sich nicht sagen, dass eine Datei zu keinem Add-in gehört.</summary>
+    private static string OhneAddin(Stand[] alle, Addin[] addins)
+    {
+        var geladen = alle.SelectMany(s => s.Geladen).ToLookup(e => e.ProgId, Egal);
+        var ohne = geladen.Count(g => g.All(e => e.Datei.Length == 0));
+        return ohne == 0 ? "Zu dieser Datei ist kein Add-in protokolliert."
+            : ohne == geladen.Count ? "Die Dateinamen der Add-ins fehlen, deshalb bleibt offen, ob sie zu einem gehört. Mit Sammler 1.11 oder neuer neu lesen."
+            : $"Zu dieser Datei ist kein Add-in protokolliert, bei {ohne} {(ohne == 1 ? "Add-in" : "Add-ins")} fehlt aber der Dateiname.";
+    }
+
+    /// <summary>Ein Fehler von .NET im selben Augenblick zeigt, dass im Prozess .NET-Code lief. Outlook selbst braucht dafür ein Add-in.</summary>
+    private static IEnumerable<Hinweis> AusDotnet(Stand[] mit)
+    {
+        const string Folge = "In Outlook lief also .NET-Code, etwa ein Add-in. Welches, bleibt offen.";
+        string Von(int anzahl, int bekannt) => $"Bei {anzahl} von {bekannt} {(bekannt == 1 ? "Absturz" : "Abstürzen")}";
+        var gemeldet = mit.Select(s => Ereignisse.Dotnetfehler(s.Quelle, Outlookdatei, [.. s.Abstuerze.SelectMany(a => a.Zeitpunkte)])).Where(d => d.Anzahl > 0).ToArray();
+        if (gemeldet.Length > 0)
+        {
+            var arten = string.Join(", ", gemeldet.SelectMany(d => d.Fehler.Split(", ", StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(HoechstensModule));
+            yield return new(Hinweisart.Offen, $"{Von(Summe(gemeldet.Select(d => d.Anzahl)), mit.Sum(s => s.Abstuerze.Sum(a => a.Zeitpunkte.Length)))} meldete .NET innert 1 Minute einen Fehler{(arten.Length > 0 ? $" ({arten})" : "")}. {Folge}");
+        }
+        else if (Summe(mit.SelectMany(s => s.Abstuerze).Where(a => Egal.Equals(a.Code, DotnetCode)).Select(a => a.Anzahl)) is > 0 and var n)
+            yield return new(Hinweisart.Offen, $"{Von(n, Summe(mit.Select(s => s.Anzahl)))} steht der Code {DotnetCode} für einen Fehler in .NET. {Folge}");
+    }
 
     /// <summary>Was Outlook selbst zu seinen Add-ins sagt, oder dass es nichts sagt.</summary>
     private static IEnumerable<Hinweis> Unklar(Addin[] uebrige, Stand[] mit, Stand[] alle, bool ursacheOffen)
     {
-        if (mit.All(s => s.Geladen.Length == 0)) yield return new(Hinweisart.Offen, "Add-ins nicht protokolliert: Auf den Workern mit Abstürzen hat Outlook keine Add-ins gemeldet.");
+        if (mit.All(s => s.Geladen.Length == 0)) yield return new(Hinweisart.Offen, mit.Any(s => s.GeladenUnlesbar) ? "Outlook hat seine Add-ins gemeldet, der Text war aber nicht lesbar." : "Add-ins nicht protokolliert: Auf den Workern mit Abstürzen hat Outlook keine Add-ins gemeldet.");
         var unklar = uebrige.Select(a => (a.Name, Anzahl: Abschaltungen(a, alle, "nicht eingeordnet") + Abschaltungen(a, alle, ""))).Where(x => x.Anzahl > 0).OrderByDescending(x => x.Anzahl).ThenBy(x => x.Name, StringComparer.Ordinal).ToArray();
         foreach (var (name, anzahl) in unklar.Take(HoechstensModule)) yield return new(Hinweisart.Offen, $"Outlook hat «{name}» {anzahl}-mal abgeschaltet. Ob wegen eines Absturzes, ist nicht erkennbar.");
-        if (ursacheOffen && unklar.Length == 0 && mit.All(s => Ereignisse.IstGelesen(new(AddinQuelle, 59), s.Quelle))) yield return new(Hinweisart.Keiner, "Outlook hat kein Add-in wegen eines Absturzes abgeschaltet.");
+        var unlesbar = Summe(alle.Select(s => s.AbgeschaltetUnlesbar));
+        if (unlesbar > 0) yield return new(Hinweisart.Offen, $"Outlook hat {unlesbar}-mal ein Add-in abgeschaltet. Welches und warum, ist nicht erkennbar.");
+        if (ursacheOffen && unklar.Length == 0 && unlesbar == 0 && mit.All(s => Ereignisse.IstGelesen(new(AddinQuelle, 59), s.Quelle))) yield return new(Hinweisart.Keiner, "Outlook hat kein Add-in wegen eines Absturzes abgeschaltet.");
     }
 
     private static IEnumerable<Hinweis> Texte(params string?[] texte) => texte.OfType<string>().Select(t => new Hinweis(Hinweisart.Indirekt, t));
@@ -217,18 +244,21 @@ public static class Eingrenzung
         var daten = s.Daten[Ereignisse.Bereich];
         JsonElement[] gruppen = [.. Ereignisse.Liste(daten, "Gruppen").Where(g => Zahl(g, "Anzahl") > 0)];
         IEnumerable<JsonElement> Von(string quelle, int id) => gruppen.Where(g => Egal.Equals(Text(g, "Quelle"), quelle) && Zahl(g, "Id") == id);
+        // Ohne ProgID war der Text der Meldung nicht lesbar
+        var (geladen, abgeschaltet) = (Eintraege(45), Eintraege(59));
         Eintrag[] Eintraege(int id) => [.. Von(AddinQuelle, id).Select(g => new Eintrag(Text(g, "Programm"), Text(g, "Name"), Text(g, "Datei"), Text(g, "Grund"), Zahl(g, "Anzahl")))];
         var version = s.Daten.TryGetValue("version", out var v) ? v : default;
         string Aus(string bereich, string feld) => Ereignisse.Feld(version, bereich) is { } b ? Text(b, feld) : "";
         var build = Aus("Windows", "Build");
         var tage = Ereignisse.Liste(daten, "Protokolle").Where(p => Text(p, "Name") == "Application").Select(Ereignisse.Tage).FirstOrDefault();
         return new(s,
-            [.. Von(AbsturzQuelle, 1000).Where(g => Egal.Equals(Text(g, "Programm"), Outlookdatei)).Select(g => new Absturz(Text(g, "Modul"), Text(g, "Code"), Text(g, "ModulVersion"), Zahl(g, "Anzahl"), Ereignisse.Zeit(g, "Erste")))],
-            Eintraege(45), Eintraege(59),
+            [.. Von(AbsturzQuelle, 1000).Where(g => Egal.Equals(Text(g, "Programm"), Outlookdatei)).Select(g => new Absturz(Text(g, "Modul"), Text(g, "Code"), Text(g, "ModulVersion"), Zahl(g, "Anzahl"), Ereignisse.Zeit(g, "Erste"), Ereignisse.Zeitpunkte(g)))],
+            [.. geladen.Where(e => e.ProgId.Length > 0)], [.. abgeschaltet.Where(e => e.ProgId.Length > 0)],
             [.. Ereignisse.Liste(daten, "Addins").Select(a => (Text(a, "Datei"), Text(a, "Version"), Text(a, "Hersteller")))],
             [.. Ereignisse.Liste(version, "Programme").Select(p => new Programm(Text(p, "Version"), Text(p, "Hersteller"), DateOnly.TryParseExact(Text(p, "InstalliertAm"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var am) ? am : null))],
             Aus("Office", "VersionToReport"), build.StartsWith("10.0.", StringComparison.Ordinal) ? build[5..] : build,
-            Ereignisse.Zeit(daten, "Bis") is { } bis && tage is >= 0 and < 400 ? bis.AddDays(-tage.Value) : null);
+            Ereignisse.Zeit(daten, "Bis") is { } bis && tage is >= 0 and < 400 ? bis.AddDays(-tage.Value) : null,
+            geladen.Any(e => e.ProgId.Length == 0), Summe(abgeschaltet.Where(e => e.ProgId.Length == 0).Select(e => e.Anzahl)));
     }
 
     private static string Text(JsonElement e, string feld) => Ereignisse.Text(e, feld);

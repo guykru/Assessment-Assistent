@@ -62,7 +62,7 @@ public static class Zusammenhang
         bool Neustart(Regel r) => r.Ereignis!.Ereignisse.Contains(Kernel);
         bool Stopp(Regel r) => r.Ereignis!.Ereignisse.Contains(Bluescreen);
         var ausloeser = Paare.Where(p => b.Ereignisse.Contains(p.Befund)).SelectMany(p => p.Ausloeser).Select(e => satz.Regeln.FirstOrDefault(r => r.NurServer == regel.NurServer && r.Ereignis?.Ereignisse.Contains(e) == true)).OfType<Regel>()
-            .Select(r => (Regel: r, Punkte: Ereignisse.Punkte(r, satz.Ausnahmen, worker).ToLookup(p => p.System))).ToArray();
+            .Select(r => (Regel: r, Punkte: Ereignisse.Punkte(OhneNachbar(r), satz.Ausnahmen, worker).ToLookup(p => p.System))).ToArray();
 
         var vorfaelle = Neustart(regel) ? Neustarts(regel, satz, worker, ausloeser.FirstOrDefault(a => Stopp(a.Regel)).Punkte)
             : [.. vorkommen.SelectMany(v => v.Zeitpunkte.Select(t => new Vorfall(v.System, t, v.Grund, v.Code, [])))];
@@ -93,6 +93,9 @@ public static class Zusammenhang
         return [.. vorkommen.Select(v => v with { NachStart = v.Zeitpunkte.Count(z => starts[v.System].Any(t => z >= t.AddMinutes(-1) && z - t <= NachStart)) })];
     }
 
+    /// <summary>«Nicht neben» verhindert doppelte Befunde. Als Auslöser zählt das Ereignis gerade dann, wenn das andere folgt.</summary>
+    private static Regel OhneNachbar(Regel r) => r with { Ereignis = r.Ereignis! with { NichtNeben = null } };
+
     private static ILookup<string, DateTime> Starts(IReadOnlyList<SystemDaten> worker) =>
         worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzterStart(s) is { } t ? [t] : []).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
 
@@ -115,8 +118,9 @@ public static class Zusammenhang
         {
             DateTime? Letzter(Func<Ereignispunkt, bool> welche) => g.Where(welche).Select(p => (DateTime?)p.Zeit).Max();
             var behoben = Letzter(p => p.Ereignis == Gelungen && Behoben.Contains(p.Grund));
-            var bereinigt = behoben is { } t && !(Letzter(p => p.Ereignis != Gelungen) > t);
-            var aktion = g.Where(p => p.Ereignis != Erkannt && (!bereinigt || Behoben.Contains(p.Grund))).OrderByDescending(p => p.Zeit).FirstOrDefault();
+            // In derselben Sekunde steht die Reihenfolge nicht fest: Eine gescheiterte Aktion zählt dann als offen
+            var bereinigt = behoben is { } t && !(Letzter(p => p.Ereignis == Erkannt) > t) && !(Letzter(p => Gescheitert.Contains(p.Ereignis)) >= t);
+            var aktion = g.Where(p => p.Ereignis != Erkannt && (!bereinigt || Behoben.Contains(p.Grund))).OrderByDescending(p => p.Zeit).ThenByDescending(p => p.Ereignis != Gelungen).FirstOrDefault();
             return (g.Key.System, g.Key.Name, Einstufung: g.Select(p => p.Einstufung).FirstOrDefault(e => e.Length > 0) ?? "", Zuletzt: Letzter(_ => true), Bereinigt: bereinigt, Aktion: aktion?.Grund ?? "", Gescheitert: !bereinigt && aktion is not null && aktion.Ereignis != Gelungen, Code: bereinigt ? "" : aktion?.Code ?? "");
         }).GroupBy(f => (f.Name, f.Einstufung, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code))
             .Select(g => new Fund(g.Key.Name, g.Key.Einstufung, [.. g.Select(f => f.System).Order(StringComparer.Ordinal)], g.Max(f => f.Zuletzt), g.Key.Bereinigt, g.Key.Aktion, g.Key.Gescheitert, g.Key.Code))

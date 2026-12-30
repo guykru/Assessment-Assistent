@@ -37,6 +37,15 @@ public sealed class EingrenzungTests
 
         public Worker Programm(string name, string version, string hersteller, string am) { _programme.Add(new { Name = name, Version = version, Hersteller = hersteller, Bit32 = false, InstalliertAm = am }); return this; }
         public Worker Gelesen(double tage, bool seitStart = false) { (_tage, _seitStart) = (tage, seitStart); return this; }
+        public Worker Gewaehlt(int tage) { _gewaehlt = tage; return this; }
+        private int _gewaehlt = 14;
+
+        public Worker NetFehler(params string[] zeitpunkte)
+        {
+            _gruppen.Add(new { Quelle = ".NET Runtime", Id = 1026, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "", Code = "System.IO.FileNotFoundException", Textklasse = "", Anzahl = zeitpunkte.Length, Zeitpunkte = zeitpunkte });
+            return this;
+        }
+
         public Worker OhneVersion() { _ohneVersion = true; return this; }
         public Worker Office(string version) { _office = version; return this; }
         private string _office = "16.0.18526";
@@ -49,7 +58,7 @@ public sealed class EingrenzungTests
             var daten = new Dictionary<string, JsonElement>();
             object Ereignisse(object gruppen) => new
             {
-                TageGewaehlt = 14, Bis = "2026-12-26T09:00:00", LetzterStart = "2026-12-24T03:10:00",
+                TageGewaehlt = _gewaehlt, Bis = "2026-12-26T09:00:00", LetzterStart = "2026-12-24T03:10:00",
                 Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = _tage, SeitStart = _seitStart } },
                 Quellen = new object[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" }, new { Quelle = "Outlook", Protokoll = "Application", Ids = new[] { 45, 59 }, Gelesen = true, Grund = "" } },
                 Gruppen = gruppen, Addins = _addins, Weitere = Array.Empty<object>(),
@@ -77,7 +86,7 @@ public sealed class EingrenzungTests
         MitArchiv(W(3), "3.0.4", "2026-10-01"), MitArchiv(W(4), "3.0.4", "2026-10-01"),
     ];
 
-    private static Eingrenzungsbild? Eingrenzen(params Worker[] worker) => Eingrenzung.Outlook([.. worker.Select(w => w.Daten())], AbSieben);
+    private static Eingrenzungsbild? Eingrenzen(params Worker[] worker) => Eingrenzung.Outlook([.. worker.Select(w => w.Daten())]);
     private static IEnumerable<string> Texte(IEnumerable<Hinweis> hinweise) => hinweise.Select(h => $"{h.Art}: {h.Text}");
 
     [Fact]
@@ -196,6 +205,47 @@ public sealed class EingrenzungTests
         Assert.Empty(bild.Verdaechtige);
         Assert.Contains("Offen: Outlook hat «Beispiel Archiv» 2-mal abgeschaltet. Ob wegen eines Absturzes, ist nicht erkennbar.", Texte(bild.Offen));
         Assert.DoesNotContain(bild.Offen, h => h.Art == Hinweisart.Keiner || h.Text.Contains("Muster PDF", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Nicht_lesbare_Abschaltung_ist_keine_Entwarnung()
+    {
+        var bild = Eingrenzen(MitArchiv(W(1), "3.1.0").Absturz(Windows, 10).Abgeschaltet("", "", 3, ""), W(2))!;
+        Assert.Contains("Offen: Outlook hat 3-mal ein Add-in abgeschaltet. Welches und warum, ist nicht erkennbar.", Texte(bild.Offen));
+        Assert.DoesNotContain(bild.Offen, h => h.Art == Hinweisart.Keiner);
+    }
+
+    [Fact]
+    public void Nicht_lesbare_Meldung_heisst_nicht_dass_Add_ins_fehlen()
+    {
+        var bild = Eingrenzen(W(1).Absturz(Windows, 10).Laedt("", "", ""), W(2))!;
+        Assert.Contains("Offen: Outlook hat seine Add-ins gemeldet, der Text war aber nicht lesbar.", Texte(bild.Offen));
+    }
+
+    [Fact]
+    public void Fehlende_Dateinamen_werden_genannt()
+    {
+        var bild = Eingrenzen(W(1).Laedt("Beispiel Archiv", "Beispiel.Archiv", "").Absturz(Archiv, 10), W(2))!;
+        Assert.Contains("Offen: Alle Abstürze nennen beispiel-archiv.dll. Die Dateinamen der Add-ins fehlen, deshalb bleibt offen, ob sie zu einem gehört. Mit Sammler 1.11 oder neuer neu lesen.", Texte(bild.Offen));
+        bild = Eingrenzen(W(1).Laedt("Beispiel Archiv", "Beispiel.Archiv", "").Laedt("Muster PDF", "Muster.Pdf", "muster-pdf.dll").Absturz(Archiv, 10), W(2))!;
+        Assert.Contains("Offen: Alle Abstürze nennen beispiel-archiv.dll. Zu dieser Datei ist kein Add-in protokolliert, bei 1 Add-in fehlt aber der Dateiname.", Texte(bild.Offen));
+    }
+
+    [Fact]
+    public void NET_Fehler_kurz_vor_dem_Absturz_weist_auf_NET_im_Prozess()
+    {
+        var bild = Eingrenzen(MitArchiv(W(1), "3.1.0").Absturz(Windows, 3, zeitpunkte: ["2026-12-26T08:51:02", "2026-12-20T07:00:00", "2026-12-15T10:12:00"]).NetFehler("2026-12-26T08:51:00", "2026-12-15T10:12:30"), W(2))!;
+        Assert.Contains("Offen: Bei 2 von 3 Abstürzen meldete .NET innert 1 Minute einen Fehler (System.IO.FileNotFoundException). In Outlook lief also .NET-Code, etwa ein Add-in. Welches, bleibt offen.", Texte(bild.Offen));
+        bild = Eingrenzen(W(1).Absturz("KERNELBASE.dll", 2, code: "0xE0434352"), W(2))!;
+        Assert.Contains("Offen: Bei 2 von 2 Abstürzen steht der Code 0xE0434352 für einen Fehler in .NET. In Outlook lief also .NET-Code, etwa ein Add-in. Welches, bleibt offen.", Texte(bild.Offen));
+    }
+
+    [Fact]
+    public void Vergleich_braucht_immer_sieben_Tage()
+    {
+        var w = Bild4();
+        foreach (var x in w) x.Gelesen(3).Gewaehlt(3);
+        Assert.Equal("Worker ohne Abstürze sind zu kurz gelesen", Eingrenzen(w)!.OhneVergleich);
     }
 
     [Fact]

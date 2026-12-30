@@ -34,14 +34,17 @@ public static class Ereignisse
     }
 
     /// <param name="worker">Alle Worker der Akte, nach Name geordnet. Bei einer Regel für Server alle Server.</param>
-    public static Ergebnis Pruefe(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
+    public static Ergebnis Pruefe(Regel regel, Regelsatz satz, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
     {
+        var ausnahmen = satz.Ausnahmen;
         var b = regel.Ereignis ?? throw new ArgumentException("Keine Ereignisregel", nameof(regel));
         var server = regel.NurServer;
         var voraussetzung = worker.ToDictionary(s => s, s => Pruefer.Voraussetzung(regel.NurWenn, s));
         // Was vielleicht harmlos ist oder dessen Voraussetzung offen ist, zählt nicht als Befund, bleibt aber als Lücke sichtbar.
         Gruppe[] treffer = [.. worker.Where(s => voraussetzung[s] is null).SelectMany(s => Treffer(b, ausnahmen, s, zweifel: false))];
         var haeufungen = Haeufungen(b, treffer);
+        var weggelassen = Weglassen(regel, satz, [.. worker.Where(s => voraussetzung[s] is null)]);
+        string Weg(string system) => string.Join("; ", weggelassen.Select(w => (w.Text, Anzahl: w.JeSystem.GetValueOrDefault(system))).Where(w => w.Anzahl > 0).Select(w => $"{w.Anzahl}-mal, {w.Text}"));
         Haeufung[] auffaellig = [.. haeufungen.Where(h => b.AbEinem || h.JeWorker.Count >= schwellen.MindestensWorker
             || (server ? h.JeWorker.Values.Max() : h.Anzahl) >= schwellen.MindestensAnzahl)]; // Server sind verschieden, ihre Zahlen ergeben zusammen keine Häufung
 
@@ -57,9 +60,9 @@ public static class Ereignisse
             if (Luecke(b, s) is { } grund) return new(s.System, Status.NichtPruefbar, "", grund);
             if (offen is not null && Treffer(b, ausnahmen, s, zweifel: false).Any()) return new(s.System, Status.NichtPruefbar, "", offen.Value.Grund);
             if (Treffer(b, ausnahmen, s, zweifel: true).Any()) return new(s.System, Status.NichtPruefbar, "", "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen");
-            if (ZuWenig(dauer[s], seitStartTage, schwellen) is { } wenig) return new(s.System, Status.NichtPruefbar, "", ZuWenigGelesen + wenig);
+            if (ZuWenig(dauer[s], seitStartTage, schwellen) is { } wenig) return new(s.System, Status.NichtPruefbar, Weg(s.System), ZuWenigGelesen + wenig);
             var darunter = Summe(haeufungen.Select(h => h.JeWorker.GetValueOrDefault(s.System)));
-            return new(s.System, Status.Erfuellt, darunter > 0 ? $"{darunter}-mal" : KeinEreignis, "");
+            return new(s.System, Status.Erfuellt, darunter > 0 ? $"{darunter}-mal" : Weg(s.System) is { Length: > 0 } weg ? weg : KeinEreignis, "");
         })];
 
         int Zahl(Status s) => einzeln.Count(e => e.Status == s);
@@ -70,15 +73,56 @@ public static class Ereignisse
         var seitStart = seitStartTage is null ? 0 : kurz.Count(s => dauer[s]!.SeitStart);
         string[] gruende = [Bewerter.Luecken(einzeln), .. kurz.Where(s => server || !dauer[s]!.SeitStart).Select(s => $"{s.System}: gelesen {VonTagen(dauer[s]!)}"),
             seitStart == 0 ? "" : $"Protokolle von {seitStart} {(seitStart == 1 ? "Worker" : "Workern")} nur seit dem letzten Neustart, zusammen {Tagezahl(seitStartTage!.Value)} {(seitStartTage < 2 ? "Tag" : "Tage")} gelesen"];
-        return new(regel, status, Gelesen(haeufungen, auffaellig, server), string.Join("; ", gruende.Where(g => g.Length > 0)), Zahl(Status.Abweichend), Zahl(Status.Abweichend) + Zahl(Status.Erfuellt), einzeln,
+        var gelesen = haeufungen.Length > 0 || weggelassen.Length == 0 ? Gelesen(haeufungen, auffaellig, server)
+            : string.Join("; ", weggelassen.Select(w => $"{Menge(w.Eintrag.Anzahl, w.JeSystem.Count, server)}, {w.Text}"));
+        return new(regel, status, gelesen, string.Join("; ", gruende.Where(g => g.Length > 0)), Zahl(Status.Abweichend), Zahl(Status.Abweichend) + Zahl(Status.Erfuellt), einzeln,
             [.. auffaellig.Select(h => new Auffaelligkeit(h.Programm, h.Modul, h.Code, h.Anzahl, h.JeWorker.Count))])
         {
-            Vorkommen = treffer.Length == 0 ? null : AlleVorkommen(b, treffer),
-            Eingrenzung = !server && b.Ereignisse.Any(e => Gleich(e, Programmabsturz)) ? Eingrenzung.Outlook([.. worker.Where(s => voraussetzung[s] is null)], schwellen) : null,
+            Vorkommen = treffer.Length == 0 ? null : MitDotnet(b, AlleVorkommen(b, treffer), worker),
+            Weggelassen = weggelassen.Length == 0 ? null : [.. weggelassen.Select(w => w.Eintrag)],
+            Eingrenzung = !server && b.Ereignisse.Any(e => Gleich(e, Programmabsturz)) ? Eingrenzung.Outlook([.. worker.Where(s => voraussetzung[s] is null)]) : null,
         };
     }
 
-    private static readonly EreignisId Programmabsturz = new("Application Error", 1000);
+    private static readonly EreignisId Programmabsturz = new("Application Error", 1000), Dotnetabsturz = new(".NET Runtime", 1026);
+    /// <summary>Erfahrungswert fleXunite: So nah melden Windows und .NET denselben Absturz.</summary>
+    private static readonly TimeSpan Gleichzeitig = TimeSpan.FromMinutes(1);
+
+    /// <summary>Was die Regel nicht zählt, je Grund: vom Hersteller als harmlos eingestuft oder schon bei einem anderen Befund.</summary>
+    private static (Weggelassen Eintrag, string Text, IReadOnlyDictionary<string, int> JeSystem)[] Weglassen(Regel regel, Regelsatz satz, SystemDaten[] worker)
+    {
+        var b = regel.Ereignis!;
+        var anderer = b.NichtNeben is { } neben ? satz.Regeln.FirstOrDefault(r => r.NurServer == regel.NurServer && r.Ereignis?.Ereignisse.Any(e => Gleich(e, neben)) == true) : null;
+        return [.. worker.SelectMany(s =>
+            {
+                Gruppe[] alle = [.. Gruppen(s, "Gruppen")];
+                return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis))).Select(g => (Gruppe: g, Ausnahme: satz.Ausnahmen.FirstOrDefault(a => Trifft(a, g, s) == true), Neben: StehtDaneben(b, g, alle)));
+            }).Where(x => x.Ausnahme is not null || x.Neben).GroupBy(x => x.Ausnahme).OrderBy(g => g.Key?.Id, StringComparer.Ordinal).Select(g =>
+            {
+                var jeSystem = g.GroupBy(x => x.Gruppe.System).ToDictionary(x => x.Key, x => Summe(x.Select(y => y.Gruppe.Anzahl)));
+                var eintrag = new Weggelassen(Summe(jeSystem.Values), [.. jeSystem.Keys.Order(StringComparer.Ordinal)], g.Key?.Quelle ?? "", g.Key?.GeprueftAm, g.Key is null ? anderer?.Id ?? "" : "", g.Key is null ? anderer?.Titel ?? "" : "");
+                return (eintrag, g.Key is not null ? "laut Hersteller harmlos" : anderer is null ? "steht bei einem anderen Befund" : $"steht bei «{anderer.Titel}»", (IReadOnlyDictionary<string, int>)jeSystem);
+            })];
+    }
+
+    private static bool StehtDaneben(Ereignisbedingung b, Gruppe g, Gruppe[] alle) =>
+        b.NichtNeben is { } neben && alle.Any(n => Gleich(neben, n.Ereignis) && n.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase));
+
+    private static Vorkommen[] MitDotnet(Ereignisbedingung b, Vorkommen[] vorkommen, IReadOnlyList<SystemDaten> worker)
+    {
+        if (!b.Ereignisse.Any(e => Gleich(e, Programmabsturz))) return vorkommen;
+        var systeme = worker.ToDictionary(s => s.System);
+        return [.. vorkommen.Select(v => Dotnetfehler(systeme[v.System], v.Programm, v.Zeitpunkte) is { Anzahl: > 0 } d ? v with { Dotnet = d.Anzahl, Dotnetfehler = d.Fehler } : v)];
+    }
+
+    /// <summary>Bei wie vielen Abstürzen .NET fast gleichzeitig einen Fehler desselben Programms meldete, und die Art der Fehler.</summary>
+    internal static (int Anzahl, string Fehler) Dotnetfehler(SystemDaten s, string programm, IReadOnlyList<DateTime> abstuerze)
+    {
+        var fehler = Gruppen(s, "Gruppen").Where(g => Gleich(g.Ereignis, Dotnetabsturz) && g.Programm.Equals(programm, StringComparison.OrdinalIgnoreCase)).SelectMany(g => g.Zeitpunkte.Select(t => (Zeit: t, g.Code))).ToArray();
+        var nahe = abstuerze.Select(a => fehler.Where(f => (f.Zeit - a).Duration() <= Gleichzeitig).ToArray()).Where(f => f.Length > 0).ToArray();
+        return (nahe.Length, string.Join(", ", nahe.SelectMany(f => f).Select(f => f.Code).Where(c => c.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)));
+    }
+
     private const int HoechstensZeitpunkte = 20;
 
     /// <summary>Die neusten zuerst.</summary>
@@ -95,14 +139,17 @@ public static class Ereignisse
                 [.. g.SelectMany(x => x.Zeitpunkte).OrderDescending().Take(HoechstensZeitpunkte)], Versionen(x => x.ProgrammVersion), Versionen(x => x.ModulVersion), v.Key.Grund, v.Key.Name, v.Key.Einstufung);
         }).OrderByDescending(v => v.Letztes).ThenBy(v => v.System, StringComparer.Ordinal).ThenBy(v => v.Programm, StringComparer.Ordinal).ThenBy(v => v.Modul, StringComparer.Ordinal).ThenBy(v => v.Code, StringComparer.Ordinal).ThenBy(v => v.Grund, StringComparer.Ordinal).ThenBy(v => v.Name, StringComparer.Ordinal)];
 
-    /// <summary>Worker, bei denen «kein Ereignis» etwas aussagt.</summary>
-    internal static IReadOnlySet<SystemDaten> LangeGenug(IReadOnlyList<EreignisId> ereignisse, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
+    /// <summary>Worker, die mit denen mit Abstürzen vergleichbar sind: 7 Tage gelesen, auch wenn weniger gewählt war.</summary>
+    internal static IReadOnlySet<SystemDaten> LangeGenug(IReadOnlyList<EreignisId> ereignisse, IReadOnlyList<SystemDaten> worker)
     {
         var b = new Ereignisbedingung(ereignisse, false, Zaehlweise.Summe, null);
         SystemDaten[] gelesen = [.. worker.Where(s => Luecke(b, s) is null)];
         var zusammen = SeitStartTage(gelesen.Select(s => Dauer(b, s)));
-        return gelesen.Where(s => Dauer(b, s) is { } d && ZuWenig(d, zusammen, schwellen with { MindestensTage = schwellen.MindestensTage ?? 7 }) is null).ToHashSet();
+        return gelesen.Where(s => Dauer(b, s) is { } d && (d.Tage >= TageFuerVergleich || (d.SeitStart && zusammen >= TageFuerVergleich))).ToHashSet();
     }
+
+    /// <summary>Erfahrungswert fleXunite.</summary>
+    private const int TageFuerVergleich = 7;
 
     /// <summary>Zeitpunkte einer Regel, ohne Ereignisse, die eine Ausnahme oder die Voraussetzung ausschliesst.</summary>
     internal static IEnumerable<Ereignispunkt> Punkte(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker) => regel.Ereignis is not { } b ? []
@@ -133,7 +180,7 @@ public static class Ereignisse
             var kuerzestes = Liste(daten, "Protokolle").Where(p => Tage(p) is not null).OrderBy(p => Tage(p)).ThenBy(p => Text(p, "Name"), StringComparer.Ordinal)
                 .Select(p => (JsonElement?)p).FirstOrDefault();
             return new Zeitraum(s.System, kuerzestes is { } k ? Zeit(k, "AeltesterEintrag") : null, Zeit(daten, "LetzterStart"),
-                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"), kuerzestes is { } p && Wahr(p, "SeitStart"));
+                kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"), kuerzestes is { } p && SeitStart(p, daten));
         })];
 
     public static Lesestand Lesestand(Ereignisbedingung b, IReadOnlyList<SystemDaten> worker) => new(
@@ -159,7 +206,7 @@ public static class Ereignisse
         Gruppe[] alle = [.. Gruppen(s, "Gruppen")];
         return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis)) && !ausnahmen.Any(a => Trifft(a, g, s) == true)
             && ausnahmen.Any(a => Trifft(a, g, s) is null) == zweifel
-            && !(b.NichtNeben is { } neben && alle.Any(n => Gleich(neben, n.Ereignis) && n.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase))));
+            && !StehtDaneben(b, g, alle));
     }
 
     private static Haeufung[] Haeufungen(Ereignisbedingung b, IEnumerable<Gruppe> treffer) =>
@@ -220,7 +267,18 @@ public static class Ereignisse
     private static bool SeitStart(JsonElement protokoll, JsonElement daten)
     {
         if (Wahr(protokoll, "SeitStart")) return true;
-        return Zeit(protokoll, "AeltesterEintrag") is { } aeltester && Zeit(daten, "LetzterStart") is { } start && aeltester >= start.AddMinutes(-10) && aeltester <= start.AddHours(1);
+        if (Zeit(protokoll, "AeltesterEintrag") is not { } aeltester || Zeit(daten, "LetzterStart") is not { } start || aeltester < start - Startspanne) return false;
+        return aeltester <= start + NachBeginn || (GemeinsamerBeginn(daten) is { } beginn && beginn >= start - Startspanne && aeltester >= beginn - Startspanne && aeltester <= beginn + NachBeginn);
+    }
+
+    /// <summary>Erfahrungswerte fleXunite.</summary>
+    private static readonly TimeSpan Startspanne = TimeSpan.FromMinutes(10), NachBeginn = TimeSpan.FromHours(1);
+
+    /// <summary>Dass zwei Protokolle verschiedener Grösse fast gleichzeitig voll werden, ist kein Zufall: Sie beginnen beide neu, auch wenn der gemeldete Start Stunden davor liegt.</summary>
+    private static DateTime? GemeinsamerBeginn(JsonElement daten)
+    {
+        DateTime? Beginn(string name) => Liste(daten, "Protokolle").Where(p => Text(p, "Name") == name).Select(p => Zeit(p, "AeltesterEintrag")).FirstOrDefault();
+        return Beginn("Application") is { } a && Beginn("System") is { } s && (a - s).Duration() <= Startspanne ? a < s ? a : s : null;
     }
 
     /// <summary>Wie oft ein Ereignis vorkam, das die Schwelle nicht erreicht. Sonst null, auch wenn es gar nicht vorkam.</summary>
@@ -237,7 +295,8 @@ public static class Ereignisse
         return (was.Length > 0 ? was + ": " : "") + Menge(h, server) + mehr;
     }
 
-    private static string Menge(Haeufung h, bool server) => $"{h.Anzahl}-mal auf {h.JeWorker.Count} {(server ? "Server" : "Worker")}{(h.JeWorker.Count == 1 ? "" : "n")}";
+    private static string Menge(Haeufung h, bool server) => Menge(h.Anzahl, h.JeWorker.Count, server);
+    private static string Menge(int anzahl, int systeme, bool server) => $"{anzahl}-mal auf {systeme} {(server ? "Server" : "Worker")}{(systeme == 1 ? "" : "n")}";
 
     /// <summary>Leer, wenn alles passt, aber das Gerät nicht bekannt ist.</summary>
     private static bool? Trifft(Ausnahme a, Gruppe g, SystemDaten s) =>
@@ -275,9 +334,11 @@ public static class Ereignisse
 
     private static IEnumerable<Gruppe> Gruppen(SystemDaten s, string feld) => !s.Daten.TryGetValue(Bereich, out var daten) ? [] : Liste(daten, feld)
         .Select(g => new Gruppe(s.System, new(Text(g, "Quelle"), Zahl(g, "Id")), Text(g, "Stufe"), Text(g, "Programm"), Text(g, "Modul"), Text(g, "Code"), Text(g, "Textklasse"), Zahl(g, "Anzahl"),
-            Zahl(g, "AnzahlBenutzer"), Zeit(g, "Erste"), Zeit(g, "Letzte"), [.. Liste(g, "Zeitpunkte").Select(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out var t) ? t : (DateTime?)null).OfType<DateTime>()],
+            Zahl(g, "AnzahlBenutzer"), Zeit(g, "Erste"), Zeit(g, "Letzte"), Zeitpunkte(g),
             Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null))
         .Where(g => g.Anzahl > 0);
+
+    internal static DateTime[] Zeitpunkte(JsonElement gruppe) => [.. Liste(gruppe, "Zeitpunkte").Select(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out var t) ? t : (DateTime?)null).OfType<DateTime>()];
 
     // PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.
     internal static IEnumerable<JsonElement> Liste(JsonElement e, string feld) =>
