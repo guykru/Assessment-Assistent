@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-30-alle-befunde-design.md`
 
-**Lieferung:** ein Branch nach dem Merge von Pull Request 40, ein Pull Request, ein Commit pro Task. Danach App und Sammler 1.11
+**Lieferung:** ein Branch nach dem Merge von Pull Request 40, ein Pull Request, ein Commit pro Task. Danach App und Sammler 1.12
 
 ## Global Constraints
 
@@ -32,7 +32,7 @@
 
 ### Task 1: Sammler liest die Herkunft
 
-**Files:** Modify `sammler/Sammler.ps1` (`Read-Defender`, `Read-Gpo`, Beschreibung, Version 1.11), `sammler/LIESMICH.txt`. Test `sammler/tests/`, `tests/sammler-windows.ps1`, `SammlerVertragTests.cs`
+**Files:** Modify `sammler/Sammler.ps1` (`Read-Defender`, `Read-Gpo`, Beschreibung, Version 1.12), `sammler/LIESMICH.txt`. Test `sammler/tests/`, `tests/sammler-windows.ps1`, `SammlerVertragTests.cs`
 
 **Interfaces:** Produces
 - `defender.Herkunft = { Richtlinie: [Name], Mdm: [Name], AusschluesseRichtlinie: [Eintrag], AusschluesseMdm: [Eintrag] }`. Name relativ zum Ort, zum Beispiel `Real-Time Protection\DisableBehaviorMonitoring`. Nicht lesbar: Feld fehlt, Eintrag unter `NichtLesbar`

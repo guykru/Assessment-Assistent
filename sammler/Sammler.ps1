@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.11'
+$script:Version = '1.12'
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel

@@ -9,7 +9,8 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - 24 Regeln zu Ereignissen von Workern: **offen**
-- 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang und Schwellen bestätigt (Guy, 30.12.2026), Wortlaut **offen**
+- 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
+- Schritte, Prüfbefehl, Risiko und Aufwand zu den 72 Regeln ohne Ereignisse (30.12.2026): **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
 
@@ -60,6 +61,13 @@ stand_der_quelle: 2026-12-26
 
 # Wahlfrei
 einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
+schritte: [Erster Schritt., Zweiter Schritt.]   # 2 bis 4 Schritte, stehen im Befund statt der Massnahme. Berichte zeigen weiter die Massnahme
+pruefbefehl: (Get-MpPreference).ExclusionPath    # PowerShell, darf nur lesen
+risiko: Was die Änderung stören kann, in einem Satz
+aufwand: klein              # klein | mittel | gross, Erfahrungswert fleXunite. Ohne Angabe zählt mittel für die Reihenfolge
+herkunft:                   # nur defender: Name des Werts in der Registry, wenn ihn jemand verteilt
+  richtlinie: Spynet\SpynetReporting   # unter «SOFTWARE\Policies\Microsoft\Windows Defender», auch als Liste
+  mdm: AllowCloudProtection            # wahlfrei, unter «Policy Manager». Fehlt er, heisst es «Herkunft offen»
 standardwert: 0             # gilt laut Hersteller, wenn die Einstellung nicht gesetzt ist
 quelle_standard: https://PLATZHALTER   # Seite, die den Standardwert nennt, wenn es nicht die Quelle ist
 erfahrungswert: true        # Sollwert stammt von fleXunite, nicht vom Hersteller

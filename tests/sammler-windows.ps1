@@ -47,6 +47,23 @@ finally { Remove-Item -LiteralPath $ziel -Recurse -Force }
 . "$wurzel\sammler\Sammler.ps1"
 $a = @(Get-Addindateien @("$env:SystemRoot\System32\kernel32.dll", 'C:\gibt-es-nicht\fehlt.dll'))
 Pruefe 'Datei eines Add-ins: Version und Hersteller, eine fehlende bleibt leer' ($a.Count -eq 2 -and $a[0].Version -match '^\d+\.\d+' -and $a[0].Hersteller -match 'Microsoft' -and $a[1].Datei -eq 'fehlt.dll' -and $a[1].Version -eq '')
+# Die Namen in den Regeln entscheiden, ob die App «per Richtlinie verteilt» sagt. Windows führt sie in seiner Vorlage.
+[xml]$vorlage = Get-Content -LiteralPath "$env:SystemRoot\PolicyDefinitions\WindowsDefender.admx" -Raw -Encoding UTF8
+$bekannt = @{}
+foreach ($p in $vorlage.policyDefinitions.policies.policy) {
+    if ($p.valueName) { $bekannt["$($p.key)\$($p.valueName)"] = 1 }
+    foreach ($e in $p.SelectNodes('.//*[@valueName or local-name()="list"]')) {
+        $k = $(if ($e.GetAttribute('key')) { $e.GetAttribute('key') } else { $p.key })
+        if ($e.LocalName -eq 'list') { $bekannt["$k\*"] = 1 } else { $bekannt["$k\$($e.GetAttribute('valueName'))"] = 1 }
+    }
+}
+foreach ($d in Get-ChildItem -LiteralPath "$wurzel\regeln\defender" -Filter '*.yaml') {
+    if ((Get-Content -LiteralPath $d.FullName -Raw -Encoding UTF8) -notmatch '(?m)^\s+richtlinie: (.+?)\s*$') { continue }
+    foreach ($n in $Matches[1].Trim('[]') -split ',\s*') {
+        $w = "Software\Policies\Microsoft\Windows Defender\$n"
+        Pruefe "$($d.BaseName): Windows kennt die Richtlinie «$n»" ($bekannt["$w"] -or $bekannt["$w\*"] -or $bekannt["$(Split-Path $w)\*"])
+    }
+}
 # Heisst ein Feld auf diesem Windows anders, bliebe die Angabe im ZIP leer, ohne dass es jemand merkt
 $felder = [ordered]@{ 'Microsoft-Windows-Kernel-Power|41' = 'BugcheckCode', 'PowerButtonTimestamp'; 'Microsoft-Windows-GroupPolicy|1058' = 'ErrorCode'; 'Microsoft-Windows-GroupPolicy|1129' = 'ErrorCode'
     'Microsoft-Windows-Resource-Exhaustion-Detector|2004' = 'Process_1_Name', 'Process_3_Name'; 'Microsoft-Windows-User Profiles Service|1530' = 'Detail'; 'Ntfs|55' = 'DriveName'

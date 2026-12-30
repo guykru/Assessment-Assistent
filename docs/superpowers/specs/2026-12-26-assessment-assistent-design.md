@@ -258,6 +258,7 @@ stand_der_quelle: 2026-12-26
 - Vier Ergänzungen zum Aufbau aus der Arbeit am Plan (Annahme): `vergleich: hoechstens` für Obergrenzen, `standardwert` für Einstellungen, die nicht gesetzt sind, `nur_wenn` für «nicht anwendbar», und mehrere Pfade, von denen der erste vorhandene zählt. Fehlt eine Einstellung und kennt die Regel keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».
 - 20 Regeln zu Defender und Versionen gelten auch für gewöhnliche Server. Der Befund nennt Worker und Server getrennt (bestätigt, Guy, 29.12.2026).
 - 18 Regeln zu Ereignissen gelten nur für gewöhnliche Server (Sammler 1.10). Server zählen nie mit Workern zusammen, jeder Server braucht für «kein Ereignis» selbst 7 gelesene Tage (bestätigt, Guy, 30.12.2026).
+- Der Befund zeigt Herkunft des Werts, Vergleich der Systeme, betroffene Konten und genaue Schritte (`schritte`, `pruefbefehl`, `risiko`, `aufwand`, `herkunft`). Ohne Beleg heisst es «Herkunft offen» (bestätigt, Guy, 30.12.2026). Einzelheiten: `2026-12-30-alle-befunde-design.md`.
 - Support-Ende und Zertifikate zählen Worker und Server, alle übrigen Auswertungen nur Worker (bestätigt, 29.12.2026).
 - Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).

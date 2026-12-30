@@ -30,7 +30,7 @@ Bilder in `docs/mockups/app/` (`befund-1-defender.png` bis `befund-3-konten.png`
 4. **Nächste Schritte** mit Ort der Einstellung, Prüfbefehl und Risiko der Änderung
 5. **Reihenfolge:** Die Liste sortiert nach Schwere, dann nach Aufwand, dann nach Anzahl Systeme. Der Aufwand (klein, mittel, gross) ist ein «Erfahrungswert fleXunite»
 
-## Was der Sammler neu liest (1.11)
+## Was der Sammler neu liest (1.12)
 
 Alles nur lesend.
 
@@ -39,7 +39,7 @@ Alles nur lesend.
 | Worker, Server | Namen der Werte unter `SOFTWARE\Policies\Microsoft\Windows Defender` und `…\Policy Manager`. Bei Ausschlüssen je Eintrag, ob er dort steht | Alle übrigen Werte |
 | Verwaltungsserver | Je Gruppenrichtlinie, welche Werte zu Defender und FSLogix sie setzt (`Get-GPRegistryValue`) | Inhalt der Werte, Verknüpfungen, Berechtigungen |
 
-FSLogix auf den Systemen braucht nichts Neues. Das Format des ZIP bleibt. Bei alten ZIP heisst es «Herkunft nicht gelesen, mit Sammler 1.11 neu lesen». Vergleich, Konten und Schritte funktionieren auch dort.
+FSLogix auf den Systemen braucht nichts Neues. Das Format des ZIP bleibt. Bei alten ZIP heisst es «Herkunft nicht gelesen, mit Sammler 1.12 neu lesen». Vergleich, Konten und Schritte funktionieren auch dort.
 
 ## Wie die App die Herkunft bestimmt
 
@@ -52,9 +52,15 @@ Reine Logik, zusammen mit dem Ergebnis gespeichert. Status und Anzahl aller Befu
 | `Policies\Microsoft\Windows Defender` | «Per Richtlinie verteilt». Möglich sind Gruppenrichtlinie, Configuration Manager oder Defender for Endpoint |
 | `…\Policy Manager` | «Über Intune verteilt». Möglich ist auch Configuration Manager mit Anbindung an Intune |
 | beides | Beide nennen. Die Gruppenrichtlinie hat laut Microsoft Vorrang vor Intune |
-| keines, Wert weicht vom Standard ab | «Lokal eingestellt», zum Beispiel im Image oder mit PowerShell |
+| keines, Name bei Intune bekannt | «Weder Richtlinie noch Intune»: lokal eingestellt, zum Beispiel im Image oder mit PowerShell, oder Standard von Windows. Der Sammler liest nicht, welches von beidem gilt |
+| keines, Name bei Intune nicht bekannt | «Herkunft offen» |
+| ZIP vor Sammler 1.12 | «Herkunft nicht gelesen» |
 
-**FSLogix:** Werte der Gruppenrichtlinie und von Hand stehen am selben Ort. Die App sagt deshalb nie, woher der Wert sicher kommt. Setzt eine gelesene Gruppenrichtlinie denselben Wert, nennt sie diese. Setzt keine ihn, sagt sie: «Der Wert kann von einer früheren Richtlinie stammen.» Laut Microsoft bleibt er beim Entfernen der Richtlinie stehen. Ausnahme ist der Office-Container.
+Bei Ausschlüssen gilt das je Eintrag. Einen Standard von Windows gibt es dort nicht.
+
+**FSLogix:** Werte der Gruppenrichtlinie und von Hand stehen am selben Ort. Die App sagt deshalb nie, woher der Wert sicher kommt. Setzt eine gelesene Gruppenrichtlinie denselben Wert, nennt sie diese. Setzt keine ihn, sagt sie: «Der Wert kann von einer früheren Richtlinie stammen.» Laut Microsoft bleibt er beim Entfernen der Richtlinie stehen. Ausnahme ist der Office-Container: Er hat einen eigenen Ort für Richtlinien. Ist der Wert nirgends gesetzt, heisst es «Nirgends eingestellt».
+
+**Eigene Regeln** ohne `herkunft` (Defender) oder mit einem anderen Pfad (FSLogix) zeigen keine Herkunft.
 
 **Name der Gruppenrichtlinie:** Immer mit dem Zusatz «Ob sie auf diesen Systemen wirkt, ist nicht gelesen». Der Sammler kennt die Verknüpfungen nicht. Der erste Schritt ist dann `gpresult` auf einem betroffenen System.
 
@@ -71,7 +77,9 @@ Vier neue Felder je Regel, alle an der Quelle nachgelesen oder als «Erfahrungsw
 
 ## Grenzen und offene Punkte
 
-- Offen: Namen der Werte bei Intune heissen anders als bei Gruppenrichtlinien. Beim Bau an der Quelle nachlesen, unbekannte bleiben «Herkunft offen»
+- Namen der Werte bei Intune heissen anders als bei Gruppenrichtlinien. Sie stehen je Regel unter `herkunft`. Zu DEF-006 und DEF-015 ist keiner bekannt, dort bleibt die Herkunft ohne Richtlinie offen
+- Registrywerte unter «Einstellungen» (Preferences) liest der Sammler aus dem Bericht der Richtlinie mit. Zielgruppenadressierung kennt er nicht
+- Offen: Verhalten von `Get-GPRegistryValue` ohne gesetzte Werte am echten Verwaltungsserver
 - Offen: Defender kann Ausschlüsse vor Administratoren verbergen. Dann fehlt auch die Herkunft
 - Offen: erster Lauf an echten Systemen
 - Ausschlüsse nennen Pfade. Es gilt dieselbe Bereinigung wie heute
