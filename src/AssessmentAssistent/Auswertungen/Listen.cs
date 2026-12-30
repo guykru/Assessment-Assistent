@@ -44,6 +44,16 @@ public sealed record Codeeintrag(string Art, string Code, string Name, string Te
 {
     public const string Bluescreen = "bluescreen", Absturz = "absturz", Neustart = "neustart", Dienst = "dienst", Richtlinie = "richtlinie", Netzanmeldung = "netzanmeldung", Defender = "defender";
     internal static readonly string[] Neustartarten = ["Bluescreen", "Einschaltknopf", "keine Angabe"];
+
+    /// <summary>Eigene Schritte für gewöhnliche Server, wo die üblichen vom Image oder vom Wartungsmodus sprechen.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string>? SchritteServer { get; init; }
+
+    public Codeeintrag FuerServer()
+    {
+        static string Server(string text) => text.Replace("Worker", "Server", StringComparison.Ordinal); // «des Workers» und «dem Worker» passen auch für Server
+        return this with { Titel = Server(Titel), Text = Server(Text), Schritte = [.. (SchritteServer ?? Schritte).Select(Server)] };
+    }
 }
 
 /// <summary>Geprüfte Angaben der Hersteller, die keine Regel sind. Ein Fehler darin verhindert den Start: Die Listen kommen mit der App.</summary>
@@ -105,7 +115,7 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     {
         Codeeintrag[] alle = [.. Eintraege(Felder(w, "codes"), "codes").Select(e =>
         {
-            var f = Felder(e, "art", "code", "name", "titel", "text", "schritte", "quelle", "stand_der_quelle");
+            var f = Felder(e, "art", "code", "name", "titel", "text", "schritte", "schritte_server", "quelle", "stand_der_quelle");
             var code = Pflicht(f, "code");
             try
             {
@@ -118,7 +128,7 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
                     Codeeintrag.Dienst or Codeeintrag.Richtlinie => "Code braucht die Form 1069",
                     _ => "Code braucht die Form 0x9F",
                 });
-                return new Codeeintrag(art, code, Pflicht(f, "name"), Pflicht(f, "text"), LiesQuelle(f), Datum(f), alt ? Text(f, "titel") ?? "" : Pflicht(f, "titel"), alt && !f.ContainsKey("schritte") ? [] : Texte(f, "schritte"));
+                return new Codeeintrag(art, code, Pflicht(f, "name"), Pflicht(f, "text"), LiesQuelle(f), Datum(f), alt ? Text(f, "titel") ?? "" : Pflicht(f, "titel"), alt && !f.ContainsKey("schritte") ? [] : Texte(f, "schritte")) { SchritteServer = f.ContainsKey("schritte_server") ? Texte(f, "schritte_server") : null };
             }
             catch (InvalidDataException x) { throw new InvalidDataException($"{code}: {x.Message}"); }
         })];

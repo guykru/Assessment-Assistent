@@ -1,0 +1,11 @@
+id: DEMO-EVT-013
+titel: Bluescreen auf Servern
+bereich: ereignis
+gilt_fuer: server
+ereignis: Microsoft-Windows-WER-SystemErrorReporting/1001
+ab: 1
+schwere: hoch
+begruendung: Alle Dienste auf dem Server fallen dabei aus. (Beispiel, keine geprüfte Regel)
+massnahme: Neue Treiber und Updates prüfen und das Speicherabbild auswerten.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

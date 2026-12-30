@@ -110,6 +110,19 @@ public sealed class ListenTests : IDisposable
         Assert.Equal("Anmeldung des Dienstkontos fehlgeschlagen", Mitgeliefert().Code("dienst", "1069")!.Titel);
     }
 
+    /// <summary>Auf einem gewöhnlichen Server gibt es weder Image noch Wartungsmodus von Citrix.</summary>
+    [Fact]
+    public void Codes_haben_eine_Fassung_fuer_Server()
+    {
+        Assert.All(Mitgeliefert().Codes, c =>
+        {
+            var s = c.FuerServer();
+            Assert.Equal((c.Art, c.Code, c.Quelle, c.Titel.Length > 0, c.Schritte.Count > 0), (s.Art, s.Code, s.Quelle, s.Titel.Length > 0, s.Schritte.Count > 0));
+            Assert.DoesNotMatch("Worker|Image|Wartungsmodus|Citrix|Sitzung", $"{s.Titel} {s.Text} {string.Join(' ', s.Schritte)}");
+        });
+        Assert.Contains("wer den Server zu diesem Zeitpunkt ausgeschaltet hat", Mitgeliefert().Code("neustart", "Einschaltknopf")!.FuerServer().Schritte[0]);
+    }
+
     [Fact]
     public void Doppelter_Code_wird_abgelehnt()
     {

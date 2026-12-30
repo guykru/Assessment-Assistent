@@ -142,7 +142,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
                 : b.Ergebnis.Luecken is { Count: > 0 } luecken ? [.. luecken.Take(HoechstensLuecken).Select(l => l.Cve + (l.Ausgenutzt ? " (ausgenutzt)" : ""))]
                 : b.Ergebnis.Einzelheiten is { Count: > 0 } liste ? [.. liste.Take(Berichtsbefund.HoechstensNamen).Select(Sauber)] : null;
             return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
-                Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : regel.Programm is { } programm ? Vorgabetext.Aus(programm, b.Ergebnis.BehobenAb) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
+                Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : regel.Programm is { } programm ? Vorgabetext.Aus(programm, b.Ergebnis.BehobenAb) : Vorgabetext.Aus(regel, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
                 voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
                 voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm)

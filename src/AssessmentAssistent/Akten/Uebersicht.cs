@@ -73,8 +73,10 @@ public sealed class Uebersicht(Datenbank db)
     internal static bool Gelesen(string bereich, SystemDaten s) => Teile(bereich).Any(s.Daten.ContainsKey);
     internal static bool Teilweise(string bereich, SystemDaten s) => Gelesen(bereich, s) && Teile(bereich).Any(t => !s.Daten.ContainsKey(t) || s.Bereiche[t].Status == Bereichsstand.Teilweise);
 
+    /// <summary>Die Stabilität der Worker. Befunde zu gewöhnlichen Servern stehen unter «Ereignisse» für sich.</summary>
     internal static Stabilitaet? Stabilitaet(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, Schwellen? schwellen)
     {
+        befunde = [.. befunde.Where(b => !b.Ergebnis.Regel.NurServer)];
         var zeitraeume = Ereignisse.Zeitraeume([.. systeme.Where(s => s.Modus == "Worker")]);
         if (schwellen is null || zeitraeume.Count == 0) return null;
         Status[] geprueft = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == Ereignisse.Bereich).Select(b => b.Ergebnis.Status)];

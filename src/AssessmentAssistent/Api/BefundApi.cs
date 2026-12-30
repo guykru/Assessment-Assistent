@@ -35,7 +35,7 @@ public static class BefundApi
             Regeln = satz.Regeln.Select(r => new
             {
                 r.Id, r.Titel, r.Bereich, r.Schwere, r.Begruendung, r.Massnahme, r.Quelle, r.QuelleStandard, r.GeprueftAm,
-                Vorgabe = r.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(r.Ereignis!, einstellungen.Lesen()),
+                Vorgabe = r.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(r, einstellungen.Lesen()),
                 Erfahrungswert = r.Erfahrungswert || r.Ereignis is not null,
             }),
             satz.Ausnahmen,
@@ -59,7 +59,9 @@ public static class BefundApi
         Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen)
     {
         var akte = akten.Hole(id);
-        SystemDaten[] worker = [.. importe.Daten(id).Where(s => s.Modus == "Worker")];
+        var daten = importe.Daten(id);
+        SystemDaten[] worker = [.. daten.Where(s => s.Modus == "Worker")], server = [.. daten.Where(s => s.Modus == "Server")];
+        Codeeintrag? Code(Regel r, string art, string code) => listen.Code(art, code) is { } c ? r.NurServer ? c.FuerServer() : c : null;
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
         var stand = alle.ToDictionary(b => b.Ergebnis.Regel.Id, b => b);
         return new
@@ -80,21 +82,21 @@ public static class BefundApi
                 {
                     b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
-                    b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, worker) : null,
+                    FuerServer = b.Ergebnis.Regel.NurServer, b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, b.Ergebnis.Regel.NurServer ? server : worker) : null,
                     Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart,
-                        Ursache = Codeart(b.Ergebnis.Regel) is { } art ? listen.Code(art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),
-                    Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, listen, stand) : null,
+                        Ursache = Codeart(b.Ergebnis.Regel) is { } art ? Code(b.Ergebnis.Regel, art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),
+                    Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, (art, code) => Code(b.Ergebnis.Regel, art, code), stand) : null,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
                 }),
         };
     }
 
     /// <param name="stand">Alle Befunde nach Regel: Ein Verweis nennt Titel und Ergebnis, auch wenn der Filter den Befund ausblendet.</param>
-    private static object Zeige(Zusammenhangsbild z, Listen listen, Dictionary<string, Befund> stand) => new
+    private static object Zeige(Zusammenhangsbild z, Func<string, string, Codeeintrag?> ursache, Dictionary<string, Befund> stand) => new
     {
         z.Ausloeser, z.EinzelheitenFehlen, z.Bluescreen,
-        Vorfaelle = z.Vorfaelle.Select(v => new { v.System, v.Zeit, v.Grund, v.Code, v.Davor, Ursache = listen.Code(Codeeintrag.Neustart, v.Grund.Length > 0 ? v.Grund : "keine Angabe"), Stoppcode = listen.Code(Codeeintrag.Bluescreen, v.Code) }),
-        Funde = z.Funde.Select(f => new { f.Name, f.Einstufung, f.Worker, f.Zuletzt, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code, Ursache = listen.Code(Codeeintrag.Defender, f.Code) }),
+        Vorfaelle = z.Vorfaelle.Select(v => new { v.System, v.Zeit, v.Grund, v.Code, v.Davor, Ursache = ursache(Codeeintrag.Neustart, v.Grund.Length > 0 ? v.Grund : "keine Angabe"), Stoppcode = ursache(Codeeintrag.Bluescreen, v.Code) }),
+        Funde = z.Funde.Select(f => new { f.Name, f.Einstufung, f.Worker, f.Zuletzt, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code, Ursache = ursache(Codeeintrag.Defender, f.Code) }),
         Verweise = z.Ausloeser.Select(a => a.RegelId).Concat(z.Vorfaelle.SelectMany(v => v.Davor).Select(d => d.RegelId)).Concat(z.Bluescreen is { } s ? [s.RegelId] : []).Distinct().Where(stand.ContainsKey)
             .ToDictionary(id => id, id => new { stand[id].Titel, stand[id].Ergebnis.Status }),
     };

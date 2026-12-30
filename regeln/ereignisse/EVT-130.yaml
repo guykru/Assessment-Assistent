@@ -1,0 +1,11 @@
+id: EVT-130
+titel: Gruppenrichtlinie auf Servern nicht lesbar
+bereich: ereignis
+gilt_fuer: server
+ereignis: Microsoft-Windows-GroupPolicy/1058
+ab: schwelle
+schwere: hoch
+begruendung: Der Server konnte eine Richtlinie nicht vom Domänencontroller lesen, Einstellungen fehlen möglicherweise.
+massnahme: Fehlercode im Ereignis ansehen und vom Server aus Namensauflösung, Netz und Leserecht auf SYSVOL prüfen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+stand_der_quelle: 2026-12-01

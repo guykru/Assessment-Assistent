@@ -1,0 +1,11 @@
+id: EVT-124
+titel: Virtueller Speicher auf Servern wird knapp
+bereich: ereignis
+gilt_fuer: server
+ereignis: Microsoft-Windows-Resource-Exhaustion-Detector/2004
+ab: schwelle
+schwere: mittel
+begruendung: Kommt die Meldung wiederholt, geht dem Server der zugesagte Speicher aus.
+massnahme: Die im Ereignis genannten Programme mit dem höchsten Verbrauch prüfen, danach Arbeitsspeicher und Auslagerungsdatei.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-memory-leaks
+stand_der_quelle: 2026-10-16

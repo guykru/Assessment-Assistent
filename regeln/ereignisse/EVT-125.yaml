@@ -1,0 +1,11 @@
+id: EVT-125
+titel: Zugriff auf Datenträger musste auf Servern wiederholt werden
+bereich: ereignis
+gilt_fuer: server
+ereignis: disk/153
+ab: schwelle
+schwere: hoch
+begruendung: Der Speicher antwortet nicht rechtzeitig, das deutet auf Überlast hin.
+massnahme: Last auf dem Speicher messen, Controller und Drosselung prüfen, danach iSCSI und Multipfad.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
+stand_der_quelle: 2026-11-12

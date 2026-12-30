@@ -92,9 +92,12 @@ public static class Bewerter
     {
         (string Modus, string Name)[] ziele = [.. regel.GiltFuer.Select(Ziel)];
         SystemDaten[] passend = [.. systeme.Where(s => ziele.Any(z => z.Modus == s.Modus))];
-        if (regel.Ereignis is not null && passend.Length > 0) 
+        // Ohne Server fehlt nichts: Viele Umgebungen lesen nur Worker
+        if (regel is { Ereignis: not null, NurServer: true } && passend.Length == 0) return new(regel, Status.NichtAnwendbar, "", "Es sind keine gewöhnlichen Server gelesen", 0, 0, []);
+        if (regel.Ereignis is not null && passend.Length > 0)
         {
             var e = Ereignisse.Pruefe(regel, satz.Ausnahmen, passend, schwellen);
+            if (regel.NurServer) e = e with { Einzeln = [.. e.Einzeln.Select(x => x with { Rolle = "Server" })] };
             return e with { Vorkommen = Zusammenhang.MitStart(e, passend), Zusammenhang = Zusammenhang.Rechne(e, satz, passend) };
         }
         // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.

@@ -61,7 +61,7 @@ public static class Zusammenhang
         var starts = Starts(worker);
         bool Neustart(Regel r) => r.Ereignis!.Ereignisse.Contains(Kernel);
         bool Stopp(Regel r) => r.Ereignis!.Ereignisse.Contains(Bluescreen);
-        var ausloeser = Paare.Where(p => b.Ereignisse.Contains(p.Befund)).SelectMany(p => p.Ausloeser).Select(e => satz.Regeln.FirstOrDefault(r => r.Ereignis?.Ereignisse.Contains(e) == true)).OfType<Regel>()
+        var ausloeser = Paare.Where(p => b.Ereignisse.Contains(p.Befund)).SelectMany(p => p.Ausloeser).Select(e => satz.Regeln.FirstOrDefault(r => r.NurServer == regel.NurServer && r.Ereignis?.Ereignisse.Contains(e) == true)).OfType<Regel>()
             .Select(r => (Regel: r, Punkte: Ereignisse.Punkte(r, satz.Ausnahmen, worker).ToLookup(p => p.System))).ToArray();
 
         var vorfaelle = Neustart(regel) ? Neustarts(regel, satz, worker, ausloeser.FirstOrDefault(a => Stopp(a.Regel)).Punkte)
@@ -106,7 +106,7 @@ public static class Zusammenhang
     }
 
     private static Ablaufschritt[] Ablauf(Vorfall v, Regel regel, Regel ausloeser, Ereignispunkt[] davor, IEnumerable<DateTime> starts) =>
-        [.. starts.Where(t => t <= v.Zeit && v.Zeit - t <= Davor).OrderDescending().Take(1).Select(t => new Ablaufschritt(t, "Worker gestartet", "", false))
+        [.. starts.Where(t => t <= v.Zeit && v.Zeit - t <= Davor).OrderDescending().Take(1).Select(t => new Ablaufschritt(t, regel.NurServer ? "Server gestartet" : "Worker gestartet", "", false))
             .Concat(davor.GroupBy(p => p.Ereignis).Select(g => new Ablaufschritt(g.Max(p => p.Zeit), ausloeser.Titel, $"{g.Key.Quelle} {g.Key.Id}", false)))
             .OrderBy(s => s.Zeit).ThenBy(s => s.Ereignis, StringComparer.Ordinal).TakeLast(HoechstensSchritte - 1).Append(new(v.Zeit, regel.Titel, "", true))];
 

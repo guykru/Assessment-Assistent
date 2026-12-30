@@ -1,0 +1,12 @@
+id: EVT-142
+titel: Defender-Update auf Servern fehlgeschlagen
+bereich: ereignis
+gilt_fuer: server
+ereignis: [Microsoft-Windows-Windows Defender/2001, Microsoft-Windows-Windows Defender/2003]
+ab: schwelle
+zaehlweise: hoechste
+schwere: mittel
+begruendung: Ohne neue Signaturen und neue Engine erkennt Defender neue Schadsoftware schlechter.
+massnahme: Quelle der Updates und Netz prüfen, danach das Update auf einem Server von Hand anstossen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+stand_der_quelle: 2026-12-19
