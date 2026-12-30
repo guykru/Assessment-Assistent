@@ -38,3 +38,6 @@ begruendung: Schadsoftware bleibt in diesen Ordnern unerkannt. Microsoft führt 
 massnahme: Ausschluss entfernen. Ist er für ein Programm nötig, nur die einzelne Datei oder den genauen Ordner ausschliessen und den Grund festhalten.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
 stand_der_quelle: 2026-12-20
+herkunft:
+  richtlinie: Exclusions\Paths
+  mdm: ExcludedPaths

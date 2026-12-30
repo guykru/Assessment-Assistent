@@ -16,3 +16,6 @@ begruendung: Ohne Cloudschutz fehlt die Abfrage bei Microsoft zu neuen, noch unb
 massnahme: Cloudschutz per Richtlinie auf «Advanced» stellen und prüfen, ob die Systeme die Adressen des Dienstes erreichen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/cloud-protection-configure
 stand_der_quelle: 2026-12-06
+herkunft:
+  richtlinie: Spynet\SpynetReporting
+  mdm: AllowCloudProtection

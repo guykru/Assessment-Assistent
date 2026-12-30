@@ -14,3 +14,6 @@ begruendung: Auf der Stufe «High» blockiert Defender unbekannte Dateien streng
 massnahme: Stufe «High» zuerst auf einzelnen Systemen testen, danach per Richtlinie «Select cloud protection level» verteilen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: MpEngine\MpCloudBlockLevel
+  mdm: CloudBlockLevel

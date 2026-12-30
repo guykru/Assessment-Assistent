@@ -14,3 +14,6 @@ begruendung: Schadsoftware in Archiven wie ZIP oder CAB bleibt bei Prüfungen un
 massnahme: Richtlinie «Scan archive files» auf «Enabled» stellen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: Scan\DisableArchiveScanning
+  mdm: AllowArchiveScanning

@@ -42,6 +42,10 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Zusammenhangsbild? Zusammenhang { get; init; }
 
+    /// <summary>Nur bei Abweichungen von Defender und FSLogix: woher der Wert kommt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Herkunftsbild? Herkunft { get; init; }
+
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
     public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
@@ -114,7 +118,7 @@ public static class Bewerter
             : Anzahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar
             : Anzahl(Status.Erfuellt) > 0 ? Status.Erfuellt : Status.NichtAnwendbar;
         return new(regel, status, Werte(einzeln), Luecken(einzeln),
-            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln));
+            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln)) { Herkunft = Herkunft.Rechne(regel, einzeln, systeme) };
     }
 
     private const string Verzeichnis = "ad";

@@ -18,3 +18,6 @@ begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber a
 massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
 stand_der_quelle: 2026-12-19
+herkunft:
+  richtlinie: Windows Defender Exploit Guard\ASR\Rules\56a863a9-875e-4185-98a7-b882c64b5ce5
+  mdm: AttackSurfaceReductionRules\56a863a9-875e-4185-98a7-b882c64b5ce5

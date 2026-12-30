@@ -14,3 +14,6 @@ begruendung: Ist die Prüfung ausgeschaltet, bleiben Skripte beim Ausführen ung
 massnahme: DisableScriptScanning per Richtlinie auf «false» stellen. Bei Leistungsproblemen das einzelne Skript untersuchen, statt die Prüfung abzuschalten.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-using-powershell
 stand_der_quelle: 2026-10-27
+herkunft:
+  richtlinie: Real-Time Protection\DisableScriptScanning
+  mdm: AllowScriptScanning

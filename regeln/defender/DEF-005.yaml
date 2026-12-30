@@ -69,3 +69,6 @@ begruendung: Dateien, die dieses Programm öffnet, prüft Defender nicht. Micros
 massnahme: Ausschluss entfernen. Ist er für eine Fachanwendung nötig, nur deren eigenes Programm mit vollem Pfad ausschliessen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
 stand_der_quelle: 2026-12-20
+herkunft:
+  richtlinie: Exclusions\Processes
+  mdm: ExcludedProcesses

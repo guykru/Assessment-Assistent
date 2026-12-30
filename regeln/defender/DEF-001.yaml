@@ -14,3 +14,6 @@ begruendung: Ohne Echtzeitschutz prüft Defender Dateien nicht beim Öffnen und 
 massnahme: Echtzeitschutz per Richtlinie einschalten und klären, wer ihn ausgeschaltet hat und warum. Leistungsprobleme gezielt mit einzelnen Ausschlüssen lösen.
 quelle: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
 stand_der_quelle: 2026-12-26
+herkunft:
+  richtlinie: [Real-Time Protection\DisableRealtimeMonitoring, DisableAntiSpyware]
+  mdm: AllowRealtimeMonitoring

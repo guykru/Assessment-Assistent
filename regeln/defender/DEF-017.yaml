@@ -65,3 +65,6 @@ begruendung: Auf Workern mit vielen Benutzern bremst eine Prüfung alle Sitzunge
 massnahme: Richtlinie «Specify the maximum percentage of CPU utilization during a scan» auf 50 stellen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: Scan\AvgCPULoadFactor
+  mdm: AvgCPULoadFactor
