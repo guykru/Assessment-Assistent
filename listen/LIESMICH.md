@@ -24,9 +24,9 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 - `art`: `programm` (Name in der Liste der Programme), `windows`, `office` oder `teams`
 - `erkennen` und `ausser`: Muster auf den Namen, `hersteller`: Muster auf den Hersteller. `*` steht für beliebigen Text, `?` für ein Zeichen
 - `weg`: `automatisch` (die Version steht im CVE-Verzeichnis), `von-hand` (die Version steht in `luecken-von-hand.yaml`) oder `hinweis` (keine Aussage zu Lücken, nur neuere Version)
-- `cve`: wer die Einträge schreiben darf (`aussteller`) und wie Hersteller und Produkt dort heissen (`hersteller`, `produkte`). `nur` schränkt auf einen Zweig ein: Muster auf die Version, bei Windows auf die Art der Installation. `zweige: fest` liest bei Mozilla nur die Angaben zu ESR. `ohne` übergeht behobene Versionen, die zu einem anderen Paket gehören (SDK bei .NET). Steht ein Name mehrmals da, entscheidet die behobene Version, welches `nur` gilt
+- `cve`: wer die Einträge schreiben darf (`aussteller`) und wie Hersteller und Produkt dort heissen (`hersteller`, `produkte`). `nur` schränkt auf einen Zweig ein: Muster auf die Version, `Client` und `Server*` auf die Art der Installation von Windows. `zweige: fest` liest bei Mozilla nur die Angaben zu ESR. `ohne` übergeht behobene Versionen, die zu einem anderen Paket gehören (SDK bei .NET). Steht ein Name mehrmals da, entscheidet die behobene Version, welches `nur` gilt
 - `version_aus_name: true`: Es zählt die Version im Namen, nicht die daneben. Einzelne Pakete von .NET tragen dort Nummern wie 64.136
-- `nur_bekannte_zweige: true`: Ein Zweig (erste zwei Stellen), zu dem die Liste nichts nennt, gilt als «nicht prüfbar» statt «erfüllt». So bei .NET 6, das keine Updates mehr bekommt
+- `nur_bekannte_zweige: true`: Ein Zweig (erste zwei Stellen), zu dem die Liste nichts nennt, gilt als «nicht prüfbar» statt «erfüllt». So bei .NET 6 und Java 7, die keine Updates mehr bekommen. Bei Windows gilt dasselbe immer für den Build
 - `quellen`: Hosts des Herstellers. Nur eine Adresse von dort gilt als Quelle eines Befunds
 - `winget`: Kennungen für die neuste Version. Der erste Eintrag, dessen `nur` passt, gilt
 

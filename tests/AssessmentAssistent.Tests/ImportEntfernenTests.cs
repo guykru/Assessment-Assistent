@@ -130,7 +130,9 @@ public sealed class ImportEntfernenTests : IDisposable
     {
         Importiere("Worker", "2026-12-01T09:00:00", ("CTX-W001", "ALTWERT"));
         Importiere("Worker", "2026-12-02T09:00:00", ("CTX-W001", 1));
+        _test.Db.Sichern("0.2.0"); // Die Kopie vom letzten Update enthält den alten Stand auch
         _importe.BereinigeNachErsetzen();
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(_test.Db.Datei)!, "sicherung-*"));
         Assert.Equal(1, _test.Zahl("SELECT COUNT(*) FROM bewertung"));
         TestDatenbank.SchliesseVerbindungen(_test.Db);
         foreach (var datei in Directory.GetFiles(Path.GetDirectoryName(_test.Db.Datei)!))

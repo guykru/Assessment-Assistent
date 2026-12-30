@@ -29,11 +29,12 @@ public sealed class Bearbeitungen(Datenbank db)
     public void Speichern(long akteId, string regelId, string? titel, string? begruendung, string? massnahme) => Aendern(akteId, v =>
     {
         if (titel?.Trim().Length > LaengsterTitel) throw new Abgelehnt(400, $"Der Titel darf höchstens {LaengsterTitel} Zeichen haben.");
-        var regel = Finde(v, akteId, regelId).Ergebnis.Regel;
+        var ergebnis = Finde(v, akteId, regelId).Ergebnis;
+        var regel = ergebnis.Regel;
         v.Fuehre("""
             INSERT INTO bearbeitung(akte_id, regel_id, titel, begruendung, massnahme) VALUES($1, $2, $3, $4, $5)
             ON CONFLICT(akte_id, regel_id) DO UPDATE SET titel=excluded.titel, begruendung=excluded.begruendung, massnahme=excluded.massnahme
-            """, akteId, regelId, Eigener(titel, regel.Titel), Eigener(begruendung, regel.Begruendung), Eigener(massnahme, regel.Massnahme));
+            """, akteId, regelId, Eigener(titel, ergebnis.Titel), Eigener(begruendung, regel.Begruendung), Eigener(massnahme, regel.Massnahme));
     });
 
     public void Akzeptieren(long akteId, string regelId, string weil) => Aendern(akteId, v =>
@@ -97,7 +98,7 @@ public sealed class Bearbeitungen(Datenbank db)
         return Aktenablage.Hole(v, akteId).Stand switch
         {
             Aktenstand.BerichtBereit => v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2", nameof(Aktenstand.Abgeschlossen), akteId),
-            Aktenstand.ImportOffen => throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren."),
+            Aktenstand.ImportOffen => throw new Abgelehnt(409, "Zuerst ein ZIP mit mindestens einem Worker importieren."),
             _ => throw new Abgelehnt(409, "Bitte zuerst die Befunde für «Eine Seite» wählen."),
         };
     });
@@ -125,7 +126,7 @@ public sealed class Bearbeitungen(Datenbank db)
     {
         var angenommen = e.Status == Status.Abweichend && b?.AkzeptiertWeil is not null;
         var gilt = angenommen && b!.AkzeptiertBeiWert == e.Merkmal;
-        return new(e, b?.Titel ?? e.Regel.Titel, b?.Begruendung ?? e.Regel.Begruendung, b?.Massnahme ?? e.Regel.Massnahme,
+        return new(e, b?.Titel ?? e.Titel, b?.Begruendung ?? e.Regel.Begruendung, b?.Massnahme ?? e.Regel.Massnahme,
             (b?.Titel ?? b?.Begruendung ?? b?.Massnahme) is not null, gilt, angenommen ? b!.AkzeptiertWeil : null,
             angenommen && !gilt ? "Der Wert hat sich seit der Annahme geändert" : null);
     }

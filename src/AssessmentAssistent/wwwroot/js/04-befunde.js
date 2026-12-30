@@ -22,6 +22,7 @@ async function seiteBefunde(frage, id) {
   return h('div', { class: 'befundseite' },
     h('div', { class: 'reihe' }, h('h1', null, 'Befunde'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
       h('span', { class: 'leise' }, b.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(b.datenVom)} · Regelstand ${b.regelstand}${b.listeVom ? ` · Sicherheitsliste vom ${tag(b.listeVom)}` : ''}`)),
+    veraltethinweis(b, akte),
     h('div', { class: 'reihe filter' },
       h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(STATUS).map(([s, text]) =>
         h('a', { class: 'knopf', href: '#' + adresse({ status: s }), 'aria-current': s === status && 'true' }, `${text} ${imFilter.filter(x => x.status === s).length}`))),
@@ -32,11 +33,21 @@ async function seiteBefunde(frage, id) {
       aktiv ? befund(aktiv, akte, b) : h('div', { class: 'karte' })));
 }
 
+/** Eine Bewertung bleibt, wie sie ist. Gibt es neuere Regeln, soll das niemand übersehen. */
+function veraltethinweis(b, akte) {
+  if (!b.veraltet) return '';
+  const meldung = h('div');
+  const neu = e => versuche(meldung, async () => { await api(`akten/${akte.id}/bewerten`, 'POST'); await zeige(); }, e.currentTarget);
+  return h('section', { class: 'karte breit veraltet', 'aria-label': 'Bewertung ist veraltet' }, h('div', { class: 'reihe' },
+    h('p', { class: 'dehnen' }, h('b', { class: 'warnung' }, b.veraltet), akte.stand === 'Abgeschlossen' ? ' Die Akte ist abgeschlossen. Zum Neubewerten wieder öffnen.' : ' Befunde und Berichte zeigen noch den alten Stand.'),
+    akte.stand !== 'Abgeschlossen' && knopf('Neu bewerten', neu)), meldung);
+}
+
 function zeile(x, aktiv, adresse, b) {
   const platz = b.auswahl.indexOf(x.regel.id) + 1;
   const zusatz = platz ? `Befund ${platz} ✓` : x.akzeptiert ? 'akzeptiert' : x.hinweis ? 'Wert geändert' : '';
   return h('li', null, h('a', { href: '#' + adresse({ befund: x.regel.id }), 'aria-current': aktiv && 'true' },
-    h('div', { class: 'titel' }, befundtitel(x)),
+    h('div', { class: 'titel' }, x.titel),
     h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), zusatz && h('span', null, zusatz))));
 }
 
@@ -110,7 +121,7 @@ function befund(x, akte, b) {
     const warum = [h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung), h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
     kasten.replaceChildren(
       h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}`)),
-      h('h2', null, befundtitel(x)),
+      h('h2', null, x.titel),
       ereignis ? ereignisansicht(x, b) : gelesenes(x, b),
       x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',

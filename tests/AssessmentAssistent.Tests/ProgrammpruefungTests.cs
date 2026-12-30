@@ -22,7 +22,10 @@ public sealed class ProgrammpruefungTests
         new(cve, [new(Versionsbereich.Lies(von, bis, false)!, bis, nur, unsicher)], ausgenutzt, Lesetag.AddDays(-tage), "https://example.com/" + cve, Lesetag, cvss);
 
     private static Sicherheitsliste Liste(string id, Luecke[] luecken, int offen = 0, params Neuste[] neuste) => new(1, new(2026, 12, 29, 4, 37, 0, DateTimeKind.Utc), "Erfunden",
-        [.. Alle.Select(p => p.Id == id ? new Produktstand(id, luecken, [.. Enumerable.Range(1, offen).Select(i => new Offenes($"CVE-0000-99{i:00}", Lesetag))], neuste) : new Produktstand(p.Id, [], [], []))]);
+        [.. Alle.Select(p => p.Id == id ? new Produktstand(id, luecken, [.. Enumerable.Range(1, offen).Select(i => new Offenes($"CVE-0000-99{i:00}", Lesetag))], neuste) : Leer(p.Id))]);
+
+    /// <summary>Nennt nur den Build der erfundenen Server, mit einer längst behobenen Lücke.</summary>
+    private static Produktstand Leer(string id) => new(id, id == "PRG-001" ? [L("CVE-0000-0000", "10.0.20348.1", 30, von: "10.0.20348.0")] : [], [], []);
 
     private static SystemDaten Browser(string system, params string[] versionen) =>
         Worker(system, Version(programme: string.Join(",", versionen.Select((v, i) => Programm("Beispiel Browser", v, i == 1)))));
@@ -130,7 +133,7 @@ public sealed class ProgrammpruefungTests
 
     [Fact]
     public void Fehlt_die_Liste_der_Programme_ist_nichts_pruefbar() =>
-        Assert.Equal("1 System nicht prüfbar: Mit diesem Sammler nicht gelesen", Pruefe("PRG-002", Liste("PRG-002", []), Worker("W1", """{ "version": { "Windows": { "Build": "10.0.1.1" } } }""")).Ergebnis.Grund);
+        Assert.Equal("1 System nicht prüfbar: Mit diesem Sammler nicht gelesen", Pruefe("PRG-002", Liste("PRG-002", []), Worker("W1", """{ "version": { "Windows": { "Build": "10.0.20348.2849" } } }""")).Ergebnis.Grund);
 
     [Fact]
     public void Offene_Meldung_ohne_Treffer_ist_nie_erfuellt()
@@ -200,6 +203,16 @@ public sealed class ProgrammpruefungTests
         if (erwartet == Status.NichtPruefbar) Assert.Contains("Microsoft nennt für diesen Build keine behobene Version", e.Grund);
     }
 
+    /// <summary>Ein Build ohne jede Angabe bekommt meist keine Updates mehr. «Erfüllt» wäre dort falsch.</summary>
+    [Fact]
+    public void Windows_Build_ohne_Angabe_ist_nicht_pruefbar()
+    {
+        var liste = Liste("PRG-001", [L("CVE-0000-0001", "10.0.26100.5000", 30, von: "10.0.26100.0", nur: "Server*"), L("CVE-0000-0002", "10.0.26200.5000", 30, von: "10.0.26200.0", nur: "Client")]);
+        var e = Pruefe("PRG-001", liste, Worker("W1", Version("10.0.18363.1", "Client")), Worker("W2", Version("10.0.26100.9000", "Client")), Worker("W3", Version("10.0.26100.9000"))).Ergebnis;
+        Assert.Equal([(Status.NichtPruefbar, "Build 10.0.18363 steht nicht in der Sicherheitsliste"), (Status.NichtPruefbar, "Build 10.0.26100 steht nicht in der Sicherheitsliste"), (Status.Erfuellt, "")], e.Einzeln.Select(x => (x.Status, x.Grund)));
+        Assert.Equal("Ob Windows ein Server oder ein Arbeitsplatz ist, wurde nicht gelesen", Assert.Single(Pruefe("PRG-001", liste, Worker("W1", Version("10.0.26100.9000", ""))).Ergebnis.Einzeln).Grund);
+    }
+
     [Fact]
     public void Windows_Luecke_mit_eigenem_und_fremdem_Bereich_zaehlt_nach_dem_eigenen()
     {
@@ -222,7 +235,7 @@ public sealed class ProgrammpruefungTests
     [Fact]
     public void Teams_bekommt_nur_Hinweise()
     {
-        var w = Worker("W1", """{ "version": { "Windows": { "Build": "10.0.1.1" }, "Programme": [] }, "teams-edge": { "Teams": ["24295.605.1.1"] } }""");
+        var w = Worker("W1", """{ "version": { "Windows": { "Build": "10.0.20348.2849" }, "Programme": [] }, "teams-edge": { "Teams": ["24295.605.1.1"] } }""");
         var (ergebnisse, bild) = Lauf(Liste("PRG-004", [], 0, new Neuste(Produktversion.Lies("26000.1")!)), w);
         Assert.DoesNotContain(ergebnisse, e => e.Regel.Id == "PRG-004");
         Assert.Equal(["Beispiel Treffen: Erfundener Grund"], bild.NichtPruefbar);
@@ -272,7 +285,7 @@ public sealed class ProgrammpruefungTests
     private static (Ergebnis Ergebnis, Programmbild Bild) Echt(string id, string hersteller, Luecke[] luecken, Neuste[] neuste, params (string Name, string Version)[] programme)
     {
         var w = Worker("W1", Version(programme: string.Join(",", programme.Select(p => JsonSerializer.Serialize(new { p.Name, p.Version, Hersteller = hersteller }))))) with { Beginn = "2026-12-11T08:00:00Z" };
-        var liste = new Sicherheitsliste(1, new(2026, 12, 29, 4, 37, 0, DateTimeKind.Utc), "Erfunden", [.. Eigene.Select(p => p.Id == id ? new Produktstand(id, luecken, [], neuste) : new Produktstand(p.Id, [], [], []))]);
+        var liste = new Sicherheitsliste(1, new(2026, 12, 29, 4, 37, 0, DateTimeKind.Utc), "Erfunden", [.. Eigene.Select(p => p.Id == id ? new Produktstand(id, luecken, [], neuste) : Leer(p.Id))]);
         var (ergebnisse, bild) = Programmpruefung.Pruefe(Eigene, liste, "AB", [w], 14);
         return (ergebnisse.Single(e => e.Regel.Id == id), bild);
     }
@@ -313,6 +326,38 @@ public sealed class ProgrammpruefungTests
         Assert.Equal("24.9.0.1", e.Gelesen);
         Assert.Equal(["24.9.0.1"], bild.Neuer.Select(n => n.Gelesen));
         Assert.Equal(5, bild.Unbekannt.Count);
+    }
+
+    [Fact]
+    public void Java_Zweig_ohne_Angabe_ist_nicht_pruefbar()
+    {
+        Luecke[] luecken = [L("CVE-0000-0001", "17.0.20", 30, von: "17.0")];
+        Assert.Equal(Status.Erfuellt, Echt("PRG-018", "Oracle Corporation", luecken, [], ("Java(TM) SE Development Kit 17.0.20 (64-bit)", "17.0.20.0")).Ergebnis.Status);
+        var e = Echt("PRG-018", "Oracle Corporation", luecken, [], ("Java 7 Update 80", "7.0.800")).Ergebnis;
+        Assert.Equal((Status.NichtPruefbar, "1 System nicht prüfbar: Zweig 7.0 steht nicht in der Sicherheitsliste"), (e.Status, e.Grund));
+    }
+
+    /// <summary>Citrix nennt diese Lücke nur für Windows 10 und 11. Das steht nicht in der Version des VDA, sondern in der Art der Installation von Windows.</summary>
+    [Theory]
+    [InlineData("Client", Status.Abweichend)]
+    [InlineData("Server", Status.Erfuellt)]
+    [InlineData("", Status.NichtPruefbar)]
+    public void Citrix_VDA_unterscheidet_Arbeitsplatz_und_Server(string art, Status erwartet)
+    {
+        var w = Worker("W1", Version(art: art, programme: """{ "Name": "Citrix Virtual Apps and Desktops 7 2311 - Virtual Delivery Agent", "Version": "2311.0.0.1", "Hersteller": "Citrix Systems, Inc." }""")) with { Beginn = "2026-12-11T08:00:00Z" };
+        var hand = Handliste.Laden(SicherheitslisteTests.Listenordner, Eigene).Meldungen.Single(m => m.Produkt == "PRG-007" && m.Cves.Contains("CVE-2025-6759"));
+        var luecke = new Luecke("CVE-2025-6759", [.. hand.Fassungen.Select(f => f.AlsFassung)], false, hand.Veroeffentlicht, hand.Quelle, hand.StandDerQuelle, hand.Cvss);
+        var liste = new Sicherheitsliste(1, new(2026, 12, 29, 4, 37, 0, DateTimeKind.Utc), "Erfunden", [.. Eigene.Select(p => new Produktstand(p.Id, p.Id == "PRG-007" ? [luecke] : [], [], []))]);
+        Assert.Equal(erwartet, Programmpruefung.Pruefe(Eigene, liste, "AB", [w], 14).Ergebnisse.Single(e => e.Regel.Id == "PRG-007").Status);
+    }
+
+    [Fact]
+    public void Geprueftes_Office_steht_nicht_unter_nicht_geprueft()
+    {
+        string programm = """{ "Name": "Microsoft 365 Apps for enterprise - de-de", "Version": "16.0.1.1", "Hersteller": "Microsoft Corporation" }""";
+        string[] Unbekannt(string office) => [.. Programmpruefung.Pruefe(Eigene, null, null, [Worker("W1", Version(office: office, programme: programm))], 14).Bild.Unbekannt];
+        Assert.Empty(Unbekannt("""{ "VersionToReport": "16.0.100.1", "ProductReleaseIds": "O365ProPlusRetail" }"""));
+        Assert.Single(Unbekannt("{}")); // hier hat es keine Regel geprüft
     }
 
     [Fact]

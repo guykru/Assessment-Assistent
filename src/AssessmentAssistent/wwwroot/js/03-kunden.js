@@ -23,7 +23,7 @@ async function seiteKunden() {
 function kundenkarte({ akte, zahlen, naechster, nochZuWaehlen, berichtVom }) {
   const bericht = berichtVom && `Bericht vom ${tag(berichtVom)}`;
   const [text, knopftext, ziel] = {
-    WorkerImportieren: ['ZIP «Worker» fehlt', 'ZIP importieren', `#/import?akte=${akte.id}`],
+    WorkerImportieren: ['Kein Worker gelesen', 'ZIP importieren', `#/import?akte=${akte.id}`],
     BefundeWaehlen: [`${anzahl(nochZuWaehlen, 'Befund', 'Befunde')} noch nicht ausgewählt`, 'Befunde wählen', `#/akte/${akte.id}/befunde`],
     BerichtErstellen: [bericht || 'Bericht noch nicht erstellt', 'Bericht erstellen', `#/akte/${akte.id}/bericht`],
     AkteOeffnen: [bericht || 'Kein Bericht erstellt', 'Akte öffnen', `#/akte/${akte.id}`],
@@ -136,8 +136,9 @@ async function seiteAkte(_, id) {
       !bewertet && betrieb?.vorhanden && verweis('Betrieb', `#/akte/${id}/betrieb`),
       bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Umgebung', `#/akte/${id}/umgebung`), verweis('Programme', `#/akte/${id}/programme`), verweis('Betrieb', `#/akte/${id}/betrieb`), verweis('Alle Befunde', `#/akte/${id}/befunde`), knopf('Präsentation', praesentieren), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')])),
     h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
+    veraltethinweis(b, akte),
     bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), h('div', { class: 'spalten zwei' }, umgebung === null ? ausgefallen('Umgebung') : umgebung.worker > 0 && umgebungskarte(umgebung, id), programmteil, betriebsteil)]
-      : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'), betriebsteil],
+      : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt ein gelesener Worker.'), betriebsteil],
     importe.length > 0 && importierteDaten(importe, akte, offen),
     karteWeitergeben(akte, demo),
     h('div', { class: 'reihe breit' }, bewertet && offen && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
@@ -159,7 +160,7 @@ function importierteDaten(importe, akte, offen) {
         darunter.hidden = false;
         rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
           `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
-          + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen».' : ''),
+          + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen».' : ''),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
       };
       return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(s.map(x => x.name))).join(' · ')),

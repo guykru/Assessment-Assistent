@@ -708,7 +708,7 @@ async function durchlauf(page, app) {
   await text('In «Betrieb AG» importiert: MGMT-01.');
   await menue('Betrieb AG').click();
   await titel('Betrieb AG');
-  await text('Noch nicht bewertet. Dafür fehlt das ZIP «Worker».');
+  await text('Noch nicht bewertet. Dafür fehlt ein gelesener Worker.');
   await betrieb.getByText('91 % in der Spitze').waitFor();
   await page.getByRole('link', { name: 'Betrieb', exact: true }).first().click();
   await titel('Betrieb');
@@ -1219,9 +1219,9 @@ async function durchlauf(page, app) {
   await importzeile('CTX-W001').first().waitFor({ state: 'detached' });
   await text('Bereich'); // immer noch bewertet
   await klick('Import entfernen', importzeile('CTX-W002'));
-  await importe.getByText(/Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen»\.$/).waitFor();
+  await importe.getByText(/Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen»\.$/).waitFor();
   await klick('Endgültig entfernen', importe);
-  await text('Noch nicht bewertet. Dafür fehlt das ZIP «Worker».');
+  await text('Noch nicht bewertet. Dafür fehlt ein gelesener Worker.');
   assert.equal(await importe.count(), 0);
 
   // Löschen mit Rückfrage

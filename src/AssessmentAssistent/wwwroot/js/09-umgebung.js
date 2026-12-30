@@ -14,7 +14,7 @@ async function seiteUmgebung(_, id) {
   const [akte, u] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/umgebung`)]);
   const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Umgebung'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
     u.worker > 0 && h('span', { class: 'leise' }, `${u.worker} Worker${u.server ? `, ${u.server} Server` : ''} · Daten vom ${datum(u.datenVom)}`));
-  if (!u.worker) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt das ZIP «Worker».'));
+  if (!u.worker) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt ein gelesener Worker.'));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, zeichne);
   return h('div', null, kopf,
     karte('supportende', 'Support-Ende', u.supportende, s => supportende(s, u)),

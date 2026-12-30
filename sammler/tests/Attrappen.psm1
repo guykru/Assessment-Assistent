@@ -123,7 +123,8 @@ function Get-MpPreference { [CmdletBinding()] param()
 function Get-MpComputerStatus { [CmdletBinding()] param()
     if ($script:lage.DefenderAus -or $script:lage.ZustandAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus' 0))) }
     New-Objekt @{ AMRunningMode = 'Normal'; AntivirusSignatureLastUpdated = (Get-Date); ComputerID = 'GEHEIM-ID' } }
-function Get-CimInstance { [CmdletBinding()] param($ClassName)
+function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace)
+    if ($ClassName -eq 'Win32_TerminalServiceSetting') { return New-Objekt @{ TerminalServerMode = [uint32]$(if ($script:lage.Einzelplatz) { 0 } else { 1 }) } }
     if ($ClassName -eq 'Win32_QuickFixEngineering') {
         if ($script:lage.UpdatesGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         return 'KB5055526', 'KB5049983', 'File 1' | ForEach-Object { New-Objekt @{ HotFixID = $_; InstalledBy = 'GEHEIMDOM\erika.muster' } }
@@ -386,6 +387,11 @@ function Get-Vorrat([string]$Log) {
         foreach ($grund in 'This add-in caused Outlook to crash.', 'This add-in caused Outlook to close slowly.', 'Etwas anderes GEHEIM.') {
             New-Ereignis 59 'Outlook' @("Outlook disabled the following add-ins`nProgID: Beispiel.Addin`nName: Beispiel Archiv`nLocation: beispiel-addin.dll`nTime Taken (milliseconds): 719`nDisable Reason: $grund") 3
         }
+        if ($script:lage.Deutsch) {
+            # Aufbau wie im Englischen, nur die Bezeichnungen sind übersetzt. Der genaue Wortlaut von Outlook ist offen.
+            New-Ereignis 45 'Outlook' @("Outlook hat die folgenden Add-Ins geladen:`n`nName: Muster eins`nBeschreibung: Liest C:\GEHEIM\a.dll`nProgID: Eins.Addin`nGUID: {1}`nLadeverhalten: 03`nHKLM: 1`nSpeicherort: C:\Users\erika.muster\AppData\eins.dll`nStartzeit (Millisekunden): 1300`n`nName: Muster zwei`nBeschreibung: Öffnet C:\GEHEIM\falsch.dll`nProgID: Vier.Addin`nGUID: {2}`nSpeicherort: file:///C:/GEHEIM/zwei.vsto|vstolocal`nStartzeit (Millisekunden): 0`n`nName: Muster drei`nBeschreibung: `nProgID: Drei.Addin`nSpeicherort: `nStartzeit (Millisekunden): 7") 4
+            New-Ereignis 59 'Outlook' @("Outlook hat das folgende Add-In deaktiviert:`nProgID: Eins.Addin`nName: Muster eins`nSpeicherort: `"%ProgramFiles%\GEHEIM\eins.dll`"`nDauer (Millisekunden): 812`nGrund für die Deaktivierung: Das Add-In hat einen Absturz verursacht.") 3
+        }
         New-Ereignis 63 'Outlook' @('GEHEIM') 2; New-Ereignis 63 'Outlook' @('GEHEIM') 3
         New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1105'
         New-Ereignis 1511 'Microsoft-Windows-User Profiles Service' @() 2 'S-1-5-21-1-2-3-1106'
@@ -418,6 +424,7 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 2001 'Microsoft-Windows-Windows Defender' @('GEHEIM', '0x80501004') 2; New-Ereignis 2003 'Microsoft-Windows-Windows Defender' @('GEHEIM', '0x80508007') 2
         New-Ereignis 3002 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'On Access', '0x80508020') 2
         New-Ereignis 5013 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'HKLM\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection\DisableRealtimeMonitoring = 0x1()') 4
+        foreach ($n in 'Controlled Folder Access\ProtectedFolders\C:\GEHEIM', 'Controlled Folder Access\ProtectedFolders\\\srv\GEHEIM', 'Controlled Folder Access\ProtectedFolders\%userprofile%\GEHEIM', 'Controlled Folder Access\AllowedApplications\GEHEIM') { New-Ereignis 5013 'Microsoft-Windows-Windows Defender' @('GEHEIM', "HKLM\SOFTWARE\Microsoft\Windows Defender\Windows Defender Exploit Guard\$n = 0x0") 4 }
         New-Ereignis 5013 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\Users\erika.muster = 0x0') 4
     }
     if ($Log -like '*GroupPolicy/Operational') {
@@ -483,7 +490,11 @@ function Get-WinEvent {
     $stufen = @([regex]::Matches($FilterXPath, 'Level=(\d)') | ForEach-Object { [int]$_.Groups[1].Value })
     $treffer = @(Get-Vorrat $log | Where-Object { (-not $quelle -or $_.ProviderName -eq $quelle) -and (-not $ids -or $ids -contains $_.Id) -and (-not $stufen -or $stufen -contains $_.Level) } | Select-Object -First $MaxEvents)
     if (-not $treffer) { $PSCmdlet.ThrowTerminatingError($nichts) }
+    # Den Text dieser Ereignisse kann Windows nicht darstellen: Es meldet einen Fehler und liefert sie trotzdem
+    if ($script:lage.TextFehlt) { $PSCmdlet.WriteError((New-Fehler 'LogInfoUnavailable,NoEventMessage' 'NotSpecified' ([Exception]::new('GEHEIM')))) }
+    if ($script:lage.EreignisKaputt) { $treffer[0] = New-Objekt @{ Id = $treffer[0].Id; Version = [byte]2; ProviderName = $treffer[0].ProviderName; TimeCreated = $treffer[0].TimeCreated; UserId = $null; Level = 'kaputt'; Properties = @() } }
     $treffer
+    if ($script:lage.LesenBricht) { $PSCmdlet.WriteError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
 }
 
 # --- Gruppenrichtlinien ---

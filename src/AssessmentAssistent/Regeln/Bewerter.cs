@@ -45,6 +45,10 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Zusammenhangsbild? Zusammenhang { get; init; }
 
+    /// <summary>Stürzt nur Outlook ab, sagt das schon der Titel.</summary>
+    [JsonIgnore]
+    public string Titel => Eingrenzung is { } e && Status == Status.Abweichend && Auffaellig is { Count: > 0 } a && a.All(x => x.Programm.Equals(e.Programm, StringComparison.OrdinalIgnoreCase)) ? "Outlook stürzt ab" : Regel.Titel;
+
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
     public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
@@ -117,7 +121,7 @@ public static class Bewerter
         if (passend.Any(s => s.Modus == "Server")) einzeln = [.. einzeln.Zip(passend, (e, s) => e with { Rolle = s.Modus })];
         if (regel.Bereich == Verzeichnis && passend.Select(Domaene).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
             einzeln = [.. einzeln.Zip(passend, MitDomaene)];
-        if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", $"ZIP «{ziele[0].Name}» fehlt", 0, 0, einzeln);
+        if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", ziele[0].Modus == "EntraId" ? "Entra ID ist nicht gelesen" : $"Kein {ziele[0].Name} gelesen", 0, 0, einzeln);
 
         int Anzahl(Status s) => einzeln.Count(e => e.Status == s);
         var status = Anzahl(Status.Abweichend) > 0 ? Status.Abweichend

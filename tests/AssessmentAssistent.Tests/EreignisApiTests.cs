@@ -41,7 +41,7 @@ public sealed class EreignisApiTests : IAsyncLifetime
         Assert.Equal(["CTX-W001", "CTX-W002"], e.GetProperty("zeitraeume").EnumerateArray().Select(z => z.GetProperty("system").GetString()));
         Assert.Equal((3, 10), (e.GetProperty("schwellen").GetProperty("mindestensWorker").GetInt32(), e.GetProperty("schwellen").GetProperty("mindestensAnzahl").GetInt32()));
         var a = Assert.Single(e.GetProperty("auffaellig").EnumerateArray());
-        Assert.Equal(("EVT-001", "Programm stürzt ab", "Hoch", "OUTLOOK.EXE", "beispiel-addin.dll", 11, 2), (a.GetProperty("regelId").GetString(), a.GetProperty("titel").GetString(),
+        Assert.Equal(("EVT-001", "Outlook stürzt ab", "Hoch", "OUTLOOK.EXE", "beispiel-addin.dll", 11, 2), (a.GetProperty("regelId").GetString(), a.GetProperty("titel").GetString(),
             a.GetProperty("schwere").GetString(), a.GetProperty("programm").GetString(), a.GetProperty("modul").GetString(), a.GetProperty("anzahl").GetInt32(), a.GetProperty("worker").GetInt32()));
         var o = Assert.Single(e.GetProperty("ohneRegel").EnumerateArray());
         Assert.Equal(("Beispiel-Fachanwendung", 300, "Fehler", 8, 2), (o.GetProperty("quelle").GetString(), o.GetProperty("id").GetInt32(), o.GetProperty("stufe").GetString(),
