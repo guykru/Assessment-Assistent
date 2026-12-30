@@ -77,7 +77,9 @@ public sealed class ProgrammberichtTests : IDisposable
         Assert.Equal((10, 2), (befund.Einzelheiten!.Count, befund.WeitereEinzelheiten));
         Assert.Equal("CVE-0000-0001 (ausgenutzt)", befund.Einzelheiten[0]);
         Assert.Equal("Offene Sicherheitslücken: ", Berichtstexte.Namenkopf(befund));
-        Assert.Equal("Behoben ab 2.0", befund.Vorgabe);
+        // Die Version nennt der Hersteller, nur die Schwere stammt von fleXunite
+        Assert.Equal(("Behoben ab", "2.0"), (Berichtstexte.Vorgabekopf(befund), befund.Vorgabe));
+        Assert.EndsWith("Stand der Quelle: 01.12.2026 · Schwere: Erfahrungswert fleXunite", Berichtstexte.Herkunft(befund));
     }
 
     [Fact]

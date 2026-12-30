@@ -23,6 +23,10 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 | [ ] | Kunde signiert den Sammler selbst | Nach `sammler/SIGNIEREN.txt` auf einem Testsystem mit der Vorgabe «AllSigned» signieren und starten | Guy | |
 | [ ] | Sammler im Constrained Language Mode | Auf einem Testsystem mit AppLocker oder WDAC starten. Erwartet: Textmodus statt Fenster, ZIP mit Inhalt. Bisher nur nachgestellt geprüft | Guy | |
 | [ ] | Worker ohne dauerhafte Festplatte | Einen Worker lesen, der in den letzten Tagen neu gestartet ist. Unter «Ereignisse» steht «seit letztem Start» und ein kurzer Zeitraum | Guy | |
+| [ ] | Erste echte Sicherheitsliste | Nach dem Merge den Ablauf «Sicherheitsliste» bei GitHub von Hand starten. Danach in der App unter Einstellungen «Neue Liste laden». Sie nennt Datum und Umfang, die Akten bleiben unverändert bis «Neu bewerten» | Claude oder Guy | |
+| [ ] | Namen der Programme an einem echten System | ZIP «Worker» und «Server» vom Testsystem importieren, Seite «Programme» öffnen. Jedes installierte Produkt der Liste ist erkannt, keines steht unter «Nicht geprüft», besonders Citrix VDA, Citrix Workspace App und Microsoft 365 Apps. Die Muster stammen bisher aus Unterlagen, nicht von einem echten System | Guy | |
+| [ ] | Drei Befunde zu Programmen von Hand bestätigen | Installierte Version auf dem System nachsehen, behobene Version auf der Seite des Herstellers. Davon mindestens einer zu Citrix oder Microsoft 365 Apps | Guy | |
+| [ ] | Pflege der Einträge von Hand | Entscheiden, wer Meldungen von Citrix, Microsoft 365 Apps, Java, 7-Zip, PuTTY und VLC nachträgt (`listen/LIESMICH.md`) | Guy | |
 | [ ] | Signierschlüssel | Nach [UPDATES.md](UPDATES.md) erstellen und in der Umgebung `release` ablegen. Ohne ihn sind Updates abgeschaltet | Guy | |
 | [ ] | Schutz bei GitHub | Nach [UPDATES.md](UPDATES.md): Umgebung `release` mit Freigabe und Regel für Tags, Schutz für `main` und Tags | Guy | |
 | [ ] | Pakete für Windows, Mac und Docker | Label `pakete` am Pull Request setzen oder den Ablauf «Pakete» von Hand starten | Guy oder Claude | |

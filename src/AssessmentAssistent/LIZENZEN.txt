@@ -11,6 +11,14 @@ SQLite, gemeinfrei
 Schrift Inter 4.1, SIL Open Font License 1.1, © 2016 The Inter Project Authors, https://github.com/rsms/inter
   Voller Text: https://openfontlicense.org
 
+Daten in der Sicherheitsliste, nicht im Programm enthalten, geladen auf Klick:
+
+CVE-Verzeichnis, Copyright © 1999-2026, The MITRE Corporation, https://www.cve.org/Legal/TermsOfUse
+  CVE Usage: MITRE hereby grants you a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Common Vulnerabilities and Exposures (CVE®). Any copy you make for such purposes is authorized provided that you reproduce MITRE's copyright designation and this license in any such copy.
+  DISCLAIMERS: ALL DOCUMENTS AND THE INFORMATION CONTAINED THEREIN PROVIDED BY MITRE ARE PROVIDED ON AN "AS IS" BASIS AND THE CONTRIBUTOR, THE ORGANIZATION HE/SHE REPRESENTS OR IS SPONSORED BY (IF ANY), THE MITRE CORPORATION, ITS BOARD OF TRUSTEES, OFFICERS, AGENTS, AND EMPLOYEES, DISCLAIM ALL WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE USE OF THE INFORMATION THEREIN WILL NOT INFRINGE ANY RIGHTS OR ANY IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE.
+Verzeichnis ausgenutzter Lücken der CISA, gemeinfrei (CC0 1.0), https://github.com/cisagov/kev-data
+Neuste Versionen aus winget-pkgs, MIT, © Microsoft Corporation, https://github.com/microsoft/winget-pkgs
+
 Apache-2.0, voller Text: https://www.apache.org/licenses/LICENSE-2.0
 
 MIT License

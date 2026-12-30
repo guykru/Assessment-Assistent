@@ -6,6 +6,7 @@ namespace AssessmentAssistent.Berichte;
 /// <summary>Sätze, die PDF und Word gleich sagen.</summary>
 public static class Berichtstexte
 {
+    internal const string Programme = "Programme";
     public const string KiHinweis = "KI-Vermutung, nicht geprüft · zählt in keiner Übersicht mit";
 
     public const string UmgebungTitel = "Umgebung und Betrieb", UmgebungSatz = "Auswertungen der gelesenen Daten. Sie zählen in keiner Übersicht mit.", Luecke = "Lücke: ";
@@ -89,7 +90,7 @@ public static class Berichtstexte
     /// <summary>Die Titel der Regeln nennen das Problem. Deshalb braucht die Liste diesen Satz davor.</summary>
     public const string ErfuelltSatz = "Geprüft, diese Punkte treffen nicht zu:", NichtAnwendbarSatz = "Voraussetzung auf diesen Systemen nicht gegeben:";
 
-    public static string Vorgabekopf(Berichtsbefund b) => b.Erfahrungswert ? "Erfahrungswert fleXunite" : "Vorgabe des Herstellers";
+    public static string Vorgabekopf(Berichtsbefund b) => b.Bereich == Programme ? "Behoben ab" : b.Erfahrungswert ? "Erfahrungswert fleXunite" : "Vorgabe des Herstellers";
     /// <summary>Nennt die Systeme, wenn es nicht alle sind und die Liste kurz ist. Sonst stehen sie darunter, siehe <see cref="Systeme"/>.</summary>
     public static string Betroffen(Berichtsbefund b)
     {
@@ -105,12 +106,12 @@ public static class Berichtstexte
     public static string? Namen(Berichtsbefund b) => b.Einzelheiten is not { Count: > 0 } namen ? null
         : string.Join(", ", namen) + (b.WeitereEinzelheiten > 0 ? $" und {b.WeitereEinzelheiten} weitere" : "");
     public const string Ausnahmen = "Ausnahmen: ";
-    public static string Namenkopf(Berichtsbefund b) => b.SindAusnahmen ? Ausnahmen : b.Bereich == "Programme" ? "Offene Sicherheitslücken: " : "Namen: ";
-    public static string Lueckenkopf(Berichtsbefund b) => b.Bereich == "Programme" ? "Hinweis: " : "Lücken: ";
+    public static string Namenkopf(Berichtsbefund b) => b.SindAusnahmen ? Ausnahmen : b.Bereich == Programme ? "Offene Sicherheitslücken: " : "Namen: ";
+    public static string Lueckenkopf(Berichtsbefund b) => b.Bereich == Programme ? "Hinweis: " : "Lücken: ";
     /// <summary>Was hinter einer erfüllten Regel steht, zum Beispiel Ausnahmen einer Richtlinie.</summary>
     public static string Zusatz(Regelzeile r) => r.Grund.Length > 0 ? $"{r.Titel} ({r.Grund})" : r.Titel;
     private static bool Knapp(Berichtsbefund b) => b.Betroffen < b.Geprueft && b.Systeme.Count is > 0 and <= 5;
-    public static string Herkunft(Berichtsbefund b) => Herkunft(b.RegelId, b.Quelle, b.GeprueftAm);
+    public static string Herkunft(Berichtsbefund b) => Herkunft(b.RegelId, b.Quelle, b.GeprueftAm) + (b.Bereich == Programme ? " · Schwere: Erfahrungswert fleXunite" : "");
     public static string Herkunft(Regelzeile r) => Herkunft(r.RegelId, r.Quelle, r.GeprueftAm) + (r.Erfahrungswert ? Erfahrungswert : "");
     private static string Herkunft(string regelId, int quelle, DateOnly geprueftAm) => $"{regelId} · Quelle [{quelle}]{Stand(regelId, geprueftAm)}";
 
