@@ -1,6 +1,7 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
+using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Api;
@@ -55,9 +56,10 @@ public static class BefundApi
     ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
-        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Listen listen)
+        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen)
     {
         var akte = akten.Hole(id);
+        SystemDaten[] worker = [.. importe.Daten(id).Where(s => s.Modus == "Worker")];
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
         return new
         {
@@ -77,7 +79,7 @@ public static class BefundApi
                 {
                     b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
-                    b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel),
+                    b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, worker) : null,
                     Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion,
                         Ursache = Codeart(b.Ergebnis.Regel) is { } art ? listen.Code(art, v.Code) : null }),
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,

@@ -11,7 +11,7 @@ namespace AssessmentAssistent.Akten;
 public sealed record KiHinweis(long Id, string Ursache, string Empfehlung, string Modell, DateTime Am, bool Uebernommen);
 
 /// <param name="Urteil">Ob der Name der Quelle übertragen werden darf.</param>
-public sealed record OffenesEreignis(string Quelle, int Id, string Stufe, int Anzahl, int Worker, Quellenurteil Urteil, KiHinweis? Hinweis);
+public sealed record OffenesEreignis(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte, Quellenurteil Urteil, KiHinweis? Hinweis);
 
 /// <summary>Lässt nur eine Abfrage aufs Mal durch. So kostet ein Doppelklick nicht doppelt.</summary>
 public sealed class KiWarteschlange
@@ -102,7 +102,7 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         var bewertet = satz with { Regeln = [.. bewertung.Ergebnisse.Select(e => e.Regel)] };
         var hinweise = v.Lies(Spalten + " WHERE akte_id=$1", r => (Ereignis: (r.GetString(6).ToUpperInvariant(), r.GetInt32(7)),
             Hinweis: new KiHinweis(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.Zeit(4), r.GetInt64(5) == 1)), akteId).ToDictionary(h => h.Ereignis, h => h.Hinweis);
-        return [.. Ereignisse.OhneGeprueft(bewertet, [.. systeme.Where(s => s.Modus == "Worker")]).Select(o => new OffenesEreignis(o.Quelle, o.Id, o.Stufe, o.Anzahl, o.Worker,
+        return [.. Ereignisse.OhneGeprueft(bewertet, [.. systeme.Where(s => s.Modus == "Worker")]).Select(o => new OffenesEreignis(o.Quelle, o.Id, o.Stufe, o.Anzahl, o.Worker, o.Letzte,
             Quellenpruefung.Pruefe(o.Quelle, akte.Name, namen, ausRegeln), hinweise.GetValueOrDefault((o.Quelle.ToUpperInvariant(), o.Id))))];
     }
 

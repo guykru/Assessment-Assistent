@@ -45,19 +45,19 @@ function ohneRegel({ ohneRegel: liste, ki }, akte) {
   const zeilen = liste.flatMap(o => {
     const name = `${o.quelle.toUpperCase()} ${o.id}`, erste = !gezeigt.has(name);
     gezeigt.add(name);
-    const darunter = h('tr', { hidden: true }, h('td', { colspan: 6 }));
+    const darunter = h('tr', { hidden: true }, h('td', { colspan: 7 }));
     const zeigeDarunter = inhalt => { darunter.hidden = !inhalt; darunter.firstChild.replaceChildren(...(inhalt ? [inhalt] : [])); };
     if (o.hinweis && erste) zeigeDarunter(hinweis(o.hinweis, akte, offen));
     const rechts = o.hinweis ? h('span', { class: 'leise klein' }, erste ? 'Hinweis geholt' : 'Hinweis siehe oben')
       : !bereit || !erste ? ''
       : o.urteil === 'Gesperrt' ? h('span', { class: 'leise klein' }, 'Name könnte den Kunden verraten')
       : knopf('KI-Hinweis holen', () => zeigeDarunter(uebertragung(o, akte, () => zeigeDarunter(null))));
-    return [h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', { class: 'zahl' }, rechts)), darunter];
+    return [h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', null, uhrzeit(o.letzte) || '–'), h('td', { class: 'zahl' }, rechts)), darunter];
   });
   return h('section', { class: 'karte breit', 'aria-label': 'Ohne geprüfte Regel' }, h('h2', null, 'Ohne geprüfte Regel'),
     h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.'),
     liste.length ? [offen && zustimmung(ki, akte), h('table', { class: 'meldung' },
-      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'), h('td'))),
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'), h('th', { scope: 'col' }, 'Zuletzt'), h('td'))),
       h('tbody', null, zeilen))] : h('p', { class: 'meldung' }, 'Keine'));
 }
 

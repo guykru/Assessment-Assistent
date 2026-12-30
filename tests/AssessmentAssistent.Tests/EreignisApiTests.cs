@@ -137,6 +137,8 @@ public sealed class EreignisApiTests : IAsyncLifetime
         Assert.Equal("OUTLOOK.EXE", Assert.Single(b.GetProperty("auffaellig").EnumerateArray()).GetProperty("programm").GetString());
         var v = b.GetProperty("vorkommen").EnumerateArray().First();
         Assert.Equal(("absturz", "STATUS_ACCESS_VIOLATION"), (b.GetProperty("codeart").GetString(), v.GetProperty("ursache").GetProperty("name").GetString()));
+        var stand = b.GetProperty("lesestand");
+        Assert.Equal(("Application", 2), (Assert.Single(stand.GetProperty("protokolle").EnumerateArray()).GetString(), stand.GetProperty("systeme").GetArrayLength()));
         Assert.Equal("OUTLOOK.EXE", b.GetProperty("eingrenzung").GetProperty("programm").GetString());
     }
 

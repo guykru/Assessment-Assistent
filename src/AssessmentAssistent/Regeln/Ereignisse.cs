@@ -6,7 +6,10 @@ namespace AssessmentAssistent.Regeln;
 /// <param name="SeitStart">Ältere Einträge stammen aus dem Abbild. Gelesen ist nur die Zeit seit dem letzten Start.</param>
 public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTime? LetzterStart, double? TageGelesen, int TageGewaehlt, bool SeitStart = false);
 
-public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker);
+public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte = null);
+
+/// <summary>Welche Protokolle eine Regel braucht und wie weit sie zurückreichen. Ein Worker, auf dem keines gelesen ist, fehlt.</summary>
+public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme);
 
 /// <summary>Wertet die Ereignisse aller Worker aus. Reine Logik wie <see cref="Pruefer"/>.</summary>
 public static class Ereignisse
@@ -106,6 +109,11 @@ public static class Ereignisse
                 kuerzestes is { } t ? Tage(t) : null, Zahl(daten, "TageGewaehlt"), kuerzestes is { } p && Wahr(p, "SeitStart"));
         })];
 
+    public static Lesestand Lesestand(Ereignisbedingung b, IReadOnlyList<SystemDaten> worker) => new(
+        [.. worker.Where(s => s.Daten.ContainsKey(Bereich)).SelectMany(s => b.Ereignisse.Select(e => QuelleVon(e, s)).OfType<JsonElement>().Select(q => Text(q, "Protokoll"))).Where(p => p.Length > 0).Distinct().Order(StringComparer.Ordinal)],
+        [.. worker.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => Kuerzestes(b, s) is not { } k ? null
+            : new Zeitraum(s.System, Zeit(k.Protokoll, "AeltesterEintrag"), Zeit(s.Daten[Bereich], "LetzterStart"), k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich]))).OfType<Zeitraum>()]);
+
     /// <summary>Warnungen und Fehler, zu denen es weder eine Regel noch eine zutreffende Ausnahme gibt.</summary>
     public static IReadOnlyList<OhneRegel> OhneGeprueft(Regelsatz satz, IReadOnlyList<SystemDaten> worker)
     {
@@ -113,7 +121,7 @@ public static class Ereignisse
         return [.. worker.SelectMany(s => Gruppen(s, "Gruppen").Concat(Gruppen(s, "Weitere"))
                 .Where(g => Stufen.Contains(g.Stufe) && !geregelt.Any(e => Gleich(e, g.Ereignis)) && !satz.Ausnahmen.Any(a => Trifft(a, g, s) == true)))
             .GroupBy(g => (Quelle: g.Ereignis.Quelle.ToUpperInvariant(), g.Ereignis.Id, g.Stufe))
-            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, Summe(g.Select(x => x.Anzahl)), g.Select(x => x.System).Distinct().Count()))
+            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, Summe(g.Select(x => x.Anzahl)), g.Select(x => x.System).Distinct().Count(), g.Max(x => x.Letzte)))
             .OrderByDescending(o => o.Anzahl).ThenBy(o => o.Quelle, StringComparer.Ordinal).ThenBy(o => o.Id).ThenBy(o => o.Stufe, StringComparer.Ordinal)];
     }
 
@@ -167,13 +175,16 @@ public static class Ereignisse
     private static string Tagezahl(double tage) => tage < 1 ? "weniger als 1" : $"{(int)tage}";
     private static string VonTagen(Lesedauer d) => $"{Tagezahl(d.Tage)} von {d.Gewaehlt} Tagen";
 
-    private static Lesedauer? Dauer(Ereignisbedingung b, SystemDaten s)
+    private static Lesedauer? Dauer(Ereignisbedingung b, SystemDaten s) =>
+        Kuerzestes(b, s) is { } k ? new(k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich])) : null;
+
+    private static (JsonElement Protokoll, double Tage)? Kuerzestes(Ereignisbedingung b, SystemDaten s)
     {
         if (!s.Daten.TryGetValue(Bereich, out var daten)) return null;
         var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
         var kuerzestes = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name")))
             .Select(p => (Protokoll: p, Tage: Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null))).Where(p => p.Tage is not null).OrderBy(p => p.Tage).FirstOrDefault(); // Ein leeres Protokoll sagt nichts über die Tage davor
-        return kuerzestes.Tage is { } t ? new(t, Zahl(daten, "TageGewaehlt"), SeitStart(kuerzestes.Protokoll, daten)) : null;
+        return kuerzestes.Tage is { } t ? (kuerzestes.Protokoll, t) : null;
     }
 
     /// <summary>Alte Einträge aus dem Abbild erkennt der Sammler. War das Protokoll im Abbild leer, beginnt es um den Start herum.</summary>

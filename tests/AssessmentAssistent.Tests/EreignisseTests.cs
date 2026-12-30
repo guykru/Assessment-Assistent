@@ -386,6 +386,16 @@ public sealed class EreignisseTests
     }
 
     [Fact]
+    public void Lesestand_nennt_nur_die_Protokolle_der_Regel()
+    {
+        SystemDaten[] worker = [W(1).Zeitraum("Application", 9.4).Zeitraum("System", 2).Daten(), new("CTX-W002", "Worker", new Dictionary<string, Bereichsstand>(), new Dictionary<string, JsonElement>())];
+        var stand = Ereignisse.Lesestand(Bei(Absturz, 1000), worker);
+        Assert.Equal(["Application"], stand.Protokolle);
+        Assert.Equal(("CTX-W001", 9.4), (stand.Systeme.Single(z => z.System == "CTX-W001").System, stand.Systeme.Single(z => z.System == "CTX-W001").TageGelesen));
+        Assert.Null(stand.Systeme.SingleOrDefault(z => z.System == "CTX-W002"));
+    }
+
+    [Fact]
     public void Abgeschnittene_Quelle_ohne_Muster_ist_keine_Entwarnung()
     {
         var e = Eines(Bei(Absturz, 1000), W(1).Abgeschnitten(Absturz), W(2));
