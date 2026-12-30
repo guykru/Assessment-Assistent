@@ -52,7 +52,7 @@ public static class BefundApi
             new { Text = "Aufgaben", Wert = string.Join(", ", l.Ballast.Aufgaben), l.Ballast.Quelle, l.Ballast.GeprueftAm },
         } },
         new { Name = "Rollen Entra ID", Eintraege = new[] { new { Text = "Rollen mit hohen Rechten", Wert = string.Join(", ", l.HoheRollen.Select(r => r.Name)), Quelle = l.RollenQuelle, GeprueftAm = l.RollenGeprueftAm } } },
-        new { Name = "Fehlercodes", Eintraege = l.Codes.Select(c => new { Text = $"{(c.Art == Codeeintrag.Bluescreen ? "Bluescreen" : "Absturz")} {c.Code}, {c.Name}", Wert = c.Text, c.Quelle, c.GeprueftAm }) },
+        new { Name = "Fehlercodes", Eintraege = l.Codes.Select(c => new { Text = $"{Codename(c.Art)} {c.Code}, {(c.Titel.Length > 0 ? c.Titel : c.Name)}", Wert = c.Text, c.Quelle, c.GeprueftAm }) },
     ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
@@ -61,6 +61,7 @@ public static class BefundApi
         var akte = akten.Hole(id);
         SystemDaten[] worker = [.. importe.Daten(id).Where(s => s.Modus == "Worker")];
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
+        var stand = alle.ToDictionary(b => b.Ergebnis.Regel.Id, b => b);
         return new
         {
             akte.DatenVom,
@@ -80,18 +81,40 @@ public static class BefundApi
                     b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
                     b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, worker) : null,
-                    Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion,
-                        Ursache = Codeart(b.Ergebnis.Regel) is { } art ? listen.Code(art, v.Code) : null }),
+                    Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart,
+                        Ursache = Codeart(b.Ergebnis.Regel) is { } art ? listen.Code(art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),
+                    Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, listen, stand) : null,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
                 }),
         };
     }
+
+    /// <param name="stand">Alle Befunde nach Regel: Ein Verweis nennt Titel und Ergebnis, auch wenn der Filter den Befund ausblendet.</param>
+    private static object Zeige(Zusammenhangsbild z, Listen listen, Dictionary<string, Befund> stand) => new
+    {
+        z.Ausloeser, z.EinzelheitenFehlen, z.Bluescreen,
+        Vorfaelle = z.Vorfaelle.Select(v => new { v.System, v.Zeit, v.Grund, v.Code, v.Davor, Ursache = listen.Code(Codeeintrag.Neustart, v.Grund.Length > 0 ? v.Grund : "keine Angabe"), Stoppcode = listen.Code(Codeeintrag.Bluescreen, v.Code) }),
+        Funde = z.Funde.Select(f => new { f.Name, f.Einstufung, f.Worker, f.Zuletzt, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code, Ursache = listen.Code(Codeeintrag.Defender, f.Code) }),
+        Verweise = z.Ausloeser.Select(a => a.RegelId).Concat(z.Vorfaelle.SelectMany(v => v.Davor).Select(d => d.RegelId)).Concat(z.Bluescreen is { } s ? [s.RegelId] : []).Distinct().Where(stand.ContainsKey)
+            .ToDictionary(id => id, id => new { stand[id].Titel, stand[id].Ergebnis.Status }),
+    };
+
+    private static string Codename(string art) => art switch
+    {
+        Codeeintrag.Bluescreen => "Bluescreen", Codeeintrag.Absturz => "Absturz", Codeeintrag.Neustart => "Neustart", Codeeintrag.Dienst => "Dienst",
+        Codeeintrag.Richtlinie => "Gruppenrichtlinie", Codeeintrag.Netzanmeldung => "Netzanmeldung", _ => "Defender",
+    };
 
     /// <summary>Welche Codes ein Ereignis nennt. Leer, wenn die Liste dazu nichts enthält.</summary>
     private static string? Codeart(Regel regel) => regel.Ereignis?.Ereignisse.Select(e => (e.Quelle, e.Id) switch
     {
         ("Application Error", 1000) => Codeeintrag.Absturz,
         ("Microsoft-Windows-WER-SystemErrorReporting", 1001) => Codeeintrag.Bluescreen,
+        ("Microsoft-Windows-Kernel-Power", 41) => Codeeintrag.Neustart,
+        ("Service Control Manager", 7000 or 7001) => Codeeintrag.Dienst,
+        ("Microsoft-Windows-GroupPolicy", 1058) => Codeeintrag.Richtlinie,
+        ("NETLOGON", 5719) => Codeeintrag.Netzanmeldung,
+        ("Microsoft-Windows-Windows Defender", 1008 or 1118 or 1119 or 2001 or 2003 or 3002) => Codeeintrag.Defender,
         _ => null,
     }).FirstOrDefault(a => a is not null);
 

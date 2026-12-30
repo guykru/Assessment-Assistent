@@ -38,10 +38,12 @@ public sealed record Ballastliste(IReadOnlyList<string> Dienste, IReadOnlyList<s
 public sealed record Rolle(string Id, string Name);
 
 /// <summary>Bedeutung eines Codes in einem Ereignis.</summary>
-/// <param name="Art">«bluescreen» oder «absturz».</param>
-public sealed record Codeeintrag(string Art, string Code, string Name, string Text, string Quelle, DateOnly GeprueftAm)
+/// <param name="Titel">Mögliche Ursache in wenigen Worten. Leer bei Bluescreens und Abstürzen, dort genügt der Name.</param>
+/// <param name="Schritte">Erfahrungswert fleXunite, sonst stünde dort die Massnahme der Regel.</param>
+public sealed record Codeeintrag(string Art, string Code, string Name, string Text, string Quelle, DateOnly GeprueftAm, string Titel, IReadOnlyList<string> Schritte)
 {
-    public const string Bluescreen = "bluescreen", Absturz = "absturz";
+    public const string Bluescreen = "bluescreen", Absturz = "absturz", Neustart = "neustart", Dienst = "dienst", Richtlinie = "richtlinie", Netzanmeldung = "netzanmeldung", Defender = "defender";
+    internal static readonly string[] Neustartarten = ["Bluescreen", "Einschaltknopf", "keine Angabe"];
 }
 
 /// <summary>Geprüfte Angaben der Hersteller, die keine Regel sind. Ein Fehler darin verhindert den Start: Die Listen kommen mit der App.</summary>
@@ -63,7 +65,15 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     public IReadOnlyList<Codeeintrag> Codes { get; private init; } = [];
 
     /// <summary>Windows schreibt denselben Code mit und ohne führende Nullen.</summary>
-    public Codeeintrag? Code(string art, string code) => Codezahl(code) is { } zahl ? Codes.FirstOrDefault(c => c.Art == art && Codezahl(c.Code) == zahl) : null;
+    public Codeeintrag? Code(string art, string code) => Schluessel(art, code) is { } gesucht ? Codes.FirstOrDefault(c => c.Art == art && Schluessel(art, c.Code) == gesucht) : null;
+
+    /// <summary>Leer, wenn der Code nicht die Form hat, in der Windows Codes dieser Art schreibt.</summary>
+    private static string? Schluessel(string art, string code) => art switch
+    {
+        Codeeintrag.Neustart => Codeeintrag.Neustartarten.Contains(code) ? code : null,
+        Codeeintrag.Dienst or Codeeintrag.Richtlinie => int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n.ToString(CultureInfo.InvariantCulture) : null,
+        _ => Codezahl(code)?.ToString(CultureInfo.InvariantCulture),
+    };
 
     private static ulong? Codezahl(string code) => code.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && ulong.TryParse(code.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var z) ? z : null;
 
@@ -95,18 +105,24 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     {
         Codeeintrag[] alle = [.. Eintraege(Felder(w, "codes"), "codes").Select(e =>
         {
-            var f = Felder(e, "art", "code", "name", "text", "quelle", "stand_der_quelle");
+            var f = Felder(e, "art", "code", "name", "titel", "text", "schritte", "quelle", "stand_der_quelle");
             var code = Pflicht(f, "code");
             try
             {
-                if (Codezahl(code) is null) throw new InvalidDataException("Code braucht die Form 0x9F");
                 var art = Pflicht(f, "art");
-                if (art is not (Codeeintrag.Bluescreen or Codeeintrag.Absturz)) throw new InvalidDataException($"Unbekannte Art: {art}");
-                return new Codeeintrag(art, code, Pflicht(f, "name"), Pflicht(f, "text"), LiesQuelle(f), Datum(f));
+                var alt = art is Codeeintrag.Bluescreen or Codeeintrag.Absturz;
+                if (!alt && art is not (Codeeintrag.Neustart or Codeeintrag.Dienst or Codeeintrag.Richtlinie or Codeeintrag.Netzanmeldung or Codeeintrag.Defender)) throw new InvalidDataException($"Unbekannte Art: {art}");
+                if (Schluessel(art, code) is null) throw new InvalidDataException(art switch
+                {
+                    Codeeintrag.Neustart => "Code ist keine Angabe zu einem Neustart",
+                    Codeeintrag.Dienst or Codeeintrag.Richtlinie => "Code braucht die Form 1069",
+                    _ => "Code braucht die Form 0x9F",
+                });
+                return new Codeeintrag(art, code, Pflicht(f, "name"), Pflicht(f, "text"), LiesQuelle(f), Datum(f), alt ? Text(f, "titel") ?? "" : Pflicht(f, "titel"), alt && !f.ContainsKey("schritte") ? [] : Texte(f, "schritte"));
             }
             catch (InvalidDataException x) { throw new InvalidDataException($"{code}: {x.Message}"); }
         })];
-        return alle.GroupBy(c => (c.Art, Codezahl(c.Code))).FirstOrDefault(g => g.Count() > 1) is { } doppelt ? throw new InvalidDataException($"{doppelt.Last().Code}: Code ist doppelt") : alle;
+        return alle.GroupBy(c => (c.Art, Schluessel(c.Art, c.Code))).FirstOrDefault(g => g.Count() > 1) is { } doppelt ? throw new InvalidDataException($"{doppelt.Last().Code}: Code ist doppelt") : alle;
     }
 
     /// <summary>Einträge und fest eingebaute Angaben, deren Stand der Quelle länger als die Warnfrist zurückliegt.</summary>

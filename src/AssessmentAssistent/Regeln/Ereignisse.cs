@@ -11,6 +11,9 @@ public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, 
 /// <summary>Welche Protokolle eine Regel braucht und wie weit sie zurückreichen. Ein Worker, auf dem keines gelesen ist, fehlt.</summary>
 public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme);
 
+/// <summary>Ein Ereignis mit bekanntem Zeitpunkt.</summary>
+public sealed record Ereignispunkt(string System, EreignisId Ereignis, DateTime Zeit, string Grund, string Code, string Name, string Einstufung);
+
 /// <summary>Wertet die Ereignisse aller Worker aus. Reine Logik wie <see cref="Pruefer"/>.</summary>
 public static class Ereignisse
 {
@@ -21,7 +24,8 @@ public static class Ereignisse
     private static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
 
     private sealed record Gruppe(string System, EreignisId Ereignis, string Stufe, string Programm, string Modul, string Code, string Textklasse, int Anzahl,
-        int Benutzer, DateTime? Erste, DateTime? Letzte, DateTime[] Zeitpunkte, string ProgrammVersion, string ModulVersion);
+        int Benutzer, DateTime? Erste, DateTime? Letzte, DateTime[] Zeitpunkte, string ProgrammVersion, string ModulVersion,
+        string Grund, string Name, string Einstufung, bool NurGezaehlt);
 
     /// <summary>Alle Treffer mit gleichem Programm und gleichem Modul. Anzahl je Worker.</summary>
     private sealed record Haeufung(string Programm, string Modul, string Code, IReadOnlyDictionary<string, int> JeWorker)
@@ -77,14 +81,17 @@ public static class Ereignisse
 
     /// <summary>Die neusten zuerst.</summary>
     private static Vorkommen[] AlleVorkommen(Ereignisbedingung b, IEnumerable<Gruppe> treffer) =>
-        [.. treffer.GroupBy(g => (g.System, Programm: g.Programm.ToUpperInvariant(), Modul: g.Modul.ToUpperInvariant(), g.Code)).Select(v =>
+        [.. treffer.GroupBy(g => (g.System, Programm: g.Programm.ToUpperInvariant(), Modul: g.Modul.ToUpperInvariant()))
+            // Melden mehrere Ereignisse dasselbe Problem, stehen nur die Zeitpunkte des häufigsten da, bei gleicher Anzahl die mit Einzelheiten
+            .SelectMany(v => b.Zaehlweise == Zaehlweise.Summe ? v.AsEnumerable() : v.GroupBy(x => x.Ereignis).OrderByDescending(e => Summe(e.Select(x => x.Anzahl)))
+                .ThenByDescending(e => e.Any(x => x.Code.Length + x.Grund.Length + x.Name.Length > 0)).ThenBy(e => e.Key.Quelle, StringComparer.Ordinal).ThenBy(e => e.Key.Id).First())
+            .GroupBy(g => (g.System, Programm: g.Programm.ToUpperInvariant(), Modul: g.Modul.ToUpperInvariant(), g.Code, g.Grund, g.Name, g.Einstufung)).Select(v =>
         {
-            // Melden mehrere Ereignisse dasselbe Problem, stehen nur die Zeitpunkte des häufigsten da
-            Gruppe[] g = b.Zaehlweise == Zaehlweise.Summe ? [.. v] : [.. v.GroupBy(x => x.Ereignis).OrderByDescending(e => Summe(e.Select(x => x.Anzahl))).ThenBy(e => e.Key.Quelle, StringComparer.Ordinal).ThenBy(e => e.Key.Id).First()];
+            Gruppe[] g = [.. v];
             string Versionen(Func<Gruppe, string> welche) => string.Join(", ", g.Select(welche).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal));
             return new Vorkommen(v.Key.System, Erster(g.Select(x => x.Programm)), Erster(g.Select(x => x.Modul)), v.Key.Code, Summe(g.Select(x => x.Anzahl)), g.Max(x => x.Benutzer), g.Min(x => x.Erste), g.Max(x => x.Letzte),
-                [.. g.SelectMany(x => x.Zeitpunkte).OrderDescending().Take(HoechstensZeitpunkte)], Versionen(x => x.ProgrammVersion), Versionen(x => x.ModulVersion));
-        }).OrderByDescending(v => v.Letztes).ThenBy(v => v.System, StringComparer.Ordinal).ThenBy(v => v.Programm, StringComparer.Ordinal).ThenBy(v => v.Modul, StringComparer.Ordinal).ThenBy(v => v.Code, StringComparer.Ordinal)];
+                [.. g.SelectMany(x => x.Zeitpunkte).OrderDescending().Take(HoechstensZeitpunkte)], Versionen(x => x.ProgrammVersion), Versionen(x => x.ModulVersion), v.Key.Grund, v.Key.Name, v.Key.Einstufung);
+        }).OrderByDescending(v => v.Letztes).ThenBy(v => v.System, StringComparer.Ordinal).ThenBy(v => v.Programm, StringComparer.Ordinal).ThenBy(v => v.Modul, StringComparer.Ordinal).ThenBy(v => v.Code, StringComparer.Ordinal).ThenBy(v => v.Grund, StringComparer.Ordinal).ThenBy(v => v.Name, StringComparer.Ordinal)];
 
     /// <summary>Worker, bei denen «kein Ereignis» etwas aussagt.</summary>
     internal static IReadOnlySet<SystemDaten> LangeGenug(IReadOnlyList<EreignisId> ereignisse, IReadOnlyList<SystemDaten> worker, Schwellen schwellen)
@@ -94,6 +101,24 @@ public static class Ereignisse
         var zusammen = SeitStartTage(gelesen.Select(s => Dauer(b, s)));
         return gelesen.Where(s => Dauer(b, s) is { } d && ZuWenig(d, zusammen, schwellen with { MindestensTage = schwellen.MindestensTage ?? 7 }) is null).ToHashSet();
     }
+
+    /// <summary>Zeitpunkte einer Regel, ohne Ereignisse, die eine Ausnahme oder die Voraussetzung ausschliesst.</summary>
+    internal static IEnumerable<Ereignispunkt> Punkte(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker) => regel.Ereignis is not { } b ? []
+        : worker.Where(s => Pruefer.Voraussetzung(regel.NurWenn, s) is null).SelectMany(s => Punkte(Treffer(b, ausnahmen, s, zweifel: false), b.Ereignisse));
+
+    internal static IEnumerable<Ereignispunkt> Punkte(SystemDaten s, IReadOnlyList<EreignisId> ereignisse) => Punkte(Gruppen(s, "Gruppen"), ereignisse);
+
+    private static IEnumerable<Ereignispunkt> Punkte(IEnumerable<Gruppe> gruppen, IReadOnlyList<EreignisId> ereignisse) => gruppen
+        .Select(g => (Gruppe: g, Ereignis: ereignisse.FirstOrDefault(e => Gleich(e, g.Ereignis)))).Where(x => x.Ereignis is not null)
+        .SelectMany(x => x.Gruppe.Zeitpunkte.Select(t => new Ereignispunkt(x.Gruppe.System, x.Ereignis!, t, x.Gruppe.Grund, x.Gruppe.Code, x.Gruppe.Name, x.Gruppe.Einstufung)));
+
+    internal static DateTime? LetzterStart(SystemDaten s) => s.Daten.TryGetValue(Bereich, out var d) ? Zeit(d, "LetzterStart") : null;
+
+    /// <summary>Ein Sammler vor 1.9 hat diese Ereignisse nur gezählt.</summary>
+    internal static bool OhneEinzelheiten(SystemDaten s, IReadOnlyList<EreignisId> ereignisse) =>
+        Gruppen(s, "Gruppen").Any(g => g.NurGezaehlt && MitEinzelheiten.Contains(g.Ereignis.Id) && ereignisse.Any(e => Gleich(e, g.Ereignis)));
+
+    private static readonly int[] MitEinzelheiten = [41, 55, 153, 1008, 1058, 1116, 1118, 1119, 1530, 2001, 2003, 2004, 3002, 5013, 7000, 7001];
 
     internal static bool IstGelesen(EreignisId e, SystemDaten s) => QuelleVon(e, s) is { } q && Wahr(q, "Gelesen");
     private static double SeitStartTage(IEnumerable<Lesedauer?> dauer) => Math.Round(dauer.Sum(d => d is { SeitStart: true } ? d.Tage : 0), 1); // Der Sammler liefert Zehntel
@@ -247,7 +272,7 @@ public static class Ereignisse
     private static IEnumerable<Gruppe> Gruppen(SystemDaten s, string feld) => !s.Daten.TryGetValue(Bereich, out var daten) ? [] : Liste(daten, feld)
         .Select(g => new Gruppe(s.System, new(Text(g, "Quelle"), Zahl(g, "Id")), Text(g, "Stufe"), Text(g, "Programm"), Text(g, "Modul"), Text(g, "Code"), Text(g, "Textklasse"), Zahl(g, "Anzahl"),
             Zahl(g, "AnzahlBenutzer"), Zeit(g, "Erste"), Zeit(g, "Letzte"), [.. Liste(g, "Zeitpunkte").Select(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out var t) ? t : (DateTime?)null).OfType<DateTime>()],
-            Text(g, "ProgrammVersion"), Text(g, "ModulVersion")))
+            Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null))
         .Where(g => g.Anzahl > 0);
 
     // PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.

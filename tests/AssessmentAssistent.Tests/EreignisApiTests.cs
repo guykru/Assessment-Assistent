@@ -131,6 +131,41 @@ public sealed class EreignisApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Befunde_nennen_Ursache_je_Code_und_verbinden_sich()
+    {
+        var id = (await (await _c.PostAsJsonAsync("/api/akten", new { name = "Muster AG" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        const string kernel = "Microsoft-Windows-Kernel-Power", stopp = "Microsoft-Windows-WER-SystemErrorReporting", dienste = "Service Control Manager", defender = "Microsoft-Windows-Windows Defender";
+        object Gruppe(string quelle, int nr, string um, string code = "", string grund = "", string fund = "", string programm = "", int anzahl = 1) => new { Quelle = quelle, Id = nr, Stufe = "Fehler", Programm = programm, Modul = "", Code = code,
+            Textklasse = "", Anzahl = anzahl, Grund = grund, Name = fund, Einstufung = fund.Length > 0 ? "hoch" : "", Erste = um, Letzte = um, Zeitpunkte = new[] { um } };
+        var daten = new
+        {
+            TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00", Weitere = Array.Empty<object>(),
+            Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 14 } },
+            Quellen = new[] { (kernel, new[] { 41 }), ("EventLog", [6008]), (stopp, [1001]), (dienste, [7000, 7001, 7022]), (defender, [1008, 1116, 1119]) }.Select(q => new { Quelle = q.Item1, Protokoll = "System", Ids = q.Item2, Gelesen = true, Grund = "" }),
+            Gruppen = new[]
+            {
+                Gruppe(kernel, 41, "2026-12-20T09:40:00", "0x0000009F", "Bluescreen", anzahl: 10), Gruppe(stopp, 1001, "2026-12-20T09:41:00", "0x0000009F"), Gruppe(dienste, 7000, "2026-12-20T10:00:00", "1069", programm: "Beispieldienst", anzahl: 10),
+                Gruppe(defender, 1116, "2026-12-20T11:00:00", fund: "Trojan:Win32/Beispiel.A"), Gruppe(defender, 1119, "2026-12-20T11:01:00", "0x80508022", "Entfernen", "Trojan:Win32/Beispiel.A"),
+            },
+        };
+        (await _c.PostAsync($"/api/akten/{id}/import", new ByteArrayContent(new ZipBauer().Bereich("CTX-W001", "ereignis", daten).Bauen()))).EnsureSuccessStatusCode();
+        var befunde = (await Hole($"akten/{id}/befunde")).GetProperty("befunde").EnumerateArray().ToDictionary(b => b.GetProperty("regel").GetProperty("id").GetString()!);
+
+        var dienst = befunde["EVT-023"];
+        Assert.Equal("dienst", dienst.GetProperty("codeart").GetString());
+        var ursache = dienst.GetProperty("vorkommen")[0].GetProperty("ursache");
+        Assert.Equal("Anmeldung des Dienstkontos fehlgeschlagen", ursache.GetProperty("titel").GetString());
+        Assert.True(ursache.GetProperty("schritte").GetArrayLength() > 0);
+
+        var vorfall = befunde["EVT-020"].GetProperty("zusammenhang").GetProperty("vorfaelle")[0];
+        Assert.Equal(("Bluescreen", "DRIVER_POWER_STATE_FAILURE", "Windows hat mit einem Bluescreen angehalten"), (vorfall.GetProperty("grund").GetString(), vorfall.GetProperty("stoppcode").GetProperty("name").GetString(), vorfall.GetProperty("ursache").GetProperty("titel").GetString()));
+        Assert.Equal("Abweichend", befunde["EVT-020"].GetProperty("zusammenhang").GetProperty("verweise").GetProperty("EVT-021").GetProperty("status").GetString());
+
+        var fund = befunde["EVT-040"].GetProperty("zusammenhang").GetProperty("funde")[0];
+        Assert.Equal(("Trojan:Win32/Beispiel.A", "ERR_MP_REBOOT_REQUIRED"), (fund.GetProperty("name").GetString(), fund.GetProperty("ursache").GetProperty("name").GetString()));
+    }
+
+    [Fact]
     public async Task Befund_einer_Ereignisregel_nennt_die_Haeufungen()
     {
         var b = (await Hole($"akten/{await Akte()}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == "EVT-001");

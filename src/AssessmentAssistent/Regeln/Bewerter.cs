@@ -38,6 +38,10 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Vorkommen>? Vorkommen { get; init; }
 
+    /// <summary>Nur bei Ereignissen: was kurz davor geschah und welche Funde offen sind.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Zusammenhangsbild? Zusammenhang { get; init; }
+
     /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
     public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
@@ -53,7 +57,7 @@ public sealed record Auffaelligkeit(string Programm, string Modul, string Code, 
 /// <param name="Benutzer">Mindestens so viele Benutzer waren betroffen. 0, wenn das Ereignis keinen nennt.</param>
 /// <param name="Zeitpunkte">Die letzten 20, neuste zuerst. Leer bei Daten von einem älteren Sammler.</param>
 public sealed record Vorkommen(string System, string Programm, string Modul, string Code, int Anzahl, int Benutzer, DateTime? Erstes, DateTime? Letztes, IReadOnlyList<DateTime> Zeitpunkte,
-    string ProgrammVersion = "", string ModulVersion = "");
+    string ProgrammVersion = "", string ModulVersion = "", string Grund = "", string Name = "", string Einstufung = "", int NachStart = 0);
 
 /// <param name="BehobenAb">Version, die diese Lücke auf dem betroffenen System behebt.</param>
 public sealed record Programmluecke(string Cve, string BehobenAb, DateOnly Veroeffentlicht, string Quelle, bool Ausgenutzt, decimal? Cvss);
@@ -76,7 +80,7 @@ public static class Bewerter
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
         var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Schutzregeln.Ergaenze(s) : s).ToArray();
-        return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz.Ausnahmen, schwellen))];
+        return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))];
     }
 
     /// <summary>Bis zu drei Abweichungen: nach Schwere, bei gleicher Schwere nach Regel-ID.</summary>
@@ -84,11 +88,15 @@ public static class Bewerter
         [.. ergebnisse.Where(e => e.Status == Status.Abweichend && !akzeptiert.Contains(e.Regel.Id))
             .OrderBy(e => e.Regel.Schwere).ThenBy(e => e.Regel.Id, StringComparer.Ordinal).Take(3)];
 
-    private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, IReadOnlyList<Ausnahme> ausnahmen, Schwellen schwellen)
+    private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, Regelsatz satz, Schwellen schwellen)
     {
         (string Modus, string Name)[] ziele = [.. regel.GiltFuer.Select(Ziel)];
         SystemDaten[] passend = [.. systeme.Where(s => ziele.Any(z => z.Modus == s.Modus))];
-        if (regel.Ereignis is not null && passend.Length > 0) return Ereignisse.Pruefe(regel, ausnahmen, passend, schwellen);
+        if (regel.Ereignis is not null && passend.Length > 0) 
+        {
+            var e = Ereignisse.Pruefe(regel, satz.Ausnahmen, passend, schwellen);
+            return e with { Vorkommen = Zusammenhang.MitStart(e, passend), Zusammenhang = Zusammenhang.Rechne(e, satz, passend) };
+        }
         // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.
         if (passend.Any(s => s.Modus == "Worker" && !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
         if (regel.Bereich == Verzeichnis) passend = NeusterStandJeDomaene(passend);

@@ -77,12 +77,21 @@ public sealed class ListenTests : IDisposable
     [InlineData("bluescreen", "0x12345", null)]
     [InlineData("bluescreen", "", null)]
     [InlineData("absturz", "System.IO.FileNotFoundException", null)]
+    [InlineData("dienst", "1069", "ERROR_SERVICE_LOGON_FAILED")]
+    [InlineData("dienst", "0x1069", null)]
+    [InlineData("dienst", "99999", null)]
+    [InlineData("richtlinie", "5", "ERROR_ACCESS_DENIED")]
+    [InlineData("netzanmeldung", "0xC000005E", "STATUS_NO_LOGON_SERVERS")]
+    [InlineData("defender", "0x80508022", "ERR_MP_REBOOT_REQUIRED")]
+    [InlineData("neustart", "Einschaltknopf", "PowerButtonTimestamp")]
     public void Code_findet_seine_Bedeutung(string art, string code, string? name) => Assert.Equal(name, Mitgeliefert().Code(art, code)?.Name);
 
     [Theory]
     [InlineData("    quelle: https://learn.microsoft.com/erfunden\n", "", "0x9F: Feld fehlt: quelle")]
     [InlineData("art: bluescreen", "art: anders", "0x9F: Unbekannte Art: anders")]
     [InlineData("\"0x9F\"", "9F", "9F: Code braucht die Form 0x9F")]
+    [InlineData("art: bluescreen", "art: dienst", "0x9F: Code braucht die Form 1069")]
+    [InlineData("art: bluescreen", "art: neustart", "0x9F: Code ist keine Angabe zu einem Neustart")]
     public void Fehlerhafter_Code_bricht_das_Laden_ab(string alt, string neu, string grund)
     {
         var yaml = Codes.ReplaceLineEndings("\n");
@@ -90,6 +99,15 @@ public sealed class ListenTests : IDisposable
         var e = Assert.Throws<InvalidDataException>(() => Lade(Gueltig, codes: yaml.Replace(alt, neu)));
         Assert.Contains("codes.yaml", e.Message);
         Assert.Contains(grund, e.Message);
+    }
+
+    [Fact]
+    public void Neue_Codes_nennen_Titel_und_Schritte()
+    {
+        var neue = Mitgeliefert().Codes.Where(c => c.Art is not (Codeeintrag.Bluescreen or Codeeintrag.Absturz)).ToArray();
+        Assert.Equal(["defender", "dienst", "netzanmeldung", "neustart", "richtlinie"], neue.Select(c => c.Art).Distinct().Order());
+        Assert.All(neue, c => { Assert.NotEmpty(c.Titel); Assert.NotEmpty(c.Schritte); Assert.All(c.Schritte, s => Assert.EndsWith(".", s)); });
+        Assert.Equal("Anmeldung des Dienstkontos fehlgeschlagen", Mitgeliefert().Code("dienst", "1069")!.Titel);
     }
 
     [Fact]
@@ -167,7 +185,7 @@ public sealed class ListenTests : IDisposable
         var l = Mitgeliefert();
         Assert.All(l.Termine, t => Assert.Contains(new Uri(t.Quelle).Host, new[] { "learn.microsoft.com", "support.citrix.com", "www.citrix.com" }));
         Assert.Equal("learn.microsoft.com", new Uri(l.Ballast.Quelle).Host);
-        Assert.Equal(12, l.Codes.Count);
+        Assert.Equal(41, l.Codes.Count);
         Assert.All(l.Codes, c => Assert.Equal("learn.microsoft.com", new Uri(c.Quelle).Host));
         Assert.Equal((31, 29), (l.Ballast.Dienste.Distinct().Count(), l.Ballast.Aufgaben.Distinct().Count()));
     }
