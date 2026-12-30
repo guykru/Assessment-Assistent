@@ -201,7 +201,7 @@ Weil auf Systemen eines Kunden getestet wird und von dort keine Ausgaben in Chat
 ### Import
 
 - Prüft die Prüfsummen im ZIP. Stimmen sie nicht, wird nicht importiert.
-- Liest ZIP-Format 1 und 2. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle: Worker, Server oder Verwaltungsserver (bestätigt, 29.12.2026).
+- Liest ZIP-Format 1 bis 3. In Format 3 steht der eigene Server zusätzlich als Server oder Worker, wenn das Häkchen «Dieser Server» gesetzt war (Standard: aus). Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle: Worker, Server oder Verwaltungsserver (bestätigt, 29.12.2026).
 - Ordnet das ZIP über den Modus einer Akte zu. Fehlende Modi zeigt die Akte als fehlend an.
 - Bereiche mit «nicht gelesen» führen bei den betroffenen Regeln zum Ergebnis «nicht prüfbar».
 - Kein Kunde ist vorausgewählt. Das Ergebnis nennt Kunde und Systeme.
