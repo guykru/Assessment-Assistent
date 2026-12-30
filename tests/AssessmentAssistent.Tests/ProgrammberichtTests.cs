@@ -31,7 +31,7 @@ public sealed class ProgrammberichtTests : IDisposable
     private static Luecke L(int nr, string bis, bool ausgenutzt = false) =>
         new($"CVE-0000-{nr:0000}", [new(Versionsbereich.Lies(null, bis, false)!, bis)], ausgenutzt, Tag.AddDays(-nr), "https://example.com/sicherheit", Tag, 7.5m);
 
-    private static Sicherheitsliste Liste(int luecken = 2) => new(1, new(2026, 12, 20, 12, 0, 0, DateTimeKind.Utc), "Erfundener Urheberhinweis",
+    private static Sicherheitsliste Liste(int luecken = 2) => new(1, new DateTime(2026, 12, 20, 12, 0, 0, DateTimeKind.Local).ToUniversalTime(), "Erfundener Urheberhinweis",
         [new("PRG-001", [.. Enumerable.Range(1, luecken).Select(n => L(n, "2.0", n == 1))], [], [new(Produktversion.Lies("2.1")!)]), new("PRG-002", [], [], []), new("PRG-003", [], [], [])]);
 
     private Berichtsinhalt Bewerte(Sicherheitsliste? liste, Berichtsart art = Berichtsart.Voll)
