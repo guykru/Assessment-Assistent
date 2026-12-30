@@ -160,7 +160,7 @@ public sealed class BewertungenTests : IDisposable
     public void Neuere_Sicherheitsliste_macht_die_Bewertung_veraltet()
     {
         Importiere();
-        static Sicherheit.Sicherheitsliste Vom(int tag) => new(1, new(2026, 12, tag, 4, 0, 0, DateTimeKind.Utc), "Erfunden", []);
+        static Sicherheit.Sicherheitsliste Vom(int tag) => new(1, new(2026, 12, tag, 9, 0, 0, DateTimeKind.Utc), "Erfunden", []);
         var satz = RegelLader.Laden(_ordner);
         Regelsatz Mit(Sicherheit.Sicherheitsliste? l) => satz with { Programme = new([], l, l is null ? null : $"{l.Erstellt:dd}") };
         var b = _bewertungen.Bewerten(_id, Mit(Vom(20)));
