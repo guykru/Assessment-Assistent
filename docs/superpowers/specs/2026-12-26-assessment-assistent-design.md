@@ -256,7 +256,7 @@ stand_der_quelle: 2026-12-26
 - Support-Ende und Zertifikate zählen Worker und Server, alle übrigen Auswertungen nur Worker (bestätigt, 29.12.2026).
 - Ist `stand_der_quelle` älter als die Warnfrist, warnt die App (Annahme).
 - Eigene Schwellenwerte tragen im Befund und im Bericht den Vermerk «Erfahrungswert fleXunite» (bestätigt).
-- Befunde im Bereich «Programme» (`PRG-001` bis `PRG-016`) stammen nicht aus Regeldateien, sondern aus der Liste der Sicherheitslücken. Auch sie nennen Quelle und «Stand der Quelle» (bestätigt, 29.12.2026, Einzelheiten in `2026-12-29-programme-sicherheit-design.md`).
+- Befunde im Bereich «Programme» (Kennung `PRG-…` aus `listen/programme.yaml`) stammen nicht aus Regeldateien, sondern aus der Liste der Sicherheitslücken. Auch sie nennen Quelle und «Stand der Quelle» (bestätigt, 29.12.2026, Einzelheiten in `2026-12-29-programme-sicherheit-design.md`).
 - Die Bereiche `ad` und `entra` sind neu gegenüber der Startanleitung (bestätigt durch Punkt 4).
 
 **Umfang:** 30 bis 40 Regeln für Defender und FSLogix (bestätigt). Je 15 für lokales AD und Entra ID (bestätigt, Guy, 26.12.2026).

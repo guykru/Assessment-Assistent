@@ -1,6 +1,6 @@
 # Programme auf Sicherheit und Aktualität prüfen: Konzept
 
-Stand: 29.12.2026 · Status: **von Guy freigegeben am 29.12.2026** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitte 5, 7, 8, 11 und 19
+Stand: 30.12.2026 · Status: **von Guy freigegeben am 29.12.2026, gebaut am 30.12.2026** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitte 5, 7, 8, 11 und 19
 
 «bestätigt» = Guy hat entschieden. «Annahme» = gilt mit der Freigabe. «offen» = noch zu klären.
 
