@@ -163,6 +163,8 @@ Zu Entra ID (Einzelheiten im Teilplan E):
 
 Standard 14 Tage, beim Start änderbar, höchstens 30 Tage (bestätigt). Der Sammler schreibt den gewählten Zeitraum, pro Worker den ältesten Eintrag und den letzten Start ins ZIP. Die App zeigt den echten Zeitraum und rechnet nicht hoch (Annahme).
 
+Ab Sammler 1.8 stehen zu jedem Ereignis auch die neusten 20 Zeitpunkte, die Versionen von Programm und Modul und zu Outlook die geladenen und abgeschalteten Add-ins im ZIP. Benutzer sind weiterhin nur gezählt (bestätigt am 30.12.2026).
+
 ### Signatur und Bereitstellung
 
 Die App stellt das Sammler-Paket bereit. Die Einstellung «Signatur» bestimmt die Form (bestätigt):
@@ -270,6 +272,10 @@ stand_der_quelle: 2026-12-26
 Massgebend sind die Regeln in `regeln/ereignisse/`, mit Quelle und Stand je ID. Ein Ereignis wird erst zur Regel, wenn eine Herstellerquelle vorliegt (bestätigt durch die feste Regel).
 
 **Schwelle (bestätigt, Punkt 10):** Ein Ereignis wird zum Befund, wenn der gleiche Absturz auf mindestens 3 Workern auftritt oder 10-mal im gewählten Zeitraum, unabhängig von dessen Länge. Hochgerechnet wird nie. Beide Werte sind in den Einstellungen änderbar und im Befund als «Erfahrungswert fleXunite» ausgewiesen. Anpassung nach dem ersten Test.
+
+**«Kein Ereignis» (bestätigt am 30.12.2026):** Gilt erst ab 7 gelesenen Tagen als erfüllt, sonst ist der Befund «nicht prüfbar». Beginnen die Protokolle von Workern mit jedem Neustart neu, zählen ihre Tage zusammen. Änderbar, «Erfahrungswert fleXunite».
+
+**Mögliche Ursache (bestätigt am 30.12.2026):** Der Befund zeigt Zeitpunkte, die Bedeutung des Codes laut Microsoft (`listen/codes.yaml`) und bei Outlook, welches Add-in wahrscheinlich beteiligt ist, immer als «nicht bewiesen». Bericht und Präsentation nennen den Verdacht nicht. Einzelheiten: `2026-12-30-ereignis-details-design.md`.
 
 **Fallen, die das Programm behandeln muss:**
 

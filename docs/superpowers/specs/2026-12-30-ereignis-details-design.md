@@ -16,6 +16,7 @@ Scheitern würde es, wenn die App ein Add-in beschuldigt, das nichts dafür kann
 |---|---|---|
 | Umfang | App und Sammler | bestätigt, 30.12.2026 |
 | «Kein Ereignis» gilt als erfüllt | Ab 7 gelesenen Tagen, darunter «nicht prüfbar». Änderbar, «Erfahrungswert fleXunite» | bestätigt, 30.12.2026 |
+| Worker, deren Protokolle mit jedem Neustart neu beginnen | Ihre gelesenen Tage zählen zusammen. Der Befund sagt, wie die Protokolle auf ein dauerhaftes Laufwerk kommen | bestätigt, 30.12.2026 |
 | Eingrenzung bei Outlook | Wie in den Bildern 4 und 5 | bestätigt, 30.12.2026 |
 
 ## Varianten

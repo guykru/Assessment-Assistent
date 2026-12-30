@@ -960,6 +960,10 @@ async function durchlauf(page, app) {
   await bild('befund-zu-wenig-gelesen');
   await schmal('befund-zu-wenig-gelesen');
 
+  // Ein Worker mit wenigen Abstürzen kann trotzdem «nicht prüfbar» sein
+  await nachgestellt(() => ({ geprueft: 3 }), 'Abweichend');
+  await befundkarte.getByText(/^26-mal auf 4 von 4 Workern/).waitFor();
+
   // Bewertungen von früher kennen keine Zeitpunkte
   await nachgestellt(() => ({ vorkommen: null, eingrenzung: null }), 'Abweichend');
   assert.match(await befundkarte.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /beispiel-addin\.dll[\s\S]*Code 0xC0000005\s+23\s+4$/);

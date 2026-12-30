@@ -72,7 +72,7 @@ const hinweisliste = liste => h('ul', { class: 'hinweise' }, liste.map(t => h('l
 function outlookansicht(x) {
   const e = x.eingrenzung, eigene = x.vorkommen.filter(v => gleich(v.programm, OUTLOOK)), worker = new Set(eigene.map(v => v.system)).size;
   const zeiten = eigene.map(v => v.letztes).filter(Boolean).sort(), erste = eigene.map(v => v.erstes).filter(Boolean).sort();
-  const kopf = [`${summe(eigene.map(v => v.anzahl))}-mal auf ${worker} von ${anzahl(x.geprueft || worker, 'Worker', 'Workern')}`, zeiten.length > 0 && `zuletzt ${uhrzeit(zeiten.at(-1))}`, erste.length > 0 && `erstmals ${uhrzeit(erste[0])}`];
+  const kopf = [`${summe(eigene.map(v => v.anzahl))}-mal auf ${worker} von ${anzahl(Math.max(x.geprueft, worker), 'Worker', 'Workern')}`, zeiten.length > 0 && `zuletzt ${uhrzeit(zeiten.at(-1))}`, erste.length > 0 && `erstmals ${uhrzeit(erste[0])}`];
   const jeSystem = [...new Set(eigene.map(v => v.system))].map(s => [s, eigene.filter(v => v.system === s)]).filter(([, v]) => v.some(w => w.zeitpunkte?.length));
   // Ein Unterschied, der nicht zum Add-in gehört, spricht nicht für den Verdacht, sondern für eine andere Erklärung
   const daneben = e.offen.map(t => t.art === 'Indirekt' ? { ...t, art: 'Offen' } : t);
