@@ -101,6 +101,21 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     [Fact]
+    public void Demo_zeigt_Programme()
+    {
+        _demo.Einschalten();
+        var programme = Befunde(_demo, "Muster AG").Where(b => b.Ergebnis.Regel.Bereich == "programm").ToDictionary(b => b.Ergebnis.Regel.Id, b => b.Ergebnis);
+        Assert.Equal(["Abweichend", "Abweichend", "Abweichend", "Erfuellt", "NichtPruefbar", "NichtAnwendbar"], programme.OrderBy(p => p.Key).Select(p => p.Value.Status.ToString()));
+        Assert.Equal((6, 1, "143.0.30", Schwere.Hoch), (programme["PRG-002"].LueckenGesamt, programme["PRG-002"].LueckenAusgenutzt, programme["PRG-002"].BehobenAb, programme["PRG-002"].Regel.Schwere));
+        Assert.All(programme.Values.SelectMany(e => e.Luecken ?? []), l => Assert.StartsWith("CVE-0000-", l.Cve));
+        var bild = new Bewertungen(_demo.Aktuell).Aktuelle(Kunden(_demo).Single(a => a.Name == "Muster AG").Id)!.Programme!;
+        Assert.Equal((4, 3), (bild.Offen.Count, bild.SeitDemLesen));
+        Assert.NotEmpty(bild.Unbekannt);
+        Assert.NotEmpty(bild.NichtPruefbar);
+        Assert.NotEmpty(bild.Neuer);
+    }
+
+    [Fact]
     public void Demo_zeigt_Active_Directory()
     {
         _demo.Einschalten();
@@ -347,7 +362,7 @@ public abstract class DemoTestsBasis : IDisposable
         // Auch eine neue Bewertung in der Demo nutzt die Beispielregeln.
         (await c.PostAsync($"/api/akten/{muster}/bewerten", null)).EnsureSuccessStatusCode();
         Assert.All((await Hole($"akten/{muster}/befunde")).GetProperty("befunde").EnumerateArray(),
-            b => Assert.Contains(b.GetProperty("regel").GetProperty("id").GetString(), DemoDaten.Regeln().Regeln.Select(r => r.Id)));
+            b => Assert.Contains(b.GetProperty("regel").GetProperty("id").GetString(), DemoDaten.Regeln().Regeln.Select(r => r.Id).Concat(DemoDaten.Regeln().Programme!.Produkte.Select(p => p.Id))));
 
         await Schalte("zurueck");
         await Schalte("aus");

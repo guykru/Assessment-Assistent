@@ -45,9 +45,10 @@ public sealed class Einstellungen(Datenbank db)
 
     public void SpeichereGrenzwerte(Grenzwerte g)
     {
-        if (new[] { g.SupportTage, g.ZertifikatTage, g.AnmeldungSekunden, g.AuslastungProzent }.Any(w => w < 1)) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (new[] { g.SupportTage, g.ZertifikatTage, g.AnmeldungSekunden, g.AuslastungProzent, g.LueckenTage, g.ListeTage }.Any(w => w < 1)) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
         if (g.AuslastungProzent > 100) throw new Abgelehnt(400, "Die Auslastung ist höchstens 100 Prozent.");
         if (g.SupportTage > 3650 || g.ZertifikatTage > 3650) throw new Abgelehnt(400, "Die Vorwarnung ist höchstens 3650 Tage.");
+        if (g.LueckenTage > 3650 || g.ListeTage > 3650) throw new Abgelehnt(400, "Die Schwellen für Programme sind höchstens 3650 Tage.");
         Schreiben(Grenzschluessel, JsonSerializer.Serialize(g));
     }
 

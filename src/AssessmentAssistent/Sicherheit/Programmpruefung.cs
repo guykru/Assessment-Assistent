@@ -71,6 +71,8 @@ public static class Programmpruefung
         var teil = p.Art switch { Produkt.Windows => "Windows", Produkt.Office => "Office", Produkt.Teams => "Teams", _ => "Programme" };
         var bereich = p.Art == Produkt.Teams ? "teams-edge" : "version";
         if (Umgebungsbild.Grund(s, bereich, [teil]) is { } fehlt) return Ohne(Status.NichtPruefbar, fehlt, []);
+        // Auch eine leere Liste ist eine Aussage, eine fehlende nicht
+        if (p.Art == Produkt.Programm && s.Bereich("version").Feld("Programme") is null) return Ohne(Status.NichtPruefbar, "Mit diesem Sammler nicht gelesen", []);
         Installation[] installationen = [.. Finde(p, s)];
         if (installationen.Length == 0) return Ohne(Status.NichtAnwendbar, "Nicht installiert", []);
         if (!geladen) return Ohne(Status.NichtPruefbar, "Keine Sicherheitsliste geladen", installationen);

@@ -8,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    internal const int Schemastand = 7;
+    internal const int Schemastand = 8;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -41,6 +41,7 @@ public sealed class Datenbank(string datei)
         if (stand is >= 1 and <= 4) v.Fuehre("ALTER TABLE bewertung ADD COLUMN grenzwerte TEXT");
         if (stand is >= 1 and <= 5) v.Fuehre("ALTER TABLE bewertung ADD COLUMN listen TEXT");
         if (stand is >= 1 and <= 6) v.Fuehre("ALTER TABLE system ADD COLUMN rolle TEXT");
+        if (stand is >= 1 and <= 7) v.Fuehre("ALTER TABLE bewertung ADD COLUMN programme TEXT");
         v.Fuehre(schema.ReadToEnd());
         t.Commit();
     }

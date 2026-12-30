@@ -9,6 +9,8 @@ public sealed record WarnfristEingabe(int? Tage);
 
 public sealed record GrenzwerteEingabe(int? SupportTage, int? ZertifikatTage, int? AnmeldungSekunden, int? AuslastungProzent);
 
+public sealed record ProgrammschwellenEingabe(int? LueckenTage, int? ListeTage);
+
 public static class EinstellungenApi
 {
     public static void Einbinden(WebApplication app)
@@ -27,7 +29,15 @@ public static class EinstellungenApi
         app.MapGet("/api/einstellungen/grenzwerte", (Einstellungen einstellungen) => einstellungen.Grenzwerte());
         app.MapPut("/api/einstellungen/grenzwerte", (GrenzwerteEingabe g, Einstellungen einstellungen) =>
         {
-            einstellungen.SpeichereGrenzwerte(new(Wert(g.SupportTage), Wert(g.ZertifikatTage), Wert(g.AnmeldungSekunden), Wert(g.AuslastungProzent)));
+            einstellungen.SpeichereGrenzwerte(einstellungen.Grenzwerte() with
+            {
+                SupportTage = Wert(g.SupportTage), ZertifikatTage = Wert(g.ZertifikatTage), AnmeldungSekunden = Wert(g.AnmeldungSekunden), AuslastungProzent = Wert(g.AuslastungProzent),
+            });
+            return Results.NoContent();
+        });
+        app.MapPut("/api/einstellungen/programme", (ProgrammschwellenEingabe g, Einstellungen einstellungen) =>
+        {
+            einstellungen.SpeichereGrenzwerte(einstellungen.Grenzwerte() with { LueckenTage = Wert(g.LueckenTage), ListeTage = Wert(g.ListeTage) });
             return Results.NoContent();
         });
 

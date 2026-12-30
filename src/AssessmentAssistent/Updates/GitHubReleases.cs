@@ -1,4 +1,3 @@
-using System.Net;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using AssessmentAssistent.Start;
@@ -25,17 +24,13 @@ public sealed record Updatequelle(string Installiert, Func<string, string> Datei
 public sealed record Release(string Version, string Notizen, DateTime Veroeffentlicht, long Groesse, Uri Datei, Uri Signatur);
 
 /// <summary>Liest die Releases des öffentlichen Repositorys, ohne Anmeldung. Ob eine Datei echt ist, entscheidet allein ihre Signatur.</summary>
-public sealed class GitHubReleases(HttpClient http)
+public sealed class GitHubReleases(GitHubLader lader)
 {
     private const long GroessteDatei = 1_000_000_000;
-    private static readonly TimeSpan Geduld = TimeSpan.FromSeconds(60);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private sealed record GhDatei(string Name, Uri Url, long Size);
     private sealed record GhRelease(string TagName, string? Body, DateTime? PublishedAt, GhDatei[] Assets);
-
-    /// <summary>Folgt Weiterleitungen selbst. Der HttpClient darf es nicht, siehe Program.cs.</summary>
-    public static HttpClient NeuerClient() => new(new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(20) }) { Timeout = Timeout.InfiniteTimeSpan };
 
     /// <summary>Gibt null zurück, wenn es nichts Neueres gibt.</summary>
     public async Task<Release?> Neueste(Updatequelle quelle, CancellationToken ct)
@@ -44,7 +39,7 @@ public sealed class GitHubReleases(HttpClient http)
         await Laden(quelle, new(quelle.Api, "repos/guykru/Assessment-Assistent/releases/latest"), "application/vnd.github+json", inhalt, 5_000_000, ct);
         GhRelease r;
         try { r = JsonSerializer.Deserialize<GhRelease>(inhalt.ToArray(), Json)!; }
-        catch (JsonException) { throw Stoerung(); }
+        catch (JsonException) { throw GitHubLader.Stoerung(); }
 
         var version = r?.TagName?.TrimStart('v') ?? "";
         if (r is null || !Versionen.IstNeuer(version, quelle.Installiert)) return null;
@@ -58,67 +53,6 @@ public sealed class GitHubReleases(HttpClient http)
     public Task Datei(Updatequelle quelle, Uri adresse, Stream ziel, CancellationToken ct) =>
         Laden(quelle, adresse, "application/octet-stream", ziel, GroessteDatei, ct);
 
-    private async Task Laden(Updatequelle quelle, Uri adresse, string art, Stream ziel, long hoechstens, CancellationToken ct)
-    {
-        using var antwort = await Fragen(quelle, adresse, art, ct);
-        try
-        {
-            await using var strom = await antwort.Content.ReadAsStreamAsync(ct);
-            var puffer = new byte[81920];
-            long gelesen = 0;
-            while (true)
-            {
-                using var frist = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                frist.CancelAfter(Geduld);
-                var n = await strom.ReadAsync(puffer, frist.Token);
-                if (n == 0) return;
-                if ((gelesen += n) > hoechstens) throw new Abgelehnt(409, "Die Datei ist zu gross. Das Update wird nicht installiert.");
-                await ziel.WriteAsync(puffer.AsMemory(0, n), ct);
-            }
-        }
-        catch (Exception e) when (e is IOException or HttpRequestException || (e is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            throw new Abgelehnt(409, "Der Download ist abgebrochen. Bitte noch einmal versuchen.");
-        }
-    }
-
-    private async Task<HttpResponseMessage> Fragen(Updatequelle quelle, Uri adresse, string art, CancellationToken ct)
-    {
-        for (var schritt = 0; schritt < 5; schritt++)
-        {
-            if (adresse.Scheme != Uri.UriSchemeHttps && !quelle.Api.IsBaseOf(adresse)) throw new Abgelehnt(409, "GitHub verweist auf eine unsichere Adresse. Das Update wird nicht geladen.");
-            using var anfrage = new HttpRequestMessage(HttpMethod.Get, adresse);
-            anfrage.Headers.UserAgent.ParseAdd("AssessmentAssistent");
-            anfrage.Headers.Accept.ParseAdd(art);
-
-            HttpResponseMessage antwort;
-            using var frist = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            frist.CancelAfter(Geduld);
-            try { antwort = await http.SendAsync(anfrage, HttpCompletionOption.ResponseHeadersRead, frist.Token); }
-            catch (Exception e) when (e is HttpRequestException || (e is OperationCanceledException && !ct.IsCancellationRequested))
-            {
-                throw new Abgelehnt(409, "GitHub ist nicht erreichbar.");
-            }
-            if (antwort.IsSuccessStatusCode) return antwort;
-            using (antwort)
-            {
-                if (antwort.StatusCode is HttpStatusCode.MovedPermanently or HttpStatusCode.Found or HttpStatusCode.SeeOther or HttpStatusCode.TemporaryRedirect or HttpStatusCode.PermanentRedirect
-                    && antwort.Headers.Location is { } ziel)
-                {
-                    adresse = new(adresse, ziel);
-                    continue;
-                }
-                throw antwort.StatusCode switch
-                {
-                    HttpStatusCode.NotFound => new Abgelehnt(409, "Kein Release gefunden."),
-                    // Ohne Anmeldung erlaubt GitHub je Internetanschluss 60 Anfragen pro Stunde
-                    HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests => new(409, "GitHub nimmt im Moment keine weiteren Anfragen an. Bitte in einer Stunde noch einmal versuchen."),
-                    _ => Stoerung(),
-                };
-            }
-        }
-        throw Stoerung();
-    }
-
-    private static Abgelehnt Stoerung() => new(409, "GitHub antwortet mit einem Fehler. Bitte später noch einmal versuchen.");
+    private Task Laden(Updatequelle quelle, Uri adresse, string art, Stream ziel, long hoechstens, CancellationToken ct) =>
+        lader.Laden(adresse, quelle.Api, new(art, hoechstens, "Kein Release gefunden.", "Das Update wird nicht installiert."), ziel, ct);
 }

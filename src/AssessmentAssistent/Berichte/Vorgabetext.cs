@@ -23,5 +23,7 @@ public static class Vorgabetext
 
     public static string Aus(Ereignisbedingung b, Schwellen schwellen) => b.AbEinem ? "Schon ab einem Ereignis" : Schwelle(schwellen);
 
+    public static string Aus(Programmvorgabe p, string? behobenAb) => behobenAb is null ? $"Keine Lücke, deren Korrektur seit {p.Frist} Tagen bekannt ist" : $"Behoben ab {behobenAb}";
+
     public static string Schwelle(Schwellen s) => $"Ab {s.MindestensWorker} {(s.MindestensWorker == 1 ? "Worker" : "Workern")} oder {s.MindestensAnzahl}-mal";
 }

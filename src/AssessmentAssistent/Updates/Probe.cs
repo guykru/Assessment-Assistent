@@ -1,5 +1,6 @@
 #if DEBUG
 using AssessmentAssistent.Ki;
+using AssessmentAssistent.Sicherheit;
 using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Updates;
@@ -10,10 +11,11 @@ namespace AssessmentAssistent.Updates;
 /// </summary>
 public static class Probe
 {
-    public static void Einrichten(IServiceCollection dienste, IConfiguration angaben, Updatequelle quelle)
+    public static void Einrichten(IServiceCollection dienste, IConfiguration angaben, Updatequelle quelle, Func<GitHubLader, string, Listenablage> listenablage)
     {
         if (angaben["Probe:Api"] is not { Length: > 0 } api) return;
         dienste.AddSingleton(quelle with { Api = new(api), Vertraute = [angaben["Probe:Schluessel"] ?? ""] });
+        dienste.AddSingleton(s => listenablage(s.GetRequiredService<GitHubLader>(), api.TrimEnd('/') + "/sicherheitsliste.json"));
         if (angaben["Probe:Ki"] is not { Length: > 0 } ki) return;
         var ablage = new ImSpeicher();
         dienste.AddKeyedSingleton<ISchluesselablage>(Schluesselart.Ki.Name, ablage);

@@ -98,7 +98,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
 {
     private static readonly Dictionary<string, string> Namen = new()
     {
-        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
+        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", ["programm"] = "Programme", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
     };
 
     public Berichtsinhalt Sammle(long akteId, Berichtsart art) => db.Lesen(v =>
@@ -127,7 +127,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             var nummer = Nummer(regel.Quelle);
             string[]? namen = voll && b.Ergebnis is { Status: Status.Abweichend, Einzelheiten: { Count: > 0 } liste } ? [.. liste.Take(Berichtsbefund.HoechstensNamen).Select(Sauber)] : null;
             return new(regel.Id, Sauber(b.Titel), Namen[regel.Bereich], regel.Schwere, Sauber(b.Begruendung), Sauber(b.Massnahme), Sauber(b.Ergebnis.Gelesen),
-                Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
+                Sauber(regel.Pruefung is { } p ? Vorgabetext.Aus(p) : regel.Programm is { } programm ? Vorgabetext.Aus(programm, b.Ergebnis.BehobenAb) : Vorgabetext.Aus(regel.Ereignis!, bewertung.Schwellen)), regel.Erfahrungswert || regel.Ereignis is not null,
                 b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
                 voll ? [.. b.Ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend).Select(e => Sauber(e.System))] : [],
                 voll ? Sauber(b.Ergebnis.Grund) : "", b.Akzeptiert ? Sauber(b.AkzeptiertWeil!) : null, nummer, regel.GeprueftAm)

@@ -63,6 +63,7 @@ public static class BefundApi
             akte.DatenVom,
             bewertung?.Regelstand,
             bewertung?.Schwellen,
+            ListeVom = bewertung?.Programme?.ListeVom,
             // Immer über alle Befunde, unabhängig vom Filter
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
                 g => Enum.GetValues<Status>().ToDictionary(s => s, s => g.Count(b => b.Ergebnis.Status == s))),
@@ -74,7 +75,7 @@ public static class BefundApi
                 .Select(b => new
                 {
                     b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
-                    b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt,
+                    b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
                 }),
         };

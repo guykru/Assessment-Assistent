@@ -70,7 +70,10 @@ internal sealed class TextOderListe : JsonConverter<IReadOnlyList<string>>
 public static class Herstellerseite
 {
     // «example.com» ist für Beispiele reserviert und gehört niemandem. Die Regeln der Demo nutzen es.
-    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "www.citrix.com", "example.com"];
+    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "www.citrix.com", "example.com",
+        // Quellen zu bekannten Sicherheitslücken, wie in listen/programme.yaml
+        "msrc.microsoft.com", "devblogs.microsoft.com", "issues.chromium.org", "www.adobe.com", "chromereleases.googleblog.com", "www.mozilla.org", "helpx.adobe.com", "www.7-zip.org", "github.com", "notepad-plus-plus.org", "www.videolan.org",
+        "www.chiark.greenend.org.uk", "www.oracle.com", "www.teamviewer.com", "www.cve.org"];
 
     public static bool Ist(string adresse) => Uri.TryCreate(adresse, UriKind.Absolute, out var a) && a is { Scheme: "https", IsDefaultPort: true, UserInfo: "" } && Erlaubt.Contains(a.Host);
 }
@@ -87,6 +90,9 @@ public sealed record Regelsatz(string Stand, IReadOnlyList<Regel> Regeln, IReadO
 
     /// <summary>Termine und Ballast, mit denen die Akte bewertet wird. Leer nur in Tests, dann gelten die mitgelieferten.</summary>
     public Listen? Listen { get; init; }
+
+    /// <summary>Produkte und Sicherheitsliste. Leer nur in Tests, dann werden Programme nicht geprüft.</summary>
+    public Sicherheit.Programmgrundlage? Programme { get; init; }
 
     /// <summary>Rollen in Entra ID mit hohen Rechten, Kennung und Name, aus «listen/entra-rollen.yaml».</summary>
     public IReadOnlyDictionary<string, string> HoheRollen { get; init; } = new Dictionary<string, string>();

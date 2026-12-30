@@ -121,6 +121,10 @@ public sealed class ProgrammpruefungTests
     }
 
     [Fact]
+    public void Fehlt_die_Liste_der_Programme_ist_nichts_pruefbar() =>
+        Assert.Equal("1 System nicht prüfbar: Mit diesem Sammler nicht gelesen", Pruefe("PRG-002", Liste("PRG-002", []), Worker("W1", """{ "version": { "Windows": { "Build": "10.0.1.1" } } }""")).Ergebnis.Grund);
+
+    [Fact]
     public void Offene_Meldung_ohne_Treffer_ist_nie_erfuellt()
     {
         Assert.Equal((Status.NichtPruefbar, "1 System nicht prüfbar: 1 Meldung des Herstellers ist noch nicht ausgewertet"),

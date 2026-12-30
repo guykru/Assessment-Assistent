@@ -1,7 +1,9 @@
 namespace AssessmentAssistent.Auswertungen;
 
 /// <summary>Erfahrungswerte fleXunite, in den Einstellungen änderbar.</summary>
-public sealed record Grenzwerte(int SupportTage = 365, int ZertifikatTage = 90, int AnmeldungSekunden = 60, int AuslastungProzent = 85);
+/// <param name="LueckenTage">So lange muss eine Korrektur bekannt sein, bis ihr Fehlen ein Befund ist.</param>
+/// <param name="ListeTage">Ab diesem Alter weist die App auf eine alte Sicherheitsliste hin.</param>
+public sealed record Grenzwerte(int SupportTage = 365, int ZertifikatTage = 90, int AnmeldungSekunden = 60, int AuslastungProzent = 85, int LueckenTage = 14, int ListeTage = 7);
 
 public enum Frist { Abgelaufen, Bald, Spaeter }
 

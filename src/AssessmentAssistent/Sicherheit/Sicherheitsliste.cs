@@ -53,6 +53,8 @@ public sealed partial record Sicherheitsliste(int Format, DateTime Erstellt, str
         return liste;
     }
 
+    internal static bool IstKennung(string cve) => Kennung().IsMatch(cve);
+
     private static bool Kurz(string? text) => text is null || (text.Length is > 0 and <= 300 && !text.Any(char.IsControl));
 
     [GeneratedRegex(@"^CVE-[0-9]{4}-[0-9]{4,12}\z")]
