@@ -266,7 +266,9 @@ Pruefe 'Unverständliches Ereignis bricht das Lesen nicht ab' ($e.Status -eq 'te
 Set-Lage @{ LesenBricht = $true }; $e = Read-Ereignis 14 ''; $quelle = @($e.Daten.Quellen | Where-Object { $_.Quelle -eq 'Application Error' })[0]
 Pruefe 'Bricht das Lesen einer Quelle ab, gilt sie nicht als gelesen' ($e.Status -eq 'teilweise' -and -not $quelle.Gelesen -and $quelle.Grund -match 'Zugriff verweigert')
 Pruefe 'Stufe eines Fundes: Name vor Nummer, andere Sprachen über die Nummer' ((Get-Fundstufe 'Severe' '4') -eq 'schwerwiegend' -and (Get-Fundstufe 'Grave' '5') -eq 'schwerwiegend' -and (Get-Fundstufe 'Alta' '4') -eq 'hoch' -and (Get-Fundstufe 'x' '0') -eq '')
-Pruefe 'Winterzeit: die doppelte Stunde' ((@(Get-DoppelteStunden ([datetime]'2026-10-20') ([datetime]'2026-10-30')) -join ',') -eq '2026-10-25T02:00:00' -and @(Get-DoppelteStunden ([datetime]'2026-03-20') ([datetime]'2026-04-10')).Count -eq 0)
+# In Zeitzonen ohne Umstellung, wie auf den Servern von GitHub, gibt es keine doppelte Stunde
+$soll = ''; if (([datetime]'2026-10-25T00:30:00Z').ToLocalTime().Hour -eq ([datetime]'2026-10-25T01:30:00Z').ToLocalTime().Hour) { $soll = '2026-10-25T02:00:00' }
+Pruefe 'Winterzeit: die doppelte Stunde' ((@(Get-DoppelteStunden ([datetime]'2026-10-20') ([datetime]'2026-10-30')) -join ',') -eq $soll -and @(Get-DoppelteStunden ([datetime]'2026-03-20') ([datetime]'2026-04-10')).Count -eq 0)
 
 Set-Lage @{ OhneFeldnamen = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten
 Pruefe 'Ohne Feldnamen: Angaben leer, keine Lücke' ($e.Status -eq 'gelesen' -and (Angaben 41) -eq '|||' -and @(Gruppe 41)[0].Anzahl -eq 3 -and @(Gruppe 1116).Count -eq 1)
@@ -293,7 +295,7 @@ Pruefe 'Leeres Protokoll: lesbar, ohne Zeitraum, kein Fehler' ($e.Status -eq 'ge
 Set-Lage @{ LogFehlt = @('Microsoft-FSLogix-Apps/Operational') }; $e = Read-Ereignis 14 ''
 Pruefe 'FSLogix nicht installiert: Rest bleibt gelesen' ($e.Status -eq 'gelesen' -and @($e.Daten.Quellen | Where-Object { $_.Quelle -like '*FSLogix*' })[0].Grund -eq 'Protokoll nicht vorhanden')
 Set-Lage @{ Viele = $true }; $e = Read-Ereignis 14 ''
-Pruefe 'Grenze erreicht: teilweise, mit Grund' ($e.Status -eq 'teilweise' -and $e.Grund -match 'Abgeschnitten nach 5000 Einträgen')
+Pruefe "Grenze erreicht: teilweise, mit Grund ($($e.Grund))" ($e.Status -eq 'teilweise' -and $e.Grund -match 'Abgeschnitten nach 5000 Einträgen')
 Set-Lage @{ NichtErreichbar = @('CTX-W003') }; $e = Read-Ereignis 14 'CTX-W003'
 Pruefe 'Weiterer Worker nicht erreichbar: nicht gelesen, ohne Namen im Grund' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match '^System nicht erreichbar' -and $e.Grund -notmatch 'CTX')
 $vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'CTX-W002'

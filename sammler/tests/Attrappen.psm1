@@ -488,7 +488,9 @@ function Get-WinEvent {
     $quelle = ''; if ($FilterXPath -match "@Name='([^']+)'") { $quelle = $Matches[1] }
     $ids = @([regex]::Matches($FilterXPath, 'EventID=(\d+)') | ForEach-Object { [int]$_.Groups[1].Value })
     $stufen = @([regex]::Matches($FilterXPath, 'Level=(\d)') | ForEach-Object { [int]$_.Groups[1].Value })
-    $treffer = @(Get-Vorrat $log | Where-Object { (-not $quelle -or $_.ProviderName -eq $quelle) -and (-not $ids -or $ids -contains $_.Id) -and (-not $stufen -or $stufen -contains $_.Level) } | Select-Object -First $MaxEvents)
+    $treffer = @(Get-Vorrat $log | Where-Object { (-not $quelle -or $_.ProviderName -eq $quelle) -and (-not $ids -or $ids -contains $_.Id) -and (-not $stufen -or $stufen -contains $_.Level) })
+    # Nicht mit «Select-Object -First»: Windows PowerShell 5.1 legt dessen Abbruch in -ErrorVariable ab, das echte Get-WinEvent nicht
+    if ($MaxEvents -and $treffer.Count -gt $MaxEvents) { $treffer = $treffer[0..($MaxEvents - 1)] }
     if (-not $treffer) { $PSCmdlet.ThrowTerminatingError($nichts) }
     # Den Text dieser Ereignisse kann Windows nicht darstellen: Es meldet einen Fehler und liefert sie trotzdem
     if ($script:lage.TextFehlt) { $PSCmdlet.WriteError((New-Fehler 'LogInfoUnavailable,NoEventMessage' 'NotSpecified' ([Exception]::new('GEHEIM')))) }
