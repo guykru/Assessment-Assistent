@@ -20,8 +20,8 @@ Nicht Teil davon: neue Daten im Sammler, die Themen SYS und VRB (Konzept «Samml
 
 | Variante | Vorteil | Nachteil | Entscheid |
 |---|---|---|---|
-| Nur neue Regeldateien | Keine Änderung an der App | 9 der 20 Regeln wären nicht möglich | verworfen |
-| Regeln aus allen heute gelesenen Daten, kleine Ergänzungen in der App | Wirkt mit vorhandenen ZIP, kein neuer Sammler | App braucht drei kleine Ergänzungen | vorgeschlagen |
+| Nur neue Regeldateien | Keine Änderung an der App | 14 der 20 Regeln wären nicht möglich | verworfen |
+| Regeln aus allen heute gelesenen Daten, kleine Ergänzungen in der App | Wirkt mit vorhandenen ZIP, kein neuer Sammler | App braucht vier kleine Ergänzungen (Teil 2, Punkte 2 bis 4) | vorgeschlagen |
 | Dazu neue Daten im Sammler | Noch mehr Regeln möglich | Überschneidet sich mit den fünf Ideen, Systeme neu lesen | später |
 
 ## Teil 1: 20 neue Regeln
@@ -73,7 +73,7 @@ Alle nutzen die bestehende Schwelle, nur EVT-028 und 128 gelten ab einem Ereigni
 1. **EVT-026 und 126** zählen neu auch Ntfs 98: Windows will das Laufwerk zur Prüfung offline nehmen
 2. **Ereignisregeln dürfen alle gelesenen Warnungen und Fehler nutzen.** Dazu nennt die Regel ihr Protokoll. War die Liste gekürzt oder das Protokoll nicht lesbar, heisst es «nicht prüfbar», nie «erfüllt». Zu diesen Ereignissen gibt es keine Einzelheiten wie Fehlercode oder Name
 3. **Neuer Vergleich «enthält Muster»** für DEF-030: Jede Vorgabe braucht einen passenden Ausschluss
-4. **Gefahrenstufen von Defender** fasst die App für DEF-029 zu einem Wert zusammen, wie heute die Schutzregeln
+4. **Neu abgeleitete Werte:** die Gefahrenstufen von Defender für DEF-029 und drei Angaben zum Mandanten für ENT-017 bis 019, wie heute die Schutzregeln
 5. **Offene Bestätigungen** bekommt Guy als eine Liste im Pull Request: 24 Ereignisregeln für Worker, FSL-004, FSL-005, VER-001, ENT-016 und der Wortlaut von 30 Regeln zu Active Directory und Entra ID
 
 Bestehende Kennungen bleiben, weil Anleitungen und gespeicherte Stände daran hängen.
