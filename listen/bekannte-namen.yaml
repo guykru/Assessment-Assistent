@@ -1,0 +1,49 @@
+# Namen von Windows, Office, Citrix, FSLogix und Defender, die in der KI-Analyse nicht ersetzt werden. Aufbau und Pflege: LIESMICH.md
+gruppen:
+  - gruppe: Programme von Windows
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+    stand_der_quelle: 2026-11-28
+    namen: [explorer.exe, svchost.exe, lsass.exe, winlogon.exe, services.exe, csrss.exe, smss.exe, wininit.exe, dwm.exe, spoolsv.exe, taskhostw.exe, sihost.exe, RuntimeBroker.exe, SearchIndexer.exe, SearchHost.exe,
+      StartMenuExperienceHost.exe, ShellExperienceHost.exe, dllhost.exe, conhost.exe, cmd.exe, powershell.exe, wmiprvse.exe, WerFault.exe, rdpclip.exe, userinit.exe, gpupdate.exe, msiexec.exe, rundll32.exe, regsvr32.exe,
+      TiWorker.exe, TrustedInstaller.exe, ctfmon.exe, notepad.exe, mmc.exe, iexplore.exe, msedge.exe, msedgewebview2.exe, ms-teams.exe, Teams.exe, OneDrive.exe, w3wp.exe, System, Registry, Memory Compression]
+  - gruppe: Module von Windows
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+    stand_der_quelle: 2026-11-28
+    namen: [ntdll.dll, KERNELBASE.dll, kernel32.dll, ucrtbase.dll, msvcrt.dll, msvcp140.dll, vcruntime140.dll, mscoree.dll, clr.dll, coreclr.dll, clrjit.dll, combase.dll, ole32.dll, oleaut32.dll, rpcrt4.dll, user32.dll, gdi32.dll,
+      gdi32full.dll, win32u.dll, win32kfull.sys, win32kbase.sys, advapi32.dll, shell32.dll, shlwapi.dll, comctl32.dll, uxtheme.dll, twinapi.appcore.dll, Windows.UI.Xaml.dll, d3d11.dll, dxgi.dll, d2d1.dll, dwmcore.dll,
+      crypt32.dll, winhttp.dll, wininet.dll, ws2_32.dll, mshtml.dll, propsys.dll, ntoskrnl.exe, hal.dll, tcpip.sys, ntfs.sys, fltmgr.sys, ndis.sys, storport.sys, dxgkrnl.sys, termsrv.dll, unknown]
+  - gruppe: Office
+    quelle: https://learn.microsoft.com/en-us/microsoft-365/troubleshoot/administration/office-crash-or-cannot-start
+    stand_der_quelle: 2023-04-19
+    namen: [OUTLOOK.EXE, WINWORD.EXE, EXCEL.EXE, POWERPNT.EXE, ONENOTE.EXE, MSACCESS.EXE, MSPUB.EXE, VISIO.EXE, WINPROJ.EXE, lync.exe, OfficeClickToRun.exe, AppVLP.exe, mso.dll, mso20win32client.dll, mso30win32client.dll,
+      mso40uiwin32client.dll, mso98win32client.dll, mso99Lwin32client.dll, OLMAPI32.DLL, EMSMDB32.DLL, MSPST32.DLL, wwlib.dll, riched20.dll, chart.dll, oart.dll, VBE7.DLL, igx.dll, Outlook]
+  - gruppe: Add-ins von Microsoft
+    quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/outlook/get-started/state-of-com-add-ins
+    stand_der_quelle: 2025-08-28
+    namen: [Microsoft Teams add-in, Microsoft Teams Meeting Add-in for Microsoft Office, TeamsAddin.FastConnect, OneNote Notes about Outlook Items, OneNote.OutlookAddin, Microsoft Azure Information Protection, Dynamics 365,
+      Microsoft Exchange Add-in, UmOutlookAddin.FormRegionAddin, UmOutlookAddin.dll, Microsoft SharePoint Server Colleague Import Add-in, ColleagueImport.ColleagueImportAddin, Outlook Social Connector, Microsoft Outlook Social Connector,
+      OscAddin.Connect, SOCIALCONNECTOR.DLL, Microsoft VBA for Outlook Addin, Microsoft.VbaAddinForOutlook.1, OUTLVBA.DLL, Microsoft Access Outlook Add-in for Data Collection and Publishing, AccessAddin.DC,
+      Skype Meeting Add-in for Microsoft Office, UCAddin.LyncAddin.1, Conversation History Add-in for Microsoft Office]
+  - gruppe: Dienste von Windows
+    quelle: https://learn.microsoft.com/en-us/windows-server/security/windows-services/security-guidelines-for-disabling-system-services-in-windows-server
+    stand_der_quelle: 2026-02-16
+    namen: [AppReadiness, App Readiness, Application Identity, Application Information, AppX Deployment Service (AppXSVC), Background Intelligent Transfer Service, BITS, Background Tasks Infrastructure Service, Base Filtering Engine,
+      Certificate Propagation, Client License Service (ClipSVC), CNG Key Isolation, COM+ Event System, COM+ System Application, Connected Devices Platform Service, Connected User Experiences and Telemetry, DiagTrack, CoreMessaging,
+      Credential Manager, Cryptographic Services, CryptSvc, DCOM Server Process Launcher, Device Association Service, Device Install Service, Device Management Enrollment Service, Device Setup Manager, DHCP Client,
+      Diagnostic Policy Service, DPS, Diagnostic Service Host, Diagnostic System Host, Distributed Link Tracking Client, Distributed Transaction Coordinator, MSDTC, DNS Client, Dnscache, Downloaded Maps Manager, MapsBroker,
+      Encrypting File System (EFS), Group Policy Client, gpsvc, Hyper-V Data Exchange Service, Hyper-V Guest Service Interface, Hyper-V Guest Shutdown Service, Hyper-V Heartbeat Service, Hyper-V Time Synchronization Service,
+      IKE and AuthIP IPsec Keying Modules, IP Helper, IPsec Policy Agent, Local Session Manager, Microsoft Account Sign-in Assistant, Microsoft App-V Client, Microsoft iSCSI Initiator Service]
+  - gruppe: Citrix
+    quelle: https://support.citrix.com/external/article/CTX696648/endpoint-security-antivirus-and-antimalw.html
+    stand_der_quelle: 2026-12-30
+    namen: [BrokerAgent.exe, BrokerService.exe, HighAvailabilityService.exe, ConfigSyncService.exe, UserProfileManager.exe, CtxUvi.sys, CVhdFilter.sys, CtxBackup.exe, CtxSvcHost.exe, ctxgfx.exe, picaSvc2.exe, CpSvc.exe,
+      WebSocketService.exe, AudioTranscoder.exe, MediaEngine.Net.Service.exe, MediaEngineService.exe, ctxapinject.sys, CDViewer.exe, Citrix.DesktopViewer.App.exe, concentr.exe, wfica32.exe, wfcrun32.exe, bgblursvc.exe,
+      AuthManSvr.exe, SelfService.exe, SelfServicePlugin.exe, HdxTeams.exe, HdxRtcEngine.exe]
+  - gruppe: FSLogix
+    quelle: https://learn.microsoft.com/en-us/fslogix/reference-service-drivers-components
+    stand_der_quelle: 2026-12-10
+    namen: [frxsvc.exe, frxccds.exe, frxdrv.sys, frxdrvvt.sys, frxccd.sys, frxtray.exe, FSLogix Apps Services, FSLogix Cloud Caching Service]
+  - gruppe: Defender
+    quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+    namen: [MsMpEng.exe, MpCmdRun.exe, NisSrv.exe, MsSense.exe, Microsoft Defender Antivirus Service]

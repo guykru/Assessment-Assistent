@@ -24,7 +24,7 @@ public static class Quellenpruefung
         "Citrix Desktop Service",
     };
 
-    private static readonly HashSet<string> Rechtsformen = ["ag", "gmbh", "sa", "sarl", "kg", "klg", "ltd", "inc", "se", "genossenschaft", "stiftung", "verein"];
+    internal static readonly HashSet<string> Rechtsformen = ["ag", "gmbh", "sa", "sarl", "kg", "klg", "ltd", "inc", "se", "genossenschaft", "stiftung", "verein"];
 
     /// <param name="ausRegeln">Quellen aus den mitgelieferten Regeln, nie aus einer Akte: Die kann von anderen stammen.</param>
     public static Quellenurteil Pruefe(string quelle, string kunde, IEnumerable<string> systeme, IReadOnlySet<string> ausRegeln)
@@ -42,7 +42,7 @@ public static class Quellenpruefung
     }
 
     /// <summary>Kleingeschrieben, ohne Satzzeichen, Umlaute ausgeschrieben.</summary>
-    private static string[] Woerter(string text) =>
+    internal static string[] Woerter(string text) =>
         [.. new string([.. text.ToLowerInvariant().Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("à", "a").Replace("é", "e").Replace("è", "e")
             .Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries)];
 }
