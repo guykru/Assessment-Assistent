@@ -16,7 +16,7 @@ public sealed partial class EreignisregelnTests
     public void Alle_Dateien_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal((44, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
+        Assert.Equal((52, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
     }
 
     [Fact]
@@ -37,8 +37,20 @@ public sealed partial class EreignisregelnTests
         Assert.True(gelesen.Count > 40);
         // Die Einstellungen aus Gruppenrichtlinien stehen als eine Zeile mit vielen Quellen da
         gelesen.UnionWith(Einstellungsquellen().SelectMany(q => new[] { 4098, 8192, 8194 }.Select(id => new EreignisId(q, id))));
-        var gebraucht = Regeln.SelectMany(r => r.Ereignis!.NichtNeben is { } n ? r.Ereignis.Ereignisse.Append(n) : r.Ereignis.Ereignisse).Concat(Satz.Ausnahmen.Select(a => a.Ereignis));
+        // Mit «protokoll» genügt, dass der Sammler dort alle Warnungen und Fehler zählt
+        var gebraucht = Regeln.Where(r => r.Ereignis!.Protokoll is null).SelectMany(r => r.Ereignis!.NichtNeben is { } n ? r.Ereignis.Ereignisse.Append(n) : r.Ereignis.Ereignisse).Concat(Satz.Ausnahmen.Select(a => a.Ereignis));
         Assert.All(gebraucht, e => Assert.Contains(e, gelesen));
+    }
+
+    /// <summary>Sonst stünde «protokoll» unnötig da und eine Kürzung der Liste machte die Regel ohne Grund «nicht prüfbar».</summary>
+    [Fact]
+    public void Protokoll_nur_wo_noetig()
+    {
+        var skript = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "sammler", "Sammler.ps1"));
+        var gelesen = Zeile().Matches(skript).SelectMany(m => m.Groups[2].Value.Split(',').Select(id => new EreignisId(m.Groups[1].Value, int.Parse(id)))).ToHashSet();
+        var mit = Regeln.Where(r => r.Ereignis!.Protokoll is not null).ToArray();
+        Assert.Equal(["EVT-026", "EVT-028", "EVT-029", "EVT-033", "EVT-034", "EVT-126", "EVT-128", "EVT-129", "EVT-133", "EVT-134"], mit.Select(r => r.Id));
+        Assert.All(mit, r => Assert.Contains(r.Ereignis!.Ereignisse, e => !gelesen.Contains(e)));
     }
 
     private static string[] Einstellungsquellen()

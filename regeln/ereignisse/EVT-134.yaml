@@ -1,0 +1,12 @@
+id: EVT-134
+titel: 'Kerberos auf Servern: Ziel kann das Ticket nicht lesen'
+bereich: ereignis
+gilt_fuer: server
+ereignis: Microsoft-Windows-Security-Kerberos/4
+protokoll: System
+ab: schwelle
+schwere: mittel
+begruendung: Der angesprochene Dienst konnte das Ticket nicht entschlüsseln, die Anmeldung daran kann scheitern. Möglich sind ein doppelter oder falsch eingetragener Dienstprinzipalname oder abweichende Uhren.
+massnahme: Zielnamen im Ereignis ansehen und mit «setspn -Q» prüfen, ob er genau einmal und beim richtigen Konto eingetragen ist. Danach die Uhrzeit beider Systeme vergleichen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/kerberos-authentication-troubleshooting-guidance
+stand_der_quelle: 2026-11-22

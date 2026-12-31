@@ -2,7 +2,7 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 44 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 47 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 19 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: FSL-004, FSL-005 und VER-001 (28.12.2026). Geändert und **bestätigt** (Guy, 31.12.2026): DEF-003, DEF-020, FSL-014 und FSL-015
 - 6 neue Regeln zu Defender, DEF-021 bis 026: **bestätigt** (Guy, 31.12.2026)
@@ -13,7 +13,8 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 2 neue Regeln zu Einstellungen aus Gruppenrichtlinien, EVT-032 und EVT-132: **bestätigt** (Guy, 31.12.2026)
 - Geändert mit Stand 0.18 und **bestätigt** (Guy, 31.12.2026): EVT-022 und EVT-122 zählen auch 7031, EVT-032 und EVT-132 auch 8192 und 8194 samt neuer Massnahme, EVT-143 nennt das Wartungsfenster, FSL-013 nimmt ohne gesetzten Wert «vhd» an
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
-- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
+- 19 neue Regeln mit Stand 0.19 (31.12.2026), DEF-027 bis 030, FSL-016 bis 019, ENT-017 bis 019, EVT-028, 029, 033, 034 und die Gegenstücke 128, 129, 133, 134: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**. EVT-026 und EVT-126 zählen neu auch Ntfs 98, ebenso **offen**
+- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
@@ -24,6 +25,11 @@ Weitere Grenzen:
 - DEF-022 meldet auch einzelne Dateien und Ordner in temporären Ordnern. Microsoft nennt nur die Ordner selbst, der Rest ist ein Erfahrungswert von fleXunite.
 - DEF-025 und DEF-026 gelten nur, wenn der Netzwerkschutz eingestellt ist. Ist er aus, meldet das DEF-012.
 - DEF-020 liest den Bereich `asr`. Ihn leitet die App aus den Kennungen und Stufen von Defender ab, siehe `Regeln/Schutzregeln.cs`. Erfüllt ist sie nur auf der Stufe «Blockiert». Laut Microsoft kennt sie Windows ab Version 1709 und Windows Server 2012 R2, aber nicht Windows Server 2016.
+- DEF-027 meldet auch Systeme mit aktivem LSA-Schutz, auf denen die Regel laut Microsoft unnötig ist. Der Sammler liest ihn nicht, der Befund sagt es.
+- DEF-028 lässt Windows Server 2019 aus: Die Referenz nennt erst Windows Server ab Version 1903.
+- DEF-029 liest den Bereich `gefahren`, den die App aus den vier Gefahrenstufen ableitet (`Regeln/Gefahrenstufen.cs`). Es zählen «Allow», «NoAction» und «None». Reaktionen auf einzelne Funde (`ThreatIDDefaultAction`) prüft sie nicht. Die Seite zeigte kein Datum der Kopie, dort steht der Tag des Lesens.
+- DEF-030 genügt ein Eintrag für VHD oder VHDX auf einer Freigabe. Ob es die richtige Freigabe ist, vergleicht sie nicht. Ist die Dateiendung oder ein ganzer Ordner einer Freigabe ausgenommen, ist sie «nicht anwendbar».
+- FSL-016 bis 019 nehmen ohne gesetzten Wert 0 an. Für FSL-018 und 019 nennt Microsoft das. Für FSL-016 und 017 nennen die gelesenen Seiten nur die Empfehlung 1 (**offen**).
 - FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.
 - FSL-007 und FSL-013 bis 015 lesen zuerst `Policies\FSLogix\ODFC`, dann `FSLogix\ODFC`. Ob FSLogix den zweiten Ort auswertet, ist **offen**: Die Quelle nennt nur den ersten.
 - EVT-032 und EVT-132 zählen neben 4098 auch 8192 und 8194. Die Seite von Microsoft beschreibt alle drei als nicht übernommen. Richtlinie und Fehlercode liest der Sammler nur bei 4098. Mit einem Sammler vor 1.14 fehlen 8192 und 8194, die Regel ist dann ohne Treffer «nicht prüfbar».
@@ -48,6 +54,11 @@ Weitere Grenzen:
 - ENT-006 bis 009 und 016 ergeben «nicht prüfbar», wenn Microsoft keinen globalen Administrator liefert. Jeder Mandant hat mindestens einen.
 - ENT-016 nennt Anwendungen mit einer der 14 Rollen. Rechte, die eine Anwendung direkt hat, liest der Sammler nicht.
 - ENT-007 zählt nur dauerhafte Zuweisungen von Konten in der Cloud. Ist eine Rolle auch abrufbar, gilt sie nicht als dauerhaft. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.
+- ENT-017 zählt nur Konten, keine Gruppen und Anwendungen. Bei mehr als zwei globalen Administratoren nur in der Cloud zählt sie die überzähligen und nennt alle, weil offen ist, welche als Notfallkonten gedacht sind. Ohne lesbare abrufbare Rollen ist sie «nicht prüfbar». Ohne Lizenz Entra ID P2 lässt sich der Befund nur verkleinern.
+- ENT-018: Microsoft ist nicht einheitlich, eine Seite empfiehlt die Sperre, die andere nennt sie eine Wahl. Darum «tief». Mit aktiven Sicherheitsstandards ist sie «nicht prüfbar».
+- EVT-028 und 128: Laut Microsoft entsteht 157 auch bei Datensicherungen auf Hyper-V und ist dann harmlos. Darum gilt die Schwelle und «mittel».
+- EVT-029 und 129 zählen nur 4227. Zu 4231 nennt keine Seite des Herstellers die Quelle.
+- Citrix 1023 (Verbindung vom Delivery Controller abgelehnt) hat keine Regel: Keine gelesene Seite von Citrix nennt Quelle und Protokoll.
 - ENT-010 bis 014 vergleichen Bezeichnungen in Worten. Die App übersetzt die Werte von Microsoft (`Regeln/Mandant.cs`), unbekannte Werte ergeben «nicht prüfbar».
 - ENT-015 ergibt «nicht prüfbar», solange der Mandant die Umstellung der Anmeldeverfahren nicht abgeschlossen hat oder ihr Stand nicht lesbar ist.
 - VER-001, 002, 003, 005 und 006 hängen an Supportdaten von Microsoft und veralten. Bei jeder Prüfung der Regeln neu nachlesen.
@@ -58,7 +69,7 @@ titel: Kurzer Titel der Regel
 bereich: fslogix            # fslogix | defender | version | ereignis | ad | entra
 gilt_fuer: citrix-worker    # citrix-worker | server | verwaltungsserver | entra-id
 pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
-vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl | fehlt_muster | nur_muster
+vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl | fehlt_muster | nur_muster | enthaelt_muster
 sollwert: PLATZHALTER
 schwere: hoch               # hoch | mittel | tief
 begruendung: Warum das wichtig ist, in einem Satz
@@ -87,7 +98,7 @@ nur_wenn:                   # sonst «nicht anwendbar»
   pfad: version/Windows/EditionID
   vergleich: gleich
   sollwert: PLATZHALTER
-  standardwert: 0           # wahlfrei, wie oben
+  standardwert: 0           # wahlfrei, wie oben. Bei Mustern geht auch «ausser»
 ```
 
 Jede neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`: Er sagt, mit welcher Aufgabe der Befund erledigt ist. Ein Test prüft das.
@@ -107,11 +118,13 @@ ereignis: [Microsoft-Windows-Kernel-Power/41, EventLog/6008]   # Quelle/ID, eine
 ab: schwelle                # schwelle (Einstellungen der App) | 1 (ein einzelnes genügt)
 zaehlweise: hoechste        # wahlfrei. summe | hoechste: mehrere Ereignisse melden dasselbe Problem
 nur_wenn: ...               # wahlfrei, wie oben: Worker ohne die Voraussetzung zählen nicht
+protokoll: System           # wahlfrei, nur für Ereignisse ausserhalb der festen Liste des Sammlers, siehe unten
 nicht_neben: Application Error/1000   # wahlfrei: zählt nicht, wenn dasselbe Programm dort schon vorkommt
 ```
 
 - Die Schwelle ist immer ein Erfahrungswert von fleXunite, auch bei `ab: 1`.
-- Nur IDs verwenden, die der Sammler liest (`$script:Ereignisliste` in `sammler/Sammler.ps1`).
+- Ohne `protokoll` nur IDs verwenden, die der Sammler einzeln liest (`$script:Ereignisliste` in `sammler/Sammler.ps1`).
+- Mit `protokoll` zählen auch alle übrigen Warnungen und Fehler dieses Protokolls. Der Sammler nennt dazu nur Anzahl und Zeitpunkte, keinen Fehlercode. Hat er die Liste gekürzt oder war das Protokoll nicht lesbar, ist die Regel ohne Treffer «nicht prüfbar».
 - Forenbeiträge gelten nicht als Quelle, auch nicht auf learn.microsoft.com.
 - `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt.
 
@@ -132,7 +145,7 @@ stand_der_quelle: 2026-12-26
 - `gilt_fuer: [citrix-worker, server]` gilt für beide. `server` meint gewöhnliche Server aus dem zentralen Lesen und geht nur bei `defender`, `version` und `ereignis`. Eine Ereignisregel gilt entweder für Worker oder für Server, nie für beide.
 - `ab: schwelle` heisst bei Workern «ab 3 Workern oder 10-mal», bei Servern «ab 10-mal auf demselben Server oder auf 3 Servern». Die Zahlen sind Erfahrungswerte von fleXunite und in den Einstellungen änderbar.
 - `pfad` und `sollwert` dürfen Listen sein. Von mehreren Pfaden zählt der erste vorhandene.
-- `fehlt_muster`: Kein Eintrag passt auf ein Muster. `nur_muster`: Jeder Eintrag passt auf eines. `*` steht für beliebigen Text, `?` für ein Zeichen, `\` für sich selbst.
+- `fehlt_muster`: Kein Eintrag passt auf ein Muster. `nur_muster`: Jeder Eintrag passt auf eines. `enthaelt_muster`: Zu jedem Muster gibt es einen Eintrag, ohne Wert ist das eine Abweichung. `*` steht für beliebigen Text, `?` für ein Zeichen, `\` für sich selbst.
 - `anzahl` erwartet `3`, `<=3` oder `>=3`. Werte mit `>` am Anfang in Anführungszeichen setzen.
 - Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen. Dasselbe gilt bei unbekannten Feldern und doppelten IDs.
 - Fehlt eine Einstellung und die Regel kennt keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».

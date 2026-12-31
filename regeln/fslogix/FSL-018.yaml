@@ -1,0 +1,29 @@
+id: FSL-018
+titel: Benutzer arbeiten ohne ihren Container weiter
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/PreventLoginWithFailure
+vergleich: gleich
+sollwert: 1
+standardwert: 0
+erfahrungswert: true
+nur_wenn:
+  - pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+    vergleich: gleich
+    sollwert: 1
+    standardwert: 0
+anzeige:
+  name: Anmeldung sperren, wenn der Container fehlt
+  werte: { '0': aus, '1': ein }
+schwere: tief
+begruendung: Lässt sich der Container nicht einbinden, meldet FSLogix den Benutzer trotzdem an. Er arbeitet dann ohne seine Daten, und Änderungen können verloren gehen. Microsoft beschreibt die Einstellung, empfiehlt aber keinen Wert. Der Sollwert ist ein Erfahrungswert fleXunite.
+massnahme: PreventLoginWithFailure auf 1 stellen, wenn der Kunde lieber eine Meldung als eine Sitzung ohne Profil will.
+schritte:
+  - 'Mit dem Kunden klären, was wichtiger ist: arbeiten ohne eigenes Profil oder eine klare Meldung.'
+  - 'PreventLoginWithFailure unter «HKLM\SOFTWARE\FSLogix\Profiles» auf 1 stellen, im Image oder per Gruppenrichtlinie.'
+  - 'Den Support informieren: Betroffene sehen einen Hinweis und können sich nur abmelden.'
+risiko: 'Fällt der Speicherort aus, kann niemand mehr arbeiten, der seinen Container braucht.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object PreventLoginWithFailure'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+stand_der_quelle: 2026-12-14
