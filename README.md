@@ -94,6 +94,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.11 | Datei und Ladezeit der Outlook-Add-ins mit Office auf Deutsch |
 | 1.12 | Herkunft der Werte von Defender und FSLogix |
 | 1.13 | Bezug zu Gruppenrichtlinien, nicht übernommene Einstellungen |
+| 1.16 | Zustand der Systeme: freier Platz, ausstehender Neustart, Uhrzeit, Auslagerungsdatei |
 
 ## Die App
 
@@ -122,7 +123,7 @@ Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers.
 
-Bisher gibt es 141 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
+Bisher gibt es 146 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
 
 ### Ereignisse
 

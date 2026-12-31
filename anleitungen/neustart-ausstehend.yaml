@@ -1,0 +1,37 @@
+id: neustart-ausstehend
+regeln: [SYS-003]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/powershell/dsc/reference/resources/microsoft/windows/rebootpending/?view=dsc-3.0
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: grund
+    phase: vorbereiten
+    titel: Nachsehen, was auf den Neustart wartet
+    text: «RebootRequired» stammt von Windows Update, «RebootPending» von Änderungen an Komponenten von Windows.
+    befehl: Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending' -ErrorAction SilentlyContinue
+    art: liest
+  - id: zeitpunkt
+    phase: vorbereiten
+    titel: Einen Zeitpunkt wählen, an dem niemand arbeitet
+    text: Worker vorher in den Wartungsmodus setzen. Bei Servern die Reihenfolge mit den Anwendungen abstimmen.
+  - id: neustart
+    phase: beheben
+    titel: Das System neu starten
+    risiko: Der Neustart beendet Sitzungen und Dienste.
+    rueckweg: keiner
+  - id: image
+    phase: beheben
+    titel: Bei Workern aus einem Image das Image nach den Updates neu starten
+    text: Der ausstehende Neustart steckt sonst im Image und kommt immer wieder. Danach das Image neu verteilen. Gibt es kein Image, den Schritt nur abhaken.
+    risiko: Ein Fehler im Image trifft alle Worker. Zuerst mit einem einzelnen prüfen.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+  - id: pruefen
+    phase: pruefen
+    titel: Prüfen, ob noch etwas wartet
+    befehl: Get-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending' -ErrorAction SilentlyContinue
+    art: liest
+    erwartet: Keine Ausgabe.
+    folgen:
+      - wenn: Der Eintrag ist nach dem Neustart wieder da
+        dann: Im Verlauf der Windows-Updates nach einem gescheiterten Update suchen

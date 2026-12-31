@@ -30,7 +30,7 @@ try {
         Copy-Item -LiteralPath $text[0].FullName -Destination $Bericht
         $t = Get-Content -LiteralPath $text[0].FullName -Raw -Encoding UTF8
         Write-Host $t
-        foreach ($b in 'defender', 'version', 'ereignis') { Pruefe "Bereich $b hat einen Stand" ($t -match "\[(gelesen|teilweise)\] ${b}:") }
+        foreach ($b in 'defender', 'version', 'zustand', 'ereignis') { Pruefe "Bereich $b hat einen Stand" ($t -match "\[(gelesen|teilweise)\] ${b}:") }
         Pruefe 'Testbericht ohne Rechnernamen' ($t -notmatch [regex]::Escape($env:COMPUTERNAME))
     }
     if ($zip) {
@@ -118,7 +118,13 @@ try {
         $e = $null; try { $antwort = @(Receive-Job $auftrag); $e = $antwort[0] | ConvertFrom-Json } catch { Write-Host "Fehler: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" }
         Pruefe "Ziel als ${vermutung}: ein Text, Rolle und Administratorrechte" ($antwort.Count -eq 1 -and $e.Rolle -eq $vermutung -and $e.Administrator -and $e.System -eq $env:COMPUTERNAME)
         foreach ($b in $e.Bereiche) { Write-Host "    $($b.Bereich): $($b.Status) $($b.Grund -replace [regex]::Escape($env:COMPUTERNAME), '[entfernt]')" }
-        foreach ($n in 'defender', 'version', 'ereignis') { Pruefe "Ziel als ${vermutung}: $n hat einen Stand" (@($e.Bereiche | Where-Object { $_.Bereich -eq $n -and $_.Status -ne 'nicht gelesen' -and $_.Inhalt }).Count -eq 1) }
+        foreach ($n in 'defender', 'version', 'zustand', 'ereignis') { Pruefe "Ziel als ${vermutung}: $n hat einen Stand" (@($e.Bereiche | Where-Object { $_.Bereich -eq $n -and $_.Status -ne 'nicht gelesen' -and $_.Inhalt }).Count -eq 1) }
+        # Beide Uhren sind dieselbe: Mehr als die Dauer der Übertragung darf der Vergleich nicht ergeben
+        $uhr = Get-Zieluhr $e $auftrag.PSEndTime @{ Sekunden = 0; Grund = '' }
+        Pruefe "Ziel als ${vermutung}: Uhr weicht nicht ab ($($uhr.Sekunden) s $($uhr.Grund))" ($null -ne $uhr.Sekunden -and [math]::Abs($uhr.Sekunden) -le 10)
+        $zustand = @($e.Bereiche | Where-Object { $_.Bereich -eq 'zustand' })[0].Inhalt | ConvertFrom-Json
+        Pruefe "Ziel als ${vermutung}: Laufwerk, Arbeitsspeicher und Neustart gelesen" (@($zustand.Laufwerke | Where-Object { $_.Buchstabe -eq $zustand.Systemlaufwerk -and $_.GroesseMB -gt $_.FreiMB -and $_.FreiMB -gt 0 }).Count -eq 1 -and $zustand.ArbeitsspeicherMB -gt 1000 -and $zustand.Neustart.Aussteht -is [bool])
+        Write-Host "    Auslagerungsdateien: $(@($zustand.Auslagerung).Count), fest: $(@($zustand.Auslagerung | Where-Object { $_.Fest }).Count)"
         Remove-Job $auftrag -Force
     }
     # Windows räumt den Prozess auf dem Ziel erst kurz nach dem Ende weg

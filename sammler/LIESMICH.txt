@@ -55,8 +55,8 @@ Server und Worker von hier aus lesen, nur auf Wunsch
   «auswählen» schlägt sie aus Active Directory und vom Delivery Controller vor. Dabei liest
   er nur Computernamen und Betriebssysteme. Gewählt ist nichts, Sie entscheiden. Namen
   lassen sich von Hand ergänzen.
-  Von Citrix-Workern liest er alle acht Bereiche, von gewöhnlichen Servern Defender,
-  Versionen, Zertifikate und Ereignisse. Persönliche Arbeitsplätze zählt er nur.
+  Von Citrix-Workern liest er alle neun Bereiche, von gewöhnlichen Servern Defender,
+  Versionen, Zustand, Zertifikate und Ereignisse. Persönliche Arbeitsplätze zählt er nur.
   Nötig ist:
     - WinRM auf jedem System und Port 5985 (HTTP) in der Firewall. Windows Server hat es
       ab Werk eingeschaltet. Der Sammler ändert daran nichts.

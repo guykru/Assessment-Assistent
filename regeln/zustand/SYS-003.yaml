@@ -1,0 +1,16 @@
+id: SYS-003
+titel: Neustart steht aus
+bereich: zustand
+gilt_fuer: [citrix-worker, server]
+pfad: zustand/Neustart/Aussteht
+vergleich: gleich
+sollwert: false
+anzeige:
+  name: Ausstehender Neustart
+  werte: { 'true': ja, 'false': nein }
+schwere: mittel
+begruendung: Windows wartet nach Updates oder nach Änderungen an seinen Komponenten auf einen Neustart. Erst danach sind sie abgeschlossen und wirken ganz.
+massnahme: Das System zu einem passenden Zeitpunkt neu starten.
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/powershell/dsc/reference/resources/microsoft/windows/rebootpending/?view=dsc-3.0
+stand_der_quelle: 2026-12-24

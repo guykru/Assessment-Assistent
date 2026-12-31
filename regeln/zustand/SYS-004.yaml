@@ -1,0 +1,21 @@
+id: SYS-004
+titel: Uhrzeit weicht ab
+bereich: zustand
+gilt_fuer: [citrix-worker, server]
+pfad: zustand/Uhr/Betrag
+vergleich: hoechstens
+sollwert: 60
+erfahrungswert: true
+nur_wenn:
+  pfad: version/Geraet/InDomaene
+  vergleich: gleich
+  sollwert: true
+anzeige:
+  name: Abweichung der Uhr zum Domänencontroller
+  einheit: [Sekunde, Sekunden]
+schwere: hoch
+begruendung: Kerberos erlaubt nach dem Standard von Microsoft höchstens 5 Minuten Unterschied zum Domänencontroller. Liegt die Uhr weiter daneben, scheitern Anmeldungen. Schon eine kleinere Abweichung zeigt, dass der Abgleich der Uhrzeit nicht greift.
+massnahme: Die Zeitquelle prüfen und das System auf die Domäne als Zeitquelle stellen.
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/maximum-tolerance-for-computer-clock-synchronization
+stand_der_quelle: 2026-11-29

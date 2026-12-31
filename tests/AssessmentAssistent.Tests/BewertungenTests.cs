@@ -262,7 +262,7 @@ public sealed class BewertungenTests : IDisposable
         await using var app = new AppFactory();
         var r = await app.Client().GetFromJsonAsync<JsonElement>("/api/regeln");
         var regeln = r.GetProperty("regeln").EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!);
-        Assert.Equal((141, 141), (r.GetProperty("anzahl").GetInt32(), regeln.Count));
+        Assert.Equal((146, 146), (r.GetProperty("anzahl").GetInt32(), regeln.Count));
         string? Text(string id, string feld) => regeln[id].GetProperty(feld).GetString();
         Assert.Equal(("defender", "Hoch", "höchstens 3 Tage"), (Text("DEF-018", "bereich"), Text("DEF-018", "schwere"), Text("DEF-018", "vorgabe")));
         Assert.StartsWith("https://learn.microsoft.com/", Text("DEF-018", "quelle"));

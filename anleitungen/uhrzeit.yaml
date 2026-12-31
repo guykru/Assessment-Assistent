@@ -1,0 +1,57 @@
+id: uhrzeit
+regeln: [SYS-004]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings
+    stand_der_quelle: 2026-12-05
+  - adresse: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/maximum-tolerance-for-computer-clock-synchronization
+    stand_der_quelle: 2026-11-29
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: quelle
+    phase: vorbereiten
+    titel: Quelle und letzten Abgleich ansehen
+    text: Auf einem betroffenen System in einer Eingabeaufforderung als Administrator ausführen.
+    befehl: w32tm /query /status
+    art: liest
+    erwartet: Als Quelle steht ein Domänencontroller.
+  - id: richtlinie
+    phase: vorbereiten
+    titel: Prüfen, ob eine Gruppenrichtlinie die Zeitquelle vorgibt
+    text: In der Datei nach «Windows Time Service» suchen. Gibt es eine, die Quelle dort ändern statt am System.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: alle
+    phase: vorbereiten
+    titel: Prüfen, ob alle Systeme gleich abweichen
+    text: Dann geht die Uhr des Domänencontrollers falsch, und die Behebung beginnt dort.
+  - id: hypervisor
+    phase: beheben
+    titel: Bei virtuellen Systemen den Abgleich mit dem Hypervisor prüfen
+    text: 'Verstellt er die Uhr, sollen nicht zwei Quellen gelten: In der Domäne zählt der Domänencontroller. Trifft es nicht zu, den Schritt nur abhaken.'
+    risiko: Ohne beide Quellen läuft die Uhr langsam davon. Zuerst die Quelle der Domäne prüfen.
+    rueckweg: Den Abgleich im Hypervisor wieder einschalten.
+  - id: domaene
+    phase: beheben
+    titel: Die Zeitquelle auf die Domäne stellen
+    text: Nicht auf dem Domänencontroller, der selbst die Zeit vorgibt. Danach den Dienst «Windows-Zeitgeber» neu starten.
+    befehl: w32tm /config /syncfromflags:domhier /update
+    art: aendert
+    risiko: Eine bisher eingetragene eigene Zeitquelle gilt nicht mehr. Sie vorher notieren.
+    rueckweg: Die notierte Zeitquelle wieder eintragen.
+  - id: abgleichen
+    phase: beheben
+    titel: Die Uhr abgleichen
+    text: Ausserhalb der Arbeitszeit.
+    befehl: w32tm /resync /rediscover
+    art: aendert
+    risiko: Ein grosser Sprung der Uhr kann laufende Anwendungen und geplante Aufgaben stören.
+    rueckweg: keiner
+  - id: pruefen
+    phase: pruefen
+    titel: Quelle und Abgleich nochmals ansehen
+    text: Auch am nächsten Tag. Kommt der Wert von Workern aus einem Image, die Änderung dort ebenfalls machen.
+    befehl: w32tm /query /status
+    art: liest
+    erwartet: Quelle ist ein Domänencontroller, der letzte Abgleich ist jünger als die Änderung.

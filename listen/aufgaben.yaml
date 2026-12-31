@@ -228,11 +228,30 @@ aufgaben:
       - Nötige Dienste nach dem Code im Befund beheben, die übrigen abschalten.
   - id: speicher
     titel: Speicherbedarf prüfen
-    regeln: [EVT-024, EVT-124, DEMO-EVT-010, DEMO-EVT-014]
+    regeln: [EVT-024, EVT-124, SYS-005, DEMO-EVT-010, DEMO-EVT-014]
     aufwand: mittel
     schritte:
       - Die grössten Verbraucher im Befund mit der Auslastung vergleichen.
       - Programm aktualisieren, Sitzungen besser verteilen oder Arbeitsspeicher erhöhen.
+  - id: speicherplatz
+    titel: Platz auf den Laufwerken schaffen
+    regeln: [SYS-001, SYS-002]
+    schritte:
+      - Nachsehen, was den Platz belegt, und Unnötiges entfernen.
+      - Reicht das nicht, das Laufwerk vergrössern. Bei Workern aus einem Abbild geschieht beides im Abbild.
+      - Mit dem Sammler neu lesen und prüfen, ob der Platz bleibt.
+  - id: neustart
+    titel: Ausstehende Neustarts erledigen
+    regeln: [SYS-003]
+    schritte:
+      - Einen Zeitpunkt wählen, an dem niemand arbeitet, und die Systeme neu starten.
+      - Bei Workern aus einem Abbild das Abbild nach den Updates neu starten und neu verteilen.
+  - id: uhrzeit
+    titel: Uhrzeit berichtigen
+    regeln: [SYS-004]
+    schritte:
+      - Prüfen, woher die Systeme ihre Uhrzeit beziehen.
+      - Alle Systeme der Domäne auf die Domäne als Zeitquelle stellen und neu lesen.
   - id: datentraeger
     titel: Datenträger und Dateisystem prüfen
     regeln: [EVT-025, EVT-026, EVT-028, EVT-125, EVT-126, EVT-128]

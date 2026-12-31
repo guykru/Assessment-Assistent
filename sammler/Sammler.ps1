@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.15'
+$script:Version = '1.16'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -351,6 +351,62 @@ function Read-Version {
 # =====================================================================
 
 # Name aus «CN=…». Der ganze Text ohne CN kann Personen und Abteilungen nennen.
+# Uhrzeit eines Domänencontrollers in UTC, zum Beispiel «20270104081200.0Z». Sonst fragt der Sammler dabei nichts.
+function Get-Verzeichniszeit { "$(([adsi]'LDAP://RootDSE').currentTime)" }
+
+# Eigene Uhr gegen den Domänencontroller, in Sekunden. Negativ heisst: geht nach.
+function Get-Uhrabweichung {
+    $r = @{ Sekunden = $null; Grund = 'Domänencontroller antwortet nicht' }
+    try {
+        $vor = (Get-Date).ToUniversalTime(); $text = Get-Verzeichniszeit; $dauer = ((Get-Date).ToUniversalTime() - $vor).TotalSeconds
+        if ($text -match '^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)') {
+            $dort = ([datetime]"$($Matches[1])-$($Matches[2])-$($Matches[3])T$($Matches[4]):$($Matches[5]):$($Matches[6])Z").ToUniversalTime()
+            $r.Sekunden = [int](($vor - $dort).TotalSeconds + $dauer / 2); $r.Grund = ''
+        }
+    }
+    catch { $g = Get-Grund $_; if ($g -match 'Constrained') { $r.Grund = $g } }
+    $r
+}
+
+# Ein Moment, kein Verlauf. Ein anderes System fragt den Domänencontroller nicht selbst, dort gilt $OhneUhr.
+function Read-Zustand([bool]$OhneUhr) {
+    $nicht = @(); $gruende = @(); $platten = @()
+    $daten = [ordered]@{ GelesenAm = Get-Einfach (Get-Date); Systemlaufwerk = "$env:SystemDrive"; Laufwerke = $null; Neustart = $null; Uhr = $null; Auslagerung = $null; ArbeitsspeicherMB = $null }
+    try {
+        $platten = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3'); $lesbar = @($platten | Where-Object { $_.Size })
+        $daten.Laufwerke = @($lesbar | ForEach-Object { [ordered]@{ Buchstabe = "$($_.DeviceID)"; GroesseMB = Get-Megabyte $_.Size; FreiMB = Get-Megabyte $_.FreeSpace } })
+        $ohne = @($platten | Where-Object { -not $_.Size } | ForEach-Object { "$($_.DeviceID)" })
+        if ($ohne.Count) { $nicht += 'Laufwerke'; $gruende += "Laufwerk $($ohne -join ', ') gesperrt oder ohne Dateisystem" }
+    }
+    catch { $nicht += 'Laufwerke'; $gruende += 'Laufwerke: ' + (Get-Grund $_) }
+    try {
+        # Umbenannte Dateien zählen nicht: Sie warten auf vielen Systemen dauernd auf den nächsten Start
+        $wegen = @(if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') { 'Windows Update' }
+            if (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') { 'Windows-Komponenten' })
+        $daten.Neustart = [ordered]@{ Aussteht = [bool]$wegen.Count; Gruende = $wegen }
+    }
+    catch { $nicht += 'Neustart'; $gruende += 'Neustart: ' + (Get-Grund $_) }
+    try {
+        $feste = @(Get-CimInstance -ClassName Win32_PageFileSetting | Where-Object { $_.MaximumSize })
+        $daten.Auslagerung = @(Get-CimInstance -ClassName Win32_PageFileUsage | ForEach-Object {
+                $name = "$($_.Name)"; $fest = @($feste | Where-Object { "$($_.Name)" -eq $name })[0]; $menge = $_.AllocatedBaseSize; if ($fest) { $menge = $fest.MaximumSize }
+                [ordered]@{ Laufwerk = $name -replace '^([A-Za-z]:).*$', '$1'; Fest = [bool]$fest; GroesseMB = [long]$menge; HoechstMB = [long]$_.PeakUsage }
+            })
+    }
+    catch { $nicht += 'Auslagerung'; $gruende += 'Auslagerungsdatei: ' + (Get-Grund $_) }
+    try { $daten.ArbeitsspeicherMB = Get-Megabyte ((Get-CimInstance -ClassName Win32_OperatingSystem).TotalVisibleMemorySize * 1024) }
+    catch { $nicht += 'ArbeitsspeicherMB'; $gruende += 'Arbeitsspeicher: ' + (Get-Grund $_) }
+    # Ohne Domäne gibt es keine Uhr zum Vergleichen. Das ist keine Lücke.
+    $domaene = $true; try { $domaene = [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain } catch { $null = $_ }
+    if ($domaene -and -not $OhneUhr) {
+        $uhr = Get-Uhrabweichung
+        if ($uhr.Grund) { $nicht += 'Uhr'; $gruende += "Uhrzeit: $($uhr.Grund)" } else { $daten.Uhr = [ordered]@{ AbweichungSekunden = $uhr.Sekunden } }
+    }
+    New-Ergebnis $daten $platten.Count $nicht ($gruende -join '. ')
+}
+# Abgerundet: Ein fast volles Laufwerk soll nicht besser aussehen, als es ist
+function Get-Megabyte($Bytes) { $n = [uint64]$Bytes; [long](($n - $n % 1048576) / 1048576) }
+
 function Get-Herausgeber([string]$Text) {
     if ($Text -notmatch '(?i)(?:^|,\s*)CN=(?:"([^"]*)"|([^,]+))') { return '[Name]' }
     Get-Bereinigt "$($Matches[1])$($Matches[2])".Trim()
@@ -1965,6 +2021,7 @@ function Get-Schritte([hashtable]$Auftrag) {
     @{ System = $eigenes; Bereich = 'defender'; Recht = 'Lokaler Administrator'; Lesen = { Read-Defender } }
     @{ System = $eigenes; Bereich = 'fslogix'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-FSLogix } }
     @{ System = $eigenes; Bereich = 'version'; Recht = 'Leserecht auf die Registry'; Lesen = { Read-Version } }
+    @{ System = $eigenes; Bereich = 'zustand'; Recht = 'Lokaler Administrator, für die Uhrzeit ein Konto der Domäne'; Lesen = { Read-Zustand ([bool]$Auftrag.Ziel) } }
     @{ System = $eigenes; Bereich = 'zertifikate'; Recht = 'Leserecht auf den Zertifikatspeicher des Computers'; Lesen = { Read-Zertifikate } }
     @{ System = $eigenes; Bereich = 'teams-edge'; Recht = 'Lokaler Administrator'; Lesen = { Read-TeamsEdge } }
     @{ System = $eigenes; Bereich = 'ballast'; Recht = 'Lokaler Administrator'; Lesen = { Read-Ballast } }
@@ -2062,7 +2119,7 @@ function Read-Ziel([int]$Tage, [string]$Vermutung) {
     $rolle = Get-Rolle $Vermutung; $name = ''; $bereiche = @()
     if ($rolle -ne 'Arbeitsplatz') {
         $name = Get-Systemname $env:COMPUTERNAME
-        $Auftrag = @{ Modus = 'Worker'; Tage = $Tage; Worker = @() }
+        $Auftrag = @{ Modus = 'Worker'; Tage = $Tage; Worker = @(); Ziel = $true }
         $bereiche = @(foreach ($s in @(Get-Schritte $Auftrag | Where-Object { $rolle -eq 'Worker' -or $script:Serverbereiche -contains $_.Bereich })) {
                 Send-Fortschritt 'Liest'; if ($script:Abbruch) { break }
                 $e = Invoke-Bereich $s $s.Lesen; $inhalt = ''
@@ -2070,9 +2127,9 @@ function Read-Ziel([int]$Tage, [string]$Vermutung) {
                 [ordered]@{ Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = @($e.NichtLesbar); Anzahl = $e.Anzahl; Millisekunden = $e.Millisekunden; Inhalt = $inhalt }
             })
     }
-    ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Bereiche = $bereiche }) -Depth 4 -Compress
+    ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Uhr = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ssZ'); Bereiche = $bereiche }) -Depth 4 -Compress
 }
-$script:Serverbereiche = 'defender', 'version', 'zertifikate', 'ereignis'
+$script:Serverbereiche = 'defender', 'version', 'zustand', 'zertifikate', 'ereignis'
 
 # Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
 function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage) {
@@ -2140,8 +2197,26 @@ function Get-Zielluecken([string]$System, [string]$Rolle, [string]$Grund, [strin
     }
 }
 
+# Uhr eines anderen Systems gegen den Domänencontroller. $Ende ist der Moment, in dem seine Antwort fertig war, $Eigene die Abweichung dieses Servers.
+function Get-Zieluhr($Antwort, $Ende, [hashtable]$Eigene) {
+    if ($Eigene.Grund) { return $Eigene }
+    try { if ($Antwort.Uhr -and $Ende) { return @{ Sekunden = [int]((([datetime]$Antwort.Uhr).ToUniversalTime() - $Ende.ToUniversalTime()).TotalSeconds + $Eigene.Sekunden); Grund = '' } } } catch { $null = $_ }
+    @{ Sekunden = $null; Grund = 'liess sich nicht vergleichen' }
+}
+# Setzt die Uhr in den Bereich «zustand» ein. Neu zusammengesetzt, weil der eingeschränkte Sprachmodus fremde Objekte nicht ändern lässt.
+function Get-MitUhr($Zeile, [hashtable]$Uhr) {
+    if ($Zeile.Bereich -ne 'zustand' -or -not $Zeile.Inhalt) { return $Zeile }
+    $daten = [ordered]@{}; foreach ($p in (ConvertFrom-Json "$($Zeile.Inhalt)").PSObject.Properties) { $daten[$p.Name] = $p.Value }
+    $daten.GelesenAm = Get-Einfach $daten.GelesenAm
+    $r = @{}; foreach ($k in 'Bereich', 'Status', 'Grund', 'NichtLesbar', 'Anzahl', 'Millisekunden') { $r[$k] = $Zeile.$k }
+    if ($Uhr.Grund) { $r.Status = 'teilweise'; $r.NichtLesbar = @($Zeile.NichtLesbar | Where-Object { $_ }) + 'Uhr'; $r.Grund = @(@("$($Zeile.Grund)", "Uhrzeit: $($Uhr.Grund)") | Where-Object { $_ }) -join '. ' }
+    else { $daten.Uhr = [ordered]@{ AbweichungSekunden = $Uhr.Sekunden } }
+    $r.Inhalt = ConvertTo-Json -InputObject $daten -Depth 8
+    $r
+}
+
 # Setzt den Stand eines Systems für Fenster und Textmodus und liefert, was davon ins ZIP kommt
-function Complete-Ziel([hashtable]$Ziel, $Antwort, [string]$Grund, [string[]]$Schon) {
+function Complete-Ziel([hashtable]$Ziel, $Antwort, [string]$Grund, [string[]]$Schon, $Ende, [hashtable]$Eigenuhr) {
     $Ziel.Fertig = $true; $Ziel.Stand = 'Nicht gelesen'; $Ziel.Detail = $Grund; $recht = $script:Zielrecht; if ($Ziel.Eigen) { $recht = 'Lokaler Administrator' }
     if (-not $Grund) {
         if (-not $Antwort) { $Grund = $script:Unverstaendlich; $Ziel.Detail = $Grund }
@@ -2150,7 +2225,7 @@ function Complete-Ziel([hashtable]$Ziel, $Antwort, [string]$Grund, [string[]]$Sc
             $name = Get-Systemname "$($Antwort.System)"; $Ziel.Rolle = "$($Antwort.Rolle)"
             if (-not $Ziel.Eigen -and $name -eq (Get-Systemname $env:COMPUTERNAME)) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = 'Das ist dieser Server'; return }
             if ($Schon -contains $name) { $Ziel.Stand = 'Übersprungen'; $Ziel.Detail = "Gleiches System wie $name"; return }
-            $alle = @($Antwort.Bereiche); $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
+            $uhr = Get-Zieluhr $Antwort $Ende $Eigenuhr; $alle = @($Antwort.Bereiche | ForEach-Object { Get-MitUhr $_ $uhr }); $gelesen = @($alle | Where-Object { $_.Status -ne 'nicht gelesen' }); $luecken = @($alle | Where-Object { $_.Status -ne 'gelesen' })
             $titel = @{}; foreach ($b in @(Get-Leseliste 'Worker')) { $titel[$b.Bereich] = $b.Titel }
             $Ziel.Detail = "$($gelesen.Count) von $($alle.Count) Bereichen"
             if (-not $luecken.Count) { $Ziel.Stand = 'Gelesen' }
@@ -2180,15 +2255,15 @@ function Read-Ziele($Systeme, [int]$Tage, [bool]$Dieser) {
         $adresse = $s.Adresse; if (-not $adresse) { $adresse = $s.Name }; $rolle = 'Server'; if ($s.Rolle -eq 'Worker') { $rolle = 'Worker' }
         $script:Ziele += @{ Name = $name; Adresse = $adresse; Rolle = $rolle; Vermutung = $rolle; Bestaetigt = [bool]$s.Bestaetigt; Stand = 'Wartet'; Detail = ''; Seit = $null; Job = $null; Fertig = $false; Fehlt = $false }
     }
-    $script:Bereich = 'ziele'; $ergebnisse = @()
+    $script:Bereich = 'ziele'; $ergebnisse = @(); $eigenuhr = @{ Grund = 'nicht verglichen' }; if ($script:Ziele.Count) { $eigenuhr = Get-Uhrabweichung }
     try {
         while (-not $script:Abbruch) {
             foreach ($z in $script:Ziele) {
                 if ($z.Fertig -or $script:Abbruch) { continue }
-                $antwort = $null; $grund = ''
+                $antwort = $null; $grund = ''; $ende = $null
                 if ($z.Eigen) {
                     $z.Stand = 'Liest'; $z.Seit = Get-Date
-                    try { $antwort = Get-Zielantwort (Read-Ziel $Tage '') } catch { $grund = Get-Zielgrund $_ }
+                    try { $text = Read-Ziel $Tage ''; $ende = Get-Date; $antwort = Get-Zielantwort $text } catch { $grund = Get-Zielgrund $_ }
                     if ($script:Abbruch) { continue }
                 }
                 elseif (-not $z.Job) {
@@ -2204,12 +2279,13 @@ function Read-Ziele($Systeme, [int]$Tage, [bool]$Dieser) {
                     $grund = "Nach $script:MaxZielminuten Minuten abgebrochen"; Stop-Ziel $z.Job -Laeuft
                 }
                 else {
+                    $ende = $z.Job.PSEndTime
                     try { $antwort = Get-Zielantwort (Receive-Ziel $z.Job) } catch { $grund = Get-Zielgrund $_ }
                     Stop-Ziel $z.Job
                 }
                 $z.Job = $null
                 $schon = @($ergebnisse | ForEach-Object { $_.System } | Select-Object -Unique)
-                $ergebnisse += @(Complete-Ziel $z $antwort $grund $schon)
+                $ergebnisse += @(Complete-Ziel $z $antwort $grund $schon $ende $eigenuhr)
                 Send-Fortschritt '' $z
             }
             if (-not @($script:Ziele | Where-Object { -not $_.Fertig }).Count) { break }
@@ -2329,14 +2405,14 @@ function Get-Zielhinweis($Systeme) {
 # Zeilen der anderen Systeme in der Leseliste
 function Get-Zielliste($Systeme) {
     $w = @($Systeme | Where-Object { $_.Rolle -eq 'Worker' }).Count; $s = @($Systeme | Where-Object { $_ }).Count - $w
-    if ($w) { @{ Ziel = $true; Bereich = 'ziele-worker'; Titel = "$w Worker"; Beschreibung = 'Defender, FSLogix, Versionen, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse'; Quellen = 'PowerShell-Remoting (WinRM)', 'dieselben Befehle wie auf', 'dem Worker selbst' } }
-    if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen, Zertifikate und Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
+    if ($w) { @{ Ziel = $true; Bereich = 'ziele-worker'; Titel = "$w Worker"; Beschreibung = 'Defender, FSLogix, Versionen, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse'; Quellen = 'PowerShell-Remoting (WinRM)', 'dieselben Befehle wie auf', 'dem Worker selbst' } }
+    if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen, Zustand, Zertifikate und Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
 }
 
 # Zeile des eigenen Servers. Was er ist, weiss der Sammler hier schon vor dem Lesen.
 function Get-Eigenzeile {
-    $text = 'Defender, Versionen, Zertifikate und Ereignisse'; $rolle = Get-Rolle ''
-    if ($rolle -eq 'Worker') { $text = 'Ein Citrix-Worker. Defender, FSLogix, Versionen, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse' }
+    $text = 'Defender, Versionen, Zustand, Zertifikate und Ereignisse'; $rolle = Get-Rolle ''
+    if ($rolle -eq 'Worker') { $text = 'Ein Citrix-Worker. Defender, FSLogix, Versionen, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Ereignisse' }
     elseif ($rolle -eq 'Arbeitsplatz') { $text = 'Ein persönlicher Arbeitsplatz. Er wird nur gezählt und nicht gelesen' }
     @{ Ziel = $true; Bereich = 'ziel-eigen'; Titel = 'Dieser Server'; Beschreibung = $text; Quellen = 'dieselben Befehle wie im', 'Modus «Citrix-Worker»' }
 }
@@ -2359,6 +2435,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus, und ob eine Richtlinie sie setzt'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus', 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
     @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build, installierte Updates und Programme mit Version und Installationsdatum'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
+    @{ Bereich = 'zustand'; Titel = 'Zustand'; Laufend = 'Zustand wird gelesen'; Beschreibung = 'Freier Platz der Laufwerke, ausstehender Neustart, Uhrzeit, Auslagerungsdatei und Arbeitsspeicher. Fragt den Domänencontroller nach der Uhrzeit'; Quellen = 'Get-CimInstance', 'Registry, nur lesend', 'LDAP, nur die Uhrzeit' }
     @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }

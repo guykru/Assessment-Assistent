@@ -49,6 +49,18 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Herkunftsbild? Herkunft { get; init; }
 
+    /// <summary>Nur bei Regeln zum Zustand: wann gelesen, wie viel Platz, wie weit die Uhr daneben liegt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Zustandsbild? Zustand { get; init; }
+
+    /// <summary>Nur bei Ereignissen: was an den betroffenen Systemen beim Lesen auffällig war.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Zustandsbezug? Zustandsbezug { get; init; }
+
+    /// <summary>Nur bei Regeln zum Zustand: Ereignisse, die auf denselben Systemen auftraten.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Verweis>? ZustandBei { get; init; }
+
     /// <summary>Stürzt nur Outlook ab, sagt das schon der Titel.</summary>
     [JsonIgnore]
     public string Titel => Eingrenzung is { } e && Status == Status.Abweichend && Auffaellig is { Count: > 0 } a && a.All(x => x.Programm.Equals(e.Programm, StringComparison.OrdinalIgnoreCase)) ? "Outlook stürzt ab" : Regel.Titel;
@@ -99,8 +111,8 @@ public static class Bewerter
 
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s)) : s).ToArray();
-        return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))];
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s))) : s).ToArray();
+        return Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))], geordnet);
     }
 
     private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, Regelsatz satz, Schwellen schwellen)
@@ -131,7 +143,7 @@ public static class Bewerter
             : Anzahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar
             : Anzahl(Status.Erfuellt) > 0 ? Status.Erfuellt : Status.NichtAnwendbar;
         return new(regel, status, Werte(einzeln), Luecken(einzeln),
-            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln)) { Herkunft = Herkunft.Rechne(regel, einzeln, systeme) };
+            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln)) { Herkunft = Herkunft.Rechne(regel, einzeln, systeme), Zustand = Zustand.Bild(regel, passend) };
     }
 
     private const string Verzeichnis = "ad";

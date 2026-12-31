@@ -343,6 +343,9 @@ a.zeile:hover { background: #191F13; }
 .ursache p + p { margin-top: 6px; }
 .verdacht { border: 1px solid var(--linie-stark); border-radius: 8px; padding: 14px 18px; margin-top: 12px; }
 .verdacht .gross { display: block; font-size: 18px; overflow-wrap: anywhere; }
+.fuellstand { display: block; width: 100%; min-width: 70px; max-width: 160px; margin-top: 7px; fill: var(--gruen); }
+.fuellstand.voll { fill: var(--hoch); }
+.fuellstand .grund { fill: var(--linie-stark); }
 .verdacht + .klein { margin-top: 8px; }
 .hinweise { list-style: none; margin-top: 8px; }
 .hinweise li { position: relative; padding: 7px 0 7px 26px; border-top: 1px solid #232A1C; overflow-wrap: anywhere; }
@@ -392,7 +395,8 @@ label.angabe > input { width: 260px; max-width: 100%; margin: 0; }
 @container (max-width: 430px) { .befehlszeile { grid-template-columns: minmax(0, 1fr); justify-items: start; } .befehlskasten { width: 100%; } }
 .sortierung { margin-bottom: 8px; }
 .ev[aria-label='Vergleich der Systeme'] td:not([colspan]):not(:first-child) { min-width: 62px; }
-.ev[aria-label='Befunde der Aufgabe'] :is(th, td) { overflow-wrap: break-word; }
+.ev:is([aria-label='Befunde der Aufgabe'], [aria-label='Zustand der Systeme']) :is(th, td) { overflow-wrap: break-word; }
+.ev[aria-label='Zustand der Systeme'] .fuellstand { min-width: 48px; }
 .ev + table, .ereignis > div + table { margin-top: 14px; }
 .ereignis { container-type: inline-size; }
 @container (max-width: 430px) {
