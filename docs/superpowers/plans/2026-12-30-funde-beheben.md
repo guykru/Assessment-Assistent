@@ -16,4 +16,4 @@ Auftrag von Guy (30.12.2026): «Fixe alles gefundene». Umfang sind die 32 Fehle
 - Der deutsche Wortlaut der Outlook-Ereignisse ist nachgestellt. Der Sammler erkennt Pfad und Zeit deshalb am Wert.
 - Ob PowerShell auf dem Ziel wirklich eine Zwischendatei anlegt, ist nicht belegt. Der Sammler schaltet sie aus, `tests/sammler-windows.ps1` vergleicht das Profil «Default».
 - Standardwerte von FSL-014 und FSL-015 nennt Microsoft auf der gelesenen Seite nur für Profilcontainer.
-- Alle neuen und geänderten Regeln bestätigt Guy vor dem Merge.
+- Die neuen und geänderten Regeln hat Guy am 31.12.2026 per Karte bestätigt.
