@@ -111,7 +111,7 @@ Bestätigt: PDF und Word übernehmen dieselben Worte bei «Gelesen» und «Vorga
 | DEF-011 | Unerwünschte Programme | 0 zugelassen, 1 blockiert, 2 nur überwacht |
 | DEF-012 | Netzwerkschutz | 0 aus, 1 blockiert, 2 nur überwacht |
 | DEF-013 | Strenge des Cloudschutzes | 0 Standard, 2 hoch, 4 hoch plus, 6 null Toleranz |
-| DEF-014 | Senden verdächtiger Dateien | 0 bis 3, Bedeutung beim Bau nachlesen (offen) |
+| DEF-014 | Senden verdächtiger Dateien | 0 immer nachfragen, 1 unbedenkliche automatisch, 2 nie, 3 alle automatisch |
 | DEF-015 | Sperre beim ersten Auftreten | umgekehrt |
 | DEF-016 | Vor geplanten Prüfungen neue Signaturen suchen | nein, ja |
 | DEF-017 | Prozessorlast geplanter Prüfungen | «100 %», 0 ohne Grenze. Soll: höchstens 50 % |
@@ -190,7 +190,7 @@ Gelesen am 31.12.2026. Für die Bedeutung der Werte, massgebend ist der Stand de
 ## Grenzen und offene Punkte
 
 - Bestätigt (31.12.2026): «dringend», Zuordnung der Regeln zu Aufgaben, Worte der Werte auch in PDF und Word, Reiter «Bericht» nach Bild 7, FSLogix nicht installiert unter «Vielleicht nichts zu tun»
-- Offen: Bedeutung der Werte von DEF-014, beim Bau nachlesen
+- Bedeutung der Werte von DEF-014: beim Bau bei Microsoft nachgelesen (Set-MpPreference)
 - «Erledigt» heisst: Die Aufgabe deckt den Befund ab. Ob er weg ist, zeigt erst das neue Lesen
 - Alte Bewertungen erhalten Fazit, Aufgaben und Gründe sofort, die Worte der Werte erst nach «Neu bewerten»
 - Demo: Erfundene Regeln (`DEMO-…`) stehen nicht in der Liste und erscheinen je als eigene Aufgabe

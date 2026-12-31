@@ -53,6 +53,7 @@ public sealed class FazitTests
         var b = Dringend("DEF-007");
         Assert.Equal("Active Directory und Entra ID sind noch nicht gelesen.", Aus(b, ("defender", Bereichslage.Gelesen), ("fslogix", Bereichslage.NichtInstalliert), ("ad", Bereichslage.NichtGelesen), ("entra", Bereichslage.NichtGelesen)).Fehlt);
         Assert.Equal("Entra ID ist noch nicht gelesen.", Aus(b, ("entra", Bereichslage.NichtGelesen)).Fehlt);
+        Assert.Equal("Programme sind noch nicht gelesen.", Aus(b, ("programm", Bereichslage.NichtGelesen)).Fehlt);
         Assert.Equal("", Aus(b, ("defender", Bereichslage.Gelesen)).Fehlt);
     }
 }

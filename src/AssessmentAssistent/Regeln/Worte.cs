@@ -16,7 +16,7 @@ public static class Worte
 
     /// <param name="aktuell">Dieselbe Regel im heutigen Regelsatz. Bewertungen von früher kennen den Namen noch nicht.</param>
     public static string? Name(Regel gespeichert, Regel? aktuell) =>
-        gespeichert.Pruefung is null ? null : (gespeichert.Anzeige ?? aktuell?.Anzeige)?.Name ?? gespeichert.Pruefung.Pfade[0].Split('/')[^1];
+        gespeichert.Pruefung is null ? null : (gespeichert.Anzeige ?? aktuell?.Anzeige)?.Name ?? gespeichert.Pruefung.Pfade[0].Split('/').Last(t => t != "Wert");
 
     public static string Gelesen(Regel regel, string roh) =>
         roh.StartsWith(NichtGesetzt, StringComparison.Ordinal) ? NichtGesetzt + Wert(regel.Anzeige, roh[NichtGesetzt.Length..]) : Wert(regel.Anzeige, roh);

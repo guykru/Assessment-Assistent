@@ -10,8 +10,8 @@ const freitext = c => `${Math.floor(c.freiProzent)} % frei`;
 const speichermenge = (frei, gesamt) => gesamt >= 1024 ? `${dezimal(frei / 1024)} von ${dezimal(gesamt / 1024)} TB` : `${dezimal(frei)} von ${dezimal(gesamt)} GB`;
 
 async function seiteBetrieb(_, id) {
-  const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/betrieb`)]);
-  const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Betrieb'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)));
+  const [kopfdaten, b] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/betrieb`)]);
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Betrieb'), unterkopf(id, 'Betrieb')];
   if (!b.vorhanden) return h('div', null, kopf, h('div', { class: 'karte schmal' }, h('p', null, 'Dafür fehlt ein gelesener Verwaltungsserver.'),
     h('p', { class: 'leise' }, 'Beim Start des Sammlers gehören dazu der Name eines Delivery Controllers und die Freigabe der FSLogix-Container.')));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, b));

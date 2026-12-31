@@ -24,7 +24,7 @@ public sealed record Fazit(string Satz, string Fehlt, bool Dringend)
             : offen > 0 ? $"Nichts Dringendes. {(offen == 1 ? "1 Befund bleibt" : $"{offen} Befunde bleiben")} zu prüfen."
             : !befunde.Any(b => b.Ergebnis.Status is Status.Erfuellt or Status.Abweichend) ? "Es liess sich nichts prüfen."
             : luecke ? "Bisher keine offenen Abweichungen, aber nicht alles liess sich prüfen." : "Keine offenen Abweichungen.";
-        return new(satz, fehlen.Length == 0 ? "" : $"{Aufzaehlung(fehlen)} {(fehlen.Length == 1 ? "ist" : "sind")} noch nicht gelesen.", dringend > 0);
+        return new(satz, fehlen.Length == 0 ? "" : $"{Aufzaehlung(fehlen)} {(fehlen.Length == 1 && fehlen[0] is not ("Programme" or "Versionen" or "Ereignisse") ? "ist" : "sind")} noch nicht gelesen.", dringend > 0);
     }
 
     private static string Hauptaufgabe(IReadOnlyList<Aufgabe> aufgaben, int dringend)

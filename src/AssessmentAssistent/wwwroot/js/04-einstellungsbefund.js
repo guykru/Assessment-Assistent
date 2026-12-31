@@ -70,7 +70,7 @@ function herkunftskasten(x) {
 function vergleichstabelle(x) {
   const p = x.regel.pruefung, ausschluss = IST_AUSSCHLUSS(p), herkunft = e => (x.herkunft?.orte ?? []).filter(o => o.systeme.includes(e.system)).map(o => ausschluss && o.art === 'Lokal' ? 'lokal' : HERKUNFT[o.art]).join(' und ');
   const mitHerkunft = x.herkunft?.orte.length > 0 && (x.regel.bereich === 'defender' || x.herkunft.orte.length > 1), mitRolle = x.einzeln.some(e => e.rolle === 'Server') && x.einzeln.some(e => e.rolle === 'Worker');
-  const wert = e => e.status === 'Abweichend' ? h('b', null, e.gelesen || 'nicht gesetzt') : e.status === 'Erfuellt' ? e.gelesen || (ausschluss ? 'kein solcher Eintrag' : 'nicht gesetzt') : `${STATUS[e.status].toLowerCase()}: ${e.grund || e.gelesen}`;
+  const wert = e => e.status === 'Abweichend' ? h('b', null, e.gelesenWorte || 'nicht gesetzt') : e.status === 'Erfuellt' ? e.gelesenWorte || (ausschluss ? 'kein solcher Eintrag' : 'nicht gesetzt') : `${STATUS[e.status].toLowerCase()}: ${e.grund || e.gelesenWorte}`;
   const gruppen = new Map();
   for (const e of x.einzeln) {
     const schluessel = JSON.stringify([e.status, e.gelesen, e.grund, mitRolle && e.rolle, e.status === 'Abweichend' && herkunft(e)]);
@@ -79,11 +79,11 @@ function vergleichstabelle(x) {
   const rang = ['Abweichend', 'NichtPruefbar', 'Erfuellt', 'NichtAnwendbar'];
   const zeilen = [...gruppen.values()].sort(([a], [b]) => rang.indexOf(a.status) - rang.indexOf(b.status) || (a.rolle ?? '').localeCompare(b.rolle ?? '') * -1);
   const namen = g => { const reihen = namensreihen(g.map(e => e.system)); return reihen.length <= 5 ? reihen.join(', ') : [`${g.length} Systeme`, h('details', null, h('summary', null, 'Namen anzeigen'), reihen.join(', '))]; };
-  return [h('h3', null, 'Vergleich der Systeme'), h('p', { class: 'leise' }, 'Betroffen: ', betroffene(x)),
+  return [h('h3', null, 'Vergleich der Systeme'), h('p', null, 'Einstellung: ', h('b', null, kurzname(x))), h('p', { class: 'leise' }, 'Betroffen: ', betroffene(x)),
     ereignistabelle('Vergleich der Systeme', ['System', mitRolle && 'Rolle', 'Gelesen', !ausschluss && (x.regel.erfahrungswert ? 'Soll, Erfahrungswert' : 'Soll'), mitHerkunft && 'Herkunft'].filter(Boolean),
       zeilen.map((g, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: g[0].status === 'Abweichend' && 'betroffen',
-        felder: [namen(g), ...(mitRolle ? [g[0].rolle] : []), wert(g[0]), ...(ausschluss ? [] : [vorgabe(p)]), ...(mitHerkunft ? [g[0].status === 'Abweichend' ? herkunft(g[0]) : '–'] : [])] }))),
-    ausschluss && h('p', { class: 'leise klein' }, `Soll: ${vorgabe(p)}`)];
+        felder: [namen(g), ...(mitRolle ? [g[0].rolle] : []), wert(g[0]), ...(ausschluss ? [] : [x.sollWorte]), ...(mitHerkunft ? [g[0].status === 'Abweichend' ? herkunft(g[0]) : '–'] : [])] }))),
+    ausschluss && h('p', { class: 'leise klein' }, `Soll: ${x.sollWorte}`), technisch(x)];
 }
 
 const nenntKonten = x => x.einzelheiten?.length > 0 && x.weitereBefunde !== null && x.weitereBefunde !== undefined;

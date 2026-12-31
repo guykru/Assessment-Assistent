@@ -1,33 +1,52 @@
 'use strict';
 
 async function seiteBefunde(frage, id) {
-  const [akte, b] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/befunde`)]);
+  const [kopf, b] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/befunde`)]), { akte } = kopf;
   const status = STATUS[frage.get('status')] ? frage.get('status') : 'Abweichend';
-  const bereich = frage.get('bereich') ?? '', stufe = frage.get('schwere') ?? '', akzeptiert = frage.get('akzeptiert') ?? '';
+  // Ein Filter oder ein bestimmter Befund meint die Liste. Sonst zeigt die Seite zusammengefasst, was zu tun ist.
+  const einzeln = !GRUPPEN[status] || frage.get('ansicht') === 'einzeln' || (frage.get('ansicht') !== 'aufgaben' && ['befund', 'bereich', 'schwere', 'akzeptiert', 'system'].some(f => frage.get(f)));
+  if (b.regelstand === null) return h('div', null, aktenkopf(kopf, 'befunde'), h('p', { class: 'karte schmal' }, OHNE_WORKER));
+  if (einzeln) return einzelansicht(frage, status, kopf, b);
+  const filter = [statusknoepfe(status, s => b.befunde.filter(x => x.status === s).length, s => befundadresse(id, { status: s })), h('span', { class: 'dehnen' }), umschalter(status, false, befundadresse(id, { status }), befundadresse(id, { status, ansicht: 'einzeln' }))];
+  if (status === 'NichtPruefbar') return h('div', null, aktenkopf(kopf, 'befunde'), veraltethinweis(b, akte), h('div', { class: 'reihe filter' }, filter), gruendeansicht(b, akte));
+  return h('div', { class: 'befundseite' }, aktenkopf(kopf, 'befunde'), veraltethinweis(b, akte), h('div', { class: 'reihe filter' }, filter), aufgabenansicht(frage.get('aufgabe'), b, akte));
+}
+
+const GRUPPEN = { Abweichend: 'Nach Aufgabe', NichtPruefbar: 'Nach Grund' };
+
+const statusknoepfe = (status, zahl, ziel) => h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(STATUS).map(([s, text]) =>
+  h('a', { class: 'knopf', href: ziel(s), 'aria-current': s === status && 'true' }, `${text} ${zahl(s)}`)));
+
+const umschalter = (status, einzeln, gruppiert, liste) => GRUPPEN[status] && h('div', { class: 'umschalter', role: 'group', 'aria-label': 'Ansicht' },
+  h('a', { href: gruppiert, 'aria-current': !einzeln && 'true' }, GRUPPEN[status]), h('a', { href: liste, 'aria-current': einzeln && 'true' }, 'Einzeln'));
+
+function einzelansicht(frage, status, kopf, b) {
+  const { akte } = kopf, id = akte.id;
+  const bereich = frage.get('bereich') ?? '', stufe = frage.get('schwere') ?? '', akzeptiert = frage.get('akzeptiert') ?? '', system = frage.get('system') ?? '';
   const adresse = neu => {
-    const f = new URLSearchParams(Object.entries({ status, bereich, schwere: stufe, akzeptiert, ...neu }).filter(([, w]) => w));
+    const f = new URLSearchParams(Object.entries({ status, bereich, schwere: stufe, akzeptiert, system, ansicht: 'einzeln', ...neu }).filter(([, w]) => w));
     return `/akte/${id}/befunde?${f}`;
   };
+  // Dieselbe Zählung wie unter «Systeme»: ohne akzeptierte, ohne Verzeichnis und Mandant
+  const aufSystem = x => !x.akzeptiert && !['ad', 'entra'].includes(x.regel.bereich) && x.einzeln.some(e => gleich(e.system, system) && e.status === x.status);
 
   // Die Zahlen auf den Knöpfen zählen dieselbe Liste, die ein Klick zeigt.
-  const imFilter = b.befunde.filter(x => (!bereich || x.regel.bereich === bereich) && (!stufe || x.regel.schwere === stufe) && (!akzeptiert || x.akzeptiert));
+  const imFilter = b.befunde.filter(x => (!bereich || x.regel.bereich === bereich) && (!stufe || x.regel.schwere === stufe) && (!akzeptiert || x.akzeptiert) && (!system || aufSystem(x)));
   const sichtbar = imFilter.filter(x => x.status === status).sort(nachWirkung);
   const aktiv = sichtbar.find(x => x.regel.id === frage.get('befund')) ?? sichtbar[0];
+  const aufgabe = aktiv && status === 'Abweichend' && b.aufgaben.find(a => a.regelIds.includes(aktiv.regel.id));
 
   const auswahlfeld = (text, name, wert, werte) => h('label', { class: 'neben' }, text, h('select', { 'aria-label': text, change: e => gehe(adresse({ [name]: e.target.value })) },
     h('option', { value: '' }, 'alle'), Object.entries(werte).map(([w, t]) => h('option', { value: w, selected: w === wert }, t))));
   const bereiche = Object.fromEntries(Object.keys(b.zahlen).map(n => [n, BEREICH[n] ?? n]));
 
-  return h('div', { class: 'befundseite' },
-    h('div', { class: 'reihe' }, h('h1', null, 'Befunde'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
-      h('span', { class: 'leise' }, b.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(b.datenVom)} · Regelstand ${b.regelstand}${b.listeVom ? ` · Sicherheitsliste vom ${tag(b.listeVom)}` : ''}`)),
-    veraltethinweis(b, akte),
-    h('div', { class: 'reihe filter' },
-      h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(STATUS).map(([s, text]) =>
-        h('a', { class: 'knopf', href: '#' + adresse({ status: s }), 'aria-current': s === status && 'true' }, `${text} ${imFilter.filter(x => x.status === s).length}`))),
-      h('span', { class: 'dehnen' }), akzeptiert && verweis('Nur bewusst akzeptierte ✕', '#' + adresse({ akzeptiert: '' })), auswahlfeld('Schwere', 'schwere', stufe, SCHWERE), auswahlfeld('Bereich', 'bereich', bereich, bereiche)),
+  return h('div', { class: 'befundseite' }, aktenkopf(kopf, 'befunde'), veraltethinweis(b, akte),
+    h('div', { class: 'reihe filter' }, statusknoepfe(status, s => imFilter.filter(x => x.status === s).length, s => '#' + adresse({ status: s })), h('span', { class: 'dehnen' }),
+      umschalter(status, true, befundadresse(id, { status, ...(aufgabe && { aufgabe: aufgabe.id }) }), '#' + adresse({}))),
+    h('div', { class: 'reihe filter' }, auswahlfeld('Schwere', 'schwere', stufe, SCHWERE), auswahlfeld('Bereich', 'bereich', bereich, bereiche),
+      system && verweis(`Nur offene auf ${system} ✕`, '#' + adresse({ system: '' })), akzeptiert && verweis('Nur bewusst akzeptierte ✕', '#' + adresse({ akzeptiert: '' }))),
     h('div', { class: 'zweispaltig' },
-      sichtbar.length ? h('div', null, h('p', { class: 'leise klein sortierung' }, 'Sortiert nach Schwere, Aufwand und Anzahl Systeme'),
+      sichtbar.length ? h('div', { class: 'spalte1' }, h('p', { class: 'leise klein sortierung' }, 'Sortiert nach Schwere, Aufwand und Anzahl Systeme'),
         h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b))))
         : h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')),
       aktiv ? befund(aktiv, akte, b) : h('div', { class: 'karte' })));
@@ -57,14 +76,14 @@ function vorgabe({ vergleich, sollwerte }) {
   return { Gleich: oder, Mindestens: `mindestens ${oder}`, Hoechstens: `höchstens ${oder}`, Enthaelt: `enthält ${sollwerte.join(', ')}`, Fehlt: sollwerte.length ? `ohne ${ohne}` : 'nicht gesetzt', FehltMuster: `ohne ${ohne}`, NurMuster: `nur Einträge wie ${sollwerte.join(', ')}`, Anzahl: `Anzahl ${oder}` }[vergleich];
 }
 
-// Der letzte Teil des Pfads ist bei Active Directory und Entra ID allein nicht verständlich
-const FELD = { KrbtgtTage: 'Alter in Tagen', Computerkontingent: 'Computer pro Benutzer', GastAktiv: 'Konto Gast aktiv', Mindestlaenge: 'Mindestlänge',
-  Grundschutz: 'Grundschutz aktiv', MfaAdministratoren: 'Für alle Administratoren verlangt', MfaAlle: 'Für alle Benutzer verlangt', VeraltetGesperrt: 'Gesperrt', GeraetecodeGesperrt: 'Gesperrt',
-  AppsRegistrieren: 'Erlaubt', MandantenErstellen: 'Erlaubt', Zustimmung: 'Zustimmung erlaubt für', Einladen: 'Einladen dürfen', Gastrolle: 'Rechte von Gästen', SmsOderAnruf: 'Erlaubt' };
-function feldname(pfad) {
-  const teile = pfad.split('/'), letzter = teile.pop();
-  if (letzter === 'Wert') return FELD[teile.at(-1)] ?? teile.at(-1);
-  return letzter === 'Anzahl' ? (teile[1] === 'Richtlinien' ? 'Richtlinien' : 'Konten') : FELD[letzter] ?? letzter;
+/** Name der Einstellung, des Programms oder des Ereignisses */
+const kurzname = x => x.name ?? x.regel.programm?.produktname ?? x.titel;
+
+/** Wie Windows die Einstellung nennt, was dort steht und was die Regel verlangt. Verzeichnis und Mandant haben keinen solchen Namen. */
+function technisch(x) {
+  if (!x.regel.pruefung || ['ad', 'entra'].includes(x.regel.bereich)) return '';
+  const teile = x.regel.pruefung.pfade[0].split('/').slice(1), name = teile[0]?.startsWith('HK') ? teile.join('\\') : teile.at(-1);
+  return h('details', { class: 'klein technisch' }, h('summary', { class: 'leise' }, 'Technischer Name'), h('code', null, name), h('div', { class: 'leise' }, `gelesen ${x.gelesen || 'nichts'}, Soll ${vorgabe(x.regel.pruefung)} · Regel ${x.regel.id}`));
 }
 
 const NAMEN_SOFORT = 20;
@@ -93,7 +112,7 @@ function gelesenes(x, b) {
     x.grund && h('tr', null, h('td', null, x.regel.programm ? 'Hinweis' : 'Lücken'), h('td', { colspan: 2 }, x.grund))];
   if (x.regel.pruefung)
     return h('table', null, kopf('', 'Gelesen', x.regel.erfahrungswert ? 'Erfahrungswert fleXunite' : 'Vorgabe des Herstellers'), h('tbody', null,
-      h('tr', null, h('td', null, feldname(x.regel.pruefung.pfade[0])), h('td', null, x.gelesen || '–'), h('td', null, vorgabe(x.regel.pruefung))), namenzeile(x), systeme));
+      h('tr', null, h('td', null, kurzname(x), technisch(x)), h('td', null, x.gelesenWorte || '–'), h('td', null, x.sollWorte)), namenzeile(x), systeme));
   if (x.regel.programm)
     return h('div', null, h('table', null, kopf('', 'Gelesen', 'Behoben ab'), h('tbody', null, h('tr', null, h('td', null, 'Version'), h('td', null, x.gelesen || '–'), h('td', null, x.behobenAb || '–')), systeme)), lueckentabelle(x));
   return h('div', null,
@@ -124,7 +143,7 @@ function befund(x, akte, b) {
       h('h2', null, x.titel),
       ereignis ? ereignisansicht(x, b) : x.regel.ereignis ? gelesenes(x, b) : einstellungsansicht(x, b),
       x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) && !['defender', 'fslogix', 'version'].includes(x.regel.bereich) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
-        h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',
+        h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesenWorte)))))) : '',
       ...(!x.regel.ereignis ? [] : ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),
       ereignis ? ereignisangaben(x, b) : '',
       h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), x.regel.quelleStandard && [', ', h('a', { href: x.regel.quelleStandard, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelleStandard)], ` · Stand der Quelle: ${datum(x.regel.geprueftAm)}`,

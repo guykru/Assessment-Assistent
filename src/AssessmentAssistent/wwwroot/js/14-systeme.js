@@ -1,0 +1,78 @@
+'use strict';
+
+// Die Reiter «Systeme» und «Verwalten» einer Akte
+
+async function seiteSysteme(_, id) {
+  const [kopf, systeme, { stabilitaet }, umgebung, betrieb, programme] = await Promise.all([...['kopf', 'systeme', 'uebersicht'].map(teil => api(`akten/${id}/${teil}`)),
+    ...['umgebung', 'betrieb', 'programme'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
+  const bewertet = kopf.offen !== null;
+  const fehlt = (name, ziel, text) => h('section', { class: 'karte breit', 'aria-label': name }, h('h2', null, h('a', { href: `#/akte/${id}/${ziel}` }, name)), h('p', { class: 'leise meldung' }, text));
+  const teil = (name, ziel, daten, da, karte, text) => daten === null ? ausgefallen(name) : da(daten) ? karte(daten, id) : fehlt(name, ziel, text);
+  return h('div', null, aktenkopf(kopf, 'systeme'), systemtabelle(systeme, id, bewertet), h('div', { class: 'spalten zwei' },
+    teil('Programme', 'programme', programme, p => p.luecken, programmkarte, bewertet ? 'Dafür die Akte neu bewerten.' : 'Dafür fehlt ein gelesener Worker.'),
+    bewertet ? ereigniskarte(stabilitaet, id) : fehlt('Ereignisse', 'ereignisse', 'Dafür fehlt ein gelesener Worker.'),
+    teil('Umgebung', 'umgebung', umgebung, u => u.worker > 0, umgebungskarte, 'Dafür fehlt ein gelesener Worker.'),
+    teil('Betrieb', 'betrieb', betrieb, b => b.vorhanden, betriebskarte, 'Dafür fehlt ein gelesener Verwaltungsserver.')));
+}
+
+function systemtabelle(systeme, id, bewertet) {
+  const zeile = s => [[h('b', null, s.name), s.grund && h('div', { class: 'klein' }, h('span', { class: 'warnung' }, 'nicht gelesen'), ' ', h('span', { class: 'leise' }, s.grund))], s.rolle, s.betriebssystem || '–', datum(s.datenVom),
+    s.dringend > 0 ? h('a', { href: befundadresse(id, { system: s.name, schwere: 'Hoch' }), 'aria-label': `${anzahl(s.dringend, 'dringender Befund', 'dringende Befunde')} auf ${s.name}` }, s.dringend) : s.dringend ?? '–'];
+  return h('section', { class: 'karte breit', 'aria-label': 'Systeme' }, systeme.length ? tabelle(['System', 'Rolle', 'Betriebssystem', 'Daten vom', 'Dringende Befunde'], systeme.map(zeile)) : h('p', { class: 'leise' }, 'Noch keine Daten.'),
+    bewertet && h('p', { class: 'leise klein meldung' }, 'Dringend: Schwere «hoch», nicht bewusst akzeptiert. Befunde zu Active Directory und Entra ID gehören zu keinem einzelnen System.'));
+}
+
+function ereigniskarte(s, id) {
+  const kasten = (...inhalt) => h('section', { class: 'karte breit', 'aria-label': 'Ereignisse' }, h('h2', null, h('a', { href: `#/akte/${id}/ereignisse` }, 'Ereignisse')), inhalt);
+  if (!s) return kasten(h('p', { class: 'leise meldung' }, 'Von den Workern sind keine Ereignisse gelesen.'));
+  return kasten(h('p', { class: 'leise klein meldung' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')} gewählt`),
+    kuerzer(s) && h('p', { class: 'leise klein' }, kuerzer(s)),
+    s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
+      h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
+      : h('p', { class: 'meldung' }, s.ruhig),
+    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} nicht prüfbar`)),
+    h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
+}
+
+async function seiteVerwalten(_, id) {
+  const [kopf, b, importe, { demo }] = await Promise.all([...['kopf', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand')]);
+  const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen', bewertet = kopf.offen !== null, neu = h('div'), loeschen = h('div');
+  const neuBewerten = e => versuche(neu, async () => { await api(`akten/${id}/bewerten`, 'POST'); await zeige(); }, e.currentTarget);
+  const frage = () => rueckfrage(loeschen, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
+    async () => { await api(`akten/${id}`, 'DELETE'); gehe('/'); });
+  const stand = `Bewertet mit Regelstand ${b.regelstand}${b.listeVom ? ` und der Sicherheitsliste vom ${tag(b.listeVom)}` : ''}.`;
+  return h('div', null, aktenkopf(kopf, 'verwalten'),
+    !offen && h('p', { class: 'karte breit' }, 'Die Akte ist abgeschlossen. Zum Ändern unter ', h('a', { href: `#/akte/${id}/bericht` }, 'Bericht'), ' wieder öffnen.'),
+    importierteDaten(importe, akte, offen),
+    bewertet && verwaltungskarte('Neu bewerten', offen ? `Wendet die neusten Regeln und Listen auf die importierten Daten an. ${stand}` : stand, offen && knopf('Neu bewerten', neuBewerten), neu),
+    karteWeitergeben(akte, demo),
+    verwaltungskarte('Kunde löschen', 'Löscht alle Daten, Befunde und Texte dieses Kunden endgültig.', knopf('Kunde löschen', frage), loeschen));
+}
+
+const verwaltungskarte = (titel, text, tun, darunter) => h('section', { class: 'karte breit', 'aria-label': titel }, h('div', { class: 'reihe' }, h('div', { class: 'dehnen' }, h('h2', null, titel), h('p', { class: 'leise' }, text)), tun), darunter);
+
+function importierteDaten(importe, akte, offen) {
+  const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, i.systeme.filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
+  const menge = i => i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
+  const imDativ = i => gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}${s.length > 1 ? 'n' : ''}`).join(', ');
+  const ohneAntwort = i => i.modus === 'Verwaltungsserver' ? i.systeme.filter(s => s.grund && s.rolle !== 'Verwaltungsserver') : [];
+  const mitWorker = i => i.systeme.some(s => s.rolle === 'Worker');
+  return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('div', { class: 'reihe' }, h('h2', { class: 'dehnen' }, 'Importierte Daten'), offen && verweis('ZIP importieren', `#/import?akte=${akte.id}`, 'haupt')),
+    !importe.length ? h('p', { class: 'leise meldung' }, 'Noch keine Daten.') : h('table', { class: 'meldung' },
+    h('thead', null, h('tr', null, ['Systeme', 'Daten vom', 'Importiert am'].map(t => h('th', { scope: 'col' }, t)), offen && h('td'))),
+    h('tbody', null, importe.map(i => {
+      const ort = h('td', { colspan: 4 }), darunter = h('tr', { hidden: true }, ort);
+      const entfernen = () => {
+        const rest = importe.some(x => x !== i && mitWorker(x)), namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
+        darunter.hidden = false;
+        rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
+          `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
+          + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen».' : ''),
+          'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
+      };
+      return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(s.map(x => x.name))).join(' · ')),
+        ohneAntwort(i).slice(0, 5).map(s => h('p', { class: 'klein' }, h('span', { class: 'warnung' }, `${s.name} nicht gelesen`), ' ', h('span', { class: 'leise' }, s.grund))),
+        ohneAntwort(i).length > 5 && h('p', { class: 'klein warnung' }, `${ohneAntwort(i).length - 5} weitere nicht gelesen`)),
+        h('td', null, datum(i.beginn)), h('td', null, tag(i.importiert)), offen && h('td', { class: 'zahl' }, knopf('Import entfernen', entfernen))), darunter];
+    }))));
+}

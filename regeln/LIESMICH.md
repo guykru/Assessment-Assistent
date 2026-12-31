@@ -70,6 +70,10 @@ schritte: [Erster Schritt., Zweiter Schritt.]   # 2 bis 4 Schritte, stehen im Be
 pruefbefehl: (Get-MpPreference).ExclusionPath    # PowerShell, darf nur lesen
 risiko: Was die Änderung stören kann, in einem Satz
 aufwand: klein              # klein | mittel | gross, Erfahrungswert fleXunite. Ohne Angabe zählt mittel für die Reihenfolge
+anzeige:                    # Name der Einstellung und Worte für die gelesenen Werte. Der technische Name steht zum Aufklappen
+  name: Cloudschutz         # neutral, ohne Behauptung: Er steht auch da, wenn die Regel erfüllt oder nicht prüfbar ist
+  werte: { '0': aus, '1': ein (Basic), '2': ein (Advanced) }   # wahlfrei. Ein Wert ohne Eintrag erscheint, wie er gelesen ist
+  soll: ein                 # wahlfrei, Worte für die Vorgabe
 herkunft:                   # nur defender: Name des Werts in der Registry, wenn ihn jemand verteilt
   richtlinie: Spynet\SpynetReporting   # unter «SOFTWARE\Policies\Microsoft\Windows Defender», auch als Liste
   mdm: AllowCloudProtection            # wahlfrei, unter «Policy Manager». Fehlt er, heisst es «Herkunft offen»
@@ -83,6 +87,8 @@ nur_wenn:                   # sonst «nicht anwendbar»
   sollwert: PLATZHALTER
   standardwert: 0           # wahlfrei, wie oben
 ```
+
+Jede neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`: Er sagt, mit welcher Aufgabe der Befund erledigt ist. Ein Test prüft das.
 
 `nur_wenn` darf auch eine Liste sein. Dann müssen alle Bedingungen zutreffen.
 
