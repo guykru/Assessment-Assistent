@@ -1,0 +1,22 @@
+id: VRB-002
+titel: Worker erreicht einen Delivery Controller nicht
+bereich: verbindung
+gilt_fuer: citrix-worker
+pfad: verbindung/Controller/Zu
+vergleich: hoechstens
+sollwert: 0
+einzelheiten: verbindung/Controller/Geschlossen
+nur_wenn:
+  pfad: verbindung/Controller/Erreichbar
+  vergleich: mindestens
+  sollwert: 1
+anzeige:
+  name: Nicht erreichbare Delivery Controller
+  werte: { '0': keiner }
+  soll: keiner
+schwere: mittel
+begruendung: Ein anderer Delivery Controller ist erreichbar, der Worker kann sich also registrieren. Fällt auch dieser aus, fehlt die Reserve. Ungültige Einträge können laut Citrix zudem den Start der VDA-Software verzögern.
+massnahme: Klären, ob es den Delivery Controller noch gibt. Sonst den Eintrag entfernen, andernfalls Namensauflösung und Firewall prüfen.
+aufwand: klein
+quelle: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/manage-deployment/vda-registration.html
+stand_der_quelle: 2026-12-30

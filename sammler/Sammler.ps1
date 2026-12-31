@@ -64,7 +64,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.17'
+$script:Version = '1.18'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -378,6 +378,101 @@ function Read-Zustand([bool]$OhneUhr) {
 }
 # Abgerundet: Ein fast volles Laufwerk soll nicht besser aussehen, als es ist
 function Get-Megabyte($Bytes) { $n = [uint64]$Bytes; [long](($n - $n % 1048576) / 1048576) }
+
+# Einzige Stelle, die eine Verbindung nur zum Messen öffnet. Sie sendet nichts und schliesst sofort. Ziel ist immer eine Adresse, die vorher geprüft ist.
+# Liefert Millisekunden oder $null, wenn niemand antwortet.
+function Measure-Verbindung([string]$Ip, [int]$Port) {
+    $adresse = [Net.IPAddress]$Ip; $kanal = New-Object -TypeName Net.Sockets.TcpClient -ArgumentList $adresse.AddressFamily
+    $uhr = [Diagnostics.Stopwatch]::StartNew()
+    try { if ($kanal.ConnectAsync($adresse, $Port).Wait(3000)) { [Math]::Round($uhr.Elapsed.TotalMilliseconds, 1) } } catch { $null = $_ } finally { $kanal.Close() }
+}
+# Mittlerer von drei Werten. Ein verlorenes Paket ist kein Ausfall, erst der zweite Versuch entscheidet.
+function Get-Portstand([string]$Ip, [int]$Port) {
+    $werte = @(); $fehler = 0
+    while ($werte.Count -lt 3 -and $fehler -lt 2) { $ms = Measure-Verbindung $Ip $Port; if ($null -eq $ms) { $fehler++ } else { $werte += $ms } }
+    $mitte = $null; if ($werte.Count) { $mitte = @($werte | Sort-Object)[$(if ($werte.Count -eq 3) { 1 } else { 0 })] }
+    [ordered]@{ Port = $Port; Erreichbar = [bool]$werte.Count; Millisekunden = $mitte }
+}
+
+# Adresse eines Ziels im Netz des Kunden, sonst der Grund. Namen der eigenen Domäne dürfen daneben eine öffentliche IPv6-Adresse haben.
+function Get-Zieladresse([string]$Name, [string]$Domaene) {
+    if (Test-PrivateAdresse $Name) { return @{ Ip = $Name; Grund = '' } }
+    $eigene = $Name -notmatch '\.' -or ($Domaene -and $Name.ToUpper().EndsWith(".$Domaene".ToUpper()))
+    $alle = @(); if ($Name -notmatch '^[\d.]+$|:') { $alle = @(Get-Adressen $Name); if (-not $alle.Count) { return @{ Ip = ''; Grund = 'Name nicht gefunden' } } }
+    if (-not (Test-NurPrivat $alle $eigene)) { return @{ Ip = ''; Grund = 'Zeigt auf eine Adresse im Internet und wird nicht geprüft' } }
+    @{ Ip = @(@($alle | Where-Object { $_ -match '^\d+(\.\d+){3}$' }) + $alle)[0]; Grund = '' }
+}
+
+function Get-Registrywert([string]$Pfad, [string]$Name) { if (Test-Path -LiteralPath $Pfad) { (Get-ItemProperty -LiteralPath $Pfad).$Name } }
+
+# Delivery Controller, wie sie Citrix beim Worker einträgt: mit Leerzeichen getrennt, Gruppen in Klammern. Eine Richtlinie geht vor.
+function Get-Controllerliste {
+    $port = 80; $namen = @()
+    foreach ($wurzel in 'HKLM:\SOFTWARE\Policies\Citrix\VirtualDesktopAgent', 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent', 'HKLM:\SOFTWARE\WOW6432Node\Citrix\VirtualDesktopAgent') {
+        $namen = @("$(Get-Registrywert $wurzel 'ListOfDDCs')" -split '[\s(),;]+' | Where-Object { $_ -match '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$' } | Select-Object -Unique)
+        if (-not $namen.Count) { continue }
+        $eigener = "$(Get-Registrywert $wurzel 'ControllerRegistrarPort')"; if ($eigener -match '^\d{1,5}$' -and [int]$eigener -ge 1 -and [int]$eigener -le 65535) { $port = [int]$eigener }
+        break
+    }
+    # Mit WebSocket meldet sich der VDA laut Citrix nur noch über 443
+    if ("$(Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Services\CitrixBrokerAgent\WebSocket' 'Enabled')" -eq '1') { $port = 443 }
+    @{ Namen = $namen; Port = $port }
+}
+
+# Nur die Namen der Server aus den Pfaden der Container. Der Pfad dahinter kann Personen nennen und bleibt weg.
+function Get-Profilserver {
+    $namen = @(foreach ($wurzel in 'HKLM:\SOFTWARE\FSLogix\Profiles', 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC') {
+            if ("$(Get-Registrywert $wurzel 'Enabled')" -ne '1') { continue }
+            $orte = @(Get-Registrywert $wurzel 'CCDLocations'); if (-not "$orte") { $orte = @(Get-Registrywert $wurzel 'VHDLocations') }
+            [regex]::Matches(($orte -join ';'), '(?:^|[;=|"\s])\\\\([A-Za-z0-9][A-Za-z0-9._-]{0,253})\\') | ForEach-Object { $_.Groups[1].Value }
+        })
+    @($namen | Select-Object -Unique)
+}
+
+# Domänencontroller, den Windows gerade nutzt. Zu anderen Domänen kann es weitere Einträge geben.
+function Get-GenutzterDc([string]$Domaene) {
+    $alle = @(Get-CimInstance -ClassName Win32_NTDomain | Where-Object { "$($_.DomainControllerName)" -match '[A-Za-z0-9]' })
+    @(@($alle | Where-Object { $Domaene -and "$($_.DomainName)" -eq ($Domaene -split '\.')[0] }) + @($alle | Where-Object { $_.ClientSiteName }) + $alle)[0]
+}
+
+$script:MaxController = 6; $script:MaxProfilserver = 3
+# Was dieser Worker erreicht und wie lange der Aufbau einer Verbindung dauert. Ob die Rechte auf der Freigabe reichen, prüft er nicht.
+function Read-Verbindung {
+    $nicht = @(); $gruende = @(); $domaene = ''; $standort = $null; $plan = @()
+    $computer = Get-CimInstance -ClassName Win32_ComputerSystem; if ($computer.PartOfDomain) { $domaene = "$($computer.Domain)" }
+    if ($domaene) {
+        try {
+            $dc = Get-GenutzterDc $domaene
+            if ($dc) {
+                $standort = Get-Einfach $dc.ClientSiteName; $ports = @(88, 389); if ($dc.DSGlobalCatalogFlag) { $ports += 3268 }
+                $plan += @{ Art = 'Domaene'; Name = "$($dc.DomainControllerName)".Trim('\'); Standort = Get-Einfach $dc.DcSiteName; Ports = $ports; Grund = '' }
+            }
+            else { $nicht += 'Domaene'; $gruende += 'Domänencontroller: Windows nennt keinen' }
+        }
+        catch { $nicht += 'Domaene'; $gruende += 'Domänencontroller: ' + (Get-Grund $_) }
+    }
+    try {
+        $c = Get-Controllerliste; $nr = 0
+        foreach ($n in $c.Namen) { $nr++; $plan += @{ Art = 'Controller'; Name = $n; Standort = $null; Ports = @($c.Port); Grund = $(if ($nr -gt $script:MaxController) { "Nicht geprüft, höchstens $script:MaxController Delivery Controller" } else { '' }) } }
+    }
+    catch { $nicht += 'Controller'; $gruende += 'Delivery Controller: ' + (Get-Grund $_) }
+    try {
+        $nr = 0
+        foreach ($n in Get-Profilserver) { $nr++; $plan += @{ Art = 'Profil'; Name = $n; Standort = $null; Ports = @(445); Grund = $(if ($nr -gt $script:MaxProfilserver) { "Nicht geprüft, höchstens $script:MaxProfilserver Freigaben" } else { '' }) } }
+    }
+    catch { $nicht += 'Profil'; $gruende += 'Profilfreigabe: ' + (Get-Grund $_) }
+    $ziele = @(foreach ($z in $plan) {
+            Send-Fortschritt 'Liest'; if ($script:Abbruch) { break }
+            $ip = ''; $grund = $z.Grund; if (-not $grund) { $a = Get-Zieladresse $z.Name $domaene; $ip = $a.Ip; $grund = $a.Grund }
+            $staende = @()
+            if ($ip) {
+                try { $staende = @(foreach ($p in $z.Ports) { Get-Portstand $ip $p }) }
+                catch { $grund = Get-Grund $_; $staende = @(); if ($grund -match 'Constrained') { throw } }
+            }
+            [ordered]@{ Art = $z.Art; Name = Get-Systemname $z.Name; Standort = $z.Standort; Grund = $grund; Ports = $staende }
+        })
+    New-Ergebnis ([ordered]@{ GelesenAm = Get-Einfach (Get-Date); InDomaene = [bool]$domaene; Standort = $standort; Ziele = $ziele }) $ziele.Count $nicht ($gruende -join '. ')
+}
 
 function Get-Herausgeber([string]$Text) {
     if ($Text -notmatch '(?i)(?:^|,\s*)CN=(?:"([^"]*)"|([^,]+))') { return '[Name]' }
@@ -2011,6 +2106,7 @@ function Get-Schritte([hashtable]$Auftrag) {
     @{ System = $eigenes; Bereich = 'teams-edge'; Recht = 'Lokaler Administrator'; Lesen = { Read-TeamsEdge } }
     @{ System = $eigenes; Bereich = 'ballast'; Recht = 'Lokaler Administrator'; Lesen = { Read-Ballast } }
     @{ System = $eigenes; Bereich = 'anmeldung'; Recht = $log; Lesen = { Read-Anmeldung $Auftrag.Tage } }
+    @{ System = $eigenes; Bereich = 'verbindung'; Recht = 'Leserecht auf die Registry, Netz zu den Zielen'; Lesen = { Read-Verbindung } }
     @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
     $schon = @($eigenes)
     foreach ($w in $Auftrag.Worker) {
@@ -2560,6 +2656,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
     @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016', 'Get-CimInstance' }
+    @{ Bereich = 'verbindung'; Titel = 'Verbindungen'; Laufend = 'Verbindungen werden gemessen'; Beschreibung = 'Baut je drei kurze Verbindungen zu Delivery Controllern, Domänencontroller und Profilfreigabe auf, sendet darüber nichts und misst die Dauer. Eine Überwachung im Netz kann das melden. Nur private Adressen'; Quellen = 'Get-CimInstance', 'Registry, nur lesend', 'TCP-Verbindung zu höchstens 10 Zielen' }
     @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Neustarts, Dienste und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Defender: Name des Funds, Aktion und Fehlercode, ohne Datei. Gruppenrichtlinien: Zeitpunkte der Aktualisierung und Name der Richtlinie, deren Einstellung nicht übernommen wurde. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkte'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 

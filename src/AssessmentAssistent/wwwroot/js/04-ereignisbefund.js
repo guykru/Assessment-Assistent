@@ -276,7 +276,7 @@ function ereignisansicht(x, b) {
   const rahmen = (...inhalt) => h('div', { class: 'ereignis' }, kopfzeile(x, x.vorkommen), einzelheitenFehlen(x), ...inhalt, weggelassenes(x));
   if (x.zusammenhang?.funde.length) return rahmen(fundansicht(x));
   if (x.codeart === 'neustart' && x.zusammenhang?.vorfaelle.length) return rahmen(neustartansicht(x));
-  if (!outlook) return rahmen(zustandshinweis(x), gemeinsameUrsache(x), schritteZurUrsache(x), richtlinienansicht(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
+  if (!outlook) return rahmen(zustandshinweis(x), verbindungshinweis(x), gemeinsameUrsache(x), schritteZurUrsache(x), richtlinienansicht(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
   return h('div', { class: 'ereignis' }, outlook && [x.auffaellig.some(a => !gleich(a.programm, OUTLOOK)) && h('h3', null, 'Outlook'), outlookansicht(x)],
     x.auffaellig.filter(a => !outlook || !gleich(a.programm, OUTLOOK)).map(a => haeufungsansicht(a, x)));
 }

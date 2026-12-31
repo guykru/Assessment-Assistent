@@ -411,3 +411,8 @@ label.angabe > input { width: 260px; max-width: 100%; margin: 0; }
   .ev td[data-spalte]::before { content: attr(data-spalte); flex: 0 0 38%; font-size: 12px; color: var(--text-leise); }
   .ev td > div { flex: 1; min-width: 0; }
 }
+
+/* Verbindungen der Worker */
+.ziel + .ziel { margin-top: 4px; }
+.auffaellig { list-style: none; margin-top: 6px; }
+.auffaellig li { padding: 5px 0; overflow-wrap: anywhere; }

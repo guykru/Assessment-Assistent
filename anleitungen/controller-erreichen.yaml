@@ -1,0 +1,84 @@
+id: controller-erreichen
+regeln: [VRB-001, VRB-002]
+einleitung: Die Ursache steht nicht fest. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Citrix
+quellen:
+  - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/manage-deployment/vda-registration.html
+    stand_der_quelle: 2026-12-30
+  - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/secure/websocket-vda-support.html
+    stand_der_quelle: 2026-12-25
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: vorhanden
+    phase: ursache
+    titel: Klären, ob es den Delivery Controller noch gibt
+    text: Die Namen stehen im Befund. In Studio unter den Controllern nachsehen und prüfen, ob der Server läuft.
+    folgen:
+      - wenn: Es gibt ihn nicht mehr
+        dann: Eintrag entfernen
+        weiter: eintrag
+      - wenn: Es gibt ihn, aber er läuft nicht
+        dann: Den Server starten und danach neu lesen
+  - id: name
+    phase: ursache
+    titel: Namensauflösung prüfen
+    eingaben:
+      - name: controller
+        text: Name des Delivery Controllers
+    befehl: Resolve-DnsName -Name {controller}
+    art: liest
+    erwartet: Die richtige Adresse des Delivery Controllers.
+    folgen:
+      - wenn: Keine oder eine falsche Adresse
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: port
+    phase: ursache
+    titel: Verbindung zum Delivery Controller prüfen
+    text: Den geprüften Port nennt der Befund. Üblich ist 80, mit WebSocket laut Citrix 443. Weicht er vom Port am Delivery Controller ab, stimmt die Einstellung am Worker nicht.
+    eingaben:
+      - name: controller
+        text: Name des Delivery Controllers
+      - name: port
+        text: Port
+    befehl: Test-NetConnection -ComputerName {controller} -Port {port}
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: eintrag
+    phase: beheben
+    titel: Eintrag berichtigen oder entfernen
+    text: Den bisherigen Wert vorher notieren. Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - In der Citrix-Richtlinie «Virtual Delivery Agent Settings», Einstellung «Controllers», nur die vollständigen Namen der vorhandenen Controller stehen lassen.
+      - Gibt es keine solche Richtlinie, den Wert «ListOfDDCs» unter HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent im Image berichtigen und die Worker neu bereitstellen.
+      - Einen einzelnen Worker neu starten und in Studio prüfen, danach die übrigen.
+    risiko: Mit einem falschen Namen registriert sich kein Worker mehr, für den die Einstellung gilt.
+    rueckweg: Den notierten Wert wieder eintragen und den Worker neu starten.
+  - id: netz
+    phase: beheben
+    titel: DNS und Firewall berichtigen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Kommt keine oder eine falsche Adresse, den Eintrag im DNS berichtigen.
+      - Die Firewall auf dem Delivery Controller und dazwischen prüfen und den Port vom Worker zum Delivery Controller freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Den früheren Eintrag im DNS wieder herstellen, die Freigabe entfernen.
+  - id: registrierung
+    phase: pruefen
+    titel: Registrierung und Verbindung prüfen
+    text: Zusätzlich in Studio nachsehen, ob der Worker registriert ist.
+    eingaben:
+      - name: controller
+        text: Name des Delivery Controllers
+      - name: port
+        text: Port
+    befehl: Test-NetConnection -ComputerName {controller} -Port {port}
+    art: liest
+    erwartet: "TcpTestSucceeded: True für jeden eingetragenen Delivery Controller."

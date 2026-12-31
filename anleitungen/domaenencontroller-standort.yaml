@@ -1,0 +1,45 @@
+id: domaenencontroller-standort
+regeln: [VRB-006]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/dc-locator
+    stand_der_quelle: 2026-12-01
+  - adresse: https://learn.microsoft.com/en-us/previous-versions/windows/desktop/cimwin32a/win32-ntdomain
+    stand_der_quelle: 2026-11-11
+schritte:
+  - id: standort
+    phase: ursache
+    titel: Standort des Workers und des Domänencontrollers ansehen
+    text: Auf einem betroffenen Worker in PowerShell ausführen.
+    befehl: Get-CimInstance -ClassName Win32_NTDomain | Select-Object DomainName, DomainControllerName, ClientSiteName, DcSiteName
+    art: liest
+    erwartet: ClientSiteName und DcSiteName sind gleich.
+    folgen:
+      - wenn: Jetzt gleich
+        dann: Ein einmaliger Ausweg, zum Beispiel während eines Neustarts. Nichts weiter zu tun
+        weiter: pruefen
+  - id: gewollt
+    phase: ursache
+    titel: Prüfen, ob der Standort einen Domänencontroller hat
+    text: «Active Directory-Standorte und -Dienste» öffnen und den Standort des Workers ansehen.
+    folgen:
+      - wenn: Der Standort hat keinen
+        dann: Windows nimmt einen anderen. Klären, ob das so gewollt ist
+      - wenn: Er hat einen, aber der Worker steht am falschen Standort
+        dann: Subnetz zuordnen
+        weiter: subnetz
+  - id: subnetz
+    phase: beheben
+    titel: Das Subnetz der Worker dem richtigen Standort zuordnen
+    text: Der Domänencontroller erkennt den Standort am Subnetz des Workers.
+    punkte:
+      - In «Active Directory-Standorte und -Dienste» unter «Subnets» das Subnetz der Worker suchen oder anlegen und den richtigen Standort wählen.
+      - Läuft am Standort ein Domänencontroller, prüfen, ob die Worker ihn erreichen.
+    risiko: Die Zuordnung gilt für alle Systeme in diesem Subnetz, nicht nur für die Worker.
+    rueckweg: Den früheren Standort wieder zuordnen.
+  - id: pruefen
+    phase: pruefen
+    titel: Nach einem Neustart des Workers nochmals ansehen
+    befehl: Get-CimInstance -ClassName Win32_NTDomain | Select-Object DomainName, DomainControllerName, ClientSiteName, DcSiteName
+    art: liest
+    erwartet: ClientSiteName und DcSiteName sind gleich.

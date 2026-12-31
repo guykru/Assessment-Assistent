@@ -33,7 +33,7 @@ public sealed class SammlerVertragTests
         var zip = Lies("worker.zip");
         Assert.Equal(("Worker", 14, true), (zip.Modus, zip.Tage, zip.Administrator));
         Assert.Equal(["CTX-W001", "CTX-W002"], zip.Systeme.Select(s => s.System));
-        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate", "zustand"], zip.Systeme[0].Bereiche.Keys.Order());
+        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], zip.Systeme[0].Bereiche.Keys.Order());
         Assert.Equal(["ereignis"], zip.Systeme[1].Bereiche.Keys);
         Assert.All(zip.Systeme.SelectMany(s => s.Bereiche.Values), b => Assert.Equal(Bereichsstand.Gelesen, b.Status));
 
@@ -94,7 +94,7 @@ public sealed class SammlerVertragTests
     {
         var zip = Lies("Zentral.zip");
         Assert.Equal(("Verwaltungsserver", 7), (zip.Modus, zip.Tage));
-        Assert.Equal([("CTX-W002", "Worker", 9), ("CTX-W003", "Worker", 9), ("FILES01", "Server", 5)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
+        Assert.Equal([("CTX-W002", "Worker", 10), ("CTX-W003", "Worker", 10), ("FILES01", "Server", 5)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
         Assert.Empty(zip.Systeme[1].Daten);
         Assert.Equal(["defender", "ereignis", "version", "zertifikate", "zustand"], zip.Systeme[2].Daten.Keys.Order());
     }
@@ -134,7 +134,7 @@ public sealed class SammlerEchtTests
         var zip = SammlerZip.Lesen(s);
         Assert.Equal("Worker", zip.Modus);
         var bereiche = Assert.Single(zip.Systeme).Bereiche;
-        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate", "zustand"], bereiche.Keys.Order());
-        Assert.All(["ballast", "defender", "ereignis", "teams-edge", "version", "zertifikate", "zustand"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
+        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], bereiche.Keys.Order());
+        Assert.All(["ballast", "defender", "ereignis", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
     }
 }

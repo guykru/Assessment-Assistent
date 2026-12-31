@@ -13,7 +13,16 @@ public sealed record Angabe(int Nr, string Text);
 /// <param name="Bekannte">Siehe <see cref="BekannteNamen"/>.</param>
 public sealed record Angabenquelle(string Kunde, IReadOnlyList<SystemDaten> Systeme, Regelsatz Satz, IReadOnlyDictionary<string, string> Bekannte)
 {
-    public IReadOnlyList<Systemname> Namen => [.. Systeme.Where(s => s.Modus != "EntraId").Select(s => new Systemname(s.System, s.Modus == "Worker")).Distinct()];
+    /// <summary>Gelesene Systeme, dazu die Server, zu denen ein Worker eine Verbindung aufgebaut hat. Adressen entfernt der Namensschutz selbst.</summary>
+    public IReadOnlyList<Systemname> Namen
+    {
+        get
+        {
+            Systemname[] gelesen = [.. Systeme.Where(s => s.Modus != "EntraId").Select(s => new Systemname(s.System, s.Modus == "Worker")).Distinct()];
+            var bekannt = gelesen.Select(s => s.Name.Split('.')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return [.. gelesen, .. Systeme.SelectMany(Verbindungen.Ziele).Select(z => z.Name).Where(n => !System.Net.IPAddress.TryParse(n, out _) && bekannt.Add(n.Split('.')[0])).Select(n => new Systemname(n, false))];
+        }
+    }
 
     /// <summary>Auch der Name der Domäne verrät den Kunden.</summary>
     public IReadOnlyList<string> Domaenen => [.. Systeme.Select(s => s.Daten.TryGetValue("ad", out var ad) ? Ereignisse.Text(ad, "Domaene") : "").Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];

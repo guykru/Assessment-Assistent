@@ -1,0 +1,21 @@
+id: VRB-006
+titel: Worker nutzt einen Domänencontroller an einem anderen Standort
+bereich: verbindung
+gilt_fuer: citrix-worker
+pfad: verbindung/Domaene/GleicherStandort
+vergleich: gleich
+sollwert: true
+einzelheiten: verbindung/Domaene/Standort
+nur_wenn:
+  pfad: verbindung/InDomaene
+  vergleich: gleich
+  sollwert: true
+anzeige:
+  name: Domänencontroller am Standort des Workers
+  werte: { 'true': ja, 'false': nein }
+schwere: tief
+begruendung: Windows meldet für den Worker und seinen Domänencontroller verschiedene Standorte. Anmeldung und Gruppenrichtlinien gehen dann über die Leitung zwischen den Standorten.
+massnahme: In Active Directory prüfen, ob das Subnetz des Workers dem richtigen Standort zugeordnet ist und dort ein Domänencontroller läuft.
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/previous-versions/windows/desktop/cimwin32a/win32-ntdomain
+stand_der_quelle: 2026-11-11

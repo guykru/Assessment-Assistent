@@ -1,0 +1,23 @@
+id: VRB-005
+titel: Profilfreigabe antwortet langsam
+bereich: verbindung
+gilt_fuer: citrix-worker
+pfad: verbindung/Profil/Millisekunden
+vergleich: hoechstens
+sollwert: 4
+erfahrungswert: true
+einzelheiten: verbindung/Profil/Langsamste
+nur_wenn:
+  pfad: verbindung/Profil/Anzahl
+  vergleich: mindestens
+  sollwert: 1
+anzeige:
+  name: Dauer bis zur Verbindung mit der Profilfreigabe
+  einheit: [ms, ms]
+  soll: unter 5 ms
+schwere: mittel
+begruendung: Das ganze Profil liegt auf dieser Freigabe, jeder Zugriff geht über das Netz. Microsoft nennt die Nähe zum Speicher als wichtigsten Punkt, aber keine Zahl. Gemessen ist ein Moment, kein Verlauf.
+massnahme: Prüfen, ob Worker und Freigabe am selben Standort stehen und was dazwischen liegt.
+aufwand: gross
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-container-storage-options
+stand_der_quelle: 2026-11-22

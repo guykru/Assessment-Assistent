@@ -1,0 +1,78 @@
+id: profilfreigabe-erreichen
+regeln: [VRB-004]
+einleitung: Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen. Der Sammler prüft nur die Verbindung, nicht die Rechte auf der Freigabe.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+    stand_der_quelle: 2026-12-14
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/service-overview-and-network-port-requirements
+    stand_der_quelle: 2026-12-11
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: orte
+    phase: ursache
+    titel: Eingetragene Speicherorte ansehen
+    text: Mit Cloud Cache zählt «CCDLocations», sonst «VHDLocations». Container für Office stehen unter HKLM:\SOFTWARE\Policies\FSLogix\ODFC.
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VHDLocations, CCDLocations
+    art: liest
+    erwartet: Der Server im Befund steht hier und wird noch gebraucht.
+    folgen:
+      - wenn: Der Server wird nicht mehr gebraucht
+        dann: Speicherort berichtigen
+        weiter: ort
+  - id: name
+    phase: ursache
+    titel: Namensauflösung prüfen
+    eingaben:
+      - name: server
+        text: Name des Dateiservers
+    befehl: Resolve-DnsName -Name {server}
+    art: liest
+    erwartet: Die richtige Adresse des Dateiservers.
+    folgen:
+      - wenn: Keine oder eine falsche Adresse
+        dann: Dateiserver, DNS und Firewall berichtigen
+        weiter: netz
+  - id: port
+    phase: ursache
+    titel: Verbindung zur Freigabe prüfen
+    eingaben:
+      - name: server
+        text: Name des Dateiservers
+    befehl: Test-NetConnection -ComputerName {server} -Port 445
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: Dateiserver, DNS und Firewall berichtigen
+        weiter: netz
+  - id: netz
+    phase: beheben
+    titel: Dateiserver, DNS und Firewall berichtigen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Prüfen, ob der Dateiserver läuft und die Freigabe von einem anderen System aus aufgeht.
+      - Den Eintrag im DNS berichtigen, wenn keine oder eine falsche Adresse kommt.
+      - Auf der Firewall zwischen Worker und Dateiserver Port 445 freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Den früheren Eintrag im DNS wieder herstellen, die Freigabe auf der Firewall entfernen.
+  - id: ort
+    phase: beheben
+    titel: Speicherort berichtigen
+    text: Nur, wenn der eingetragene Server nicht mehr gebraucht wird. Den bisherigen Wert vorher notieren.
+    punkte:
+      - Den Speicherort dort ändern, wo er gesetzt ist, in der Gruppenrichtlinie, in Intune oder im Image.
+      - Klären, ob auf dem alten Server noch Container liegen, die jemand braucht.
+      - Einen einzelnen Worker mit einem Testbenutzer prüfen, danach die übrigen.
+    risiko: Findet FSLogix am neuen Ort keinen Container, legt es einen neuen an. Die Benutzer beginnen dann mit einem leeren Profil.
+    rueckweg: Den notierten Speicherort wieder eintragen.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem Testbenutzer an- und abmelden
+    text: Danach im Protokoll «Microsoft-FSLogix-Apps/Operational» nachsehen.
+    befehl: Get-WinEvent -LogName Microsoft-FSLogix-Apps/Operational -MaxEvents 20 | Format-List TimeCreated, LevelDisplayName, Message
+    art: liest
+    erwartet: Der Container ist verbunden, kein neuer Fehler.

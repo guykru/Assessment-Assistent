@@ -139,6 +139,7 @@ BefundApi.Einbinden(app);
 AnleitungApi.Einbinden(app);
 EreignisApi.Einbinden(app);
 UmgebungApi.Einbinden(app);
+VerbindungApi.Einbinden(app);
 BetriebApi.Einbinden(app);
 ProgrammeApi.Einbinden(app);
 KiApi.Einbinden(app);

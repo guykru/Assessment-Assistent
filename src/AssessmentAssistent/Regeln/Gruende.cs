@@ -43,7 +43,7 @@ public static partial class Gruende
             // «Antwortet nicht» schreiben Sammler bis 1.16
             _ when Beginnt("Antwortet nicht: ") || Beginnt("Verbindung nicht möglich oder abgebrochen") => Grundart.NichtErreichbar,
             _ when Zeitgrenze().IsMatch(text) => Grundart.Abgebrochen,
-            Auswertungen.Umgebungsbild.AlterSammler or "Bereich zustand wurde nicht gelesen" => Grundart.AlterSammler,
+            Auswertungen.Umgebungsbild.AlterSammler or "Bereich zustand wurde nicht gelesen" or "Bereich verbindung wurde nicht gelesen" => Grundart.AlterSammler,
             Sicherheit.Programmpruefung.ListeFehlt => Grundart.ListeFehlt,
             _ when Zustimmung().IsMatch(text) => Grundart.Zustimmung,
             // Das ZIP nennt jede Quelle, die der Sammler kennt. Fehlt sie, ist er älter als die Regel.

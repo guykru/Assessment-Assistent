@@ -134,6 +134,13 @@ Gruppenrichtlinien, nur auf Wunsch
   welche Richtlinie eine Einstellung von Defender oder FSLogix setzt. Ins ZIP kommen nur
   Name und Kennung dieser Richtlinien und welche Werte sie setzen, nie der volle Bericht.
 
+Verbindungen der Worker, immer
+  Jeder Worker baut je drei kurze Verbindungen zu seinen Delivery Controllern, zum
+  Domänencontroller und zum Server der Profilfreigabe auf und misst, wie lange das dauert.
+  Er sendet darüber nichts und meldet sich nirgends an. Es sind höchstens zehn Ziele, nur
+  mit privaten Adressen. Eine Überwachung im Netz kann das melden. Ins ZIP kommen die Namen
+  dieser Server, ihre Ports, die Dauer und der Name des Standorts, keine Pfade.
+
 Angewendete Gruppenrichtlinien, immer
   Jedes gelesene System in einer Domäne nennt die Kennungen der Richtlinien, die Windows
   auf den Computer angewendet hat. Namen stehen dort nicht.

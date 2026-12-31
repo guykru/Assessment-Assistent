@@ -1,0 +1,17 @@
+id: VRB-001
+titel: Worker erreicht keinen Delivery Controller
+bereich: verbindung
+gilt_fuer: citrix-worker
+pfad: verbindung/Controller/Erreichbar
+vergleich: mindestens
+sollwert: 1
+einzelheiten: verbindung/Controller/Geschlossen
+anzeige:
+  name: Erreichbare Delivery Controller
+  soll: mindestens einer
+schwere: hoch
+begruendung: Beim Lesen hat kein eingetragener Delivery Controller auf dem Port für die Registrierung geantwortet. Ohne Registrierung bekommt der Worker keine neuen Sitzungen.
+massnahme: Einträge, Namensauflösung und Firewall zwischen Worker und Delivery Controllern prüfen.
+aufwand: mittel
+quelle: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/manage-deployment/vda-registration.html
+stand_der_quelle: 2026-12-30

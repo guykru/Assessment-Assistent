@@ -1,0 +1,54 @@
+id: domaenencontroller-ports
+regeln: [VRB-003]
+einleitung: Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/config-firewall-for-ad-domains-and-trusts
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: port
+    phase: ursache
+    titel: Den genannten Port nochmals prüfen
+    text: Domänencontroller und Port stehen im Befund. War der Domänencontroller beim Lesen gerade im Neustart, klappt es jetzt.
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+      - name: port
+        text: Port
+    befehl: Test-NetConnection -ComputerName {controller} -Port {port}
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "True"
+        dann: weiter mit dem Prüfen
+        weiter: pruefen
+  - id: andere
+    phase: ursache
+    titel: Vergleichen, wer den Port erreicht
+    text: Denselben Befehl von einem Server im Netz des Domänencontrollers ausführen.
+    folgen:
+      - wenn: Dort klappt es
+        dann: Eine Firewall zwischen den Netzen sperrt den Port
+      - wenn: Auch dort nicht
+        dann: Die Firewall oder der Dienst auf dem Domänencontroller ist die Ursache
+  - id: freigeben
+    phase: beheben
+    titel: Den Port freigeben
+    punkte:
+      - Auf der Firewall, die den Port sperrt, die Verbindung von den Workern zu allen Domänencontrollern des Standorts freigeben, nicht nur zum genannten.
+      - Dabei die ganze Liste von Microsoft vergleichen. Der Sammler prüft nur 88, 389 und 3268.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Die Freigabe wieder entfernen.
+  - id: pruefen
+    phase: pruefen
+    titel: Verbindung prüfen
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+      - name: port
+        text: Port
+    befehl: Test-NetConnection -ComputerName {controller} -Port {port}
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
