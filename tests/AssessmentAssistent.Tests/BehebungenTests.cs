@@ -175,6 +175,41 @@ public sealed class BehebungenTests : IDisposable
         _test.Fuehre("DROP TABLE behebung_vorher; DROP TABLE behebung_schritt; DROP TABLE behebung; PRAGMA user_version = 10");
         _test.Db.Anlegen();
         _b.Setze(_id, R, "a", true);
-        Assert.Equal((11, 1), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count));
+        Assert.Equal((12, 1), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count));
+    }
+
+    [Fact]
+    public void Akte_mit_Schemastand_11_behaelt_Haekchen()
+    {
+        _b.Setze(_id, R, "a", true);
+        _b.Setze(_id, R, "zuerst-dienst-1", true);
+        _test.Fuehre("ALTER TABLE behebung_schritt DROP COLUMN behebt; ALTER TABLE behebung DROP COLUMN regel_sha256; ALTER TABLE behebung DROP COLUMN behoben; PRAGMA user_version = 11");
+        _test.Db.Anlegen();
+        Assert.Equal((12, 2, null), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count, Stand().Behebend));
+    }
+
+    [Fact]
+    public void Behebend_ist_das_letzte_behebende_Haekchen()
+    {
+        _b.Setze(_id, R, "a", true);
+        Assert.Null(Stand().Behebend);
+        _b.Setze(_id, R, "b", true, behebt: true);
+        _b.Setze(_id, R, "c", true, behebt: true);
+        _b.Setze(_id, R, "d", true);
+        Assert.Equal(Stand().Erledigt["c"], Stand().Behebend);
+        _b.Setze(_id, R, "c", false, behebt: true);
+        Assert.Equal(Stand().Erledigt["b"], Stand().Behebend);
+    }
+
+    [Fact]
+    public void Neues_behebendes_Haekchen_loescht_behoben()
+    {
+        _b.Setze(_id, R, "a", true, behebt: true);
+        _test.Fuehre("UPDATE behebung SET behoben='2026-12-05T09:00:00.0000000Z'");
+        _b.Setze(_id, R, "b", true);
+        _b.Setze(_id, R, "a", true, behebt: true);
+        Assert.NotNull(Stand().Behoben);
+        _b.Setze(_id, R, "c", true, behebt: true);
+        Assert.Null(Stand().Behoben);
     }
 }

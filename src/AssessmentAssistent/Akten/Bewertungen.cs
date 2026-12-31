@@ -50,6 +50,7 @@ public sealed class Bewertungen(Datenbank db)
         // Die App zeigt nur die letzte. Frühere nennen Werte und Konten, die nach einem neuen Import nicht mehr gelten.
         v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1 AND id<>$2", akteId, id);
         Bearbeitungen.Abgleichen(v, akteId);
+        Behebungen.MerkeBehoben(v, akteId, ergebnisse, systeme, satz.Ausnahmen, schwellen, am);
         return new Bewertung(id, am, satz.Stand, summe, schwellen, grenzwerte, ergebnisse) { Listen = satz.Listen, Programme = programme };
     }
 

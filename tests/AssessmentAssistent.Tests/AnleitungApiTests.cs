@@ -62,4 +62,20 @@ public sealed class AnleitungApiTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await _c.GetAsync(Pfad("EVT-021"))).StatusCode); // kein Bluescreen, nichts zu beheben
         Assert.Equal(HttpStatusCode.BadRequest, (await _c.PutAsJsonAsync($"{Pfad()}/schritte/dienst", new { })).StatusCode);
     }
+
+    [Fact]
+    public async Task Befunde_nennen_die_Kontrolle()
+    {
+        async Task<JsonElement> Kontrolle() => (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{_id}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == Regel).GetProperty("kontrolle");
+        await Hake("dienst-neu-starten");
+        Assert.Equal(JsonValueKind.Null, (await Kontrolle()).ValueKind);
+        var zip = new ZipBauer().Beginn(DateTime.Now.AddDays(9).ToString("s")).Bereich("CTX-W003", "ereignis", new
+        {
+            TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00", Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 14 } },
+            Quellen = new[] { new { Quelle = "Citrix Desktop Service", Protokoll = "Application", Ids = new[] { 1001, 1017, 1022 }, Gelesen = true, Grund = "" } }, Gruppen = Array.Empty<object>(), Weitere = Array.Empty<object>(),
+        }).Bauen();
+        (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen=true", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        var k = await Kontrolle();
+        Assert.Equal(("NichtMehrAufgetreten", true, "14-mal", "0-mal"), (k.GetProperty("stand").GetString(), k.GetProperty("weg").GetBoolean(), k.GetProperty("systeme")[0].GetProperty("vorher").GetString(), k.GetProperty("systeme")[0].GetProperty("nachher").GetString()));
+    }
 }
