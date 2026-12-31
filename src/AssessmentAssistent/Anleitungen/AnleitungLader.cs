@@ -14,7 +14,7 @@ public static partial class AnleitungLader
     public const string System = "system", Dienst = "dienst", Programm = "programm";
     private static readonly string[] Werte = [System, Dienst, Programm];
 
-    public static Anleitungen Laden(string ordner)
+    public static Anleitungssatz Laden(string ordner)
     {
         var alle = Directory.GetFiles(ordner, "*.yaml").Order(StringComparer.Ordinal).Select(p => Path.GetFileName(p)).Select(d => (Datei: d, Anleitung: Listen.Lies(ordner, d, Lies))).ToArray();
         if (alle.GroupBy(a => a.Anleitung.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Last().Datei}: Kennung {doppelt.Key} ist doppelt");

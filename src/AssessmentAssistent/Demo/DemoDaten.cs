@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Anleitungen;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Ki;
@@ -48,7 +49,11 @@ public static class DemoDaten
         return beispiele with { HoheRollen = listen.Rollennamen, Listen = listen, Programme = Programmgrundlage.Aus(Produkte.Laden(Ordner), File.ReadAllBytes(Path.Combine(Ordner, "sicherheitsliste.json"))), Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });
 
+    private static readonly Lazy<Anleitungssatz> Wege = new(() => AnleitungLader.Laden(Path.Combine(Ordner, "anleitungen")));
+
     public static Regelsatz Regeln() => Satz.Value;
+
+    public static Anleitungssatz Anleitungen() => Wege.Value;
 
     /// <summary>Legt die Kunden an. Die Daten nehmen denselben Weg wie ein echtes ZIP.</summary>
     public static void Fuellen(Datenbank demo)

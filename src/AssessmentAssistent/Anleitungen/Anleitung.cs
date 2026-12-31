@@ -51,7 +51,7 @@ public sealed record Anleitung(string Id, [property: JsonIgnore] IReadOnlyList<s
     }
 }
 
-public sealed record Anleitungen(IReadOnlyList<Anleitung> Alle)
+public sealed record Anleitungssatz(IReadOnlyList<Anleitung> Alle)
 {
     /// <summary>In der Fassung für Worker oder für gewöhnliche Server.</summary>
     public Anleitung? Zu(Regel regel) => Alle.FirstOrDefault(a => a.Regeln.Contains(regel.Id))?.Fuer(regel.NurServer);

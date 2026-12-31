@@ -39,7 +39,7 @@ public sealed class AnleitungLaderTests : IDisposable
 
     public void Dispose() => Directory.Delete(_ordner, recursive: true);
 
-    private Anleitungen.Anleitungen Lade(params string[] dateien)
+    private Anleitungssatz Lade(params string[] dateien)
     {
         for (var i = 0; i < dateien.Length; i++) File.WriteAllText(Path.Combine(_ordner, i == 0 ? "beispiel.yaml" : $"beispiel{i + 1}.yaml"), dateien[i]);
         return AnleitungLader.Laden(_ordner);

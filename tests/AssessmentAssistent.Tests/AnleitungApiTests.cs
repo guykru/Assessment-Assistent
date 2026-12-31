@@ -1,0 +1,65 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AssessmentAssistent.Tests.Erfunden;
+
+namespace AssessmentAssistent.Tests;
+
+public sealed class AnleitungApiTests : IAsyncLifetime
+{
+    private const string Regel = "EVT-050";
+    private readonly AppFactory _app = new();
+    private HttpClient _c = null!;
+    private long _id;
+
+    public async Task DisposeAsync() => await _app.DisposeAsync();
+
+    public async Task InitializeAsync()
+    {
+        _c = _app.Client();
+        var ereignis = new
+        {
+            TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00", Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 14 } },
+            Quellen = new[] { new { Quelle = "Citrix Desktop Service", Protokoll = "Application", Ids = new[] { 1022 }, Gelesen = true, Grund = "" } },
+            Gruppen = new[] { new { Quelle = "Citrix Desktop Service", Id = 1022, Stufe = "Fehler", Anzahl = 14, Zeitpunkte = new[] { "2026-12-26T07:12:00" } } }, Weitere = Array.Empty<object>(),
+        };
+        _id = (await (await _c.PostAsJsonAsync("/api/akten", new { name = "Muster AG" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        (await _c.PostAsync($"/api/akten/{_id}/import", new ByteArrayContent(new ZipBauer().Bereich("CTX-W003", "ereignis", ereignis).Bauen()))).EnsureSuccessStatusCode();
+    }
+
+    private string Pfad(string regel = Regel, long? id = null) => $"/api/akten/{id ?? _id}/anleitungen/{regel}";
+    private Task<HttpResponseMessage> Hake(string schritt, bool ja = true, string regel = Regel, long? id = null) => _c.PutAsJsonAsync($"{Pfad(regel, id)}/schritte/{schritt}", new { erledigt = ja });
+    private Task<JsonElement> Hole() => _c.GetFromJsonAsync<JsonElement>(Pfad());
+    private async Task<string> Stand()
+    {
+        var b = (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{_id}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == Regel).GetProperty("fortschritt");
+        return $"{b.GetProperty("erledigt")} {b.GetProperty("stand")}";
+    }
+
+    [Fact]
+    public async Task Anleitung_mit_Werten_und_Haekchen()
+    {
+        var a = await Hole();
+        Assert.Equal("CTX-W003", a.GetProperty("werte").GetProperty("system")[0].GetString());
+        Assert.Equal(("dienst", "Ursache", "Liest"), (a.GetProperty("anleitung").GetProperty("schritte")[0].GetProperty("id").GetString(), a.GetProperty("anleitung").GetProperty("schritte")[0].GetProperty("phase").GetString(), a.GetProperty("anleitung").GetProperty("schritte")[0].GetProperty("art").GetString()));
+        Assert.Equal("0 NichtBegonnen", await Stand());
+        Assert.Equal(HttpStatusCode.NoContent, (await Hake("dienst")).StatusCode);
+        Assert.Equal("1 Begonnen", await Stand());
+        Assert.True((await Hole()).GetProperty("erledigt").TryGetProperty("dienst", out _));
+        Assert.Equal(HttpStatusCode.NoContent, (await Hake("dienst", false)).StatusCode);
+        await Hake("kontrolle");
+        Assert.Equal(HttpStatusCode.NoContent, (await _c.DeleteAsync(Pfad())).StatusCode);
+        Assert.Equal("0 NichtBegonnen", await Stand());
+    }
+
+    [Fact]
+    public async Task Unbekanntes_ergibt_404()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, (await Hake("gibt-es-nicht")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Hake("dienst", id: 99)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Hake("dienst", regel: "XXX-001")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _c.GetAsync(Pfad(id: 99))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _c.GetAsync(Pfad("EVT-021"))).StatusCode); // kein Bluescreen, nichts zu beheben
+        Assert.Equal(HttpStatusCode.BadRequest, (await _c.PutAsJsonAsync($"{Pfad()}/schritte/dienst", new { })).StatusCode);
+    }
+}
