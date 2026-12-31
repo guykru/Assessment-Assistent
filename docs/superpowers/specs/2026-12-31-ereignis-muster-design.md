@@ -60,7 +60,7 @@ Reine Logik. Status, Anzahl und Schwellen der Befunde ändern sich nicht. Alle Z
 
 ## Neue Regeln
 
-Fachlich von Guy zu bestätigen (offen):
+Fachlich von Guy bestätigt (31.12.2026):
 
 | Regel | Gilt für | Ereignis | Schwere | Ab |
 |---|---|---|---|---|
