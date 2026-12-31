@@ -366,6 +366,10 @@ public static class WordBericht
             if (b.Luecken.Length > 0) Benannt(Berichtstexte.Lueckenkopf(b), b.Luecken);
             if (b.AkzeptiertWeil is { } weil) Benannt("Bewusst akzeptiert: ", weil);
             _body.Append(Absatz([Lauf(Berichtstexte.Herkunft(b), farbe: Leise, groesse: 9)], 80, 160, linie: true));
+            if (b.KiAnalyse is not { } analyse) return;
+            foreach (var (absatz, n) in Berichtstexte.KiAnalyse(analyse).Select((a, n) => (a, n)))
+                _body.Append(Absatz([Lauf(absatz.Fett, fett: true), n == 0 ? Lauf(absatz.Text, farbe: Leise, groesse: 9) : Lauf(absatz.Text)], mitNaechstem: n == 0 || absatz.Text.Length == 0, balken: true));
+            _body.Append(Absatz([Lauf("", groesse: 5)]));
         }
 
         private void Auswertungen()

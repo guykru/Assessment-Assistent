@@ -9,6 +9,7 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 | `entra-rollen.yaml` | Rollen in Entra ID mit hohen Rechten. Dieselben Kennungen stehen in `sammler/Sammler.ps1`, ein Test vergleicht beide |
 | `programme.yaml` | Programme, die auf bekannte Sicherheitslücken und neuere Versionen geprüft werden |
 | `codes.yaml` | Bedeutung der Codes von Bluescreens, Abstürzen, Neustarts, Diensten, Gruppenrichtlinie, Einstellungen aus Gruppenrichtlinien, Netzanmeldung und Defender, aus der Beschreibung von Microsoft. Die Schritte ergänzt fleXunite. `schritte_server` ersetzt sie bei gewöhnlichen Servern, wo sie sonst vom Image oder vom Wartungsmodus sprächen, und «Worker» heisst dort «Server». Ein Code ohne belegte Seite fehlt absichtlich |
+| `bekannte-namen.yaml` | Dateien, Dienste und Add-ins von Microsoft und Citrix, deren Namen die KI-Analyse nicht ersetzt |
 | `luecken-von-hand.yaml` | Behobene Versionen zu Meldungen, deren Version im CVE-Verzeichnis nicht lesbar ist |
 
 - Jeder Eintrag braucht `quelle` (https) und `stand_der_quelle`. Alte Prüfdaten zeigt die App auf der Seite «Regeln»
@@ -16,6 +17,15 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 - `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt. Die Seite zu SUP-023 nennt keinen, dort steht der Tag des Lesens. Bei SUP-024 bis 026 stammt der Tag aus den Angaben der Seite, gelesen in der tschechischen Fassung, weil sie die neuste war
 - **Offen:** genaue Termine der Citrix LTSR ausser 7.15 und 2203, etwa 1912. Bis dahin meldet die App «kein belegter Termin»
 - **Offen:** Name und Version des VDA in der Liste der Programme, an einem echten System zu prüfen
+
+## Bekannte Namen
+
+`bekannte-namen.yaml` entscheidet, welche Namen bei der KI-Analyse im Klartext übertragen werden.
+
+- Nur vollständige Namen von Dateien, Diensten und Add-ins, die der Hersteller für alle ausliefert. Keine Muster und keine Anfänge: Auch ein eigenes Programm eines Kunden kann mit «Microsoft-» beginnen
+- `quelle` gehört zur Gruppe und nennt eine Seite des Herstellers dazu. Sie führt nicht jeden einzelnen Namen auf
+- Die Seite von Citrix nennt kein Datum, dort steht der Tag des Lesens
+- Ein fehlender Name schadet nicht: Die App ersetzt ihn, der Berater kann ihn freigeben. Deutsche Anzeigenamen von Diensten fehlen, weil dazu keine Seite gelesen ist
 
 ## Programme und Lücken
 

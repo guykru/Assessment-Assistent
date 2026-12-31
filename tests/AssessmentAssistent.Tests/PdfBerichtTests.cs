@@ -355,6 +355,17 @@ public sealed class PdfBerichtTests
     }
 
     [Fact]
+    public void KiAnalyse_steht_gekennzeichnet_beim_Befund()
+    {
+        var text = string.Concat(Lies(Voll(Berichtsmuster.Befund(1) with { KiAnalyse = Berichtsmuster.Analyse }, Berichtsmuster.Befund(2)) with { Ki = [] }));
+        foreach (var satz in Berichtsmuster.Analysesaetze) Enthaelt(satz, text);
+        Fehlt("Nachfrage", text);
+        var (marke, erste, zweiter) = (text.IndexOf("KI-Vermutung", StringComparison.Ordinal), text.IndexOf(Dicht("KI-Vermutung 1: Add-in"), StringComparison.Ordinal), text.LastIndexOf("Echtzeitschutz2", StringComparison.Ordinal));
+        Assert.True(marke < erste && erste < zweiter);
+        Fehlt("KI-Vermutung", string.Concat(Lies(Berichtsmuster.EineSeite(Berichtsmuster.Befund(1) with { KiAnalyse = Berichtsmuster.Analyse }))));
+    }
+
+    [Fact]
     public void Bereich_ohne_Abweichung_sagt_was_offen_ist() => // FSLogix im Muster: nur eine Lücke
         Enthaelt("Es liess sich nichts prüfen. Der Bereich ist nicht beurteilt.", string.Concat(Lies(Voll(Berichtsmuster.Befund(1)))));
 

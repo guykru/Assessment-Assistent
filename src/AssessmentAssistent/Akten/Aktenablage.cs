@@ -5,13 +5,16 @@ namespace AssessmentAssistent.Akten;
 public enum Aktenstand { ImportOffen, InBewertung, BerichtBereit, Abgeschlossen }
 
 /// <param name="KiErlaubt">Der Kunde hat zugestimmt, dass Quelle und ID von Ereignissen an den KI-Dienst gehen.</param>
+/// <param name="KiAnalyseErlaubt">Der Kunde hat zugestimmt, dass Angaben zu Ereignissen ohne Namen an den KI-Dienst gehen.</param>
+/// <param name="KiErlaubtAm">Wann der Berater die Zustimmung bestätigt hat. Leer, wenn sie vor dieser Angabe erteilt wurde.</param>
 /// <param name="DatenVom">Beginn der ältesten geltenden Sammlung, in der Ortszeit des gelesenen Systems.</param>
-public sealed record Akte(long Id, string Name, Aktenstand Stand, DateTime Erstellt, DateTime? DatenVom, bool KiErlaubt = false);
+public sealed record Akte(long Id, string Name, Aktenstand Stand, DateTime Erstellt, DateTime? DatenVom, bool KiErlaubt = false, bool KiAnalyseErlaubt = false,
+    DateTime? KiErlaubtAm = null, DateTime? KiAnalyseErlaubtAm = null);
 
 public sealed class Aktenablage(Datenbank db)
 {
     internal const int LaengsterName = 200;
-    private const string Spalten = "SELECT id, name, stand, erstellt, daten_vom, ki_erlaubt FROM akte";
+    private const string Spalten = "SELECT id, name, stand, erstellt, daten_vom, ki_erlaubt, ki_analyse_erlaubt, ki_erlaubt_am, ki_analyse_erlaubt_am FROM akte";
 
     public Akte Anlegen(string name)
     {
@@ -71,5 +74,6 @@ public sealed class Aktenablage(Datenbank db)
     private static Abgelehnt Unbekannt() => new(404, "Diese Akte gibt es nicht.");
 
     private static Akte Zeile(SqliteDataReader r) =>
-        new(r.GetInt64(0), r.GetString(1), Enum.Parse<Aktenstand>(r.GetString(2)), r.Zeit(3), r.IsDBNull(4) ? null : r.Zeit(4), r.GetInt64(5) == 1);
+        new(r.GetInt64(0), r.GetString(1), Enum.Parse<Aktenstand>(r.GetString(2)), r.Zeit(3), r.IsDBNull(4) ? null : r.Zeit(4), r.GetInt64(5) == 1, r.GetInt64(6) == 1,
+            r.IsDBNull(7) ? null : r.Zeit(7), r.IsDBNull(8) ? null : r.Zeit(8));
 }

@@ -45,6 +45,10 @@ public sealed class Aktenweitergabe(Datenbank db)
         ("ki_hinweis", "akte_id=$1"),
         ("bericht", "akte_id=$1"),
         ("nicht_im_bericht", "akte_id=$1"),
+        ("ki_uebertragung", "akte_id=$1"),
+        ("ki_uebertragung_import", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
+        ("ki_analyse", "akte_id=$1"),
+        ("ki_frage", "ki_analyse_id IN (SELECT id FROM ki_analyse WHERE akte_id=$1)"),
     ];
 
     /// <summary>Strenger als beim Lesen der eigenen Akten: Es darf nichts fehlen, und jede Auswahl braucht einen bekannten Namen.</summary>
@@ -235,14 +239,16 @@ public sealed class Aktenweitergabe(Datenbank db)
         Verlange(v.Lies("SELECT name_schluessel FROM akte", r => r.GetString(0)).Single() == akte.Name.ToUpperInvariant());
         _ = Ausgegeben(v);
 
-        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am") })
-            v.Lies($"SELECT {spalte} FROM {tabelle}", r => r.Zeit(0));
+        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am") })
+            v.Lies($"SELECT {spalte} FROM {tabelle} WHERE {spalte} IS NOT NULL", r => r.Zeit(0));
         void Nur(string tabelle, string spalte, IEnumerable<string> erlaubt) => Verlange(!v.Lies($"SELECT DISTINCT {spalte} FROM {tabelle}", r => r.GetString(0)).Except(erlaubt).Any());
         Nur("import", "modus", SammlerZip.Modi);
         Verlange(!v.Lies("SELECT DISTINCT rolle FROM system WHERE rolle IS NOT NULL", r => r.GetString(0)).Except(SammlerZip.Rollen).Any());
         Nur("bereich", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
         Nur("bericht", "art", Enum.GetNames<Berichtsart>());
         Nur("bericht", "format", ["pdf", "docx"]);
+        Nur("ki_uebertragung", "funktion", [KiUebertragungen.Hinweis, KiUebertragungen.Analyse, KiUebertragungen.Nachfrage]);
+        Nur("ki_uebertragung", "ergebnis", [KiUebertragungen.Offen, KiUebertragungen.Beantwortet, KiUebertragungen.Gescheitert]);
         Nur("nicht_im_bericht", "auswertung", Berichtswahl.Namen);
 
         v.Lies("SELECT ereignis_id FROM ki_hinweis", r => r.GetInt32(0));
@@ -262,6 +268,8 @@ public sealed class Aktenweitergabe(Datenbank db)
             Verlange(OhneLuecken(JsonNode.Parse(text)) && JsonSerializer.Deserialize<Ergebnis>(text, Streng) is { Regel: var regel } ergebnis && regel.Id == id && Uebersicht.AlleBereiche.Contains(regel.Bereich)
                 && Herstellerseite.Ist(regel.Quelle) && (regel.QuelleStandard is null || Herstellerseite.Ist(regel.QuelleStandard)) && new object?[] { regel.Pruefung, regel.Ereignis, regel.Programm }.Count(x => x is not null) == 1 && (regel.Programm is null) == (regel.Bereich != Programmpruefung.Bereich) && regel.Pruefung is not { Pfade.Count: 0 }
                 && regel.Titel.Length <= Bearbeitungen.LaengsterTitel && (ergebnis.Luecken ?? []).All(l => Herstellerseite.Ist(l.Quelle) && Sicherheitsliste.IstKennung(l.Cve)));
+
+        Verlange(KiAnalysen.Stimmig(v, akte.Id));
 
         // Zuletzt derselbe Weg, den auch die App geht.
         Verlange(Importe.Daten(v, akte.Id).All(s => s.Bereiche.Values.All(b => b.NichtLesbar is not null)));

@@ -137,11 +137,13 @@ function befund(x, akte, b) {
     const uebernimm = e => speichere(() => api(`akten/${akte.id}/auswahl`, 'PUT', { regelIds: b.vorschlag }), e.currentTarget);
 
     const ereignis = x.regel.ereignis && !(x.status === 'Abweichend' && !x.vorkommen);
+    const auswertung = h('div', null, ereignis ? ereignisansicht(x, b) : x.regel.ereignis ? gelesenes(x, b) : einstellungsansicht(x, b));
     const warum = [h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung), h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
     kasten.replaceChildren(
       h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}${x.regel.aufwand ? ` · Aufwand ${AUFWAND[x.regel.aufwand]}` : ''}`)),
       h('h2', null, x.titel),
-      ereignis ? ereignisansicht(x, b) : x.regel.ereignis ? gelesenes(x, b) : einstellungsansicht(x, b),
+      auswertung,
+      x.regel.ereignis ? kiAnalyse(akte, x, auswertung) : '',
       x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) && !['defender', 'fslogix', 'version'].includes(x.regel.bereich) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesenWorte)))))) : '',
       ...(!x.regel.ereignis ? [] : ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),

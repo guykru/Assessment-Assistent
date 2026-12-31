@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sicherheit;
 using Microsoft.Data.Sqlite;
@@ -33,6 +34,10 @@ public sealed record Berichtsbefund(string RegelId, string Titel, string Bereich
     /// <summary>Die Einzelheiten sind Ausnahmen von Richtlinien, keine Konten.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool SindAusnahmen { get; init; }
+
+    /// <summary>Vom Berater übernommene Vermutung der KI. Nur beim Befund im vollen Bericht. Fehlt sie, fehlt auch das Feld: So behalten ältere Berichte ihre Prüfsumme.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Analysebild? KiAnalyse { get; init; }
 
     public const int HoechstensNamen = 50;
 }
@@ -153,6 +158,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
                 SindAusnahmen = namen is not null && Mandant.NenntAusnahmen(regel) };
         }
 
+        var analysen = voll ? KiAnalysen.Uebernommene(v, akteId).ToDictionary(a => a.RegelId, Fuer) : [];
         var (programme, abgewaehlt) = (bewertung.Programme, Berichtswahl.Abgewaehlt(v, akteId));
         // «Eine Seite» trägt nur, was darauf steht. Sonst gälte sie nach jeder anderen Änderung als veraltet.
         Berichtsbereich[] bereiche = [.. Uebersicht.Bereiche(befunde, systeme).Select(z =>
@@ -163,7 +169,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             var bild = z.Bereich == Programmpruefung.Bereich ? programme : null;
             var tabellen = voll && bild is not null ? Auswertungskapitel.Programme(bild, Programmpruefung.Anzahl(systeme), akte.DatenVom!.Value, abgewaehlt) : [];
             return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme) + (z.Gelesen && bild is { ListeVom: null } ? Berichtstexte.LueckenUngeprueft : ""), z.Zahlen,
-                [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(Setze)],
+                [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(b => Setze(b) with { KiAnalyse = analysen.GetValueOrDefault(b.Ergebnis.Regel.Id) })],
                 // Fehlt das ganze Verzeichnis oder die Sicherheitsliste, sagt das ein Satz. Jede Regel einzeln zu nennen, hilft niemandem.
                 [.. (z.Bereich is "ad" or "entra" && !z.Gelesen) || bild is { ListeVom: null } ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Except(selten).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
                 voll ? Einschraenkungen(z.Bereich, systeme) : []) { UnterSchwelle = selten.Length > 0 ? [.. selten.Select(Nenne)] : null, Grundlage = voll && bild is not null ? Berichtstexte.Grundlage(bild.ListeVom) : null, Auswertungen = tabellen.Count > 0 ? tabellen : null };
@@ -189,6 +195,17 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
                 .Select(o => new KiAbsatz(Sauber(o.Quelle), o.Id, o.Anzahl, o.Worker, Sauber(o.Hinweis!.Ursache), Sauber(o.Hinweis.Empfehlung)))] : [],
             quellen, db.IstDemo) { Auswertungen = auswertungen.Count > 0 ? auswertungen : null, Listenhinweis = voll && programme?.Hinweis is { Length: > 0 } hinweis ? Sauber(hinweis) : null };
     });
+
+    /// <summary>Nur was im Bericht steht. Sonst gälte er nach einer weiteren Nachfrage als veraltet.</summary>
+    private static Analysebild Fuer(Analysebild a)
+    {
+        Beleg[] Belege(IReadOnlyList<Beleg> belege) => [.. belege.Select(b => b with { Text = Sauber(b.Text) })];
+        return a with
+        {
+            Id = 0, Angaben = [.. a.Angaben.Select(x => x with { Text = Sauber(x.Text) })], Namen = [], Fragen = [],
+            Analyse = new([.. a.Analyse.Ursachen.Select(u => new Ursache(Sauber(u.Titel), Belege(u.Dafuer), Belege(u.Dagegen), Sauber(u.Pruefen), Sauber(u.Bedeutung)))], [.. a.Analyse.Fehlt.Select(Sauber)], Sauber(a.Analyse.Zusammenfassung)),
+        };
+    }
 
     internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst ein ZIP mit mindestens einem Worker importieren.");
 

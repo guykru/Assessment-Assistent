@@ -41,6 +41,16 @@ public sealed class WordBerichtTests
     public void Befund_nennt_die_Konten() => Assert.Contains("Namen: a.beispiel, svc-sql und 7 weitere",
         Text(Muster(Berichtsart.Voll, Berichtsmuster.Befund(1) with { Einzelheiten = ["a.beispiel", "svc-sql"], WeitereEinzelheiten = 7 })));
 
+    [Fact]
+    public void KiAnalyse_steht_gekennzeichnet_beim_Befund()
+    {
+        var inhalt = Muster(Berichtsart.Voll, Berichtsmuster.Befund(1) with { KiAnalyse = Berichtsmuster.Analyse });
+        Gueltig(inhalt);
+        Assert.All(Berichtsmuster.Analysesaetze, s => Assert.Contains(s, Text(inhalt)));
+        Assert.DoesNotContain("Nachfrage", Text(inhalt));
+        Assert.DoesNotContain("KI-Vermutung", Text(Muster(Berichtsart.EineSeite, Berichtsmuster.Befund(1) with { KiAnalyse = Berichtsmuster.Analyse })));
+    }
+
     [Theory]
     [InlineData(Berichtsart.EineSeite)]
     [InlineData(Berichtsart.Voll)]
