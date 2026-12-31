@@ -99,6 +99,7 @@ builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
 builder.Services.AddTransient<Bearbeitungen>();
+builder.Services.AddTransient<Behebungen>();
 builder.Services.AddTransient<Uebersicht>();
 builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();

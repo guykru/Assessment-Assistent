@@ -82,6 +82,7 @@ public sealed class Importe(Datenbank db)
         {
             var akte = Pruefe(v, akteId, nr);
             KiUebertragungen.Vergiss(v, akteId, nr);
+            Behebungen.VergissWerte(v, akteId, nr);
             v.Fuehre("DELETE FROM import WHERE id=$1", nr);
             // Jede frühere Bewertung nennt Namen und Werte der entfernten Systeme.
             v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1", akteId);
