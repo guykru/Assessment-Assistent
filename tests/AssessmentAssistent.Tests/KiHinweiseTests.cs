@@ -34,7 +34,7 @@ public sealed class KiHinweiseTests : IAsyncLifetime
         (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen={ersetzen}", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
     }
 
-    private Task<HttpResponseMessage> Zustimmung(bool erteilt) => _c.PutAsJsonAsync($"/api/akten/{_id}/ki-zustimmung", new { erteilt });
+    private Task<HttpResponseMessage> Zustimmung(bool erteilt) => _c.PutAsJsonAsync($"/api/akten/{_id}/ki-zustimmungen", new { hinweis = erteilt, analyse = false });
     private Task<HttpResponseMessage> Hole(string quelle = Hang, int id = 1002, bool nameGeprueft = false) => _c.PostAsJsonAsync($"/api/akten/{_id}/ki-hinweise", new { quelle, id, nameGeprueft });
     private Task<JsonElement> Seite() => _c.GetFromJsonAsync<JsonElement>($"/api/akten/{_id}/ereignisse");
     private async Task<JsonElement> Zeile(string quelle = Hang) => (await Seite()).GetProperty("ohneRegel").EnumerateArray().Single(o => o.GetProperty("quelle").GetString() == quelle);
@@ -130,7 +130,7 @@ public sealed class KiHinweiseTests : IAsyncLifetime
     {
         await _c.PostAsync("/api/demo/ein", null);
         var muster = (await _c.GetFromJsonAsync<JsonElement>("/api/akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
-        await _c.PutAsJsonAsync($"/api/akten/{muster}/ki-zustimmung", new { erteilt = true });
+        await _c.PutAsJsonAsync($"/api/akten/{muster}/ki-zustimmungen", new { hinweis = true, analyse = false });
         await Abgelehnt(HttpStatusCode.Conflict, "Im Demo-Modus sind KI-Hinweise gesperrt.", _c.PostAsJsonAsync($"/api/akten/{muster}/ki-hinweise", new { quelle = Hang, id = 1002 }));
         await Abgelehnt(HttpStatusCode.Conflict, "Im Demo-Modus sind KI-Hinweise gesperrt.", _c.DeleteAsync("/api/ki/schluessel"));
         var zeile = (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{muster}/ereignisse")).GetProperty("ohneRegel")[0];

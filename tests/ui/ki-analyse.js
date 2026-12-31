@@ -20,6 +20,7 @@ const ANALYSE = { zusammenfassung: 'Am ehesten Modul A.', ursachen: [
   { titel: '<img src=k onerror=alert(9)>', dafuer: [], dagegen: [], pruefen: 'Office auf Worker 2 reparieren.', bedeutung: 'Dann war die Installation beschädigt.' }], fehlt: ['Ein Speicherabbild von Worker 1.'] };
 exports.antwort = inhalt => /"antwort"/.test(JSON.stringify(JSON.parse(inhalt).output_config)) ? { antwort: 'Ja, zuerst Worker 1 <img src=k2 onerror=alert(10)>.', angaben: [3] } : ANALYSE;
 
+exports.worker = worker;
 exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
   const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
@@ -37,24 +38,22 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   const { id } = await (await api('akten', 'POST', { name: 'Muster Treuhand AG' })).json();
   await importiere('2026-12-26T18:00:00');
 
-  // Ohne Schlüssel und ohne Zustimmung führt der Befund dorthin, wo man sie einträgt
+  // Ohne Schlüssel führt der Befund in den Reiter «KI». Die Zustimmung bestätigt man gleich im Befund.
   await befund();
-  await ki.getByRole('link', { name: 'Schlüssel eintragen' }).waitFor();
+  await ki.getByRole('link', { name: 'Schlüssel eintragen' }).click();
+  await page.locator('h1[data-seite="KI"]').waitFor();
   await api('ki/schluessel', 'PUT', { schluessel });
   await befund();
-  assert.equal(await ki.getByRole('button').count(), 0);
-  await ki.getByRole('link', { name: 'Zustimmung bestätigen' }).click();
-  await page.locator('h1[data-seite="Verwalten"]').waitFor();
-  const fuerKunde = page.getByRole('region', { name: 'KI für diesen Kunden' });
-  const zeile = name => fuerKunde.getByRole('listitem').filter({ hasText: name });
-  await klick('Zustimmung bestätigen', zeile('Zeitpunkte und Versionen'));
-  await fuerKunde.getByText('Anthropic speichert Anfragen und Antworten 30 Tage in den USA, bei Verdacht auf Missbrauch bis zu 2 Jahre. Gerechnet wird weltweit. Für das Training braucht es eine ausdrückliche Erlaubnis.').first().waitFor();
+  const kasten = ki.getByRole('group', { name: 'Zustimmung des Kunden' });
+  await kasten.getByText(/Für das Training braucht es eine ausdrückliche Erlaubnis\.$/).waitFor();
+  assert.ok(await kasten.getByRole('button', { name: 'Zustimmung liegt vor' }).isDisabled());
   await bild('ki-analyse-zustimmung');
-  await klick('Zustimmung liegt vor');
-  await zeile('Zeitpunkte und Versionen').getByText(/^Zustimmung erteilt am \d\d\.\d\d\.\d{4}, \d\d:\d\d$/).waitFor();
-  await zeile('Quelle und ID').getByText('Zustimmung fehlt').waitFor(); // Jede Zustimmung gilt für sich
-  await page.getByRole('region', { name: 'An die KI übertragen' }).getByText('Bisher nichts.').waitFor();
-  await schmal('ki-analyse-verwalten');
+  await schmal('ki-analyse-zustimmung');
+  await kasten.getByRole('checkbox', { name: 'Befunde analysieren' }).check();
+  await klick('Zustimmung liegt vor', kasten);
+  await ki.getByRole('group', { name: 'Übertragung an die KI' }).waitFor(); // Weiter geht es direkt mit der Vorschau
+  const { akte } = await (await api(`akten/${id}/kopf`, 'GET')).json();
+  assert.deepEqual([akte.kiAnalyseErlaubt, akte.kiErlaubt], [true, false]); // Jede Zustimmung gilt für sich
 
   // Ein Befund zu einer Einstellung zeigt nichts davon
   const { befunde } = await (await api(`akten/${id}/befunde`, 'GET')).json();
@@ -177,8 +176,9 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   assert.equal(await ki.getByText(/^Beruht auf Daten vom/).count(), 0);
   assert.equal(await ki.getByText('Frage 9?').count(), 0);
 
-  // Jede Übertragung steht unter «Verwalten», wörtlich
-  await reiter('Verwalten');
+  // Jede Übertragung steht im Reiter «KI», wörtlich
+  await reiter('KI');
+  await page.getByText('Was bisher übertragen wurde (12)').click();
   const uebertragen = page.getByRole('region', { name: 'An die KI übertragen' });
   assert.equal(await uebertragen.getByText('Inhalt ansehen').count(), 12);
   const letzte = uebertragen.getByRole('listitem').filter({ hasText: 'Outlook stürzt ab' }).first();
@@ -188,8 +188,10 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   await schmal('ki-analyse-5');
 
   // Widerruf: lesbar, aber nichts Neues
-  await klick('Widerrufen', zeile('Zeitpunkte und Versionen'));
-  await zeile('Zeitpunkte und Versionen').getByText('Zustimmung fehlt').waitFor();
+  await klick('Zustimmung ändern');
+  await page.getByRole('checkbox', { name: 'Befunde analysieren' }).uncheck();
+  await klick('Speichern');
+  await page.getByText('Zustimmung des Kunden bestätigen').waitFor();
   await befund();
   await ki.getByRole('heading', { name: 'dokuplus.dll in Outlook' }).waitFor();
   assert.deepEqual([await ki.getByLabel('Nachfragen').count(), await ki.getByRole('button', { name: 'Neu analysieren' }).count()], [0, 0]);

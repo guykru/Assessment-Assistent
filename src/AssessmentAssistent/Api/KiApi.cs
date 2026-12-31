@@ -7,7 +7,6 @@ using AssessmentAssistent.Start;
 namespace AssessmentAssistent.Api;
 
 public sealed record SchluesselEingabe(string? Schluessel);
-public sealed record ZustimmungEingabe(bool Erteilt);
 public sealed record ZustimmungenEingabe(bool Hinweis, bool Analyse);
 public sealed record HinweisEingabe(string? Quelle, int Id, bool NameGeprueft);
 public sealed record UebernahmeEingabe(bool Uebernommen);
@@ -27,12 +26,10 @@ public static class KiApi
             SchluesselVorhanden = ablage.Vorhanden, SchluesselAenderbar = ablage.Aenderbar, Demo = db.IstDemo, Befunde = einstieg.Befunde(id), Ereignisse = ki.Offene(id),
         });
         akte.MapPut("/ki-zustimmungen", (long id, ZustimmungenEingabe e, KiZustimmungen ki) => { ki.Setze(id, e.Hinweis, e.Analyse); return Results.NoContent(); });
-        akte.MapPut("/ki-zustimmung", (long id, ZustimmungEingabe e, KiHinweise ki) => { ki.SetzeZustimmung(id, e.Erteilt); return Results.NoContent(); });
         akte.MapPost("/ki-hinweise", async (long id, HinweisEingabe e, KiHinweise ki) => { await ki.Hole(id, new EreignisId(e.Quelle ?? "", e.Id), e.NameGeprueft); return Results.NoContent(); });
         akte.MapPut("/ki-hinweise/{nr:long}", (long id, long nr, UebernahmeEingabe e, KiHinweise ki) => { ki.Uebernehmen(id, nr, e.Uebernommen); return Results.NoContent(); });
         akte.MapDelete("/ki-hinweise/{nr:long}", (long id, long nr, KiHinweise ki) => { ki.Verwerfen(id, nr); return Results.NoContent(); });
 
-        akte.MapPut("/ki-analyse-zustimmung", (long id, ZustimmungEingabe e, KiAnalysen ki) => { ki.SetzeZustimmung(id, e.Erteilt); return Results.NoContent(); });
         akte.MapPost("/ki-analysen/vorschau", (long id, AnalyseEingabe e, KiAnalysen ki) =>
         {
             var bild = ki.Vorschau(id, e.RegelId ?? "", e.Frei);

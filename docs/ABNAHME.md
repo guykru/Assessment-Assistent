@@ -47,7 +47,7 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 | [ ] | Update von einer Version zur nächsten | Mit zwei freigegebenen Versionen: «Nach Updates suchen», «Jetzt aktualisieren», die Akten sind noch da | Guy | |
 | [ ] | Berichte in Microsoft Word | «Eine Seite» und «Voller Bericht» öffnen, Umbrüche und Wasserzeichen der Demo ansehen. Bisher nur mit LibreOffice und dem Prüfer von Open XML geprüft | Guy | |
 | [ ] | Präsentation am Beamer und in Teams | Nur das Fenster der Präsentation teilen | Guy | |
-| [ ] | Erster echter KI-Hinweis | Schlüssel von Anthropic eintragen, ein Ereignis aus erfundenen Daten übertragen | Guy | |
+| [ ] | Erster echter KI-Hinweis | Schlüssel von Anthropic im Reiter «KI» eintragen, dort zustimmen, ein Ereignis aus erfundenen Daten übertragen | Guy | |
 | [ ] | KI-Analyse an fünf erfundenen Fällen | Add-in, Speicher, Treiber, Netz beim Start, ohne erkennbare Ursache. Erwartet: in vier Fällen steht die Ursache unter den ersten zwei, im fünften sagt die KI, dass die Angaben nicht reichen. Kosten notieren. Bisher nur mit nachgestellter KI geprüft | Guy | |
 | [ ] | Urheberhinweis und Nutzungsrecht | Wortlaut festlegen. Er kommt in Skript, App und Bericht. Das Schriftstück unterschreiben beide Seiten | Guy | |
 | [ ] | Unabhängige Prüfung | Fünfte Prüfung der ganzen App am 28.12.2026: 37 Funde, 3 hoch, 13 mittel, 21 tief, alle in PR 34 behoben. Offen: ob Guy die Behebung nachprüfen lässt | Guy startet | |

@@ -73,7 +73,7 @@ public sealed record KiBefund(string RegelId, string Titel, string Schwere, int 
 
 ### Task 5: Sonderfälle, Texte, Abschluss
 
-**Files:** Modify `15-ki.js`, `05-einstellungen.js`, `README.md`, `docs/ABNAHME.md`, Konzept KI-Analyse (Ort der Zustimmung), Bilder unter `docs/bilder/`
+**Files:** Modify `15-ki.js`, `05-einstellungen.js`, `README.md`, `docs/ABNAHME.md`, Konzept KI-Analyse (Ort der Zustimmung), Bilder unter `docs/bilder/ki/`
 
 - [ ] Durchlauf ergänzen: keine Daten, abgeschlossene Akte (kein «Analysieren», Widerruf geht), Demo-Modus (gesperrt, Beispiel sichtbar). Rot, umsetzen, grün
 - [ ] Texte nachführen, neue Bilder erzeugen und ansehen
