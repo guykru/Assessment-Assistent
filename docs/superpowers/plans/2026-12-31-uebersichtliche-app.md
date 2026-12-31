@@ -128,7 +128,7 @@ public static class Worte
 
 - [ ] **Step 1:** Tests. DEF-002: 0 ergibt «aus», Soll «ein». DEF-008: «True» ergibt «aus», Soll «ein». `nicht gesetzt, Standard 0` bei FSL-002 ergibt «nicht gesetzt, Standard nein». DEF-018: 1 ergibt «1 Tag», 5 «5 Tage», Soll «höchstens 3 Tage». Unbekannter Wert 9 bei DEF-013 bleibt «9». Regel ohne `anzeige` bleibt wie heute. Drei Systeme mit 0 und eines mit 2 ergeben «aus (3 Systeme), ein (Advanced) (1 System)». Jede Regel mit `pfad` hat `anzeige.name`. Jeder Sollwert einer Regel mit `werte` hat ein Wort. `werte` und `einheit` zusammen: Ablehnung beim Laden
 - [ ] **Step 2:** Test scheitert, umsetzen, Einträge nach der Tabelle im Konzept. `SubmitSamplesConsent` vorher nachlesen. `quelle` und `stand_der_quelle` der Regeln bleiben, sie belegen das Soll
-- [ ] **Step 3:** Berichte: Gelesen und Vorgabe in Worten, nur falls Guy das im Konzept bestätigt hat. Ein vor der Neubewertung erstellter Bericht gilt nicht als geändert
+- [ ] **Step 3:** Berichte: Gelesen und Vorgabe in Worten (von Guy bestätigt). Ein vor der Neubewertung erstellter Bericht gilt nicht als geändert
 - [ ] **Step 4:** Regelstand um eine Nebenversion erhöhen. Tests bestanden. Commit
 
 ### Task 5: Reiter, Systeme, Verwalten, Bericht
@@ -169,6 +169,6 @@ public static class Worte
 
 **Files:** Modify `docs/ABNAHME.md`, `regeln/LIESMICH.md`, `README.md` falls dort die Kundenakte beschrieben ist
 
-- [ ] **Step 1:** `ABNAHME.md`: Zuordnung der Aufgaben und Worte fachlich bestätigen, Fazit am ersten echten Kunden prüfen. `LIESMICH.md`: `anzeige` und «neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`»
+- [ ] **Step 1:** `ABNAHME.md`: Fazit, Aufgaben und Worte am ersten echten Kunden prüfen. `LIESMICH.md`: `anzeige` und «neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`»
 - [ ] **Step 2:** Einmal alles, Ausgabe in eine Datei: `dotnet test tests/AssessmentAssistent.Tests`, `bash tests/sammler.sh`, `bash tests/container.sh`, `node tests/ui/durchlauf.js`. Bilder aus dem Demo-Modus neben die Mockups legen und vergleichen
 - [ ] **Step 3:** Pull Request mit Bildern. Guy an die Prüfung mit 3 Prüfern erinnern, nicht selbst starten

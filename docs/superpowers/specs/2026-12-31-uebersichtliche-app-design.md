@@ -1,6 +1,6 @@
 # Übersichtlichere und verständlichere App
 
-Stand: 31.12.2026. Entwurf zur Freigabe. Baut auf main (PR 42) und Paket 3 (PR 41) auf.
+Stand: 31.12.2026. Von Guy freigegeben (31.12.2026), Bau mit Opus 5.6. Baut auf main (PR 42) und Paket 3 (PR 41) auf.
 
 ## Ziel
 
@@ -14,16 +14,16 @@ Nicht Teil davon: neue Regeln, andere Schweren oder Schwellen, neuer Sammler, KI
 
 | Frage | Variante | Vorteil | Nachteil | Entscheid |
 |---|---|---|---|---|
-| Woher kommen die Aufgaben? | Feste Liste `listen/aufgaben.yaml` | An einem Ort prüfbar, gilt auch für alte Bewertungen | Neue Regeln brauchen einen Eintrag, ein Test verlangt ihn | vorgeschlagen |
+| Woher kommen die Aufgaben? | Feste Liste `listen/aufgaben.yaml` | An einem Ort prüfbar, gilt auch für alte Bewertungen | Neue Regeln brauchen einen Eintrag, ein Test verlangt ihn | gewählt |
 | | Feld in jeder Regel | Steht bei der Regel | Über 100 Dateien, die Liste lässt sich nicht am Stück lesen | verworfen |
 | | App gruppiert nach Bereich | Keine Pflege | «Defender» ist keine Aufgabe | verworfen |
-| Woher kommt die Art des Grundes? | Eine Klasse ordnet die bestehenden Texte ein | Gilt auch für alte Bewertungen und alte ZIP, nichts Neues gespeichert | Ändert sich ein Text, landet er unter «Weitere Gründe», ein Test fängt das ab | vorgeschlagen |
+| Woher kommt die Art des Grundes? | Eine Klasse ordnet die bestehenden Texte ein | Gilt auch für alte Bewertungen und alte ZIP, nichts Neues gespeichert | Ändert sich ein Text, landet er unter «Weitere Gründe», ein Test fängt das ab | gewählt |
 | | Art neu im ZIP und in der Bewertung speichern | Unabhängig vom Text | Wirkt nur mit neuem Sammler und neuer Bewertung | verworfen |
-| Woher kommen die Worte? | Feld `anzeige` in der Regel, mit der Bewertung gespeichert | Worte passen immer zum Soll, das damals galt | Alte Akten zeigen sie erst nach «Neu bewerten» | vorgeschlagen |
+| Woher kommen die Worte? | Feld `anzeige` in der Regel, mit der Bewertung gespeichert | Worte passen immer zum Soll, das damals galt | Alte Akten zeigen sie erst nach «Neu bewerten» | gewählt |
 
 ## Was der Berater neu sieht
 
-Bilder in `docs/mockups/app/`, alle Daten erfunden: `akte-1-ueberblick.png` bis `akte-7-bericht.png`. Bild 7 ist neu und noch nicht gezeigt.
+Bilder in `docs/mockups/app/`, alle Daten erfunden: `akte-1-ueberblick.png` bis `akte-7-bericht.png`.
 
 **Kopf jeder Seite einer Akte:** Name, Stand, Anzahl Systeme, Datum der Daten, dann die Reiter **Überblick, Befunde, Systeme, Bericht** und rechts **Verwalten**. Die acht Knöpfe der Kundenakte fallen weg.
 
@@ -38,7 +38,7 @@ Alle bisherigen Adressen bleiben gültig. Umgebung, Programme, Betrieb und Ereig
 
 ### 1. Fazit
 
-Feste Sätze, reine Logik ohne KI. «Dringend» heisst Schwere «hoch» und nicht bewusst akzeptiert (offen).
+Feste Sätze, reine Logik ohne KI. «Dringend» heisst Schwere «hoch» und nicht bewusst akzeptiert (bestätigt).
 
 | Lage | Satz |
 |---|---|
@@ -94,7 +94,7 @@ FSLogix «nicht installiert» zählt nur dann als «auf keinem Worker installier
 
 Name und Wert stehen in Worten, der technische Name, der gelesene Wert und die Regel klappen auf. Einen Wert ohne hinterlegtes Wort zeigt die App unverändert.
 
-Vorschlag (offen): PDF und Word übernehmen dieselben Worte bei «Gelesen» und «Vorgabe», sonst sagen App und Bericht Verschiedenes.
+Bestätigt: PDF und Word übernehmen dieselben Worte bei «Gelesen» und «Vorgabe», sonst sagen App und Bericht Verschiedenes.
 
 | Regel | Name | Worte |
 |---|---|---|
@@ -140,7 +140,7 @@ Active Directory und Entra ID haben schon lesbare Namen. Sie wandern unveränder
 
 ## Aufgaben und ihre Regeln
 
-Vorschlag, fachlich zu bestätigen (offen). Jede Regel gehört zu genau einer Aufgabe.
+Von Guy bestätigt (31.12.2026). Jede Regel gehört zu genau einer Aufgabe.
 
 | Aufgabe | Regeln | Aufwand ohne Angabe |
 |---|---|---|
@@ -189,11 +189,8 @@ Gelesen am 31.12.2026. Für die Bedeutung der Werte, massgebend ist der Stand de
 
 ## Grenzen und offene Punkte
 
-- Offen: «dringend» heisst Schwere «hoch»
-- Offen: Zuordnung der Regeln zu Aufgaben und deren Aufwand, Tabelle oben
-- Offen: Worte der Werte, Tabelle oben, und ob PDF und Word sie übernehmen
-- Offen: Aufbau des Reiters «Bericht», Bild 7
-- Offen: FSLogix nicht installiert steht unter «Vielleicht nichts zu tun»
+- Bestätigt (31.12.2026): «dringend», Zuordnung der Regeln zu Aufgaben, Worte der Werte auch in PDF und Word, Reiter «Bericht» nach Bild 7, FSLogix nicht installiert unter «Vielleicht nichts zu tun»
+- Offen: Bedeutung der Werte von DEF-014, beim Bau nachlesen
 - «Erledigt» heisst: Die Aufgabe deckt den Befund ab. Ob er weg ist, zeigt erst das neue Lesen
 - Alte Bewertungen erhalten Fazit, Aufgaben und Gründe sofort, die Worte der Werte erst nach «Neu bewerten»
 - Demo: Erfundene Regeln (`DEMO-…`) stehen nicht in der Liste und erscheinen je als eigene Aufgabe
