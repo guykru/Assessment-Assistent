@@ -1507,7 +1507,10 @@ async function durchlauf(page, app) {
   await akte('Muster AG');
   await reiter('Verwalten');
   const importe = page.getByRole('region', { name: 'Importierte Daten' }), importzeile = name => importe.getByRole('row').filter({ hasText: name });
-  assert.match(await importzeile('CTX-W002').innerText(), /1 Worker\s+CTX-W002\s+26\.12\.2026/);
+  // Die erfundenen ZIP stammen vom Sammler 1.0, die App liefert einen neueren mit
+  const { version: sammler } = await (await page.request.get(URL + '/api/sammler')).json();
+  assert.match(await importzeile('CTX-W002').innerText(), new RegExp(`1 Worker\\s+CTX-W002\\s+1\\.0\\s+${sammler.replace('.', '\\.')} ist verfügbar\\s+26\\.12\\.2026`));
+  assert.match(await page.locator('#seitenleiste .versionen').innerText(), new RegExp(`^App \\d+\\.\\d+\\.\\d+\\s+Sammler ${sammler.replace('.', '\\.')}$`));
   await klick('Import entfernen', importzeile('CTX-W001'));
   await importe.getByText('Import mit 1 Worker aus «Muster AG» entfernen?').waitFor();
   await importe.getByText(/^CTX-W001 wird mit allen Daten .* Die App bewertet den Rest neu\.$/).waitFor();

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Regeln;
@@ -13,7 +14,8 @@ public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList
 public sealed record Importsystem(string Name, string Rolle, string Grund);
 
 /// <param name="Systeme">Nur die noch geltenden. Was ein späterer Import ersetzt hat, gibt es nicht mehr. Geordnet nach Rolle und Name.</param>
-public sealed record Importzeile(long Id, string Modus, IReadOnlyList<Importsystem> Systeme, DateTime Beginn, DateTime Importiert);
+/// <param name="Sammler">Version des Sammlers, der das ZIP geschrieben hat. Leer, wenn das ZIP keine nennt.</param>
+public sealed record Importzeile(long Id, string Modus, IReadOnlyList<Importsystem> Systeme, DateTime Beginn, DateTime Importiert, string Sammler);
 
 public sealed class Importe(Datenbank db)
 {
@@ -66,8 +68,17 @@ public sealed class Importe(Datenbank db)
                   ELSE COALESCE((SELECT grund FROM bereich WHERE system_id=s.id ORDER BY name LIMIT 1), '') END
                 FROM system s JOIN import i ON i.id=s.import_id WHERE i.id=$1
                 """, s => new Importsystem(s.GetString(0), s.GetString(1), s.GetString(2)), r.GetInt64(0))
-                .OrderBy(s => Array.IndexOf(Folge, s.Rolle)).ThenBy(s => s.Name, StringComparer.Ordinal)], r.Zeit(2), r.Zeit(3)), akteId);
+                .OrderBy(s => Array.IndexOf(Folge, s.Rolle)).ThenBy(s => s.Name, StringComparer.Ordinal)], r.Zeit(2), r.Zeit(3), Sammlerversion(v, r.GetInt64(0))), akteId);
     });
+
+    private static string Sammlerversion(SqliteConnection v, long import)
+    {
+        var kopf = v.Lies("SELECT inhalt FROM rohdatei WHERE import_id=$1 AND lower(pfad)='sammler.json'", r => r.GetFieldValue<byte[]>(0), import);
+        return kopf.Count > 0 && SammlerZip.Json(kopf[0]) is var json && json.TryGetProperty("Version", out var wert) && wert.ValueKind == JsonValueKind.String
+            && Versionsnummer.IsMatch(wert.GetString()!) ? wert.GetString()! : "";
+    }
+
+    private static readonly Regex Versionsnummer = new(@"^\d{1,4}(\.\d{1,4}){1,3}\z");
 
     /// <summary>
     /// Entfernt ein ZIP, das zum Beispiel beim falschen Kunden gelandet ist, samt allem, was daraus entstand, und bewertet den Rest neu.
