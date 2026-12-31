@@ -35,7 +35,7 @@ function ereigniskarte(s, id) {
 }
 
 async function seiteVerwalten(_, id) {
-  const [kopf, b, importe, { demo }] = await Promise.all([...['kopf', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand')]);
+  const [kopf, b, importe, { demo }, sammler] = await Promise.all([...['kopf', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand'), api('sammler')]);
   const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen', bewertet = kopf.offen !== null, neu = h('div'), loeschen = h('div');
   const neuBewerten = e => versuche(neu, async () => { await api(`akten/${id}/bewerten`, 'POST'); await zeige(); }, e.currentTarget);
   const frage = () => rueckfrage(loeschen, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
@@ -43,7 +43,7 @@ async function seiteVerwalten(_, id) {
   const stand = `Bewertet mit Regelstand ${b.regelstand}${b.listeVom ? ` und der Sicherheitsliste vom ${tag(b.listeVom)}` : ''}.`;
   return h('div', null, aktenkopf(kopf, 'verwalten'),
     !offen && h('p', { class: 'karte breit' }, 'Die Akte ist abgeschlossen. Zum Ändern unter ', h('a', { href: `#/akte/${id}/bericht` }, 'Bericht'), ' wieder öffnen.'),
-    importierteDaten(importe, akte, offen),
+    importierteDaten(importe, akte, offen, sammler.version),
     bewertet && verwaltungskarte('Neu bewerten', offen ? `Wendet die neusten Regeln und Listen auf die importierten Daten an. ${stand}` : stand, offen && knopf('Neu bewerten', neuBewerten), neu),
     karteWeitergeben(akte, demo),
     verwaltungskarte('Kunde löschen', 'Löscht alle Daten, Befunde und Texte dieses Kunden endgültig.', knopf('Kunde löschen', frage), loeschen));
@@ -51,17 +51,21 @@ async function seiteVerwalten(_, id) {
 
 const verwaltungskarte = (titel, text, tun, darunter) => h('section', { class: 'karte breit', 'aria-label': titel }, h('div', { class: 'reihe' }, h('div', { class: 'dehnen' }, h('h2', null, titel), h('p', { class: 'leise' }, text)), tun), darunter);
 
-function importierteDaten(importe, akte, offen) {
+/** Version eines Imports, dazu der Hinweis, wenn die App einen neueren Sammler mitliefert. */
+const sammlerzelle = (version, neuste) => [version || '–',
+  version && version.localeCompare(neuste, 'de-CH', { numeric: true }) < 0 && h('p', { class: 'klein warnung' }, `${neuste} ist verfügbar`)];
+
+function importierteDaten(importe, akte, offen, neuste) {
   const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, i.systeme.filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
   const menge = i => i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
   const imDativ = i => gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}${s.length > 1 ? 'n' : ''}`).join(', ');
   const ohneAntwort = i => i.modus === 'Verwaltungsserver' ? i.systeme.filter(s => s.grund && s.rolle !== 'Verwaltungsserver') : [];
   const mitWorker = i => i.systeme.some(s => s.rolle === 'Worker');
   return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('div', { class: 'reihe' }, h('h2', { class: 'dehnen' }, 'Importierte Daten'), offen && verweis('ZIP importieren', `#/import?akte=${akte.id}`, 'haupt')),
-    !importe.length ? h('p', { class: 'leise meldung' }, 'Noch keine Daten.') : h('table', { class: 'meldung' },
-    h('thead', null, h('tr', null, ['Systeme', 'Daten vom', 'Importiert am'].map(t => h('th', { scope: 'col' }, t)), offen && h('td'))),
+    !importe.length ? h('p', { class: 'leise meldung' }, 'Noch keine Daten.') : h('table', { class: 'meldung stapel' },
+    h('thead', null, h('tr', null, ['Systeme', 'Sammler', 'Daten vom', 'Importiert am'].map(t => h('th', { scope: 'col' }, t)), offen && h('td'))),
     h('tbody', null, importe.map(i => {
-      const ort = h('td', { colspan: 4 }), darunter = h('tr', { hidden: true }, ort);
+      const ort = h('td', { colspan: 5 }), darunter = h('tr', { hidden: true }, ort);
       const entfernen = () => {
         const rest = importe.some(x => x !== i && mitWorker(x)), namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
         darunter.hidden = false;
@@ -70,9 +74,10 @@ function importierteDaten(importe, akte, offen) {
           + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen».' : ''),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
       };
-      return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(s.map(x => x.name))).join(' · ')),
+      return [h('tr', null, h('td', { 'data-spalte': 'Systeme' }, h('div', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(s.map(x => x.name))).join(' · ')),
         ohneAntwort(i).slice(0, 5).map(s => h('p', { class: 'klein' }, h('span', { class: 'warnung' }, `${s.name} nicht gelesen`), ' ', h('span', { class: 'leise' }, s.grund))),
-        ohneAntwort(i).length > 5 && h('p', { class: 'klein warnung' }, `${ohneAntwort(i).length - 5} weitere nicht gelesen`)),
-        h('td', null, datum(i.beginn)), h('td', null, tag(i.importiert)), offen && h('td', { class: 'zahl' }, knopf('Import entfernen', entfernen))), darunter];
+        ohneAntwort(i).length > 5 && h('p', { class: 'klein warnung' }, `${ohneAntwort(i).length - 5} weitere nicht gelesen`))),
+        h('td', { 'data-spalte': 'Sammler' }, h('div', null, sammlerzelle(i.sammler, neuste))),
+        h('td', { 'data-spalte': 'Daten vom' }, h('div', null, datum(i.beginn))), h('td', { 'data-spalte': 'Importiert am' }, h('div', null, tag(i.importiert))), offen && h('td', { class: 'zahl' }, knopf('Import entfernen', entfernen))), darunter];
     }))));
 }

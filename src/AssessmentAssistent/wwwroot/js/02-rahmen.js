@@ -21,7 +21,7 @@ const SEITEN = [
 ];
 
 async function zeichneRahmen(pfad = ort().pfad) {
-  const [akten, zustand] = await Promise.all([api('akten'), api('zustand')]);
+  const [akten, zustand, sammler] = await Promise.all([api('akten'), api('zustand'), api('sammler')]);
   document.getElementById('band').replaceChildren(...(zustand.demo ? [h('b', null, 'DEMO'),
     h('span', null, 'Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.'),
     h('span', { class: 'dehnen' }), h('a', { href: '#/einstellungen?beenden' }, 'Demo-Modus beenden')] : []));
@@ -31,7 +31,8 @@ async function zeichneRahmen(pfad = ort().pfad) {
     eintrag('Übersicht', '/'), eintrag('Sammler', '/sammler'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
     ...(akten.length ? [h('p', null, 'Kunden')] : []),
     ...akten.map(a => eintrag(a.name, `/akte/${a.id}`, (pfad + '/').startsWith(`/akte/${a.id}/`))),
-    ...(zustand.imContainer ? [] : [eintrag('App beenden', '/beenden', pfad === '/beenden', 'unten')]));
+    ...(zustand.imContainer ? [] : [eintrag('App beenden', '/beenden', pfad === '/beenden', 'unten')]),
+    h('p', { class: 'versionen' }, `App ${zustand.version}`, h('br'), `Sammler ${sammler.version}`));
 }
 
 function ort() {
