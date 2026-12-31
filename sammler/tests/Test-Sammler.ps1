@@ -942,29 +942,29 @@ function Stand($V, [string]$Name) { $z = @($V.Zeilen | Where-Object { $_.Name -e
 $viele = @((Sys 'CTX-W002' 'Worker'), (Sys 'FILES01'), (Sys 'WINRM01'), (Sys 'RECHT01'), (Sys 'ENG01'), (Sys 'PC-HANS'), (Sys 'boese.geheim.test'))
 $ziele = @{ 'CTX-W002' = @{ Vda = $true }; 'FILES01' = @{ Fehler = 'CannotConnect,x' }; 'WINRM01' = @{ Fehler = 'CannotConnect,x' }; 'RECHT01' = @{ Fehler = 'AccessDenied,x' }; 'ENG01' = @{ Antwort = '{"Rolle":"Server","Administrator":true,"Sprachmodus":"ConstrainedLanguage"}' }; 'PC-HANS' = @{ Windows = 'Client', 'Enterprise' } }
 $vorher = @(Get-Abfragen).Count
-$v = Vorab @{ Ping = @('WINRM01'); Dns = @{ 'boese.geheim.test' = @('8.8.8.8') }; Ziele = $ziele } $viele @{}
-Pruefe "Vorab: Worker bereit, eingeschränkt nur im eingeschränkten Sprachmodus ($(Stand $v 'CTX-W002'))" ((Stand $v 'CTX-W002') -like 'Bereit|*')
-Pruefe 'Vorab: System antwortet gar nicht' ((Stand $v 'FILES01') -like 'Geht nicht|Antwortet gar nicht.*')
-Pruefe 'Vorab: nur WinRM zu' ((Stand $v 'WINRM01') -eq 'Geht nicht|Eingeschaltet, aber WinRM antwortet nicht. Port 5985 in der Firewall öffnen lassen.')
-Pruefe 'Vorab: Rechte fehlen' ((Stand $v 'RECHT01') -eq 'Geht nicht|Ihr Konto ist dort nicht Administrator.')
-Pruefe 'Vorab: eingeschränkter Sprachmodus dort wird genannt' ((Stand $v 'ENG01') -like 'Bereit|PowerShell läuft dort eingeschränkt*')
-Pruefe 'Vorab: persönlicher Arbeitsplatz ist kein offener Punkt' ((Stand $v 'PC-HANS') -like 'Übersprungen|*')
-Pruefe 'Vorab: keine Verbindung und kein Ping ins Internet' ((Stand $v 'BOESE') -match 'Internet' -and @($v.Jobs | Where-Object { $_.Name -like 'boese*' }).Count -eq 0 -and @(Get-Pings) -notcontains 'boese.geheim.test')
-Pruefe 'Vorab: schreibt nichts, liest keine Bereiche, räumt Aufträge weg' ($v.Fertig -and $v.Dateien -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and @($v.Jobs | Where-Object { -not $_.Entfernt }).Count -eq 0 -and @($v.Jobs | Where-Object { $_.Angaben[0] -ne 'Vorab' }).Count -eq 0)
+$vp = Vorab @{ Ping = @('WINRM01'); Dns = @{ 'boese.geheim.test' = @('8.8.8.8') }; Ziele = $ziele } $viele @{}
+Pruefe "Vorab: Worker bereit, eingeschränkt nur im eingeschränkten Sprachmodus ($(Stand $vp 'CTX-W002'))" ((Stand $vp 'CTX-W002') -like 'Bereit|*')
+Pruefe 'Vorab: System antwortet gar nicht' ((Stand $vp 'FILES01') -like 'Geht nicht|Antwortet gar nicht.*')
+Pruefe 'Vorab: nur WinRM zu' ((Stand $vp 'WINRM01') -eq 'Geht nicht|Eingeschaltet, aber WinRM antwortet nicht. Port 5985 in der Firewall öffnen lassen.')
+Pruefe 'Vorab: Rechte fehlen' ((Stand $vp 'RECHT01') -eq 'Geht nicht|Ihr Konto ist dort nicht Administrator.')
+Pruefe 'Vorab: eingeschränkter Sprachmodus dort wird genannt' ((Stand $vp 'ENG01') -like 'Bereit|PowerShell läuft dort eingeschränkt*')
+Pruefe 'Vorab: persönlicher Arbeitsplatz ist kein offener Punkt' ((Stand $vp 'PC-HANS') -like 'Übersprungen|*')
+Pruefe 'Vorab: keine Verbindung und kein Ping ins Internet' ((Stand $vp 'BOESE') -match 'Internet' -and @($vp.Jobs | Where-Object { $_.Name -like 'boese*' }).Count -eq 0 -and @(Get-Pings) -notcontains 'boese.geheim.test')
+Pruefe 'Vorab: schreibt nichts, liest keine Bereiche, räumt Aufträge weg' ($vp.Fertig -and $vp.Dateien -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and @($vp.Jobs | Where-Object { -not $_.Entfernt }).Count -eq 0 -and @($vp.Jobs | Where-Object { $_.Angaben[0] -ne 'Vorab' }).Count -eq 0)
 Pruefe 'Vorab: Titel zählt offene Punkte' ((Get-Vorabtitel) -eq 'Vorab geprüft: 4 Punkte sind offen')
-$alt = $script:MaxVorabsekunden; $script:MaxVorabsekunden = 0; $v = Vorab @{ Ping = @('FILES01'); Ziele = @{ 'FILES01' = @{ Haengt = $true } } } (Sys 'FILES01') @{}; $script:MaxVorabsekunden = $alt
-Pruefe 'Vorab: nach der Zeitgrenze gestoppt' ((Stand $v 'FILES01') -like 'Geht nicht|Eingeschaltet, aber keine Antwort innert*' -and $v.Jobs[0].Gestoppt -and $v.Jobs[0].Entfernt)
+$alt = $script:MaxVorabsekunden; $script:MaxVorabsekunden = 0; $vp = Vorab @{ Ping = @('FILES01'); Ziele = @{ 'FILES01' = @{ Haengt = $true } } } (Sys 'FILES01') @{}; $script:MaxVorabsekunden = $alt
+Pruefe 'Vorab: nach der Zeitgrenze gestoppt' ((Stand $vp 'FILES01') -like 'Geht nicht|Eingeschaltet, aber keine Antwort innert*' -and $vp.Jobs[0].Gestoppt -and $vp.Jobs[0].Entfernt)
 $a = Auftrag 'Verwaltungsserver'; $a.Systeme = @(Sys 'FILES01'); Set-Lage @{ Ziele = @{ 'FILES01' = @{ Haengt = $true } } }; $null = Get-Auftraege; $script:Vorab = @(Get-Vorabliste $a)
 $fertig = Read-Vorab $a { @($script:Vorab | Where-Object { $_.Job }).Count -gt 0 }; $j = @((Get-Auftraege).Liste)
 Pruefe 'Vorab: Abbruch lässt keinen Auftrag zurück' ($fertig -eq $false -and $j.Count -eq 1 -and $j[0].Gestoppt -and $j[0].Entfernt -and (Dateien $a) -eq 0)
 $script:Abbruch = $false
 $mehr = @{ Dieser = $true; Containerfreigabe = '\\files01\fslogix$'; Gruppenrichtlinien = $true }
-$v = Vorab @{} @() $mehr
-Pruefe 'Vorab: eigener Server, Freigabe und Modul bereit' ((@($v.Zeilen | ForEach-Object { "$($_.Feld) $($_.Stand)" }) -join ',') -eq 'Dieser Bereit,Freigabe Bereit,Richtlinien Bereit')
-$v = Vorab @{ Admin = $false; FreigabeGesperrt = $true; ModulFehlt = $true } @() $mehr
-Pruefe 'Vorab: Rechte, Leserecht und Modul fehlen' ((@($v.Zeilen | ForEach-Object { "$($_.Feld) $($_.Stand)" }) -join ',') -eq 'Dieser Teilweise,Freigabe Teilweise,Richtlinien Geht nicht')
-$v = Vorab @{} @() @{ ActiveDirectory = $true }
-Pruefe "Vorab: Active Directory ($(Stand $v 'Active Directory'))" ((Stand $v 'Active Directory') -match '^(Bereit|Geht nicht)\|')
+$vp = Vorab @{} @() $mehr
+Pruefe 'Vorab: eigener Server, Freigabe und Modul bereit' ((@($vp.Zeilen | ForEach-Object { "$($_.Feld) $($_.Stand)" }) -join ',') -eq 'Dieser Bereit,Freigabe Bereit,Richtlinien Bereit')
+$vp = Vorab @{ Admin = $false; FreigabeGesperrt = $true; ModulFehlt = $true } @() $mehr
+Pruefe 'Vorab: Rechte, Leserecht und Modul fehlen' ((@($vp.Zeilen | ForEach-Object { "$($_.Feld) $($_.Stand)" }) -join ',') -eq 'Dieser Teilweise,Freigabe Teilweise,Richtlinien Geht nicht')
+$vp = Vorab @{} @() @{ ActiveDirectory = $true }
+Pruefe "Vorab: Active Directory ($(Stand $vp 'Active Directory'))" ((Stand $vp 'Active Directory') -match '^(Bereit|Geht nicht)\|')
 $a = Auftrag 'Verwaltungsserver'; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; $a.ActiveDirectory = $false; $a.Vorab = $true; $a.Systeme = @(Sys 'FILES01'); Set-Lage @{ Citrix = @{}; Antworten = @('n', 'j', 'n'); Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' } } }
 $null = Get-Ausgabe; Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus: Vorab-Prüfung mit Ergebnis, danach die Rückfrage' ($t -match '\[Geht nicht\] FILES01, Antwortet gar nicht' -and $t -match 'Vorab geprüft: ' -and $t -match 'Es wurde nichts gelesen' -and (Dateien $a) -eq 0)
