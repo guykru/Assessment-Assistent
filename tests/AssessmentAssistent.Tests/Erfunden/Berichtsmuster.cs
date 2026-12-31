@@ -13,6 +13,16 @@ public static class Berichtsmuster
         warum ?? $"Ohne Schutz {nr} bleiben Dateien ungeprüft. Betroffen sind Zürich, Grösse und «Änderung».", tun ?? $"Schutz {nr} per Richtlinie einschalten.",
         "False", "true", false, 1, 5, ["CTX-W003"], "", null, nr % 2 + 1, new(2026, 12, 6));
 
+    /// <summary>Eine Analyse, wie der Berichtssammler sie liefert.</summary>
+    public static Analysebild Analyse => new(0, "DEF-001", [], [], new([
+        new("Add-in BEISPIEL.DLL in Outlook (erfunden)", [new("Jeder Absturz nennt das Add-in.", [1, 3])], [new("Auf CTX-W002 lief es ohne Absturz.", [])], "Das Add-in auf CTX-W001 abschalten.", "Bleibt es ruhig, liegt es am Add-in."),
+        new("Beschädigte Installation (erfunden)", [], [], "Office auf CTX-W001 reparieren.", "Hört es auf, war die Installation beschädigt.")], ["Ein Speicherabbild."]),
+        "Claude Opus 5.6", new(2026, 12, 27, 11, 0, 0, DateTimeKind.Utc), new(2026, 12, 25, 9, 0, 0), true, true, [new("Eine Nachfrage?", "Eine Antwort.", [], "Claude Opus 5.6", default)]);
+
+    /// <summary>Was PDF und Word zu dieser Analyse sagen müssen.</summary>
+    public static readonly string[] Analysesaetze = ["KI-Vermutung, nicht geprüft", "Claude Opus 5.6 · 27.12.2026", "Beruht auf Daten vom 25.12.2026", "1. Add-in BEISPIEL.DLL in Outlook (erfunden)", "Dafür: Jeder Absturz nennt das Add-in.",
+        "Dagegen: Auf CTX-W002 lief es ohne Absturz. (ohne Beleg in den Angaben)", "Prüfen: Das Add-in auf CTX-W001 abschalten. Bleibt es ruhig, liegt es am Add-in.", "2. Beschädigte Installation (erfunden)", "Was der KI fehlt: Ein Speicherabbild."];
+
     public static Berichtsinhalt EineSeite(params Berichtsbefund[] befunde) => new(Berichtsart.EineSeite, "Muster AG", new(2026, 12, 26, 9, 0, 0), "0.3", new(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc), new(),
         new(befunde.Length, 0, 0, 2, 7, 0), befunde, Bereiche([], [], []), null, [], Quellen, false);
 

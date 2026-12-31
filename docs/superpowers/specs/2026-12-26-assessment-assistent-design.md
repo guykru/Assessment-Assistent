@@ -511,3 +511,5 @@ Guy möchte auch zu Warnungen und Fehlern ohne geprüfte Regel eine mögliche Ur
 - Im Demo-Modus gesperrt (Annahme)
 
 **Anbieter und Modell:** Anthropic, Claude Opus 5.6 (bestätigt, Guy, 26.12.2026). Kosten rund 3 US-Cent pro Hinweis (eigene Schätzung).
+
+**Ergänzt am 31.12.2026:** Zu Befunden über Ereignisse gibt es zusätzlich die KI-Analyse, mit eigener Zustimmung und mehr Angaben, siehe `2026-12-31-ki-analyse-design.md`. Für KI-Hinweise bleibt es bei Quelle und ID.

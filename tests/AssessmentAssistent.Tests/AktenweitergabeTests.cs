@@ -28,8 +28,8 @@ public sealed class Quellbestand : IDisposable
         b.Waehlen(Id, [.. b.Befunde(Id).Where(x => x.Offen).Take(3).Select(x => x.Ergebnis.Regel.Id)]);
         new Berichtswahl(Test.Db).Setze(Id, Berichtswahl.Ballast, false);
         new Einstellungen(Test.Db).Speichern(new(7, 77));
-        foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
         Analysiere();
+        foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
         Datei = Ausgeben(Test.Db, Id);
         var kopie = Path.Combine(Path.GetDirectoryName(Test.Db.Datei)!, "kopie.db");
         using (var v = Test.Db.Oeffnen()) v.Fuehre("VACUUM INTO $1", kopie);
@@ -48,7 +48,7 @@ public sealed class Quellbestand : IDisposable
         ki.Uebernehmen(Id, nr, true);
     }
 
-    private sealed class ErfundeneKi : IKiDienst
+    internal sealed class ErfundeneKi : IKiDienst
     {
         public Task<KiAntwort> Frage(EreignisId ereignis, CancellationToken ct) => throw new NotSupportedException();
         public Task<Analyseantwort> Analysiere(IReadOnlyList<Angabe> angaben, CancellationToken ct) => Task.FromResult(new Analyseantwort(new([new("Erfunden auf Worker 1", [new("Beleg", [1])], [], "Prüfen", "Bedeutung")], ["Mehr"]), "Claude Opus 5.6"));

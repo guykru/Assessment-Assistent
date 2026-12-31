@@ -319,6 +319,27 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     [Fact]
+    public async Task Demo_enthaelt_eine_KiAnalyse_mit_Nachfrage_und_sendet_nichts()
+    {
+        _demo.Einschalten();
+        var id = Kunden(_demo).Single(a => a.Name == "Muster AG").Id;
+        var ki = new KiAnalysen(_demo.Aktuell, DemoDaten.Regeln(), new(new Dictionary<string, string>()), null!, new(), null!);
+        var a = ki.Hole(id, "DEMO-EVT-001")!;
+        Assert.Equal(("Erfundenes Beispiel", false, true, 1), (a.Modell, a.Veraltet, a.Uebernommen, a.Fragen.Count));
+        var nummern = a.Angaben.Select(x => x.Nr).ToHashSet();
+        Assert.All([.. a.Analyse.Ursachen.SelectMany(u => u.Dafuer.Concat(u.Dagegen)).Select(b => b.Angaben), a.Fragen[0].Angaben], n => { Assert.NotEmpty(n); Assert.Subset(nummern, n.ToHashSet()); });
+        Assert.Contains("CTX-", JsonSerializer.Serialize(a.Analyse));
+
+        var liste = new KiUebertragungen(_demo.Aktuell).Alle(id);
+        Assert.Equal(["Analyse", "Hinweis", "Nachfrage"], liste.Select(u => u.Funktion).Order());
+        Assert.All(liste, u => { Assert.Equal("beantwortet", u.Ergebnis); Assert.DoesNotContain("CTX-", u.Inhalt); Assert.DoesNotContain("Muster", u.Inhalt); });
+
+        var pruefsumme = ki.Vorschau(id, "DEMO-EVT-001", new HashSet<string>()).Pruefsumme;
+        Assert.Equal(409, (await Assert.ThrowsAsync<Abgelehnt>(() => ki.Analysiere(id, "DEMO-EVT-001", new HashSet<string>(), pruefsumme, a.Id))).Status);
+        Assert.Equal(3, new KiUebertragungen(_demo.Aktuell).Alle(id).Count);
+    }
+
+    [Fact]
     public void Uebrige_Regeln_der_Demo_sind_als_Beispiel_gekennzeichnet()
     {
         var satz = DemoDaten.Regeln();

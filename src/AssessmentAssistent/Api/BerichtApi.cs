@@ -33,7 +33,7 @@ public static class BerichtApi
         });
     }
 
-    private static object Seite(long id, Berichtsliste berichte, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Bewertungen bewertungen, KiHinweise ki, Regelsatz satz)
+    private static object Seite(long id, Berichtsliste berichte, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Bewertungen bewertungen, KiHinweise ki, KiAnalysen analysen, Regelsatz satz)
     {
         var karte = uebersicht.Karte(id);
         var bewertung = bewertungen.Aktuelle(id);
@@ -43,7 +43,7 @@ public static class BerichtApi
             karte.Akte, karte.Zahlen, bewertung?.Regelstand, Veraltet = Bewertungen.Veraltet(bewertung, satz),
             Gewaehlt = bearbeitungen.Gewaehlt(id).Where(befunde.ContainsKey).Select(r => new { RegelId = r, befunde[r].Titel, befunde[r].Ergebnis.Regel.Schwere }),
             NenntLuecken = befunde.Values.Any(b => b.Ergebnis is { Status: Status.Abweichend, Regel.Programm: not null }) || bewertung?.Programme?.Offen.Count > 0,
-            Ki = ki.Offene(id).Count(o => o.Hinweis is { Uebernommen: true }),
+            Ki = ki.Offene(id).Count(o => o.Hinweis is { Uebernommen: true }) + analysen.Uebernommene(id).Count(a => befunde.GetValueOrDefault(a.RegelId)?.Ergebnis.Status == Status.Abweichend),
             EineSeite = berichte.Stand(id, Berichtsart.EineSeite),
             Voll = berichte.Stand(id, Berichtsart.Voll),
         };

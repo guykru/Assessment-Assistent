@@ -38,6 +38,9 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
 
     private sealed record Zeile(long Id, string RegelId, long Uebertragung, DateTime DatenVom, IReadOnlyList<Angabe> Angaben, IReadOnlyList<Ersatz> Namen, Analyse Analyse, string Modell, DateTime Am, bool Uebernommen);
 
+    /// <summary>Nur für die erfundenen Beispiele der Demo, deren «Dienst» nichts überträgt.</summary>
+    internal bool FuelltDemo { get; init; }
+
     public void SetzeZustimmung(long akteId, bool erteilt) => db.Schreiben(v =>
     {
         if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen && erteilt) throw Abgeschlossen();
@@ -102,6 +105,8 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
     /// <summary>Was übertragen wurde, bleibt in der Liste der Übertragungen.</summary>
     public void Verwerfen(long akteId, long nr) => Aendern(akteId, v => v.Fuehre("DELETE FROM ki_analyse WHERE id=$1 AND akte_id=$2", nr, akteId));
 
+    public IReadOnlyList<Analysebild> Uebernommene(long akteId) => db.Lesen(v => Uebernommene(v, akteId));
+
     internal static IReadOnlyList<Analysebild> Uebernommene(SqliteConnection v, long akteId) => [.. Alle(v, akteId).Where(a => a.Uebernommen)];
 
     internal static IReadOnlyList<Analysebild> Alle(SqliteConnection v, long akteId)
@@ -134,7 +139,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
 
     private async Task Einzeln(Func<Task> arbeit)
     {
-        if (db.IstDemo) throw new Abgelehnt(409, "Im Demo-Modus ist die KI-Analyse gesperrt.");
+        if (db.IstDemo && !FuelltDemo) throw new Abgelehnt(409, "Im Demo-Modus ist die KI-Analyse gesperrt.");
         await schlange.Einzeln.WaitAsync();
         try { await arbeit(); }
         finally { schlange.Einzeln.Release(); }

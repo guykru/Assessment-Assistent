@@ -62,5 +62,25 @@
     "Ursache": "Ein Dienst versucht, eine Komponente ohne passende Startberechtigung zu starten.",
     "Empfehlung": "Prüfen, ob gleichzeitig ein Programm versagt. Sonst besteht meist kein Handlungsbedarf."
   }],
+  "KiAnalyse": {
+    "RegelId": "DEMO-EVT-001",
+    "Analyse": {
+      "Ursachen": [{
+        "Titel": "Add-in A in Outlook",
+        "Dafuer": [{ "Text": "23 von 26 Abstürzen nennen Modul A, und Modul A gehört zu Add-in A.", "Angaben": [3, 10] }, { "Text": "Add-in A kam am 14.12.2026 auf Worker 1 bis Worker 4, der erste Absturz folgte am Tag danach.", "Angaben": [2, 11] }],
+        "Dagegen": [{ "Text": "Auf Worker 5 läuft Add-in A ohne Absturz.", "Angaben": [9, 13] }],
+        "Pruefen": "Add-in A auf Worker 1 für einen Tag abschalten.", "Bedeutung": "Bleibt es dort ruhig und auf Worker 2 nicht, liegt es an Add-in A."
+      }, {
+        "Titel": "Zusammenspiel von Add-in A mit Office oder Windows",
+        "Dafuer": [{ "Text": "Betroffen sind nur die Worker mit Windows 10.0.20348.1.", "Angaben": [9, 14, 15] }],
+        "Dagegen": [{ "Text": "Von Worker 5 ist die Version von Office nicht bekannt.", "Angaben": [15] }],
+        "Pruefen": "Version von Office und Add-in A auf Worker 5 mit Worker 1 vergleichen.", "Bedeutung": "Ist nur Windows verschieden, hilft der Hersteller von Add-in A weiter."
+      }],
+      "Fehlt": ["Ein Speicherabbild eines Absturzes von Worker 1."]
+    },
+    "Frage": "Was, wenn die Abstürze ohne das Add-in weitergehen?",
+    "Antwort": "Dann rückt der zweite Fehler in den Vordergrund: 3 Abstürze nennen ntdll.dll mit Code 0xC0000374, das steht für beschädigten Speicher im Programm. Reparieren Sie Office auf Worker 1 und erstellen Sie beim nächsten Absturz ein Speicherabbild.",
+    "Angaben": [4]
+  },
   "Akzeptiert": { "DEF-002": "Der Datenschutz erlaubt keine Übertragung von Dateien." }
 }

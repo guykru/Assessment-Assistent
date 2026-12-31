@@ -6,8 +6,10 @@ using System.Text.Json.Nodes;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sicherheit;
+using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Demo;
 
@@ -18,8 +20,24 @@ public static class DemoDaten
     private sealed record Zip(string Modus, string Beginn, string[] Systeme, Dictionary<string, Bereich> Bereiche,
         Dictionary<string, Dictionary<string, JsonObject>>? Anders = null, string? Rolle = null);
     private sealed record Kunde(string Name, Zip[] Zips, Dictionary<string, string>? Akzeptiert = null, bool VorschlagWaehlen = false, bool Abschliessen = false,
-        Hinweis[]? KiHinweise = null);
+        Hinweis[]? KiHinweise = null, Beispielanalyse? KiAnalyse = null);
     private sealed record Hinweis(string Quelle, int Id, string Ursache, string Empfehlung, bool Uebernommen = false);
+    private sealed record Beispielanalyse(string RegelId, Analyse Analyse, string Frage, string Antwort, int[] Angaben);
+
+    /// <summary>Antwortet mit dem erfundenen Beispiel und überträgt nichts.</summary>
+    private sealed class Beispieldienst(Beispielanalyse b) : IKiDienst, ISchluesselablage
+    {
+        public bool Aenderbar => false;
+        public bool Vorhanden => true;
+        public string? Lesen() => null;
+        public void Speichern(string schluessel) => throw new NotSupportedException();
+        public void Entfernen() => throw new NotSupportedException();
+        public Task<KiAntwort> Frage(EreignisId ereignis, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Analyseantwort> Analysiere(IReadOnlyList<Angabe> angaben, CancellationToken ct) => Task.FromResult(new Analyseantwort(b.Analyse, Beispiel));
+        public Task<Frageantwort> Frage(IReadOnlyList<Angabe> angaben, Analyse analyse, IReadOnlyList<Fragerunde> verlauf, string frage, CancellationToken ct) => Task.FromResult(new Frageantwort(b.Antwort, b.Angaben, Beispiel));
+    }
+
+    private const string Beispiel = "Erfundenes Beispiel";
 
     private static readonly string Ordner = Path.Combine(Start.Programm.Ordner, "demo");
     private static readonly Lazy<Regelsatz> Satz = new(() =>
@@ -50,12 +68,27 @@ public static class DemoDaten
             if (kunde.KiHinweise is { } hinweise)
                 demo.Schreiben(v =>
                 {
-                    foreach (var h in hinweise) KiHinweise.Speichern(v, id, new(h.Quelle, h.Id), new(h.Ursache, h.Empfehlung, "Erfundenes Beispiel"));
+                    foreach (var h in hinweise) KiHinweise.Speichern(v, id, new(h.Quelle, h.Id), new(h.Ursache, h.Empfehlung, Beispiel));
                     foreach (var h in hinweise.Where(h => h.Uebernommen)) v.Fuehre("UPDATE ki_hinweis SET uebernommen=1 WHERE akte_id=$1 AND quelle=$2 AND ereignis_id=$3", id, h.Quelle, h.Id);
                     return v.Fuehre("UPDATE akte SET ki_erlaubt=1 WHERE id=$1", id);
                 });
+            if (kunde.KiAnalyse is { } analyse) Analysiere(demo, id, analyse);
             if (kunde.Abschliessen) akten.SetzeStand(id, Aktenstand.Abgeschlossen);
         }
+        demo.Schreiben(v => { KiUebertragungen.UebernimmHinweise(v); return 0; });
+    }
+
+    /// <summary>Nimmt denselben Weg wie eine echte Analyse, nur ohne Dienst. So stimmen Angaben, Ersatznamen und die Liste der Übertragungen.</summary>
+    private static void Analysiere(Datenbank demo, long id, Beispielanalyse b)
+    {
+        var (dienst, ohneFreigabe) = (new Beispieldienst(b), new HashSet<string>());
+        var bekannt = BekannteNamen.Lade(Path.Combine(Start.Programm.Ordner, "listen"), Regeln().Ereignisquellen);
+        var ki = new KiAnalysen(demo, Regeln(), new(bekannt), dienst, new(), dienst) { FuelltDemo = true };
+        ki.SetzeZustimmung(id, true);
+        ki.Analysiere(id, b.RegelId, ohneFreigabe, ki.Vorschau(id, b.RegelId, ohneFreigabe).Pruefsumme, null).GetAwaiter().GetResult();
+        var nr = ki.Hole(id, b.RegelId)!.Id;
+        ki.Frage(id, nr, b.Frage, ki.Fragevorschau(id, nr, b.Frage).Pruefsumme).GetAwaiter().GetResult();
+        ki.Uebernehmen(id, nr, true);
     }
 
     private static MemoryStream Baue(Zip zip)

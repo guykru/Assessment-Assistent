@@ -1,4 +1,5 @@
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Berichte;
@@ -7,7 +8,26 @@ namespace AssessmentAssistent.Berichte;
 public static class Berichtstexte
 {
     internal const string Programme = "Programme";
-    public const string KiHinweis = "KI-Vermutung, nicht geprüft · zählt in keiner Übersicht mit";
+    private const string KiMarke = "KI-Vermutung, nicht geprüft", KiZaehltNicht = " · zählt in keiner Übersicht mit";
+    public const string KiHinweis = KiMarke + KiZaehltNicht;
+
+    /// <summary>Die Absätze einer übernommenen Analyse. Zuoberst steht, dass sie eine Vermutung ist.</summary>
+    public static IReadOnlyList<(string Fett, string Text)> KiAnalyse(Analysebild a)
+    {
+        static string Satz(IReadOnlyList<Beleg> belege) => string.Join(" ", belege.Select(b => b.Text + (b.Angaben.Count == 0 ? " (ohne Beleg in den Angaben)" : "")));
+        var absaetze = new List<(string, string)> { (KiMarke, $"{KiZaehltNicht} · {a.Modell} · {Datum(a.Am.ToLocalTime())}") };
+        if (a.Veraltet) absaetze.Add(("", $"Beruht auf Daten vom {Datum(a.DatenVom)}. Seither kamen andere Daten dazu."));
+        if (a.Analyse.Ursachen.Count == 0) absaetze.Add(("", "Die KI nennt keine Ursache, die sich mit den Angaben belegen lässt."));
+        foreach (var (u, nr) in a.Analyse.Ursachen.Select((u, i) => (u, i + 1)))
+        {
+            absaetze.Add(($"{nr}. {u.Titel}", ""));
+            if (u.Dafuer.Count > 0) absaetze.Add(("Dafür: ", Satz(u.Dafuer)));
+            if (u.Dagegen.Count > 0) absaetze.Add(("Dagegen: ", Satz(u.Dagegen)));
+            absaetze.Add(("Prüfen: ", $"{u.Pruefen} {u.Bedeutung}"));
+        }
+        if (a.Analyse.Fehlt.Count > 0) absaetze.Add(("Was der KI fehlt: ", string.Join(" ", a.Analyse.Fehlt)));
+        return absaetze;
+    }
 
     public const string UmgebungTitel = "Umgebung und Betrieb", UmgebungSatz = "Auswertungen der gelesenen Daten. Sie zählen in keiner Übersicht mit.", Luecke = "Lücke: ";
 
