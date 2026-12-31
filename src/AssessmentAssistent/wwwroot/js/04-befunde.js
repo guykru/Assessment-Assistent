@@ -147,7 +147,7 @@ function befund(x, akte, b) {
       h('h2', null, x.titel),
       auswertung,
       x.regel.ereignis ? kiAnalyse(akte, x, auswertung) : '',
-      x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) && !['defender', 'fslogix', 'version'].includes(x.regel.bereich) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
+      x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) && !['defender', 'fslogix', 'version', 'zustand'].includes(x.regel.bereich) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesenWorte)))))) : '',
       ...(!x.regel.ereignis ? [] : ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),
       ereignis ? ereignisangaben(x, b) : '',

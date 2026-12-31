@@ -5,7 +5,8 @@ public sealed record Einzelwert(string System, string Gelesen);
 /// <param name="Betroffen">Systeme mit dem Ereignis, die auch hier abweichen.</param>
 /// <param name="OhneEreignis">So viele Systeme haben das Ereignis nicht und sind hier geprüft.</param>
 /// <param name="Auch">So viele davon sind hier trotzdem auffällig. Das spricht gegen einen Zusammenhang.</param>
-public sealed record Zustandshinweis(string RegelId, string Titel, IReadOnlyList<Einzelwert> Betroffen, int OhneEreignis, int Auch);
+/// <param name="Platz">Gelesen ist der freie Platz auf dem Laufwerk von Windows. Sonst die Belegung der Auslagerungsdatei.</param>
+public sealed record Zustandshinweis(string RegelId, string Titel, bool Platz, IReadOnlyList<Einzelwert> Betroffen, int OhneEreignis, int Auch);
 
 public sealed record Speichergruppe(int GB, IReadOnlyList<string> Systeme);
 
@@ -44,7 +45,7 @@ public static class Zustandsbezuege
             Einzelwert[] betroffen = [.. geprueft.Where(e => e.Status == Status.Abweichend && mit.Contains(e.System)).Select(e => new Einzelwert(e.System, e.Gelesen))];
             if (betroffen.Length == 0) continue;
             Einzelergebnis[] andere = [.. geprueft.Where(e => ohne.Contains(e.System))];
-            hinweise.Add(new(z.Regel.Id, z.Regel.Titel, betroffen, andere.Length, andere.Count(e => e.Status == Status.Abweichend)));
+            hinweise.Add(new(z.Regel.Id, z.Regel.Titel, z.Regel.Pruefung!.Pfade[0] == Zustand.PfadSystem, betroffen, andere.Length, andere.Count(e => e.Status == Status.Abweichend)));
         }
         if (hinweise.Count == 0) return null;
 

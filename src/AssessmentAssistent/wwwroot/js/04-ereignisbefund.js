@@ -83,6 +83,7 @@ function outlookansicht(x) {
       h('div', { class: 'leise' }, [v.datei, v.version && `Version ${v.version}`, v.hersteller].filter(Boolean).join(' · ')),
       hinweisliste([...v.hinweise, ...(i === e.verdaechtige.length - 1 ? daneben : [])]))),
     !e.verdaechtige.length && h('div', { class: 'verdacht' }, h('div', { class: 'warnung' }, 'Ursache offen'), h('b', { class: 'gross' }, 'Kein Add-in eindeutig beteiligt'), hinweisliste(e.offen)),
+    zustandshinweis(x),
     x.auffaellig.filter(a => gleich(a.programm, OUTLOOK) && mustertext(a.muster)).map(a => h('p', { class: 'absatz' }, `Muster${a.modul ? ` mit ${a.modul}` : ''}: ${klein(mustertext(a.muster))} (Erfahrungswert fleXunite).`)),
     h('h3', null, 'Vergleich der Worker'),
     e.vergleich.length ? ereignistabelle('Vergleich der Worker', ['Worker', 'Abstürze', e.vergleichAddin, 'Office', 'Windows'].filter(Boolean),
@@ -274,7 +275,7 @@ function ereignisansicht(x, b) {
   const rahmen = (...inhalt) => h('div', { class: 'ereignis' }, kopfzeile(x, x.vorkommen), einzelheitenFehlen(x), ...inhalt, weggelassenes(x));
   if (x.zusammenhang?.funde.length) return rahmen(fundansicht(x));
   if (x.codeart === 'neustart' && x.zusammenhang?.vorfaelle.length) return rahmen(neustartansicht(x));
-  if (!outlook) return rahmen(gemeinsameUrsache(x), schritteZurUrsache(x), richtlinienansicht(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
+  if (!outlook) return rahmen(zustandshinweis(x), gemeinsameUrsache(x), schritteZurUrsache(x), richtlinienansicht(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
   return h('div', { class: 'ereignis' }, outlook && [x.auffaellig.some(a => !gleich(a.programm, OUTLOOK)) && h('h3', null, 'Outlook'), outlookansicht(x)],
     x.auffaellig.filter(a => !outlook || !gleich(a.programm, OUTLOOK)).map(a => haeufungsansicht(a, x)));
 }

@@ -33,7 +33,7 @@ public sealed class SammlerVertragTests
         var zip = Lies("worker.zip");
         Assert.Equal(("Worker", 14, true), (zip.Modus, zip.Tage, zip.Administrator));
         Assert.Equal(["CTX-W001", "CTX-W002"], zip.Systeme.Select(s => s.System));
-        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate"], zip.Systeme[0].Bereiche.Keys.Order());
+        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate", "zustand"], zip.Systeme[0].Bereiche.Keys.Order());
         Assert.Equal(["ereignis"], zip.Systeme[1].Bereiche.Keys);
         Assert.All(zip.Systeme.SelectMany(s => s.Bereiche.Values), b => Assert.Equal(Bereichsstand.Gelesen, b.Status));
 
@@ -54,6 +54,12 @@ public sealed class SammlerVertragTests
         Assert.Equal(Status.Abweichend, einstellung.Status);
         Assert.Contains(einstellung.Vorkommen!, v => (v.Programm, v.Code, v.Name, v.Grund, v.Benutzer) == ("Drive Maps", "0x80070005", "Muster Laufwerke", "Benutzer", 1));
         Assert.Contains(w["ereignis"].GetProperty("Weitere").EnumerateArray(), x => Ereignisse.Zeitpunkte(x).Any());
+
+        // Die Regeln zum Zustand finden ihre Angaben unter den Namen, die der Sammler schreibt
+        var zustand = Bewerter.Bewerte(satz, [new("CTX-W001", "Worker", zip.Systeme[0].Bereiche, w)], new()).Where(e => e.Regel.Bereich == Zustand.Bereich).ToArray();
+        Assert.Equal(5, zustand.Length);
+        Assert.All(zustand, e => { Assert.NotEqual(Status.NichtPruefbar, e.Status); Assert.NotNull(e.Zustand!.Von); });
+        Assert.NotNull(Zustand.ArbeitsspeicherGB(new("CTX-W001", "Worker", zip.Systeme[0].Bereiche, w)));
 
         // Die App findet die Herkunft unter denselben Namen, die der Sammler schreibt
         var namen = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln.Where(r => r.Herkunft is not null).ToDictionary(r => r.Id, r => r.Herkunft!);
@@ -86,16 +92,16 @@ public sealed class SammlerVertragTests
     {
         var zip = Lies("Zentral.zip");
         Assert.Equal(("Verwaltungsserver", 7), (zip.Modus, zip.Tage));
-        Assert.Equal([("CTX-W002", "Worker", 8), ("CTX-W003", "Worker", 8), ("FILES01", "Server", 4)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
+        Assert.Equal([("CTX-W002", "Worker", 9), ("CTX-W003", "Worker", 9), ("FILES01", "Server", 5)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
         Assert.Empty(zip.Systeme[1].Daten);
-        Assert.Equal(["defender", "ereignis", "version", "zertifikate"], zip.Systeme[2].Daten.Keys.Order());
+        Assert.Equal(["defender", "ereignis", "version", "zertifikate", "zustand"], zip.Systeme[2].Daten.Keys.Order());
     }
 
     [SammlerZipsFact]
     public void Zip_mit_dem_eigenen_Server_laesst_sich_lesen()
     {
         var zip = Lies("Dieser.zip");
-        Assert.Equal([("CTX-W001", "Server", 4), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
+        Assert.Equal([("CTX-W001", "Server", 5), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
     }
 
     [SammlerZipsFact]

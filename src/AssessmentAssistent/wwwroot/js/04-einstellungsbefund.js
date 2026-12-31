@@ -79,7 +79,7 @@ function vergleichstabelle(x) {
   const rang = ['Abweichend', 'NichtPruefbar', 'Erfuellt', 'NichtAnwendbar'];
   const zeilen = [...gruppen.values()].sort(([a], [b]) => rang.indexOf(a.status) - rang.indexOf(b.status) || (a.rolle ?? '').localeCompare(b.rolle ?? '') * -1);
   const namen = g => { const reihen = namensreihen(g.map(e => e.system)); return reihen.length <= 5 ? reihen.join(', ') : [`${g.length} Systeme`, h('details', null, h('summary', null, 'Namen anzeigen'), reihen.join(', '))]; };
-  return [h('h3', null, 'Vergleich der Systeme'), h('p', null, 'Einstellung: ', h('b', null, kurzname(x))), h('p', { class: 'leise' }, 'Betroffen: ', betroffene(x)),
+  return [h('h3', null, 'Vergleich der Systeme'), h('p', null, x.regel.bereich === 'zustand' ? 'Geprüft: ' : 'Einstellung: ', h('b', null, kurzname(x))), h('p', { class: 'leise' }, 'Betroffen: ', betroffene(x)),
     ereignistabelle('Vergleich der Systeme', ['System', mitRolle && 'Rolle', 'Gelesen', !ausschluss && (x.regel.erfahrungswert ? 'Soll, Erfahrungswert' : 'Soll'), mitHerkunft && 'Herkunft'].filter(Boolean),
       zeilen.map((g, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: g[0].status === 'Abweichend' && 'betroffen',
         felder: [namen(g), ...(mitRolle ? [g[0].rolle] : []), wert(g[0]), ...(ausschluss ? [] : [x.sollWorte]), ...(mitHerkunft ? [g[0].status === 'Abweichend' ? herkunft(g[0]) : '–'] : [])] }))),
@@ -121,6 +121,6 @@ function schritteansicht(x) {
 
 function einstellungsansicht(x, b) {
   const vergleich = ['defender', 'fslogix', 'version'].includes(x.regel.bereich) && x.einzeln.length > 0;
-  return h('div', { class: 'ereignis' }, vergleich ? [herkunftskasten(x), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
+  return h('div', { class: 'ereignis' }, x.regel.bereich === 'zustand' ? zustandsansicht(x) : vergleich ? [herkunftskasten(x), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
     schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
 }

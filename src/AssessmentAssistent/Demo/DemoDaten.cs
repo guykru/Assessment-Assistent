@@ -13,7 +13,7 @@ using AssessmentAssistent.Start;
 
 namespace AssessmentAssistent.Demo;
 
-/// <summary>Erfundene Kunden aus dem Ordner «demo» neben dem Programm. Für Active Directory, Defender und FSLogix gelten die bestätigten Regeln, für den Rest erfundene Beispiele.</summary>
+/// <summary>Erfundene Kunden aus dem Ordner «demo» neben dem Programm. Für Active Directory, Defender, FSLogix und den Zustand gelten die bestätigten Regeln, für den Rest erfundene Beispiele.</summary>
 public static class DemoDaten
 {
     private sealed record Bereich(JsonObject? Daten, string Status = Bereichsstand.Gelesen, string Grund = "", string[]? NichtLesbar = null);
@@ -43,7 +43,7 @@ public static class DemoDaten
     private static readonly Lazy<Regelsatz> Satz = new(() =>
     {
         var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
-        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
+        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix", "zustand" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
         var listen = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
         return beispiele with { HoheRollen = listen.Rollennamen, Listen = listen, Programme = Programmgrundlage.Aus(Produkte.Laden(Ordner), File.ReadAllBytes(Path.Combine(Ordner, "sicherheitsliste.json"))), Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });
@@ -96,7 +96,7 @@ public static class DemoDaten
         var bereiche = new List<object>();
         var dateien = new Dictionary<string, string>
         {
-            ["sammler.json"] = JsonSerializer.Serialize(new { Format = zip.Rolle is null ? 1 : 2, Version = zip.Modus == "EntraId" ? "1.15" : "1.12", zip.Modus, zip.Beginn, Ende = zip.Beginn, Administrator = true, Tage = 14 }),
+            ["sammler.json"] = JsonSerializer.Serialize(new { Format = zip.Rolle is null ? 1 : 2, Version = zip.Bereiche.ContainsKey(Zustand.Bereich) ? "1.16" : zip.Modus == "EntraId" ? "1.15" : "1.12", zip.Modus, zip.Beginn, Ende = zip.Beginn, Administrator = true, Tage = 14 }),
         };
         foreach (var system in zip.Systeme)
             foreach (var (name, b) in zip.Bereiche)
