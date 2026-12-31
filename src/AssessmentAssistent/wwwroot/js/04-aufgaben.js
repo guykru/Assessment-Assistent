@@ -9,12 +9,12 @@ const stufenzeichen = s => h('span', { class: `schwere nurform ${SCHWERE[s]}`, t
 function aufgabenansicht(gewuenscht, b, akte) {
   const akzeptiert = b.befunde.filter(x => x.akzeptiert).length;
   const auch = akzeptiert > 0 && h('p', { class: 'klein meldung' }, h('a', { href: befundadresse(akte.id, { akzeptiert: 'ja' }) }, `${akzeptiert} bewusst akzeptiert`));
-  if (!b.aufgaben.length) return h('div', { class: 'karte schmal' }, h('p', null, b.befunde.some(x => ['Erfuellt', 'Abweichend'].includes(x.status)) ? 'Keine offenen Abweichungen.' : 'Es liess sich nichts prüfen.'), auch);
+  if (!b.aufgaben.length) return h('div', { class: 'karte schmal' }, h('p', null, b.befunde.some(x => ['Erfuellt', 'Abweichend'].includes(x.status)) ? 'Keine offenen Abweichungen.' : 'Es liess sich nichts prüfen.'), auch, behobenenliste(b, akte));
   const aktiv = b.aufgaben.find(a => a.id === gewuenscht) ?? b.aufgaben[0], eigene = befundeZu(aktiv, b);
   const eintrag = a => h('li', null, h('a', { href: befundadresse(akte.id, { aufgabe: a.id }), 'aria-current': a === aktiv && 'true' }, h('div', { class: 'titel' }, a.titel),
     h('div', { class: 'angaben' }, schwere(a.schwere), h('span', { class: 'leise' }, anzahl(a.regelIds.length, 'Befund', 'Befunde')), h('span', { class: 'leise' }, aufwandtext(a)))),
   a === aktiv && eigene.length > 1 && h('ul', { class: 'darin', 'aria-label': `Befunde zu ${a.titel}` }, eigene.map(x => h('li', null, h('a', { href: befundadresse(akte.id, { befund: x.regel.id }) }, stufenzeichen(x.regel.schwere), h('span', null, x.titel))))));
-  return h('div', { class: 'zweispaltig' }, h('div', { class: 'spalte1' }, h('ul', { class: 'karte liste', 'aria-label': 'Aufgaben' }, b.aufgaben.map(eintrag)), auch),
+  return h('div', { class: 'zweispaltig' }, h('div', { class: 'spalte1' }, h('ul', { class: 'karte liste', 'aria-label': 'Aufgaben' }, b.aufgaben.map(eintrag)), auch, behobenenliste(b, akte)),
     eigene.length === 1 ? befund(eigene[0], akte, b) : aufgabenkarte(aktiv, eigene, akte.id));
 }
 
@@ -37,7 +37,7 @@ function aufgabentabelle(eigene, id) {
   const felder = x => programme ? [h('b', null, kurzname(x)), x.gelesen, x.behobenAb || '–', betroffeneKurz(x)]
     : mitWert ? [[h('b', null, kurzname(x)), technisch(x)], h('b', { class: 'heute' }, x.gelesenWorte || x.gelesen || 'nicht gesetzt'), [x.sollWorte ?? `ab ${x.behobenAb || '–'}`, x.regel.erfahrungswert && h('div', { class: 'leise klein' }, 'Erfahrungswert fleXunite')]]
     : [h('b', null, x.titel), betroffeneKurz(x)];
-  const mitAnleitung = eigene.some(x => x.fortschritt);
+  const mitAnleitung = eigene.some(x => x.fortschritt || x.kontrolle);
   if (mitAnleitung) spalten.splice(-1, 0, 'Anleitung');
   return ereignistabelle('Befunde der Aufgabe', spalten, eigene.map(x => ({ felder: [schwere(x.regel.schwere), ...felder(x), ...(mitAnleitung ? [fortschrittsfeld(x) || '–'] : []), ansehen(x)] })));
 }

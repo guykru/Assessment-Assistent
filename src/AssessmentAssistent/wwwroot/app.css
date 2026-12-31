@@ -359,6 +359,10 @@ a.zeile:hover { background: #191F13; }
 .folge { margin: 4px 0 6px 20px; }
 .folge li { padding: 2px 0; }
 .befehl { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.kontrolle .verdacht p { margin-top: 6px; }
+.kontrolle + div { margin-top: 22px; border-top: 1px solid var(--linie-stark); padding-top: 6px; }
+.behoben > summary { cursor: pointer; }
+.behoben > ul { margin-top: 10px; }
 .anleitung { container-type: inline-size; margin-top: 22px; border-top: 1px solid var(--linie-stark); padding-top: 16px; }
 .befund .anleitung > h3 { font-size: 18px; margin: 0; }
 .anleitung progress { appearance: none; display: block; width: 100%; height: 8px; margin: 12px 0 6px; border: 0; border-radius: 4px; overflow: hidden; background: var(--linie); }

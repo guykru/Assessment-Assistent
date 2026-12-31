@@ -242,7 +242,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         Verlange(v.Lies("SELECT name_schluessel FROM akte", r => r.GetString(0)).Single() == akte.Name.ToUpperInvariant());
         _ = Ausgegeben(v);
 
-        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am"), ("behebung", "begonnen"), ("behebung_schritt", "am"), ("behebung_vorher", "gelesen") })
+        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am"), ("behebung", "begonnen"), ("behebung", "behoben"), ("behebung_schritt", "am"), ("behebung_vorher", "gelesen") })
             v.Lies($"SELECT {spalte} FROM {tabelle} WHERE {spalte} IS NOT NULL", r => r.Zeit(0));
         void Nur(string tabelle, string spalte, IEnumerable<string> erlaubt) => Verlange(!v.Lies($"SELECT DISTINCT {spalte} FROM {tabelle}", r => r.GetString(0)).Except(erlaubt).Any());
         Nur("import", "modus", SammlerZip.Modi);
@@ -250,7 +250,8 @@ public sealed class Aktenweitergabe(Datenbank db)
         Nur("bereich", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
         Nur("behebung_vorher", "rolle", SammlerZip.Rollen);
         Verlange(v.Lies("SELECT schritt FROM behebung_schritt", r => r.GetString(0)).All(Behebungen.IstSchritt));
-        Verlange(v.Lies("SELECT import_sha256 FROM behebung_vorher", r => r.GetString(0)).All(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)));
+        Verlange(v.Lies("SELECT 1 FROM behebung_schritt WHERE behebt NOT IN (0, 1)", _ => 0).Count == 0);
+        Verlange(v.Lies("SELECT import_sha256 FROM behebung_vorher UNION ALL SELECT regel_sha256 FROM behebung WHERE regel_sha256 IS NOT NULL", r => r.GetString(0)).All(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)));
         Nur("bericht", "art", Enum.GetNames<Berichtsart>());
         Nur("bericht", "format", ["pdf", "docx"]);
         Nur("ki_uebertragung", "funktion", [KiUebertragungen.Hinweis, KiUebertragungen.Analyse, KiUebertragungen.Nachfrage]);
