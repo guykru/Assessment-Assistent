@@ -37,7 +37,9 @@ function aufgabentabelle(eigene, id) {
   const felder = x => programme ? [h('b', null, kurzname(x)), x.gelesen, x.behobenAb || '–', betroffeneKurz(x)]
     : mitWert ? [[h('b', null, kurzname(x)), technisch(x)], h('b', { class: 'heute' }, x.gelesenWorte || x.gelesen || 'nicht gesetzt'), [x.sollWorte ?? `ab ${x.behobenAb || '–'}`, x.regel.erfahrungswert && h('div', { class: 'leise klein' }, 'Erfahrungswert fleXunite')]]
     : [h('b', null, x.titel), betroffeneKurz(x)];
-  return ereignistabelle('Befunde der Aufgabe', spalten, eigene.map(x => ({ felder: [schwere(x.regel.schwere), ...felder(x), ansehen(x)] })));
+  const mitAnleitung = eigene.some(x => x.fortschritt);
+  if (mitAnleitung) spalten.splice(-1, 0, 'Anleitung');
+  return ereignistabelle('Befunde der Aufgabe', spalten, eigene.map(x => ({ felder: [schwere(x.regel.schwere), ...felder(x), ...(mitAnleitung ? [fortschrittsfeld(x) || '–'] : []), ansehen(x)] })));
 }
 
 /** Jede Regel steht genau einmal, beim Grund mit den meisten Systemen. */

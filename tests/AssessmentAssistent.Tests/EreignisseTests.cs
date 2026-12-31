@@ -29,11 +29,14 @@ public sealed class EreignisseTests
             return this;
         }
 
-        public Worker Weiteres(string quelle, int id, int anzahl, string stufe = Fehler)
+        public Worker Weiteres(string quelle, int id, int anzahl, string stufe = Fehler, string protokoll = "Application")
         {
-            _weitere.Add(new { Quelle = quelle, Id = id, Protokoll = "Application", Stufe = stufe, Anzahl = anzahl });
+            _weitere.Add(new { Quelle = quelle, Id = id, Protokoll = protokoll, Stufe = stufe, Anzahl = anzahl });
             return this;
         }
+
+        public Worker Protokoll(string name, bool lesbar, string grund) { _stand[name] = (lesbar, grund); return this; }
+        private readonly Dictionary<string, (bool Lesbar, string Grund)> _stand = [];
 
         public Worker Quelle(string quelle, int id) { _quellen.Add((quelle, "Application", [id], true, "")); return this; }
 
@@ -84,7 +87,7 @@ public sealed class EreignisseTests
                 ["ereignis"] = JsonSerializer.SerializeToElement(new
                 {
                     TageGewaehlt = _gewaehlt, LetzterStart = "2026-12-24T03:10:00",
-                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = true, Grund = "", AeltesterEintrag = p.Value is null ? null : _beginn.GetValueOrDefault(p.Key, _aeltester), TageGelesen = p.Value, SeitStart = _seitStart }),
+                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = _stand.GetValueOrDefault(p.Key, (true, "")).Item1, Grund = _stand.GetValueOrDefault(p.Key, (true, "")).Item2, AeltesterEintrag = p.Value is null ? null : _beginn.GetValueOrDefault(p.Key, _aeltester), TageGelesen = p.Value, SeitStart = _seitStart }),
                     Quellen = _quellen.Select(q => new { q.Quelle, q.Protokoll, q.Ids, q.Gelesen, q.Grund }),
                     Gruppen = _gruppen, Weitere = _weitere,
                 }),
@@ -118,6 +121,46 @@ public sealed class EreignisseTests
 
     private static Worker Outlook(int nr, int anzahl, string modul = "beispiel-addin.dll", string code = "0xC0000005") =>
         W(nr).Gruppe(Absturz, 1000, anzahl, "OUTLOOK.EXE", modul, code);
+
+    // Ereignisse ausserhalb der festen Liste: Die Regel nennt das Protokoll
+    private static readonly Ereignisbedingung Entfernt = Bei("disk", 157) with { Protokoll = "System" };
+    private const string Abgeschnitten = "Weitere Warnungen und Fehler: Abgeschnitten nach 20000 Einträgen";
+
+    [Fact]
+    public void Weitere_Warnungen_zaehlen_mit_Protokoll()
+    {
+        var e = Eines(Entfernt, W(1).Weiteres("disk", 157, 12, "Warnung", "System"), W(2));
+        Assert.Equal((Status.Abweichend, "12-mal auf 1 Worker"), (e.Status, e.Gelesen));
+        Assert.Equal([Status.Abweichend, Status.Erfuellt], e.Einzeln.Select(x => x.Status));
+        Assert.Equal((Status.Erfuellt, "kein Ereignis"), (Eines(Entfernt, W(1)).Status, Eines(Entfernt, W(1)).Gelesen));
+        // Ohne Protokoll in der Regel bleibt es wie bisher, ein anderes Protokoll zählt nicht
+        Assert.Equal(Status.NichtPruefbar, Eines(Bei("disk", 157), W(1).Weiteres("disk", 157, 12, "Warnung", "System")).Status);
+        Assert.Equal(Status.Erfuellt, Eines(Entfernt, W(1).Weiteres("disk", 157, 12, "Warnung")).Status);
+        SystemDaten[] daten = [W(1).Weiteres("disk", 157, 12, "Warnung", "System").Daten()];
+        Assert.Empty(Ereignisse.OhneGeprueft(Satz(Regel(Entfernt)), daten));
+        Assert.Equal(["System"], Ereignisse.Lesestand(Entfernt, daten).Protokolle);
+    }
+
+    [Theory]
+    [InlineData(true, Abgeschnitten)]
+    [InlineData(false, "Zugriff verweigert")]
+    public void Weitere_Warnungen_mit_Luecke_sind_nie_erfuellt(bool lesbar, string grund)
+    {
+        var e = Eines(Entfernt, W(1).Protokoll("System", lesbar, grund));
+        Assert.Equal((Status.NichtPruefbar, grund), (e.Status, e.Einzeln[0].Grund));
+        Assert.Equal(Status.Abweichend, Eines(Entfernt, W(1).Protokoll("System", lesbar, grund).Weiteres("disk", 157, 12, "Warnung", "System")).Status);
+        // Was der Sammler einzeln liest, betrifft die Kürzung nicht
+        Assert.Equal(Status.Erfuellt, Eines(Bei("NETLOGON", 5719) with { Protokoll = "System" }, W(1).Protokoll("System", lesbar, grund)).Status);
+    }
+
+    [Fact]
+    public void Altes_ZIP_ohne_Protokolle_ist_nicht_pruefbar()
+    {
+        var alt = W(1).Daten();
+        alt = alt with { Daten = new Dictionary<string, JsonElement> { ["ereignis"] = JsonDocument.Parse("""{ "TageGewaehlt": 14, "Quellen": [], "Gruppen": [] }""").RootElement } };
+        var e = Assert.Single(Bewerter.Bewerte(Satz(Regel(Entfernt)), [alt], new()));
+        Assert.Equal((Status.NichtPruefbar, "disk 157 wurde nicht gelesen"), (e.Status, e.Einzeln[0].Grund));
+    }
 
     [Fact]
     public void Drei_Worker_genuegen()

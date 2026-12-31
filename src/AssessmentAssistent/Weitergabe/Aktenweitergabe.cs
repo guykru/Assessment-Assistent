@@ -49,6 +49,9 @@ public sealed class Aktenweitergabe(Datenbank db)
         ("ki_uebertragung_import", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
         ("ki_analyse", "akte_id=$1"),
         ("ki_frage", "ki_analyse_id IN (SELECT id FROM ki_analyse WHERE akte_id=$1)"),
+        ("behebung", "akte_id=$1"),
+        ("behebung_schritt", "akte_id=$1"),
+        ("behebung_vorher", "akte_id=$1"),
     ];
 
     /// <summary>Strenger als beim Lesen der eigenen Akten: Es darf nichts fehlen, und jede Auswahl braucht einen bekannten Namen.</summary>
@@ -239,12 +242,15 @@ public sealed class Aktenweitergabe(Datenbank db)
         Verlange(v.Lies("SELECT name_schluessel FROM akte", r => r.GetString(0)).Single() == akte.Name.ToUpperInvariant());
         _ = Ausgegeben(v);
 
-        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am") })
+        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am"), ("behebung", "begonnen"), ("behebung_schritt", "am"), ("behebung_vorher", "gelesen") })
             v.Lies($"SELECT {spalte} FROM {tabelle} WHERE {spalte} IS NOT NULL", r => r.Zeit(0));
         void Nur(string tabelle, string spalte, IEnumerable<string> erlaubt) => Verlange(!v.Lies($"SELECT DISTINCT {spalte} FROM {tabelle}", r => r.GetString(0)).Except(erlaubt).Any());
         Nur("import", "modus", SammlerZip.Modi);
         Verlange(!v.Lies("SELECT DISTINCT rolle FROM system WHERE rolle IS NOT NULL", r => r.GetString(0)).Except(SammlerZip.Rollen).Any());
         Nur("bereich", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
+        Nur("behebung_vorher", "rolle", SammlerZip.Rollen);
+        Verlange(v.Lies("SELECT schritt FROM behebung_schritt", r => r.GetString(0)).All(Behebungen.IstSchritt));
+        Verlange(v.Lies("SELECT import_sha256 FROM behebung_vorher", r => r.GetString(0)).All(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)));
         Nur("bericht", "art", Enum.GetNames<Berichtsart>());
         Nur("bericht", "format", ["pdf", "docx"]);
         Nur("ki_uebertragung", "funktion", [KiUebertragungen.Hinweis, KiUebertragungen.Analyse, KiUebertragungen.Nachfrage]);

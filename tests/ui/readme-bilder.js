@@ -50,8 +50,14 @@ const URL = 'http://127.0.0.1:5090';
     await bild('app-aufgaben');
     await befund('Unerwarteter Neustart');
     await bild('app-ereignis');
+    await befund('VDA kann sich bei keinem Delivery Controller registrieren');
+    const anleitung = page.getByRole('region', { name: 'Anleitung', exact: true });
+    await anleitung.getByRole('progressbar').waitFor();
+    await anleitung.evaluate(e => e.scrollIntoView({ block: 'start' }));
+    await bild('app-anleitung');
     await befund('Outlook stürzt ab');
-    await page.getByRole('region', { name: 'KI-Analyse' }).waitFor();
+    await anleitung.getByRole('progressbar').waitFor(); // Sie lädt nach und verschiebt sonst die KI-Analyse
+    await page.getByRole('region', { name: 'KI-Analyse' }).evaluate(e => e.scrollIntoView({ block: 'start' }));
     await bild('app-ki-analyse');
     await reiter('KI');
     await bild('app-ki');

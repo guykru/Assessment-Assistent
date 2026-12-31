@@ -1,0 +1,55 @@
+id: bereinigung-teilweise
+regeln: [EVT-045, EVT-145]
+einleitung: Laut Microsoft ist der Fehler nicht kritisch und verlangt nichts. Bei einer Häufung lohnt sich ein Blick, ob die Funde weg sind. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/get-mpthreatdetection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/update-mpsignature?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: funde
+    phase: ursache
+    titel: Funde und Ergebnis ansehen
+    befehl: Get-MpThreatDetection
+    art: liest
+    erwartet: Zu jedem Fund eine gelungene Aktion.
+    folgen:
+      - wenn: Alle gelungen
+        dann: Nichts zu beheben. Den Befund bei Bedarf bewusst akzeptieren
+      - wenn: Nicht gelungen
+        dann: Signaturen aktualisieren
+        weiter: signaturen
+  - id: ereignis
+    phase: ursache
+    titel: Meldung ansehen
+    befehl: Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath "*[System[EventID=1118]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Fund, Aktion und Fehlercode.
+  - id: signaturen
+    phase: beheben
+    titel: Signaturen aktualisieren
+    befehl: Update-MpSignature
+    art: aendert
+    risiko: Gering. Der Befehl holt die neusten Signaturen aus der eingestellten Quelle.
+    rueckweg: Nicht nötig, Defender aktualisiert sie ohnehin laufend.
+  - id: scannen
+    phase: beheben
+    titel: Vollständig scannen
+    text: Der Scan belastet das System. Am besten ohne angemeldete Benutzer starten.
+    befehl: Start-MpScan -ScanType FullScan
+    art: aendert
+    risiko: Das System ist während des Scans langsamer. Findet Defender etwas, behandelt es den Fund sofort.
+    rueckweg: Nicht nötig, der Scan ändert keine Einstellungen.
+  - id: bereinigt
+    phase: pruefen
+    titel: Fund ist bereinigt
+    befehl: Get-MpThreatDetection
+    art: liest
+    erwartet: Kein neuer Fund seit dem Scan.

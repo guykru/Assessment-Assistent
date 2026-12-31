@@ -141,7 +141,7 @@ public abstract class DemoTestsBasis : IDisposable
         _demo.Einschalten();
         Befund[] Entra(string kunde) => [.. Befunde(_demo, kunde).Where(b => b.Ergebnis.Regel.Bereich == "entra")];
         var muster = Entra("Muster AG");
-        Assert.Equal(16, muster.Length);
+        Assert.Equal(19, muster.Length);
         Assert.All(new[] { Status.Abweichend, Status.Erfuellt, Status.NichtPruefbar }, s => Assert.Contains(muster, b => b.Ergebnis.Status == s));
         Assert.Contains(muster, b => b.Ergebnis.Regel.Einzelheiten?.EndsWith("/Ausnahmen", StringComparison.Ordinal) == true && b.Ergebnis.Einzelheiten?.Count > 0);
         Assert.Contains(muster, b => b.Ergebnis.Regel.Id == "ENT-006" && b.Ergebnis.Status == Status.Abweichend);
@@ -251,8 +251,8 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     private static readonly Listen Mitgeliefert = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
-    private static readonly string[] Echt = [.. Enumerable.Range(1, 15).Select(n => $"AD-{n:000}"), .. Enumerable.Range(1, 26).Select(n => $"DEF-{n:000}"), .. Enumerable.Range(1, 16).Select(n => $"ENT-{n:000}"), .. Enumerable.Range(1, 15).Select(n => $"FSL-{n:000}")];
-    private static readonly string[] OfficeContainer = ["FSL-013", "FSL-014", "FSL-015"]; // Die Demo-Kunden haben keinen
+    private static readonly string[] Echt = [.. Enumerable.Range(1, 15).Select(n => $"AD-{n:000}"), .. Enumerable.Range(1, 30).Select(n => $"DEF-{n:000}"), .. Enumerable.Range(1, 19).Select(n => $"ENT-{n:000}"), .. Enumerable.Range(1, 19).Select(n => $"FSL-{n:000}")];
+    private static readonly string[] OhneContainerart = ["FSL-013", "FSL-014", "FSL-015", "FSL-016", "FSL-017"]; // Die Demo-Kunden haben weder Office-Container noch Cloud Cache
 
     [Fact]
     public void Demo_nutzt_die_echten_Regeln()
@@ -270,8 +270,8 @@ public abstract class DemoTestsBasis : IDisposable
         foreach (var kunde in new[] { "Test AG", "Demo GmbH" })
         {
             Assert.All(Befunde(_demo, kunde).Where(b => b.Ergebnis.Regel.Bereich is not ("ad" or "entra") && Echt.Contains(b.Ergebnis.Regel.Id)), b => Assert.True(
-                OfficeContainer.Contains(b.Ergebnis.Regel.Id) || (kunde == "Demo GmbH" && b.Ergebnis.Regel.Id == "DEF-026") ? b.Ergebnis.Status == Status.NichtAnwendbar
-                : kunde == "Test AG" && b.Ergebnis.Regel.Id is "DEF-020" or "DEF-025" or "DEF-026" or "FSL-010" ? b.Ergebnis.Status == Status.NichtPruefbar : // Dort ist die Windows-Version nicht gelesen
+                OhneContainerart.Contains(b.Ergebnis.Regel.Id) || (kunde == "Demo GmbH" && b.Ergebnis.Regel.Id == "DEF-026") ? b.Ergebnis.Status == Status.NichtAnwendbar
+                : kunde == "Test AG" && b.Ergebnis.Regel.Id is "DEF-020" or "DEF-027" or "DEF-028" or "DEF-025" or "DEF-026" or "FSL-010" ? b.Ergebnis.Status == Status.NichtPruefbar : // Dort ist die Windows-Version nicht gelesen
                 b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt,
                 $"{kunde}: {b.Ergebnis.Regel.Id}"));
         }
@@ -405,7 +405,7 @@ public abstract class DemoTestsBasis : IDisposable
 
         await Schalte("ein");
         Assert.True((await Hole("zustand")).GetProperty("demo").GetBoolean());
-        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 91);
+        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 102);
         var muster = (await Hole("akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
         // Auch eine neue Bewertung in der Demo nutzt die Beispielregeln.
         (await c.PostAsync($"/api/akten/{muster}/bewerten", null)).EnsureSuccessStatusCode();

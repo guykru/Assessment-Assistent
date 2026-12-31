@@ -1,0 +1,82 @@
+id: schadsoftware-aktion
+regeln: [EVT-041, EVT-141]
+einleitung: Laut Microsoft ist das System möglicherweise nicht geschützt. Einen möglichen Befall zuerst nach den Vorgaben des Kunden melden (Erfahrungswert fleXunite). Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/get-mpthreatdetection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/update-mpsignature?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Aktion und Fehlercode ansehen
+    befehl: Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath "*[System[(EventID=1008 or EventID=1119)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Welche Aktion scheiterte, zum Beispiel Entfernen oder Quarantäne, und der Fehlercode.
+    folgen:
+      - wenn: Entfernen oder Bereinigen
+        dann: Signaturen aktualisieren
+        weiter: signaturen
+      - wenn: Quarantäne oder Zulassen
+        dann: Rechte auf die Datei prüfen
+        weiter: rechte
+  - id: funde
+    phase: ursache
+    titel: Funde und Ergebnis ansehen
+    text: Zeigt, ob ein späterer Versuch gelang.
+    befehl: Get-MpThreatDetection
+    art: liest
+  - id: herkunft
+    phase: ursache
+    titel: Klären, wie die Datei auf den Worker kam
+    text: Liegt sie in einem Benutzerprofil, einem Download oder in einer Freigabe? In einer Freigabe auch die Geräte prüfen, die darauf zugreifen (Erfahrungswert fleXunite).
+  - id: signaturen
+    phase: beheben
+    titel: Signaturen aktualisieren
+    befehl: Update-MpSignature
+    art: aendert
+    risiko: Gering. Der Befehl holt die neusten Signaturen aus der eingestellten Quelle.
+    rueckweg: Nicht nötig, Defender aktualisiert sie ohnehin laufend.
+  - id: scannen
+    phase: beheben
+    titel: Vollständig scannen
+    text: Der Scan belastet das System. Am besten ohne angemeldete Benutzer starten.
+    befehl: Start-MpScan -ScanType FullScan
+    art: aendert
+    risiko: Das System ist während des Scans langsamer. Findet Defender etwas, behandelt es den Fund sofort.
+    rueckweg: Nicht nötig, der Scan ändert keine Einstellungen.
+  - id: rechte
+    phase: beheben
+    titel: Rechte auf die Datei prüfen
+    text: Microsoft nennt fehlende Rechte als Ursache, wenn Quarantäne oder Zulassen scheitern.
+    punkte:
+      - Prüfen, ob die Datei auf einem schreibgeschützten Laufwerk oder in einer Freigabe liegt.
+      - Sie dort mit einem berechtigten Konto entfernen.
+    risiko: Die Datei nicht öffnen und nicht kopieren.
+    rueckweg: Nur aus der Sicherung.
+  - id: neu-starten
+    phase: beheben
+    titel: Den Worker neu starten
+    text: Nur ohne angemeldete Benutzer.
+    risiko: Offene Sitzungen brechen ab, nicht gespeicherte Eingaben gehen verloren.
+    rueckweg: keiner
+  - id: neu-bereitstellen
+    phase: beheben
+    titel: Worker aus dem Image neu bereitstellen
+    text: Der sicherste Weg, wenn der Worker aus einem Image kommt und die Datei nicht im Image liegt (Erfahrungswert fleXunite).
+    risiko: Was nur auf diesem Worker liegt, geht verloren, auch Spuren für eine Untersuchung.
+    rueckweg: keiner
+    nur_fuer: worker
+  - id: bereinigt
+    phase: pruefen
+    titel: Fund ist bereinigt
+    befehl: Get-MpThreatDetection
+    art: liest
+    erwartet: Kein neuer Fund seit dem Scan.

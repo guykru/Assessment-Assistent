@@ -88,7 +88,7 @@ function outlookansicht(x) {
     e.vergleich.length ? ereignistabelle('Vergleich der Worker', ['Worker', 'Abstürze', e.vergleichAddin, 'Office', 'Windows'].filter(Boolean),
       e.vergleich.map((w, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: w.abstuerze > 0 && 'betroffen', felder: [w.system, w.abstuerze, ...(e.vergleichAddin ? [w.addin || '–'] : []), w.office || '–', w.windows || '–'] })))
       : h('p', null, `${e.ohneVergleich}. Ein Vergleich ist deshalb nicht möglich.`),
-    h('h3', null, 'Nächste Schritte'), h('ol', { class: 'folge' }, e.schritte.map(s => h('li', null, s))), h('p', { class: 'leise klein' }, 'Reihenfolge: Erfahrungswert fleXunite'),
+    naechsteSchritte(x, schrittliste(e.schritte)),
     jeSystem.length > 0 && [h('h3', null, 'Zeitpunkte'), ereignistabelle('Zeitpunkte', ['Worker', 'Zeitpunkte'], jeSystem.map(([s, v], i) => ({ versteckt: i >= ZEILEN_SOFORT,
       felder: [s, zeitpunkte('', v.flatMap(w => w.zeitpunkte).sort().reverse(), summe(v.map(w => w.anzahl)))] })))]];
 }
@@ -110,7 +110,8 @@ function befundlink(x, regelId, text, sonst = '') {
 const kasten = (vor, titel, hinweise, dringend) => h('div', { class: 'verdacht' }, h('div', { class: dringend ? 'warnung' : 'leise' }, vor), h('b', { class: 'gross' }, titel),
   h('ul', { class: 'hinweise' }, hinweise.filter(Boolean).map(([art, ...inhalt]) => h('li', { class: art }, inhalt))));
 const schrittliste = schritte => h('ol', { class: 'folge' }, schritte.map(s => h('li', null, s)));
-const REIHENFOLGE = () => h('p', { class: 'leise klein' }, 'Reihenfolge: Erfahrungswert fleXunite');
+/** Gibt es eine Anleitung, stehen diese Schritte dort, zum Abhaken */
+const naechsteSchritte = (x, ...inhalt) => x.fortschritt ? '' : [h('h3', null, 'Nächste Schritte'), inhalt, h('p', { class: 'leise klein' }, 'Reihenfolge: Erfahrungswert fleXunite')];
 const einzelheitenFehlen = x => x.zusammenhang?.einzelheitenFehlen && h('p', { class: 'warnung absatz' }, 'Einzelheiten fehlen. Ein älterer Sammler hat diese Ereignisse nur gezählt. Mit Sammler 1.9 oder neuer neu lesen.');
 
 /** Ein anderer Befund kam oft kurz davor auf demselben Worker vor */
@@ -132,7 +133,7 @@ function gemeinsameUrsache(x) {
 function schritteZurUrsache(x) {
   const a = x.zusammenhang?.ausloeser.find(u => u.ablauf.length > 0);
   if (!a) return [];
-  return [h('h3', null, 'Nächste Schritte'), schrittliste([['Zuerst den Befund ', befundlink(x, a.regelId, `«${a.titel}»`, `«${a.titel}»`), ' beheben.'], 'Danach neu lesen. Verschwinden beide Befunde, war es dieselbe Ursache.', `Bleibt dieser Befund: ${x.massnahme}`]), REIHENFOLGE()];
+  return [naechsteSchritte(x, schrittliste([['Zuerst den Befund ', befundlink(x, a.regelId, `«${a.titel}»`, `«${a.titel}»`), ' beheben.'], 'Danach neu lesen. Verschwinden beide Befunde, war es dieselbe Ursache.', `Bleibt dieser Befund: ${x.massnahme}`]))];
 }
 
 // Was der Name im Ereignis bedeutet
@@ -174,8 +175,8 @@ function richtlinienansicht(x) {
     ['', 'Windows aktualisiert Richtlinien standardmässig alle 90 bis 120 Minuten.'],
     ['', `${b.treffer} von ${b.vergleichbar} ${b.vergleichbar < alle ? 'vergleichbaren Meldungen' : 'Meldungen'} kamen innert 2 Minuten nach einer Aktualisierung (Erfahrungswert fleXunite).`]]),
   quellenzeile(LAUFABSTAND.quelle, LAUFABSTAND.stand), zeitstrahl(b, x),
-  h('h3', null, 'Nächste Schritte'), schrittliste([`Auf ${b.systeme[0].system} als Administrator «gpresult /h richtlinien.html» ausführen und nachsehen, welche Richtlinie ${mehrere ? 'die Dienste' : 'den Dienst'} ${dienste} einstellt.`,
-    `Diese Einstellung auf einem ${system(x)} ausnehmen und einen halben Tag warten.`, `${mehrere ? 'Bleiben die Dienste' : 'Bleibt der Dienst'} dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr.`]), REIHENFOLGE()];
+  naechsteSchritte(x, schrittliste([`Auf ${b.systeme[0].system} als Administrator «gpresult /h richtlinien.html» ausführen und nachsehen, welche Richtlinie ${mehrere ? 'die Dienste' : 'den Dienst'} ${dienste} einstellt.`,
+    `Diese Einstellung auf einem ${system(x)} ausnehmen und einen halben Tag warten.`, `${mehrere ? 'Bleiben die Dienste' : 'Bleibt der Dienst'} dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr.`]))];
 }
 
 /** 12 Stunden je System: Striche für die Aktualisierung, Punkte für die Meldung. Die Lage in Prozent hält die Schrift auf jeder Breite gleich gross. */
@@ -202,7 +203,7 @@ function codeansicht(liste, x, muster = []) {
     return [kasten(u ? 'Mögliche Ursache' : 'Ursache offen', u?.titel || `Fehler ${code}`, [
       ['', `Fehler ${code} ${alle === 1 ? 'im Ereignis' : bei(eigene)}, auf ${systeme(x, new Set(eigene.map(v => v.system)).size)}.`],
       u ? ['', u.text] : ['offen', 'Zu diesem Code ist keine Ursache hinterlegt.'], ...angaben(eigene)], !u),
-    u && quellenzeile(u.quelle, u.geprueftAm), u?.schritte.length > 0 && [h('h3', null, 'Nächste Schritte'), schrittliste(u.schritte), REIHENFOLGE()]];
+    u && quellenzeile(u.quelle, u.geprueftAm), u?.schritte.length > 0 && naechsteSchritte(x, schrittliste(u.schritte))];
   });
   const rest = ohne.length > 0 ? angaben(ohne).filter(Boolean) : [];
   const quer = mit.length + (ohne.length > 0) > 1 && musterpunkt(muster);
@@ -229,7 +230,7 @@ function neustartansicht(x) {
   h('h3', null, 'Zeitpunkte'), ereignistabelle('Zeitpunkte', [system(x), 'Neustart', 'Wie es dazu kam', 'Bis 10 Minuten davor'], z.vorfaelle.map((v, i) => ({ versteckt: i >= ZEILEN_SOFORT,
     felder: [v.system, uhrzeit(v.zeit), [NEUSTART[v.grund] ?? v.grund, v.code && ` ${v.code}`], davor(v)] }))),
   alle > z.vorfaelle.length && h('p', { class: 'leise klein' }, `Von ${alle} Neustarts sind hier die ${z.vorfaelle.length} neusten mit bekanntem Zeitpunkt.`),
-  h('h3', null, 'Nächste Schritte'), schritte.map(([art, liste]) => [schritte.length > 1 && h('p', { class: 'absatz' }, h('b', null, art), ` (${worker(liste)})`), schrittliste(liste[0].ursache?.schritte ?? [x.massnahme])]), REIHENFOLGE()]];
+  naechsteSchritte(x, schritte.map(([art, liste]) => [schritte.length > 1 && h('p', { class: 'absatz' }, h('b', null, art), ` (${worker(liste)})`), schrittliste(liste[0].ursache?.schritte ?? [x.massnahme])]))]];
 }
 
 const BEHOBEN = { Quarantäne: 'in Quarantäne', Entfernen: 'entfernt', Bereinigen: 'bereinigt' };
@@ -247,7 +248,7 @@ function fundansicht(x) {
   h('h3', null, 'Funde'), ereignistabelle('Funde', ['Fund', system(x), 'Zuletzt', 'Ergebnis'], funde.map((f, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: !f.bereinigt && 'betroffen',
     felder: [[f.name, f.einstufung && h('div', { class: 'leise' }, f.einstufung)], aufzaehlung(f.worker, 5), uhrzeit(f.zuletzt) || '–', h('span', { class: f.bereinigt ? 'gut' : 'warnung' }, f.bereinigt ? `✓ ${ergebnis(f)}` : 'nicht bereinigt')] }))),
   h('p', { class: 'leise klein' }, `Pfad, Dateiname und Benutzer liest der Sammler absichtlich nicht. Sie stehen im Schutzverlauf auf dem ${system(x)}.`),
-  h('h3', null, 'Nächste Schritte'), schrittliste(schritte), REIHENFOLGE()];
+  naechsteSchritte(x, schrittliste(schritte))];
 }
 
 /** Alles zu einem Programm mit seinem Modul */

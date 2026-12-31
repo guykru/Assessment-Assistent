@@ -1,0 +1,143 @@
+id: gpo-nicht-verarbeitet
+regeln: [EVT-033, EVT-133]
+einleitung: Der Fehlercode im Ereignis zeigt, ob es an Anmeldung, Namensauflösung, Firewall, Rechten oder Uhrzeit liegt. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/service-overview-and-network-port-requirements
+    stand_der_quelle: 2026-12-11
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/ja-jp/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings
+    stand_der_quelle: 2026-11-26
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Ereignis und Zeitpunkte ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-GroupPolicy'] and (EventID=1006 or EventID=1030 or EventID=1053 or EventID=1097)]]" -MaxEvents 10 | Format-List TimeCreated, Id, Message
+    art: liest
+    folgen:
+      - wenn: "1097"
+        dann: Uhrzeit prüfen
+        weiter: uhrzeit
+      - wenn: "1030"
+        dann: Namensauflösung und Verbindung prüfen
+        weiter: name
+      - wenn: 1006 oder 1053
+        dann: Fehlercode ansehen, weiter mit dem nächsten Schritt
+  - id: code
+    phase: ursache
+    titel: Fehlercode ansehen
+    text: In der Ereignisanzeige das Ereignis öffnen, Register «Details».
+    folgen:
+      - wenn: 5 oder 49
+        dann: Kennwort und Dienste berichtigen
+        weiter: kennwort
+      - wenn: 258 oder 1355
+        dann: Namensauflösung prüfen
+        weiter: name
+      - wenn: "1727"
+        dann: Verbindung zum Domänencontroller prüfen
+        weiter: verbindung
+      - wenn: "525"
+        dann: Leserecht berichtigen
+        weiter: leserecht
+      - wenn: "14"
+        dann: Windows hatte zu wenig Speicher. Im Protokoll «System» nach Meldungen zum Speicher suchen
+  - id: name
+    phase: ursache
+    titel: Namensauflösung prüfen
+    eingaben:
+      - name: eintrag
+        text: _ldap._tcp. und direkt danach der Name der Domäne
+    befehl: Resolve-DnsName -Name {eintrag} -Type SRV
+    art: liest
+    erwartet: Die richtigen Domänencontroller.
+    folgen:
+      - wenn: Kein oder ein falscher Eintrag
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: verbindung
+    phase: ursache
+    titel: Verbindung zum Domänencontroller prüfen
+    text: Port 389 gehört zu LDAP.
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+    befehl: Test-NetConnection -ComputerName {controller} -Port 389
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: uhrzeit
+    phase: ursache
+    titel: Uhrzeit prüfen
+    text: Uhrzeit und Zeitzone mit dem Domänencontroller vergleichen. Mehr als fünf Minuten Unterschied verhindern die Anmeldung.
+    befehl: w32tm /query /status
+    art: liest
+    erwartet: Die Quelle ist ein Domänencontroller oder der Zeitserver der Domäne.
+    folgen:
+      - wenn: Mehr als fünf Minuten Unterschied
+        dann: Uhrzeit abgleichen
+        weiter: uhrzeit-abgleichen
+  - id: kennwort
+    phase: beheben
+    titel: Kennwort und Dienste berichtigen
+    text: Code 49 und 5 deuten auf ein Kennwort, das während der Anmeldung abgelaufen ist, 5 auch auf fehlende Rechte.
+    punkte:
+      - Der betroffene Benutzer ändert sein Kennwort, sperrt danach die Sitzung und entsperrt sie wieder.
+      - Prüfen, ob ein Dienst mit diesem Konto läuft, und dort das neue Kennwort eintragen.
+    risiko: Dienste und Aufgaben mit dem alten Kennwort laufen nicht mehr.
+    rueckweg: Nicht nötig, das neue Kennwort überall eintragen, wo das Konto benutzt wird.
+  - id: netz
+    phase: beheben
+    titel: DNS und Firewall berichtigen
+    punkte:
+      - Den Worker nur auf DNS-Server der Domäne zeigen lassen.
+      - Die Firewall zwischen Worker und Domänencontroller prüfen und die nötigen Ports freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Die bisherigen DNS-Server wieder eintragen, die Freigabe entfernen.
+  - id: leserecht
+    phase: beheben
+    titel: Leserecht berichtigen
+    text: Benutzer und Computer brauchen Leserecht auf die Organisationseinheit, in der ihr Konto liegt.
+    risiko: Rechte im Active Directory wirken auf alle Objekte darunter. Nur «Lesen» vergeben.
+    rueckweg: Das ergänzte Recht wieder entfernen.
+  - id: uhrzeit-abgleichen
+    phase: beheben
+    titel: Uhrzeit abgleichen
+    text: Bei falscher Zeitzone zuerst diese berichtigen.
+    befehl: w32tm /resync
+    art: aendert
+    risiko: Die Uhr springt. Programme, die mit der Zeit rechnen, können das bemerken.
+    rueckweg: keiner
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: aktualisieren
+    phase: beheben
+    titel: Richtlinien neu anwenden
+    befehl: gpupdate /force
+    art: aendert
+    risiko: Windows wendet alle Richtlinien neu an. Einzelne verlangen eine Abmeldung oder einen Neustart.
+    rueckweg: Nicht nötig, Windows wendet Richtlinien ohnehin regelmässig an.
+  - id: beobachten
+    phase: pruefen
+    titel: Meldung bleibt aus
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-GroupPolicy'] and (EventID=1006 or EventID=1030 or EventID=1053 or EventID=1097)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

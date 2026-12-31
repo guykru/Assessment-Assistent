@@ -1,0 +1,85 @@
+id: dateisystem
+regeln: [EVT-026, EVT-126]
+einleitung: Zuerst sichern, dann prüfen, dann reparieren. Microsoft verlangt die Sicherung vor jeder Reparatur. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
+    stand_der_quelle: 2026-11-12
+  - adresse: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/chkdsk
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: sichern
+    phase: vorbereiten
+    titel: Wichtige Daten sichern
+    text: Prüfen, ob eine aktuelle Sicherung besteht und sich wiederherstellen lässt.
+  - id: ereignis
+    phase: ursache
+    titel: Laufwerk ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and EventID=55]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Welches Laufwerk beschädigt ist.
+  - id: pruefen-lesend
+    phase: ursache
+    titel: Laufwerk prüfen, ohne etwas zu ändern
+    text: Ohne weitere Angaben zeigt «chkdsk» nur den Zustand.
+    eingaben:
+      - name: laufwerk
+        text: "Laufwerk, zum Beispiel D:"
+    befehl: chkdsk {laufwerk}
+    art: liest
+    erwartet: Keine Fehler gefunden.
+    folgen:
+      - wenn: Fehler gefunden
+        dann: Laufwerk reparieren
+        weiter: reparieren
+      - wenn: Keine Fehler
+        dann: Datenträger und Treiber prüfen
+        weiter: hardware
+  - id: neu-bereitstellen
+    phase: beheben
+    titel: Worker aus dem Image neu bereitstellen
+    text: "Statt der Reparatur, wenn der Worker aus einem Image kommt. Trifft es alle Worker, ist das Image beschädigt: Es neu erstellen."
+    risiko: Was nur auf diesem Worker liegt, geht verloren.
+    rueckweg: keiner
+    nur_fuer: worker
+  - id: reparieren
+    phase: beheben
+    titel: Laufwerk reparieren
+    text: In einem Wartungsfenster. Das Laufwerk ist solange nicht erreichbar. Beim Laufwerk von Windows bietet «chkdsk» an, beim nächsten Start zu prüfen.
+    eingaben:
+      - name: laufwerk
+        text: "Laufwerk, zum Beispiel D:"
+    befehl: chkdsk {laufwerk} /f /r
+    art: aendert
+    risiko: Die Reparatur kann Stunden dauern, und beschädigte Dateien können danach fehlen. Nur mit Sicherung.
+    rueckweg: keiner
+  - id: hardware
+    phase: beheben
+    titel: Datenträger und Treiber prüfen
+    punkte:
+      - Beim Speichersystem oder Hypervisor nach Fehlern des Datenträgers suchen.
+      - Treiber und Firmware des Controllers aktualisieren.
+      - Filtertreiber, zum Beispiel von Virenschutz oder Sicherung, aktualisieren oder entfernen.
+    risiko: Eine neue Firmware kann die Verbindung zum Speicher unterbrechen. Vorher sichern.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: erneut-pruefen
+    phase: pruefen
+    titel: Laufwerk erneut prüfen
+    eingaben:
+      - name: laufwerk
+        text: "Laufwerk, zum Beispiel D:"
+    befehl: chkdsk {laufwerk}
+    art: liest
+    erwartet: Keine Fehler gefunden.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and EventID=55]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
+    folgen:
+      - wenn: Kommt wieder
+        dann: Datenträger und Treiber prüfen
+        weiter: hardware

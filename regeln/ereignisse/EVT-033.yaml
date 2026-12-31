@@ -1,0 +1,13 @@
+id: EVT-033
+titel: Gruppenrichtlinien nicht verarbeitet
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Microsoft-Windows-GroupPolicy/1006, Microsoft-Windows-GroupPolicy/1030, Microsoft-Windows-GroupPolicy/1053, Microsoft-Windows-GroupPolicy/1097]
+protokoll: System
+ab: schwelle
+zaehlweise: hoechste
+schwere: mittel
+begruendung: Der Worker konnte sich nicht am Verzeichnis anmelden oder Benutzer und Computerkonto nicht zuordnen. Einstellungen aus Gruppenrichtlinien fehlen dann möglicherweise.
+massnahme: Fehlercode in den Einzelheiten des Ereignisses ansehen. Danach Uhrzeit, Namensauflösung und Verbindung zum Domänencontroller prüfen, bei 1006 auch das Kennwort der betroffenen Anmeldung.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+stand_der_quelle: 2026-12-01

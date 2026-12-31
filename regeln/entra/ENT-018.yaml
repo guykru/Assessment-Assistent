@@ -1,0 +1,22 @@
+id: ENT-018
+titel: Übertragung der Anmeldung auf andere Geräte ist nicht gesperrt
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/UebertragungGesperrt/Wert
+vergleich: gleich
+sollwert: "Ja"
+einzelheiten: mandant/UebertragungGesperrt/Ausnahmen
+anzeige:
+  name: Übertragung der Anmeldung gesperrt
+schwere: tief
+begruendung: 'Benutzer können eine Anmeldung vom PC auf ein Mobilgerät übertragen, auch auf ein nicht verwaltetes. Microsoft empfiehlt die Sperre als Schutz vor gestohlenen Anmeldungen, nennt sie an anderer Stelle aber eine Wahl.'
+massnahme: 'Die Übertragung per bedingtem Zugriff sperren, wenn Benutzer keine privaten Geräte verwenden sollen.'
+schritte:
+  - 'Klären, ob Benutzer die Übertragung brauchen, zum Beispiel um Outlook auf dem Mobiltelefon einzurichten.'
+  - 'Unter «Entra ID > Conditional Access > Policies» eine Richtlinie für alle Benutzer und alle Ressourcen anlegen. Unter «Conditions > Authentication Flows» «Authentication transfer» wählen und «Block access» setzen.'
+  - 'Mit «Report-only» beginnen, die Notfallkonten ausnehmen und danach auf «On» stellen.'
+risiko: 'Benutzer müssen sich auf dem Mobilgerät neu anmelden statt einen Code zu scannen. Ohne ausgenommene Notfallkonten sperrt ein Fehler in der Richtlinie alle aus.'
+pruefbefehl: 'Get-MgIdentityConditionalAccessPolicy | Select-Object DisplayName, State'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+stand_der_quelle: 2026-11-16

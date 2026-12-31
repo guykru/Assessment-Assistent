@@ -1,0 +1,34 @@
+id: demo-dienst
+regeln: [DEMO-EVT-006]
+einleitung: Erfundenes Beispiel. Alle Befehle auf einem betroffenen Worker als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://example.com/anleitung-dienst
+    stand_der_quelle: 2026-12-26
+schritte:
+  - id: zustand
+    phase: ursache
+    titel: Zustand des Dienstes ansehen
+    befehl: Get-Service -DisplayName {dienst} | Select-Object Status, StartType
+    art: liest
+    erwartet: Running
+    folgen:
+      - wenn: Running
+        dann: Der Dienst hat sich erholt, weiter beobachten
+        weiter: laeuft
+      - wenn: Stopped
+        dann: Dienst starten
+        weiter: starten
+  - id: starten
+    phase: beheben
+    titel: Dienst starten
+    befehl: Start-Service -DisplayName {dienst}
+    art: aendert
+    risiko: Der Dienst kann sofort wieder ausfallen.
+    rueckweg: Den Dienst mit «Stop-Service» wieder anhalten.
+  - id: laeuft
+    phase: pruefen
+    titel: Dienst läuft
+    befehl: Get-Service -DisplayName {dienst}
+    art: liest
+    erwartet: Running, auch nach dem nächsten Neustart.

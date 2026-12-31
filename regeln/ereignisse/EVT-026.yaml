@@ -2,7 +2,8 @@ id: EVT-026
 titel: Dateisystem beschädigt
 bereich: ereignis
 gilt_fuer: citrix-worker
-ereignis: [Ntfs/55, Microsoft-Windows-Ntfs/55]
+ereignis: [Ntfs/55, Microsoft-Windows-Ntfs/55, Ntfs/98, Microsoft-Windows-Ntfs/98]
+protokoll: System
 ab: 1
 schwere: hoch
 begruendung: Dateien auf dem Laufwerk können unlesbar sein.

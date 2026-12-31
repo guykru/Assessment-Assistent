@@ -42,7 +42,7 @@ aufgaben:
   - id: virenschutz
     titel: Virenschutz ganz einschalten
     wendung: das Einschalten des ganzen Virenschutzes
-    regeln: [DEF-001, DEF-008, DEF-009, DEF-010, DEF-019, EVT-043, EVT-143]
+    regeln: [DEF-001, DEF-008, DEF-009, DEF-010, DEF-019, DEF-029, EVT-043, EVT-143]
     aufwand: klein
     schritte:
       - Klären, wer Teile des Schutzes ausgeschaltet hat und warum.
@@ -59,7 +59,7 @@ aufgaben:
   - id: defender-einstellungen
     titel: Defender-Einstellungen anpassen
     wendung: das Anpassen der Defender-Einstellungen
-    regeln: [DEF-002, DEF-011, DEF-012, DEF-013, DEF-014, DEF-015, DEF-016, DEF-020, DEF-025, DEF-026]
+    regeln: [DEF-002, DEF-011, DEF-012, DEF-013, DEF-014, DEF-015, DEF-016, DEF-020, DEF-025, DEF-026, DEF-027, DEF-028]
     schritte:
       - Was es als Überwachungsmodus gibt, zuerst so einschalten und die Meldungen prüfen.
       - Die übrigen Einstellungen auf einem System setzen und mit einer Testgruppe prüfen.
@@ -114,7 +114,7 @@ aufgaben:
   - id: fslogix-einstellungen
     titel: FSLogix-Einstellungen anpassen
     wendung: das Anpassen der FSLogix-Einstellungen
-    regeln: [FSL-002, FSL-004, FSL-005, FSL-006, FSL-007, FSL-008, FSL-010, FSL-011, FSL-012, FSL-014, FSL-015]
+    regeln: [FSL-002, FSL-004, FSL-005, FSL-006, FSL-007, FSL-008, FSL-010, FSL-011, FSL-012, FSL-014, FSL-015, FSL-016, FSL-017, FSL-018, FSL-019, DEF-030]
     schritte:
       - Klären, ob die Abweichungen gewollt sind.
       - Die Einstellungen auf einem Worker anpassen und An- und Abmeldung mit einer Testgruppe prüfen.
@@ -162,7 +162,7 @@ aufgaben:
   - id: entra-anmeldung
     titel: Anmeldung am Mandanten absichern
     wendung: das Absichern der Anmeldung am Mandanten
-    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-015]
+    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-015, ENT-018, ENT-019]
     schritte:
       - Notfallkonten festlegen und von den neuen Richtlinien ausnehmen.
       - Richtlinien für bedingten Zugriff zuerst nur im Berichtsmodus einschalten und die Folgen prüfen.
@@ -170,7 +170,7 @@ aufgaben:
   - id: entra-administratoren
     titel: Administratoren im Mandanten aufräumen
     wendung: das Aufräumen der Administratoren im Mandanten
-    regeln: [ENT-006, ENT-007, ENT-008, ENT-009]
+    regeln: [ENT-006, ENT-007, ENT-008, ENT-009, ENT-017]
     schritte:
       - Zwei Notfallkonten nur in der Cloud anlegen und die Anmeldung prüfen.
       - Zu jedem Konto mit hohen Rechten klären, ob eine kleinere Rolle genügt.
@@ -235,7 +235,7 @@ aufgaben:
       - Programm aktualisieren, Sitzungen besser verteilen oder Arbeitsspeicher erhöhen.
   - id: datentraeger
     titel: Datenträger und Dateisystem prüfen
-    regeln: [EVT-025, EVT-026, EVT-125, EVT-126]
+    regeln: [EVT-025, EVT-026, EVT-028, EVT-125, EVT-126, EVT-128]
     aufwand: mittel
     schritte:
       - Prüfen, ob eine aktuelle Sicherung vorhanden ist.
@@ -247,11 +247,18 @@ aufgaben:
       - Das Dateisystem in einem Wartungsfenster prüfen und danach neu lesen.
   - id: domaene
     titel: Verbindung zur Domäne prüfen
-    regeln: [EVT-030, EVT-031, EVT-130, EVT-131, DEMO-EVT-007]
+    regeln: [EVT-030, EVT-031, EVT-033, EVT-034, EVT-130, EVT-131, EVT-133, EVT-134, DEMO-EVT-007]
     aufwand: mittel
     schritte:
       - Prüfen, ob die Fehler kurz nach dem Start auftreten.
       - Namensauflösung und Erreichbarkeit der Domänencontroller auf einem betroffenen System prüfen.
+  - id: ports
+    titel: Programme mit zu vielen Verbindungen finden
+    regeln: [EVT-029, EVT-129]
+    aufwand: mittel
+    schritte:
+      - Zu den genannten Zeiten auf einem betroffenen System nachsehen, welches Programm die meisten Verbindungen offen hält.
+      - Das Programm aktualisieren oder den Hersteller fragen und danach neu lesen.
   - id: richtlinien-einstellungen
     titel: Einstellungen aus Gruppenrichtlinien berichtigen
     regeln: [EVT-032, EVT-132, DEMO-EVT-016]

@@ -1,0 +1,42 @@
+id: DEF-028
+titel: Schutzregel gegen dauerhafte WMI-Einträge blockiert nicht
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: asr/e6db77e5-3df2-4cf1-b95a-636979351e5b
+vergleich: gleich
+sollwert: Blockiert
+standardwert: Aus
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+  - pfad: version/Windows/Build
+    # Die Referenz nennt Windows 10 ab Version 1903 und Windows Server ab Version 1903, also nicht Windows Server 2019 (Build 17763) und älter.
+    vergleich: fehlt_muster
+    sollwert:
+      - '10.0.9200*'
+      - '10.0.9600*'
+      - '10.0.10240*'
+      - '10.0.10586*'
+      - '10.0.14393*'
+      - '10.0.15063*'
+      - '10.0.16299*'
+      - '10.0.17134*'
+      - '10.0.17763*'
+anzeige:
+  name: Schutz vor dauerhaften WMI-Einträgen
+schwere: mittel
+begruendung: Schadsoftware kann sich über WMI-Ereignisse dauerhaft festsetzen, ohne eine Datei abzulegen. Die Regel verhindert das. Sie gehört zu den Standardregeln von Microsoft.
+massnahme: Regel «Block persistence through WMI event subscription» zuerst auf «Audit», danach auf «Block» stellen. Mit Configuration Manager vorher ausgiebig testen.
+schritte:
+  - 'Die Regel «Block persistence through WMI event subscription» zuerst auf «Audit» stellen, mit der Kennung e6db77e5-3df2-4cf1-b95a-636979351e5b.'
+  - 'Klären, ob die Systeme mit Configuration Manager verwaltet sind. Dessen Client nutzt WMI stark, Microsoft rät dort zu ausgiebigen Tests.'
+  - 'Einige Tage auswerten, welche Programme betroffen wären, danach auf «Block» stellen.'
+risiko: 'Verwaltung und Überwachung, die WMI nutzen, können gestört werden, besonders der Client von Configuration Manager.'
+pruefbefehl: 'Get-MpPreference | Select-Object AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
+stand_der_quelle: 2026-12-19
+herkunft:
+  richtlinie: Windows Defender Exploit Guard\ASR\Rules\e6db77e5-3df2-4cf1-b95a-636979351e5b
+  mdm: AttackSurfaceReductionRules\e6db77e5-3df2-4cf1-b95a-636979351e5b

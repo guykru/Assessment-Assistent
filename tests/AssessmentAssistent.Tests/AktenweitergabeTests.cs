@@ -29,6 +29,7 @@ public sealed class Quellbestand : IDisposable
         new Berichtswahl(Test.Db).Setze(Id, Berichtswahl.Ballast, false);
         new Einstellungen(Test.Db).Speichern(new(7, 77));
         Analysiere();
+        new Behebungen(Test.Db).Setze(Id, Regel, "erster-schritt", true);
         foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
         Datei = Ausgeben(Test.Db, Id);
         var kopie = Path.Combine(Path.GetDirectoryName(Test.Db.Datei)!, "kopie.db");
@@ -91,6 +92,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
         ["bewertung"] = "akte_id=$1", ["ergebnis"] = "bewertung_id IN (SELECT id FROM bewertung WHERE akte_id=$1)", ["bearbeitung"] = "akte_id=$1", ["auswahl"] = "akte_id=$1",
         ["ki_hinweis"] = "akte_id=$1", ["bericht"] = "akte_id=$1", ["nicht_im_bericht"] = "akte_id=$1",
         ["ki_uebertragung"] = "akte_id=$1", ["ki_uebertragung_import"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)", ["ki_analyse"] = "akte_id=$1", ["ki_frage"] = "ki_analyse_id IN (SELECT id FROM ki_analyse WHERE akte_id=$1)",
+        ["behebung"] = "akte_id=$1", ["behebung_schritt"] = "akte_id=$1", ["behebung_vorher"] = "akte_id=$1",
     };
 
     private readonly TestDatenbank _ziel = new();
@@ -149,6 +151,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
             Daten = new Importe(db).Daten(id), Importe = new Importe(db).Alle(id).Select(i => i with { Id = 0 }), Abgewaehlt = new Berichtswahl(db).Abgewaehlt(id),
             Ki = db.Lesen(v => v.Lies("SELECT quelle, ereignis_id, ursache, empfehlung, modell, am, uebernommen FROM ki_hinweis WHERE akte_id=$1 ORDER BY id", r => string.Join("|", Enumerable.Range(0, 7).Select(r.GetValue)), id)),
             Uebertragen = new KiUebertragungen(db).Alle(id).Select(u => u with { Id = 0 }), Analyse = db.Lesen(v => KiAnalysen.Alle(v, id)).Select(a => a with { Id = 0 }),
+            Behebungen = new Behebungen(db).Alle(id).OrderBy(b => b.Key),
             Voll = sammler.Sammle(id, Berichtsart.Voll),
         });
         return text;
@@ -350,6 +353,14 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE akte SET stand='7'")]
     [InlineData("UPDATE akte SET erstellt='gestern'")]
     [InlineData("UPDATE akte SET ki_erlaubt='ja'")]
+    [InlineData("UPDATE behebung SET begonnen='x'")]
+    [InlineData("UPDATE behebung_schritt SET am='x'")]
+    [InlineData("UPDATE behebung_schritt SET schritt='<b>'")]
+    [InlineData("UPDATE behebung_schritt SET schritt=printf('%081d', 0)")]
+    [InlineData("UPDATE behebung_schritt SET regel_id='XXX'")]
+    [InlineData("UPDATE behebung_vorher SET gelesen='x'")]
+    [InlineData("UPDATE behebung_vorher SET rolle='Drucker'")]
+    [InlineData("UPDATE behebung_vorher SET import_sha256='x'")]
     [InlineData("UPDATE import SET modus='Fremd'")]
     [InlineData("UPDATE import SET importiert='x'")]
     [InlineData("UPDATE bereich SET nicht_lesbar='{'")]

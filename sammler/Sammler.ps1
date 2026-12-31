@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.14'
+$script:Version = '1.15'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -2551,7 +2551,7 @@ function Show-Text([hashtable]$Auftrag) {
 # =====================================================================
 
 function Get-Fensteraufbau {
-    @'
+    (@'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="fleXunite Sammler" Width="900" Height="740" MinWidth="780" MinHeight="560" WindowStartupLocation="CenterScreen"
         Background="#0B0E09" Foreground="#EDF1E8" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
@@ -2620,7 +2620,10 @@ function Get-Fensteraufbau {
     </Rectangle>
 
     <DockPanel Grid.Row="0" Margin="32,20,32,0">
-      <Image x:Name="Logo" DockPanel.Dock="Right" Width="129" VerticalAlignment="Top" Margin="24,4,0,0" AutomationProperties.Name="fleXunite"/>
+      <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top" Margin="24,4,0,0">
+        <Image x:Name="Logo" Width="129" AutomationProperties.Name="fleXunite"/>
+        <TextBlock x:Name="Fassung" Text="Version {VERSION}" Foreground="#9AA58D" FontSize="12.5" HorizontalAlignment="Right" Margin="0,6,0,0"/>
+      </StackPanel>
       <StackPanel>
         <TextBlock x:Name="Titel" FontSize="27" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <TextBlock x:Name="Untertitel" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
@@ -2768,7 +2771,7 @@ function Get-Fensteraufbau {
     </Border>
   </Grid>
 </Window>
-'@
+'@) -replace '\{VERSION\}', $script:Version
 }
 
 # Eine Zeile der Liste: Kreis mit Linie, Bereich, rechts die Quellen oder der Stand

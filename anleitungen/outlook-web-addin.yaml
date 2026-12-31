@@ -1,0 +1,59 @@
+id: outlook-web-addin
+regeln: [EVT-004]
+einleitung: Betroffen sind Web-Add-ins, die auf Ereignisse in Outlook reagieren, zum Beispiel beim Schreiben einer Nachricht.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/office/dev/add-ins/testing/troubleshoot-event-based-and-spam-reporting-add-ins
+    stand_der_quelle: 2026-10-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Meldung ansehen
+    text: Wichtig sind die Einträge der Stufe «Fehler». Die übrigen sind Angaben zum Ablauf (Erfahrungswert fleXunite).
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Outlook'] and EventID=63]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Name des Add-ins und die Meldung dazu.
+  - id: version
+    phase: ursache
+    titel: Version von Outlook prüfen
+    text: In Outlook unter «Datei», «Office-Konto». Vor Version 2403 (Build 17425.20000) führt das klassische Outlook nur älteres JavaScript aus. Neuere Add-ins laufen dort in eine Zeitüberschreitung oder laden nicht.
+    folgen:
+      - wenn: Älter als 2403
+        dann: Office aktualisieren
+        weiter: office
+      - wenn: Neuer
+        dann: Add-in mit dem Hersteller prüfen
+        weiter: hersteller
+  - id: office
+    phase: beheben
+    titel: Office aktualisieren
+    punkte:
+      - Office auf eine Version ab 2403 bringen und auf einem Worker testen.
+    risiko: Add-ins und Fachanwendungen zuerst mit der neuen Version testen.
+    rueckweg: Die vorherige Version von Office wieder bereitstellen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: hersteller
+    phase: beheben
+    titel: Add-in mit dem Hersteller prüfen
+    punkte:
+      - Add-in, Meldung und Version von Outlook dem Hersteller melden.
+      - Kommt eine neue Fassung und Outlook zeigt noch die alte, Outlook schliessen und den Zwischenspeicher von Office leeren.
+    risiko: Nach dem Leeren lädt Outlook alle Web-Add-ins neu.
+    rueckweg: Nicht nötig, der Zwischenspeicher füllt sich von selbst.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Outlook'] and EventID=63]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag der Stufe «Fehler», der jünger ist als die Änderung.

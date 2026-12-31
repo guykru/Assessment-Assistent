@@ -30,7 +30,7 @@ public sealed class KontenbefundeTests
     [Fact]
     public void Richtlinien_Anwendungen_und_Ausnahmen_sind_keine_Konten()
     {
-        Assert.Equal(["AD-003", "AD-004", "AD-005", "AD-006", "AD-007", "AD-008", "AD-009", "AD-010", "AD-011", "AD-012", "ENT-006", "ENT-008", "ENT-009"], Satz.Regeln.Where(Kontenbefunde.NenntKonten).Select(r => r.Id));
+        Assert.Equal(["AD-003", "AD-004", "AD-005", "AD-006", "AD-007", "AD-008", "AD-009", "AD-010", "AD-011", "AD-012", "ENT-006", "ENT-008", "ENT-009", "ENT-017"], Satz.Regeln.Where(Kontenbefunde.NenntKonten).Select(r => r.Id));
         Assert.False(Kontenbefunde.Rechne([Befund("AD-005", ("MGMT-01", ["Basis"])), Befund("AD-014", ("MGMT-01", ["Basis"]))]).ContainsKey("AD-014"));
     }
 }

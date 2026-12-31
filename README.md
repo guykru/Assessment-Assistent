@@ -85,7 +85,7 @@ Aus Ereignissen kommen keine Benutzernamen, Texte und Dokumentnamen ins ZIP. Ken
 
 ### Welche Version es braucht
 
-Die App liest auch ZIP älterer Sammler. Dann fehlen einzelne Angaben:
+Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sammlers auch in seinem Fenster. Die App liest auch ZIP älterer Sammler. Dann fehlen einzelne Angaben:
 
 | Sammler ab | Neu dabei |
 |---|---|
@@ -122,7 +122,7 @@ Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers.
 
-Bisher gibt es 122 Regeln: 44 zu Ereignissen (25 für Worker, 19 für gewöhnliche Server), 47 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 16 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
+Bisher gibt es 141 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
 
 ### Ereignisse
 
@@ -131,6 +131,12 @@ Zu Abstürzen, Neustarts, Diensten, VDA und Schadsoftware zeigt die App Zeitpunk
 ![Befund «Unerwarteter Neustart» mit wahrscheinlich beteiligter Ursache](docs/bilder/readme/app-ereignis.png)
 
 **Muster:** Die App erkennt, ob ein Ereignis regelmässig, kurz nach dem Start, einmal je Benutzer oder kurz nach der Aktualisierung der Gruppenrichtlinien kommt, und zeigt es auf einem Zeitstrahl. Ein Muster ist eine Beobachtung, kein Beweis.
+
+### Anleitungen
+
+Jeder Befund zu Ereignissen führt Schritt für Schritt zur Lösung: Ursache finden, beheben, prüfen, neu lesen. Befehle lassen sich kopieren und sind als «liest nur» oder «ändert» gekennzeichnet. Die App führt keinen aus. Häkchen bleiben in der Akte, abgehakt heisst nicht behoben. Aufbau: [anleitungen/LIESMICH.md](anleitungen/LIESMICH.md)
+
+![Anleitung zu einem Befund mit Schritten zum Abhaken](docs/bilder/readme/app-anleitung.png)
 
 ### Umgebung, Programme und Betrieb
 

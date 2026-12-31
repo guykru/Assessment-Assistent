@@ -1,0 +1,60 @@
+id: profil-in-gebrauch
+regeln: [EVT-011]
+einleitung: "Das Verhalten von Windows ist vorgesehen: Es schliesst das Profil selbst. Zu untersuchen ist laut Microsoft das Programm, das im Ereignis steht. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen."
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/event-1530-application-log
+    stand_der_quelle: 2026-11-17
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Programm im Ereignis ansehen
+    text: Hinter «Process» stehen Nummer und Pfad des Programms. Die Meldung enthält auch Kennungen von Benutzern, sie nicht weitergeben.
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and EventID=1530]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Meist dasselbe Programm.
+    folgen:
+      - wenn: Programm eines anderen Herstellers
+        dann: Programm aktualisieren
+        weiter: aktualisieren
+      - wenn: Dienst, der unter einem Benutzerkonto läuft
+        dann: Konto des Dienstes prüfen
+        weiter: dienstkonto
+  - id: folgen-pruefen
+    phase: ursache
+    titel: Folgen für die Benutzer prüfen
+    text: Fehlen nach der Anmeldung Einstellungen, oder dauert die Abmeldung lange? Ist beides nicht der Fall, lässt sich der Befund mit einer Begründung bewusst akzeptieren (Erfahrungswert fleXunite).
+  - id: aktualisieren
+    phase: beheben
+    titel: Programm aktualisieren
+    punkte:
+      - Die neuste Version des genannten Programms installieren und auf einem Worker testen.
+      - "Hilft das nicht, den Hersteller auf Ereignis 1530 hinweisen: Sein Programm gibt die Registry des Benutzers beim Abmelden nicht frei."
+    risiko: Eine neue Version kann sich anders verhalten. Zuerst auf einem Worker testen.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: dienstkonto
+    phase: beheben
+    titel: Konto des Dienstes prüfen
+    text: Läuft ein Dienst unter dem Konto, mit dem sich auch jemand anmeldet, hält er dessen Profil offen.
+    punkte:
+      - Dem Dienst ein eigenes Konto geben, mit dem sich sonst niemand anmeldet.
+    risiko: Dem neuen Konto können Rechte fehlen, dann startet der Dienst nicht.
+    rueckweg: Das bisherige Konto wieder eintragen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: beobachten
+    phase: pruefen
+    titel: Nach einigen Abmeldungen prüfen
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and EventID=1530]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
