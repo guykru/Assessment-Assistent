@@ -35,7 +35,7 @@ function ereigniskarte(s, id) {
 }
 
 async function seiteVerwalten(_, id) {
-  const [kopf, b, importe, { demo }] = await Promise.all([...['kopf', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand')]);
+  const [kopf, b, importe, uebertragungen, { demo }] = await Promise.all([...['kopf', 'befunde', 'importe', 'ki-uebertragungen'].map(teil => api(`akten/${id}/${teil}`)), api('zustand')]);
   const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen', bewertet = kopf.offen !== null, neu = h('div'), loeschen = h('div');
   const neuBewerten = e => versuche(neu, async () => { await api(`akten/${id}/bewerten`, 'POST'); await zeige(); }, e.currentTarget);
   const frage = () => rueckfrage(loeschen, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
@@ -45,6 +45,7 @@ async function seiteVerwalten(_, id) {
     !offen && h('p', { class: 'karte breit' }, 'Die Akte ist abgeschlossen. Zum Ändern unter ', h('a', { href: `#/akte/${id}/bericht` }, 'Bericht'), ' wieder öffnen.'),
     importierteDaten(importe, akte, offen),
     bewertet && verwaltungskarte('Neu bewerten', offen ? `Wendet die neusten Regeln und Listen auf die importierten Daten an. ${stand}` : stand, offen && knopf('Neu bewerten', neuBewerten), neu),
+    karteKi(akte, demo), karteKiUebertragungen(uebertragungen),
     karteWeitergeben(akte, demo),
     verwaltungskarte('Kunde löschen', 'Löscht alle Daten, Befunde und Texte dieses Kunden endgültig.', knopf('Kunde löschen', frage), loeschen));
 }

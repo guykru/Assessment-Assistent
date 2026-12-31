@@ -1,11 +1,12 @@
 // Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
-// Mit BILDER=<Ordner> entstehen Bildschirmfotos.
+// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki läuft nur der Teil in ki-analyse.js.
 const { chromium } = require('playwright');
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
+const { kiAnalyse, antwort: analyseantwort } = require('./ki-analyse');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
@@ -82,7 +83,7 @@ const github = http.createServer((anfrage, antwort) => {
       kiAnfragen.push(inhalt);
       antwort.setHeader('Content-Type', 'application/json');
       antwort.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', stop_sequence: null,
-        content: [{ type: 'text', text: JSON.stringify({ ursache: 'Erfunden <img src=z onerror=alert(3)>', empfehlung: 'Erfundene Empfehlung.' }) }], usage: { input_tokens: 1, output_tokens: 1 } }));
+        content: [{ type: 'text', text: JSON.stringify(inhalt.includes('empfehlung') ? { ursache: 'Erfunden <img src=z onerror=alert(3)>', empfehlung: 'Erfundene Empfehlung.' } : analyseantwort(inhalt)) }], usage: { input_tokens: 1, output_tokens: 1 } }));
     });
     return;
   }
@@ -93,8 +94,7 @@ const github = http.createServer((anfrage, antwort) => {
     assets: [datei, datei + '.sig'].map((name, i) => ({ name, size: 48000000, url: `${GITHUB}datei/${i}` })) }));
 });
 
-async function starte() {
-  await new Promise(r => github.listen(5099, '127.0.0.1', r));
+async function starte(daten, regeln) {
   const app = spawn('dotnet', [PROGRAMM, 'dienst'],
     { cwd: APP, env: { ...process.env, Datenordner: daten, Regelordner: regeln, Probe__Api: GITHUB, Probe__Ki: GITHUB }, stdio: ['ignore', 'pipe', 'pipe'] });
   let ausgabe = '';
@@ -105,8 +105,12 @@ async function starte() {
     if (fs.existsSync(path.join(daten, 'zugangscode.txt')) && await fetch(URL + '/api/zustand').then(a => a.ok, () => false)) return app;
     await new Promise(r => setTimeout(r, 100));
   }
-  app.kill();
+  await beende(app);
   throw new Error('App startet nicht:\n' + ausgabe);
+}
+
+async function beende(app) {
+  if (app && app.exitCode === null) { app.kill(); await new Promise(r => app.on('exit', r)); }
 }
 
 async function durchlauf(page, app) {
@@ -1439,7 +1443,9 @@ async function durchlauf(page, app) {
 (async () => {
   let app, browser;
   try {
-    app = await starte();
+    await new Promise(r => github.listen(5099, '127.0.0.1', r));
+    const nurKi = process.env.NUR === 'ki', kiDaten = path.join(tmp, 'ki');
+    if (!nurKi) app = await starte(daten, regeln);
     browser = await chromium.launch();
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' })).newPage();
     page.setDefaultTimeout(5000);
@@ -1448,8 +1454,24 @@ async function durchlauf(page, app) {
     alleFenster.on('weberror', e => fehler.push('Fehler in der Seite: ' + e.error().message));
     alleFenster.on('dialog', d => { fehler.push('Dialog: ' + d.message()); d.dismiss(); });
     alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
-    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
-    try { await durchlauf(page, app); }
+    alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html') && r.url() !== 'file://' + path.join(kiDaten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
+    try {
+      if (!nurKi) await durchlauf(page, app);
+      await beende(app);
+      // Eine KI-Analyse braucht Regeln zu Ereignissen: dieselbe App mit den mitgelieferten Regeln und leerem Bestand
+      app = await starte(kiDaten, path.join(APP, '../../regeln'));
+      assert.equal(spawnSync('dotnet', [PROGRAMM], { env: { ...process.env, Datenordner: kiDaten } }).status, 0);
+      await page.goto('file://' + path.join(kiDaten, 'oeffnen.html'));
+      await page.waitForURL(URL + '/');
+      kiAnfragen.length = 0;
+      await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, async n => {
+        if (!process.env.BILDER) return;
+        const { width, height } = page.viewportSize();
+        await page.setViewportSize({ width, height: 2000 }); // Die Analyse steht unter der Auswertung
+        await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') });
+        await page.setViewportSize({ width, height });
+      });
+    }
     catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
     console.log('Durchlauf grün');
@@ -1459,7 +1481,7 @@ async function durchlauf(page, app) {
   } finally {
     await browser?.close();
     github.close();
-    if (app && app.exitCode === null) { app.kill(); await new Promise(r => app.on('exit', r)); }
+    await beende(app);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 })();

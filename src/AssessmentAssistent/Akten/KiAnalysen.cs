@@ -11,7 +11,8 @@ using Microsoft.Data.Sqlite;
 namespace AssessmentAssistent.Akten;
 
 /// <param name="Text">Die Frage, wie sie übertragen wird.</param>
-public sealed record Fragevorschau(string Text, string Pruefsumme);
+/// <param name="Uebertragen">Alles, was dabei hinausgeht.</param>
+public sealed record Fragevorschau(string Text, string Uebertragen, string Pruefsumme);
 
 public sealed record Fragebild(string Frage, string Antwort, IReadOnlyList<int> Angaben, string Modell, DateTime Am);
 
@@ -80,7 +81,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
         {
             var b = Bilde(v, Pruefe(v, akteId), nr, text);
             if (b.Vorschau.Pruefsumme != pruefsumme) throw Geaendert();
-            return (b.Zeile, b.Verlauf, b.Namen, b.Vorschau, KiUebertragungen.Beginne(v, akteId, KiUebertragungen.Nachfrage, b.Uebertragen));
+            return (b.Zeile, b.Verlauf, b.Namen, b.Vorschau, KiUebertragungen.Beginne(v, akteId, KiUebertragungen.Nachfrage, b.Vorschau.Uebertragen));
         });
         await KiUebertragungen.Sende(db, akteId, uebertragung, () => dienst.Frage(zeile.Angaben, zeile.Analyse, verlauf, vorschau.Text, CancellationToken.None), a => a.Modell, (v, a) =>
         {
@@ -163,7 +164,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
         return Angaben.Bilde(befund, Quelle(v, akte), freigegeben);
     }
 
-    private (Zeile Zeile, IReadOnlyList<Fragerunde> Verlauf, IReadOnlyList<Ersatz> Namen, string Uebertragen, Fragevorschau Vorschau) Bilde(SqliteConnection v, Akte akte, long nr, string text)
+    private (Zeile Zeile, IReadOnlyList<Fragerunde> Verlauf, IReadOnlyList<Ersatz> Namen, Fragevorschau Vorschau) Bilde(SqliteConnection v, Akte akte, long nr, string text)
     {
         text = text.Trim();
         if (text.Length == 0) throw new Abgelehnt(409, "Bitte eine Frage eingeben.");
@@ -175,7 +176,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
         var schutz = new Namensschutz(quelle.Kunde, quelle.Namen, quelle.Bekannte, new HashSet<string>(), zeile.Namen);
         var frage = schutz.Frage(text);
         var uebertragen = KiDienst.Uebertragungstext(zeile.Angaben, zeile.Analyse, verlauf, frage);
-        return (zeile, verlauf, schutz.Zuordnung, uebertragen, new(frage, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uebertragen)))));
+        return (zeile, verlauf, schutz.Zuordnung, new(frage, uebertragen, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uebertragen)))));
     }
 
     private static List<Zeile> Zeilen(SqliteConnection v, long akteId) =>
