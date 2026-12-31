@@ -19,8 +19,8 @@ schritte:
   - id: richtlinie
     phase: vorbereiten
     titel: Prüfen, ob eine Gruppenrichtlinie die Zeitquelle vorgibt
-    text: In der Datei nach «Windows Time Service» suchen. Gibt es eine, die Quelle dort ändern statt am System.
-    befehl: gpresult /h richtlinien.html
+    text: Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Darin nach «Windows Time Service» suchen. Gibt es eine, die Quelle dort ändern statt am System.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: alle
     phase: vorbereiten

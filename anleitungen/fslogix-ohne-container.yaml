@@ -24,8 +24,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: aendern
     phase: beheben

@@ -169,7 +169,7 @@ function anleitungsansicht(akte, x, auswertung) {
       const auswahl = Object.entries(werte).filter(([name, liste]) => liste.length > 1 && s.befehl.includes(`{${name}}`)).map(([name, liste]) => h('label', { class: 'neben' }, namen[name] ?? name.charAt(0).toUpperCase() + name.slice(1),
         h('select', { 'data-angabe': name, change: e => setze(name, e.target.value, e.target) }, liste.map(w => h('option', { value: w, selected: w === angaben[name] }, w)))));
       const felder = s.eingaben.map(e => h('label', { class: 'angabe' }, e.text, h('input', { 'data-angabe': e.name, autocomplete: 'off', spellcheck: 'false', input: ev => setze(e.name, ev.target.value.trim(), ev.target) })));
-      return [auswahl, felder, h('div', { class: 'befehlszeile' }, h('div', { class: 'befehlskasten' }, text), kopieren), h('p', { class: `klein ${s.art === 'Aendert' ? 'warnung' : 'leise'}` }, `Dieser Befehl ${BEFEHLSART[s.art]}.`), daneben, hinweis];
+      return [auswahl, felder, h('div', { class: 'befehlszeile' }, h('div', { class: 'befehlskasten' }, text), kopieren), h('p', { class: `klein ${s.art === 'Aendert' ? 'warnung' : 'leise'}` }, `Dieser Befehl ${BEFEHLSART[s.art]}.${s.befehl.startsWith('Get-WinEvent') ? ' Findet er nichts, meldet PowerShell das in Rot. Das ist kein Fehler.' : ''}`), daneben, hinweis];
     }
 
     // Je Schritt der Weg. Ein gespeicherter gilt auch für die nächsten Schritte, bis der Berater einen anderen nimmt. Gespeichert wird er mit dem Häkchen

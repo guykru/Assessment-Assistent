@@ -61,7 +61,7 @@ public static class ErsteSchritte
         var (mehrere, dienste) = (b.Programme.Count > 1, Aufzaehlung([.. b.Programme.Select(p => $"«{p}»")]));
         return
         [
-            new("zuerst-richtlinien-1", $"Auf {b.Systeme[0].System} als Administrator «gpresult /h richtlinien.html» ausführen und nachsehen, welche Richtlinie {(mehrere ? "die Dienste" : "den Dienst")} {dienste} einstellt."),
+            new("zuerst-richtlinien-1", $"Auf {b.Systeme[0].System} als Administrator «gpresult /h richtlinien.html /f» ausführen und nachsehen, welche Richtlinie {(mehrere ? "die Dienste" : "den Dienst")} {dienste} einstellt."),
             new("zuerst-richtlinien-2", $"Diese Einstellung auf einem {system} ausnehmen und einen halben Tag warten."),
             new("zuerst-richtlinien-3", $"{(mehrere ? "Bleiben die Dienste" : "Bleibt der Dienst")} dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr."),
         ];

@@ -60,7 +60,7 @@ schritte:
     text: "In einer Gruppenrichtlinie: Computerkonfiguration, Administrative Vorlagen, System, Gruppenrichtlinie."
     punkte:
       - Die Einstellung «Wartezeit für Richtlinienverarbeitung beim Systemstart angeben» aktivieren. Microsoft nennt beim gleichwertigen Wert in der Registry 60 Sekunden.
-      - Den Worker neu starten.
+      - Den Worker in einem Wartungsfenster neu starten.
     risiko: Ist kein Netz da, dauert der Start bis zu dieser Zeit länger.
     rueckweg: Die Einstellung wieder auf «Nicht konfiguriert» setzen.
   - id: treiber

@@ -31,8 +31,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: aendern
     phase: beheben
@@ -50,10 +50,11 @@ schritte:
           - «Remediation action» für «Severe», «High», «Moderate» und «Low» auf «Quarantine» stellen.
       lokal:
         punkte:
+          - Vorher den heutigen Wert mit dem Befehl unter «Den Wert auf einem System prüfen» notieren.
           - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
         befehl: Set-MpPreference -LowThreatDefaultAction Quarantine -ModerateThreatDefaultAction Quarantine -HighThreatDefaultAction Quarantine -SevereThreatDefaultAction Quarantine
         art: aendert
-        rueckweg: Den Befehl mit den früheren Werten ausführen.
+        rueckweg: Den Befehl mit den notierten Werten ausführen. War eine Stufe leer oder 0, sie mit «Remove-MpPreference» entfernen, zum Beispiel «Remove-MpPreference -LowThreatDefaultAction».
     risiko: Defender isoliert danach auch Programme, die bisher bewusst zugelassen waren.
     rueckweg: Am selben Ort den früheren Wert wieder einstellen.
   - id: pruefen

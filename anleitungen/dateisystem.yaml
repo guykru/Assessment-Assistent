@@ -17,7 +17,7 @@ schritte:
   - id: ereignis
     phase: ursache
     titel: Laufwerk ansehen
-    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and EventID=55]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and (EventID=55 or EventID=98) and (Level=1 or Level=2 or Level=3)]]" -MaxEvents 10 | Format-List TimeCreated, Message
     art: liest
     erwartet: Welches Laufwerk beschädigt ist.
   - id: pruefen-lesend
@@ -76,7 +76,7 @@ schritte:
   - id: beobachten
     phase: pruefen
     titel: Einige Tage beobachten
-    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and EventID=55]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Ntfs' or @Name='Microsoft-Windows-Ntfs'] and (EventID=55 or EventID=98) and (Level=1 or Level=2 or Level=3)]]" -MaxEvents 10 | Format-List TimeCreated, Message
     art: liest
     erwartet: Kein Eintrag, der jünger ist als die Änderung.
     folgen:

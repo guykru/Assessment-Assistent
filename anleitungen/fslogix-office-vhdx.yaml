@@ -18,8 +18,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: aendern
     phase: beheben
@@ -37,6 +37,7 @@ schritte:
           - «VolumeType» auf VHDX stellen.
       lokal:
         punkte:
+          - Zuerst mit dem Befehl unter «Den Wert auf einem Worker prüfen» nachsehen, an welchem Ort Werte stehen («PSPath»). Stehen sie nur unter «HKLM:\SOFTWARE\FSLogix\ODFC», im Befehl «Policies\» weglassen. Stehen sie an beiden Orten, beide gleich setzen.
           - Den Befehl im Image in PowerShell als Administrator ausführen, einen einzelnen Worker damit bereitstellen und danach verteilen. Gibt es kein Image, auf jedem betroffenen Worker.
         befehl: New-ItemProperty -Path HKLM:\SOFTWARE\Policies\FSLogix\ODFC -Name VolumeType -Value VHDX -PropertyType String -Force
         art: aendert

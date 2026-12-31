@@ -24,8 +24,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: aendern
     phase: beheben
@@ -42,10 +42,11 @@ schritte:
           - «Submit samples consent» auf «Send safe samples automatically» stellen.
       lokal:
         punkte:
+          - Vorher den heutigen Wert mit dem Befehl unter «Den Wert auf einem System prüfen» notieren.
           - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
         befehl: Set-MpPreference -SubmitSamplesConsent SendSafeSamples
         art: aendert
-        rueckweg: «Set-MpPreference -SubmitSamplesConsent NeverSend» ausführen.
+        rueckweg: «Set-MpPreference -SubmitSamplesConsent» mit dem notierten Wert ausführen, 0 fragt immer nach, 2 sendet nie.
     risiko: Verdächtige Dateien verlassen das Netz des Kunden. Ohne seine Zustimmung nicht umstellen.
     rueckweg: Am selben Ort den früheren Wert wieder einstellen.
   - id: pruefen

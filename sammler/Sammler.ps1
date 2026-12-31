@@ -70,7 +70,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.19'
+$script:Version = '1.20'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -108,7 +108,7 @@ function Get-OhneKonten([string]$Text) {
         else { $ersatz = Get-KontoNummer $sid }
         $Text = $Text -replace ([regex]::Escape($sid) + '(?![\d-])'), $ersatz
     }
-    $Text = $Text -replace '(?i)(\\Users\\)(?!Public\\|Default\\|All Users\\|[%*])[^\\/:*?"<>|;,]+', '$1[Benutzer]'
+    $Text = $Text -replace '(?i)([\\/]Users[\\/])(?!(Public|Default|All Users)[\\/]|[%*])[^\\/:*?"<>|;,]+', '$1[Benutzer]'
     $Text = $Text -replace '[\w.+-]+@[\w-]+(\.[\w-]+)+', '[Adresse]'
     # FSLogix Cloud Cache kann Speicherschlüssel enthalten
     $Text = $Text -replace '(?is)(connectionString\s*=).*', '$1[entfernt]'
@@ -444,7 +444,7 @@ function Get-GenutzterDc([string]$Domaene) {
 $script:MaxController = 6; $script:MaxProfilserver = 3
 # Was dieser Worker erreicht und wie lange der Aufbau einer Verbindung dauert. Ob die Rechte auf der Freigabe reichen, prüft er nicht.
 function Read-Verbindung {
-    $nicht = @(); $gruende = @(); $domaene = ''; $standort = $null; $plan = @()
+    $nicht = @(); $gruende = @(); $domaene = ''; $standort = $null; $plan = @(); $dc = $null
     $computer = Get-CimInstance -ClassName Win32_ComputerSystem; if ($computer.PartOfDomain) { $domaene = "$($computer.Domain)" }
     if ($domaene) {
         try {
@@ -463,8 +463,14 @@ function Read-Verbindung {
     }
     catch { $nicht += 'Controller'; $gruende += 'Delivery Controller: ' + (Get-Grund $_) }
     try {
-        $nr = 0
-        foreach ($n in Get-Profilserver) { $nr++; $plan += @{ Art = 'Profil'; Name = $n; Standort = $null; Ports = @(445); Grund = $(if ($nr -gt $script:MaxProfilserver) { "Nicht geprüft, höchstens $script:MaxProfilserver Freigaben" } else { '' }) } }
+        $nr = 0; $eigene = @(); if ($domaene) { $eigene = @($domaene, @($domaene -split '\.')[0]); if ($dc) { $eigene += "$($dc.DomainName)" } }
+        foreach ($n in Get-Profilserver) {
+            $grund = ''
+            # Unter dem Namen der Domäne antwortet irgendein Domänencontroller, nicht der Server mit den Containern
+            if ($eigene -contains $n) { $grund = 'Namensraum der Domäne, der Dateiserver dahinter ist nicht erkennbar' }
+            else { $nr++; if ($nr -gt $script:MaxProfilserver) { $grund = "Nicht geprüft, höchstens $script:MaxProfilserver Freigaben" } }
+            $plan += @{ Art = 'Profil'; Name = $n; Standort = $null; Ports = @(445); Grund = $grund }
+        }
     }
     catch { $nicht += 'Profil'; $gruende += 'Profilfreigabe: ' + (Get-Grund $_) }
     $ziele = @(foreach ($z in $plan) {
@@ -669,26 +675,29 @@ function Get-LetzterStart([hashtable]$Ziel) {
 }
 
 # Ein Worker ohne dauerhafte Festplatte beginnt nach jedem Start wieder mit den Protokollen seines Abbilds. Deren alte Einträge
-# sagen nichts über die Tage dazwischen. Erkannt wird das daran, dass «System» am Tag vor dem Start keinen Eintrag hat und die
-# Einträge davor den Namen eines anderen Computers tragen. Mit demselben Namen war das System nur ausgeschaltet: Dann zählt alles.
-# Ist ein Name nicht lesbar, gilt es als Abbild: lieber zu kurz als zu lang ausgewiesen.
+# sagen nichts über die Tage dazwischen. Erkannt wird das daran, dass der letzte Eintrag vor dem Start den Namen eines anderen
+# Computers trägt, auch wenn das Abbild erst am Vorabend erneuert wurde. Mit demselben Namen war das System nur ausgeschaltet: Dann
+# zählt alles. Ist ein Name nicht lesbar, entscheidet, ob «System» am Tag vor dem Start einen Eintrag hat. Ohne gilt es als Abbild:
+# lieber zu kurz als zu lang ausgewiesen.
 function Get-StartNachLuecke($Start, $System, [int]$Tage, [hashtable]$Ziel) {
     $jetzt = Get-Date
     if (-not $Start -or $Start -lt $jetzt.AddDays(-1 * $Tage) -or -not $System.Lesbar -or -not $System.Aeltester -or $System.Aeltester -ge $Start) { return $null }
     # Die ersten Einträge eines Starts entstehen kurz vor dem gemeldeten Zeitpunkt
     $bis = [long]($jetzt - $Start).TotalMilliseconds + 600000; $von = $bis + 86400000
+    $gleich = Test-GleicherName $bis $Ziel
+    if ($null -ne $gleich) { if ($gleich) { return $null } else { return $Start } }
     try { $null = Get-ErstesEreignis ($Ziel + @{ LogName = 'System'; FilterXPath = "*[System[TimeCreated[timediff(@SystemTime) >= $bis and timediff(@SystemTime) <= $von]]]" }); $null }
-    catch { if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound' -and -not (Test-GleicherName $bis $Ziel)) { $Start } else { $null } }
+    catch { if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $Start } else { $null } }
 }
 
-# Trägt das letzte Ereignis vor der Lücke denselben Computernamen wie das neuste? Die Namen werden nur verglichen.
+# Trägt das letzte Ereignis vor dem Start denselben Computernamen wie das neuste? Leer, wenn einer nicht lesbar ist. Die Namen werden nur verglichen.
 function Test-GleicherName([long]$Bis, [hashtable]$Ziel) {
     try {
         $alt = "$((Get-ErstesEreignis ($Ziel + @{ LogName = 'System'; FilterXPath = "*[System[TimeCreated[timediff(@SystemTime) >= $Bis]]]" })).MachineName)"
         $neu = "$((Get-ErstesEreignis ($Ziel + @{ LogName = 'System' })).MachineName)"
-        [bool]($alt -and $neu -and (Get-Systemname $alt) -eq (Get-Systemname $neu))
+        if ($alt -and $neu) { (Get-Systemname $alt) -eq (Get-Systemname $neu) } else { $null }
     }
-    catch { $false }
+    catch { $null }
 }
 
 function Get-Feld($Ereignis, [int]$Nr) {
@@ -1079,6 +1088,12 @@ function Write-Json([string]$Pfad, $Daten) { Write-Datei $Pfad (ConvertTo-Json -
 function Remove-Arbeitsordner {
     if ($script:Arbeit -and (Test-Path -LiteralPath $script:Arbeit)) { Remove-Item -LiteralPath $script:Arbeit -Recurse }
     $script:Arbeit = $null
+}
+
+# Schliesst jemand die Konsole während des Lesens, räumt niemand mehr auf. Gelöscht wird der Rest nicht: Er könnte zu einem anderen Lauf gehören.
+function Get-Resthinweis([string]$Zielordner) {
+    $n = @(Get-ChildItem -LiteralPath $Zielordner -Directory -Filter 'Sammler-Arbeit_*' -ErrorAction SilentlyContinue).Count
+    if ($n) { "Im Zielordner liegt noch «Sammler-Arbeit_…» mit gelesenen Daten aus einem abgebrochenen Lauf. Läuft kein anderer Sammler, löschen Sie den Ordner bitte von Hand." }
 }
 
 # Freier Name im Zielordner: zuerst mit Datum, dann mit Uhrzeit, dann mit Nummer
@@ -1670,7 +1685,7 @@ function Test-NurPrivat([string[]]$Adressen, [bool]$Eigene) {
 
 # Leer heisst erlaubt. Eine Freigabe darf anders heissen als die eigene Domäne, wenn ihr Name nur auf private Adressen zeigt.
 function Get-Netzfehler([string]$Name, [string]$Was) {
-    if ($Was -ne 'Freigabe' -and -not (Test-ImNetz $Name)) { return "«$Name» steht nicht im Netz des Kunden. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben." }
+    if ($Was -ne 'Freigabe' -and -not (Test-ImNetz $Name)) { return "«$Name» steht nicht im Netz des Kunden. Bitte den vollen Namen in der eigenen Domäne, den kurzen Namen ohne Domäne oder eine private IP-Adresse angeben." }
     if (Test-PrivateAdresse $Name) { return '' }
     $adressen = @()
     if ($Name -notmatch '^[\d.]+$') { $adressen = @(Get-Adressen $Name) }
@@ -1709,7 +1724,7 @@ function Get-Netzgrund($Fehler) {
     if ($code -eq 429) { return 'Der Delivery Controller nimmt vorübergehend keine Abfragen mehr an' }
     if (($code -ge 300 -and $code -lt 400) -or $art -match 'MaximumRedirect') { return 'Der Delivery Controller leitet um. Umleitungen werden nicht verfolgt' }
     if ($code) { return "Der Delivery Controller meldet Fehler $code" }
-    if ($art -match 'TrustFailure|SecureChannel|SecureConnection') { return 'Dem Zertifikat des Delivery Controllers wird nicht vertraut' }
+    if ($art -match 'TrustFailure|SecureChannel|SecureConnection') { return 'Dem Zertifikat des Delivery Controllers wird nicht vertraut, oder es nennt einen anderen Namen. Bitte den vollen Namen aus dem Zertifikat angeben. Was sonst hilft, steht in LIESMICH.txt unter «Delivery Controller»' }
     if ($art -match 'NameResolution') { return 'Delivery Controller nicht gefunden' }
     if ($art -match 'ConnectFailure|ConnectionError') { return 'Delivery Controller nicht erreichbar' }
     if ($art -match 'Timeout') { return 'Delivery Controller antwortet nicht rechtzeitig' }
@@ -1805,7 +1820,7 @@ function Get-Workerstunden($Werte) {
     }
 }
 
-$script:NurImNetz = 'Der Delivery Controller muss im Netz des Kunden stehen. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben.'
+$script:NurImNetz = 'Der Delivery Controller muss im Netz des Kunden stehen. Bitte den vollen Namen in der eigenen Domäne, den kurzen Namen ohne Domäne oder eine private IP-Adresse angeben.'
 
 # Prüft den Namen und liest, welche Felder diese Version kennt
 function Get-Citrixzugang([string]$Controller) {
@@ -2567,7 +2582,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     $text = $b -join "`r`n"
     # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
     foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + @($systeme | Where-Object { $_ -ne 'Mandant' }) + @($Auftrag.Worker) + @($Auftrag.Systeme | Where-Object { $_ } | ForEach-Object { $_.Name; $_.Adresse }) + @(Get-Angabenamen $Auftrag)) {
-        if ("$n".Length -ge 3) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
+        if ("$n".Length -ge 3 -and $script:Allgemein -notcontains $n) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
     }
     $text
 }
@@ -2777,6 +2792,8 @@ function Get-Rollenbereiche([string]$Rolle) {
     elseif ($Rolle -eq 'EntraId') { Get-Leseliste 'EntraId' | ForEach-Object { $_.Bereich } }
 }
 
+function Test-Fremdfeld($Objekt, [string[]]$Erlaubt) { @($Objekt.PSObject.Properties | Where-Object { $Erlaubt -cnotcontains $_.Name }).Count -gt 0 }
+
 # Liest den Auftrag neben dem Skript. Ausgeführt wird daraus nichts: Es zählen nur Namen, bekannte Bereiche und Tage. Im Zweifel gilt er ganz als ungültig.
 function Read-Kontrolle([string]$Ordner) {
     $pfad = Join-Path $Ordner $script:Auftragsname
@@ -2785,6 +2802,7 @@ function Read-Kontrolle([string]$Ordner) {
     try { $k = ConvertFrom-Json (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8) } catch { return @{ Fehler = 'Die Datei ist nicht lesbar.' } }
     if ("$($k.Format)" -notmatch '^\d+\z') { return @{ Fehler = 'Die Datei ist kein Auftrag der App.' } }
     if ("$($k.Format)" -ne '1') { return @{ Fehler = 'Der Auftrag stammt aus einer neueren App. Bitte den Sammler neu herunterladen.' } }
+    if (Test-Fremdfeld $k 'Format', 'Erstellt', 'Modus', 'Tage', 'Systeme') { return @{ Fehler = 'Die Datei enthält unbekannte Angaben.' } }
     if ("$($k.Erstellt)" -notmatch '^(\d{4})-(\d\d)-(\d\d)\z') { return @{ Fehler = 'Das Datum fehlt.' } }
     $r = @{ Fehler = ''; Erstellt = "$($Matches[3]).$($Matches[2]).$($Matches[1])"; Modus = "$($k.Modus)"; Tage = 0; Systeme = @() }
     if ($r.Modus -cnotin 'Verwaltungsserver', 'EntraId') { return @{ Fehler = 'Der Modus ist unbekannt.' } }
@@ -2794,6 +2812,7 @@ function Read-Kontrolle([string]$Ordner) {
     if ($n -gt $script:MaxSysteme) { return @{ Fehler = "Er nennt mehr als $script:MaxSysteme Systeme." } }
     $schon = @{}
     foreach ($s in $k.Systeme) {
+        if (Test-Fremdfeld $s 'Name', 'Rolle', 'Bereiche') { return @{ Fehler = 'Die Datei enthält unbekannte Angaben.' } }
         $name = "$($s.Name)"; $rolle = "$($s.Rolle)"; $erlaubt = @(Get-Rollenbereiche $rolle); $bereiche = @($s.Bereiche | ForEach-Object { "$_" })
         if ($name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}\z' -or $name -match '^([\d.]+|localhost(\..*)?)\z') { return @{ Fehler = 'Ein Name ist ungültig.' } }
         if ($rolle -cnotin 'Worker', 'Server', 'Verwaltungsserver', 'EntraId' -or ($rolle -eq 'EntraId') -ne ($r.Modus -eq 'EntraId')) { return @{ Fehler = 'Eine Rolle ist ungültig.' } }
@@ -2960,6 +2979,7 @@ function Show-Text([hashtable]$Auftrag) {
     else { Show-Leseliste $Auftrag }
     Write-Host "$(Get-Netzsatz $Auftrag.Modus)."
     Write-Host "Ausgabe: $($Auftrag.Zielordner)"
+    $rest = Get-Resthinweis $Auftrag.Zielordner; if ($rest) { Write-Host $rest }
     Write-Host ''
     if ($Auftrag.Vorab) {
         if ((Read-Host "$script:Vorabhinweis Mit J vorab prüfen, Enter überspringt") -match '^\s*[jJ]\s*$') {
@@ -3748,6 +3768,7 @@ function Start-Fensterlauf([hashtable]$auftrag) {
     $script:Laeuft = $true; $script:Fertig = @()
     try { $e = Start-Lesen $auftrag { param($Bereich, $Text, $Ergebnis) Show-Fortschritt $Bereich $Text $Ergebnis; $script:Wunsch } }
     catch { $e = $null; $meldung.Text = "Der Lauf ist gescheitert: $(Get-Grund $_)" }
+    if (-not $script:Rest) { $script:Rest = "$(Get-Resthinweis $auftrag.Zielordner)" }
     if ($script:Rest) { $meldung.Text = "$($meldung.Text) $script:Rest".Trim() }
     $script:Laeuft = $false
 

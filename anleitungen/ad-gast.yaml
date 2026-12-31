@@ -25,8 +25,8 @@ schritte:
   - id: richtlinie
     phase: pruefen
     titel: Prüfen, ob eine Gruppenrichtlinie das Konto wieder einschaltet
-    text: Auf einem Domänencontroller. In der Datei unter den Sicherheitsoptionen nach dem Status des Gastkontos suchen.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem Domänencontroller. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Darin unter den Sicherheitsoptionen nach dem Status des Gastkontos suchen.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
     erwartet: Keine Richtlinie schaltet das Konto ein.
   - id: pruefen

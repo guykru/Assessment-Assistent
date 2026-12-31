@@ -96,11 +96,13 @@ async function seiteImport(frage) {
         h('div', { class: 'reihe meldung' }, e.fehlendeModi.includes('Worker') ? verweis('Akte öffnen', `#/akte/${akte}`) : verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt')));
       await zeichneRahmen();
     } catch (fehler) {
-      const doppelt = fehler.antwort?.ersetzt;
+      const doppelt = fehler.antwort?.ersetzt, aelter = fehler.antwort?.aelter;
       if (!doppelt) { kasten.replaceChildren(kopf, fehlertext(fehler.message)); return; }
       const frageOrt = h('div');
       kasten.replaceChildren(kopf, frageOrt);
-      rueckfrage(frageOrt, 'Durch den neuen Stand ersetzen?', `Schon in der Akte: ${doppelt.join(', ')}`, 'Ersetzen', () => sende(akte, f, kasten, true), 'haupt');
+      const tun = () => sende(akte, f, kasten, true), schon = `Schon in der Akte: ${doppelt.join(', ')}`;
+      if (aelter) rueckfrage(frageOrt, 'Durch einen älteren Stand ersetzen?', `${aelter} Die neueren Werte gehen verloren. ${schon}`, 'Trotzdem ersetzen', tun);
+      else rueckfrage(frageOrt, 'Durch den neuen Stand ersetzen?', schon, 'Ersetzen', tun, 'haupt');
     }
   }
 

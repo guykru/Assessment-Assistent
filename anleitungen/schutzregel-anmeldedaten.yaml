@@ -30,8 +30,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: blockieren
     phase: beheben
@@ -60,9 +60,9 @@ schritte:
     phase: pruefen
     titel: Den Wert auf einem System prüfen
     text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
-    befehl: Get-MpPreference | Select-Object AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions
+    befehl: (Get-MpPreference).AttackSurfaceReductionRules_Ids + (Get-MpPreference).AttackSurfaceReductionRules_Actions
     art: liest
-    erwartet: Neben «9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2» steht 1. Die beiden Listen haben dieselbe Reihenfolge.
+    erwartet: 'Zuerst stehen die Kennungen untereinander, danach in derselben Reihenfolge die Stufen. Zu «9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2» gehört 1. Beispiel: Steht sie an dritter Stelle, zählt die dritte Stufe.'
     folgen:
       - wenn: Eine Richtlinie überschreibt den Wert wieder
         dann: Nachsehen, welche Richtlinie wirkt

@@ -61,6 +61,7 @@ Pruefe "Geladen mit «.» startet nichts ($($ExecutionContext.SessionState.Langu
 
 # --- Bereinigen ---
 Pruefe 'Pfad: Benutzer ersetzt' ((Get-Bereinigt 'C:\Users\erika.muster\AppData\x.dll') -eq 'C:\Users\[Benutzer]\AppData\x.dll')
+Pruefe 'Pfad: Benutzer auch mit Schrägstrichen und im Netz ersetzt' ((Get-Bereinigt 'C:/Users/hans.muster/x') -eq 'C:/Users/[Benutzer]/x' -and (Get-Bereinigt '\\fs01\Users\hans.muster\x') -eq '\\fs01\Users\[Benutzer]\x' -and (Get-Bereinigt 'C:/Users/Public/x') -eq 'C:/Users/Public/x')
 Pruefe 'Pfad: Public und Platzhalter bleiben' ((Get-Bereinigt 'C:\Users\Public\x;C:\Users\*\y;C:\Users\%username%\z') -eq 'C:\Users\Public\x;C:\Users\*\y;C:\Users\%username%\z')
 Pruefe 'Pfad: eigener Benutzername auch ausserhalb von C:\Users' ((Get-Bereinigt 'D:\Profile\Erika.Muster\x') -eq 'D:\Profile\[Benutzer]\x')
 $env:USERNAME = 'Administrator'
@@ -294,6 +295,10 @@ Pruefe 'System war nur ausgeschaltet: gleicher Name, alles zählt' ((Luecke 'CTX
 Pruefe 'Gleicher Name in anderer Schreibweise, mit und ohne Domäne' ((Luecke 'CTX-W001' 'ctx-w001.firma.test') -eq '40 False 0 True')
 Pruefe 'Abbild: anderer Name, zählt erst ab dem Start' ((Luecke 'CTX-MASTER' 'CTX-W001') -eq '30 True 10 False')
 Pruefe 'Name nicht lesbar: zählt erst ab dem Start' ((Luecke $null 'CTX-W001') -eq '30 True 10 False' -and (Luecke 'CTX-W001' $null) -eq '30 True 10 False')
+Set-Lage @{ Abstuerze = 40; NameVorher = 'CTX-MASTER'; NameJetzt = 'CTX-W001' }; $x = (Read-Ereignis 14 '').Daten
+Pruefe 'Abbild erst am Vorabend erneuert: ohne Lücke, der andere Name genügt' (@(Gruppe 1000)[0].Anzahl -eq 30 -and $x.Protokolle[0].SeitStart -and $x.Protokolle[0].VorStart -eq 10 -and (Read-Anmeldung 14).Daten.TageGelesen -le 1.3)
+Set-Lage @{ Abstuerze = 40; NameVorher = $null; NameJetzt = 'CTX-W001' }; $x = (Read-Ereignis 14 '').Daten
+Pruefe 'Ohne Lücke und ohne lesbaren Namen zählt alles' (@(Gruppe 1000)[0].Anzahl -eq 40 -and -not $x.Protokolle[0].SeitStart)
 Set-Lage @{ LueckeVorStart = $true; AlteWarnungen = 7 }; $x = (Read-Ereignis 14 '').Daten
 Pruefe 'Vor dem Start zählen auch weitere Warnungen und Fehler' (@($x.Protokolle | Where-Object { $_.Name -eq 'System' })[0].VorStart -eq 7 -and @($x.Weitere | Where-Object { $_.Quelle -eq 'Schannel' }).Count -eq 0)
 Set-Lage @{ LueckeVorStart = $true }
@@ -374,6 +379,8 @@ $v = Verbindung @{ Registry = @{ $vdaweg = @{ ListOfDDCs = 'neu01'; ControllerRe
 Pruefe 'Verbindung: mit WebSocket zählt nur Port 443' ((@(Ziele $v 'Controller' | ForEach-Object { "$($_.Name):$($_.Ports[0].Port)" }) -join ',') -eq 'NEU01:443')
 $v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 1; VHDLocations = '\\alt01\x'; CCDLocations = 'type=smb,name="A",connectionString=\\neu01\x;type=smb,name="B",connectionString="\\neu02\x";type=azure,connectionString="AccountKey=GEHEIM"' }; $odfcweg = @{ Enabled = 1; VHDLocations = '\\office01\x;\\neu01\y' } } }
 Pruefe 'Verbindung: Cloud Cache geht vor, Office-Container dazu, jeder Server einmal' ((@(Ziele $v 'Profil' | ForEach-Object { $_.Name }) -join ',') -eq 'NEU01,NEU02,OFFICE01' -and $v.Text -notmatch 'GEHEIM')
+$v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 1; VHDLocations = @('\\geheim.test\dfs\profile', '\\GEHEIM\dfs\x', '\\files01\x') } } }; $p = @(Ziele $v 'Profil')
+Pruefe 'Verbindung: Namensraum der Domäne wird nicht gemessen, der Grund steht da' ($p.Count -eq 3 -and @($p | Where-Object { $_.Grund -like 'Namensraum der Domäne*' -and -not @($_.Ports).Count }).Count -eq 2 -and $p[2].Name -eq 'FILES01' -and $p[2].Ports[0].Erreichbar)
 $v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 0; VHDLocations = '\\files01\x' }; $odfcweg = @{ Enabled = 1; VHDLocations = 'D:\Profile;\\%SERVER%\x' } } }
 Pruefe 'Verbindung: ausgeschaltet, lokal oder mit Variable gibt es kein Ziel' (@(Ziele $v 'Profil').Count -eq 0 -and $v.Status -eq 'gelesen')
 $v = Verbindung @{ OhneDomaene = $true; Dns = @{ 'konto.file.core.windows.net' = @('20.60.1.1'); 'weg01' = @(); 'gemischt.example' = @('10.0.0.9', '20.1.1.1') }; Registry = @{ $vdaweg = @{ ListOfDDCs = 'weg01 gemischt.example 8.8.8.8 10.0.0.7' }; $fslweg = @{ Enabled = 1; VHDLocations = '\\konto.file.core.windows.net\x' } } }
@@ -759,6 +766,11 @@ $falsch = @($summen | Where-Object { $h, $n = $_ -split '  ', 2; (Get-FileHash -
 Pruefe 'Prüfsummen für alle Dateien und richtig' ($summen.Count -eq @(Get-ChildItem -LiteralPath $w.Aus -Recurse -File).Count - 1 -and $falsch.Count -eq 0)
 Pruefe 'Testbericht ohne Namen und Werte' ($w.Text -and $w.Text -notmatch "$geheim|CTX-|OUTLOOK|beispiel|dateiserver|2849|muster")
 Pruefe 'Testbericht: Stand, Anzahl, Laufzeit, Sprachmodus, gelesene Tage' ($w.Text -match '(?m)^\[gelesen\] defender: 7 Einträge, \d+ ms' -and $w.Text -match "Sprachmodus: $($ExecutionContext.SessionState.LanguageMode)" -and $w.Text -match 'Application: 14 Tage' -and $w.Text -match 'Execution Policy')
+$konto = $env:USERNAME; $env:USERNAME = 'Administrator'
+Pruefe 'Testbericht: das Konto «Administrator» verdeckt keine Wörter' ((Get-Testbericht @{ Modus = 'Worker'; Worker = @(); Systeme = @() } @() $true 1) -match 'Als Administrator gestartet: ja')
+$env:USERNAME = $konto
+$o = New-Testordner; $leer = Get-Resthinweis $o; $null = New-Item -ItemType Directory -Path (Join-Path $o 'Sammler-Arbeit_20261231-101500')
+Pruefe 'Rest eines abgebrochenen Laufs wird genannt, nicht gelöscht' (-not $leer -and (Get-Resthinweis $o) -match 'von Hand' -and @(Get-ChildItem -LiteralPath $o).Count -eq 1)
 Pruefe 'Testbericht: weitere Worker nur als Nummer' ($w.Text -match '(?m)^\[gelesen\] ereignis, Worker 2:')
 $inhalt = Get-Content -LiteralPath $w.Zip -Raw
 $z = Lauf 'Worker' @{} @() $null $w.Ziel
@@ -1126,6 +1138,7 @@ $schlecht = [ordered]@{
     'Befehl im Namen' = @(Ks 'x;whoami' 'Worker' 'defender'), @{}; 'Zeilenende im Namen' = @(Ks "CTX-W002`n" 'Worker' 'defender'), @{}; 'IP-Adresse' = @(Ks '10.0.0.5' 'Worker' 'defender'), @{}; 'localhost' = @(Ks 'localhost' 'Worker' 'defender'), @{}; 'Pfad' = @(Ks '..\x' 'Worker' 'defender'), @{}
     'Rolle' = @(Ks 'CTX-W002' 'Ziel' 'defender'), @{}; 'fremde Rolle im Modus' = @(Ks 'CTX-W002' 'EntraId' 'entra'), @{}; 'unbekannter Bereich' = @(Ks 'CTX-W002' 'Worker' 'defender', '..\x'), @{}
     'Bereich einer anderen Rolle' = @(Ks 'FILES01' 'Server' 'fslogix'), @{}; 'ohne Bereiche' = @(Ks 'CTX-W002' 'Worker' @()), @{}; 'doppelt' = @($gut, $gut), @{}; 'zwei Mandanten' = @((Ks 'Mandant' 'EntraId' 'entra'), (Ks 'Zwei' 'EntraId' 'entra')), @{ Modus = 'EntraId' }
+    'unbekanntes Feld' = @($gut), @{ Befehl = 'calc' }; 'unbekanntes Feld beim System' = @(@{ Name = 'CTX-W002'; Rolle = 'Worker'; Bereiche = @('defender'); Ziel = 'http://x' }), @{}
     'zu viele' = @(1..501 | ForEach-Object { Ks "S$_" 'Server' 'zustand' }), @{}
 }
 $durch = @(foreach ($n in $schlecht.Keys) { $k = Read-Kontrolle (Neuer-Auftrag $schlecht[$n][0] $schlecht[$n][1]); if (-not $k.Fehler -or $k.Systeme) { $n } })

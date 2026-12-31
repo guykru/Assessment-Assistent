@@ -74,8 +74,10 @@ public sealed partial class Behebungen(Datenbank db)
     {
         v.Fuehre("DELETE FROM behebung_vorher WHERE akte_id=$1 AND import_sha256=(SELECT sha256 FROM import WHERE id=$2)", akteId, importId);
         // «Behoben» kann auf diesem Import beruhen. Die nächste Bewertung entscheidet neu
-        v.Fuehre("UPDATE behebung SET behoben=NULL WHERE akte_id=$1", akteId);
+        VergissBehoben(v, akteId);
     }
+
+    internal static void VergissBehoben(SqliteConnection v, long akteId) => v.Fuehre("UPDATE behebung SET behoben=NULL WHERE akte_id=$1", akteId);
 
     /// <summary>Nach jeder Bewertung: Ist ein Fehler weg, merkt sich die App das. Nur so erkennt sie, dass er wiederkommt.</summary>
     internal static void MerkeBehoben(SqliteConnection v, long akteId, IReadOnlyList<Ergebnis> ergebnisse, IReadOnlyList<SystemDaten> systeme, IReadOnlyList<Ausnahme> ausnahmen, Schwellen schwellen, DateTime am)

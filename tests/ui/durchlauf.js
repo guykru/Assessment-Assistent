@@ -31,7 +31,8 @@ const system = { defender: { A: 0, B: 0, C: 0 }, fslogix: { A: 0, B: 1 },
   ereignis: ereignisse([['<img src=x onerror=alert(1)>', 300, 'Fehler', 4], ['Beispiel-Fachanwendung', 7, 'Warnung', 2]]) };
 const datei = path.join(tmp, 'worker.zip');
 fs.writeFileSync(datei, sammlerZip({ 'CTX-W001': system, 'CTX-W002': system }));
-const neuer = path.join(tmp, 'neuer.zip');
+const neuer = path.join(tmp, 'neuer.zip'), aelter = path.join(tmp, 'aelter.zip');
+fs.writeFileSync(aelter, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-11-01T09:00:00' }));
 fs.writeFileSync(neuer, sammlerZip({ 'CTX-W001': system }, { beginn: '2026-12-27T09:00:00' }));
 
 // Zwei Worker mit 25 abweichenden Programmen und einem Zertifikat, dessen Name wie HTML aussieht
@@ -637,6 +638,12 @@ async function durchlauf(page, app) {
   await bild('ersetzen');
   await klick('Ersetzen');
   await text('In «Muster AG» ersetzt: CTX-W001.');
+  // Ein älteres ZIP nennt beide Daten und ersetzt nichts, solange niemand es verlangt
+  await page.getByLabel('ZIP des Sammlers').setInputFiles(aelter);
+  await klick('Importieren');
+  await page.getByText('Das ZIP vom 01.11.2026 09:00 ist älter als der Stand vom 27.12.2026 09:00 in der Akte.').waitFor();
+  await page.getByRole('button', { name: 'Trotzdem ersetzen' }).waitFor();
+  await klick('Abbrechen');
 
   // Umgebung: Karte in der Kundenakte, Sprung zur Karte, Abwahl für den Bericht
   await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });

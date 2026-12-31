@@ -29,7 +29,7 @@ schritte:
     punkte:
       - «Entra ID > Overview > Properties» öffnen.
       - «Manage security defaults» wählen, auf «Enabled» stellen und speichern.
-    risiko: Veraltete Verfahren und die Anmeldung mit Gerätecode sind sofort gesperrt.
+    risiko: Veraltete Verfahren sind sofort gesperrt, bei Mandanten seit dem 01.07.2026 auch die Anmeldung mit Gerätecode. Bei älteren sagt Microsoft das nicht eindeutig.
     rueckweg: Am selben Ort wieder auf «Disabled» stellen.
   - id: richtlinien
     phase: beheben
