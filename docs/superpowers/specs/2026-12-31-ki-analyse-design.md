@@ -1,6 +1,6 @@
 # KI-Analyse zu Ereignissen
 
-Stand: 31.12.2026. Entwurf, Freigabe durch Guy offen.
+Stand: 31.12.2026. Freigegeben von Guy, 31.12.2026. Plan: `docs/superpowers/plans/2026-12-31-ki-analyse.md`.
 
 ## Ziel
 
@@ -19,10 +19,10 @@ Nicht Teil davon: Befunde zu Einstellungen, Programmen, Konten und Versionen, Te
 | Frage | Entscheid | Stand |
 |---|---|---|
 | Umfang | Nur Befunde zu Ereignissen | bestätigt, Guy, 31.12.2026 |
-| Ablauf und Ansicht | Wie in den Bildern 1 bis 5 | offen, Freigabe mit diesem Konzept |
-| Anbieter und Modell | Anthropic, Claude Opus 5.6, wie beim KI-Hinweis | bestätigt für KI-Hinweise, für die Analyse offen |
-| Unbekannte Programmnamen | Werden ersetzt, der Berater kann sie einzeln freigeben | offen |
-| Zustimmung des Kunden | Eigene Zustimmung, jene zu KI-Hinweisen gilt nicht | offen |
+| Ablauf und Ansicht | Wie in den Bildern 1 bis 5 | bestätigt, Guy, 31.12.2026 |
+| Anbieter und Modell | Anthropic, Claude Opus 5.6, wie beim KI-Hinweis | bestätigt, Guy, 31.12.2026 |
+| Unbekannte Programmnamen | Werden ersetzt, der Berater kann sie einzeln freigeben | bestätigt, Guy, 31.12.2026 |
+| Zustimmung des Kunden | Eigene Zustimmung, jene zu KI-Hinweisen gilt nicht | bestätigt, Guy, 31.12.2026 |
 
 Der Vergleich mit den Vorgaben der Hersteller bleibt reine Logik ohne KI. Eine Analyse ist nie ein Befund, ändert keinen und zählt in keiner Übersicht mit.
 
@@ -48,7 +48,7 @@ In `docs/mockups/app/`, alle Daten und Antworten erfunden:
 
 ## Was übertragen wird
 
-Nummerierte Sätze, die die App aus festen Vorlagen bildet. Eingesetzt werden nur Zahlen, Zeitpunkte, Versionen, Codes und geprüfte Namen. Höchstens 40 Sätze (Annahme).
+Nummerierte Sätze, die die App aus festen Vorlagen bildet. Eingesetzt werden nur Zahlen, Zeitpunkte, Versionen, Codes und geprüfte Namen. Höchstens 40 Sätze.
 
 - Titel des Befunds, Quelle und ID, Anzahl, betroffene Systeme, erster und letzter Zeitpunkt
 - Programm, Modul, Versionen, Codes und Stoppcodes
@@ -86,7 +86,7 @@ Nie dabei: Namen von Kunde, Benutzern, Servern und Domäne, IP-Adressen, Pfade, 
 - Immer sichtbar: «KI-Vermutung, nicht geprüft», Modell und Zeitpunkt.
 - Unbrauchbar, abgelehnt oder abgeschnitten: Die App zeigt den Grund und speichert keine Analyse.
 
-Höchstens 10 Nachfragen pro Analyse (Annahme). Jede überträgt die Angaben, die bisherigen Antworten und Fragen erneut, mit Ersatznamen.
+Höchstens 10 Nachfragen pro Analyse. Jede überträgt die Angaben, die bisherigen Antworten und Fragen erneut, mit Ersatznamen.
 
 ## Zustimmung und Datenschutz
 
@@ -95,7 +95,7 @@ Höchstens 10 Nachfragen pro Analyse (Annahme). Jede überträgt die Angaben, di
   - Claude Opus 5.6 verlangt, dass Anfragen und Antworten 30 Tage gespeichert werden, bei Verdacht auf Missbrauch bis zu 2 Jahre
   - Gespeichert wird in den USA, einen anderen Ort gibt es nicht. Gerechnet wird ohne Angabe weltweit
   - Für das Training braucht es eine ausdrückliche Erlaubnis
-- **Folge für heute:** Für KI-Hinweise nutzt die App dasselbe Modell. Ihr Text zur Zustimmung bekommt denselben Satz (Annahme).
+- **Folge für heute:** Für KI-Hinweise nutzt die App dasselbe Modell. Ihr Text zur Zustimmung bekommt denselben Satz.
 - «An die KI übertragen» unter «Verwalten» zeigt jede Übertragung mit Zeitpunkt und genauem Inhalt, auch gescheiterte. Aufgezeichnet wird ab dieser Version. Frühere KI-Hinweise stehen dort nur, wenn sie noch gespeichert sind.
 - Wird eine Analyse gelöscht, bleibt der Eintrag in dieser Liste. Mit dem Kunden wird alles gelöscht.
 
