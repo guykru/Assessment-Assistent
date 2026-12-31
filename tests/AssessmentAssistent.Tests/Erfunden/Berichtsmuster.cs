@@ -17,7 +17,7 @@ public static class Berichtsmuster
     public static Analysebild Analyse => new(0, "DEF-001", [], [], new([
         new("Add-in BEISPIEL.DLL in Outlook (erfunden)", [new("Jeder Absturz nennt das Add-in.", [1, 3])], [new("Auf CTX-W002 lief es ohne Absturz.", [])], "Das Add-in auf CTX-W001 abschalten.", "Bleibt es ruhig, liegt es am Add-in."),
         new("Beschädigte Installation (erfunden)", [], [], "Office auf CTX-W001 reparieren.", "Hört es auf, war die Installation beschädigt.")], ["Ein Speicherabbild."]),
-        "Claude Opus 5.6", new(2026, 12, 27, 11, 0, 0, DateTimeKind.Utc), new(2026, 12, 25, 9, 0, 0), true, true, [new("Eine Nachfrage?", "Eine Antwort.", [], "Claude Opus 5.6", default)]);
+        "Claude Opus 5.6", new(2026, 12, 27, 10, 0, 0, DateTimeKind.Utc), new(2026, 12, 25, 9, 0, 0), true, true, [new("Eine Nachfrage?", "Eine Antwort.", [], "Claude Opus 5.6", default)]);
 
     /// <summary>Was PDF und Word zu dieser Analyse sagen müssen.</summary>
     public static readonly string[] Analysesaetze = ["KI-Vermutung, nicht geprüft", "Claude Opus 5.6 · 27.12.2026", "Beruht auf Daten vom 25.12.2026", "1. Add-in BEISPIEL.DLL in Outlook (erfunden)", "Dafür: Jeder Absturz nennt das Add-in.",

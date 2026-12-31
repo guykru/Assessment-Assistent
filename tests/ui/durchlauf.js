@@ -1059,6 +1059,13 @@ async function durchlauf(page, app) {
   // Outlook: Was die Abstürze eingrenzt, als Hinweis und nie als Beweis
   await befunde().filter({ hasText: 'Outlook stürzt ab' }).click();
   await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
+  // Die Demo zeigt ein Beispiel einer KI-Analyse. Übertragen lässt sich nichts.
+  const analyse = befundkarte.getByRole('region', { name: 'KI-Analyse' });
+  await analyse.getByText('Erfundenes Beispiel').first().waitFor();
+  await analyse.getByText('Was, wenn die Abstürze ohne das Add-in weitergehen?').waitFor();
+  assert.deepEqual([await analyse.getByRole('button', { name: 'Neu analysieren' }).count(), await analyse.getByLabel('Nachfragen').count()], [0, 0]);
+  await bild('demo-ki-analyse');
+  await befundkarte.getByText('Auswertung der App').click();
   await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
   await befundkarte.getByText('Add-in «Beispiel Archiv»').waitFor();
   await befundkarte.getByText('26-mal auf 4 von 5 Workern · zuletzt 26.12.2026, 08:51 · erstmals 15.12.2026, 10:12').waitFor();
@@ -1156,6 +1163,7 @@ async function durchlauf(page, app) {
   await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
 
   // Nachgestellte Antworten: was die Demo nicht enthält
+  await page.route('**/ki-analysen/*', async r => r.fulfill({ json: { ...await (await r.fetch()).json(), analyse: null } })); // Sie klappte die Auswertung zu
   const nachgestellt = async (aendern, status) => {
     await page.route('**/befunde', async r => {
       const j = await (await r.fetch()).json(), x = j.befunde.find(b => b.regel.id === 'DEMO-EVT-001');
@@ -1463,6 +1471,7 @@ async function durchlauf(page, app) {
       assert.equal(spawnSync('dotnet', [PROGRAMM], { env: { ...process.env, Datenordner: kiDaten } }).status, 0);
       await page.goto('file://' + path.join(kiDaten, 'oeffnen.html'));
       await page.waitForURL(URL + '/');
+      await page.unrouteAll();
       kiAnfragen.length = 0;
       await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, async n => {
         if (!process.env.BILDER) return;

@@ -27,7 +27,7 @@ function kiAnalyse(akte, befund, auswertung) {
     if (!stand.schluesselVorhanden) return h('p', null, 'Für die KI-Analyse fehlt der Schlüssel des KI-Dienstes. ', h('a', { href: '#/einstellungen' }, 'Schlüssel eintragen'));
     if (!stand.erlaubt) return h('p', null, 'Dieser Kunde hat der KI-Analyse noch nicht zugestimmt. ', h('a', { href: `#/akte/${akte.id}/verwalten` }, 'Zustimmung bestätigen'));
     return [h('p', null, 'Claude Opus 5.6 sucht nach möglichen Ursachen in den Angaben zu diesem Befund und in dem, was zur gleichen Zeit geschah.'),
-      h('div', { class: 'reihe meldung' }, knopf('KI-Analyse vorbereiten', bereite), h('span', { class: 'leise' }, 'Sie sehen zuerst, was übertragen wird.'))];
+      h('div', { class: 'reihe meldung' }, knopf('KI-Analyse vorbereiten', bereite, 'haupt'), h('span', { class: 'leise' }, 'Sie sehen zuerst, was übertragen wird.'))];
   }
 
   /** Die Vorschau einer Analyse. Jede Freigabe eines Namens holt sie neu und nimmt das Häkchen weg. */
@@ -83,7 +83,7 @@ function kiAnalyse(akte, befund, auswertung) {
       !a.analyse.ursachen.length && h('p', { class: 'meldung' }, 'Die KI nennt keine Ursache, die sich mit den Angaben belegen lässt.'),
       h('ol', { class: 'vermutungen' }, a.analyse.ursachen.map((u, i) => h('li', null, h('h4', null, h('span', { 'aria-hidden': 'true' }, `${i + 1}. `), h('span', null, u.titel)),
         begruendungen('Dafür', u.dafuer, texte), begruendungen('Dagegen', u.dagegen, texte),
-        h('div', { class: 'beweis' }, h('b', null, 'Prüfen'), h('div', null, h('p', null, u.pruefen), h('p', { class: 'leise' }, u.bedeutung)))))),
+        h('div', { class: 'beweis' }, h('span', { class: 'leise' }, 'Prüfen'), h('div', null, h('p', null, h('b', null, u.pruefen)), h('p', { class: 'leise' }, u.bedeutung)))))),
       a.analyse.fehlt.length > 0 && h('div', { class: 'meldung' }, h('b', null, 'Was der KI fehlt:'), h('ul', { class: 'folge' }, a.analyse.fehlt.map(f => h('li', null, f)))),
       a.fragen.map(f => h('div', { class: 'vermutung' }, h('p', null, h('b', null, 'Ihre Frage: '), f.frage), h('p', { class: 'meldung' }, f.antwort), beleg(f.angaben, texte), h('p', { class: 'leise klein' }, `KI-Vermutung · ${f.modell} · ${zeitpunkt(f.am)}`))),
       darf && nachfrage(a, eigener, stand),
@@ -92,7 +92,7 @@ function kiAnalyse(akte, befund, auswertung) {
         darf && stand.moeglich && knopf('Neu analysieren', neu), knopf('Analyse löschen', loeschen)), meldung, ort];
   }
 
-  const begruendungen = (wort, liste, texte) => liste.length > 0 && h('div', { class: 'beweis' }, h('b', null, wort), h('ul', null, liste.map(b => h('li', null, b.text, ' ', beleg(b.angaben, texte)))));
+  const begruendungen = (wort, liste, texte) => liste.length > 0 && h('div', { class: 'beweis' }, h('span', { class: 'leise' }, wort), h('ul', null, liste.map(b => h('li', null, b.text, ' ', beleg(b.angaben, texte)))));
 
   /** «Angabe 3 und 4»: Ein Klick zeigt, worauf sich die KI stützt. */
   function beleg(nummern, texte) {
@@ -104,7 +104,7 @@ function kiAnalyse(akte, befund, auswertung) {
 
   function nachfrage(a, eigener, stand) {
     if (a.fragen.length >= stand.hoechstensFragen) return h('p', { class: 'leise meldung' }, `Mehr als ${stand.hoechstensFragen} Nachfragen sind zu einer Analyse nicht möglich.`);
-    const ort = h('div'), vorbereiten = h('button', { class: 'knopf' }, 'Frage vorbereiten');
+    const ort = h('div'), vorbereiten = h('button', { class: 'knopf haupt' }, 'Frage vorbereiten');
     let lauf = 0; // Eine Vorschau zu einem Text, der so nicht mehr im Feld steht, darf nicht erscheinen
     const feld = h('textarea', { rows: 3, maxlength: stand.laengsteFrage, placeholder: 'Zum Beispiel: Was, wenn die Abstürze trotzdem weitergehen?', input: () => { lauf++; ort.replaceChildren(); } });
     const vorschau = async text => {
