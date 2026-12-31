@@ -307,9 +307,11 @@ async function durchlauf(page, app) {
   await liste.getByText('Erfundener Befund vier').waitFor({ state: 'detached' });
   assert.equal(await befunde().count(), 3);
 
-  // Text ändern
+  // Text ändern. Der Befund steht schon offen: Ein Klick vor dem Neuzeichnen träfe die alte Seite.
+  const vorher = await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).elementHandle();
   await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
-  await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
+  await vorher.waitForElementState('hidden');
+  await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor();
   await klick('Text bearbeiten');
   await page.getByLabel('Titel').fill('Eigener Titel & mehr');
   await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
