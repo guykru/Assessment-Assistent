@@ -101,6 +101,8 @@ builder.Services.AddTransient<Uebersicht>();
 builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
 builder.Services.AddTransient<KiAnalysen>();
+builder.Services.AddTransient<KiZustimmungen>();
+builder.Services.AddTransient<KiEinstieg>();
 builder.Services.AddTransient<KiUebertragungen>();
 builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddTransient<Berichtsliste>();
