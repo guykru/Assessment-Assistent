@@ -61,6 +61,10 @@ public sealed record Regel(string Id, string Titel, string Bereich, [property: J
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? QuelleStandard { get; init; }
 
+    /// <summary>Name und Werte in Worten. Leer bei Ereignissen und in Bewertungen von früher.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Anzeige? Anzeige { get; init; }
+
     /// <summary>Was genau zu tun ist, in dieser Reihenfolge. Leer bei Ereignissen und in Bewertungen von früher.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Schritte { get; init; }

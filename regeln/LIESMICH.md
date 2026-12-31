@@ -12,7 +12,7 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 24 Regeln zu Ereignissen von Workern: **offen**
 - 2 neue Regeln zu Einstellungen aus Gruppenrichtlinien, EVT-032 und EVT-132 (31.12.2026): **offen**
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
-- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **offen**
+- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
@@ -71,6 +71,10 @@ schritte: [Erster Schritt., Zweiter Schritt.]   # 2 bis 4 Schritte, stehen im Be
 pruefbefehl: (Get-MpPreference).ExclusionPath    # PowerShell, darf nur lesen
 risiko: Was die Änderung stören kann, in einem Satz
 aufwand: klein              # klein | mittel | gross, Erfahrungswert fleXunite. Ohne Angabe zählt mittel für die Reihenfolge
+anzeige:                    # Name der Einstellung und Worte für die gelesenen Werte. Der technische Name steht zum Aufklappen
+  name: Cloudschutz         # neutral, ohne Behauptung: Er steht auch da, wenn die Regel erfüllt oder nicht prüfbar ist
+  werte: { '0': aus, '1': ein (Basic), '2': ein (Advanced) }   # wahlfrei. Ein Wert ohne Eintrag erscheint, wie er gelesen ist
+  soll: ein                 # wahlfrei, Worte für die Vorgabe
 herkunft:                   # nur defender: Name des Werts in der Registry, wenn ihn jemand verteilt
   richtlinie: Spynet\SpynetReporting   # unter «SOFTWARE\Policies\Microsoft\Windows Defender», auch als Liste
   mdm: AllowCloudProtection            # wahlfrei, unter «Policy Manager». Fehlt er, heisst es «Herkunft offen»
@@ -84,6 +88,8 @@ nur_wenn:                   # sonst «nicht anwendbar»
   sollwert: PLATZHALTER
   standardwert: 0           # wahlfrei, wie oben
 ```
+
+Jede neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`: Er sagt, mit welcher Aufgabe der Befund erledigt ist. Ein Test prüft das.
 
 `nur_wenn` darf auch eine Liste sein. Dann müssen alle Bedingungen zutreffen.
 

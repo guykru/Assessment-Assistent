@@ -22,7 +22,8 @@ public sealed record Ereignispunkt(string System, EreignisId Ereignis, DateTime 
 public static class Ereignisse
 {
     public const string Bereich = "ereignis";
-    private const string KeinEreignis = "kein Ereignis", UnterDerSchwelle = ", unter der Schwelle", ZuWenigGelesen = "zu wenig gelesen: ";
+    private const string KeinEreignis = "kein Ereignis", UnterDerSchwelle = ", unter der Schwelle";
+    internal const string ZuWenigGelesen = "zu wenig gelesen: ", NurSeitNeustart = "Protokolle nur seit dem letzten Neustart";
     private static readonly string[] Stufen = ["Kritisch", "Fehler", "Warnung"];
     // So nennt der Sammler eine Quelle, die es auf dem System gar nicht gibt. Alles andere ist eine echte Lücke.
     private static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
@@ -268,7 +269,7 @@ public static class Ereignisse
         var noetig = Math.Min(tage, d.Gewaehlt);
         if (d.Tage >= noetig) return null;
         if (!d.SeitStart || seitStartTage is not { } zusammen) return VonTagen(d);
-        return zusammen >= noetig ? null : $"Protokolle nur seit dem letzten Neustart, zusammen {Tagezahl(zusammen)} statt {noetig} {(noetig == 1 ? "Tag" : "Tage")}";
+        return zusammen >= noetig ? null : $"{NurSeitNeustart}, zusammen {Tagezahl(zusammen)} statt {noetig} {(noetig == 1 ? "Tag" : "Tage")}";
     }
 
     private static string Tagezahl(double tage) => tage < 1 ? "weniger als 1" : $"{(int)tage}";
@@ -276,6 +277,8 @@ public static class Ereignisse
 
     private static Lesedauer? Dauer(Ereignisbedingung b, SystemDaten s) =>
         Kuerzestes(b, s) is { } k ? new(k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich])) : null;
+
+    internal static bool NurSeitStart(Regel regel, SystemDaten s) => regel.Ereignis is { } b && Dauer(b, s) is { SeitStart: true };
 
     private static (JsonElement Protokoll, double Tage)? Kuerzestes(Ereignisbedingung b, SystemDaten s)
     {

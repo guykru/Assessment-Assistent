@@ -35,7 +35,7 @@ public static class BefundApi
             Regeln = satz.Regeln.Select(r => new
             {
                 r.Id, r.Titel, r.Bereich, r.Schwere, r.Begruendung, r.Massnahme, r.Quelle, r.QuelleStandard, r.GeprueftAm,
-                Vorgabe = r.Pruefung is { } p ? Vorgabetext.Aus(p) : Vorgabetext.Aus(r, einstellungen.Lesen()),
+                Vorgabe = r.Pruefung is not null ? Worte.Soll(r) : Vorgabetext.Aus(r, einstellungen.Lesen()),
                 Erfahrungswert = r.Erfahrungswert || r.Ereignis is not null,
             }),
             satz.Ausnahmen,
@@ -63,6 +63,7 @@ public static class BefundApi
         SystemDaten[] worker = [.. daten.Where(s => s.Modus == "Worker")], server = [.. daten.Where(s => s.Modus == "Server")];
         Codeeintrag? Code(Regel r, string art, string code) => listen.Code(art, code) is { } c ? r.NurServer ? c.FuerServer() : c : null;
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
+        var heutige = satz.Regeln.ToDictionary(r => r.Id);
         var stand = alle.ToDictionary(b => b.Ergebnis.Regel.Id, b => b);
         var konten = Kontenbefunde.Rechne([.. alle.Select(b => b.Ergebnis)]);
         return new
@@ -75,6 +76,8 @@ public static class BefundApi
             // Immer über alle Befunde, unabhängig vom Filter
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
                 g => Enum.GetValues<Status>().ToDictionary(s => s, s => g.Count(b => b.Ergebnis.Status == s))),
+            Aufgaben = Aufgaben.Aus(alle, listen.Aufgaben),
+            Gruende = Gruende.Aus(alle, daten),
             Auswahl = bearbeitungen.Gewaehlt(id),
             Vorschlag = Bewerter.Vorschlag(alle.Select(b => b.Ergebnis), alle.Where(b => b.Akzeptiert).Select(b => b.Ergebnis.Regel.Id).ToHashSet())
                 .Select(e => e.Regel.Id),
@@ -82,7 +85,10 @@ public static class BefundApi
                     && (string.IsNullOrEmpty(bereich) || b.Ergebnis.Regel.Bereich == bereich) && (akzeptiert is null || b.Akzeptiert == akzeptiert))
                 .Select(b => new
                 {
-                    b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig, b.Ergebnis.Weggelassen,
+                    b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft,
+                    Einzeln = b.Ergebnis.Einzeln.Select(e => new { e.System, e.Status, e.Gelesen, GelesenWorte = Worte.Gelesen(b.Ergebnis.Regel, e.Gelesen), e.Grund, e.Einzelheiten, e.Rolle }),
+                    Name = Worte.Name(b.Ergebnis.Regel, heutige.GetValueOrDefault(b.Ergebnis.Regel.Id)), GelesenWorte = Worte.Gelesen(b.Ergebnis), SollWorte = b.Ergebnis.Regel.Pruefung is null ? null : Worte.Soll(b.Ergebnis.Regel),
+                    b.Ergebnis.Auffaellig, b.Ergebnis.Weggelassen,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
                     b.Ergebnis.Herkunft, WeitereBefunde = konten.GetValueOrDefault(b.Ergebnis.Regel.Id),
                     FuerServer = b.Ergebnis.Regel.NurServer, b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, b.Ergebnis.Regel.NurServer ? server : worker) : null,

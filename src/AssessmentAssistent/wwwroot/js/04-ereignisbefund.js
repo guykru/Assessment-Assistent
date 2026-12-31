@@ -305,14 +305,15 @@ function ruhigeansicht(x) {
     zeilen.length > 0 && ereignistabelle('Gelesene Systeme', ['System', 'Ergebnis', 'Gelesen', 'Ältester Eintrag'], zeilen), wasTun(offen, lesestand, x));
 }
 
+const protokollanleitung = () => [h('p', { class: 'absatz' }, 'Dauerhaft: In der Ereignisanzeige unter «Eigenschaften» des Protokolls einen Pfad auf einem Laufwerk eintragen, das den Neustart übersteht. «NT SERVICE\\EventLog» braucht dort Vollzugriff.'), quellenzeile(VERSCHIEBEN.quelle, VERSCHIEBEN.stand)];
+
 function wasTun(offen, lesestand, x) {
   const neu = [...lesestand.values()].filter(s => s.seitStart).map(s => s.system), kurz = offen.filter(e => zuWenig(e) && !neu.includes(e.system)).map(e => e.system);
   if (!neu.length && !kurz.length) return '';
   return [h('h3', null, 'Was tun'),
     kurz.length > 0 && h('p', null, `${aufzaehlung(kurz, 5)} später noch einmal lesen, sobald die Protokolle weiter zurückreichen.`),
     neu.length > 0 && [h('p', { class: 'absatz' }, `Die Protokolle von ${aufzaehlung(neu, 5)} beginnen mit jedem Neustart neu. Diese ${system(x)} kurz vor dem nächsten Neustart lesen.`),
-      h('p', { class: 'absatz' }, 'Dauerhaft: In der Ereignisanzeige unter «Eigenschaften» des Protokolls einen Pfad auf einem Laufwerk eintragen, das den Neustart übersteht. «NT SERVICE\\EventLog» braucht dort Vollzugriff.'),
-      quellenzeile(VERSCHIEBEN.quelle, VERSCHIEBEN.stand)]];
+      protokollanleitung()]];
 }
 
 function ereignisangaben(x, b) {

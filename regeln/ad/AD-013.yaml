@@ -5,6 +5,9 @@ gilt_fuer: verwaltungsserver
 pfad: ad/GastAktiv
 vergleich: gleich
 sollwert: false
+anzeige:
+  name: Konto Gast
+  werte: { 'True': aktiv, 'False': gesperrt }
 schwere: hoch
 begruendung: 'Das Konto Gast erlaubt Zugriff auf die Domäne ohne Kennwort.'
 massnahme: 'Konto Gast deaktivieren.'

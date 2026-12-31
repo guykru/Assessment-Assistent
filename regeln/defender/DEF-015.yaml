@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Sperre neuer Schadsoftware beim ersten Auftreten
+  werte: { 'True': aus, 'False': ein }
 schwere: mittel
 begruendung: Mit «Block at first sight» stoppt Defender neue Schadsoftware innert Sekunden. Microsoft rät davon ab, die Funktion dauerhaft auszuschalten.
 massnahme: DisableBlockAtFirstSeen auf «false» stellen. Cloudschutz und automatisches Senden von Dateien müssen ebenfalls eingeschaltet sein.

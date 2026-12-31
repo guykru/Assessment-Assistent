@@ -14,6 +14,8 @@ nur_wenn:
   - pfad: defender/Zustand/AMRunningMode
     vergleich: gleich
     sollwert: Normal
+anzeige:
+  name: Ausgenommene Programme
 schwere: mittel
 begruendung: Defender läuft unter dem Systemkonto. Variablen wie %LOCALAPPDATA% zeigen dort laut Microsoft auf das Profil des Systems, nicht auf den Ordner des Benutzers. Der Ausschluss wirkt also nicht dort, wo er soll.
 massnahme: Klären, ob der Ausschluss noch nötig ist. Wenn ja, den genauen Pfad des Programms angeben. Sonst entfernen.

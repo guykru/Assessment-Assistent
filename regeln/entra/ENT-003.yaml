@@ -6,6 +6,8 @@ pfad: mandant/MfaAlle/Wert
 vergleich: gleich
 sollwert: "Ja"
 einzelheiten: mandant/MfaAlle/Ausnahmen
+anzeige:
+  name: Mehrstufige Anmeldung für alle Benutzer
 schwere: hoch
 begruendung: 'Ein einzelnes Konto ohne zweiten Faktor genügt für den Einstieg in den Mandanten. Eine mehrstufige Anmeldung, die pro Benutzer eingeschaltet ist, liest der Sammler nicht.'
 massnahme: 'Eine Richtlinie für bedingten Zugriff für alle Benutzer und alle Anwendungen einrichten. Zwei Notfallkonten ausnehmen und die Wirkung zuerst im Berichtsmodus prüfen.'

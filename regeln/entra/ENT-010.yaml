@@ -5,6 +5,8 @@ gilt_fuer: entra-id
 pfad: mandant/AppsRegistrieren
 vergleich: gleich
 sollwert: "Nein"
+anzeige:
+  name: Alle Benutzer dürfen Anwendungen registrieren
 schwere: mittel
 begruendung: 'Über eigene Anwendungen können Angreifer dauerhaft Zugriff behalten, ohne aufzufallen.'
 massnahme: 'Das Registrieren von Anwendungen für Benutzer ausschalten und wenigen Personen eine passende Rolle geben.'

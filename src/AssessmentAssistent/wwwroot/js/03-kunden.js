@@ -24,7 +24,7 @@ function kundenkarte({ akte, zahlen, naechster, nochZuWaehlen, berichtVom }) {
   const bericht = berichtVom && `Bericht vom ${tag(berichtVom)}`;
   const [text, knopftext, ziel] = {
     WorkerImportieren: ['Kein Worker gelesen', 'ZIP importieren', `#/import?akte=${akte.id}`],
-    BefundeWaehlen: [`${anzahl(nochZuWaehlen, 'Befund', 'Befunde')} noch nicht ausgewählt`, 'Befunde wählen', `#/akte/${akte.id}/befunde`],
+    BefundeWaehlen: [`${anzahl(nochZuWaehlen, 'Befund', 'Befunde')} noch nicht ausgewählt`, 'Befunde wählen', befundadresse(akte.id, { ansicht: 'einzeln' })],
     BerichtErstellen: [bericht || 'Bericht noch nicht erstellt', 'Bericht erstellen', `#/akte/${akte.id}/bericht`],
     AkteOeffnen: [bericht || 'Kein Bericht erstellt', 'Akte öffnen', `#/akte/${akte.id}`],
   }[naechster];
@@ -109,111 +109,45 @@ async function seiteImport(frage) {
 }
 
 async function seiteAkte(_, id) {
-  const [{ karte, bereiche, stabilitaet }, b, importe, { demo }, umgebung, betrieb, programme] = await Promise.all([...['uebersicht', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand'),
-    ...['umgebung', 'betrieb', 'programme'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
-  const betriebsteil = betrieb === null ? ausgefallen('Betrieb') : betrieb.vorhanden && betriebskarte(betrieb, id);
-  const programmteil = programme === null ? ausgefallen('Programme') : programme.luecken && programmkarte(programme, id);
-  const { akte, zahlen } = karte;
-  const meldung = h('div'), offen = akte.stand !== 'Abgeschlossen', bewertet = b.regelstand !== null;
-  const neuBewerten = e => versuche(meldung, async () => {
-    await api(`akten/${id}/bewerten`, 'POST');
-    await zeige();
-  }, e.currentTarget);
-  const praesentieren = () => {
-    const fenster = window.open('', 'praesentation', 'popup,width=1440,height=900');
-    // Ersetzen statt öffnen: Sonst führte «Zurück» in einem schon offenen Fenster zum vorherigen Kunden.
-    // Der Zeitstempel lädt neu. Der Bestand schützt vor derselben Nummer in der Demo.
-    fenster?.location.replace(new URL(`praesentation.html?${Date.now()}#${id}/${bestand}`, location.href));
-    meldung.replaceChildren(...(fenster ? [] : [fehlertext(`Der Browser hat das Fenster blockiert. Bitte erlauben Sie Pop-ups für ${location.hostname}.`)]));
-    fenster?.focus();
-  };
-  const loeschen = () => rueckfrage(meldung, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
-    async () => { await api(`akten/${id}`, 'DELETE'); gehe('/'); });
-
-  return h('div', null,
-    h('div', { class: 'reihe' }, h('h1', null, akte.name), h('span', { class: 'dehnen' }),
-      h('div', { class: 'reihe' }, offen && verweis('ZIP importieren', `#/import?akte=${id}`, bewertet ? '' : 'haupt'),
-      !bewertet && betrieb?.vorhanden && verweis('Betrieb', `#/akte/${id}/betrieb`),
-      bewertet && [verweis('Ereignisse', `#/akte/${id}/ereignisse`), verweis('Umgebung', `#/akte/${id}/umgebung`), verweis('Programme', `#/akte/${id}/programme`), verweis('Betrieb', `#/akte/${id}/betrieb`), verweis('Alle Befunde', `#/akte/${id}/befunde`), knopf('Präsentation', praesentieren), verweis('Bericht', `#/akte/${id}/bericht`, 'haupt')])),
-    h('p', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, bewertet && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')),
-    veraltethinweis(b, akte),
-    bewertet ? [dreiBefunde(b, karte, offen), h('div', { class: 'aktenraster' }, bereichstabelle(bereiche, zahlen, id, offen), stabil(stabilitaet, id)), h('div', { class: 'spalten zwei' }, umgebung === null ? ausgefallen('Umgebung') : umgebung.worker > 0 && umgebungskarte(umgebung, id), programmteil, betriebsteil)]
-      : [h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt ein gelesener Worker.'), betriebsteil],
-    importe.length > 0 && importierteDaten(importe, akte, offen),
-    karteWeitergeben(akte, demo),
-    h('div', { class: 'reihe breit' }, bewertet && offen && !b.veraltet && knopf('Neu bewerten', neuBewerten), h('span', { class: 'dehnen' }), knopf('Kunde löschen', loeschen)),
-    meldung);
+  const [kopf, { karte, bereiche, fazit, aufgaben }, b] = await Promise.all(['kopf', 'uebersicht', 'befunde'].map(teil => api(`akten/${id}/${teil}`)));
+  const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen';
+  if (!fazit) return h('div', null, aktenkopf(kopf, 'ueberblick'), h('div', { class: 'karte schmal' }, h('p', null, OHNE_WORKER), offen && h('div', { class: 'reihe meldung' }, verweis('ZIP importieren', `#/import?akte=${id}`, 'haupt'))));
+  return h('div', null, aktenkopf(kopf, 'ueberblick'), fazitkarte(fazit, kopf.offen, id), veraltethinweis(b, akte), aufgabenvorschau(aufgaben, b, kopf.offen, id), bereichstabelle(bereiche, karte.zahlen, id));
 }
 
-function importierteDaten(importe, akte, offen) {
-  const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, i.systeme.filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
-  const menge = i => i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
-  const imDativ = i => gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}${s.length > 1 ? 'n' : ''}`).join(', ');
-  const ohneAntwort = i => i.modus === 'Verwaltungsserver' ? i.systeme.filter(s => s.grund && s.rolle !== 'Verwaltungsserver') : [];
-  const mitWorker = i => i.systeme.some(s => s.rolle === 'Worker');
-  return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('h2', null, 'Importierte Daten'), h('table', { class: 'meldung' },
-    h('thead', null, h('tr', null, ['Systeme', 'Daten vom', 'Importiert am'].map(t => h('th', { scope: 'col' }, t)), offen && h('td'))),
-    h('tbody', null, importe.map(i => {
-      const ort = h('td', { colspan: 4 }), darunter = h('tr', { hidden: true }, ort);
-      const entfernen = () => {
-        const rest = importe.some(x => x !== i && mitWorker(x)), namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
-        darunter.hidden = false;
-        rueckfrage(ort, i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
-          `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
-          + (rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen».' : ''),
-          'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
-      };
-      return [h('tr', null, h('td', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(s.map(x => x.name))).join(' · ')),
-        ohneAntwort(i).slice(0, 5).map(s => h('p', { class: 'klein' }, h('span', { class: 'warnung' }, `${s.name} nicht gelesen`), ' ', h('span', { class: 'leise' }, s.grund))),
-        ohneAntwort(i).length > 5 && h('p', { class: 'klein warnung' }, `${ohneAntwort(i).length - 5} weitere nicht gelesen`)),
-        h('td', null, datum(i.beginn)), h('td', null, tag(i.importiert)), offen && h('td', { class: 'zahl' }, knopf('Import entfernen', entfernen))), darunter];
-    }))));
+function fazitkarte({ satz, fehlt, dringend }, offen, id) {
+  return h('section', { class: `karte breit fazit ${dringend ? 'hoch' : offen ? 'mittel' : fehlt ? '' : 'ruhig'}`, 'aria-label': 'Fazit' }, h('p', { class: 'satz' }, satz),
+    fehlt && h('p', null, fehlt, ' ', h('a', { href: befundadresse(id, { status: 'NichtPruefbar' }) }, 'Was dafür nötig ist')));
 }
 
-/** Die gewählten Befunde. Solange keiner gewählt ist, der Vorschlag. */
-function dreiBefunde(b, { akte, zahlen, nochZuWaehlen }, offen) {
-  const gewaehlt = b.auswahl.length > 0, ids = gewaehlt ? b.auswahl : b.vorschlag;
-  const gezeigt = ids.map(id => b.befunde.find(x => x.regel.id === id)).filter(Boolean);
-  if (!gezeigt.length) return h('p', { class: 'karte breit' }, ohneBefund([zahlen]));
-  const fehlen = gewaehlt && offen ? nochZuWaehlen : 0, gesamt = gezeigt.length + fehlen;
-  return h('div', { class: 'spalten drei' }, gezeigt.map((x, i) => {
-    const adresse = befundadresse(akte.id, { befund: x.regel.id });
-    return h('section', { class: `karte oben ${SCHWERE[x.regel.schwere]}`, 'aria-label': x.titel },
-      h('div', { class: 'reihe' }, schwere(x.regel.schwere), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, BEREICH[x.regel.bereich] ?? x.regel.bereich)),
-      h('h2', null, h('a', { href: adresse }, x.titel)),
-      h('p', { class: 'leise klein' }, `${gewaehlt ? 'Gewählt' : 'Vorschlag'} ${i + 1} von ${gesamt}`, offen && [' · ', h('a', { href: adresse }, 'ändern')]));
-  }), fehlen > 0 && h('div', { class: 'karte oben' }, h('p', null, `${anzahl(fehlen, 'Befund', 'Befunde')} noch nicht ausgewählt`),
-    h('p', { class: 'klein' }, h('a', { href: `#/akte/${akte.id}/befunde` }, 'Befunde wählen'))));
+const AUFGABEN_VORNE = 3, WORUM_VORNE = 4;
+
+/** Die ersten Aufgaben und was sie bewirken */
+function aufgabenvorschau(aufgaben, b, offen, id) {
+  if (!aufgaben.length) return '';
+  const vorne = aufgaben.slice(0, AUFGABEN_VORNE), erledigt = vorne.reduce((n, a) => n + a.regelIds.length, 0), eine = vorne.length === 1;
+  const wirkung = `Mit ${eine ? 'dieser Aufgabe' : `diesen ${vorne.length} Aufgaben`} ${erledigt === 1 ? 'ist' : 'sind'} ${erledigt} von ${anzahl(offen, 'Befund', 'Befunden')} erledigt.`;
+  return h('section', { 'aria-label': 'Was zuerst tun' }, h('div', { class: 'reihe abschnittkopf' }, h('h2', null, 'Was zuerst tun'), h('span', { class: 'leise' }, wirkung)),
+    h('ol', { class: 'karte aufgaben' }, vorne.map(a => {
+      const eigene = befundeZu(a, b), worum = eigene.length > 1 ? [...eigene.slice(0, WORUM_VORNE).map(kurzname), eigene.length > WORUM_VORNE && `${eigene.length - WORUM_VORNE} weitere`].filter(Boolean).join(' · ') : eigene[0] && eigene[0].titel !== a.titel && eigene[0].titel;
+      return h('li', null, h('a', { href: befundadresse(id, { aufgabe: a.id }) }, h('span', { class: 'worum' }, h('b', null, a.titel), worum && h('span', { class: 'leise klein' }, worum)),
+        schwere(a.schwere), h('span', { class: 'umfang' }, anzahl(a.regelIds.length, 'Befund', 'Befunde'), h('span', { class: 'leise klein' }, aufwandtext(a)))));
+    })), h('p', { class: 'klein meldung' }, aufgaben.length > vorne.length && [h('a', { href: `#/akte/${id}/befunde` }, `Alle ${aufgaben.length} Aufgaben ansehen`), ' · '], h('span', { class: 'leise' }, 'Reihenfolge und Aufwand: Erfahrungswert fleXunite')));
 }
 
-function bereichstabelle(bereiche, zahlen, id, offen) {
+/** Was nicht gelesen ist, steht mit seinem Grund da statt mit Nullen. */
+function bereichstabelle(bereiche, zahlen, id) {
   const spalten = [...RANG.map(s => [SCHWERE[s], { schwere: s }, SCHWERE[s]]), ['nichtPruefbar', { status: 'NichtPruefbar' }, 'nicht prüfbar'], ['erfuellt', { status: 'Erfuellt' }, 'erfüllt']];
-  const { fehlen, teilweise, ohneRegeln } = bereichsluecken(bereiche);
-  const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief;
-  return h('section', { class: 'karte', 'aria-label': 'Bereiche' }, h('table', { class: 'bereiche' },
+  const { teilweise, ohneRegeln } = bereichsluecken(bereiche), name = z => BEREICH[z.bereich] ?? z.bereich;
+  const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief, LAGE = { NichtGelesen: 'noch nicht gelesen', NichtInstalliert: 'auf keinem Worker installiert' };
+  const felder = z => LAGE[z.lage] ? h('td', { colspan: spalten.length, class: 'lage' }, z.zahlen ? h('a', { href: befundadresse(id, { bereich: z.bereich, status: 'NichtPruefbar' }), 'aria-label': `${name(z)}: ${LAGE[z.lage]}` }, LAGE[z.lage]) : LAGE[z.lage])
+    : spalten.map(([feld, filter, text]) => h('td', null, z.zahlen[feld] > 0 ? h('a', { class: filter.schwere && `feld ${feld}`, href: befundadresse(id, { bereich: z.bereich, ...filter }), 'aria-label': `${name(z)}, ${text}: ${z.zahlen[feld]}` }, z.zahlen[feld]) : h('span', { class: 'leise' }, '–')));
+  return h('section', { 'aria-label': 'Bereiche' }, h('div', { class: 'reihe abschnittkopf' }, h('h2', null, 'Bereiche')), h('div', { class: 'karte' }, h('table', { class: 'bereiche' },
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Bereich'), ['Hoch', 'Mittel', 'Tief', 'Nicht prüfbar', 'Erfüllt'].map(t => h('th', { scope: 'col' }, t)))),
-    h('tbody', null, bereiche.filter(z => z.zahlen).map(z => h('tr', null, h('th', { scope: 'row' }, BEREICH[z.bereich] ?? z.bereich),
-      spalten.map(([feld, filter, text]) => h('td', null, h('a', {
-        class: z.zahlen[feld] > 0 && filter.schwere ? `feld ${feld}` : z.zahlen[feld] > 0 ? '' : 'leise',
-        href: befundadresse(id, { bereich: z.bereich, ...filter }), 'aria-label': `${BEREICH[z.bereich] ?? z.bereich}, ${text}: ${z.zahlen[feld]}`,
-      }, z.zahlen[feld]))))))),
-  h('p', { class: 'leise klein meldung' },
-    fehlen && [`${fehlen} `, offen && [h('a', { href: `#/import?akte=${id}` }, 'ZIP importieren'), '. ']],
-    teilweise && `${teilweise} `, ohneRegeln && `${ohneRegeln} `,
+    h('tbody', null, bereiche.filter(z => z.zahlen || LAGE[z.lage]).sort((a, c) => !!LAGE[a.lage] - !!LAGE[c.lage]).map(z => h('tr', null, h('th', { scope: 'row' }, name(z)), felder(z))))),
+  (teilweise || ohneRegeln || zahlen.akzeptiert > 0) && h('p', { class: 'leise klein meldung' }, teilweise && `${teilweise} `, ohneRegeln && `${ohneRegeln} `,
     zahlen.akzeptiert > 0 && [`Von ${anzahl(abweichungen, 'Abweichung', 'Abweichungen')} ${zahlen.akzeptiert === 1 ? 'ist' : 'sind'} `,
-      h('a', { href: befundadresse(id, { akzeptiert: 'ja' }) }, `${zahlen.akzeptiert} bewusst akzeptiert`), '.']));
-}
-
-function stabil(s, id) {
-  const kasten = (...inhalt) => h('section', { class: 'karte', 'aria-label': 'Stabilität' }, h('h2', null, 'Stabilität'), inhalt);
-  if (!s) return kasten(h('p', { class: 'leise meldung' }, 'In den importierten Daten sind keine Ereignisse.'));
-  return kasten(h('p', { class: 'leise klein meldung' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')} gewählt`),
-    kuerzer(s) && h('p', { class: 'leise klein' }, kuerzer(s)),
-    s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
-      h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
-      : h('p', { class: 'meldung' }, s.ruhig),
-    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} nicht prüfbar`)),
-    h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
+      h('a', { href: befundadresse(id, { akzeptiert: 'ja' }) }, `${zahlen.akzeptiert} bewusst akzeptiert`), '.'])));
 }
 
 const nichtGeladen = fehler => `${anzahl(fehler.length, 'Regel ist', 'Regeln sind')} nicht geladen und ${fehler.length === 1 ? 'fehlt' : 'fehlen'} in jeder Bewertung`;

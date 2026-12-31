@@ -10,6 +10,9 @@ nur_wenn:
   vergleich: enthaelt
   sollwert: O365ProPlusRetail
   standardwert: keine
+anzeige:
+  name: Aktivierung für gemeinsam genutzte Computer
+  werte: { '0': aus, '1': ein }
 schwere: mittel
 begruendung: Melden sich mehrere Benutzer mit eigenem Konto am selben Computer an, verlangt Microsoft diese Art der Aktivierung.
 massnahme: SharedComputerLicensing auf 1 stellen, am besten in der Konfiguration des Office Deployment Tool. Bei fest zugeteilten Desktops ist die Einstellung nicht nötig.

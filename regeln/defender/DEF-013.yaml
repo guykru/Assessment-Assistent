@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Strenge des Cloudschutzes
+  werte: { '0': Standard, '2': hoch, '4': hoch plus, '6': null Toleranz }
 schwere: tief
 begruendung: Auf der Stufe «High» blockiert Defender unbekannte Dateien strenger. Microsoft empfiehlt sie für virtuelle Desktops, nennt aber auch mehr Fehlalarme als mögliche Folge.
 massnahme: Stufe «High» zuerst auf einzelnen Systemen testen, danach per Richtlinie «Select cloud protection level» verteilen.

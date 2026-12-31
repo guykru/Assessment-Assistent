@@ -6,6 +6,8 @@ pfad: ad/Konten/Delegierung/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Konten/Delegierung/Namen
+anzeige:
+  name: Konten mit uneingeschränkter Delegierung
 schwere: hoch
 begruendung: 'Ein solches System kann sich gegenüber jedem Dienst als ein Benutzer ausgeben, der sich bei ihm anmeldet.'
 massnahme: 'Delegierung ausschalten oder auf die nötigen Dienste einschränken.'

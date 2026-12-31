@@ -6,6 +6,8 @@ pfad: mandant/CloudAdmins/Anzahl
 vergleich: mindestens
 sollwert: 2
 einzelheiten: mandant/CloudAdmins/Namen
+anzeige:
+  name: Globale Administratoren nur in der Cloud
 schwere: hoch
 begruendung: 'Microsoft empfiehlt zwei Notfallkonten, die nicht aus dem lokalen Verzeichnis stammen. Sonst kann sich bei einer Störung niemand mehr als Administrator anmelden. Ob ein Konto als Notfallkonto gedacht ist, erkennt der Sammler nicht. Abrufbare Rollen zählen nicht, weil Notfallkonten sie dauerhaft brauchen.'
 massnahme: 'Zwei Notfallkonten nur in der Cloud anlegen, dauerhaft als globale Administratoren einsetzen und ihre Anmeldungen überwachen.'

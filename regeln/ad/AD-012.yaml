@@ -6,6 +6,8 @@ pfad: ad/Konten/Unbenutzt/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Konten/Unbenutzt/Namen
+anzeige:
+  name: Unbenutzte Konten
 schwere: mittel
 begruendung: 'Unbenutzte Konten fallen bei einem Missbrauch kaum auf.'
 massnahme: 'Konten prüfen, deaktivieren, eine Zeit lang beobachten und dann löschen. Dienstkonten zählen mit und brauchen eine eigene Prüfung.'

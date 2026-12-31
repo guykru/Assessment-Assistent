@@ -6,6 +6,8 @@ pfad: ad/Konten/Spn/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Konten/Spn/Namen
+anzeige:
+  name: Konten mit hohen Rechten und Dienstprinzipalnamen
 schwere: hoch
 begruendung: 'Für ein Konto mit Dienstprinzipalnamen (SPN) kann jeder Benutzer der Domäne ein Ticket anfordern und daran das Kennwort zu erraten versuchen.'
 massnahme: 'Dienstprinzipalnamen entfernen oder den Dienst auf ein eigenes Konto ohne hohe Rechte umstellen.'

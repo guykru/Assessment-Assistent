@@ -13,6 +13,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Office-Container
+  werte: { '0': aus, '1': ein }
 schwere: tief
 begruendung: Der Profilcontainer enthält die Office-Daten bereits. Microsoft empfiehlt einen einzigen Container, ausser eine Trennung ist begründet.
 massnahme: Klären, ob die Trennung gewollt ist, zum Beispiel wegen Speicherort oder Grösse. Wenn nicht, die Rückkehr zu einem Container planen und testen.

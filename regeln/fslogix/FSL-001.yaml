@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Format neuer Profilcontainer
+  werte: { vhd: VHD, vhdx: VHDX }
 schwere: mittel
 begruendung: Microsoft zieht VHDX vor, weil es grössere Container erlaubt und seltener beschädigt wird. Ohne Einstellung entsteht VHD.
 massnahme: VolumeType auf VHDX stellen. Die Einstellung gilt nur für neue Container, bestehende VHD-Dateien separat umwandeln.

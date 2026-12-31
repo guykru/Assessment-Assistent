@@ -10,6 +10,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Alter der Signaturen
+  einheit: [Tag, Tage]
 schwere: hoch
 begruendung: Microsoft veröffentlicht in der Regel alle drei bis vier Stunden neue Signaturen. Die Grenze von 3 Tagen ist ein Erfahrungswert von fleXunite.
 massnahme: Updateweg der Signaturen prüfen. Bei Workern aus einem Image auch das Alter des Images und eine gemeinsame Ablage für Signaturen prüfen.

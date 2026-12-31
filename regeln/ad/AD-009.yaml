@@ -6,6 +6,8 @@ pfad: ad/Konten/OhneSicheresKennwort/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Konten/OhneSicheresKennwort/Namen
+anzeige:
+  name: Konten ohne sicheres Kennwort
 schwere: hoch
 begruendung: 'Solche Konten dürfen ein leeres Kennwort haben, oder ihr Kennwort lässt sich leicht entschlüsseln.'
 massnahme: 'Beide Merkmale am Konto entfernen und danach das Kennwort ändern.'

@@ -16,6 +16,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Versuche nach Verbindungsabbruch, Office-Container
+  einheit: [Versuch, Versuche]
 schwere: tief
 begruendung: Microsoft empfiehlt 3 Versuche, damit der Fehler schneller sichtbar wird.
 massnahme: ReAttachRetryCount auf 3 und ReAttachIntervalSeconds auf 15 stellen. Bei häufigen Unterbrüchen den Speicher und das Netzwerk prüfen.

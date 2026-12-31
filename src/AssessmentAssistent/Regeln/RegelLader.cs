@@ -10,10 +10,11 @@ public static partial class RegelLader
 {
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
-         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
+         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft", "anzeige"];
     private static readonly string[] FelderHerkunft = ["richtlinie", "mdm"];
+    private static readonly string[] FelderAnzeige = ["name", "werte", "einheit", "soll"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
-    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft", "anzeige"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "stand_der_quelle"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
@@ -117,7 +118,7 @@ public static partial class RegelLader
             pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])) 
         {
             QuelleStandard = Text(f, "quelle_standard"), Schritte = Liste(f, "schritte") is { Count: > 0 } schritte ? schritte : null, Pruefbefehl = LiesPruefbefehl(f), Risiko = Text(f, "risiko"),
-            Aufwand = f.ContainsKey("aufwand") ? Wahl(f, "aufwand", Aufwaende) : null, Herkunft = LiesHerkunft(f, bereich),
+            Aufwand = f.ContainsKey("aufwand") ? Wahl(f, "aufwand", Aufwaende) : null, Herkunft = LiesHerkunft(f, bereich), Anzeige = pruefung is null ? null : LiesAnzeige(f, pruefung),
         }, null);
     }
 
@@ -137,6 +138,24 @@ public static partial class RegelLader
         if (bereich != "defender") throw new Ungueltig("Feld herkunft passt nur zu bereich: defender");
         var h = FelderVon(knoten as YamlMappingNode ?? throw new Ungueltig("herkunft braucht richtlinie"), FelderHerkunft, "herkunft.");
         return Liste(h, "richtlinie") is { Count: > 0 } richtlinie ? new(richtlinie, Liste(h, "mdm")) : throw new Ungueltig("herkunft braucht richtlinie");
+    }
+
+    private static Anzeige? LiesAnzeige(Dictionary<string, YamlNode> f, Bedingung pruefung)
+    {
+        if (!f.TryGetValue("anzeige", out var knoten)) return null;
+        var a = FelderVon(knoten as YamlMappingNode ?? throw new Ungueltig("anzeige braucht name"), FelderAnzeige, "anzeige.");
+        var (name, einheit, soll) = (Pflicht(a, "name", "anzeige."), Liste(a, "einheit"), Text(a, "soll"));
+        Dictionary<string, string>? werte = null;
+        if (a.TryGetValue("werte", out var w))
+        {
+            werte = [];
+            foreach (var (wert, wort) in (w as YamlMappingNode ?? throw new Ungueltig("anzeige.werte braucht Wert und Wort")).Children)
+                if (wert is not YamlScalarNode { Value: { Length: > 0 } k } || wort is not YamlScalarNode { Value: { Length: > 0 } v } || !werte.TryAdd(k, v)) throw new Ungueltig("anzeige.werte braucht Wert und Wort");
+            if (soll is null && pruefung.Sollwerte.FirstOrDefault(s => !werte.Keys.Contains(s, StringComparer.OrdinalIgnoreCase)) is { } ohne) throw new Ungueltig($"anzeige.werte nennt den Sollwert nicht: {ohne}");
+        }
+        if (einheit.Count is not (0 or 2)) throw new Ungueltig("anzeige.einheit braucht Einzahl und Mehrzahl");
+        if (einheit.Count > 0 && werte is not null) throw new Ungueltig("anzeige braucht entweder werte oder einheit");
+        return new(name, werte, einheit.Count > 0 ? einheit : null, soll);
     }
 
     private static IReadOnlyList<string> LiesZiele(Dictionary<string, YamlNode> f, string bereich)

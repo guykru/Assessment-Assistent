@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Verhaltensüberwachung
+  werte: { 'True': aus, 'False': ein }
 schwere: hoch
 begruendung: Die Verhaltensüberwachung erkennt Schadsoftware an dem, was ein laufendes Programm tut. Microsoft empfiehlt sie auch für virtuelle Desktops.
 massnahme: Richtlinie «Turn on behavior monitoring» auf «Enabled» stellen.

@@ -7,10 +7,9 @@ const systemtext = (z, p) => [['Worker', z.worker, p.worker], ['Server', z.serve
   .map(([rolle, namen, alle]) => namen.length * 2 > alle ? `${namen.length} ${rolle}` : `${namen.length} ${rolle} (${aufzaehlung(namen, 4)})`).join(', ');
 
 async function seiteProgramme(_, id) {
-  const [akte, p] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/programme`)]);
+  const [kopfdaten, p] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/programme`)]);
   const menge = [p.worker > 0 && `${p.worker} Worker`, p.server > 0 && `${p.server} Server`].filter(Boolean).join(', ');
-  const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Programme'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
-    menge && h('span', { class: 'leise' }, [menge, `Daten vom ${datum(p.datenVom)}`, p.luecken && (p.listeVom ? `Sicherheitsliste vom ${tag(p.listeVom)}` : 'keine Sicherheitsliste')].filter(Boolean).join(' · ')));
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Programme'), unterkopf(id, 'Programme', menge && [menge, `Daten vom ${datum(p.datenVom)}`, p.luecken && (p.listeVom ? `Sicherheitsliste vom ${tag(p.listeVom)}` : 'keine Sicherheitsliste')].filter(Boolean).join(' · '))];
   if (!p.luecken) return h('div', null, kopf, h('p', { class: 'karte schmal' }, menge ? 'Diese Bewertung ist älter als die Prüfung der Programme. Bitte die Akte neu bewerten.' : 'Dafür fehlt ein gelesener Worker.'));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, p, id));
   const luecken = karte('luecken', 'Bekannte Sicherheitslücken', p.luecken, lueckenkarte);

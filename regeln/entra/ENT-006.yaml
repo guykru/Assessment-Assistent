@@ -6,6 +6,8 @@ pfad: mandant/GlobaleAdmins/Anzahl
 vergleich: hoechstens
 sollwert: 4
 einzelheiten: mandant/GlobaleAdmins/Namen
+anzeige:
+  name: Globale Administratoren
 schwere: mittel
 begruendung: 'Globale Administratoren haben fast uneingeschränkten Zugriff. Microsoft empfiehlt weniger als fünf.'
 massnahme: 'Pro Person prüfen, ob eine Rolle mit weniger Rechten genügt, und die Rolle entziehen.'

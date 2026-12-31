@@ -19,6 +19,8 @@ nur_wenn:
       - '10.0.10586*'
       - '10.0.14393*'
       - '10.0.15063*'
+anzeige:
+  name: Schutz vor verwundbaren Treibern
 schwere: mittel
 begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber ablegen. Sie gehört zu den drei Standardregeln von Microsoft. Auf der Stufe «Audit» protokolliert sie nur, auf «Warn» kann der Benutzer die Sperre umgehen.
 massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist. Windows Server 2012 R2 braucht dafür das neue Paket von Defender for Endpoint («modern unified solution»).

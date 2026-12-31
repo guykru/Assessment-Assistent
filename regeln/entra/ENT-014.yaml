@@ -5,6 +5,8 @@ gilt_fuer: entra-id
 pfad: mandant/Gastrolle
 vergleich: gleich
 sollwert: Nur eigene Angaben
+anzeige:
+  name: Rechte von Gästen
 schwere: tief
 begruendung: 'Ein übernommenes Gastkonto kann sonst Angaben zu Benutzern und Gruppen auskundschaften.'
 massnahme: 'Den Zugriff von Gästen auf ihre eigenen Verzeichnisobjekte beschränken. Vorher prüfen, ob gemeinsame Teams das vertragen.'

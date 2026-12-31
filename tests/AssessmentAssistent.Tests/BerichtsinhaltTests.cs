@@ -65,6 +65,15 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Equal("12-mal auf 1 Worker, laut Hersteller harmlos", Sammle().Bereiche.SelectMany(b => b.Erfuellt).Single(z => z.RegelId == "EVT-001").Grund);
     }
 
+    /// <summary>PDF und Word sagen «aus» statt 0, wie die Oberfläche.</summary>
+    [Fact]
+    public void Gelesen_und_Vorgabe_stehen_in_Worten()
+    {
+        Bewerte(satz: Satz with { Regeln = [.. Satz.Regeln.Select(r => r.Id == "DEF-002" ? r with { Anzeige = new("Beispielschutz", new Dictionary<string, string> { ["0"] = "aus", ["1"] = "ein", ["2"] = "ein (Advanced)" }) } : r)] });
+        Assert.Equal(("aus", "ein oder ein (Advanced)"), (Befund("DEF-002").Gelesen, Befund("DEF-002").Vorgabe));
+        Assert.Equal("1 oder 2", Befund("DEF-003").Vorgabe);
+    }
+
     /// <summary>Stürzt nur Outlook ab, sagen das App, Bericht und Präsentation gleich.</summary>
     [Fact]
     public void Abstuerze_von_Outlook_heissen_ueberall_so()

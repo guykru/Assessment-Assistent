@@ -73,6 +73,8 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Ausgenommene Dateitypen
 schwere: hoch
 begruendung: Dateien dieses Typs prüft Defender nirgends auf dem Gerät. Microsoft führt sie als Dateitypen, die nicht ausgeschlossen werden sollen.
 massnahme: Ausschluss des Dateityps entfernen. Ist er für ein Programm nötig, stattdessen die einzelne Datei mit vollem Pfad ausschliessen.
