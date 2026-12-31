@@ -1,0 +1,57 @@
+id: defender-archive
+regeln: [DEF-019]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-defender
+    stand_der_quelle: 2026-10-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/evaluate-mda-using-mde-security-settings-management
+    stand_der_quelle: 2026-11-05
+  - adresse: https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/antivirus
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Prüfung von Archiven einschalten
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > Scan» öffnen.
+          - «Scan archive files» auf «Enabled» stellen.
+      intune:
+        punkte:
+          - Im Intune Admin Center unter «Endpoint security > Antivirus» die Richtlinie mit dem Profil «Microsoft Defender Antivirus» öffnen. Fehlt sie, mit «Create policy» eine für die Plattform «Windows» anlegen.
+          - «Allow Archive Scanning» auf «Allowed» stellen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -DisableArchiveScanning $false
+        art: aendert
+        rueckweg: «Set-MpPreference -DisableArchiveScanning $true» ausführen.
+    risiko: Geplante Prüfungen dauern länger, wenn viele Archive vorhanden sind.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: Get-MpPreference | Select-Object DisableArchiveScanning
+    art: liest
+    erwartet: DisableArchiveScanning «False».
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern

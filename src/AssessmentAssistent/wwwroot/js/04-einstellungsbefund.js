@@ -108,6 +108,9 @@ function ersterSchritt(x) {
   return ort && k.gruppenrichtlinien.length > 0 && [`Auf ${ort.systeme[0]} mit «gpresult /h» bestätigen, dass ${guillemets(k.gruppenrichtlinien)} ${k.gruppenrichtlinien.length === 1 ? 'wirkt' : 'wirken'}.`];
 }
 
+/** Mit einer Anleitung stehen Schritte, Risiko und Prüfbefehl dort. */
+const eigeneMassnahme = x => eigenerText(x) && [h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
+
 /** Bewertungen von früher kennen keine Schritte. Dort bleibt die Massnahme. */
 function schritteansicht(x) {
   const r = x.regel;
@@ -122,5 +125,5 @@ function schritteansicht(x) {
 function einstellungsansicht(x, b) {
   const vergleich = ['defender', 'fslogix', 'version'].includes(x.regel.bereich) && x.einzeln.length > 0;
   return h('div', { class: 'ereignis' }, vergleich ? [herkunftskasten(x), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
-    schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
+    x.fortschritt ? eigeneMassnahme(x) : schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
 }

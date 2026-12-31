@@ -64,6 +64,23 @@ public sealed class AnleitungApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Weg_wird_mit_dem_Haekchen_gespeichert()
+    {
+        var zip = new ZipBauer().Bereich("CTX-W003", "defender", new { Zustand = new { AMRunningMode = "Normal" }, Einstellungen = new { ExclusionPath = new[] { @"C:\Temp" } }, Herkunft = new { Richtlinie = Array.Empty<string>(), Mdm = Array.Empty<string>(), AusschluesseRichtlinie = Array.Empty<string>(), AusschluesseMdm = Array.Empty<string>() } }).Bauen();
+        (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen=true", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        Task<HttpResponseMessage> Setze(string schritt, string weg) => _c.PutAsJsonAsync($"{Pfad("DEF-003")}/schritte/{schritt}", new { erledigt = true, weg });
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.OK), ((await Setze("aendern", "Fremd")).StatusCode, (await Setze("grund", "Lokal")).StatusCode, (await Setze("aendern", "Lokal")).StatusCode));
+        var bild = await _c.GetFromJsonAsync<JsonElement>(Pfad("DEF-003"));
+        Assert.Equal(("Lokal", @"C:\Temp"), (bild.GetProperty("wege").GetProperty("aendern").GetString(), bild.GetProperty("werte").GetProperty("eintrag")[0].GetString()));
+        foreach (var schritt in bild.GetProperty("anleitung").GetProperty("schritte").EnumerateArray().Where(s => s.GetProperty("phase").GetString() is "Beheben" or "Pruefen"))
+        {
+            Assert.Equal("Begonnen", bild.GetProperty("fortschritt").GetProperty("stand").GetString());
+            await Hake(schritt.GetProperty("id").GetString()!, regel: "DEF-003");
+        }
+        Assert.Equal("KontrolleOffen", (await _c.GetFromJsonAsync<JsonElement>(Pfad("DEF-003"))).GetProperty("fortschritt").GetProperty("stand").GetString());
+    }
+
+    [Fact]
     public async Task Befunde_nennen_die_Kontrolle()
     {
         async Task<JsonElement> Kontrolle() => (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{_id}/befunde")).GetProperty("befunde").EnumerateArray().Single(x => x.GetProperty("regel").GetProperty("id").GetString() == Regel).GetProperty("kontrolle");

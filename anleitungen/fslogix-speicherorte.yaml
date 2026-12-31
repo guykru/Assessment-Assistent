@@ -1,0 +1,78 @@
+id: fslogix-speicherorte
+regeln: [FSL-008]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
+    stand_der_quelle: 2026-11-23
+  - adresse: https://learn.microsoft.com/en-us/fslogix/how-to-configure-object-specific-settings
+    stand_der_quelle: 2026-11-18
+  - adresse: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+    stand_der_quelle: 2026-12-14
+  - adresse: https://learn.microsoft.com/en-us/fslogix/how-to-use-group-policy-templates
+    stand_der_quelle: 2026-12-20
+  - adresse: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-options
+    stand_der_quelle: 2026-10-21
+  - adresse: https://learn.microsoft.com/en-us/powershell/scripting/samples/working-with-registry-entries?view=powershell-7.6
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: orte
+    phase: vorbereiten
+    titel: Die eingetragenen Orte ansehen
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VHDLocations, CCDLocations
+    art: liest
+  - id: doppelt
+    phase: vorbereiten
+    titel: Benutzer mit Containern an mehreren Orten suchen
+    text: Für jeden klären, welcher Container der aktuelle ist. Den anderen sichern, nicht löschen.
+  - id: gruppen
+    phase: vorbereiten
+    titel: Pro Gruppe einen einzigen Ort festlegen
+    text: Pro Gruppe die SID notieren.
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: gruppen-einrichten
+    phase: beheben
+    titel: Pro Gruppe den eigenen Ort eintragen
+    text: Nur nötig, wenn weiter mehrere Orte gebraucht werden. Sonst den Schritt nur abhaken.
+    punkte:
+      - Unter «HKLM\SOFTWARE\FSLogix\Profiles\ObjectSpecific» einen Schlüssel mit der SID der Gruppe anlegen.
+      - Darin «VHDLocations» mit dem Ort dieser Gruppe eintragen.
+      - Zuerst nur mit einer Gruppe aus Testbenutzern.
+    risiko: Wer auf einen anderen Ort zeigt als bisher, erhält ein leeres Profil.
+    rueckweg: Den Schlüssel mit der SID wieder löschen.
+  - id: aendern
+    phase: beheben
+    titel: In VHDLocations nur einen Ort stehen lassen
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie der Worker bearbeiten.
+          - Unter «Computerkonfiguration > Richtlinien > Administrative Vorlagen > FSLogix» die Einstellung zum Registrywert «VHDLocations» öffnen und nur den gewählten Ort stehen lassen.
+      lokal:
+        punkte:
+          - Im Image oder auf jedem betroffenen Worker «regedit» öffnen.
+          - Unter «HKLM\SOFTWARE\FSLogix\Profiles» in «VHDLocations» nur den gewählten Ort stehen lassen.
+    risiko: Benutzer mit einem Container am entfernten Ort erhalten ein leeres Profil. Zuerst mit Testbenutzern prüfen.
+    rueckweg: Die früheren Orte in derselben Reihenfolge wieder eintragen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem Worker prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen, nach einer am Image den Worker neu starten.
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VHDLocations
+    art: liest
+    erwartet: Ein einziger Ort.
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem Testbenutzer an- und abmelden
+    text: Aus jeder Gruppe einen Benutzer nehmen.
+    erwartet: Jeder erhält sein bisheriges Profil.

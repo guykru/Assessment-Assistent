@@ -1,0 +1,48 @@
+id: defender-signaturen-alt
+regeln: [DEF-018]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-02
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/update-mpsignature?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: quelle
+    phase: vorbereiten
+    titel: Nachsehen, woher das System Signaturen bezieht
+    befehl: Get-MpPreference | Select-Object SignatureFallbackOrder, SharedSignaturesPath
+    art: liest
+  - id: image
+    phase: vorbereiten
+    titel: Bei Workern aus einem Image das Alter des Images prüfen
+    text: Nach jedem Neustart beginnt der Worker wieder mit den Signaturen aus dem Image. Ein altes Image erklärt den Befund oft allein.
+  - id: jetzt
+    phase: beheben
+    titel: Signaturen sofort aktualisieren
+    befehl: Update-MpSignature
+    art: aendert
+    risiko: Das System lädt die Signaturen herunter. Nicht auf vielen Systemen gleichzeitig.
+    rueckweg: keiner
+  - id: dauerhaft
+    phase: beheben
+    titel: Eine gemeinsame Ablage für Worker einrichten
+    text: Nur für Worker, die nach einem Neustart auf das Image zurückgehen. Sonst dafür sorgen, dass die Systeme ihre Quelle täglich erreichen, und den Schritt abhaken.
+    punkte:
+      - Auf einem Dateiserver eine Freigabe mit dem Ordner «wdav-update» anlegen, die Worker lesen dürfen.
+      - Das Paket dort regelmässig herunterladen und entpacken lassen. Das Skript steht auf der Quellenseite von Microsoft.
+      - In der Gruppenrichtlinie der Worker «Windows-Komponenten > Microsoft Defender Antivirus > Security Intelligence Updates» öffnen und «Define security intelligence location for VDI clients» auf «Enabled» stellen, mit dem Pfad «\\Server\Freigabe\wdav-update».
+    risiko: Fällt die Freigabe aus, erhalten die Worker keine neuen Signaturen.
+    rueckweg: Die Richtlinie auf «Not Configured» stellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Das Alter der Signaturen prüfen
+    text: Bei Workern aus einem Image nach dem nächsten Neustart.
+    befehl: Get-MpComputerStatus | Select-Object AntivirusSignatureLastUpdated, AntivirusSignatureAge
+    art: liest
+    erwartet: AntivirusSignatureAge höchstens 3 (Erfahrungswert fleXunite).
+    folgen:
+      - wenn: Das Alter bleibt höher
+        dann: Nachsehen, woher das System Signaturen bezieht
+        weiter: quelle
