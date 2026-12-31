@@ -1,6 +1,6 @@
 # Sammler um fünf Ideen erweitern: Konzept
 
-Stand: 31.12.2026 · Status: **zur Freigabe bei Guy** · Ergänzt `2026-12-26-assessment-assistent-design.md`, `2026-12-29-zentrales-scannen-design.md` und `2026-12-31-anleitungen-design.md`
+Stand: 31.12.2026 · Status: **von Guy freigegeben am 31.12.2026**, Bau mit Opus 5.6 · Ergänzt `2026-12-26-assessment-assistent-design.md`, `2026-12-29-zentrales-scannen-design.md` und `2026-12-31-anleitungen-design.md`
 
 «bestätigt» = Guy hat entschieden. «Annahme» = gilt mit der Freigabe. «offen» = noch zu klären.
 
@@ -179,7 +179,7 @@ Anleitungen und diese Pakete ändern teils dieselben Dateien. Sie laufen deshalb
 
 ## 11. Entscheide, die ich getroffen habe
 
-Mit der Freigabe gelten sie als bestätigt:
+Mit der Freigabe vom 31.12.2026 bestätigt:
 
 1. Gruppenrichtlinien: Variante A statt der ursprünglichen Idee, nur verknüpfte zu lesen
 2. Die vollen Berichte zu Gruppenrichtlinien fallen aus dem ZIP weg
