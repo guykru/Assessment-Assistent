@@ -55,7 +55,7 @@ Server und Worker von hier aus lesen, nur auf Wunsch
   «auswählen» schlägt sie aus Active Directory und vom Delivery Controller vor. Dabei liest
   er nur Computernamen und Betriebssysteme. Gewählt ist nichts, Sie entscheiden. Namen
   lassen sich von Hand ergänzen.
-  Von Citrix-Workern liest er alle neun Bereiche, von gewöhnlichen Servern Defender,
+  Von Citrix-Workern liest er alle zehn Bereiche, von gewöhnlichen Servern Defender,
   Versionen, Zustand, Zertifikate und Ereignisse. Persönliche Arbeitsplätze zählt er nur.
   Nötig ist:
     - WinRM auf jedem System und Port 5985 (HTTP) in der Firewall. Windows Server hat es
@@ -112,6 +112,18 @@ Ohne Fenster
   Mit -OhneActiveDirectory bleibt Active Directory ungelesen, mit -Gruppenrichtlinien
   werden auch die Gruppenrichtlinien gelesen.
   Mit -VorabPruefen prüft der Sammler zuerst, was erreichbar ist.
+
+Kontrolle nach dem Beheben, mit einem Auftrag von fleXunite
+  Liegt die Datei «kontrolle.json» neben Sammler.ps1, liest der Sammler nur, was fleXunite
+  für die Kontrolle braucht: die genannten Systeme und davon nur einzelne Bereiche. Die Datei
+  nennt Systeme, Bereiche und Tage, sonst nichts. Sie können sie mit dem Editor prüfen.
+  Ausgeführt wird daraus nichts. Enthält sie etwas Unbekanntes, gilt sie ganz als ungültig.
+  Starten Sie den Sammler auf demselben Verwaltungsserver wie beim ersten Mal. Er zeigt den
+  Auftrag und liest erst, wenn Sie ihn bestätigen. Was nötig ist und was auf den Systemen
+  entsteht, steht oben unter «Server und Worker von hier aus lesen». Auf einem Citrix-Worker
+  gestartet, liest er nur diesen.
+  «Auftrag nicht verwenden und alles wählen» führt zur normalen Auswahl, ohne Fenster
+  -OhneAuftrag. Löschen Sie die Datei, wenn Sie wieder alles lesen wollen.
 
 Vorab prüfen, freiwillig
   Im Modus «Verwaltungsserver» zeigt «Vorab prüfen», welche Systeme antworten, wo Ihr Konto

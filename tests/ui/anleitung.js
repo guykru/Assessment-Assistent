@@ -215,7 +215,37 @@ exports.anleitung = async (page, URL, bild) => {
   assert.deepEqual(await gedrueckt(), ['Image oder lokal']);
   await feld('Den Wert auf einem System prüfen').check();
   await einstellung.getByText('Kontrolle offen').waitFor();
-  await liesDefender({ 'CTX-W001': defender(false), 'CTX-W002': defender(false) }, `${inTagen(9)}T09:00:00`);
+
+  // Der Auftrag nennt nur, was die Kontrolle braucht. Das ZIP ersetzt nur das, und was fehlt, wartet weiter
+  await teil.getByText('1 Befund wartet auf die Kontrolle. Der Sammler liest dafür nur 2 Systeme.').waitFor();
+  assert.match(await teil.getByRole('table', { name: 'Auftrag für den Sammler' }).innerText(), /CTX-W001[^]*CTX-W002[^]*Defender/);
+  await teil.getByRole('link', { name: 'Nur Auftrag' }).scrollIntoViewIfNeeded();
+  await bild('kontrolle-auftrag');
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0]);
+  await teil.getByRole('link', { name: 'Nur Auftrag' }).scrollIntoViewIfNeeded();
+  await bild('kontrolle-auftrag-schmal');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const [auftrag] = await Promise.all([page.waitForEvent('download'), teil.getByRole('link', { name: 'Nur Auftrag' }).click()]);
+  assert.equal(auftrag.suggestedFilename(), 'kontrolle.json');
+  const inhalt = JSON.parse(require('fs').readFileSync(await auftrag.path(), 'utf8'));
+  assert.deepEqual(inhalt.Systeme, ['CTX-W001', 'CTX-W002'].map(Name => ({ Name, Rolle: 'Worker', Bereiche: ['defender'] })));
+
+  await page.goto(`${URL}/#/import?akte=${dritte}`);
+  await page.getByLabel('ZIP des Sammlers').setInputFiles({ name: 'kontrolle.zip', mimeType: 'application/zip', buffer: sammlerZip({ 'CTX-W001': defender(false), 'CTX-W002': { defender: null } }, { beginn: `${inTagen(9)}T09:00:00`, kontrolle: true }) });
+  await klick('Importieren', page);
+  await page.getByText('In «Muster Wald AG» 1 Bereich von CTX-W001 und CTX-W002 neu gelesen. Alles andere bleibt.').waitFor();
+  await page.getByText('Nicht gelesen, der alte Stand bleibt: CTX-W002: Modul fehlt.').waitFor();
+  await zeigeDefender('Abweichend');
+  await kontrolle.getByText('Nicht prüfbar: CTX-W002.').waitFor();
+  await kontrolle.getByText('1 Befund wartet auf die Kontrolle. Der Sammler liest dafür nur 1 System statt 2.').waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Nur Auftrag' }).count(), 1);
+  await bild('kontrolle-nicht-pruefbar');
+  await page.goto(`${URL}/#/akte/${dritte}/verwalten`);
+  await page.getByText('Kontrolle nach dem Beheben', { exact: true }).waitFor();
+  await bild('kontrolle-importiert');
+
+  await liesDefender({ 'CTX-W001': defender(false), 'CTX-W002': defender(false) }, `${inTagen(10)}T09:00:00`);
   await zeigeDefender('Erfuellt');
   await kontrolle.getByText(/behoben/).first().waitFor();
 };

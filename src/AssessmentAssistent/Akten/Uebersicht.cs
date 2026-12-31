@@ -98,7 +98,7 @@ public sealed class Uebersicht(Datenbank db)
         return [.. systeme.Where(s => s.Modus != "EntraId").GroupBy(s => s.System, StringComparer.OrdinalIgnoreCase).Select(g =>
         {
             var gelesen = g.Any(s => s.Daten.Count > 0);
-            var windows = g.OrderByDescending(s => s.Beginn, StringComparer.Ordinal).Select(s => s.Bereich("version").Feld("Windows").Feld("ProductName").Text()).FirstOrDefault(n => n.Length > 0) ?? "";
+            var windows = g.OrderByDescending(s => s.BeginnVon("version"), StringComparer.Ordinal).Select(s => s.Bereich("version").Feld("Windows").Feld("ProductName").Text()).FirstOrDefault(n => n.Length > 0) ?? "";
             return new Systemzeile(g.First().System, string.Join(", ", g.Select(s => s.Modus).Distinct().OrderBy(m => Array.IndexOf(Importe.Folge, m))), windows, g.Max(s => s.Beginn)!,
                 bewertet && gelesen ? dringende.Count(b => b.Ergebnis.Einzeln.Any(e => e.Status == Status.Abweichend && string.Equals(e.System, g.Key, StringComparison.OrdinalIgnoreCase))) : null,
                 gelesen ? "" : g.SelectMany(s => s.Bereiche.Values).Select(b => b.Grund).FirstOrDefault(t => t.Length > 0) ?? "Nichts gelesen");

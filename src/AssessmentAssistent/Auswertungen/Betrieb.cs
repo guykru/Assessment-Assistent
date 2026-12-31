@@ -93,7 +93,7 @@ public static class Betrieb
 
     /// <summary>Daten eines Bereichs, das neuste ZIP zuerst</summary>
     private static IEnumerable<JsonElement> Neuste(this IReadOnlyList<SystemDaten> systeme, string bereich) =>
-        systeme.OrderByDescending(s => s.Beginn, StringComparer.Ordinal).ThenBy(s => s.System, StringComparer.Ordinal).Select(s => s.Bereich(bereich)).OfType<JsonElement>();
+        systeme.OrderByDescending(s => s.BeginnVon(bereich), StringComparer.Ordinal).ThenBy(s => s.System, StringComparer.Ordinal).Select(s => s.Bereich(bereich)).OfType<JsonElement>();
 
     /// <summary>Mehr Anmeldungen oder Container hat keine Umgebung. So läuft auch keine Summe über.</summary>
     private const int Hoechstens = 10_000_000;

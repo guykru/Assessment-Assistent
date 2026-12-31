@@ -34,6 +34,9 @@ CREATE TABLE IF NOT EXISTS bereich(
   status TEXT NOT NULL,
   grund TEXT NOT NULL,
   nicht_lesbar TEXT NOT NULL,             -- JSON-Liste
+  import_id INTEGER REFERENCES import(id) ON DELETE CASCADE,    -- Kontrolle, die den Bereich neu las. Leer: vom Import des Systems
+  versuch_id INTEGER REFERENCES import(id) ON DELETE SET NULL,  -- Kontrolle, die den Bereich nicht lesen konnte
+  versuch_grund TEXT,
   PRIMARY KEY(system_id, name));
 
 CREATE TABLE IF NOT EXISTS rohdatei(
@@ -179,4 +182,4 @@ CREATE TABLE IF NOT EXISTS behebung_vorher(
   PRIMARY KEY(akte_id, regel_id, system, rolle),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
-PRAGMA user_version = 13;
+PRAGMA user_version = 14;

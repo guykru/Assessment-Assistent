@@ -103,8 +103,8 @@ public sealed partial class Behebungen(Datenbank db)
 
     private static void Merke(SqliteConnection v, long akteId, Ergebnis ergebnis)
     {
-        var systeme = v.Lies($"SELECT s.name, {Importe.Rolle}, i.beginn, i.sha256 FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1",
-            r => (Name: r.GetString(0), Rolle: r.GetString(1), Beginn: r.GetString(2), Sha256: r.GetString(3)), akteId);
+        var systeme = v.Lies($"SELECT s.name, {Importe.Rolle}, COALESCE(n.beginn, i.beginn), COALESCE(n.sha256, i.sha256) FROM system s JOIN import i ON i.id=s.import_id LEFT JOIN bereich b ON b.system_id=s.id AND b.name=$2 LEFT JOIN import n ON n.id=b.import_id WHERE i.akte_id=$1",
+            r => (Name: r.GetString(0), Rolle: r.GetString(1), Beginn: r.GetString(2), Sha256: r.GetString(3)), akteId, Regelbereiche.Eigene(ergebnis.Regel).FirstOrDefault() ?? "");
         foreach (var e in ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend))
         {
             // Dasselbe System kann in zwei Rollen gelesen sein. Es zählt die, für die der Befund gilt.

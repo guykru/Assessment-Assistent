@@ -25,7 +25,10 @@ public sealed class KiUebertragungen(Datenbank db)
 
     /// <summary>Importe, aus denen gelesene Worker oder Server stammen. Nur daraus entsteht, was die KI bekommt.</summary>
     internal static List<long> Grundlage(SqliteConnection v, long akteId) =>
-        v.Lies($"SELECT DISTINCT i.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND {Importe.Rolle} IN ('Worker', 'Server')", r => r.GetInt64(0), akteId);
+        v.Lies($"""
+            SELECT DISTINCT i.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND {Importe.Rolle} IN ('Worker', 'Server')
+            UNION SELECT b.import_id FROM bereich b JOIN system s ON s.id=b.system_id JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND b.import_id IS NOT NULL AND {Importe.Rolle} IN ('Worker', 'Server')
+            """, r => r.GetInt64(0), akteId);
 
     internal static List<long> Grundlage(SqliteConnection v, long akteId, long uebertragung) =>
         v.Lies("SELECT b.import_id FROM ki_uebertragung_import b JOIN ki_uebertragung u ON u.id=b.ki_uebertragung_id WHERE u.id=$1 AND u.akte_id=$2", r => r.GetInt64(0), uebertragung, akteId);

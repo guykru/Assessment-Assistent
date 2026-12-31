@@ -27,16 +27,21 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
     public static Kontrolle? Rechne(Behebung? behebung, Ergebnis? ergebnis, IReadOnlyList<SystemDaten> systeme, IReadOnlyList<Ausnahme> ausnahmen, Schwellen schwellen, TimeZoneInfo zone)
     {
         if (behebung?.Behebend is not { } behebend || behebung.Vorher.Count == 0 || ergebnis is null) return null;
+        var bereiche = Regelbereiche.Eigene(ergebnis.Regel);
         var ab = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(behebend, DateTimeKind.Utc), zone);
         // Beides: Ein ZIP von vor dem Beheben lässt sich auch danach noch importieren
-        bool Neu(SystemDaten s) => s.Importiert > behebend && Beginn(s) > ab;
+        bool Neu(SystemDaten s) => bereiche.All(b => s.ImportiertVon(b) > behebend && Zeit(s.BeginnVon(b)) > ab);
+        // Eine Kontrolle, die den Bereich nicht lesen konnte, lässt den alten Wert stehen
+        Leseversuch? Versuch(SystemDaten s) => Neu(s) ? null : bereiche.Select(b => s.Bereiche.GetValueOrDefault(b)?.Versuch).FirstOrDefault(v => v is not null && v.Importiert > behebend && Zeit(v.Beginn) > ab);
+        DateTime Beginn(SystemDaten s) => Versuch(s) is { } v ? Zeit(v.Beginn) : bereiche.Select(b => Zeit(s.BeginnVon(b))).DefaultIfEmpty(Zeit(s.Beginn)).Min();
+        bool Versucht(SystemDaten? s) => s is not null && (Neu(s) || Versuch(s) is not null);
 
         var vorher = behebung.Vorher.Select(v => (v.System, v.Rolle, Vorher: (Vorher?)v));
         var dazu = ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend && !behebung.Vorher.Any(v => Gleich(v.System, e.System))).Select(e => (e.System, Rolle: e.Rolle ?? "", Vorher: (Vorher?)null));
         var paare = vorher.Concat(dazu).Select(x => (x.System, x.Rolle, x.Vorher,
             Jetzt: systeme.Where(s => Gleich(s.System, x.System)).OrderBy(s => s.Modus == x.Rolle ? 0 : ergebnis.Einzeln.Any(e => Gleich(e.System, s.System) && (e.Rolle ?? s.Modus) == s.Modus) ? 1 : 2).FirstOrDefault())).ToArray();
-        if (!paare.Any(p => p.Jetzt is { } s && Neu(s))) return null;
-        var gelesen = paare.Where(p => p.Jetzt is { } s && Neu(s)).Max(p => Beginn(p.Jetzt!));
+        if (!paare.Any(p => Versucht(p.Jetzt))) return null;
+        var gelesen = paare.Where(p => Versucht(p.Jetzt)).Max(p => Beginn(p.Jetzt!));
 
         var ereignis = ergebnis.Regel.Ereignis is not null;
         var nachlauf = paare.Select(p => ereignis && p.Jetzt is { } s && Neu(s) ? Ereignisse.Seit(ergebnis, ausnahmen, s, ab, schwellen) : null).ToArray();
@@ -46,7 +51,7 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
 
         Kontrollzeile[] zeilen = [.. paare.Select((p, i) =>
         {
-            var (stand, nachher, grund) = p.Jetzt is not { } s || !Neu(s) ? (Kontrollstand.NichtNeuGelesen, "", "") : nachlauf[i] is { } n ? Ereignis(n) : Einstellung(s);
+            var (stand, nachher, grund) = p.Jetzt is { } j && Versuch(j) is { } v ? (Kontrollstand.NichtPruefbar, "", v.Grund.Length > 0 ? v.Grund : "Diesmal nicht gelesen") : p.Jetzt is not { } s || !Neu(s) ? (Kontrollstand.NichtNeuGelesen, "", "") : nachlauf[i] is { } n ? Ereignis(n) : Einstellung(s);
             return new Kontrollzeile(p.System, p.Rolle, p.Vorher?.Wert ?? "", p.Vorher?.Gelesen, nachher, stand == Kontrollstand.NichtNeuGelesen ? null : Beginn(p.Jetzt!), stand, grund);
         }).Where(z => z.Vorher.Length > 0 || z.Stand is not (Kontrollstand.NichtMehrAufgetreten or Kontrollstand.NichtMehrAuffaellig or Kontrollstand.ZuFrueh))]; // Was dazukam, zählt nur, solange es abweicht
 
@@ -78,5 +83,5 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
 
     private static bool Gleich(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
-    private static DateTime Beginn(SystemDaten s) => DateTime.TryParse(s.Beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit) ? zeit : DateTime.MinValue;
+    private static DateTime Zeit(string beginn) => DateTime.TryParse(beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit) ? zeit : DateTime.MinValue;
 }

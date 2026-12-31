@@ -159,7 +159,7 @@ public static class Ereignisse
         var offen = gezaehlt.Length > 0 ? null : Luecke(b, s) is { } luecke ? luecke : alle.Any(g => g.Letzte is null && g.Zeitpunkte.Length == 0) ? "Der Sammler nannte keinen Zeitpunkt"
             : Treffer(b, ausnahmen, s, zweifel: true).Any(Nach) ? "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen" : null;
         var dauer = Dauer(b, s);
-        var seither = DateTime.TryParse(s.Beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var gelesen) ? Math.Max(0, (gelesen - ab).TotalDays) : 0;
+        var seither = DateTime.TryParse(s.BeginnVon(Bereich), CultureInfo.InvariantCulture, DateTimeStyles.None, out var gelesen) ? Math.Max(0, (gelesen - ab).TotalDays) : 0;
         return new(Summe(gezaehlt.Select(x => x.Anzahl)), gezaehlt.Any(x => x.Mindestens), Summe(Zaehle(alle).Select(x => x.Anzahl)), treffer.Where(Nach).Max(g => g.Letzte ?? g.Zeitpunkte.Max(t => (DateTime?)t)), Math.Min(seither, dauer?.Tage ?? 0),
             Math.Max(1, Math.Min(schwellen.MindestensTage ?? 1, dauer?.Gewaehlt ?? int.MaxValue)), !e.Regel.NurServer && dauer is { SeitStart: true }, offen);
     }

@@ -102,8 +102,9 @@ function anleitungsansicht(akte, x, auswertung) {
       stand.textContent = `${f.erledigt} von ${f.gesamt} Schritten erledigt${f.stand === 'KontrolleOffen' && !x.kontrolle ? '. Die Kontrolle ist noch offen.' : ''}`;
       for (const feld of document.querySelectorAll('[data-fortschritt]')) if (feld.dataset.fortschritt === x.regel.id) feld.textContent = fortschrittstext(f);
       vonVorne.hidden = !offen || !f.erledigt;
+      if (offen && !x.kontrolle && (f.stand === 'KontrolleOffen') !== auftragsort.hasChildNodes()) auftragsort.replaceChildren(f.stand === 'KontrolleOffen' ? auftragskasten(akte).ort : '');
     };
-    const rueckfrageort = h('div');
+    const rueckfrageort = h('div'), auftragsort = h('div');
     const vonVorne = knopf('Von vorne beginnen', () => rueckfrage(rueckfrageort, 'Von vorne beginnen?', 'Alle Häkchen dieser Anleitung verschwinden.', 'Häkchen löschen', async () => { await api(pfad, 'DELETE'); await zeige(); }));
     nachfuehren(fortschritt);
 
@@ -206,7 +207,7 @@ function anleitungsansicht(akte, x, auswertung) {
     return [h('h3', null, 'Anleitung'), anleitung.einleitung && h('p', { class: 'leise' }, anleitung.einleitung), balken, stand,
       zuerst.length > 0 && abschnitt('Bekannte Ursache', gruppen.map(([name, eigene]) => [name && h('p', { class: 'gruppe' }, h('b', null, name)), liste(eigene.map(s => schritt(s.id, s.text, s.regelId && h('p', null, befundlink(x, s.regelId)))))])),
       PHASEN.map(([phase, titel]) => { const eigene = anleitung.schritte.filter(s => s.phase === phase); return eigene.length > 0 && abschnitt(titel, liste(eigene.map(einzeln))); }),
-      abschnitt('Kontrolle', liste([schritt('kontrolle', 'Mit dem Sammler neu lesen und ZIP importieren', h('p', null, 'Erst das neue Lesen zeigt, ob der Fehler weg ist. Ein Häkchen allein heisst nicht «behoben».'), offen && h('p', null, verweis('ZIP importieren', `#/import?akte=${akte.id}`)))])),
+      abschnitt('Kontrolle', liste([schritt('kontrolle', 'Mit dem Sammler neu lesen und ZIP importieren', h('p', null, 'Erst das neue Lesen zeigt, ob der Fehler weg ist. Ein Häkchen allein heisst nicht «behoben».'), auftragsort, offen && h('p', null, verweis('ZIP importieren', `#/import?akte=${akte.id}`)))])),
       rueckwege.length > 0 && h('details', null, h('summary', null, 'Rückgängig machen'), h('ul', { class: 'folgen' }, rueckwege.map(s => h('li', null, h('b', null, s.titel), ': ', s.rueckweg, s.wege.filter(w => w.rueckweg).map(w => ` ${WEGNAME[w.name]}: ${w.rueckweg}`))))),
       x.regel.ereignis && support(anleitung, zuerst, haken),
       h('p', { class: 'leise klein meldung' }, anleitung.quellen.length === 1 ? 'Quelle: ' : 'Quellen: ', anleitung.quellen.map((q, i) => [i > 0 && ', ', h('a', { href: q.adresse, target: '_blank', rel: 'noopener noreferrer' }, q.adresse), ` (Stand der Quelle: ${datum(q.stand)})`]), '. Reihenfolge: Erfahrungswert fleXunite.'),

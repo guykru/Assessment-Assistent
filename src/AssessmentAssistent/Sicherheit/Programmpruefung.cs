@@ -98,7 +98,7 @@ public static partial class Programmpruefung
         if (installationen.Length == 0) return Ohne(Status.NichtAnwendbar, "Nicht installiert", []);
         if (!geladen) return Ohne(Status.NichtPruefbar, ListeFehlt, installationen);
         if (stand is null) return Ohne(Status.NichtPruefbar, "Die Sicherheitsliste nennt dieses Produkt nicht", installationen);
-        if (!DateOnly.TryParseExact(s.Beginn.Length >= 10 ? s.Beginn[..10] : "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lesetag))
+        if (!DateOnly.TryParseExact(s.BeginnVon(bereich) is { Length: >= 10 } beginn ? beginn[..10] : "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lesetag))
             return Ohne(Status.NichtPruefbar, "Tag des Lesens ist nicht bekannt", installationen);
 
         var alle = (from l in stand.Luecken

@@ -21,7 +21,8 @@ public sealed partial class Sammlerpaket(string ordner)
         return new(Version().Match(Encoding.UTF8.GetString(skript)).Groups[1].Value, art, Convert.ToHexString(SHA256.HashData(skript)));
     }
 
-    public byte[] Zip(Signaturart art)
+    /// <param name="auftrag">Inhalt von kontrolle.json. Die Datei liegt neben dem Skript und verändert es nicht.</param>
+    public byte[] Zip(Signaturart art, byte[]? auftrag = null)
     {
         using var ziel = new MemoryStream();
         using (var zip = new ZipArchive(ziel, ZipArchiveMode.Create, leaveOpen: true))
@@ -32,6 +33,7 @@ public sealed partial class Sammlerpaket(string ordner)
             if (art == Signaturart.KundeSigniert) start = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(start).Replace(Umgehung, "", StringComparison.Ordinal));
             Schreibe(zip, Startdatei, start);
             Schreibe(zip, "LIESMICH.txt", Lies("LIESMICH.txt"));
+            if (auftrag is not null) Schreibe(zip, Akten.Kontrollauftrag.Datei, auftrag);
             if (art == Signaturart.KundeSigniert) Schreibe(zip, "SIGNIEREN.txt", Lies("SIGNIEREN.txt"));
         }
         return ziel.ToArray();

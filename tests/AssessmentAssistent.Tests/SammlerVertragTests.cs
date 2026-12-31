@@ -107,6 +107,17 @@ public sealed class SammlerVertragTests
     }
 
     [SammlerZipsFact]
+    public void Kontrolle_laesst_sich_lesen()
+    {
+        var zip = Lies("Kontrolle.zip");
+        Assert.True(zip.Kontrolle);
+        Assert.Equal(21, zip.Tage);
+        Assert.Equal(["CTX-W001 Verwaltungsserver ad", "CTX-W002 Worker defender,version", "CTX-W003 Worker zustand"],
+            zip.Systeme.Select(s => $"{s.System} {s.Modus} {string.Join(",", s.Bereiche.Keys.Order())}").Order());
+        Assert.Equal(["defender", "version"], zip.Systeme.Single(s => s.System == "CTX-W002").Daten.Keys.Order());
+    }
+
+    [SammlerZipsFact]
     public void Zip_aus_Entra_ID_laesst_sich_lesen()
     {
         var zip = Lies("entra.zip");

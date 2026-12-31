@@ -1,7 +1,7 @@
 ﻿# Tests zum Sammler. Alle Namen, SIDs und Werte sind erfunden.
 # Start: pwsh -NoProfile -File Test-Sammler.ps1   (unter Windows auch mit powershell.exe)
 # Die Befehle von Windows sind durch Attrappen ersetzt. Das ersetzt keinen Lauf auf einem echten System.
-# Mit -ZipOrdner bleiben drei ZIP liegen, die der Vertragstest der App liest.
+# Mit -ZipOrdner bleiben ZIP liegen, die der Vertragstest der App liest.
 param([switch]$Eingeschraenkt, [string]$ZipOrdner)
 
 $ErrorActionPreference = 'Stop'
@@ -835,7 +835,7 @@ Set-Lage
 Pruefe 'Ungültige Namen werden abgelehnt' (@($falsch).Count -eq 0 -and -not (Angabe 'ddc01.geheim.test' '\\files01\fslogix$\Profile 1') -and -not (Angabe '' ''))
 
 # --- Viele Systeme in einem Lauf ---
-Set-Zielskript { param($Modus, $Tage, $Vermutung) & $skript $Modus $Tage $Vermutung }
+Set-Zielskript { param($Modus, $Tage, $Vermutung, $Bereiche) & $skript $Modus $Tage $Vermutung $Bereiche }
 function Zentral([hashtable]$Lage, $Systeme, [scriptblock]$Fortschritt, [bool]$Dieser) {
     Set-Lage $Lage; $null = Get-Auftraege; $ziel = New-Testordner
     $a = @{ Modus = 'Verwaltungsserver'; Tage = 7; Worker = @(); Zielordner = $ziel; ActiveDirectory = $false; Systeme = @($Systeme | Where-Object { $_ }); Dieser = $Dieser }
@@ -1100,6 +1100,81 @@ if (-not $Eingeschraenkt) {
     Ohne 'Leseliste nennt jeden lesenden Befehl' $luecken
 }
 
+# --- Kontrolle nach dem Beheben: Auftrag aus der App ---
+function Neuer-Auftrag($Systeme, [hashtable]$Anders) {
+    $k = [ordered]@{ Format = 1; Erstellt = '2026-12-31'; Modus = 'Verwaltungsserver'; Tage = 21; Systeme = @($Systeme) }; if ($Anders) { foreach ($n in $Anders.Keys) { $k[$n] = $Anders[$n] } }
+    $o = New-Testordner; Set-Content -LiteralPath (Join-Path $o 'kontrolle.json') -Value (ConvertTo-Json $k -Depth 5) -Encoding UTF8; $o
+}
+function Ks([string]$Name, [string]$Rolle, [string[]]$Bereiche) { @{ Name = $Name; Rolle = $Rolle; Bereiche = @($Bereiche) } }
+function Leer([string]$Ordner) { @{ Modus = ''; Tage = 14; Worker = @(); Systeme = @(); SystemeSuchen = $false; Dieser = $false; DeliveryController = ''; Containerfreigabe = ''; ActiveDirectory = $null; Gruppenrichtlinien = $null; Vorab = $false; Zielordner = $Ordner } }
+function Mit($Systeme, [hashtable]$Anders) { Get-MitKontrolle (Leer (New-Testordner)) (Neuer-Auftrag $Systeme $Anders) $false }
+function Entpackt($R) {
+    $R.Aus = New-Testordner; Expand-Archive -LiteralPath $R.Zip -DestinationPath $R.Aus -Force
+    $R.Kopf = Get-Content -LiteralPath (Join-Path $R.Aus 'sammler.json') -Raw -Encoding UTF8 | ConvertFrom-Json; $R.Tabelle = @(Get-Content -LiteralPath (Join-Path $R.Aus 'bereiche.json') -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_ }); $R
+}
+function Paare($R) { (@($R.Tabelle | ForEach-Object { "$($_.System) $($_.Rolle) $($_.Bereich)" } | Sort-Object) -join '|') }
+Set-Lage
+$gut = Ks 'CTX-W002' 'Worker' 'defender', 'version'
+Pruefe 'Kontrolle: ohne Datei bleibt alles wie bisher' ($null -eq (Read-Kontrolle (New-Testordner)) -and -not (Get-MitKontrolle (Leer 'x') (New-Testordner) $false).Kontrolle)
+$k = Read-Kontrolle (Neuer-Auftrag @($gut, (Ks 'files01.geheim.test' 'Server' 'zustand')))
+Pruefe 'Kontrolle: Auftrag der App wird gelesen' (-not $k.Fehler -and $k.Erstellt -eq '31.12.2026' -and $k.Tage -eq 21 -and $k.Systeme.Count -eq 2 -and $k.Systeme[0].Bereiche.Count -eq 2)
+$o = New-Testordner; Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'kontrolle.json') -Destination $o; $k = Read-Kontrolle $o
+Pruefe 'Kontrolle: Datei, wie die App sie schreibt (Vertrag, siehe KontrollauftragTests)' (-not $k.Fehler -and $k.Erstellt -eq '05.01.2027' -and $k.Systeme.Count -eq 2 -and $k.Systeme[1].Rolle -eq 'Verwaltungsserver')
+$schlecht = [ordered]@{
+    'neuere Fassung' = @($gut), @{ Format = 2 }; 'kein Auftrag' = @($gut), @{ Format = $null }; 'Modus' = @($gut), @{ Modus = 'Worker' }; 'Modus anders geschrieben' = @($gut), @{ Modus = 'entraid' }
+    'Tage' = @($gut), @{ Tage = 31 }; 'Tage als Text' = @($gut), @{ Tage = '7; whoami' }; 'Datum' = @($gut), @{ Erstellt = 'heute' }; 'keine Systeme' = @(), @{}
+    'Befehl im Namen' = @(Ks 'x;whoami' 'Worker' 'defender'), @{}; 'Zeilenende im Namen' = @(Ks "CTX-W002`n" 'Worker' 'defender'), @{}; 'IP-Adresse' = @(Ks '10.0.0.5' 'Worker' 'defender'), @{}; 'localhost' = @(Ks 'localhost' 'Worker' 'defender'), @{}; 'Pfad' = @(Ks '..\x' 'Worker' 'defender'), @{}
+    'Rolle' = @(Ks 'CTX-W002' 'Ziel' 'defender'), @{}; 'fremde Rolle im Modus' = @(Ks 'CTX-W002' 'EntraId' 'entra'), @{}; 'unbekannter Bereich' = @(Ks 'CTX-W002' 'Worker' 'defender', '..\x'), @{}
+    'Bereich einer anderen Rolle' = @(Ks 'FILES01' 'Server' 'fslogix'), @{}; 'ohne Bereiche' = @(Ks 'CTX-W002' 'Worker' @()), @{}; 'doppelt' = @($gut, $gut), @{}; 'zwei Mandanten' = @((Ks 'Mandant' 'EntraId' 'entra'), (Ks 'Zwei' 'EntraId' 'entra')), @{ Modus = 'EntraId' }
+    'zu viele' = @(1..501 | ForEach-Object { Ks "S$_" 'Server' 'zustand' }), @{}
+}
+$durch = @(foreach ($n in $schlecht.Keys) { $k = Read-Kontrolle (Neuer-Auftrag $schlecht[$n][0] $schlecht[$n][1]); if (-not $k.Fehler -or $k.Systeme) { $n } })
+Pruefe "Kontrolle: ungültiger Inhalt wird ganz abgelehnt ($($durch -join ', '))" ($durch.Count -eq 0)
+$o = New-Testordner; Set-Content -LiteralPath (Join-Path $o 'kontrolle.json') -Value 'Start-Process calc' -Encoding UTF8; $gross = New-Testordner; Set-Content -LiteralPath (Join-Path $gross 'kontrolle.json') -Value (' ' * 1100000) -Encoding UTF8
+Pruefe 'Kontrolle: anderer Inhalt und mehr als 1 MB werden abgelehnt' ((Read-Kontrolle $o).Fehler -match 'nicht lesbar' -and (Read-Kontrolle $gross).Fehler -match '1 MB')
+$a = Leer 'x'; $a.Modus = 'Worker'; $o = Neuer-Auftrag @($gut)
+Pruefe 'Kontrolle: Wer beim Start selbst wählt oder -OhneAuftrag angibt, bekommt keinen Auftrag' (-not (Get-MitKontrolle $a $o $false).Kontrolle -and -not (Get-MitKontrolle (Leer 'x') $o $true).Kontrolle -and (Get-Ausgabe) -match 'selbst gewählt')
+
+$a = Mit @((Ks 'CTX-W001' 'Server' 'zustand'), (Ks 'CTX-W001' 'Verwaltungsserver' 'ad'), $gut, (Ks 'CTX-W003' 'Worker' 'zustand', 'ereignis', 'version'), (Ks 'FILES01' 'Server' 'defender'), (Ks 'MGMT-02' 'Verwaltungsserver' 'ad'))
+$z = @(Get-Kontrollzeilen $a)
+Pruefe 'Kontrolle: Zeilen je System, Ereignisse mit Tagen, der eigene Server zuerst' ($z.Count -eq 4 -and $z[0].Namen -eq 'CTX-W001 (dieser Rechner)' -and $z[0].Bereiche -eq 'Zustand, Active Directory' -and $z[1].Bereiche -eq 'Defender, Versionen' -and $z[2].Bereiche -eq 'Versionen, Zustand, Ereignisse der letzten 21 Tage')
+$h = @(Get-Kontrollhinweise $a) -join "`n"
+Pruefe 'Kontrolle: Zahl der Systeme und Bereiche, Namen von Konten, Rechte und was von hier aus nicht geht' ($h -match '^4 Systeme, 5 statt 11 Bereiche\. Alles Übrige in der Akte bleibt, wie es ist\.' -and $h -match 'Namen auffälliger Konten' -and $h -match 'Administratorrechten' -and $h -match 'gehört in der Akte zu MGMT-02')
+$null = Get-Auftraege
+Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' }; 'FILES01' = @{ Vda = $true } } }
+$e = Entpackt (Start-Lesen $a $null); $jobs = @((Get-Auftraege).Liste)
+Pruefe "Kontrolle: Format 4, nur die verlangten Bereiche, jede Zeile mit Rolle" ($e.Kopf.Format -eq 4 -and $e.Kopf.Modus -eq 'Verwaltungsserver' -and $e.Kopf.Tage -eq 21 -and (Paare $e) -eq 'CTX-W001 Server zustand|CTX-W001 Verwaltungsserver ad|CTX-W002 Worker defender|CTX-W002 Worker version|CTX-W003 Worker ereignis|CTX-W003 Worker version|CTX-W003 Worker zustand|FILES01 Server defender')
+Pruefe 'Kontrolle: das Ziel bekommt nur die Namen der Bereiche, der eigene Server keine Verbindung' ($jobs.Count -eq 3 -and $jobs[0].Angaben[3] -eq 'defender,version' -and @($jobs | Where-Object { $_.Kurz -eq 'CTX-W001' }).Count -eq 0)
+Pruefe 'Kontrolle: ohne Antwort stehen nur die verlangten Bereiche als Lücke' (@($e.Tabelle | Where-Object { $_.System -eq 'CTX-W003' -and $_.Status -eq 'nicht gelesen' }).Count -eq 3)
+Pruefe 'Kontrolle: Aus dem Server wurde ein Worker, darum zählt nichts davon' (@($e.Tabelle | Where-Object { $_.System -eq 'FILES01' })[0].Grund -match '^In der Akte ein Server, jetzt ein Worker' -and -not (Test-Path (Join-Path $e.Aus 'systeme/FILES01')))
+Pruefe 'Kontrolle: Testbericht nennt sie, ohne Namen' ((Get-Content -LiteralPath $e.Testbericht -Raw -Encoding UTF8) -match 'Kontrolle nach dem Beheben' -and (Get-Content -LiteralPath $e.Testbericht -Raw -Encoding UTF8) -notmatch 'CTX-|FILES')
+$a = Mit @($gut); Set-Lage @{ Ziele = @{ 'CTX-W002' = @{ Heisst = 'ANDERS01' } } }; $e = Entpackt (Start-Lesen $a $null)
+Pruefe 'Kontrolle: Antwortet ein anderes System, zählt nichts davon' ((Paare $e) -eq 'CTX-W002 Worker defender|CTX-W002 Worker version' -and @($e.Tabelle | Where-Object { $_.Status -ne 'nicht gelesen' }).Count -eq 0)
+$a = Mit @((Ks 'vda.example.com' 'Worker' 'defender')); Set-Lage; $null = Get-Auftraege; $e = Entpackt (Start-Lesen $a $null)
+Pruefe 'Kontrolle: Ein Name im Internet wird nicht verbunden' (@((Get-Auftraege).Liste).Count -eq 0 -and $e.Tabelle[0].Grund -match 'Netz des Kunden')
+$a = Mit @($gut); Set-Lage; $r = Start-Lesen $a { $true }
+Pruefe 'Kontrolle: Abbruch schreibt kein ZIP' ($r.Abgebrochen -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 0)
+Set-Lage @{ Vda = $true }; $a = Mit @((Ks 'CTX-W001' 'Worker' 'fslogix'), $gut); $null = Get-Auftraege; $e = Entpackt (Start-Lesen $a $null)
+Pruefe 'Kontrolle auf einem Worker: liest nur sich selbst und nennt die übrigen' ((Paare $e) -eq 'CTX-W001 Worker fslogix' -and @((Get-Auftraege).Liste).Count -eq 0 -and (@(Get-Kontrollhinweise $a) -join ' ') -match 'Nicht in diesem Lauf: CTX-W002')
+$a = Mit @($gut)
+Pruefe 'Kontrolle auf einem Worker, der nicht darin steht: kein Auftrag, mit Grund' (-not $a.Kontrolle -and $a.Hinderung -match 'CTX-W002.*Verwaltungsserver')
+Set-Lage; $a = Mit @(Ks 'CTX-W001' 'Verwaltungsserver' 'ad'); $e = Entpackt (Start-Lesen $a $null)
+Pruefe 'Kontrolle: nur Active Directory' ((Paare $e) -eq 'CTX-W001 Verwaltungsserver ad' -and $e.Kopf.Format -eq 4 -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 Bereich\.')
+Set-Lage; $a = Mit @(Ks 'Mandant' 'EntraId' 'entra') @{ Modus = 'EntraId' }; $e = Entpackt (Start-Lesen $a $null)
+Pruefe 'Kontrolle in Entra ID: nur der verlangte Bereich' ((Paare $e) -eq 'Mandant EntraId entra' -and $e.Kopf.Format -eq 4 -and $e.Kopf.Modus -eq 'EntraId' -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 statt 2 Bereiche')
+if ($ZipOrdner) {
+    Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } }
+    $e = Start-Lesen (Mit @((Ks 'CTX-W001' 'Verwaltungsserver' 'ad'), $gut, (Ks 'CTX-W003' 'Worker' 'zustand'))) $null; Copy-Item -LiteralPath $e.Zip -Destination (Join-Path $ZipOrdner 'Kontrolle.zip')
+}
+
+# Textmodus
+Set-Lage @{ Antworten = @('J') }; $a = Mit @($gut); $null = Get-Ausgabe; Start-Sammler $a $true; $t = Get-Ausgabe
+Pruefe 'Kontrolle im Textmodus: zeigt Auftrag und Bereiche, fragt sonst nichts' ($t -match 'Kontrolle nach dem Beheben' -and $t -match 'vom 31\.12\.2026' -and $t -match 'CTX-W002: Defender, Versionen' -and $t -match '2 statt 10 Bereiche' -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 2)
+Set-Lage @{ Antworten = @('A', '1', 'n') }; $a = Mit @($gut); Start-Sammler $a $true; $t = Get-Ausgabe
+Pruefe 'Kontrolle im Textmodus: mit A wählt man selbst' ($t -match 'Das wird auf CTX-W001 gelesen' -and $t -match 'Abgebrochen' -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 0)
+Set-Lage @{ Antworten = @('J') }; $a = Mit @($gut) @{ Format = 2 }; Start-Sammler $a $true; $t = Get-Ausgabe
+Pruefe 'Kontrolle im Textmodus: ungültiger Auftrag liest nichts, mit Grund und Ausweg' ($t -match 'neueren App' -and $t -match '-OhneAuftrag' -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 0)
+
 $a = Auftrag 'Worker'; Set-Lage @{ Antworten = @('J') }; $env:PROCESSOR_ARCHITEW6432 = 'AMD64'
 Start-Sammler $a $true; $t = Get-Ausgabe; $env:PROCESSOR_ARCHITEW6432 = $null
 Pruefe '32-Bit-PowerShell auf 64-Bit-Windows: bricht ab, nennt den Weg, kein ZIP' ($t -match '32 Bit' -and $t -match 'Sammler-starten\.cmd' -and (Dateien $a) -eq 0)
@@ -1247,6 +1322,25 @@ else {
     function Read-FSLogix { $w = @{ Cancel = $false }; & $script:Fenster.Handler['Closing'] $null $w; $script:Gehalten = $w.Cancel; New-NichtGelesen 'x' }
     Show-Fenster $a; Klick 'Starten'
     Pruefe 'Fenster: Schliessen während des Lesens bricht zuerst sauber ab' ($script:Gehalten -and (Dateien $a) -eq 0)
+    # Kontrolle nach dem Beheben
+    Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } }
+    $a = Mit @((Ks 'CTX-W002' 'Worker' 'defender', 'version'), (Ks 'CTX-W003' 'Worker' 'defender', 'version'), (Ks 'CTX-W001' 'Verwaltungsserver' 'ad'))
+    Show-Fenster $a
+    Pruefe 'Kontrolle im Fenster: Auftrag statt Auswahl' ((Teil 'Titel').Text -eq 'Kontrolle nach dem Beheben' -and (Teil 'Untertitel').Text -match 'vom 31\.12\.2026' -and (Teil 'Auswahl').Visibility -eq 'Collapsed' -and (Teil 'Liste').Children.Count -eq 2 -and (Teil 'Liste').Children[1].FindName('Namen').Text -eq 'CTX-W002, CTX-W003' -and (Teil 'KontrolleWeg').Visibility -eq 'Visible' -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'VorabPruefen').Visibility -eq 'Visible')
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; Klick 'VorabPruefen'
+    Pruefe 'Kontrolle im Fenster: Vorab-Prüfung nur für ihre Systeme' (@($script:Vorab).Count -eq 3 -and (Teil 'Kontrollkopf').Visibility -eq 'Collapsed' -and (Teil 'KontrolleWeg').Visibility -eq 'Collapsed')
+    Klick 'Zurueck'
+    Pruefe 'Kontrolle im Fenster: zurück zum Auftrag' ((Teil 'Titel').Text -eq 'Kontrolle nach dem Beheben' -and (Teil 'Auswahl').Visibility -eq 'Collapsed' -and (Teil 'Kontrollkopf').Visibility -eq 'Visible')
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; Klick 'Starten'
+    Pruefe 'Kontrolle im Fenster: Ergebnis und fehlendes System' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -match '^Fertig\.' -and (Teil 'Kontrollkopf').Visibility -eq 'Collapsed' -and (Teil 'Nochmals').Visibility -eq 'Visible')
+    Set-Lage; $null = Get-Auftraege; Klick 'Nochmals'; $j = @((Get-Auftraege).Liste)
+    Pruefe 'Kontrolle im Fenster: Fehlende nochmals lesen bleibt bei den verlangten Bereichen' ($j.Count -eq 1 -and $j[0].Kurz -eq 'CTX-W003' -and $j[0].Angaben[3] -eq 'defender,version')
+    Set-Lage; $a = Mit @($gut); Show-Fenster $a; Klick 'KontrolleWeg'
+    Pruefe 'Kontrolle im Fenster: Auftrag weglassen führt zur normalen Auswahl' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Auswahl').Visibility -eq 'Visible' -and (Teil 'KontrolleWeg').Visibility -eq 'Collapsed' -and (Teil 'Untertitel').Visibility -eq 'Collapsed' -and (Teil 'Liste').Children.Count -eq 10 -and (Teil 'Verzeichnis').IsChecked -eq $true -and -not $script:Auftrag.Kontrolle)
+    Set-Lage; $a = Mit @(Ks 'Mandant' 'EntraId' 'entra') @{ Modus = 'EntraId' }; Show-Fenster $a; (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; Klick 'Starten'
+    Pruefe 'Kontrolle im Fenster: Entra ID' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -match '^Fertig\.' -and (Teil 'Spaltenkopf').Visibility -ne 'Collapsed')
+    Set-Lage; $a = Mit @($gut) @{ Format = 2 }; Show-Fenster $a
+    Pruefe 'Kontrolle im Fenster: ungültiger Auftrag steht als Meldung, gewählt wird wie sonst' ((Teil 'Meldung').Text -match 'neueren App' -and (Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen')
 }
 
 if ($ZipOrdner) {

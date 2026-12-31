@@ -9,10 +9,14 @@ namespace AssessmentAssistent.Import;
 
 /// <param name="Dateien">Alle Dateien ausser der Liste der Prüfsummen, Pfade mit Schrägstrich.</param>
 public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int Tage, bool Administrator,
-    IReadOnlyList<SystemDaten> Systeme, IReadOnlyDictionary<string, byte[]> Dateien);
+    IReadOnlyList<SystemDaten> Systeme, IReadOnlyDictionary<string, byte[]> Dateien)
+{
+    /// <summary>Nur einzelne Bereiche, nach einem Auftrag der App. Alles andere in der Akte bleibt.</summary>
+    public bool Kontrolle { get; init; }
+}
 
 /// <summary>
-/// Liest ein ZIP des Sammlers, Format 1 bis 3. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle. In Format 3 steht der eigene Server zweimal: als Verwaltungsserver und als Server oder Worker. Alles bleibt im Speicher, nichts wird entpackt.
+/// Liest ein ZIP des Sammlers, Format 1 bis 4. Format 2 stammt vom zentralen Lesen und nennt zu jedem System die Rolle. In Format 3 steht der eigene Server zweimal: als Verwaltungsserver und als Server oder Worker. Format 4 ist eine Kontrolle und enthält nur einzelne Bereiche. Alles bleibt im Speicher, nichts wird entpackt.
 /// Die Prüfsummen zeigen Übertragungsfehler. Gegen absichtliche Änderungen schützen sie nicht.
 /// </summary>
 public static class SammlerZip
@@ -20,7 +24,7 @@ public static class SammlerZip
     /// <summary>Entpackt, in Bytes. Das grösste, was Sammler bis 1.16 schrieben, waren Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
     public const int GroessteDatei = 64_000_000;
 
-    private const int Format = 3;
+    private const int Format = 4;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
     public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
     /// <summary>Was ein System sein kann. «Server» ist kein Modus: Ein Server ohne Citrix kommt nur über das zentrale Lesen in die Akte.</summary>
@@ -42,10 +46,10 @@ public static class SammlerZip
             if (f > Format)
                 throw new Abgelehnt(400, "Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.");
             var m = kopf.GetProperty("Modus").GetString();
-            return Modi.Contains(m) && (f < 2 || m == "Verwaltungsserver") ? (f, m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
+            return Modi.Contains(m) && (f < 2 || m == "Verwaltungsserver" || f == 4 && m == "EntraId") ? (f, m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
                 : throw new FormatException();
         });
-        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus, format), dateien);
+        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus, format), dateien) { Kontrolle = format == 4 };
     }
 
     private static Dictionary<string, byte[]> Entpacken(byte[] roh, long maxBytes, int maxDateien)
@@ -115,7 +119,7 @@ public static class SammlerZip
         var json = Json(dateien, datei);
         var zeilen = Auswerten(datei, () => Eintraege(json).Select(e => (
             System: PflichtText(e, "System"), Bereich: PflichtText(e, "Bereich"),
-            Rolle: format < 2 ? modus : PflichtText(e, "Rolle") is var r && r != "EntraId" && Rollen.Contains(r) ? r : throw new FormatException(),
+            Rolle: format < 2 ? modus : PflichtText(e, "Rolle") is var r && (r == "EntraId") == (modus == "EntraId") && Rollen.Contains(r) ? r : throw new FormatException(),
             Stand: new Bereichsstand(PflichtText(e, "Status") is var s && Staende.Contains(s) ? s : throw new FormatException(),
                 Wahl(e, "Grund")?.GetString() ?? "",
                 [.. Wahl(e, "NichtLesbar") is { } n ? Eintraege(n).Select(x => x.GetString() ?? throw new FormatException()) : []]))).ToList());

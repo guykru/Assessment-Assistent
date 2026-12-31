@@ -25,7 +25,7 @@ public static class ImportApi
             await anfrage.Body.CopyToAsync(zip);
             zip.Position = 0;
             var ergebnis = importe.Importieren(id, SammlerZip.Lesen(zip), ersetzen ?? false, satz);
-            if (ergebnis.Ersetzt.Count > 0) importe.BereinigeNachErsetzen();
+            if (ergebnis.Ersetzt.Count > 0 || ergebnis.Bereiche > 0) importe.BereinigeNachErsetzen();
             return ergebnis;
         }).WithMetadata(new RequestSizeLimitAttribute(GroesstesZip));
     }

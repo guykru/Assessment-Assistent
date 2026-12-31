@@ -39,13 +39,13 @@ exports.ereignisse = (weitere, tage = 14) => ({
   Weitere: weitere.map(([Quelle, Id, Stufe, Anzahl]) => ({ Quelle, Id, Protokoll: 'Application', Stufe, Anzahl })),
 });
 
-/** @param systeme { Systemname: { Bereich: Daten } }, null heisst «nicht gelesen» */
-exports.sammlerZip = (systeme, { modus = 'Worker', beginn = '2026-12-26T09:00:00' } = {}) => {
+/** @param systeme { Systemname: { Bereich: Daten } }, null heisst «nicht gelesen». Eine Kontrolle nennt nur einzelne Bereiche. */
+exports.sammlerZip = (systeme, { modus = 'Worker', beginn = '2026-12-26T09:00:00', kontrolle = false } = {}) => {
   const bereiche = [];
-  const dateien = { 'sammler.json': JSON.stringify({ Format: 1, Version: '1.0', Modus: modus, Beginn: beginn, Ende: beginn, Administrator: true, Tage: 14 }) };
+  const dateien = { 'sammler.json': JSON.stringify({ Format: kontrolle ? 4 : 1, Version: '1.0', Modus: kontrolle ? 'Verwaltungsserver' : modus, Beginn: beginn, Ende: beginn, Administrator: true, Tage: 14 }) };
   for (const [system, inhalt] of Object.entries(systeme))
     for (const [bereich, daten] of Object.entries(inhalt)) {
-      bereiche.push({ System: system, Bereich: bereich, Status: daten ? 'gelesen' : 'nicht gelesen', Grund: daten ? '' : 'Modul fehlt', NichtLesbar: [] });
+      bereiche.push({ System: system, Bereich: bereich, Status: daten ? 'gelesen' : 'nicht gelesen', Grund: daten ? '' : 'Modul fehlt', NichtLesbar: [], ...(kontrolle && { Rolle: 'Worker' }) });
       if (daten) dateien[`systeme/${system}/${bereich}.json`] = JSON.stringify(daten);
     }
   dateien['bereiche.json'] = JSON.stringify(bereiche);
