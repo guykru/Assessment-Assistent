@@ -953,6 +953,7 @@ Pruefe 'Fehler im offenen Fenster startet keinen zweiten Lauf' ($t -match 'mit e
 $xaml = Get-Fensteraufbau; $x = [xml]$xaml
 $namen = @([regex]::Matches($xaml, 'x:Name="(\w+)"') | ForEach-Object { $_.Groups[1].Value })
 Pruefe 'Fenster: gültiges XML, Namen eindeutig' ($x.Window -and $namen.Count -gt 15 -and @($namen | Sort-Object -Unique).Count -eq $namen.Count)
+Pruefe 'Fenster: nennt unter dem Logo die Version' ($xaml -match "x:Name=`"Fassung`" Text=`"Version $([regex]::Escape($script:Version))`"")
 if (-not $Eingeschraenkt) {
     $ico = [Convert]::FromBase64String($script:Symbol); $groessen = @(for ($i = 0; $i -lt $ico[4]; $i++) { $ico[6 + 16 * $i] })
     Pruefe "Fenster: Symbol in vier Grössen ($($groessen -join ', '))" ($ico[0] -eq 0 -and $ico[2] -eq 1 -and ($groessen -join ',') -eq '16,24,32,48')
