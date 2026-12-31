@@ -1,0 +1,71 @@
+id: fslogix-office-vhdx
+regeln: [FSL-013]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
+    stand_der_quelle: 2026-11-09
+  - adresse: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+    stand_der_quelle: 2026-12-14
+  - adresse: https://learn.microsoft.com/en-us/fslogix/how-to-use-group-policy-templates
+    stand_der_quelle: 2026-12-20
+  - adresse: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-options
+    stand_der_quelle: 2026-10-21
+  - adresse: https://learn.microsoft.com/en-us/powershell/scripting/samples/working-with-registry-entries?view=powershell-7.6
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Neue Container als VHDX anlegen
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie der Worker bearbeiten.
+          - «Computerkonfiguration > Richtlinien > Administrative Vorlagen > FSLogix» öffnen. Fehlt der Ordner, zuerst die Vorlagen von FSLogix in den zentralen Speicher kopieren.
+          - Die Einstellung zum Registrywert «VolumeType» auf VHDX stellen.
+      intune:
+        punkte:
+          - Nur für Windows 10 und 11 mit mehreren Sitzungen. Windows Server verwaltet Intune so nicht.
+          - Im Intune Admin Center unter «Devices > Configuration» ein Profil vom Typ «Settings catalog» öffnen oder anlegen und nach «FSLogix» suchen.
+          - «VolumeType» auf VHDX stellen.
+      lokal:
+        punkte:
+          - Den Befehl im Image in PowerShell als Administrator ausführen, einen einzelnen Worker damit bereitstellen und danach verteilen. Gibt es kein Image, auf jedem betroffenen Worker.
+        befehl: New-ItemProperty -Path HKLM:\SOFTWARE\Policies\FSLogix\ODFC -Name VolumeType -Value VHDX -PropertyType String -Force
+        art: aendert
+        rueckweg: Den Befehl mit dem früheren Wert ausführen. War keiner gesetzt, den Wert mit «Remove-ItemProperty» löschen.
+    risiko: Bestehende Container bleiben VHD. Neue entstehen als VHDX.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: umwandeln
+    phase: beheben
+    titel: Bestehende VHD-Dateien umwandeln
+    text: Nur wenn gewünscht. Sonst laufen sie als VHD weiter. Den Schritt dann nur abhaken.
+    punkte:
+      - Platz am Speicherort prüfen, die Umwandlung braucht ihn zusätzlich.
+      - Warten, bis der Benutzer abgemeldet ist, und die Datei sichern.
+      - Die Datei umwandeln und mit dem Benutzer prüfen, erst danach die alte Datei entfernen.
+    risiko: Eine Umwandlung bei angemeldetem Benutzer kann den Container beschädigen.
+    rueckweg: Die gesicherte VHD-Datei an den alten Ort legen und die neue entfernen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem Worker prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen, nach einer am Image den Worker neu starten.
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC, HKLM:\SOFTWARE\FSLogix\ODFC -ErrorAction SilentlyContinue | Select-Object PSPath, VolumeType
+    art: liest
+    erwartet: VolumeType VHDX.
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem Testbenutzer an- und abmelden
+    text: Einen Benutzer nehmen, der noch keinen Container hat.
+    erwartet: Am Speicherort entsteht eine Datei mit der Endung VHDX.

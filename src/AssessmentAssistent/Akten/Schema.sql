@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS behebung_schritt(
   schritt TEXT NOT NULL,                  -- Kennung aus der Anleitung
   am TEXT NOT NULL,
   behebt INTEGER NOT NULL DEFAULT 0,      -- 1: Der Schritt ändert etwas. Ab hier zählt die Kontrolle
+  weg TEXT,                               -- Gruppenrichtlinie, Intune oder Lokal, wenn der Schritt eine Auswahl bot
   PRIMARY KEY(akte_id, regel_id, schritt),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
@@ -178,4 +179,4 @@ CREATE TABLE IF NOT EXISTS behebung_vorher(
   PRIMARY KEY(akte_id, regel_id, system, rolle),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
-PRAGMA user_version = 12;
+PRAGMA user_version = 13;

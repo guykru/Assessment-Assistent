@@ -1,0 +1,40 @@
+id: office-veraltet
+regeln: [VER-005]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/microsoft-365-apps/updates/unified-update-channels
+    stand_der_quelle: 2026-11-28
+  - adresse: https://learn.microsoft.com/en-us/microsoft-365-apps/updates/configure-update-settings-microsoft-365-apps
+    stand_der_quelle: 2026-12-04
+schritte:
+  - id: weg
+    phase: vorbereiten
+    titel: Klären, wie das Image Updates für Office erhält
+    text: Suchen, ob Updates ausgeschaltet oder auf eine alte Version festgehalten sind. In Gruppenrichtlinien stehen dazu «Enable Automatic Updates», «Target Version» und «Update Path».
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration | Select-Object VersionToReport, UpdateChannel, UpdatesEnabled, UpdateUrl
+    art: liest
+  - id: addins
+    phase: vorbereiten
+    titel: Eine Testgruppe mit Add-ins und Fachanwendungen bestimmen
+  - id: aktualisieren
+    phase: beheben
+    titel: Microsoft 365 Apps im Image aktualisieren
+    punkte:
+      - Eine festgehaltene Version oder einen veralteten Updatepfad aufheben.
+      - Im Image das Office Deployment Tool mit der gewünschten Konfiguration erneut ausführen. Das erste Update ist laut Microsoft rund 1,6 GB gross.
+      - 'Das Image zuerst einer Testgruppe geben: Outlook, Teams und Add-ins prüfen. Danach verteilen.'
+    risiko: Neue Funktionen kommen häufiger. Add-ins vor jedem neuen Image testen.
+    rueckweg: Die Worker auf das vorherige Image zurückstellen.
+  - id: termin
+    phase: beheben
+    titel: Einen festen Termin für neue Images einplanen
+    punkte:
+      - Jeden Monat ein neues Image mit den Updates von Windows und Office bauen (Erfahrungswert fleXunite).
+    risiko: Keines bekannt.
+    rueckweg: Nicht nötig.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Version auf einem Worker prüfen
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration | Select-Object VersionToReport, UpdateChannel
+    art: liest
+    erwartet: VersionToReport mindestens 16.0.20131.20000.

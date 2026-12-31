@@ -1,0 +1,56 @@
+id: defender-zufaellige-startzeit
+regeln: [DEF-006]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-02
+  - adresse: https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-microsoftdefenderantivirus
+    stand_der_quelle: 2026-10-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Zufällige Startzeiten einschalten
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus» öffnen.
+          - «Randomize scheduled task times» auf «Enabled» stellen.
+          - Die Richtlinie auf alle Worker verteilen, nicht nur auf einzelne.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -RandomizeScheduleTaskTimes $true
+        art: aendert
+        rueckweg: «Set-MpPreference -RandomizeScheduleTaskTimes $false» ausführen.
+    risiko: Prüfungen beginnen laut Microsoft bis zu 30 Minuten früher oder später als geplant.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: Get-MpPreference | Select-Object RandomizeScheduleTaskTimes, ScanScheduleTime
+    art: liest
+    erwartet: RandomizeScheduleTaskTimes «True».
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern
+  - id: last
+    phase: pruefen
+    titel: Nach der nächsten geplanten Prüfung die Last ansehen
+    erwartet: Host und Speicher zeigen keine gemeinsame Spitze mehr.

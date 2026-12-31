@@ -1,0 +1,65 @@
+id: defender-cloudschutz
+regeln: [DEF-002]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/cloud-protection-configure
+    stand_der_quelle: 2026-12-06
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/evaluate-mda-using-mde-security-settings-management
+    stand_der_quelle: 2026-11-05
+  - adresse: https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/antivirus
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: datenschutz
+    phase: vorbereiten
+    titel: Mit dem Kunden klären, ob Defender bei Microsoft nachfragen darf
+    text: Defender fragt danach zu unbekannten Dateien bei Microsoft nach.
+  - id: netz
+    phase: vorbereiten
+    titel: Prüfen, ob die Systeme den Dienst erreichen
+    text: Proxy und Firewall müssen die Adressen des Cloudschutzes zulassen. Die Liste steht bei Microsoft unter «Configure and validate network connections».
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Cloudschutz einschalten
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > MAPS» öffnen.
+          - «Join Microsoft MAPS» auf «Enabled» und «Advanced MAPS» stellen.
+      intune:
+        punkte:
+          - Im Intune Admin Center unter «Endpoint security > Antivirus» die Richtlinie mit dem Profil «Microsoft Defender Antivirus» öffnen. Fehlt sie, mit «Create policy» eine für die Plattform «Windows» anlegen.
+          - «Allow cloud protection» auf «Allowed» stellen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -MAPSReporting Advanced
+        art: aendert
+        rueckweg: «Set-MpPreference -MAPSReporting Disabled» ausführen.
+    risiko: Defender sendet Angaben zu verdächtigen Dateien an Microsoft. Ohne Zustimmung des Kunden nicht umstellen.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent
+    art: liest
+    erwartet: MAPSReporting 2, mindestens 1.
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern

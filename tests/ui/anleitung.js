@@ -10,6 +10,9 @@ const worker = (Anzahl, tag = '2026-12-26') => {
     Gruppen: Anzahl ? [{ Quelle: 'Citrix Desktop Service', Id: 1022, Stufe: 'Fehler', Programm: '', Modul: '', Code: '', Textklasse: '', Anzahl, AnzahlBenutzer: 0, Grund: '', Name: '', Datei: '', Einstufung: '', ProgrammVersion: '', ModulVersion: '', Erste: zeiten.at(-1), Letzte: zeiten[0], Zeitpunkte: zeiten }] : [] } };
 };
 
+/** DEF-008 weicht ab, wenn die Verhaltensüberwachung aus ist. */
+const defender = (aus, richtlinie = []) => ({ defender: { Zustand: { AMRunningMode: 'Normal' }, Einstellungen: { DisableBehaviorMonitoring: aus }, Herkunft: { Richtlinie: richtlinie, Mdm: [], AusschluesseRichtlinie: [], AusschluesseMdm: [] } } });
+
 exports.anleitung = async (page, URL, bild) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
   const api = async (pfad, methode, data) => { const a = await page.request.fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
@@ -179,4 +182,40 @@ exports.anleitung = async (page, URL, bild) => {
   await feld('Uhrzeit abgleichen').check();
   await kontrolle.waitFor({ state: 'detached' });
   await eintrag.getByText('Kontrolle offen').waitFor();
+
+  // Einstellung: Der Weg ist nach der Herkunft vorgewählt, bleibt wählbar und wird mit dem Häkchen gespeichert
+  const dritte = (await (await api('akten', 'POST', { name: 'Muster Wald AG' })).json()).id;
+  const liesDefender = async (systeme, beginn) => { const a = await page.request.post(`${URL}/api/akten/${dritte}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const zeigeDefender = async status => { await page.goto(`${URL}/#/akte/${dritte}/befunde?status=${status}&befund=DEF-008`); await page.reload(); };
+  const einstellung = page.getByRole('list', { name: 'Befunde' }).getByRole('link').filter({ hasText: 'DEF-008' }), AENDERN = 'Verhaltensüberwachung einschalten';
+  const wege = teil.getByRole('group', { name: `Weg: ${AENDERN}` }), gedrueckt = () => wege.locator('[aria-pressed=true]').allInnerTexts();
+  const GPO = ['Real-Time Protection\\DisableBehaviorMonitoring'];
+  await liesDefender({ 'CTX-W001': defender(true, GPO), 'CTX-W002': defender(true) }, '2026-12-26T09:00:00');
+  await zeigeDefender('Abweichend');
+  await teil.getByText(/^Nicht vorgewählt: Der Wert kommt nicht auf allen Systemen vom selben Ort\./).waitFor();
+  assert.deepEqual(await gedrueckt(), []);
+  await liesDefender({ 'CTX-W001': defender(true, GPO), 'CTX-W002': defender(true, GPO) }, '2026-12-26T09:00:00');
+  await zeigeDefender('Abweichend');
+  await teil.getByText('Vorgewählt, weil der Wert am Ort für Richtlinien steht.').waitFor();
+  assert.deepEqual(await gedrueckt(), ['Gruppenrichtlinie']);
+  await teil.getByText('«Turn on behavior monitoring» auf «Enabled» stellen.').waitFor();
+  assert.deepEqual([await befund.getByRole('heading', { name: 'Nächste Schritte' }).count(), await teil.getByRole('heading', { name: 'Hilft nichts davon?' }).count()], [0, 0]);
+  await bild('anleitung-einstellung');
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0]);
+  await wege.scrollIntoViewIfNeeded();
+  await bild('anleitung-einstellung-schmal');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await wege.getByRole('button', { name: 'Image oder lokal' }).click();
+  assert.equal(await zeile(AENDERN).getByLabel('Befehl', { exact: true }).innerText(), 'Set-MpPreference -DisableBehaviorMonitoring $false');
+  await feld(AENDERN).check();
+  await einstellung.getByText(/^1 von \d+ Schritten$/).waitFor();
+  await page.reload();
+  await zeile(AENDERN).getByText('Einzelheiten').click();
+  assert.deepEqual(await gedrueckt(), ['Image oder lokal']);
+  await feld('Den Wert auf einem System prüfen').check();
+  await einstellung.getByText('Kontrolle offen').waitFor();
+  await liesDefender({ 'CTX-W001': defender(false), 'CTX-W002': defender(false) }, `${inTagen(9)}T09:00:00`);
+  await zeigeDefender('Erfuellt');
+  await kontrolle.getByText(/behoben/).first().waitFor();
 };

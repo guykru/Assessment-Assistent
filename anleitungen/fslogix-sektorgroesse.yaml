@@ -1,0 +1,61 @@
+id: fslogix-sektorgroesse
+regeln: [FSL-012]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
+    stand_der_quelle: 2026-12-14
+  - adresse: https://learn.microsoft.com/en-us/fslogix/how-to-use-group-policy-templates
+    stand_der_quelle: 2026-12-20
+  - adresse: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-options
+    stand_der_quelle: 2026-10-21
+  - adresse: https://learn.microsoft.com/en-us/powershell/scripting/samples/working-with-registry-entries?view=powershell-7.6
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: auftrag
+    phase: vorbereiten
+    titel: Klären, ob der Support von Microsoft den Wert verlangt hat
+    text: Alte Fälle und die Dokumentation des Images ansehen. Gibt es einen Auftrag, den Befund mit dieser Begründung akzeptieren.
+  - id: speicher
+    phase: vorbereiten
+    titel: Die Sektorgrösse beim Hersteller des Profilspeichers nachfragen
+    text: Sie muss zum Speicher passen.
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen Worker in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht unter «FSLogix» keine Gruppenrichtlinie zu dieser Einstellung, steht der Wert im Image, in einem Skript oder kommt aus Intune.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Den Wert «VHDXSectorSize» entfernen
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie der Worker bearbeiten.
+          - Unter «Computerkonfiguration > Richtlinien > Administrative Vorlagen > FSLogix» die Einstellung zum Registrywert «VHDXSectorSize» auf «Not Configured» stellen.
+          - Laut Microsoft bleibt der Wert auf den Workern trotzdem stehen. Dort und im Image zusätzlich «Remove-ItemProperty -Path HKLM:\SOFTWARE\FSLogix\Profiles -Name VHDXSectorSize» ausführen.
+      lokal:
+        punkte:
+          - Den Befehl im Image in PowerShell als Administrator ausführen, einen einzelnen Worker damit bereitstellen und danach verteilen. Gibt es kein Image, auf jedem betroffenen Worker.
+        befehl: Remove-ItemProperty -Path HKLM:\SOFTWARE\FSLogix\Profiles -Name VHDXSectorSize
+        art: aendert
+    risiko: Passt die Sektorgrösse nicht, droht laut Microsoft ein Bluescreen. Nicht in der Arbeitszeit und zuerst auf einem einzelnen Worker umstellen.
+    rueckweg: Den früheren Wert am selben Ort wieder eintragen. Ihn deshalb vorher notieren.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem Worker prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen, nach einer am Image den Worker neu starten.
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VHDXSectorSize
+    art: liest
+    erwartet: VHDXSectorSize ist leer.
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem Testbenutzer an- und abmelden
+    text: Auf einem einzelnen Worker, mit einem Benutzer ohne Container.
+    erwartet: Der neue Container wird angelegt, der Worker läuft stabil.

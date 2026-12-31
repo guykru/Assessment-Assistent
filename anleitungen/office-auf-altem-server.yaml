@@ -1,0 +1,34 @@
+id: office-auf-altem-server
+regeln: [VER-003]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support
+    stand_der_quelle: 2026-11-21
+  - adresse: https://learn.microsoft.com/en-us/windows-server/get-started/install-upgrade-migrate
+    stand_der_quelle: 2026-12-18
+schritte:
+  - id: updates
+    phase: vorbereiten
+    titel: Klären, wie Microsoft 365 Apps Updates erhalten
+    text: Laut Microsoft gelten die Sicherheitsupdates bis 10. Oktober 2028 nur für Geräte ohne zentrale Verwaltung, die direkt bei Microsoft aktualisieren.
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration | Select-Object VersionToReport, UpdateChannel
+    art: liest
+  - id: ziel
+    phase: vorbereiten
+    titel: Das Ziel wählen
+    text: Windows Server 2025 oder eine unterstützte Version von Windows 11. Bei den Herstellern der Fachanwendungen und Add-ins nachfragen.
+  - id: neu
+    phase: beheben
+    titel: Neues Image bauen und umstellen
+    punkte:
+      - Ein neues Image mit dem gewählten Windows und Microsoft 365 Apps bauen.
+      - Outlook, Teams und Add-ins mit einer Testgruppe prüfen.
+      - Gruppenweise umstellen. Das alte Image behalten, bis alle Gruppen stabil arbeiten.
+    risiko: Add-ins und Fachanwendungen müssen die neue Version unterstützen.
+    rueckweg: Die Gruppe auf das alte Image zurückstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Version von Windows prüfen
+    befehl: Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
+    art: liest
+    erwartet: Build mindestens 26100.
