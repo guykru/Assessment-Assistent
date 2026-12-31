@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace AssessmentAssistent.Regeln;
@@ -14,6 +15,14 @@ public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, 
 
 /// <summary>Welche Protokolle eine Regel braucht und wie weit sie zurückreichen. Ein Worker, auf dem keines gelesen ist, fehlt.</summary>
 public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme);
+
+/// <summary>Was ein System seit einem Zeitpunkt zu einer Regel meldete.</summary>
+/// <param name="Mindestens">Der Sammler nennt nur die letzten Zeitpunkte. Es können mehr sein.</param>
+/// <param name="Tage">So viele Tage sind seither gelesen. Reicht das Protokoll weniger weit zurück, zählt nur das.</param>
+/// <param name="Noetig">Ab so vielen Tagen heisst «kein Ereignis» etwas.</param>
+/// <param name="SeitStart">Das Protokoll beginnt mit jedem Neustart neu. Solche Worker zählen ihre Tage zusammen.</param>
+/// <param name="Luecke">Warum keine Aussage möglich ist, sonst leer.</param>
+public sealed record Nachlauf(int Anzahl, bool Mindestens, DateTime? Letztes, double Tage, int Noetig, bool SeitStart, string? Luecke);
 
 /// <summary>Ein Ereignis mit bekanntem Zeitpunkt.</summary>
 public sealed record Ereignispunkt(string System, EreignisId Ereignis, DateTime Zeit, string Grund, string Code, string Name, string Einstufung);
@@ -127,6 +136,26 @@ public static class Ereignisse
         var fehler = Gruppen(s, "Gruppen").Where(g => Gleich(g.Ereignis, Dotnetabsturz) && g.Programm.Equals(programm, StringComparison.OrdinalIgnoreCase)).SelectMany(g => g.Zeitpunkte.Where(eindeutig).Select(t => (Zeit: t, g.Code))).ToArray();
         var nahe = abstuerze.Where(eindeutig).Select(a => fehler.Where(f => (f.Zeit - a).Duration() <= Gleichzeitig).ToArray()).Where(f => f.Length > 0).ToArray();
         return (nahe.Length, string.Join(", ", nahe.SelectMany(f => f).Select(f => f.Code).Where(c => c.Length > 0).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)));
+    }
+
+    /// <summary>Zählt nur, was der Befund beanstandet: Ein einzelner Absturz eines anderen Programms ist kein Rückfall.</summary>
+    /// <param name="ab">In der Ortszeit des Systems, wie alle Zeitpunkte des Sammlers.</param>
+    internal static Nachlauf Seit(Ergebnis e, IReadOnlyList<Ausnahme> ausnahmen, SystemDaten s, DateTime ab, Schwellen schwellen)
+    {
+        var b = e.Regel.Ereignis ?? throw new ArgumentException("Keine Ereignisregel", nameof(e));
+        if ((Pruefer.Voraussetzung(e.Regel.NurWenn, s)?.Grund ?? Luecke(b, s)) is { } luecke) return new(0, false, null, 0, 0, false, luecke);
+        bool Nach(Gruppe g) => g.Letzte > ab || g.Zeitpunkte.Any(t => t > ab);
+        Gruppe[] treffer = [.. Treffer(b, ausnahmen, s, zweifel: false).Where(g => (e.Auffaellig ?? []).Any(a => a.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase) && a.Modul.Equals(g.Modul, StringComparison.OrdinalIgnoreCase)))];
+        var jeEreignis = treffer.Where(Nach).GroupBy(g => g.Ereignis).Select(g => (Anzahl: Summe(g.Select(x => Math.Max(1, x.Zeitpunkte.Count(t => t > ab)))),
+            Mindestens: g.Any(x => x.Zeitpunkte.All(t => t > ab) && x.Zeitpunkte.Length < x.Anzahl))).OrderByDescending(x => x.Anzahl).ToArray();
+        var gezaehlt = b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Take(1).ToArray() : jeEreignis;
+        // Ohne Zeitpunkt ist offen, ob es vorher oder nachher war
+        var offen = gezaehlt.Length > 0 ? null : treffer.Any(g => g.Letzte is null && g.Zeitpunkte.Length == 0) ? "Der Sammler nannte keinen Zeitpunkt"
+            : Treffer(b, ausnahmen, s, zweifel: true).Any(Nach) ? "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen" : null;
+        var dauer = Dauer(b, s);
+        var seither = DateTime.TryParse(s.Beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var gelesen) ? Math.Max(0, (gelesen - ab).TotalDays) : 0;
+        return new(Summe(gezaehlt.Select(x => x.Anzahl)), gezaehlt.Any(x => x.Mindestens), treffer.Where(Nach).Max(g => g.Letzte ?? g.Zeitpunkte.Max(t => (DateTime?)t)), Math.Min(seither, dauer?.Tage ?? 0),
+            Math.Max(1, Math.Min(schwellen.MindestensTage ?? 1, dauer?.Gewaehlt ?? int.MaxValue)), !e.Regel.NurServer && dauer is { SeitStart: true }, offen);
     }
 
     private const int HoechstensZeitpunkte = 20;

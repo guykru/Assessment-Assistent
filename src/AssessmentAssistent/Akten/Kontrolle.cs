@@ -1,0 +1,81 @@
+using System.Globalization;
+using AssessmentAssistent.Regeln;
+
+namespace AssessmentAssistent.Akten;
+
+/// <summary>Bei Einstellungen gelten die ersten beiden, bei Ereignissen «NichtMehrAufgetreten», «TrittWeiterAuf» und «ZuFrueh».</summary>
+public enum Kontrollstand { Behoben, BestehtNoch, NichtNeuGelesen, NichtPruefbar, NichtMehrAufgetreten, TrittWeiterAuf, ZuFrueh, WiederAufgetreten }
+
+/// <param name="Vorher">Leer, wenn das System erst nach dem ersten Häkchen dazukam.</param>
+/// <param name="Nachher">Bei Ereignissen, wie oft es seit dem Beheben auftrat. Leer, wenn das System nicht neu gelesen ist.</param>
+public sealed record Kontrollzeile(string System, string Rolle, string Vorher, DateTime? VorherGelesen, string Nachher, DateTime? NachherGelesen, Kontrollstand Stand, string Grund);
+
+/// <summary>Vergleicht nach dem neuen Lesen mit dem Stand beim ersten Häkchen. Reine Logik ohne Uhr, Netz und Datenbank.</summary>
+/// <param name="Behebend">Seit diesem Häkchen zählt die Kontrolle, in UTC.</param>
+/// <param name="Gelesen">Das neuste Lesen, in der Ortszeit des Systems.</param>
+/// <param name="Tage">Nur bei Ereignissen: So viele Tage sind seit dem Beheben gelesen.</param>
+/// <param name="Noetig">Nur bei Ereignissen: Ab so vielen Tagen sagt «kein Ereignis» etwas. Erfahrungswert fleXunite.</param>
+public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime Gelesen, IReadOnlyList<Kontrollzeile> Systeme, bool RegelGeaendert, double? Tage = null, int? Noetig = null)
+{
+    /// <summary>Der Fehler ist weg, soweit sich das sagen lässt.</summary>
+    public bool Weg => Stand is Kontrollstand.Behoben or Kontrollstand.NichtMehrAufgetreten;
+
+    private const string FehltJetzt = "Die Regel hat dieses System nicht geprüft";
+
+    /// <summary>Leer, solange kein betroffenes System nach dem Beheben neu gelesen ist.</summary>
+    /// <param name="zone">Die Zeitzone der App. Annahme: Die gelesenen Systeme stehen in derselben, das ZIP nennt nur die Ortszeit.</param>
+    public static Kontrolle? Rechne(Behebung? behebung, Ergebnis? ergebnis, IReadOnlyList<SystemDaten> systeme, IReadOnlyList<Ausnahme> ausnahmen, Schwellen schwellen, TimeZoneInfo zone)
+    {
+        if (behebung?.Behebend is not { } behebend || behebung.Vorher.Count == 0 || ergebnis is null) return null;
+        var ab = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(behebend, DateTimeKind.Utc), zone);
+        // Beides: Ein ZIP von vor dem Beheben lässt sich auch danach noch importieren
+        bool Neu(SystemDaten s) => s.Importiert > behebend && Beginn(s) > ab;
+
+        var vorher = behebung.Vorher.Select(v => (v.System, v.Rolle, Vorher: (Vorher?)v));
+        var dazu = ergebnis.Einzeln.Where(e => e.Status == Status.Abweichend && !behebung.Vorher.Any(v => Gleich(v.System, e.System))).Select(e => (e.System, Rolle: e.Rolle ?? "", Vorher: (Vorher?)null));
+        var paare = vorher.Concat(dazu).Select(x => (x.System, x.Rolle, x.Vorher,
+            Jetzt: systeme.Where(s => Gleich(s.System, x.System)).OrderBy(s => s.Modus == x.Rolle ? 0 : ergebnis.Einzeln.Any(e => Gleich(e.System, s.System) && (e.Rolle ?? s.Modus) == s.Modus) ? 1 : 2).FirstOrDefault())).ToArray();
+        if (!paare.Any(p => p.Jetzt is { } s && Neu(s))) return null;
+        var gelesen = paare.Where(p => p.Jetzt is { } s && Neu(s)).Max(p => Beginn(p.Jetzt!));
+
+        var ereignis = ergebnis.Regel.Ereignis is not null;
+        var nachlauf = paare.Select(p => ereignis && p.Jetzt is { } s && Neu(s) ? Ereignisse.Seit(ergebnis, ausnahmen, s, ab, schwellen) : null).ToArray();
+        // Worker, deren Protokolle mit jedem Neustart beginnen, erreichen die Dauer allein nie
+        var zusammen = nachlauf.Sum(n => n is { SeitStart: true, Luecke: null } ? n.Tage : 0);
+        double Tage(Nachlauf n) => Math.Round(n.SeitStart ? zusammen : n.Tage, 1); // Der Sammler liefert Zehntel
+
+        Kontrollzeile[] zeilen = [.. paare.Select((p, i) =>
+        {
+            var (stand, nachher, grund) = p.Jetzt is not { } s || !Neu(s) ? (Kontrollstand.NichtNeuGelesen, "", "") : nachlauf[i] is { } n ? Ereignis(n) : Einstellung(s);
+            return new Kontrollzeile(p.System, p.Rolle, p.Vorher?.Wert ?? "", p.Vorher?.Gelesen, nachher, stand == Kontrollstand.NichtNeuGelesen ? null : Beginn(p.Jetzt!), stand, grund);
+        }).Where(z => z.Vorher.Length > 0 || z.Stand is not (Kontrollstand.NichtMehrAufgetreten or Kontrollstand.ZuFrueh))]; // Was dazukam, zählt nur, solange es abweicht
+
+        (Kontrollstand, string, string) Ereignis(Nachlauf n) => n.Anzahl > 0 ? (Kontrollstand.TrittWeiterAuf, $"{(n.Mindestens ? "mindestens " : "")}{n.Anzahl}", "")
+            : n.Luecke is { } grund ? (Kontrollstand.NichtPruefbar, "", grund) : (Tage(n) >= n.Noetig ? Kontrollstand.NichtMehrAufgetreten : Kontrollstand.ZuFrueh, "0", "");
+
+        (Kontrollstand, string, string) Einstellung(SystemDaten s)
+        {
+            if (ergebnis.Einzeln.FirstOrDefault(e => Gleich(e.System, s.System) && (e.Rolle ?? s.Modus) == s.Modus) is not { } e) return (Kontrollstand.NichtPruefbar, "", FehltJetzt);
+            return e.Status switch
+            {
+                Status.Abweichend => (Kontrollstand.BestehtNoch, Behebungen.Wert(ergebnis, e), ""),
+                Status.Erfuellt => (Kontrollstand.Behoben, Behebungen.Wert(ergebnis, e), ""),
+                _ => (Kontrollstand.NichtPruefbar, "", e.Grund),
+            };
+        }
+
+        var schlecht = ereignis ? Kontrollstand.TrittWeiterAuf : Kontrollstand.BestehtNoch;
+        var gut = ereignis ? Kontrollstand.NichtMehrAufgetreten : Kontrollstand.Behoben;
+        bool Eines(Kontrollstand k) => zeilen.Any(z => z.Stand == k);
+        var gesamt = Eines(schlecht) ? behebung.Behoben is null ? schlecht : Kontrollstand.WiederAufgetreten
+            : behebung.Behoben is not null ? gut // Einmal gezeigt, gilt es, bis der Fehler wiederkommt
+            : Eines(Kontrollstand.NichtNeuGelesen) ? Kontrollstand.NichtNeuGelesen : Eines(Kontrollstand.NichtPruefbar) ? Kontrollstand.NichtPruefbar : Eines(Kontrollstand.ZuFrueh) ? Kontrollstand.ZuFrueh : gut;
+        var gezaehlt = nachlauf.OfType<Nachlauf>().Where(n => n.Luecke is null).ToArray();
+        return new(gesamt, behebend, gelesen, zeilen, behebung.RegelSha256 is { } damals && damals != Behebungen.Pruefsumme(ergebnis.Regel),
+            gezaehlt.Length == 0 ? null : gezaehlt.Min(Tage), gezaehlt.Length == 0 ? null : gezaehlt.Max(n => n.Noetig));
+    }
+
+    private static bool Gleich(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
+
+    private static DateTime Beginn(SystemDaten s) => DateTime.TryParse(s.Beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit) ? zeit : DateTime.MinValue;
+}

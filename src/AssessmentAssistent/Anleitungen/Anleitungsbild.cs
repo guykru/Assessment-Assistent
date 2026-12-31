@@ -18,6 +18,9 @@ public sealed record Anleitungsbild(Anleitung Anleitung, IReadOnlyList<ErsterSch
 
     public bool Kennt(string schritt) => Kennungen().Contains(schritt);
 
+    /// <summary>Der Schritt ändert etwas: Ab ihm zählt die Kontrolle.</summary>
+    public bool Behebt(string schritt) => Zuerst.Any(s => s.Id == schritt) || Anleitung.Schritte.Any(s => s.Id == schritt && s.Phase == Phase.Beheben);
+
     private IEnumerable<string> Kennungen() => Zuerst.Select(s => s.Id).Concat(Anleitung.Schritte.Select(s => s.Id)).Append(Anleitungsschritt.Kontrolle);
 
     /// <summary>Leer, wenn es nichts zu beheben gibt oder die Anleitung noch fehlt.</summary>

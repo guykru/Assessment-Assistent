@@ -16,4 +16,7 @@ public sealed record SystemDaten(string System, string Modus,
 {
     /// <summary>Wann der Sammler gelesen hat. Als Text sortierbar.</summary>
     public string Beginn { get; init; } = "";
+
+    /// <summary>Wann das ZIP in die Akte kam, nach der Uhr der App.</summary>
+    public DateTime Importiert { get; init; }
 }
