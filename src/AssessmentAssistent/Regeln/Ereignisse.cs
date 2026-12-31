@@ -18,11 +18,12 @@ public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Z
 
 /// <summary>Was ein System seit einem Zeitpunkt zu einer Regel meldete.</summary>
 /// <param name="Mindestens">Der Sammler nennt nur die letzten Zeitpunkte. Es können mehr sein.</param>
+/// <param name="Alle">Auch, was unter der Schwelle blieb und der Befund deshalb nicht beanstandet.</param>
 /// <param name="Tage">So viele Tage sind seither gelesen. Reicht das Protokoll weniger weit zurück, zählt nur das.</param>
 /// <param name="Noetig">Ab so vielen Tagen heisst «kein Ereignis» etwas.</param>
 /// <param name="SeitStart">Das Protokoll beginnt mit jedem Neustart neu. Solche Worker zählen ihre Tage zusammen.</param>
 /// <param name="Luecke">Warum keine Aussage möglich ist, sonst leer.</param>
-public sealed record Nachlauf(int Anzahl, bool Mindestens, DateTime? Letztes, double Tage, int Noetig, bool SeitStart, string? Luecke);
+public sealed record Nachlauf(int Anzahl, bool Mindestens, int Alle, DateTime? Letztes, double Tage, int Noetig, bool SeitStart, string? Luecke);
 
 /// <summary>Ein Ereignis mit bekanntem Zeitpunkt.</summary>
 public sealed record Ereignispunkt(string System, EreignisId Ereignis, DateTime Zeit, string Grund, string Code, string Name, string Einstufung);
@@ -143,18 +144,23 @@ public static class Ereignisse
     internal static Nachlauf Seit(Ergebnis e, IReadOnlyList<Ausnahme> ausnahmen, SystemDaten s, DateTime ab, Schwellen schwellen)
     {
         var b = e.Regel.Ereignis ?? throw new ArgumentException("Keine Ereignisregel", nameof(e));
-        if ((Pruefer.Voraussetzung(e.Regel.NurWenn, s)?.Grund ?? Luecke(b, s)) is { } luecke) return new(0, false, null, 0, 0, false, luecke);
+        if (Pruefer.Voraussetzung(e.Regel.NurWenn, s) is { } hindernis) return new(0, false, 0, null, 0, 0, false, hindernis.Grund);
         bool Nach(Gruppe g) => g.Letzte > ab || g.Zeitpunkte.Any(t => t > ab);
-        Gruppe[] treffer = [.. Treffer(b, ausnahmen, s, zweifel: false).Where(g => (e.Auffaellig ?? []).Any(a => a.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase) && a.Modul.Equals(g.Modul, StringComparison.OrdinalIgnoreCase)))];
-        var jeEreignis = treffer.Where(Nach).GroupBy(g => g.Ereignis).Select(g => (Anzahl: Summe(g.Select(x => Math.Max(1, x.Zeitpunkte.Count(t => t > ab)))),
-            Mindestens: g.Any(x => x.Zeitpunkte.All(t => t > ab) && x.Zeitpunkte.Length < x.Anzahl))).OrderByDescending(x => x.Anzahl).ToArray();
-        var gezaehlt = b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Take(1).ToArray() : jeEreignis;
-        // Ohne Zeitpunkt ist offen, ob es vorher oder nachher war
-        var offen = gezaehlt.Length > 0 ? null : treffer.Any(g => g.Letzte is null && g.Zeitpunkte.Length == 0) ? "Der Sammler nannte keinen Zeitpunkt"
+        Gruppe[] alle = [.. Treffer(b, ausnahmen, s, zweifel: false)];
+        Gruppe[] treffer = [.. alle.Where(g => (e.Auffaellig ?? []).Any(a => a.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase) && a.Modul.Equals(g.Modul, StringComparison.OrdinalIgnoreCase)))];
+        (int Anzahl, bool Mindestens)[] Zaehle(Gruppe[] gruppen)
+        {
+            var jeEreignis = gruppen.Where(Nach).GroupBy(g => g.Ereignis).Select(g => (Anzahl: Summe(g.Select(x => Math.Max(1, x.Zeitpunkte.Count(t => t > ab)))),
+                Mindestens: g.Any(x => x.Zeitpunkte.All(t => t > ab) && x.Zeitpunkte.Length < x.Anzahl))).OrderByDescending(x => x.Anzahl).ToArray();
+            return b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Take(1).ToArray() : jeEreignis;
+        }
+        var gezaehlt = Zaehle(treffer);
+        // Was auftrat, gilt auch neben einer Lücke. Ohne Zeitpunkt ist offen, ob es vorher oder nachher war
+        var offen = gezaehlt.Length > 0 ? null : Luecke(b, s) is { } luecke ? luecke : alle.Any(g => g.Letzte is null && g.Zeitpunkte.Length == 0) ? "Der Sammler nannte keinen Zeitpunkt"
             : Treffer(b, ausnahmen, s, zweifel: true).Any(Nach) ? "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen" : null;
         var dauer = Dauer(b, s);
         var seither = DateTime.TryParse(s.Beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var gelesen) ? Math.Max(0, (gelesen - ab).TotalDays) : 0;
-        return new(Summe(gezaehlt.Select(x => x.Anzahl)), gezaehlt.Any(x => x.Mindestens), treffer.Where(Nach).Max(g => g.Letzte ?? g.Zeitpunkte.Max(t => (DateTime?)t)), Math.Min(seither, dauer?.Tage ?? 0),
+        return new(Summe(gezaehlt.Select(x => x.Anzahl)), gezaehlt.Any(x => x.Mindestens), Summe(Zaehle(alle).Select(x => x.Anzahl)), treffer.Where(Nach).Max(g => g.Letzte ?? g.Zeitpunkte.Max(t => (DateTime?)t)), Math.Min(seither, dauer?.Tage ?? 0),
             Math.Max(1, Math.Min(schwellen.MindestensTage ?? 1, dauer?.Gewaehlt ?? int.MaxValue)), !e.Regel.NurServer && dauer is { SeitStart: true }, offen);
     }
 

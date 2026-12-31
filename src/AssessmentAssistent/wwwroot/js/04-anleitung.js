@@ -8,7 +8,7 @@ const OHNE_RUECKWEG = 'keiner';
 
 const fortschrittstext = f => ({ NichtBegonnen: 'nicht begonnen', KontrolleOffen: 'Kontrolle offen' })[f.stand] ?? `${f.erledigt} von ${f.gesamt} Schritten`;
 /** Steht auch in Liste und Aufgabe. Ein Häkchen führt alle nach, ohne die Seite neu zu zeichnen. */
-const fortschrittsfeld = x => x.fortschritt && h('span', { class: 'leise', 'data-fortschritt': x.regel.id }, fortschrittstext(x.fortschritt));
+const fortschrittsfeld = x => x.kontrolle ? kontrollzeichen(x.kontrolle.stand) : x.fortschritt && h('span', { class: 'leise', 'data-fortschritt': x.regel.id }, fortschrittstext(x.fortschritt));
 
 /** Anführungszeichen beenden in PowerShell den Text, auch die typografischen. Unsichtbare Zeichen täuschen beim Lesen. */
 const HEIKEL = /['"‘’‚‛“”„]|\p{C}|\p{Zl}|\p{Zp}/u;
@@ -87,7 +87,7 @@ function anleitungsansicht(akte, x, auswertung) {
       x.fortschritt = f;
       balken.max = f.gesamt;
       balken.value = f.erledigt;
-      stand.textContent = `${f.erledigt} von ${f.gesamt} Schritten erledigt${f.stand === 'KontrolleOffen' ? '. Die Kontrolle ist noch offen.' : ''}`;
+      stand.textContent = `${f.erledigt} von ${f.gesamt} Schritten erledigt${f.stand === 'KontrolleOffen' && !x.kontrolle ? '. Die Kontrolle ist noch offen.' : ''}`;
       for (const feld of document.querySelectorAll('[data-fortschritt]')) if (feld.dataset.fortschritt === x.regel.id) feld.textContent = fortschrittstext(f);
       vonVorne.hidden = !offen || !f.erledigt;
     };
@@ -97,7 +97,7 @@ function anleitungsansicht(akte, x, auswertung) {
 
     // Eines nach dem anderen: So gilt am Schluss die Antwort auf den letzten Klick
     let reihe = Promise.resolve();
-    const haken = new Set(Object.keys(erledigt));
+    const haken = new Set(Object.keys(erledigt)), behebend = new Set([...zuerst, ...anleitung.schritte.filter(s => s.phase === 'Beheben')].map(s => s.id));
     const abhaken = (id, meldung) => e => {
       const feld = e.currentTarget, ja = feld.checked, zeile = feld.closest('li');
       zeile.classList.toggle('erledigt', ja);
@@ -107,6 +107,7 @@ function anleitungsansicht(akte, x, auswertung) {
         try {
           nachfuehren(await api(`${pfad}/schritte/${id}`, 'PUT', { erledigt: ja }));
           if (ja) haken.add(id); else haken.delete(id);
+          if (x.kontrolle && behebend.has(id)) await zeige(); // Sie zählt ab dem letzten Schritt zum Beheben
         } catch (fehler) {
           feld.checked = haken.has(id);
           zeile.classList.toggle('erledigt', feld.checked);

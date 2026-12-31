@@ -210,6 +210,13 @@ public sealed class KontrolleTests : IDisposable
     }
 
     [Fact]
+    public void Was_auftrat_gilt_auch_wenn_nicht_alles_lesbar_war()
+    {
+        Importiere(Spaeter, SpaeterImport, Gut("CTX-W001"), new Bild("CTX-W002", 1, ["2026-12-12T07:00:00"], Lesbar: false));
+        Assert.Equal((K.TrittWeiterAuf, "1"), (Rechne(E)!.Stand, Rechne(E)!.Systeme[1].Nachher));
+    }
+
+    [Fact]
     public void Einzelner_Absturz_eines_anderen_Programms_zaehlt_nicht()
     {
         string[] viele = [.. Enumerable.Range(1, 12).Select(i => $"2026-12-08T{i:00}:00:00")];
@@ -217,6 +224,7 @@ public sealed class KontrolleTests : IDisposable
         _b.Setze(_id, Absturz, "tun", true, behebt: true);
         _test.Fuehre($"UPDATE behebung_schritt SET am='{Behoben}'");
         Importiere(Spaeter, SpaeterImport, new Bild("CTX-W001", 1, ["2026-12-15T07:00:00"], Programm: "anderes.exe", Nr: 8));
-        Assert.Equal((K.NichtMehrAufgetreten, "12"), (Rechne(Absturz)!.Stand, Rechne(Absturz)!.Systeme[0].Vorher));
+        var k = Rechne(Absturz)!;
+        Assert.Equal((K.NichtMehrAuffaellig, true, "12", "1"), (k.Stand, k.Weg, k.Systeme[0].Vorher, k.Systeme[0].Nachher)); // Aufgetreten ist noch eines, das soll dastehen
     }
 }

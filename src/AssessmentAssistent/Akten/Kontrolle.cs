@@ -3,8 +3,8 @@ using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Akten;
 
-/// <summary>Bei Einstellungen gelten die ersten beiden, bei Ereignissen «NichtMehrAufgetreten», «TrittWeiterAuf» und «ZuFrueh».</summary>
-public enum Kontrollstand { Behoben, BestehtNoch, NichtNeuGelesen, NichtPruefbar, NichtMehrAufgetreten, TrittWeiterAuf, ZuFrueh, WiederAufgetreten }
+/// <summary>Bei Einstellungen gelten die ersten beiden, bei Ereignissen «NichtMehrAufgetreten», «NichtMehrAuffaellig» (noch vereinzelt, unter der Schwelle), «TrittWeiterAuf» und «ZuFrueh».</summary>
+public enum Kontrollstand { Behoben, BestehtNoch, NichtNeuGelesen, NichtPruefbar, NichtMehrAufgetreten, NichtMehrAuffaellig, TrittWeiterAuf, ZuFrueh, WiederAufgetreten }
 
 /// <param name="Vorher">Leer, wenn das System erst nach dem ersten Häkchen dazukam.</param>
 /// <param name="Nachher">Bei Ereignissen, wie oft es seit dem Beheben auftrat. Leer, wenn das System nicht neu gelesen ist.</param>
@@ -18,7 +18,7 @@ public sealed record Kontrollzeile(string System, string Rolle, string Vorher, D
 public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime Gelesen, IReadOnlyList<Kontrollzeile> Systeme, bool RegelGeaendert, double? Tage = null, int? Noetig = null)
 {
     /// <summary>Der Fehler ist weg, soweit sich das sagen lässt.</summary>
-    public bool Weg => Stand is Kontrollstand.Behoben or Kontrollstand.NichtMehrAufgetreten;
+    public bool Weg => Stand is Kontrollstand.Behoben or Kontrollstand.NichtMehrAufgetreten or Kontrollstand.NichtMehrAuffaellig;
 
     private const string FehltJetzt = "Die Regel hat dieses System nicht geprüft";
 
@@ -48,10 +48,10 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
         {
             var (stand, nachher, grund) = p.Jetzt is not { } s || !Neu(s) ? (Kontrollstand.NichtNeuGelesen, "", "") : nachlauf[i] is { } n ? Ereignis(n) : Einstellung(s);
             return new Kontrollzeile(p.System, p.Rolle, p.Vorher?.Wert ?? "", p.Vorher?.Gelesen, nachher, stand == Kontrollstand.NichtNeuGelesen ? null : Beginn(p.Jetzt!), stand, grund);
-        }).Where(z => z.Vorher.Length > 0 || z.Stand is not (Kontrollstand.NichtMehrAufgetreten or Kontrollstand.ZuFrueh))]; // Was dazukam, zählt nur, solange es abweicht
+        }).Where(z => z.Vorher.Length > 0 || z.Stand is not (Kontrollstand.NichtMehrAufgetreten or Kontrollstand.NichtMehrAuffaellig or Kontrollstand.ZuFrueh))]; // Was dazukam, zählt nur, solange es abweicht
 
         (Kontrollstand, string, string) Ereignis(Nachlauf n) => n.Anzahl > 0 ? (Kontrollstand.TrittWeiterAuf, $"{(n.Mindestens ? "mindestens " : "")}{n.Anzahl}", "")
-            : n.Luecke is { } grund ? (Kontrollstand.NichtPruefbar, "", grund) : (Tage(n) >= n.Noetig ? Kontrollstand.NichtMehrAufgetreten : Kontrollstand.ZuFrueh, "0", "");
+            : n.Luecke is { } grund ? (Kontrollstand.NichtPruefbar, "", grund) : (Tage(n) < n.Noetig ? Kontrollstand.ZuFrueh : n.Alle > 0 ? Kontrollstand.NichtMehrAuffaellig : Kontrollstand.NichtMehrAufgetreten, $"{n.Alle}", n.Alle > 0 ? "Unter der Schwelle der Regel" : "");
 
         (Kontrollstand, string, string) Einstellung(SystemDaten s)
         {
@@ -65,8 +65,8 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
         }
 
         var schlecht = ereignis ? Kontrollstand.TrittWeiterAuf : Kontrollstand.BestehtNoch;
-        var gut = ereignis ? Kontrollstand.NichtMehrAufgetreten : Kontrollstand.Behoben;
         bool Eines(Kontrollstand k) => zeilen.Any(z => z.Stand == k);
+        var gut = !ereignis ? Kontrollstand.Behoben : Eines(Kontrollstand.NichtMehrAuffaellig) ? Kontrollstand.NichtMehrAuffaellig : Kontrollstand.NichtMehrAufgetreten;
         var gesamt = Eines(schlecht) ? behebung.Behoben is null ? schlecht : Kontrollstand.WiederAufgetreten
             : behebung.Behoben is not null ? gut // Einmal gezeigt, gilt es, bis der Fehler wiederkommt
             : Eines(Kontrollstand.NichtNeuGelesen) ? Kontrollstand.NichtNeuGelesen : Eines(Kontrollstand.NichtPruefbar) ? Kontrollstand.NichtPruefbar : Eines(Kontrollstand.ZuFrueh) ? Kontrollstand.ZuFrueh : gut;
