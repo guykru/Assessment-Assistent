@@ -121,6 +121,8 @@ public sealed class AnleitungLaderTests : IDisposable
     [InlineData("w32tm /query /status")]
     [InlineData("nltest /sc_query")]
     [InlineData("chkdsk C:")]
+    [InlineData("setspn -Q {dienst}")]
+    [InlineData("netstat -anob")]
     public void Lesender_Befehl(string befehl) => Assert.Single(Lade(Mit("Get-Service -Name {dienst}", $"'{befehl}'")).Alle);
 
     [Fact] public void Sprung_zu_unbekanntem_Schritt() => Scheitert("Unbekannter Schritt: weg", Mit("weiter: starten", "weiter: weg"));

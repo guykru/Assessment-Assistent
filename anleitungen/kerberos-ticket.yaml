@@ -1,0 +1,82 @@
+id: kerberos-ticket
+regeln: [EVT-034, EVT-134]
+einleitung: Möglich sind verschiedene Uhrzeiten oder ein Dienstprinzipalname (SPN), der fehlt, doppelt oder beim falschen Konto eingetragen ist. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/kerberos-authentication-troubleshooting-guidance
+    stand_der_quelle: 2026-11-22
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/kerberos-error-kdc-err-s-principal-unknown-or-not-unique
+    stand_der_quelle: 2026-11-27
+  - adresse: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setspn
+    stand_der_quelle: 2026-10-27
+  - adresse: https://learn.microsoft.com/ja-jp/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings
+    stand_der_quelle: 2026-11-26
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Ziel im Ereignis ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Security-Kerberos'] and EventID=4]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Der Name des Ziels, zum Beispiel HTTP/ oder cifs/ und ein Servername.
+  - id: spn
+    phase: ursache
+    titel: Konto zum Ziel suchen
+    text: Auf einem Domänencontroller ausführen. «setspn» gehört zu den Active Directory-Domänendiensten.
+    eingaben:
+      - name: ziel
+        text: Ziel aus dem Ereignis
+    befehl: setspn -Q {ziel}
+    art: liest
+    erwartet: Genau ein Konto, und zwar das, mit dem der Dienst läuft.
+    folgen:
+      - wenn: Mehrere Konten, keines oder das falsche
+        dann: Eintrag berichtigen
+        weiter: spn-berichtigen
+      - wenn: Genau das richtige Konto
+        dann: Uhrzeit prüfen, weiter mit dem nächsten Schritt
+  - id: uhrzeit
+    phase: ursache
+    titel: Uhrzeit prüfen
+    text: Auch auf dem Ziel und auf dem Domänencontroller ausführen. Der Unterschied muss kleiner als fünf Minuten sein.
+    befehl: w32tm /query /status
+    art: liest
+    folgen:
+      - wenn: Fünf Minuten Unterschied oder mehr
+        dann: Uhrzeit abgleichen
+        weiter: uhrzeit-abgleichen
+      - wenn: Kein Unterschied
+        dann: Tickets auf Worker und Ziel löschen
+        weiter: tickets
+  - id: spn-berichtigen
+    phase: beheben
+    titel: Eintrag berichtigen
+    punkte:
+      - Das Konto bestimmen, mit dem der Dienst auf dem Ziel läuft.
+      - Den Eintrag mit «setspn -D», Ziel und Konto bei allen anderen Konten entfernen.
+      - Fehlt er beim richtigen Konto, ihn mit «setspn -S», Ziel und Konto ergänzen. «-S» prüft vorher auf Doppel.
+    risiko: Ein falsch entfernter Eintrag stört die Anmeldung am Dienst. Die Ausgabe von «setspn -Q» vorher aufbewahren.
+    rueckweg: Den entfernten Eintrag mit «setspn -S» beim bisherigen Konto wieder eintragen.
+  - id: uhrzeit-abgleichen
+    phase: beheben
+    titel: Uhrzeit abgleichen
+    text: Auf dem System ausführen, dessen Uhr falsch geht.
+    befehl: w32tm /resync /rediscover
+    art: aendert
+    risiko: Die Uhr springt. Programme, die mit der Zeit rechnen, können das bemerken.
+    rueckweg: keiner
+  - id: tickets
+    phase: beheben
+    titel: Tickets löschen
+    text: Auf dem Worker und auf dem Ziel ausführen, damit Windows neue Tickets holt.
+    befehl: klist -li 0x3e7 purge
+    art: aendert
+    risiko: Windows meldet das System bei anderen Diensten neu an. Das kann kurz dauern.
+    rueckweg: Nicht nötig, Windows holt neue Tickets selbst.
+  - id: beobachten
+    phase: pruefen
+    titel: Meldung bleibt aus
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Security-Kerberos'] and EventID=4]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
