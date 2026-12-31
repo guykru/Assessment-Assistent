@@ -127,6 +127,9 @@ try {
         Write-Host "    Auslagerungsdateien: $(@($zustand.Auslagerung).Count), fest: $(@($zustand.Auslagerung | Where-Object { $_.Fest }).Count)"
         Remove-Job $auftrag -Force
     }
+    # Verbindungen: ein offener und ein geschlossener Port auf diesem Rechner, mit .NET Framework gemessen
+    $offen = Get-Portstand '127.0.0.1' 5985; $zu = Get-Portstand '127.0.0.1' 9
+    Pruefe "Verbindung: offener Port in $($offen.Millisekunden) ms, geschlossener ohne Antwort" ($offen.Erreichbar -and $offen.Millisekunden -lt 1000 -and -not $zu.Erreichbar -and $null -eq $zu.Millisekunden)
     # Windows räumt den Prozess auf dem Ziel erst kurz nach dem Ende weg
     foreach ($i in 1..20) { if ((Get-Fernlaeufe) -le $laeufe) { break }; Start-Sleep -Seconds 1 }
     Pruefe "Auf dem Ziel läuft danach nichts mehr ($(Get-Fernlaeufe) statt $laeufe)" ((Get-Fernlaeufe) -le $laeufe)

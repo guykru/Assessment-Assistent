@@ -157,7 +157,13 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
         New-Objekt @{ Name = 'CDPUserSvc_4b7c2'; StartMode = 'Auto'; State = 'Stopped' }
         return New-Objekt @{ Name = 'VSS'; StartMode = 'Manual'; State = 'Stopped' }
     }
-    if ($ClassName -eq 'Win32_ComputerSystem') { return New-Objekt @{ PartOfDomain = -not $script:lage.OhneDomaene; UserName = 'GEHEIMDOM\erika.muster' } }
+    if ($ClassName -eq 'Win32_NTDomain') {
+        New-Objekt @{ Name = 'Domain: CTX-W001'; DomainName = $null; DomainControllerName = $null }
+        New-Objekt @{ DomainName = 'FREMD'; DomainControllerName = '\\DC77'; ClientSiteName = $null; DcSiteName = 'Fern'; DSGlobalCatalogFlag = $true }
+        if ($script:lage.OhneDc) { return }
+        return New-Objekt @{ DomainName = 'GEHEIM'; DomainControllerName = '\\DC01'; ClientSiteName = 'Hauptsitz'; DcSiteName = $(if ($script:lage.DcSite) { $script:lage.DcSite } else { 'Hauptsitz' }); DSGlobalCatalogFlag = -not $script:lage.OhneKatalog }
+    }
+    if ($ClassName -eq 'Win32_ComputerSystem') { return New-Objekt @{ PartOfDomain = -not $script:lage.OhneDomaene; Domain = 'geheim.test'; UserName = 'GEHEIMDOM\erika.muster' } }
     New-Objekt @{ LastBootUpTime = (Get-Date).AddHours(-30); TotalVisibleMemorySize = [uint64]33554432; CSName = 'GEHEIM' } }
 
 function Get-ScheduledTask { [CmdletBinding()] param($TaskPath, $TaskName)
@@ -197,7 +203,7 @@ $script:registry = @{
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
-function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and -not ($script:lage.OhneRichtlinie -and $_ -like '*Policies\Microsoft\Windows Defender*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') -and ($_ -notlike '*\Reboot*' -or $script:lage.Neustart -contains ($_ -split '\\')[-1]) } | Sort-Object) }
+function Get-Sichtbar { @(@($script:lage.Registry.Keys | Where-Object { $_ }) + @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and -not ($script:lage.OhneRichtlinie -and $_ -like '*Policies\Microsoft\Windows Defender*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') -and ($_ -notlike '*\Reboot*' -or $script:lage.Neustart -contains ($_ -split '\\')[-1]) }) | Sort-Object -Unique) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
 function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
@@ -209,12 +215,19 @@ function Get-Item { [CmdletBinding()] param($Path, $LiteralPath, [switch]$Force)
     Microsoft.PowerShell.Management\Get-Item @PSBoundParameters }
 function Get-ItemProperty { [CmdletBinding()] param($LiteralPath)
     if ((Get-Sichtbar) -notcontains $LiteralPath) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'PathNotFound' 'ObjectNotFound' (New-Ausnahme 'fehlt' 0))) }
-    $w = $script:registry[$LiteralPath]; if (-not $w) { return }
+    $w = $script:registry[$LiteralPath]; if ($script:lage.Registry -and $script:lage.Registry.ContainsKey($LiteralPath)) { $w = $script:lage.Registry[$LiteralPath] }; if (-not $w) { return }
     $o = New-Objekt $w; if ($script:lage.Windows -and $LiteralPath -like '*Windows NT\CurrentVersion') { $o.InstallationType, $o.EditionID = $script:lage.Windows }; $o | Add-Member PSPath $LiteralPath; $o }
 # Freigabe mit FSLogix-Containern. Grösse in GB, Alter in Tagen.
 $script:freigabe = @(
     @('S-1-5-21-1-2-3-1105_erika.muster\Profile_erika.muster.VHDX', 5, 1), @('hans.beispiel_S-1-5-21-1-2-3-1106\Profile_hans.beispiel.vhdx', 15, 100), @('hans.beispiel_S-1-5-21-1-2-3-1106\ODFC_hans.beispiel.vhdx', 30, 100),
     @('S-1-5-21-9-9-9-1200_GEHEIM\Profile_x.vhd', 31, 1), @('S-1-12-1-1-2-3-4_GEHEIM\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx', 1, 1), @('GEHEIM Ordner\Profile_x.vhdx.lock', 1, 1), @('GEHEIM Ordner\Tief\y.vhdx', 2, 1))
+# Antworten im Netz der Reihe nach, siehe «Verbindung» in Test-Sammler.ps1
+$script:messungen = @()
+function Get-Messung([string]$Ziel) {
+    $nr = @($script:messungen | Where-Object { $_ -eq $Ziel }).Count; $script:messungen += $Ziel
+    if ($script:lage.Netz -and $script:lage.Netz.ContainsKey($Ziel)) { return @($script:lage.Netz[$Ziel])[$nr] }
+    1.2 }
+function Get-Messungen { $a = $script:messungen; $script:messungen = @(); $a }
 function Get-Lage([string]$Name) { $script:lage[$Name] }
 $script:freigabezugriffe = @()
 function Get-Freigabezugriffe { $a = $script:freigabezugriffe; $script:freigabezugriffe = @(); $a }

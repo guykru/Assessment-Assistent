@@ -56,6 +56,7 @@ if (-not $Eingeschraenkt) {
 if ($Eingeschraenkt) { $ExecutionContext.SessionState.LanguageMode = 'ConstrainedLanguage' }
 . $skript
 function Get-Verzeichniszeit { (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z' }
+function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 Pruefe "Geladen mit «.» startet nichts ($($ExecutionContext.SessionState.LanguageMode))" ($script:Version -match '^\d+\.\d+$')
 
 # --- Bereinigen ---
@@ -320,6 +321,7 @@ Set-Lage; Set-Kultur 'en-US'
 # --- Zustand des Systems ---
 $systemlaufwerk = $env:SystemDrive; $env:SystemDrive = 'C:'
 function Get-Verzeichniszeit { if (Get-Lage 'DcWeg') { throw 'GEHEIM' }; (Get-Date).ToUniversalTime().AddSeconds([int](Get-Lage 'DcVor')).ToString('yyyyMMddHHmmss') + '.0Z' }
+function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 function Nahe($Wert, [int]$Soll) { $null -ne $Wert -and $Wert - $Soll -le 3 -and $Soll - $Wert -le 3 }
 function Zustand([hashtable]$Lage, [bool]$OhneUhr) { Set-Lage $Lage; $r = Read-Zustand $OhneUhr; $r.Text = Json $r.Daten; $r }
 $z = Zustand @{}
@@ -352,6 +354,42 @@ Pruefe 'Zustand: ohne Domäne oder als Ziel wird die Uhr nicht verglichen, ohne 
 $z = Zustand @{ CimGesperrt = 'Win32_LogicalDisk', 'Win32_PageFileUsage' }
 Pruefe 'Zustand: fallen Angaben aus, bleibt der Rest' ($z.Status -eq 'teilweise' -and (@($z.NichtLesbar) -join ',') -eq 'Laufwerke,Auslagerung' -and @($z.Grund -split '\. ').Count -eq 2 -and $null -eq $z.Daten.Laufwerke -and $z.Daten.ArbeitsspeicherMB -eq 32768 -and $z.Grund -notmatch 'GEHEIM')
 
+# --- Verbindungen aus Sicht des Workers ---
+$vdaweg = 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent'; $vdapol = 'HKLM:\SOFTWARE\Policies\Citrix\VirtualDesktopAgent'; $fslweg = 'HKLM:\SOFTWARE\FSLogix\Profiles'; $odfcweg = 'HKLM:\SOFTWARE\Policies\FSLogix\ODFC'
+# Netz: Antworten der Reihe nach je Adresse und Port, $null heisst keine Antwort. Ohne Angabe 1.2 ms.
+function Verbindung([hashtable]$Lage) { Set-Lage $Lage; $null = Get-Messungen; $r = Read-Verbindung; $script:gemessen = @(Get-Messungen); $r.Text = Json $r.Daten; $r }
+function Ziele($V, [string]$Art) { @($V.Daten.Ziele | Where-Object { $_.Art -eq $Art }) }
+$v = Verbindung @{ Registry = @{ $vdaweg = @{ ListOfDDCs = 'ddc01.geheim.test (ddc02.geheim.test ddc03.geheim.test)' }; $fslweg = @{ Enabled = 1; VHDLocations = @('\\files01\profile$\Hans Beispiel', '\\files02.geheim.test\x') } } }
+Pruefe 'Verbindung: Controller mit Gruppen in Klammern, Port 80' ((@(Ziele $v 'Controller' | ForEach-Object { "$($_.Name):$($_.Ports[0].Port)" }) -join ',') -eq 'DDC01:80,DDC02:80,DDC03:80')
+Pruefe 'Verbindung: Freigaben nur mit dem Namen des Servers' ((@(Ziele $v 'Profil' | ForEach-Object { "$($_.Name):$($_.Ports[0].Port)" }) -join ',') -eq 'FILES01:445,FILES02:445' -and $v.Text -notmatch 'Hans|profile')
+Pruefe 'Verbindung: Domänencontroller der eigenen Domäne mit Standort und globalem Katalog' (@(Ziele $v 'Domaene')[0].Name -eq 'DC01' -and (@(@(Ziele $v 'Domaene')[0].Ports | ForEach-Object { $_.Port }) -join ',') -eq '88,389,3268' -and $v.Daten.Standort -eq 'Hauptsitz' -and $v.Text -notmatch 'DC77')
+Pruefe 'Verbindung: drei Messungen je Port, zur geprüften Adresse' (@($script:gemessen | Where-Object { $_ -eq '10.0.0.5:445' }).Count -eq 6 -and @($script:gemessen).Count -eq 24 -and $v.Status -eq 'gelesen' -and $v.Anzahl -eq 6)
+$v = Verbindung @{ OhneKatalog = $true; Netz = @{ '10.0.0.5:88' = @(9.9, 1.1, 2.2); '10.0.0.5:389' = @($null, 3.3, 3.1, 3.2) } }; $p = @(Ziele $v 'Domaene')[0].Ports
+Pruefe 'Verbindung: mittlerer Wert, ein verlorener Versuch zählt nicht' ($p.Count -eq 2 -and $p[0].Millisekunden -eq 2.2 -and $p[1].Erreichbar -and $p[1].Millisekunden -eq 3.2)
+$v = Verbindung @{ OhneKatalog = $true; Netz = @{ '10.0.0.5:88' = @($null, $null) } }; $p = @(Ziele $v 'Domaene')[0].Ports
+Pruefe 'Verbindung: nach zwei Versuchen nicht erreichbar, der andere Port zählt weiter' ($p[0].Erreichbar -eq $false -and $null -eq $p[0].Millisekunden -and $p[1].Erreichbar -and @($script:gemessen | Where-Object { $_ -eq '10.0.0.5:88' }).Count -eq 2 -and $v.Status -eq 'gelesen')
+$v = Verbindung @{ Registry = @{ $vdaweg = @{ ListOfDDCs = 'alt01' }; $vdapol = @{ ListOfDDCs = 'neu01'; ControllerRegistrarPort = 8080 } } }
+Pruefe 'Verbindung: Richtlinie geht vor, eigener Port' ((@(Ziele $v 'Controller' | ForEach-Object { "$($_.Name):$($_.Ports[0].Port)" }) -join ',') -eq 'NEU01:8080')
+$v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 1; VHDLocations = '\\alt01\x'; CCDLocations = 'type=smb,name="A",connectionString=\\neu01\x;type=smb,name="B",connectionString="\\neu02\x";type=azure,connectionString="AccountKey=GEHEIM"' }; $odfcweg = @{ Enabled = 1; VHDLocations = '\\office01\x;\\neu01\y' } } }
+Pruefe 'Verbindung: Cloud Cache geht vor, Office-Container dazu, jeder Server einmal' ((@(Ziele $v 'Profil' | ForEach-Object { $_.Name }) -join ',') -eq 'NEU01,NEU02,OFFICE01' -and $v.Text -notmatch 'GEHEIM')
+$v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 0; VHDLocations = '\\files01\x' }; $odfcweg = @{ Enabled = 1; VHDLocations = 'D:\Profile;\\%SERVER%\x' } } }
+Pruefe 'Verbindung: ausgeschaltet, lokal oder mit Variable gibt es kein Ziel' (@(Ziele $v 'Profil').Count -eq 0 -and $v.Status -eq 'gelesen')
+$v = Verbindung @{ OhneDomaene = $true; Dns = @{ 'konto.file.core.windows.net' = @('20.60.1.1'); 'weg01' = @(); 'gemischt.example' = @('10.0.0.9', '20.1.1.1') }; Registry = @{ $vdaweg = @{ ListOfDDCs = 'weg01 gemischt.example 8.8.8.8 10.0.0.7' }; $fslweg = @{ Enabled = 1; VHDLocations = '\\konto.file.core.windows.net\x' } } }
+Pruefe 'Verbindung: nie zu einer Adresse im Internet, der Grund steht da' ((@($script:gemessen | Sort-Object -Unique) -join ',') -eq '10.0.0.7:80' -and @(Ziele $v 'Profil')[0].Grund -match 'Internet' -and @(@(Ziele $v 'Profil')[0].Ports).Count -eq 0 -and @(Ziele $v 'Controller')[0].Grund -eq 'Name nicht gefunden' -and @(Ziele $v 'Controller' | Where-Object { $_.Grund -match 'Internet' }).Count -eq 2)
+Pruefe 'Verbindung: ohne Domäne kein Domänencontroller und keine Lücke' (@(Ziele $v 'Domaene').Count -eq 0 -and $v.Daten.InDomaene -eq $false -and $v.Status -eq 'gelesen')
+$v = Verbindung @{ Dns = @{ 'ddc01.geheim.test' = @('2001:db8::1', '10.0.0.8') }; Registry = @{ $vdaweg = @{ ListOfDDCs = 'ddc01.geheim.test' } } }
+Pruefe 'Verbindung: in der eigenen Domäne entscheidet die IPv4-Adresse' (@($script:gemessen) -contains '10.0.0.8:80' -and @($script:gemessen | Where-Object { $_ -match '2001' }).Count -eq 0)
+$v = Verbindung @{ Registry = @{ $vdaweg = @{ ListOfDDCs = 'd1 d2 d3 d4 d5 d6 d7 d8' }; $fslweg = @{ Enabled = 1; VHDLocations = '\\f1\x;\\f2\x;\\f3\x;\\f4\x' } } }
+Pruefe 'Verbindung: höchstens zehn Ziele, die übrigen stehen als nicht geprüft da' (@($v.Daten.Ziele | Where-Object { -not $_.Grund }).Count -eq 10 -and @($v.Daten.Ziele | Where-Object { $_.Grund -like 'Nicht geprüft*' }).Count -eq 3)
+$v = Verbindung @{ CimGesperrt = @('Win32_NTDomain') }
+Pruefe 'Verbindung: gesperrte Angabe ist eine Lücke' ($v.Status -eq 'teilweise' -and @($v.NichtLesbar) -contains 'Domaene' -and $v.Grund -match '^Domänencontroller: Zugriff verweigert')
+if ($Eingeschraenkt) {
+    function Measure-Verbindung([string]$Ip, [int]$Port) { $k = New-Object -TypeName Net.Sockets.TcpClient; 1 }
+    Set-Lage; $e = Invoke-Bereich @{ System = 'X'; Bereich = 'verbindung'; Recht = '' } { Read-Verbindung }
+    Pruefe 'Verbindung: im eingeschränkten Sprachmodus nicht gelesen, mit Grund' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match 'Constrained Language Mode')
+    function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
+}
+
 # --- Ein Ziel, vom Verwaltungsserver aus gelesen ---
 function Rolle([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; Get-Rolle $Vermutung }
 Pruefe 'Rolle: Server ohne Citrix' ((Rolle @{} 'Server') -eq 'Server' -and (Rolle @{} '') -eq 'Server')
@@ -361,10 +399,10 @@ Pruefe 'Rolle: Windows-Client ist ein Arbeitsplatz, auch mit Citrix' ((Rolle @{ 
 Pruefe 'Rolle: Windows mit mehreren Sitzungen ist kein Arbeitsplatz' ((Rolle @{ Vda = $true; Windows = 'Client', 'ServerRdsh' } '') -eq 'Worker')
 function Ziel([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; $t = Read-Ziel 14 $Vermutung; $r = ConvertFrom-Json $t; $r | Add-Member Text $t; $r }
 $z = Ziel @{ Vda = $true } 'Server'
-Pruefe 'Ziel: Worker liefert alle neun Bereiche' ($z.System -eq 'CTX-W001' -and $z.Rolle -eq 'Worker' -and $z.Administrator -eq $true -and
-    (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,fslogix,version,zustand,zertifikate,teams-edge,ballast,anmeldung,ereignis' -and @($z.Bereiche | Where-Object { $_.Status -ne 'gelesen' }).Count -eq 0)
+Pruefe 'Ziel: Worker liefert alle zehn Bereiche' ($z.System -eq 'CTX-W001' -and $z.Rolle -eq 'Worker' -and $z.Administrator -eq $true -and
+    (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,fslogix,version,zustand,zertifikate,teams-edge,ballast,anmeldung,verbindung,ereignis' -and @($z.Bereiche | Where-Object { $_.Status -ne 'gelesen' }).Count -eq 0)
 Pruefe 'Ziel: Inhalt ist derselbe Text wie bei einem Lauf am Gerät' ((@($z.Bereiche)[0].Inhalt | ConvertFrom-Json).Einstellungen.MAPSReporting -eq 2 -and @($z.Bereiche)[4].Inhalt -eq (ConvertTo-Json -InputObject (Read-Zertifikate).Daten -Depth 8) -and @($z.Bereiche)[0].Anzahl -eq 7)
-Pruefe 'Ziel: gewählte Tage gelten auch dort' ((@($z.Bereiche)[8].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 14)
+Pruefe 'Ziel: gewählte Tage gelten auch dort' ((@($z.Bereiche)[9].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 14)
 Pruefe 'Ziel: ohne Personen, SIDs und Schlüssel' ($z.Text -notmatch 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1')
 $z = Ziel @{ Admin = $false } 'Server'; $d = @($z.Bereiche)[0]
 Pruefe 'Ziel: Server liefert genau fünf Bereiche, mit Lücken' ($z.Rolle -eq 'Server' -and (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,version,zustand,zertifikate,ereignis' -and $z.Administrator -eq $false -and
@@ -374,7 +412,7 @@ Pruefe 'Ziel: nicht gelesener Bereich ohne Inhalt, mit Grund' ($d.Status -eq 'ni
 $vorher = @(Get-Abfragen).Count; $z = Ziel @{ Windows = 'Client', 'Enterprise' } 'Worker'
 Pruefe 'Ziel: Arbeitsplatz wird weder gelesen noch genannt' ($z.Rolle -eq 'Arbeitsplatz' -and @($z.Bereiche).Count -eq 0 -and $z.Text -notmatch 'CTX-W001' -and @(Get-Abfragen).Count -eq $vorher)
 Set-Lage @{ Antworten = @('J') }; $null = Get-Ausgabe; $t = @(& $skript 'Ziel' 3 'Worker'); $z = $t[0] | ConvertFrom-Json
-Pruefe 'Ziel: Skript mit Angaben nach Position gibt genau einen Text aus, ohne Fenster und Frage' ($t.Count -eq 1 -and $z.Rolle -eq 'Worker' -and (@($z.Bereiche)[8].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 3 -and -not (Get-Ausgabe))
+Pruefe 'Ziel: Skript mit Angaben nach Position gibt genau einen Text aus, ohne Fenster und Frage' ($t.Count -eq 1 -and $z.Rolle -eq 'Worker' -and (@($z.Bereiche)[9].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 3 -and -not (Get-Ausgabe))
 Set-Lage
 
 # --- Gruppenrichtlinien ---
@@ -478,6 +516,7 @@ Set-Lage
 # Konten und freier Platz kommen auf Windows aus dem Verzeichnis und von der Freigabe. Beides prüft erst der Lauf auf Windows.
 $kontoattrappe = {
     function Get-Verzeichniszeit { (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z' }
+    function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
     function Get-EigeneSid { 'S-1-5-21-1-2-3-1000' }
     # Wie Windows: antwortet auch ohne Verbindung aus dem Zwischenspeicher
     function Test-Konto([string]$Sid) { $Sid -notin 'S-1-5-21-1-2-3-1106', 'S-1-5-21-1-2-3-1108' }
@@ -811,9 +850,9 @@ function Sys([string]$Name, [string]$Rolle = 'Server', [bool]$Bestaetigt = $true
 function Zeilen($R, [string]$System) { @($R.Tabelle | Where-Object { $_.System -eq $System }) }
 $z = Zentral @{ Ziele = @{ 'CTX-W002' = @{ Vda = $true }; 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } } @((Sys 'CTX-W002' 'Worker'), (Sys 'FILES01'), (Sys 'CTX-W003' 'Worker'))
 Pruefe 'Zentral: ein ZIP mit Format 2 und Rolle in jeder Zeile' ($z.Dateien.Count -eq 2 -and $z.Kopf.Format -eq 2 -and $z.Kopf.Modus -eq 'Verwaltungsserver' -and $z.Kopf.Tage -eq 7 -and @($z.Tabelle | Where-Object { $_.Rolle -notin 'Worker', 'Server' }).Count -eq 0)
-Pruefe 'Zentral: Worker mit neun, Server mit fünf Bereichen und Dateien' (@(Zeilen $z 'CTX-W002').Count -eq 9 -and @(Zeilen $z 'FILES01').Count -eq 5 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002') -File).Count -eq 9 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/FILES01') -File).Count -eq 5)
+Pruefe 'Zentral: Worker mit zehn, Server mit fünf Bereichen und Dateien' (@(Zeilen $z 'CTX-W002').Count -eq 10 -and @(Zeilen $z 'FILES01').Count -eq 5 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002') -File).Count -eq $(if ($Eingeschraenkt) { 9 } else { 10 }) -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/FILES01') -File).Count -eq 5)
 $w3 = @(Zeilen $z 'CTX-W003')
-Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 9 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles' }).Count -eq 9)
+Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 10 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles' }).Count -eq 10)
 Pruefe 'Zentral: gewählte Tage gelten auf den Zielen' ((Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
 Pruefe 'Zentral: Testbericht nennt Rolle und Nummer, keine Namen' ($z.Text -match '(?m)^\[gelesen\] ereignis, Worker 1: ' -and $z.Text -match '(?m)^\[gelesen\] defender, Server 2: ' -and $z.Text -match 'Application: 7 Tage' -and $z.Text -notmatch "CTX-|FILES|$geheim")
 Pruefe 'Zentral: ZIP ohne Personen und Schlüssel' ($z.Alles -notmatch $geheim)
@@ -821,6 +860,7 @@ if ($ZipOrdner) { Copy-Item -LiteralPath $z.Zip -Destination (Join-Path $ZipOrdn
 # Uhrzeit: Ziel gegen den Verwaltungsserver, dieser gegen den Domänencontroller
 $script:dcfragen = 0
 function Get-Verzeichniszeit { $script:dcfragen++; if (Get-Lage 'DcWeg') { throw 'GEHEIM' }; (Get-Date).ToUniversalTime().AddSeconds([int](Get-Lage 'DcVor')).ToString('yyyyMMddHHmmss') + '.0Z' }
+function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 function Uhr($R, [string]$System) { $d = Get-Content -LiteralPath (Join-Path $R.Aus "systeme/$System/zustand.json") -Raw -Encoding UTF8 | ConvertFrom-Json; if ($d.Uhr) { $d.Uhr.AbweichungSekunden } }
 $z = Zentral @{ DcVor = 30; Ziele = @{ 'FILES01' = @{ Uhr = 120 }; 'FILES02' = @{ Uhr = 120; Ende = 600 }; 'FILES03' = @{ OhneUhr = $true }; 'FILES04' = @{ OhneEnde = $true } } } @((Sys 'FILES01'), (Sys 'FILES02'), (Sys 'FILES03'), (Sys 'FILES04')) $null $true
 Pruefe 'Uhr zentral: Abweichung des Ziels samt jener des Verwaltungsservers, auch wenn die Antwort lange liegt' ((Nahe (Uhr $z 'FILES01') 90) -and (Nahe (Uhr $z 'FILES02') 90))
@@ -832,12 +872,13 @@ Pruefe 'Uhr zentral: ohne Domänencontroller eine Lücke, der Rest bleibt' ($l.G
 # Der eigene Server liest auf Wunsch mit, direkt und ohne Verbindung
 . $skript   # Read-Defender wieder herstellen
 function Get-Verzeichniszeit { (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z' }
+function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 . $kontoattrappe
 $z = Zentral @{} (Sys 'FILES01') $null $true; $e = @(Zeilen $z 'CTX-W001')
 Pruefe 'Dieser Server: Rolle Server mit fünf Bereichen, ohne Verbindung zu sich selbst' ($z.Kopf.Format -eq 3 -and ((@($e | ForEach-Object { "$($_.Rolle) $($_.Bereich)" }) -join ',') -eq 'Server defender,Server version,Server zustand,Server zertifikate,Server ereignis') -and @(Zeilen $z 'FILES01').Count -eq 5 -and @($z.Jobs.Liste).Count -eq 1 -and @($script:Ziele).Count -eq 2 -and $script:Ziele[0].Stand -eq 'Gelesen')
 Pruefe 'Dieser Server: Testbericht ohne Namen' ($z.Text -match '(?m)^\[gelesen\] defender, Server 1: ' -and $z.Text -notmatch "CTX-|FILES|$geheim")
 $z = Zentral @{ Vda = $true } @() $null $true; $e = @(Zeilen $z 'CTX-W001')
-Pruefe 'Dieser Server: mit Virtual Delivery Agent als Worker, auch ohne andere Systeme' ($e.Count -eq 9 -and @($e | Where-Object { $_.Rolle -ne 'Worker' }).Count -eq 0 -and $z.Alles -notmatch $geheim -and @($z.Jobs.Liste).Count -eq 0 -and (Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W001/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
+Pruefe 'Dieser Server: mit Virtual Delivery Agent als Worker, auch ohne andere Systeme' ($e.Count -eq 10 -and @($e | Where-Object { $_.Rolle -ne 'Worker' }).Count -eq 0 -and $z.Alles -notmatch $geheim -and @($z.Jobs.Liste).Count -eq 0 -and (Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W001/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
 $z = Zentral @{ Windows = 'Client', 'Enterprise'; Ziele = @{ 'FILES01' = @{ Windows = 'Server', 'ServerStandard' } } } (Sys 'FILES01') $null $true
 Pruefe 'Dieser Server: ein persönlicher Arbeitsplatz wird nur gezählt' (@(Zeilen $z 'CTX-W001').Count -eq 0 -and @(Zeilen $z 'FILES01').Count -eq 5 -and $z.Text -match 'Persönliche Arbeitsplätze, nicht gelesen: 1')
 $z = Zentral @{ Admin = $false; Ziele = @{ 'ICH' = @{ Heisst = 'CTX-W001' } } } (Sys 'ich') $null $true
@@ -894,6 +935,7 @@ function Auftrag([string]$Modus) { @{ Modus = $Modus; Tage = 14; Worker = @(); Z
 function Dateien($A) { @(Get-ChildItem -LiteralPath $A.Zielordner).Count }
 . $skript   # Read-Defender wieder herstellen
 function Get-Verzeichniszeit { (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z' }
+function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 . $kontoattrappe
 foreach ($m in 'Worker', 'Verwaltungsserver', 'EntraId') {
     $a = Auftrag $m; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; Set-Lage @{ Antworten = $(if ($m -ne 'Verwaltungsserver') { 'n' } else { '', 'j', 'n' }) }; $vorher = @(Get-Abfragen).Count
@@ -1023,6 +1065,7 @@ Pruefe 'Fehler im offenen Fenster startet keinen zweiten Lauf' ($t -match 'mit e
 # --- Fenster ---
 . $skript
 function Get-Verzeichniszeit { (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss') + '.0Z' }
+function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 $xaml = Get-Fensteraufbau; $x = [xml]$xaml
 $namen = @([regex]::Matches($xaml, 'x:Name="(\w+)"') | ForEach-Object { $_.Groups[1].Value })
 Pruefe 'Fenster: gültiges XML, Namen eindeutig' ($x.Window -and $namen.Count -gt 15 -and @($namen | Sort-Object -Unique).Count -eq $namen.Count)
@@ -1041,7 +1084,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { "$zeile$(Get-Wahlzeile $true)$(Get-Ergebniszeile)" -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'zustand' = 'Read-Zustand'; 'ereignis' = 'Read-Ereignis', 'Read-Richtlinienlaeufe', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'zustand' = 'Read-Zustand'; 'verbindung' = 'Read-Verbindung', 'Get-GenutzterDc', 'Get-Registrywert'; 'ereignis' = 'Read-Ereignis', 'Read-Richtlinienlaeufe', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
         'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
@@ -1073,7 +1116,7 @@ else {
     function Teil([string]$Name) { $script:Fenster.FindName($Name) }
     $a = Auftrag 'Worker'; Set-Lage @{ Admin = $false }; $script:Untertitel = @()
     Show-Fenster $a
-    Pruefe 'Fenster: Titel, neun Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 9 -and (Teil 'Starten').IsEnabled -eq $false)
+    Pruefe 'Fenster: Titel, zehn Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 10 -and (Teil 'Starten').IsEnabled -eq $false)
     Pruefe 'Fenster: Hinweis, dass das System kein Worker ist' ((Teil 'Workerkasten').Visibility -eq 'Visible' -and (Teil 'Workerkopf').Text -eq 'CTX-W001 ist vermutlich kein Citrix-Worker.' -and (Teil 'Workerrest').Text -match '^ Der Virtual Delivery Agent')
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
@@ -1100,7 +1143,7 @@ else {
     Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. 2 Angaben fehlen.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
     Pruefe 'Fenster: Angaben kommen beim Lesen an' ($a.Tage -eq 7 -and $a.Worker.Count -eq 2 -and $script:Zeilen['ereignis'].Zeile.FindName('Detail').Text -eq 'von 3 Workern')
     Pruefe 'Fenster: zeichnet sich während des Lesens neu' ($script:Fenster.Dispatcher.Zeichnet -ge 8)
-    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 9 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 9 Bereichen ist fertig*')
+    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 10 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 10 Bereichen ist fertig*')
     Pruefe 'Fenster: Neustart als Administrator wird angeboten' ($script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Visibility -eq 'Visible')
     $null = Get-Prozesse
     & $script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Handler['Click']; $p = @(Get-Prozesse)

@@ -32,7 +32,7 @@
         'Invoke-MgGraphRequest' = @('Get-Graph')
         'Disconnect-MgGraph' = @('Disconnect-Mandant')
         # Liest den freien Platz einer Freigabe ohne besondere Rechte
-        'New-Object'       = @('Get-Freigabeplatz', 'Find-Eintraege')
+        'New-Object'       = @('Get-Freigabeplatz', 'Find-Eintraege', 'Measure-Verbindung')
     }
 
     # Berechnete Aufrufe (& $x): Funktion und Variable
@@ -48,13 +48,14 @@
         'Scripting.FileSystemObject')
 
     # .NET: Typen, die nur in der genannten Funktion vorkommen dürfen
-    TypenNurIn      = @{ 'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
+    TypenNurIn      = @{ 'Net.IPAddress' = @('Measure-Verbindung'); 'Net.Sockets.TcpClient' = @('Measure-Verbindung'); 'Diagnostics.Stopwatch' = @('Measure-Verbindung'); 'Math' = @('Measure-Verbindung')
+        'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
         'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto')
         # Sucht ein Konto im Verzeichnis, nur lesend
         'adsisearcher' = @('Find-Verzeichniskonto'); 'System.DirectoryServices.DirectorySearcher' = @('Find-Eintraege'); 'adsi' = @('Find-Eintraege', 'Get-Verzeichniswurzel', 'Get-Verzeichniszeit') }
 
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
-    Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
+    Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', 'ConnectAsync', 'Wait', '[Diagnostics.Stopwatch]::StartNew', '[Math]::Round', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
         'ToUpper', 'ToLower', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
         # nur für das Fenster
