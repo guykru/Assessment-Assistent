@@ -187,7 +187,11 @@ public sealed class ListenTests : IDisposable
         var wurzel = new DirectoryInfo(AppContext.BaseDirectory);
         while (!File.Exists(Path.Combine(wurzel.FullName, "Dockerfile"))) wurzel = wurzel.Parent!;
         var text = File.ReadAllText(Path.Combine(wurzel.FullName, datei));
-        foreach (var ordner in new[] { "regeln", "listen", "demo", "sammler" }) Assert.Contains(string.Format(eintrag, ordner), text);
+        // Die Projektdatei gibt die Ordner vor, so fehlt auch ein neuer Ordner nicht unbemerkt.
+        var projekt = File.ReadAllText(Path.Combine(wurzel.FullName, "src", "AssessmentAssistent", "AssessmentAssistent.csproj"));
+        var ordner = System.Text.RegularExpressions.Regex.Matches(projekt, "LinkBase=\"([a-z]+)\"").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.Contains("anleitungen", ordner);
+        Assert.All(ordner, o => Assert.Contains(string.Format(eintrag, o), text));
     }
 
     [Fact]
