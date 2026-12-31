@@ -12,6 +12,7 @@ RUN dotnet restore src/AssessmentAssistent -a $TARGETARCH --locked-mode
 COPY src/ src/
 COPY regeln/ regeln/
 COPY listen/ listen/
+COPY anleitungen/ anleitungen/
 COPY demo/ demo/
 COPY sammler/ sammler/
 RUN dotnet publish src/AssessmentAssistent --no-restore -c Release -a $TARGETARCH --self-contained false -p:Version=$VERSION -o /app \

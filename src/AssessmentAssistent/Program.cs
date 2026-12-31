@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using AssessmentAssistent;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Anleitungen;
 using AssessmentAssistent.Api;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
@@ -66,6 +67,7 @@ var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } andere
 var listenordner = builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen");
 var listen = Listen.Laden(listenordner);
 var regeln = RegelLader.Laden(regelordner) with { HoheRollen = listen.Rollennamen, Listen = listen };
+var anleitungen = AnleitungLader.Laden(Path.Combine(Programm.Ordner, "anleitungen"));
 var produkte = Produkte.Laden(listenordner);
 var demo = new DemoModus(db, ordner);
 
