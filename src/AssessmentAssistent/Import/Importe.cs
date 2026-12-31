@@ -52,7 +52,7 @@ public sealed class Importe(Datenbank db)
     }
 
     /// <summary>Importe von früher nennen keine Rolle.</summary>
-    private static readonly string[] Folge = ["Worker", "Server", "Verwaltungsserver", "EntraId"];
+    internal static readonly string[] Folge = ["Worker", "Server", "Verwaltungsserver", "EntraId"];
     private const string Rolle = "COALESCE(s.rolle, i.modus)";
 
     /// <summary>In der Reihenfolge, in der sie importiert wurden.</summary>

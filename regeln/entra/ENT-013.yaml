@@ -5,6 +5,8 @@ gilt_fuer: entra-id
 pfad: mandant/Einladen
 vergleich: gleich
 sollwert: [Niemand, Nur Administratoren und Gasteinladende, Mitglieder und Administratoren]
+anzeige:
+  name: Gäste einladen dürfen
 schwere: mittel
 begruendung: 'Ein übernommenes Gastkonto kann so weitere fremde Konten in den Mandanten holen.'
 massnahme: 'Einladungen auf Administratoren und die Rolle «Gasteinladender» beschränken, mindestens aber Gäste ausschliessen.'

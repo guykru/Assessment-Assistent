@@ -6,6 +6,8 @@ pfad: mandant/VeraltetGesperrt/Wert
 vergleich: gleich
 sollwert: "Ja"
 einzelheiten: mandant/VeraltetGesperrt/Ausnahmen
+anzeige:
+  name: Veraltete Anmeldeverfahren gesperrt
 schwere: hoch
 begruendung: 'Veraltete Verfahren kennen keine mehrstufige Anmeldung. Angriffe mit gestohlenen oder erratenen Kennwörtern umgehen so den zweiten Faktor.'
 massnahme: 'Exchange ActiveSync und andere veraltete Clients per bedingtem Zugriff für alle Benutzer sperren. Vorher in den Anmeldeprotokollen prüfen, wer sie noch nutzt.'

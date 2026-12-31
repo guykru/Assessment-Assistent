@@ -129,7 +129,7 @@ public static class Bewerter
         if (passend.Any(s => s.Modus == "Server")) einzeln = [.. einzeln.Zip(passend, (e, s) => e with { Rolle = s.Modus })];
         if (regel.Bereich == Verzeichnis && passend.Select(Domaene).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
             einzeln = [.. einzeln.Zip(passend, MitDomaene)];
-        if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", ziele[0].Modus == "EntraId" ? "Entra ID ist nicht gelesen" : $"Kein {ziele[0].Name} gelesen", 0, 0, einzeln);
+        if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", ziele[0].Modus == "EntraId" ? EntraFehlt : $"Kein {ziele[0].Name} gelesen", 0, 0, einzeln);
 
         int Anzahl(Status s) => einzeln.Count(e => e.Status == s);
         var status = Anzahl(Status.Abweichend) > 0 ? Status.Abweichend
@@ -140,6 +140,7 @@ public static class Bewerter
     }
 
     private const string Verzeichnis = "ad";
+    internal const string EntraFehlt = "Entra ID ist nicht gelesen";
 
     /// <summary>
     /// Mehrere Server lesen dieselbe Domäne: Es zählt der neuste Stand. Wer das Verzeichnis abgewählt hat, ist neben einem anderen keine Lücke.

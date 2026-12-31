@@ -51,6 +51,33 @@ public sealed class ListenTests : IDisposable
             stand_der_quelle: 2026-12-26
         """;
 
+    private const string Aufgaben = """
+        aufgaben:
+          - id: beispiel
+            titel: Beispiel klären
+            regeln: [DEF-001, "PRG-*"]
+            aufwand: klein
+            schritte: [Erfundener Schritt.]
+          - id: anderes
+            titel: Anderes klären
+            regeln: [DEF-002, PRG-001]
+            schritte: [Erfundener Schritt.]
+        """;
+
+    [Theory]
+    [InlineData("titel: Beispiel klären", "titel:", "Feld fehlt: titel")]
+    [InlineData("schritte: [Erfundener Schritt.]", "schritte: []", "Schritte fehlen")]
+    [InlineData("regeln: [DEF-002", "regeln: [DEF-001", "DEF-001 gehört zu zwei Aufgaben")]
+    [InlineData("id: anderes", "id: beispiel", "beispiel: ID ist doppelt")]
+    [InlineData("aufwand: klein", "aufwand: riesig", "Unbekannter Aufwand: riesig")]
+    public void Fehlerhafte_Aufgabe_bricht_das_Laden_ab(string alt, string neu, string grund)
+    {
+        Assert.Equal(2, Lade(Gueltig).Aufgaben.Count);
+        var e = Assert.Throws<InvalidDataException>(() => Lade(Gueltig, aufgaben: Aufgaben.Replace(alt, neu)));
+        Assert.Contains("aufgaben.yaml", e.Message);
+        Assert.Contains(grund, e.Message);
+    }
+
     [Theory]
     [InlineData("name: Globaler Administrator", "name:")]
     [InlineData("id: 62e90394", "id: x62e90394")]
@@ -58,12 +85,13 @@ public sealed class ListenTests : IDisposable
     public void Rolle_ohne_Pflichtangabe_wird_abgelehnt(string alt, string neu) =>
         Assert.Contains("entra-rollen.yaml", Assert.Throws<InvalidDataException>(() => Lade(Gueltig, Ballast, Rollen.Replace(alt, neu))).Message);
 
-    private Listen Lade(string termine, string ballast = Ballast, string rollen = Rollen, string codes = Codes)
+    private Listen Lade(string termine, string ballast = Ballast, string rollen = Rollen, string codes = Codes, string aufgaben = Aufgaben)
     {
         File.WriteAllText(Path.Combine(_ordner, "support-ende.yaml"), termine);
         File.WriteAllText(Path.Combine(_ordner, "ballast.yaml"), ballast);
         File.WriteAllText(Path.Combine(_ordner, "entra-rollen.yaml"), rollen);
         File.WriteAllText(Path.Combine(_ordner, "codes.yaml"), codes);
+        File.WriteAllText(Path.Combine(_ordner, "aufgaben.yaml"), aufgaben);
         return Listen.Laden(_ordner);
     }
 

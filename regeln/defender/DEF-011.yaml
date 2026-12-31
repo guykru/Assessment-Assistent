@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Unerwünschte Programme
+  werte: { '0': zugelassen, '1': blockiert, '2': nur überwacht }
 schwere: mittel
 begruendung: Potenziell unerwünschte Programme wie Werbesoftware werden im Zustand «aus» nicht erkannt und im Überwachungsmodus nur protokolliert. Microsoft empfiehlt für virtuelle Desktops «Block».
 massnahme: Zuerst im Überwachungsmodus prüfen, welche Programme betroffen sind, danach die Erkennung per Richtlinie auf «Block» stellen.

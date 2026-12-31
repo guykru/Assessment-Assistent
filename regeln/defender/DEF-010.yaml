@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Prüfung von Skripten
+  werte: { 'True': aus, 'False': ein }
 schwere: hoch
 begruendung: Ist die Prüfung ausgeschaltet, bleiben Skripte beim Ausführen ungeprüft. Microsoft empfiehlt, sie einzuschalten.
 massnahme: DisableScriptScanning per Richtlinie auf «false» stellen. Bei Leistungsproblemen das einzelne Skript untersuchen, statt die Prüfung abzuschalten.

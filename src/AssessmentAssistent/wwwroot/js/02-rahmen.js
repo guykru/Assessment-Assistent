@@ -12,7 +12,9 @@ const SEITEN = [
   [/^\/akte\/(\d+)\/umgebung$/, seiteUmgebung],
   [/^\/akte\/(\d+)\/betrieb$/, seiteBetrieb],
   [/^\/akte\/(\d+)\/programme$/, seiteProgramme],
+  [/^\/akte\/(\d+)\/systeme$/, seiteSysteme],
   [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
+  [/^\/akte\/(\d+)\/verwalten$/, seiteVerwalten],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],
   [/^\/beenden$/, seiteBeenden],
@@ -55,7 +57,7 @@ async function zeige() {
   const gescrollt = inhalt.querySelector('.liste')?.scrollTop;
   inhalt.replaceChildren(seite);
   const titel = seite.querySelector('h1');
-  document.title = `${titel.textContent} · Assessment Assistent`;
+  document.title = `${titel.dataset.seite ? titel.dataset.seite + ' · ' : ''}${titel.textContent} · Assessment Assistent`;
   if (pfad === letzterPfad) {
     const liste = inhalt.querySelector('.liste');
     if (liste) liste.scrollTop = gescrollt ?? 0;

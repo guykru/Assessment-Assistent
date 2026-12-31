@@ -27,6 +27,8 @@ nur_wenn:
   - pfad: defender/Zustand/AMRunningMode
     vergleich: gleich
     sollwert: Normal
+anzeige:
+  name: Ausgenommene Ordner
 schwere: mittel
 begruendung: In temporäre Ordner kann jeder Benutzer schreiben, auch Schadsoftware legt dort Dateien ab. Microsoft rät, diese Ordner nicht auszuschliessen. Dass die App auch einzelne Einträge darin meldet, ist ein Erfahrungswert fleXunite.
 massnahme: Ausschluss entfernen. Braucht ihn ein Programm, dessen Arbeitsordner verlegen oder nur das Programm selbst mit vollem Pfad ausschliessen.

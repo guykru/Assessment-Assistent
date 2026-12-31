@@ -6,6 +6,8 @@ pfad: ad/Gruppen/OrganisationsAdmins/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Gruppen/OrganisationsAdmins/Namen
+anzeige:
+  name: Weitere Konten in Organisations-Admins
 schwere: hoch
 begruendung: 'Die Gruppe hat Rechte in der ganzen Gesamtstruktur. Laut Microsoft gehört im Alltag höchstens das eingebaute Konto Administrator hinein.'
 massnahme: 'Alle Konten ausser dem eingebauten Administrator entfernen und nur für die Dauer einer Arbeit aufnehmen.'

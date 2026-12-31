@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using AssessmentAssistent.Regeln;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -58,7 +59,7 @@ public sealed record Codeeintrag(string Art, string Code, string Name, string Te
 /// <summary>Geprüfte Angaben der Hersteller, die keine Regel sind. Ein Fehler darin verhindert den Start: Die Listen kommen mit der App.</summary>
 public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList<Familie> OhneTermin, Ballastliste Ballast)
 {
-    private const string Terminliste = "support-ende.yaml", Ballastdatei = "ballast.yaml", Rollendatei = "entra-rollen.yaml", Codedatei = "codes.yaml";
+    private const string Terminliste = "support-ende.yaml", Ballastdatei = "ballast.yaml", Rollendatei = "entra-rollen.yaml", Codedatei = "codes.yaml", Aufgabendatei = "aufgaben.yaml";
 
     [JsonIgnore]
     public IReadOnlyList<Rolle> HoheRollen { get; private init; } = [];
@@ -72,6 +73,10 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     /// <summary>Erläutert nur. Deshalb steht die Liste nicht in der Bewertung und gilt auch für Bewertungen von früher.</summary>
     [JsonIgnore]
     public IReadOnlyList<Codeeintrag> Codes { get; private init; } = [];
+
+    /// <summary>Wozu die App Befunde zusammenfasst. Gilt wie die Codes auch für Bewertungen von früher.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<Aufgabenvorlage> Aufgaben { get; private init; } = [];
 
     /// <summary>Windows schreibt denselben Code mit und ohne führende Nullen.</summary>
     public Codeeintrag? Code(string art, string code) => Schluessel(art, code) is { } gesucht ? Codes.FirstOrDefault(c => c.Art == art && Schluessel(art, c.Code) == gesucht) : null;
@@ -107,7 +112,24 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
             if (alle.GroupBy(r => r.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Key}: ID ist doppelt");
             return (alle, Datum(f), LiesQuelle(f));
         });
-        return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am, RollenQuelle = quelle, Codes = Lies(ordner, Codedatei, LiesCodes) };
+        return new(termine.alle, termine.Item2, ballast) { HoheRollen = rollen, RollenGeprueftAm = am, RollenQuelle = quelle, Codes = Lies(ordner, Codedatei, LiesCodes), Aufgaben = Lies(ordner, Aufgabendatei, LiesAufgaben) };
+    }
+
+    private static Aufgabenvorlage[] LiesAufgaben(YamlMappingNode w)
+    {
+        Aufgabenvorlage[] alle = [.. Eintraege(Felder(w, "aufgaben"), "aufgaben").Select(e =>
+        {
+            var f = Felder(e, "id", "titel", "wendung", "regeln", "aufwand", "schritte");
+            var id = Pflicht(f, "id");
+            try
+            {
+                Aufwand? aufwand = Text(f, "aufwand") switch { null => null, "klein" => Aufwand.Klein, "mittel" => Aufwand.Mittel, "gross" => Aufwand.Gross, var fremd => throw new InvalidDataException($"Unbekannter Aufwand: {fremd}") };
+                return new Aufgabenvorlage(id, Pflicht(f, "titel"), Text(f, "wendung"), Texte(f, "regeln"), aufwand, Texte(f, "schritte") is { Length: > 0 } s ? s : throw new InvalidDataException("Schritte fehlen"));
+            }
+            catch (InvalidDataException x) { throw new InvalidDataException($"{id}: {x.Message}"); }
+        })];
+        if (alle.GroupBy(a => a.Id).FirstOrDefault(g => g.Count() > 1) is { } doppelt) throw new InvalidDataException($"{doppelt.Key}: ID ist doppelt");
+        return alle.SelectMany(a => a.Regeln).GroupBy(r => r).FirstOrDefault(g => g.Count() > 1) is { } zweimal ? throw new InvalidDataException($"{zweimal.Key} gehört zu zwei Aufgaben") : alle;
     }
 
     private static Codeeintrag[] LiesCodes(YamlMappingNode w)

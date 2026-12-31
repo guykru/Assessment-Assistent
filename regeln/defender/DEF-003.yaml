@@ -38,6 +38,8 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Ausgenommene Ordner
 schwere: hoch
 begruendung: Schadsoftware bleibt in diesen Ordnern unerkannt. Microsoft führt sie als Ordner, die nicht ausgeschlossen werden sollen.
 massnahme: Ausschluss entfernen. Ist er für ein Programm nötig, nur die einzelne Datei oder den genauen Ordner ausschliessen und den Grund festhalten.

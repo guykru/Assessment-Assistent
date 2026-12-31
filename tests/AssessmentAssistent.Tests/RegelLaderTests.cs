@@ -112,6 +112,11 @@ public sealed class RegelLaderTests : IDisposable
     [InlineData("pruefbefehl: Get-ADUser x | Remove-ADUser", "Feld pruefbefehl darf nur lesen")]
     [InlineData("pruefbefehl: Get-Item x; reg delete y", "Feld pruefbefehl darf nur lesen")]
     [InlineData("herkunft: {richtlinie: X}", "Feld herkunft passt nur zu bereich: defender")]
+    [InlineData("anzeige: {werte: {'1': ein}}", "Feld fehlt: anzeige.name")]
+    [InlineData("anzeige: {name: Beispiel, werte: {'0': aus}}", "anzeige.werte nennt den Sollwert nicht: 1")]
+    [InlineData("anzeige: {name: Beispiel, werte: {'1': ein}, einheit: [Tag, Tage]}", "anzeige braucht entweder werte oder einheit")]
+    [InlineData("anzeige: {name: Beispiel, einheit: [Tag]}", "anzeige.einheit braucht Einzahl und Mehrzahl")]
+    [InlineData("anzeige: {name: Beispiel, wort: x}", "Unbekanntes Feld: anzeige.wort")]
     public void Unbrauchbare_neue_Felder(string zeile, string grund) { Schreibe(Gueltig + "\n" + zeile + "\n"); ErwarteFehler(grund); }
 
     [Fact]

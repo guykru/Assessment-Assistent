@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Echtzeitschutz
+  werte: { 'True': ein, 'False': aus }
 schwere: hoch
 begruendung: Ohne Echtzeitschutz prüft Defender Dateien nicht beim Öffnen und Schreiben. Microsoft empfiehlt, ihn einzuschalten.
 massnahme: Echtzeitschutz per Richtlinie einschalten und klären, wer ihn ausgeschaltet hat und warum. Leistungsprobleme gezielt mit einzelnen Ausschlüssen lösen.

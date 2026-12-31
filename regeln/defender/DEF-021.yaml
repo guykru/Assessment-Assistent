@@ -18,6 +18,8 @@ nur_wenn:
   - pfad: defender/Zustand/AMRunningMode
     vergleich: gleich
     sollwert: Normal
+anzeige:
+  name: Ausgenommene Ordner
 schwere: mittel
 begruendung: Defender läuft unter dem Systemkonto. Variablen wie %APPDATA% oder %USERPROFILE% zeigen dort laut Microsoft auf das Profil des Systems oder auf C:\Windows\TEMP, nicht auf den Ordner des Benutzers. Der Ausschluss wirkt also nicht dort, wo er soll.
 massnahme: Klären, ob der Ausschluss noch nötig ist. Wenn ja, den genauen Pfad angeben, für alle Benutzer zum Beispiel mit «C:\Users\*\AppData» und dem Ordner des Programms. Sonst entfernen.

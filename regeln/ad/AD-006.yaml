@@ -6,6 +6,8 @@ pfad: ad/Gruppen/Operatoren/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Gruppen/Operatoren/Namen
+anzeige:
+  name: Konten in den Operatoren-Gruppen
 schwere: mittel
 begruendung: 'Konten-, Server-, Druck- und Sicherungs-Operatoren haben weitgehende Rechte auf Servern und Dateien. Das erhöht die Gefahr von Missbrauch.'
 massnahme: 'Konten entfernen, die diese Rechte nicht brauchen, und unbenutzte Konten deaktivieren.'

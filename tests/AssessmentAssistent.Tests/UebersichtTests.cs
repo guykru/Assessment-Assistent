@@ -145,6 +145,39 @@ public sealed class UebersichtTests : IDisposable
     }
 
     [Fact]
+    public void Systeme_stehen_einmal_mit_neustem_Datum_und_eigenen_dringenden_Befunden()
+    {
+        var ablage = new Importe(_test.Db);
+        ZipInhalt Lies(ZipBauer z) => SammlerZip.Lesen(new MemoryStream(z.Bauen()));
+        ablage.Importieren(_id, Lies(new ZipBauer().Beginn("2026-12-26T09:00:00").Bereich("SRV-1", "defender", new { R1 = 0, R2 = 0 }).Bereich("SRV-2", "defender", new { R1 = 1, R2 = 0 })
+            .Bereich("SRV-2", "version", new { Windows = new { ProductName = "Windows Server 2022 Standard" } }).Bereich("SRV-3", "defender", null, "nicht gelesen", "System nicht erreichbar: Beispiel")), true);
+        ablage.Importieren(_id, Lies(new ZipBauer().Modus("Verwaltungsserver").Beginn("2026-12-28T09:00:00").Bereich("SRV-1", "ad", new { X = 1 })), true);
+        ablage.Importieren(_id, Lies(new ZipBauer().Modus("EntraId").Bereich("Mandant", "entra", new { X = 1 })), true);
+        Assert.All(_u.Systeme(_id), s => Assert.Null(s.Dringend)); // noch nicht bewertet
+        Regel ad = Regel("AD-007", Schwere.Hoch, "ad/X") with { Bereich = "ad", GiltFuer = ["verwaltungsserver"], Pruefung = new(["ad/X"], Vergleich.Gleich, ["0"]) };
+        new Bewertungen(_test.Db).Bewerten(_id, new("1.0", [Regel("DEF-001", Schwere.Hoch, "defender/R1"), Regel("DEF-002", Schwere.Mittel, "defender/R2"), ad], []));
+        var zeilen = _u.Systeme(_id);
+        Assert.Equal([("SRV-1", "Worker, Verwaltungsserver", 1, ""), ("SRV-2", "Worker", 0, ""), ("SRV-3", "Worker", null, "System nicht erreichbar: Beispiel")], zeilen.Select(z => (z.Name, z.Rolle, z.Dringend, z.Grund)));
+        Assert.StartsWith("2026-12-28", zeilen[0].DatenVom);
+        Assert.Equal("Windows Server 2022 Standard", zeilen[1].Betriebssystem);
+        var kopf = _u.Kopf(_id);
+        Assert.Equal((2, 2, 3), (kopf.Systeme, kopf.Worker, kopf.Offen));
+        new Bearbeitungen(_test.Db).Akzeptieren(_id, "DEF-001", "Grund");
+        Assert.Equal((0, 2), (_u.Systeme(_id)[0].Dringend, _u.Kopf(_id).Offen));
+    }
+
+    [Theory]
+    [InlineData(4, Bereichslage.NichtInstalliert)]
+    [InlineData(3, Bereichslage.NichtGelesen)]
+    public void FSLogix_fehlt_erst_wenn_alle_Worker_es_melden(int ohne, Bereichslage lage)
+    {
+        var zip = new ZipBauer();
+        for (var i = 1; i <= 4; i++) zip.Bereich($"CTX-W00{i}", "defender", new { R1 = 1 }).Bereich($"CTX-W00{i}", "fslogix", null, "nicht gelesen", i <= ohne ? "FSLogix nicht installiert" : "Abgebrochen");
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true);
+        Assert.Equal((lage, Bereichslage.Gelesen), (_u.Bereiche(_id).Single(b => b.Bereich == "fslogix").Lage, _u.Bereiche(_id).Single(b => b.Bereich == "defender").Lage));
+    }
+
+    [Fact]
     public async Task Schnittstelle_liefert_Karten_und_Akte()
     {
         await using var app = new AppFactory();
@@ -153,6 +186,10 @@ public sealed class UebersichtTests : IDisposable
         Assert.Equal("WorkerImportieren", Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/uebersicht")).EnumerateArray()).GetProperty("naechster").GetString());
         var a = await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/uebersicht");
         Assert.Equal((6, JsonValueKind.Null), (a.GetProperty("bereiche").GetArrayLength(), a.GetProperty("stabilitaet").ValueKind));
+        Assert.Equal((JsonValueKind.Null, 0), (a.GetProperty("fazit").ValueKind, a.GetProperty("aufgaben").GetArrayLength()));
+        Assert.Equal((0, JsonValueKind.Null), ((await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/kopf")).GetProperty("systeme").GetInt32(), (await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/kopf")).GetProperty("offen").ValueKind));
+        Assert.Empty((await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/systeme")).EnumerateArray());
+        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await c.GetAsync("/api/akten/999/systeme")).StatusCode);
         Assert.Equal(System.Net.HttpStatusCode.NotFound, (await c.GetAsync("/api/akten/999/uebersicht")).StatusCode);
     }
 }

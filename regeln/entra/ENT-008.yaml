@@ -6,6 +6,8 @@ pfad: mandant/Synchronisiert/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: mandant/Synchronisiert/Namen
+anzeige:
+  name: Konten mit hohen Rechten aus dem lokalen Verzeichnis
 schwere: hoch
 begruendung: 'Wer das lokale Active Directory übernimmt, übernimmt damit auch den Mandanten. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Für die Verwaltung eigene Konten nur in der Cloud anlegen und den synchronisierten Konten die Rollen entziehen.'

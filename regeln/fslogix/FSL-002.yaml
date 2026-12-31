@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Lokales Profil löschen, wenn ein Container gilt
+  werte: { '0': nein, '1': ja }
 schwere: mittel
 begruendung: Besteht auf dem Worker schon ein lokales Profil, arbeitet der Benutzer darin statt im Container und kann Daten verlieren.
 massnahme: Zuerst prüfen, welche lokalen Profile bestehen, und nötige Daten sichern. Danach DeleteLocalProfileWhenVHDShouldApply auf 1 stellen, FSLogix löscht diese Profile dann endgültig.

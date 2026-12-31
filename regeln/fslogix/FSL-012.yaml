@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Sektorgrösse der Container
+  werte: { '0': wie das System, '512': 512 Byte, '4096': 4096 Byte }
 schwere: mittel
 begruendung: Passt die Sektorgrösse nicht, kann das laut Microsoft zu einem Bluescreen führen. Die Einstellung ist nur für Fälle des Supports gedacht.
 massnahme: Klären, ob der Support von Microsoft den Wert verlangt hat. Wenn nicht, den Wert entfernen und testen.

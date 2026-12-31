@@ -14,6 +14,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Format neuer Office-Container
+  werte: { vhd: VHD, vhdx: VHDX }
 schwere: mittel
 begruendung: VHDX unterstützt grössere Container und ist laut Microsoft weniger anfällig für Beschädigungen.
 massnahme: VolumeType für Office-Container auf «VHDX» stellen. Bestehende Container bleiben im alten Format und müssen umgewandelt werden.

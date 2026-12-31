@@ -1,3 +1,4 @@
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sicherheit;
@@ -24,8 +25,24 @@ public sealed record Kundenkarte(Akte Akte, Zahlen? Zahlen, Schritt Naechster, i
 
 /// <param name="Zahlen">Leer, wenn es zu diesem Bereich keine bewertete Regel gibt.</param>
 /// <param name="Gelesen">Mindestens ein System lieferte Daten zu diesem Bereich.</param>
+/// <param name="Lage">Warum es keine Daten gibt: nicht gelesen oder auf keinem Worker installiert.</param>
 /// <param name="Teilweise">So viele Systeme sind nur teilweise gelesen.</param>
-public sealed record Bereichszeile(string Bereich, Zahlen? Zahlen, bool Gelesen, int Teilweise = 0);
+public sealed record Bereichszeile(string Bereich, Zahlen? Zahlen, bool Gelesen, int Teilweise = 0)
+{
+    public Bereichslage Lage { get; init; } = Gelesen ? Bereichslage.Gelesen : Bereichslage.NichtGelesen;
+}
+
+public enum Bereichslage { Gelesen, NichtGelesen, NichtInstalliert }
+
+/// <param name="Rolle">Alle Rollen, in denen das System gelesen ist, zum Beispiel «Worker».</param>
+/// <param name="Dringend">Offene Befunde mit der Schwere «hoch», bei denen dieses System abweicht. Leer, solange nichts bewertet oder das System nicht gelesen ist.</param>
+/// <param name="Grund">Warum das System nicht gelesen ist, sonst leer.</param>
+public sealed record Systemzeile(string Name, string Rolle, string Betriebssystem, string DatenVom, int? Dringend, string Grund);
+
+/// <summary>Was über jeder Seite einer Akte steht.</summary>
+/// <param name="Offen">Abweichungen ohne die bewusst akzeptierten.</param>
+public sealed record Aktenkopf(Akte Akte, int Systeme, int Worker, int? Offen);
+
 
 public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, string Modul, int Anzahl, int Worker);
 
@@ -58,6 +75,34 @@ public sealed class Uebersicht(Datenbank db)
 
     public IReadOnlyList<Bereichszeile> Bereiche(long akteId) => db.Lesen(v => Bereiche(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId)));
 
+    /// <summary>Systeme des Kunden, je Name eine Zeile. Der Mandant in Entra ID ist kein System.</summary>
+    public IReadOnlyList<Systemzeile> Systeme(long akteId) => db.Lesen(v =>
+    {
+        Aktenablage.Hole(v, akteId);
+        return Systeme(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bewertungen.Aktuelle(v, akteId) is not null);
+    });
+
+    public Aktenkopf Kopf(long akteId) => db.Lesen(v =>
+    {
+        var bewertet = Bewertungen.Aktuelle(v, akteId) is not null;
+        var gelesen = Systeme([], Importe.Daten(v, akteId), false).Where(s => s.Grund.Length == 0).ToArray();
+        return new Aktenkopf(Aktenablage.Hole(v, akteId), gelesen.Length, gelesen.Count(s => s.Rolle.Split(", ").Contains("Worker")), bewertet ? Bearbeitungen.Befunde(v, akteId).Count(b => b.Offen) : null);
+    });
+
+    internal static IReadOnlyList<Systemzeile> Systeme(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, bool bewertet)
+    {
+        // Befunde zu Verzeichnis und Mandant gehören keinem einzelnen System, auch wenn ein Verwaltungsserver sie gelesen hat.
+        Befund[] dringende = [.. befunde.Where(b => b.Offen && b.Ergebnis.Regel is { Schwere: Schwere.Hoch, Bereich: not ("ad" or Mandant.Einstellungen) })];
+        return [.. systeme.Where(s => s.Modus != "EntraId").GroupBy(s => s.System, StringComparer.OrdinalIgnoreCase).Select(g =>
+        {
+            var gelesen = g.Any(s => s.Daten.Count > 0);
+            var windows = g.OrderByDescending(s => s.Beginn, StringComparer.Ordinal).Select(s => s.Bereich("version").Feld("Windows").Feld("ProductName").Text()).FirstOrDefault(n => n.Length > 0) ?? "";
+            return new Systemzeile(g.First().System, string.Join(", ", g.Select(s => s.Modus).Distinct().OrderBy(m => Array.IndexOf(Importe.Folge, m))), windows, g.Max(s => s.Beginn)!,
+                bewertet && gelesen ? dringende.Count(b => b.Ergebnis.Einzeln.Any(e => e.Status == Status.Abweichend && string.Equals(e.System, g.Key, StringComparison.OrdinalIgnoreCase))) : null,
+                gelesen ? "" : g.SelectMany(s => s.Bereiche.Values).Select(b => b.Grund).FirstOrDefault(t => t.Length > 0) ?? "Nichts gelesen");
+        }).OrderBy(z => Array.IndexOf(Importe.Folge, z.Rolle.Split(", ")[0])).ThenBy(z => z.Name, StringComparer.Ordinal)];
+    }
+
     public Stabilitaet? Stabilitaet(long akteId) => db.Lesen(v => Stabilitaet(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bewertungen.Aktuelle(v, akteId)?.Schwellen));
 
     internal static IReadOnlyList<Bereichszeile> Bereiche(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme) =>
@@ -65,8 +110,12 @@ public sealed class Uebersicht(Datenbank db)
         [.. AlleBereiche.Where(x => x != Programmpruefung.Bereich || befunde.Any(b => b.Ergebnis.Regel.Bereich == x)).Select(bereich =>
         {
             Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
-            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => Gelesen(bereich, s)), systeme.Count(s => Teilweise(bereich, s)));
+            return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => Gelesen(bereich, s)), systeme.Count(s => Teilweise(bereich, s))) is var zeile && OhneFslogix(bereich, systeme) ? zeile with { Lage = Bereichslage.NichtInstalliert } : zeile;
         })];
+
+    /// <summary>Alle Worker melden, dass FSLogix fehlt. Weiss es nur einer nicht, ist die Frage offen.</summary>
+    internal static bool OhneFslogix(string bereich, IReadOnlyList<SystemDaten> systeme) => bereich == "fslogix"
+        && systeme.Where(s => s.Modus == "Worker" && !Bewerter.NurEreignisse(s)).Select(s => s.Bereiche.GetValueOrDefault(bereich)?.Grund).ToArray() is { Length: > 0 } gruende && gruende.All(g => g == Pruefer.FslogixFehlt);
 
     /// <summary>Was der Sammler zu einem Bereich getrennt liest. «Entra ID» besteht aus zwei Teilen mit eigenen Rechten.</summary>
     internal static string[] Teile(string bereich) => bereich == Mandant.Einstellungen ? [Mandant.Einstellungen, Mandant.Rollen] : bereich == Programmpruefung.Bereich ? ["version"] : [bereich];

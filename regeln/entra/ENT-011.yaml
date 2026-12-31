@@ -5,6 +5,8 @@ gilt_fuer: entra-id
 pfad: mandant/MandantenErstellen
 vergleich: gleich
 sollwert: "Nein"
+anzeige:
+  name: Alle Benutzer dürfen Mandanten erstellen
 schwere: mittel
 begruendung: 'Wer einen Mandanten erstellt, wird dort globaler Administrator. Solche Mandanten stehen ausserhalb der eigenen Kontrolle.'
 massnahme: 'Das Erstellen von Mandanten auf Administratoren beschränken und bei Bedarf die Rolle «Mandantenersteller» vergeben.'

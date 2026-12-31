@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Zugriff auf die Freigabe
+  werte: { '0': als Benutzer, '1': als Computerkonto }
 schwere: hoch
 begruendung: Der Worker kann so auf alle Container am Speicherort zugreifen. Microsoft nennt das ein mögliches Sicherheitsrisiko.
 massnahme: Rechte auf Benutzerebene einrichten und AccessNetworkAsComputerObject auf 0 stellen. Ausnahme nur, wenn der Speicher keine Benutzerrechte unterstützt.

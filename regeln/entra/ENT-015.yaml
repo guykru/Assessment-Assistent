@@ -5,6 +5,8 @@ gilt_fuer: entra-id
 pfad: mandant/SmsOderAnruf
 vergleich: gleich
 sollwert: "Nein"
+anzeige:
+  name: Anmeldung mit SMS oder Anruf
 schwere: mittel
 begruendung: 'Codes per SMS und Anruf lassen sich abfangen oder durch Täuschung erfragen.'
 massnahme: 'Beide Verfahren ausschalten, sobald alle Benutzer ein stärkeres nutzen, zum Beispiel Passkeys oder Microsoft Authenticator.'

@@ -17,10 +17,10 @@ const imDemoGesperrt = () => h('p', { class: 'leise meldung' }, 'Im Demo-Modus g
 let weitergabe = null;
 window.addEventListener('hashchange', () => { weitergabe = null; });
 
-/** Teil der Kundenakte */
+/** Teil von «Verwalten» */
 function karteWeitergeben(akte, demo) {
   // Die Seite zeichnet sich nach jeder Änderung neu. Ein neues Passwort würde dann das der eben erstellten Datei verdrängen.
-  if (weitergabe?.akte !== akte.id) weitergabe = { akte: akte.id, passwort: passwortVorschlag(), erstellt: false };
+  if (weitergabe?.akte !== akte.id) weitergabe = { akte: akte.id, passwort: passwortVorschlag(), erstellt: false, offen: false };
   const merke = weitergabe;
   const ort = h('div'), feld = h('input', { type: 'text', autocomplete: 'off', spellcheck: 'false', value: merke.passwort, input: () => aendere(feld.value) });
   const aendere = passwort => { Object.assign(merke, { passwort, erstellt: false }); ort.replaceChildren(); };
@@ -32,13 +32,13 @@ function karteWeitergeben(akte, demo) {
     merke.erstellt = true;
     zeigeErstellt();
   };
-  return h('section', { class: 'karte breit', 'aria-label': 'Akte weitergeben' }, h('h2', null, 'Akte weitergeben'),
-    h('p', { class: 'meldung' }, 'Eine verschlüsselte Datei mit allen Daten, Befunden und Texten dieses Kunden. Eine andere Person liest sie in ihrer App unter «ZIP importieren» ein.'),
-    demo ? imDemoGesperrt() : [h('form', { class: 'halb', novalidate: true, submit: e => { e.preventDefault(); versuche(ort, starte, erstellen); } },
+  const mehr = h('div', { hidden: !merke.offen }), weitergeben = !merke.offen && knopf('Weitergeben', () => { merke.offen = true; mehr.hidden = false; weitergeben.remove(); feld.focus(); });
+  if (!demo) mehr.append(h('form', { class: 'halb', novalidate: true, submit: e => { e.preventDefault(); versuche(ort, starte, erstellen); } },
       h('label', null, 'Passwort, mindestens 12 Zeichen', feld),
       h('p', { class: 'leise klein' }, 'Geben Sie das Passwort auf einem anderen Weg weiter als die Datei. Die App speichert es nicht. Ohne Passwort lässt sich die Datei nicht öffnen.'),
       h('div', { class: 'reihe meldung' }, erstellen, knopf('Neues Passwort vorschlagen', () => { feld.value = passwortVorschlag(); aendere(feld.value); }))), ort,
-    h('p', { class: 'leise klein meldung' }, 'Die Datei enthält auch Servernamen und Kontonamen. Arbeiten Sie danach nur an einem Ort weiter: Zwei Stände lassen sich nicht zusammenführen.')]);
+    h('p', { class: 'leise klein meldung' }, 'Die Datei enthält auch Servernamen und Kontonamen. Arbeiten Sie danach nur an einem Ort weiter: Zwei Stände lassen sich nicht zusammenführen.'));
+  return verwaltungskarte('Akte weitergeben', 'Eine verschlüsselte Datei mit allen Daten, Befunden und Texten für eine andere Person. Sie liest die Datei in ihrer App unter «ZIP importieren» ein.', !demo && weitergeben, demo ? imDemoGesperrt() : mehr);
 }
 
 /** Teil von «ZIP importieren» */
@@ -74,7 +74,7 @@ function karteEinlesen(demo) {
   }
 
   return h('section', { class: 'karte schmal', 'aria-label': 'Akte einer anderen Person einlesen' }, h('h2', null, 'Akte einer anderen Person einlesen'),
-    h('p', { class: 'meldung' }, 'Eine Datei mit der Endung «.akte», erstellt in der Kundenakte unter «Akte weitergeben».'),
+    h('p', { class: 'meldung' }, 'Eine Datei mit der Endung «.akte», erstellt in der Kundenakte unter «Verwalten».'),
     demo ? imDemoGesperrt() : [h('form', { novalidate: true, submit: e => { e.preventDefault(); versuche(ort, starte, einlesen); } },
       h('label', null, 'Datei', datei), h('label', null, 'Passwort', passwort), h('div', { class: 'reihe meldung' }, einlesen)), ort]);
 }

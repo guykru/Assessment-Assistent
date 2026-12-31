@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Vor geplanten Prüfungen neue Signaturen suchen
+  werte: { 'True': ja, 'False': nein }
 schwere: tief
 begruendung: Ohne diese Einstellung beginnt eine geplante Prüfung mit den vorhandenen Signaturen. Microsoft empfiehlt für virtuelle Desktops, vorher nach neuen zu suchen.
 massnahme: Richtlinie «Check for the latest virus and spyware security intelligence before running a scheduled scan» auf «Enabled» stellen.

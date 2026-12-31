@@ -6,6 +6,8 @@ pfad: mandant/Anwendungen/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: mandant/Anwendungen/Namen
+anzeige:
+  name: Anwendungen mit hohen Rechten
 schwere: hoch
 begruendung: 'Eine Anwendung meldet sich ohne mehrstufige Anmeldung an. Wer ihr Geheimnis oder ihr Zertifikat hat, erhält ihre Rechte im Mandanten. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Pro Anwendung klären, welche Rechte sie braucht, und die Rolle durch einzelne Berechtigungen ersetzen.'

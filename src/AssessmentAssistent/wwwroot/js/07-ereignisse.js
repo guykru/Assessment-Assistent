@@ -4,9 +4,8 @@ const zahlkopf = text => h('th', { scope: 'col', class: 'zahl' }, text);
 const zahlfeld = wert => h('td', { class: 'zahl' }, wert);
 
 async function seiteEreignisse(_, id) {
-  const [akte, e] = await Promise.all([api(`akten/${id}`), api(`akten/${id}/ereignisse`)]);
-  const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Ereignisse'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
-    h('span', { class: 'leise' }, e.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(e.datenVom)} · Regelstand ${e.regelstand}`));
+  const [kopfdaten, e] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/ereignisse`)]);
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Ereignisse'), unterkopf(id, 'Ereignisse', e.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(e.datenVom)} · Regelstand ${e.regelstand}`)];
   if (e.regelstand === null) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt ein gelesener Worker.'));
   if (!e.zeitraeume.length && !e.server?.zeitraeume.length) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'In den importierten Daten sind keine Ereignisse. Lesen Sie die Worker mit der aktuellen Version des Sammlers neu ein.'));
   return h('div', null, kopf, e.zeitraeume.length > 0 && [zeitraeume(e.zeitraeume, 'Worker'), auffaellige(e, id), ohneRegel(e, akte)], e.server && serverabschnitt(e, id));

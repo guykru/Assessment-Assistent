@@ -6,6 +6,8 @@ pfad: ad/Gruppen/DomaenenAdmins/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Gruppen/DomaenenAdmins/Namen
+anzeige:
+  name: Weitere Konten in Domänen-Admins
 schwere: mittel
 begruendung: 'Laut Microsoft gehört im Alltag höchstens das eingebaute Konto Administrator in diese Gruppe.'
 massnahme: 'Aufgaben mit gezielten Rechten delegieren und die Konten danach entfernen. Dienstkonten zuerst prüfen.'

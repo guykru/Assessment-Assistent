@@ -5,6 +5,9 @@ gilt_fuer: verwaltungsserver
 pfad: ad/Mindestlaenge
 vergleich: mindestens
 sollwert: 8
+anzeige:
+  name: Mindestlänge der Kennwörter
+  einheit: [Zeichen, Zeichen]
 schwere: mittel
 begruendung: 'Kurze Kennwörter lassen sich leichter erraten. Microsoft empfiehlt mindestens 8 Zeichen.'
 massnahme: 'Minimale Kennwortlänge in der Kennwortrichtlinie der Domäne auf mindestens 8 setzen.'
