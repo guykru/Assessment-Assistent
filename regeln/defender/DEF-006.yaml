@@ -12,5 +12,13 @@ nur_wenn:
 schwere: mittel
 begruendung: Ohne zufällige Startzeit prüfen viele Worker gleichzeitig und belasten Host und Speicher. Microsoft empfiehlt für virtuelle Desktops zufällige Startzeiten.
 massnahme: Zufällige Startzeiten für geplante Prüfungen per Richtlinie einschalten.
+schritte:
+  - '«Randomize scheduled task times» direkt unter «Windows-Komponenten > Microsoft Defender Antivirus» auf «Enabled» stellen.'
+  - 'Die Einstellung auf alle Worker verteilen, nicht nur auf einzelne.'
+  - 'In der nächsten Nacht prüfen, ob die Last auf Host und Speicher verteilt ist.'
+pruefbefehl: 'Get-MpPreference | Select-Object RandomizeScheduleTaskTimes, ScanScheduleTime'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: RandomizeScheduleTaskTimes

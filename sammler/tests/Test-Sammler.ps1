@@ -22,7 +22,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'BOM und CRLF' (Get-Schreibweise $skript)
     Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
     $frei = @($liste.NurIn.Keys | Where-Object { ($_ -ne 'Invoke-WebRequest' -or ($liste.NurIn[$_] -join ',') -ne 'Get-CitrixSeite') -and ($_ -ne 'Invoke-Command' -or ($liste.NurIn[$_] -join ',') -ne 'Start-Ziel') })
-    Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $frei) -match '\bNet\.|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|Registry'))
+    Pruefe 'Erlaubnisliste ohne Netz, Dateizugriff und Codeausführung' (-not (($liste.Typen + $liste.Methoden + $liste.Lesend + $liste.Hilfen + $frei) -match '\bNet\.|IO\.File|Invoke-(Expression|WebRequest|RestMethod|Command)|WebClient|(?<!Get-GP)Registry'))
     $b = Read-Quelltext 'function Get-CitrixSeite { Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Post -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt }; irm x'
     $m = Read-Quelltext 'function Get-Graph { Invoke-MgGraphRequest -Method POST -Uri $adresse -OutputType Hashtable }; Get-MgUser; function Connect-Mandant { Connect-MgGraph -Scopes a }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-WebRequest' }).Count
@@ -128,6 +128,13 @@ Set-Lage; $d = Read-Defender
 Pruefe 'Defender: Stufen der ASR-Regeln als Zahlen' ((Json $d.Daten) -match '"AttackSurfaceReductionRules_Actions":\[1,2,0\]')
 Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 7 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
 Pruefe 'Defender: Ausschluss bleibt Liste' ((Json $d.Daten) -match '"ExclusionPath":\["C:\\\\Users\\\\\[Benutzer\]')
+$h = $d.Daten.Herkunft
+Pruefe 'Herkunft: Namen aus Richtlinie und Intune, ohne Werte' ((Json $h.Richtlinie) -eq '["PUAProtection","Exclusions\\Paths","Real-Time Protection\\DisableBehaviorMonitoring"]' -and @($h.Mdm) -contains 'AllowCloudProtection' -and @($h.Mdm) -contains 'AttackSurfaceReductionRules\56A863A9-875E-4185-98A7-B882C64B5CE5' -and (Json $h) -notmatch 'GEHEIM|erika')
+Pruefe 'Herkunft: Ausschlüsse heissen wie unter Einstellungen' ((Json $h.AusschluesseRichtlinie) -match '^\["C:\\\\Beispiel","C:\\\\Users\\\\\[Benutzer\]' -and @($h.AusschluesseRichtlinie) -contains $d.Daten.Einstellungen.ExclusionPath[0] -and (Json $h.AusschluesseMdm) -eq '["lib","obj"]')
+Set-Lage @{ OhneRichtlinie = $true }; $h = (Read-Defender).Daten.Herkunft
+Pruefe 'Herkunft: ohne Richtlinie leere Listen' ((Json $h) -eq '{"Richtlinie":[],"Mdm":[],"AusschluesseRichtlinie":[],"AusschluesseMdm":[]}')
+Set-Lage @{ RichtlinieGesperrt = $true }; $d = Read-Defender
+Pruefe 'Herkunft nicht lesbar: fehlt, der Bereich bleibt gelesen' (-not (Hat $d.Daten 'Herkunft') -and @($d.NichtLesbar) -contains 'Herkunft' -and $d.Status -eq 'gelesen')
 Set-Lage @{ Admin = $false }; $d = Read-Defender
 Pruefe 'Defender ohne Administrator: teilweise, Ausschlüsse nicht lesbar' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath' -and $d.Grund -match '^Ausschlüsse fehlen')
 Pruefe 'Defender ohne Administrator: Platzhalter steht nicht in den Daten' ((Json $d.Daten) -notmatch 'N/A|ExclusionPath' -and (Json $d.Daten) -match 'DisableRealtimeMonitoring')
@@ -341,6 +348,10 @@ function Gpo([hashtable]$Lage) {
 $g = Gpo @{}
 $xml = [xml](Get-Content -LiteralPath $g.Dateien[0].FullName -Raw -Encoding UTF8)
 Pruefe 'GPO: eine gültige XML-Datei pro Richtlinie, in UTF-8 und bereinigt' ($g.Status -eq 'gelesen' -and $g.Anzahl -eq 3 -and $g.Dateien.Count -eq 3 -and $xml.GPO.Name -like 'Härtung*' -and $xml.GPO.Properties.cpassword -eq '[entfernt]')
+$r = Json $g.Daten
+Pruefe 'GPO: Werte zu Defender und FSLogix, nur Namen' ($r -eq '{"Richtlinien":[{"Name":"GPO 1","Werte":["SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\PUAProtection","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet\\SpynetReporting"]},{"Name":"GPO 3","Werte":["SOFTWARE\\FSLogix\\Profiles\\LockedRetryCount"]}]}')
+$h = Gpo @{ GpoWerteGesperrt = $true }
+Pruefe 'GPO: Werte nicht lesbar ist eine Lücke, die Berichte bleiben' (-not $h.Daten -and @($h.NichtLesbar) -contains 'Richtlinien' -and $h.Dateien.Count -eq 3 -and $h.Status -eq 'teilweise' -and $h.Grund -match 'Einstellungen zu Defender und FSLogix')
 $g = Gpo @{ GpoGesperrt = $true }
 Pruefe 'GPO: eine von drei gesperrt' ($g.Status -eq 'teilweise' -and $g.Dateien.Count -eq 2 -and $g.Grund -match '^1 von 3 nicht lesbar')
 $g = Gpo @{ Verwaist = 2 }
@@ -929,7 +940,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { "$zeile$(Get-Wahlzeile $true)$(Get-Ergebniszeile)" -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo'
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
         'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '

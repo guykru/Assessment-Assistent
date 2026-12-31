@@ -44,6 +44,14 @@ public sealed class SammlerVertragTests
         var absturz = w["ereignis"].GetProperty("Gruppen").EnumerateArray().Single(g => g.GetProperty("Id").GetInt32() == 1000);
         Assert.Equal(("OUTLOOK.EXE", 3), (absturz.GetProperty("Programm").GetString(), absturz.GetProperty("Anzahl").GetInt32()));
         Assert.Equal(20000, w["anmeldung"].GetProperty("MedianMs").GetInt64());
+
+        // Die App findet die Herkunft unter denselben Namen, die der Sammler schreibt
+        var namen = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln.Where(r => r.Herkunft is not null).ToDictionary(r => r.Id, r => r.Herkunft!);
+        string?[] Namen(string ort) => [.. w["defender"].GetProperty("Herkunft").GetProperty(ort).EnumerateArray().Select(n => n.GetString())];
+        Assert.Contains(namen["DEF-008"].Richtlinie[0], Namen("Richtlinie"));
+        Assert.Contains(namen["DEF-003"].Richtlinie[0], Namen("Richtlinie"));
+        Assert.Contains(namen["DEF-002"].Mdm[0], Namen("Mdm"));
+        Assert.Contains(namen["DEF-020"].Mdm[0], Namen("Mdm"), StringComparer.OrdinalIgnoreCase);
     }
 
     [SammlerZipsFact]
@@ -58,6 +66,8 @@ public sealed class SammlerVertragTests
         var ad = system.Daten["ad"];
         Assert.Equal((912, false), (ad.GetProperty("KrbtgtTage").GetInt32(), ad.GetProperty("GastAktiv").GetBoolean()));
         Assert.Equal(["Chefkonto"], ad.GetProperty("Gruppen").GetProperty("SchemaAdmins").GetProperty("Namen").EnumerateArray().Select(n => n.GetString()));
+        Assert.Equal(["GPO 1", "GPO 3"], system.Daten["gpo"].GetProperty("Richtlinien").EnumerateArray().Select(r => r.GetProperty("Name").GetString()));
+        Assert.Contains(@"SOFTWARE\Policies\Microsoft\Windows Defender\PUAProtection", system.Daten["gpo"].GetProperty("Richtlinien")[0].GetProperty("Werte").EnumerateArray().Select(n => n.GetString()));
         Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
     }
 

@@ -23,5 +23,12 @@ nur_wenn:
 schwere: hoch
 begruendung: Windows 10 (Version 22H2) erhält seit dem 14. Oktober 2025 keine regulären Updates mehr, Windows 11 23H2 seit dem 10. November 2026.
 massnahme: Auf eine unterstützte Version von Windows 11 wechseln. Bei Windows 10 klären, ob kostenpflichtige Updates (ESU) bezogen werden.
+schritte:
+  - 'Prüfen, ob die Geräte die Anforderungen von Windows 11 erfüllen, bei virtuellen Desktops auch TPM und Secure Boot der virtuellen Maschinen.'
+  - 'Ein neues Image mit einer unterstützten Version von Windows 11 bauen und mit den Fachanwendungen testen.'
+  - 'Gruppenweise umstellen. Für Windows 10 bis dahin klären, ob kostenpflichtige Updates (ESU) bezogen werden.'
+risiko: 'Treiber, der Virtual Delivery Agent und Fachanwendungen müssen die neue Version unterstützen.'
+pruefbefehl: 'Get-ComputerInfo -Property OsName, OSDisplayVersion, OsBuildNumber'
+aufwand: gross
 quelle: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
 stand_der_quelle: 2026-12-05

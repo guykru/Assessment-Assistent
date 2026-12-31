@@ -9,5 +9,12 @@ einzelheiten: ad/Gruppen/SchemaAdmins/Namen
 schwere: mittel
 begruendung: 'Mitglieder können das Schema der Gesamtstruktur ändern. Laut Microsoft braucht es sie nur während einer Schemaänderung.'
 massnahme: 'Alle Konten entfernen und nur für eine Schemaänderung aufnehmen.'
+schritte:
+  - 'Klären, ob gerade eine Änderung am Schema läuft, zum Beispiel für Exchange.'
+  - 'Wenn nicht, alle Konten aus der Gruppe entfernen.'
+  - 'Für die nächste Änderung am Schema ein Konto nur für deren Dauer aufnehmen.'
+risiko: 'Gering. Installationen, die das Schema erweitern, brauchen die Mitgliedschaft vorübergehend.'
+pruefbefehl: 'Get-ADGroupMember ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-518") -Server (Get-ADForest).RootDomain -Recursive'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/services-hub/microsoft-engage-center/health/remediation-steps-ad/remove-all-members-from-the-schema-admins-group-unless-you-are-actively-changing-the-schema
 stand_der_quelle: 2026-11-18

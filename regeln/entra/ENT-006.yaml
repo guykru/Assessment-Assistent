@@ -9,5 +9,11 @@ einzelheiten: mandant/GlobaleAdmins/Namen
 schwere: mittel
 begruendung: 'Globale Administratoren haben fast uneingeschränkten Zugriff. Microsoft empfiehlt weniger als fünf.'
 massnahme: 'Pro Person prüfen, ob eine Rolle mit weniger Rechten genügt, und die Rolle entziehen.'
+schritte:
+  - 'Pro Person festhalten, welche Aufgaben die Rolle wirklich braucht. Konten mit weiteren Befunden zuerst ansehen.'
+  - 'Unter «Entra ID > Roles & admins» eine Rolle mit weniger Rechten zuteilen und danach «Global Administrator» entziehen.'
+  - 'Mit Entra ID P2 die Rolle nur noch auf Abruf geben (Privileged Identity Management).'
+risiko: 'Einzelne Aufgaben funktionieren mit der kleineren Rolle vielleicht nicht. Die zwei Notfallkonten nie entfernen.'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
 stand_der_quelle: 2026-12-19

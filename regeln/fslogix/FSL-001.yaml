@@ -14,5 +14,12 @@ nur_wenn:
 schwere: mittel
 begruendung: Microsoft zieht VHDX vor, weil es grössere Container erlaubt und seltener beschädigt wird. Ohne Einstellung entsteht VHD.
 massnahme: VolumeType auf VHDX stellen. Die Einstellung gilt nur für neue Container, bestehende VHD-Dateien separat umwandeln.
+schritte:
+  - 'VolumeType auf «VHDX» stellen, im Image oder per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
+  - 'Mit einem Testbenutzer ohne Container anmelden und prüfen, ob eine Datei mit der Endung VHDX entsteht.'
+  - 'Bestehende VHD-Dateien getrennt umwandeln, wenn die Benutzer abgemeldet sind. Vorher sichern.'
+risiko: 'Bestehende Container bleiben VHD. Die Umwandlung braucht zusätzlichen Platz am Speicherort.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VolumeType'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
 stand_der_quelle: 2026-11-23

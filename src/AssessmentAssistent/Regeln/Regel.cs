@@ -6,6 +6,8 @@ namespace AssessmentAssistent.Regeln;
 
 public enum Schwere { Hoch, Mittel, Tief }
 
+public enum Aufwand { Klein, Mittel, Gross }
+
 /// <remarks>«FehltMuster»: Kein Eintrag passt auf ein Muster. «NurMuster»: Jeder Eintrag passt auf eines. Muster kennen * und ?.</remarks>
 public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl, FehltMuster, NurMuster }
 
@@ -58,6 +60,26 @@ public sealed record Regel(string Id, string Titel, string Bereich, [property: J
     /// <summary>Seite des Herstellers, die den Standardwert nennt, wenn es nicht die Quelle ist.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? QuelleStandard { get; init; }
+
+    /// <summary>Was genau zu tun ist, in dieser Reihenfolge. Leer bei Ereignissen und in Bewertungen von früher.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Schritte { get; init; }
+
+    /// <summary>Befehl, der nach der Änderung den Wert zeigt. Er liest nur.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Pruefbefehl { get; init; }
+
+    /// <summary>Was bei der Änderung schiefgehen kann.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Risiko { get; init; }
+
+    /// <summary>Erfahrungswert von fleXunite.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Aufwand? Aufwand { get; init; }
+
+    /// <summary>Nur bei Defender: woran die App eine Richtlinie erkennt.</summary>
+    [JsonIgnore]
+    public Richtliniennamen? Herkunft { get; init; }
 
     /// <summary>Ein Befund nur für gewöhnliche Server.</summary>
     [JsonIgnore]

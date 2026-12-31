@@ -9,5 +9,11 @@ einzelheiten: mandant/Gaeste/Namen
 schwere: hoch
 begruendung: 'Die Konten von Gästen schützt eine fremde Organisation. Wird eines übernommen, ist der eigene Mandant betroffen. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Den Gästen die Rollen entziehen. Externe Administratoren erhalten ein eigenes Konto im Mandanten.'
+schritte:
+  - 'Klären, welche Firma hinter dem Gast steht und ob der Auftrag noch läuft.'
+  - 'Braucht die Person Rechte, ein eigenes Konto im Mandanten mit der kleinsten passenden Rolle anlegen.'
+  - 'Dem Gast die Rolle entziehen. Ist der Auftrag beendet, auch das Gastkonto entfernen.'
+risiko: 'Der externe Partner kann bis zur Umstellung nicht mehr arbeiten. Vorher absprechen.'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#guests-are-not-assigned-high-privileged-directory-roles
 stand_der_quelle: 2026-10-06

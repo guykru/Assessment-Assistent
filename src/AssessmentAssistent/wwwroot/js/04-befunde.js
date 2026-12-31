@@ -11,8 +11,7 @@ async function seiteBefunde(frage, id) {
 
   // Die Zahlen auf den Knöpfen zählen dieselbe Liste, die ein Klick zeigt.
   const imFilter = b.befunde.filter(x => (!bereich || x.regel.bereich === bereich) && (!stufe || x.regel.schwere === stufe) && (!akzeptiert || x.akzeptiert));
-  const sichtbar = imFilter.filter(x => x.status === status)
-    .sort((x, y) => RANG.indexOf(x.regel.schwere) - RANG.indexOf(y.regel.schwere) || (x.regel.id < y.regel.id ? -1 : 1));
+  const sichtbar = imFilter.filter(x => x.status === status).sort(nachWirkung);
   const aktiv = sichtbar.find(x => x.regel.id === frage.get('befund')) ?? sichtbar[0];
 
   const auswahlfeld = (text, name, wert, werte) => h('label', { class: 'neben' }, text, h('select', { 'aria-label': text, change: e => gehe(adresse({ [name]: e.target.value })) },
@@ -28,7 +27,8 @@ async function seiteBefunde(frage, id) {
         h('a', { class: 'knopf', href: '#' + adresse({ status: s }), 'aria-current': s === status && 'true' }, `${text} ${imFilter.filter(x => x.status === s).length}`))),
       h('span', { class: 'dehnen' }), akzeptiert && verweis('Nur bewusst akzeptierte ✕', '#' + adresse({ akzeptiert: '' })), auswahlfeld('Schwere', 'schwere', stufe, SCHWERE), auswahlfeld('Bereich', 'bereich', bereich, bereiche)),
     h('div', { class: 'zweispaltig' },
-      sichtbar.length ? h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b)))
+      sichtbar.length ? h('div', null, h('p', { class: 'leise klein sortierung' }, 'Sortiert nach Schwere, Aufwand und Anzahl Systeme'),
+        h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b))))
         : h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')),
       aktiv ? befund(aktiv, akte, b) : h('div', { class: 'karte' })));
 }
@@ -48,7 +48,7 @@ function zeile(x, aktiv, adresse, b) {
   const zusatz = platz ? `Befund ${platz} ✓` : x.akzeptiert ? 'akzeptiert' : x.hinweis ? 'Wert geändert' : '';
   return h('li', null, h('a', { href: '#' + adresse({ befund: x.regel.id }), 'aria-current': aktiv && 'true' },
     h('div', { class: 'titel' }, x.titel),
-    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), zusatz && h('span', null, zusatz))));
+    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), x.regel.aufwand && h('span', { class: 'leise' }, `Aufwand ${AUFWAND[x.regel.aufwand]}`), zusatz && h('span', null, zusatz))));
 }
 
 function vorgabe({ vergleich, sollwerte }) {
@@ -71,7 +71,7 @@ const NAMEN_SOFORT = 20;
 
 /** Betroffene Konten oder Ausnahmen von Richtlinien, untereinander. Lange Listen klappen auf. */
 function namenzeile(x) {
-  if (!x.einzelheiten?.length) return '';
+  if (!x.einzelheiten?.length || nenntKonten(x)) return '';
   const zeilen = namen => namen.map(n => h('div', null, n)), rest = x.einzelheiten.slice(NAMEN_SOFORT), fehlen = x.einzelheitenGesamt - x.einzelheiten.length;
   return h('tr', null, h('td', null, x.regel.einzelheiten?.endsWith('/Ausnahmen') ? 'Ausnahmen' : 'Namen'), h('td', { colspan: 2, class: 'namen' }, zeilen(x.einzelheiten.slice(0, NAMEN_SOFORT)),
     rest.length > 0 && h('details', null, h('summary', null, `${rest.length} weitere anzeigen`), zeilen(rest)),
@@ -120,12 +120,12 @@ function befund(x, akte, b) {
     const ereignis = x.regel.ereignis && !(x.status === 'Abweichend' && !x.vorkommen);
     const warum = [h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung), h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
     kasten.replaceChildren(
-      h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}`)),
+      h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}${x.regel.aufwand ? ` · Aufwand ${AUFWAND[x.regel.aufwand]}` : ''}`)),
       h('h2', null, x.titel),
-      ereignis ? ereignisansicht(x, b) : gelesenes(x, b),
-      x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
+      ereignis ? ereignisansicht(x, b) : x.regel.ereignis ? gelesenes(x, b) : einstellungsansicht(x, b),
+      x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) && !['defender', 'fslogix', 'version'].includes(x.regel.bereich) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesen)))))) : '',
-      ...(ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),
+      ...(!x.regel.ereignis ? [] : ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),
       ereignis ? ereignisangaben(x, b) : '',
       h('p', { class: 'leise klein meldung' }, 'Quelle: ', h('a', { href: x.regel.quelle, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelle), x.regel.quelleStandard && [', ', h('a', { href: x.regel.quelleStandard, target: '_blank', rel: 'noopener noreferrer' }, x.regel.quelleStandard)], ` · Stand der Quelle: ${datum(x.regel.geprueftAm)}`,
         x.bearbeitet && ' · Text angepasst', x.regel.programm && [h('br'), schwerebegruendung(x)]),

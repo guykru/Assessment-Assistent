@@ -14,5 +14,12 @@ nur_wenn:
 schwere: mittel
 begruendung: Mehrere Einträge ergeben keine Ausfallsicherheit. FSLogix nimmt den ersten erreichbaren Ort, der Benutzer kann so ein zweites, leeres Profil erhalten.
 massnahme: Pro Benutzer nur einen Ort zugänglich machen. Microsoft empfiehlt statt mehrerer Einträge Einstellungen pro Gruppe (ObjectSpecific).
+schritte:
+  - 'Pro Eintrag in VHDLocations prüfen, welche Benutzer dort Zugriff haben und wo ihr Container liegt.'
+  - 'Nach Benutzern mit Containern an mehreren Orten suchen und klären, welcher der aktuelle ist.'
+  - 'Pro Gruppe einen eigenen Ort unter «ObjectSpecific» einrichten und in VHDLocations nur einen Ort stehen lassen.'
+risiko: 'Wer nach der Umstellung auf einen anderen Ort zeigt, erhält ein leeres Profil. Zuerst mit Testbenutzern prüfen.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VHDLocations, CCDLocations'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
 stand_der_quelle: 2026-11-23

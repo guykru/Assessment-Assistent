@@ -4,13 +4,14 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 
 `ereignisse/` enthält 42 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 47 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
-- 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: DEF-020, FSL-004, FSL-005 und VER-001 (28.12.2026), dazu DEF-003, DEF-020, FSL-014 und FSL-015 (30.12.2026)
-- 6 neue Regeln zu Defender, DEF-021 bis 026 (30.12.2026): **offen**
+- 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: FSL-004, FSL-005 und VER-001 (28.12.2026). Geändert und **bestätigt** (Guy, 31.12.2026): DEF-003, DEF-020, FSL-014 und FSL-015
+- 6 neue Regeln zu Defender, DEF-021 bis 026: **bestätigt** (Guy, 31.12.2026)
 - 20 dieser Regeln gelten seit dem 29.12.2026 auch für gewöhnliche Server: DEF-001 bis 005, DEF-007 bis 020 und VER-001. Diese Ausweitung hat Guy am 29.12.2026 bestätigt. DEF-007 bis 013, 016, 017 und 019 stützen sich auf Empfehlungen von Microsoft für virtuelle Desktops
 - 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - 24 Regeln zu Ereignissen von Workern: **offen**
-- 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang und Schwellen bestätigt (Guy, 30.12.2026), Wortlaut **offen**
+- 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
+- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **offen**
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
@@ -65,6 +66,13 @@ stand_der_quelle: 2026-12-26
 
 # Wahlfrei
 einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
+schritte: [Erster Schritt., Zweiter Schritt.]   # 2 bis 4 Schritte, stehen im Befund statt der Massnahme. Berichte zeigen weiter die Massnahme
+pruefbefehl: (Get-MpPreference).ExclusionPath    # PowerShell, darf nur lesen
+risiko: Was die Änderung stören kann, in einem Satz
+aufwand: klein              # klein | mittel | gross, Erfahrungswert fleXunite. Ohne Angabe zählt mittel für die Reihenfolge
+herkunft:                   # nur defender: Name des Werts in der Registry, wenn ihn jemand verteilt
+  richtlinie: Spynet\SpynetReporting   # unter «SOFTWARE\Policies\Microsoft\Windows Defender», auch als Liste
+  mdm: AllowCloudProtection            # wahlfrei, unter «Policy Manager». Fehlt er, heisst es «Herkunft offen»
 standardwert: 0             # gilt laut Hersteller, wenn die Einstellung nicht gesetzt ist
 quelle_standard: https://PLATZHALTER   # Seite, die den Standardwert nennt, wenn es nicht die Quelle ist
 ausser: ['%TEMP%\*.VHDX']   # nur bei fehlt_muster und nur_muster: Einträge, die nicht zählen
