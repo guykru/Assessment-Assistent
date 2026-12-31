@@ -14,6 +14,9 @@ nur_wenn:
   - pfad: version/Windows/Build
     vergleich: mindestens
     sollwert: 10.0.17763
+anzeige:
+  name: Version der Microsoft 365 Apps
+  soll: Version 2606 oder neuer (Build 20131.20000)
 schwere: hoch
 begruendung: Version 2508 im halbjährlichen Kanal wurde laut Microsoft bis 8. September 2026 unterstützt. Seither gilt auch dort Version 2606 oder neuer.
 massnahme: Microsoft 365 Apps auf eine unterstützte Version aktualisieren und den Updateweg im Image prüfen.

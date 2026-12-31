@@ -6,6 +6,8 @@ pfad: ad/Gruppen/SchemaAdmins/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Gruppen/SchemaAdmins/Namen
+anzeige:
+  name: Konten in Schema-Admins
 schwere: mittel
 begruendung: 'Mitglieder können das Schema der Gesamtstruktur ändern. Laut Microsoft braucht es sie nur während einer Schemaänderung.'
 massnahme: 'Alle Konten entfernen und nur für eine Schemaänderung aufnehmen.'

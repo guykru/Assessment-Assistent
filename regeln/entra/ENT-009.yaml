@@ -6,6 +6,8 @@ pfad: mandant/Gaeste/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: mandant/Gaeste/Namen
+anzeige:
+  name: Gäste mit hohen Rechten
 schwere: hoch
 begruendung: 'Die Konten von Gästen schützt eine fremde Organisation. Wird eines übernommen, ist der eigene Mandant betroffen. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Den Gästen die Rollen entziehen. Externe Administratoren erhalten ein eigenes Konto im Mandanten.'

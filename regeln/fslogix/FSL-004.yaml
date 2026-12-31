@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Versuche nach Verbindungsabbruch, Profilcontainer
+  einheit: [Versuch, Versuche]
 schwere: tief
 begruendung: Der Standard von 60 Versuchen im Abstand von 10 Sekunden ergibt bis zu 10 Minuten Wartezeit. Microsoft empfiehlt 3 Versuche, damit der Fehler schneller sichtbar wird.
 massnahme: ReAttachRetryCount auf 3 und ReAttachIntervalSeconds auf 15 stellen. Bei häufigen Unterbrüchen den Profilspeicher und das Netzwerk prüfen.

@@ -16,6 +16,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Versuche bei gesperrtem Office-Container
+  einheit: [Versuch, Versuche]
 schwere: tief
 begruendung: Microsoft empfiehlt 3 Versuche im Abstand von 15 Sekunden, damit der Fehler schneller sichtbar wird.
 massnahme: LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen. Bei häufigen Sperren nach hängenden Sitzungen suchen.

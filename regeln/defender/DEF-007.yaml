@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Manipulationsschutz
+  werte: { 'True': ein, 'False': aus }
 schwere: hoch
 begruendung: Ohne Manipulationsschutz lassen sich Echtzeitschutz, Cloudschutz und Ausschlüsse auf dem System verändern oder abschalten. Microsoft empfiehlt ihn auch für virtuelle Desktops.
 massnahme: Manipulationsschutz im Microsoft-Defender-Portal oder in Intune einschalten. Dafür muss das System in Defender for Endpoint eingebunden sein.

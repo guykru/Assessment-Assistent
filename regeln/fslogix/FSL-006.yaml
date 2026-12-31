@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Zugriff auf den Profilcontainer
+  werte: { '0': eine Sitzung, '1': 'mehrere Sitzungen, nur schreibend', '2': 'mehrere Sitzungen, nur lesend', '3': 'mehrere Sitzungen, schreibend oder lesend' }
 schwere: tief
 begruendung: Einzelne Verbindungen sind laut Microsoft einfacher und schneller. Wird ein Container nicht gleichzeitig benutzt, soll ProfileType auf 0 stehen.
 massnahme: Prüfen, ob Benutzer wirklich mehrere Sitzungen mit demselben Profil brauchen. Wenn nicht, ProfileType auf allen Workern auf 0 stellen.

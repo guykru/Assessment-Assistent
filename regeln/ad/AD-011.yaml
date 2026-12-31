@@ -6,6 +6,8 @@ pfad: ad/Konten/Delegierbar/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Konten/Delegierbar/Namen
+anzeige:
+  name: Delegierbare Konten mit hohen Rechten
 schwere: mittel
 begruendung: 'Ohne diesen Schutz kann ein Dienst mit Delegierung im Namen eines Administrators handeln.'
 massnahme: '«Konto ist vertraulich und kann nicht delegiert werden» einschalten. Vorsicht bei Dienstkonten, die Delegierung brauchen: Sie funktionieren danach nicht mehr.'

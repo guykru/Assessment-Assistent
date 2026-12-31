@@ -5,6 +5,8 @@ gilt_fuer: entra-id
 pfad: mandant/Zustimmung
 vergleich: fehlt
 sollwert: Jede Anwendung
+anzeige:
+  name: Benutzer dürfen zustimmen
 schwere: mittel
 begruendung: 'Bösartige Anwendungen verleiten Benutzer dazu, ihnen Zugriff auf Daten der Firma zu geben.'
 massnahme: 'Zustimmung durch Benutzer nur für geprüfte Herausgeber und ausgewählte Rechte erlauben. Bereits erteilte Zustimmungen getrennt prüfen, sie bleiben bestehen.'

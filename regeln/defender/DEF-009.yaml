@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Prüfung von Downloads und Anhängen
+  werte: { 'True': aus, 'False': ein }
 schwere: hoch
 begruendung: Downloads und Anhänge sind ein häufiger Weg für Schadsoftware. Microsoft empfiehlt, sie auch auf virtuellen Desktops zu prüfen.
 massnahme: Richtlinie «Scan all downloaded files and attachments» auf «Enabled» stellen.

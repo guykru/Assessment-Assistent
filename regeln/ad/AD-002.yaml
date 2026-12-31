@@ -5,6 +5,8 @@ gilt_fuer: verwaltungsserver
 pfad: ad/Computerkontingent
 vergleich: gleich
 sollwert: 0
+anzeige:
+  name: Computer, die jeder Benutzer aufnehmen darf
 schwere: mittel
 begruendung: 'Gewöhnliche Benutzer sollen keine eigenen Computer in der Domäne registrieren können.'
 massnahme: 'ms-DS-MachineAccountQuota auf 0 setzen. Vorher klären, wer Computer aufnimmt, und dieses Recht gezielt vergeben.'

@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Art der Umleitung
+  werte: { '1': alt, '2': aktuell }
 schwere: mittel
 begruendung: Microsoft will diese Einstellung nur auf Anweisung des eigenen Supports geändert haben.
 massnahme: Klären, ob der Support von Microsoft die Änderung verlangt hat. Wenn nicht, den Wert entfernen und testen.

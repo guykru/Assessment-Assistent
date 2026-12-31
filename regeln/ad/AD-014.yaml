@@ -6,6 +6,8 @@ pfad: ad/Richtlinien/Kennwort/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Richtlinien/Kennwort/Namen
+anzeige:
+  name: Gruppenrichtlinien mit Kennwörtern
 schwere: hoch
 begruendung: 'Jeder angemeldete Benutzer kann ein solches Kennwort auslesen und entschlüsseln. Das Update von Microsoft entfernt bestehende Einträge nicht.'
 massnahme: 'Einstellungen mit Kennwort aus den genannten Richtlinien entfernen und die betroffenen Kennwörter ändern.'

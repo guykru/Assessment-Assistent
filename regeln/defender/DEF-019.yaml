@@ -9,6 +9,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Prüfung von Archiven
+  werte: { 'True': aus, 'False': ein }
 schwere: mittel
 begruendung: Schadsoftware in Archiven wie ZIP oder CAB bleibt bei Prüfungen unerkannt. Microsoft empfiehlt, Archive auch auf virtuellen Desktops zu prüfen.
 massnahme: Richtlinie «Scan archive files» auf «Enabled» stellen.

@@ -6,6 +6,8 @@ pfad: ad/Konten/OhneVorauthentifizierung/Anzahl
 vergleich: gleich
 sollwert: 0
 einzelheiten: ad/Konten/OhneVorauthentifizierung/Namen
+anzeige:
+  name: Konten ohne Vorauthentifizierung
 schwere: hoch
 begruendung: 'Ohne Vorauthentifizierung ist die Anmeldung dieser Konten schlechter geschützt.'
 massnahme: '«Keine Kerberos-Präauthentifizierung erforderlich» in den Kontooptionen ausschalten. Bei alten Anwendungen vorher testen.'

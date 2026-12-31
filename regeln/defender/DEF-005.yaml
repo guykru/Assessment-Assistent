@@ -64,6 +64,8 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Ausgenommene Programme
 schwere: hoch
 begruendung: Dateien, die dieses Programm öffnet, prüft Defender nicht. Microsoft führt es unter den Programmen, die nicht ausgeschlossen werden sollen.
 massnahme: Ausschluss entfernen. Ist er für eine Fachanwendung nötig, nur deren eigenes Programm mit vollem Pfad ausschliessen.

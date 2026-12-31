@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Anmeldedaten im Profil mitnehmen
+  werte: { '0': nein, '1': ja }
 schwere: hoch
 begruendung: Microsoft empfiehlt, Anmeldedaten nicht mitzunehmen. Auf Geräten in Entra ID oder mit Intune darf die Einstellung nicht aktiv sein.
 massnahme: Einmalige Anmeldung (Single Sign-on) zu Microsoft 365 einrichten und danach RoamIdentity auf 0 stellen.

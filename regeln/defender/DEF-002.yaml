@@ -11,6 +11,10 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Cloudschutz
+  werte: { '0': aus, '1': ein (Basic), '2': ein (Advanced) }
+  soll: ein
 schwere: mittel
 begruendung: Ohne Cloudschutz fehlt die Abfrage bei Microsoft zu neuen, noch unbekannten Dateien. Microsoft empfiehlt, ihn eingeschaltet zu lassen.
 massnahme: Cloudschutz per Richtlinie auf «Advanced» stellen und prüfen, ob die Systeme die Adressen des Dienstes erreichen.

@@ -19,6 +19,9 @@ nur_wenn:
   - pfad: version/Windows/Build
     vergleich: hoechstens
     sollwert: 10.0.14393.99999
+anzeige:
+  name: Netzwerkschutz auf Windows Server 2016 und älter
+  werte: { 'True': wirkt, 'False': wirkt nicht }
 schwere: mittel
 begruendung: Windows Server 2016 und 2012 R2 brauchen neben AllowNetworkProtectionOnWinServer eine weitere Freigabe. Ohne AllowNetworkProtectionDownLevel übergeht Defender die Einstellung laut Microsoft.
 massnahme: AllowNetworkProtectionDownLevel per Richtlinie oder PowerShell auf «True» stellen und zuerst im Überwachungsmodus prüfen.

@@ -5,6 +5,9 @@ gilt_fuer: verwaltungsserver
 pfad: ad/KrbtgtTage
 vergleich: hoechstens
 sollwert: 180
+anzeige:
+  name: Alter des Kennworts von krbtgt
+  einheit: [Tag, Tage]
 schwere: hoch
 begruendung: 'Wer das Kennwort von krbtgt kennt, kann sich selbst gültige Kerberos-Tickets ausstellen. Je älter es ist, desto länger bleibt ein gestohlenes Kennwort nutzbar.'
 massnahme: 'Kennwort von krbtgt zweimal ändern und dazwischen mindestens 10 Stunden warten.'

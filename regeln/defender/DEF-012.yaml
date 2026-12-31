@@ -11,6 +11,9 @@ nur_wenn:
   pfad: defender/Zustand/AMRunningMode
   vergleich: gleich
   sollwert: Normal
+anzeige:
+  name: Netzwerkschutz
+  werte: { '0': aus, '1': blockiert, '2': nur überwacht }
 schwere: mittel
 begruendung: Der Netzwerkschutz meldet oder blockiert Verbindungen zu bekannten schädlichen Adressen. Microsoft empfiehlt für virtuelle Desktops mindestens den Überwachungsmodus.
 massnahme: Netzwerkschutz zuerst im Überwachungsmodus einschalten. Auf Windows Server zusätzlich AllowNetworkProtectionOnWinServer setzen, sonst bleibt die Einstellung ohne Wirkung.

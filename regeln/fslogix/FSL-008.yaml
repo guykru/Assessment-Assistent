@@ -11,6 +11,9 @@ nur_wenn:
   vergleich: gleich
   sollwert: 1
   standardwert: 0
+anzeige:
+  name: Speicherorte für Profilcontainer
+  soll: höchstens einer
 schwere: mittel
 begruendung: Mehrere Einträge ergeben keine Ausfallsicherheit. FSLogix nimmt den ersten erreichbaren Ort, der Benutzer kann so ein zweites, leeres Profil erhalten.
 massnahme: Pro Benutzer nur einen Ort zugänglich machen. Microsoft empfiehlt statt mehrerer Einträge Einstellungen pro Gruppe (ObjectSpecific).

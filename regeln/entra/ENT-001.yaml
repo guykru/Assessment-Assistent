@@ -6,6 +6,8 @@ pfad: mandant/Grundschutz/Wert
 vergleich: gleich
 sollwert: "Ja"
 einzelheiten: mandant/Grundschutz/Ausnahmen
+anzeige:
+  name: Grundschutz aktiv
 schwere: hoch
 begruendung: 'Ohne beides schützt nur das Kennwort die Anmeldung. Die Sicherheitsstandards von Microsoft verlangen mehrstufige Anmeldung und sperren veraltete Verfahren.'
 massnahme: 'Ohne Lizenz Entra ID P1 die Sicherheitsstandards einschalten. Mit P1 oder P2 Richtlinien für bedingten Zugriff einrichten.'
