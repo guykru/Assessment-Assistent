@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AssessmentAssistent.Anleitungen;
 using AssessmentAssistent.Regeln;
 
@@ -77,19 +78,20 @@ public sealed class AnleitungLaderTests : IDisposable
     }
 
     /// <summary>Wird mit jedem Paket kürzer. Regeln zu Einstellungen folgen in den Paketen 3 und 4.</summary>
-    private static readonly string[] Fehlen =
-    [
-        "EVT-001", "EVT-002", "EVT-003", "EVT-004", "EVT-011", "EVT-012", "EVT-020", "EVT-021", "EVT-101", "EVT-102", "EVT-120", "EVT-121",
-        "EVT-022", "EVT-023", "EVT-024", "EVT-025", "EVT-026", "EVT-027", "EVT-030", "EVT-031", "EVT-032", "EVT-122", "EVT-123", "EVT-124", "EVT-125", "EVT-126", "EVT-127", "EVT-130", "EVT-131", "EVT-132",
-        "EVT-040", "EVT-041", "EVT-042", "EVT-043", "EVT-044", "EVT-045", "EVT-051", "EVT-140", "EVT-141", "EVT-142", "EVT-143", "EVT-144", "EVT-145",
-    ];
-
     [Fact]
     public void Jede_Ereignisregel_hat_eine_Anleitung()
     {
         var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
         var ohne = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => r.Ereignis is not null && anleitungen.Zu(r) is null).Select(r => r.Id);
-        Assert.Equal(Fehlen.Order(StringComparer.Ordinal), ohne.Order(StringComparer.Ordinal));
+        Assert.Empty(ohne);
+    }
+
+    [Fact]
+    public void Server_lesen_nichts_von_Workern_oder_Images()
+    {
+        var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
+        foreach (var regel in RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => r.Ereignis is not null && r.NurServer))
+            Assert.DoesNotMatch("Worker|Image|Wartungsmodus|Citrix|Studio|Sitzungen je", JsonSerializer.Serialize(anleitungen.Zu(regel), new JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
     }
 
     [Theory]

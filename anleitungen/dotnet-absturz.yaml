@@ -1,0 +1,65 @@
+id: dotnet-absturz
+regeln: [EVT-002, EVT-102]
+einleitung: Die Anwendung hat einen eigenen Fehler nicht abgefangen. Beheben kann ihn meist nur ihr Hersteller. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/site-behavior-performance/process-termination-crash
+    stand_der_quelle: 2026-10-30
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+    stand_der_quelle: 2026-11-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Fehler und Aufrufliste im Ereignis ansehen
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='.NET Runtime'] and EventID=1026]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Name der Anwendung, darunter der Fehler («Exception Info») mit der Aufrufliste.
+    folgen:
+      - wenn: Fehler nennt eine fehlende Datei oder ein fehlendes Recht
+        dann: Umgebung der Anwendung berichtigen
+        weiter: umgebung
+      - wenn: Anderer Fehler
+        dann: Anwendung aktualisieren
+        weiter: aktualisieren
+  - id: unterschied
+    phase: ursache
+    titel: Mit einem Worker ohne Absturz vergleichen
+    text: Version der Anwendung, von .NET und der Konfigurationsdatei vergleichen (Erfahrungswert fleXunite).
+    folgen:
+      - wenn: Verschieden
+        dann: Anwendung aktualisieren
+        weiter: aktualisieren
+  - id: umgebung
+    phase: beheben
+    titel: Umgebung der Anwendung berichtigen
+    punkte:
+      - Die im Fehler genannte Datei oder Einstellung auf dem Worker suchen und ergänzen.
+      - Bei einem fehlenden Recht nur das eine Recht vergeben, keine Administratorrechte.
+    risiko: Ein zu weites Recht schwächt den Schutz des Systems.
+    rueckweg: Das Recht wieder entziehen oder die Datei wieder entfernen.
+  - id: aktualisieren
+    phase: beheben
+    titel: Anwendung aktualisieren
+    punkte:
+      - Die neuste Version der Anwendung installieren und auf einem Worker testen.
+      - Gibt es keine, dem Hersteller Fehler und Aufrufliste aus dem Ereignis melden. Vorher Namen und Pfade darin prüfen.
+    risiko: Eine neue Version kann sich anders verhalten. Zuerst auf einem Worker testen.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='.NET Runtime'] and EventID=1026]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
