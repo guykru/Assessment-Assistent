@@ -43,10 +43,10 @@ public sealed class AnleitungApiTests : IAsyncLifetime
         Assert.Equal("CTX-W003", a.GetProperty("werte").GetProperty("system")[0].GetString());
         Assert.Equal(("dienst", "Ursache", "Liest"), (a.GetProperty("anleitung").GetProperty("schritte")[0].GetProperty("id").GetString(), a.GetProperty("anleitung").GetProperty("schritte")[0].GetProperty("phase").GetString(), a.GetProperty("anleitung").GetProperty("schritte")[0].GetProperty("art").GetString()));
         Assert.Equal("0 NichtBegonnen", await Stand());
-        Assert.Equal(HttpStatusCode.NoContent, (await Hake("dienst")).StatusCode);
+        Assert.Equal(1, (await (await Hake("dienst")).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erledigt").GetInt32());
         Assert.Equal("1 Begonnen", await Stand());
         Assert.True((await Hole()).GetProperty("erledigt").TryGetProperty("dienst", out _));
-        Assert.Equal(HttpStatusCode.NoContent, (await Hake("dienst", false)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Hake("dienst", false)).StatusCode);
         await Hake("kontrolle");
         Assert.Equal(HttpStatusCode.NoContent, (await _c.DeleteAsync(Pfad())).StatusCode);
         Assert.Equal("0 NichtBegonnen", await Stand());
