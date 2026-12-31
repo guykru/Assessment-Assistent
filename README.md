@@ -1,46 +1,202 @@
 # Assessment-Assistent
 
-Assessment-Werkzeug von fleXunite für Citrix- und Microsoft-Umgebungen. Konzept und Pläne: `docs/superpowers/`.
+Assessment-Werkzeug von fleXunite für Citrix- und Microsoft-Umgebungen. Es besteht aus zwei Teilen:
+
+- Der **Sammler** liest beim Kunden Einstellungen und Ereignisse aus. Er ändert nichts und schreibt ein ZIP.
+- Die **App** vergleicht das ZIP auf dem Gerät des Beraters mit den Vorgaben der Hersteller. Daraus entstehen Befunde, Aufgaben und Berichte.
+
+![Übersicht der App mit vier Kunden, geordnet nach Stand](docs/bilder/readme/app-start.png)
+
+*Alle Bilder stammen aus dem Demo-Modus. Firmen, Systeme und Zahlen sind erfunden.*
+
+**Inhalt:** [Ablauf](#so-läuft-ein-assessment) · [Installieren](#installieren) · [Sammler](#der-sammler) · [App](#die-app) · [Daten und Internet](#daten-und-internet) · [Entwickeln](#entwickeln)
+
+## So läuft ein Assessment
+
+1. **Sammler bereitstellen:** In der App unter «Sammler» das Paket herunterladen und dem Kunden geben, die Prüfsumme auf einem anderen Weg.
+2. **Lesen:** Der Kunde startet den Sammler, prüft die Liste und bestätigt. Danach gibt er das ZIP von Hand weiter.
+3. **Importieren und bewerten:** In der App «ZIP importieren». Der Vergleich ist reine Logik ohne KI, jede Regel nennt ihre Quelle.
+4. **Befunde wählen:** Die wichtigsten Befunde für das Gespräch bestimmen, begründete Abweichungen akzeptieren.
+5. **Zeigen und abgeben:** Präsentation am Bildschirm, «Eine Seite» für das erste Gespräch, «Voller Bericht» mit allen Quellen.
 
 ## Installieren
 
-Fertige Pakete gibt es mit der ersten Version unter [Releases](https://github.com/guykru/Assessment-Assistent/releases). Sie sind noch ohne Zertifikat, deshalb warnt das System beim ersten Start.
+Fertige Pakete gibt es mit der ersten Version unter [Releases](https://github.com/guykru/Assessment-Assistent/releases). Sie sind noch ohne Zertifikat, deshalb warnt das System beim ersten Start. Was bis dahin fehlt, steht in [docs/ABNAHME.md](docs/ABNAHME.md).
 
-- **Windows:** Die Datei `.msi` öffnen, Administratorrechte sind nicht nötig. Bei der Warnung «Weitere Informationen» und «Trotzdem ausführen» wählen. Danach steht die App im Startmenü
-- **Mac:** Das ZIP öffnen (`mac-arm64` für Apple-Chip, `mac-x64` für Intel) und die App in den Ordner «Programme» ziehen. Nach dem ersten Öffnen und der Warnung: Systemeinstellungen, «Datenschutz & Sicherheit», «Dennoch öffnen» ([Anleitung von Apple](https://support.apple.com/de-ch/102445))
-- **Docker:** siehe [docker/LIESMICH.md](docker/LIESMICH.md)
+| System | So geht es |
+|---|---|
+| Windows | Die Datei `.msi` öffnen, Administratorrechte sind nicht nötig. Bei der Warnung «Weitere Informationen» und «Trotzdem ausführen» wählen. Danach steht die App im Startmenü |
+| Mac | Das ZIP öffnen (`mac-arm64` für Apple-Chip, `mac-x64` für Intel) und die App in den Ordner «Programme» ziehen. Nach dem ersten Öffnen und der Warnung: Systemeinstellungen, «Datenschutz & Sicherheit», «Dennoch öffnen» ([Anleitung von Apple](https://support.apple.com/de-ch/102445)) |
+| Docker | Siehe [docker/LIESMICH.md](docker/LIESMICH.md) |
 
-Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.1:5090`. Sie ist nur vom eigenen Gerät aus erreichbar. Beenden: «App beenden» unten in der Seitenleiste.
+Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.1:5090`. Sie ist nur vom eigenen Gerät aus erreichbar.
 
-- **Updates:** Einstellungen, «Updates». Sie kommen auf Klick von GitHub. Einrichtung für uns: [docs/UPDATES.md](docs/UPDATES.md)
+- **Ausprobieren:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
+- **Beenden:** «App beenden» unten in der Seitenleiste
+- **Updates:** Einstellungen, «Updates». Sie kommen auf Klick von GitHub. Einrichtung für uns und Hinweis für den Mac: [docs/UPDATES.md](docs/UPDATES.md)
 - **Akten:** `akten.db` im Ordner `AssessmentAssistent`, unter Windows in `%LOCALAPPDATA%`, auf dem Mac in `~/Library/Application Support`. Sie bleiben, auch wenn die App entfernt wird
-- **Demo-Modus:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
-- **Regeln:** Bisher 44 Regeln zu Ereignissen (25 für Worker, 19 für gewöhnliche Server), 47 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 16 zu Entra ID, siehe `regeln/LIESMICH.md`
-- **Kundenakte:** Vier Reiter. «Überblick» sagt in einem Satz, wie es steht, was zuerst zu tun ist und was noch fehlt. «Befunde» fasst Abweichungen zu Aufgaben zusammen und «Nicht prüfbar» nach Grund, umschaltbar auf «Einzeln». «Systeme» zeigt, was gelesen ist, und führt zu Umgebung, Programmen, Betrieb und Ereignissen. «Bericht» führt durch Auswahl, Gespräch und Berichte. «Verwalten» rechts enthält Weitergeben, Importe und Löschen. Akten aus früheren Versionen zeigen die Werte in Worten erst nach «Neu bewerten»
-- **Ereignisse im Detail:** Zeitpunkte, betroffene Systeme, Bedeutung des Codes laut Microsoft und bei Abstürzen von Outlook das wahrscheinlich beteiligte Add-in, nie als Beweis. Bei Neustarts, Diensten, VDA und Schadsoftware dazu die gemeinsame Ursache und genaue Schritte. Dafür braucht es den Sammler ab 1.9, für Ereignisse von gewöhnlichen Servern ab 1.10. Mit Office auf Deutsch braucht es für Datei und Ladezeit der Add-ins den Sammler ab 1.11
-- **Muster in Ereignissen:** Ob ein Ereignis regelmässig, kurz nach dem Start, einmal je Benutzer oder kurz nach der Aktualisierung der Gruppenrichtlinien kommt, mit Zeitstrahl. Ein Muster ist eine Beobachtung, kein Beweis. Für den Bezug zu Richtlinien und für nicht übernommene Einstellungen braucht es den Sammler ab 1.13
-- **Übrige Befunde im Detail:** Woher ein abweichender Wert bei Defender und FSLogix kommt (Richtlinie, Intune, lokal), Vergleich der Systeme, betroffene Konten mit ihren weiteren Befunden, genaue Schritte mit Prüfbefehl und Risiko. Die Liste ist nach Schwere, Aufwand und Anzahl Systeme sortiert. Für die Herkunft braucht es den Sammler ab 1.12, für den Namen der Gruppenrichtlinie ein ZIP des Verwaltungsservers
-- **Berichte:** «Eine Seite» für das erste Gespräch und «Voller Bericht», je als PDF und als Word. Sie entstehen auf Klick und bleiben nicht in der App. Schriften und Bibliotheken: [LIZENZEN.txt](src/AssessmentAssistent/LIZENZEN.txt)
-- **Präsentation:** In der Kundenakte unter «Bericht», sobald die Befunde gewählt sind. Öffnet ein eigenes Fenster ohne Menü und ohne Namen anderer Kunden, Server oder Konten. Beim Teilen des Bildschirms nur dieses Fenster teilen, die App daneben zeigt alle Kundennamen. Ihre Begründungen zu akzeptierten Abweichungen sieht der Kunde wörtlich
-- **Akte weitergeben:** In der Kundenakte unter «Verwalten» entsteht eine verschlüsselte Datei `.akte`. Die andere Person liest sie unter «ZIP importieren» ein. Das Passwort auf einem anderen Weg weitergeben, ohne Passwort lässt sich die Datei nicht öffnen. Danach nur an einem Ort weiterarbeiten: Zwei Stände lassen sich nicht zusammenführen
-- **Umgebung:** In der Kundenakte unter «Systeme», «Umgebung»: Support-Ende, Unterschiede zwischen den Workern, Zertifikate, Teams und Edge, möglicher Ballast. Jede Auswertung lässt sich für den vollen Bericht abwählen. Termine und Kandidaten: `listen/LIESMICH.md`
-- **Programme:** In der Kundenakte unter «Systeme», «Programme»: bekannte Sicherheitslücken, nicht geprüfte Programme, neuere Versionen. Zuerst unter Einstellungen die Sicherheitsliste laden, danach die Akte neu bewerten. Die App lädt immer die ganze Liste von GitHub und überträgt nichts über Kunden. Geprüft werden 16 Produkte, bei vier weiteren gibt es nur den Hinweis auf eine neuere Version. «Keine Lücke gefunden» heisst nicht, dass alles sicher ist. Der volle Bericht nennt Server mit offenen Lücken, ihn nur verschlüsselt weitergeben
-- **Betrieb:** In der Kundenakte unter «Systeme», «Betrieb»: Anmeldedauer nach Phasen, Auslastung der Worker, FSLogix-Container. Die Daten liefert der Sammler im Modus «Verwaltungsserver». Er braucht dazu eine Leserolle in Citrix und ein Leserecht auf die Freigabe der Container
-- **Active Directory:** Der Sammler liest es im Modus «Verwaltungsserver», wenn der Kunde es nicht abwählt. ZIP, App und voller Bericht nennen die Namen auffälliger Konten, «Eine Seite» und die KI-Hinweise nie. Gelesen wird die Domäne des Kontos, das den Sammler startet. Mehrere Domänen: je Domäne einmal starten. Bewertet wird erst, wenn auch ein gelesener Worker in der Akte liegt. Gruppenrichtlinien liegen im ZIP. Die App nennt damit, welche Richtlinie eine Einstellung zu Defender oder FSLogix setzt, bewertet sie sonst aber nicht
-- **Entra ID:** Eigener Modus des Sammlers, auf einem Gerät mit Internet und den schon installierten Modulen von Microsoft Graph. Der Kunde meldet sich an, der Sammler liest nur. Nötige Zustimmung und Rolle: Seite «Sammler» in der App. Konten nennt er nur, wenn sie globale Administratoren, Gäste oder synchronisiert sind und hohe Rechte haben. Bewertet wird auch hier erst mit einem gelesenen Worker. Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Noch nie an einem echten Mandanten gelaufen
-- **KI-Hinweise:** Zu Ereignissen ohne geprüfte Regel holt die App auf Klick eine Vermutung von Claude (Anthropic). Übertragen werden nur Quelle und ID, erst nach Zustimmung des Kunden. Der Schlüssel aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys) kommt unter Einstellungen, «KI-Hinweise», verschlüsselt auf das Gerät. Jeder Hinweis kostet Guthaben, rund 3 US-Cent (eigene Schätzung)
-- **KI-Analyse:** Zu einem Befund über Ereignisse sucht Claude auf Klick nach möglichen Ursachen, Nachfragen sind möglich. Dafür braucht es eine eigene Zustimmung des Kunden unter «Verwalten». Vor jeder Übertragung zeigt die App den genauen Inhalt: Anzahl, Zeitpunkte, Versionen, Codes und Programme, Namen von Servern und unbekannten Programmen sind ersetzt, einzelne Programmnamen kann der Berater freigeben. Nachfragen gehen als freier Text mit, ohne die Namen aus der Akte. «An die KI übertragen» listet alles auf, was hinausging. In den vollen Bericht kommt eine Analyse erst, wenn der Berater sie übernimmt
 - **Startet die App nicht:** Der Grund steht in `app.log` im Ordner mit den Akten
+
+## Der Sammler
+
+Der Sammler ist ein lesbares PowerShell-Skript für Windows PowerShell 5.1. Er **ändert nichts, installiert nichts und überträgt keine gesammelten Daten**. Er zeigt zuerst, was er lesen wird, und beginnt erst nach der Bestätigung.
+
+Das Paket stellt die App bereit, mit Prüfsumme und Anleitung für den Kunden:
+
+![Seite «Sammler bereitstellen» mit Paket und Prüfsumme](docs/bilder/readme/app-sammler.png)
+
+### Starten
+
+1. Das ZIP ganz entpacken, zum Beispiel nach `C:\Temp\Sammler`.
+2. Die Prüfsumme vergleichen: `Get-FileHash .\Sammler.ps1`
+3. `Sammler-starten.cmd` doppelklicken. Mit «Als Administrator ausführen» werden auch die Ausschlüsse von Defender und die Version von Teams lesbar.
+4. Modus wählen, Liste prüfen, «Lesen starten».
+
+Ohne Fenster geht es im Textmodus, zum Beispiel:
+
+```
+Sammler-starten.cmd -Textmodus -Modus Worker -Tage 14
+Sammler-starten.cmd -Textmodus -Modus Verwaltungsserver -Systeme ctx-w001,files01
+```
+
+Alle Angaben und Voraussetzungen stehen in [sammler/LIESMICH.txt](sammler/LIESMICH.txt), das Signieren in [sammler/SIGNIEREN.txt](sammler/SIGNIEREN.txt).
+
+### Drei Modi
+
+| Modus | Wo | Was er liest | Nötig ist |
+|---|---|---|---|
+| Citrix-Worker | Auf einem Worker | Defender, FSLogix, Versionen und Programme, Zertifikate, Teams und Edge, Dienste und Autostart, Dauer der Gruppenrichtlinien, Ereignisse der letzten 1 bis 30 Tage | Für einzelne Werte Administratorrechte |
+| Verwaltungsserver | Auf einem Server mit der Gruppenrichtlinienverwaltung | Je nach Wahl: andere Server und Worker, Active Directory, Gruppenrichtlinien, Citrix (Anmeldedauer, Auslastung), Zahlen zu FSLogix-Containern | Leserolle in Citrix, Leserecht auf die Freigabe der Container. Für andere Systeme WinRM und Administratorrechte dort |
+| Entra ID | Auf einem Gerät mit Internet | Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte und Administratoren | Modul `Microsoft.Graph.Authentication`, Rolle «Globaler Leser», einmalige Zustimmung |
+
+- **Zentral lesen:** Der Verwaltungsserver liest bis zu 500 andere Systeme in einem Lauf. Er schlägt sie aus Active Directory und vom Delivery Controller vor, gewählt ist zuerst nichts. Fehlende Systeme lassen sich einzeln nachholen
+- **Dieser Server:** Der Verwaltungsserver selbst wird nur mit dem Häkchen «Dieser Server» gelesen
+- **Active Directory:** Gelesen wird die Domäne des Kontos, das den Sammler startet. Mehrere Domänen: je Domäne einmal starten. Der Kunde kann den Punkt abwählen
+- **Entra ID:** Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Noch nie an einem echten Mandanten gelaufen
+
+### Was der Kunde weitergibt
+
+Im Ordner des Sammlers entstehen zwei Dateien:
+
+- `<System>_<Datum>.zip` mit Servernamen und Einstellungen. Mit Active Directory und Entra ID enthält es auch die Namen betroffener Konten
+- `Testbericht_<Datum>.txt` mit dem Ablauf, ohne Namen und Werte. Er hilft, wenn etwas fehlt
+
+Aus Ereignissen kommen keine Benutzernamen, Texte und Dokumentnamen ins ZIP. Kennwörter und private Schlüssel nimmt der Sammler nicht mit.
+
+### Welche Version es braucht
+
+Die App liest auch ZIP älterer Sammler. Dann fehlen einzelne Angaben:
+
+| Sammler ab | Neu dabei |
+|---|---|
+| 1.9 | Einzelheiten zu Ereignissen |
+| 1.10 | Ereignisse von gewöhnlichen Servern |
+| 1.11 | Datei und Ladezeit der Outlook-Add-ins mit Office auf Deutsch |
+| 1.12 | Herkunft der Werte von Defender und FSLogix |
+| 1.13 | Bezug zu Gruppenrichtlinien, nicht übernommene Einstellungen |
+
+## Die App
+
+### Kundenakte
+
+«Überblick» sagt in einem Satz, wie es steht, was zuerst zu tun ist und was noch fehlt.
+
+![Überblick einer Kundenakte mit Fazit und den drei wichtigsten Aufgaben](docs/bilder/readme/app-ueberblick.png)
+
+| Reiter | Inhalt |
+|---|---|
+| Überblick | Fazit, nächste Aufgaben, Stand je Bereich |
+| Befunde | Abweichungen nach Aufgabe oder einzeln, «Nicht prüfbar» nach Grund |
+| Systeme | Was gelesen ist, dazu Umgebung, Programme, Betrieb und Ereignisse |
+| Bericht | Auswahl, Präsentation und Berichte |
+| Verwalten | Akte weitergeben, Importe, Zustimmungen, Löschen |
+
+Akten aus früheren Versionen zeigen die Werte in Worten erst nach «Neu bewerten».
+
+### Befunde und Aufgaben
+
+Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben zusammen. Die Liste ist nach Schwere, Aufwand und Anzahl Systeme sortiert.
+
+![Befunde nach Aufgaben mit den nächsten Schritten](docs/bilder/readme/app-aufgaben.png)
+
+Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers.
+
+Bisher gibt es 122 Regeln: 44 zu Ereignissen (25 für Worker, 19 für gewöhnliche Server), 47 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 16 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
+
+### Ereignisse
+
+Zu Abstürzen, Neustarts, Diensten, VDA und Schadsoftware zeigt die App Zeitpunkte, betroffene Systeme, die Bedeutung des Codes laut Microsoft und die wahrscheinlich gemeinsame Ursache. Bei Abstürzen von Outlook nennt sie das wahrscheinlich beteiligte Add-in, nie als Beweis.
+
+![Befund «Unerwarteter Neustart» mit wahrscheinlich beteiligter Ursache](docs/bilder/readme/app-ereignis.png)
+
+**Muster:** Die App erkennt, ob ein Ereignis regelmässig, kurz nach dem Start, einmal je Benutzer oder kurz nach der Aktualisierung der Gruppenrichtlinien kommt, und zeigt es auf einem Zeitstrahl. Ein Muster ist eine Beobachtung, kein Beweis.
+
+### Umgebung, Programme und Betrieb
+
+Diese Seiten stehen in der Kundenakte unter «Systeme». Jede Auswertung lässt sich für den vollen Bericht abwählen.
+
+- **Umgebung:** Support-Ende, Unterschiede zwischen den Workern, Zertifikate, Teams und Edge, möglicher Ballast. Termine und Kandidaten: [listen/LIESMICH.md](listen/LIESMICH.md)
+- **Programme:** Bekannte Sicherheitslücken, nicht geprüfte Programme, neuere Versionen. Zuerst unter Einstellungen die Sicherheitsliste laden, danach die Akte neu bewerten. Geprüft werden 16 Produkte, bei vier weiteren gibt es nur den Hinweis auf eine neuere Version. «Keine Lücke gefunden» heisst nicht, dass alles sicher ist
+
+![Programme mit bekannten Sicherheitslücken](docs/bilder/readme/app-programme.png)
+
+- **Betrieb:** Anmeldedauer nach Phasen, Auslastung der Worker, FSLogix-Container. Die Daten liefert der Sammler im Modus «Verwaltungsserver»
+
+![Betrieb mit Anmeldedauer nach Phasen und Zahlen zu den FSLogix-Containern](docs/bilder/readme/app-betrieb.png)
+
+### KI, nur auf Klick
+
+Der Vergleich mit den Regeln kommt ohne KI aus. Auf Klick und nach Zustimmung des Kunden fragt die App Claude von Anthropic. Die Antwort ist immer als «KI-Vermutung, nicht geprüft» bezeichnet.
+
+![KI-Analyse zu einem Befund, als nicht geprüft gekennzeichnet](docs/bilder/readme/app-ki-analyse.png)
+
+- **KI-Hinweise:** Eine mögliche Ursache zu Ereignissen ohne geprüfte Regel. Übertragen werden nur Quelle und ID. Ein Hinweis kostet rund 3 US-Cent (eigene Schätzung)
+- **KI-Analyse:** Mögliche Ursachen zu einem Befund über Ereignisse, Nachfragen sind möglich. Dafür braucht es eine eigene Zustimmung des Kunden unter «Verwalten». Vor jeder Übertragung zeigt die App den genauen Inhalt. Namen von Servern und unbekannten Programmen sind ersetzt, einzelne Programmnamen kann der Berater freigeben. Nachfragen gehen als freier Text mit, ohne die Namen aus der Akte
+- **Kontrolle:** «An die KI übertragen» listet alles auf, was hinausging. In den vollen Bericht kommt eine Analyse erst, wenn der Berater sie übernimmt
+- **Schlüssel:** Aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys), unter Einstellungen, «KI-Hinweise». Er liegt verschlüsselt auf dem Gerät. Für Docker siehe [docker/LIESMICH.md](docker/LIESMICH.md)
+
+### Berichte und Präsentation
+
+![Reiter «Bericht» mit Auswahl, Präsentation und den zwei Berichten](docs/bilder/readme/app-bericht.png)
+
+«Eine Seite» ist für das erste Gespräch, «Voller Bericht» enthält alle Bereiche mit Quellen und Lücken. Beide gibt es als PDF und als Word. Sie entstehen auf Klick und bleiben nicht in der App.
+
+| Eine Seite | Voller Bericht, Titelseite |
+|---|---|
+| ![Bericht «Eine Seite» mit drei Befunden](docs/bilder/readme/bericht-eine-seite.png) | ![Titelseite des vollen Berichts](docs/bilder/readme/bericht-voller-bericht.png) |
+
+Die Präsentation öffnet ein eigenes Fenster ohne Menü und ohne Namen anderer Kunden, Server oder Konten.
+
+![Präsentation der wichtigsten Befunde](docs/bilder/readme/app-praesentation.png)
+
+- **Bildschirm teilen:** Nur das Fenster der Präsentation teilen, die App daneben zeigt alle Kundennamen
+- **Begründungen:** Die Begründungen zu akzeptierten Abweichungen sieht der Kunde wörtlich
+- **Vertraulich:** Der volle Bericht nennt auffällige Konten und Server mit offenen Lücken. Ihn nur verschlüsselt weitergeben. «Eine Seite» nennt keine Konten
+
+### Akte weitergeben
+
+Unter «Verwalten» entsteht eine verschlüsselte Datei `.akte`. Die andere Person liest sie unter «ZIP importieren» ein. Das Passwort auf einem anderen Weg weitergeben, ohne Passwort lässt sich die Datei nicht öffnen. Danach nur an einem Ort weiterarbeiten: Zwei Stände lassen sich nicht zusammenführen.
+
+## Daten und Internet
+
+Akten bleiben auf dem Gerät. Ins Internet gehen nur diese Verbindungen:
+
+| Verbindung | Wann | Was hinausgeht |
+|---|---|---|
+| Sammler zu Microsoft | Nur im Modus «Entra ID», nach der Anmeldung des Kunden | Lesende Abfragen, keine gesammelten Daten |
+| App zu GitHub, Updates | Auf Klick | Nichts über Kunden |
+| App zu GitHub, Sicherheitsliste | Auf Klick | Nichts über Kunden, geladen wird immer die ganze Liste |
+| App zu Anthropic | Auf Klick, nach Zustimmung des Kunden | Bei Hinweisen Quelle und ID, bei Analysen der vorher angezeigte Inhalt |
 
 ## Entwickeln
 
-Nötig ist das [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0).
+Nötig ist das [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0). Konzept und Pläne liegen unter `docs/superpowers/`.
 
 ```
 dotnet run --project src/AssessmentAssistent
 ```
 
-## Tests
+### Tests
 
 ```
 dotnet test tests/AssessmentAssistent.Tests
@@ -48,6 +204,16 @@ dotnet build src/AssessmentAssistent
 cd tests/ui && npm install && npx playwright install chromium && node durchlauf.js
 ```
 
-Was vor der ersten Version noch fehlt: [docs/ABNAHME.md](docs/ABNAHME.md).
+### Bilder erneuern
+
+Nach sichtbaren Änderungen die Bilder dieser Seite neu aufnehmen. Der Ablauf startet die App mit leerem Datenordner im Demo-Modus:
+
+```
+cd tests/ui && node readme-bilder.js
+```
+
+### Pakete
 
 Pakete für Windows, Mac und Docker baut der Ablauf «Pakete» bei GitHub, von Hand gestartet oder mit dem Label `pakete` am Pull Request.
+
+Schriften und Bibliotheken: [LIZENZEN.txt](src/AssessmentAssistent/LIZENZEN.txt)
