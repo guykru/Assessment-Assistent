@@ -127,6 +127,10 @@ try {
         Write-Host "    Auslagerungsdateien: $(@($zustand.Auslagerung).Count), fest: $(@($zustand.Auslagerung | Where-Object { $_.Fest }).Count)"
         Remove-Job $auftrag -Force
     }
+    # Kontrolle: Das Ziel liest nur die verlangten Bereiche
+    $auftrag = Start-Ziel 'localhost' 'Server' 1 'Ziel' 'version,zustand'; $null = Wait-Job $auftrag -Timeout 300
+    $e = $null; try { $e = @(Receive-Job $auftrag)[0] | ConvertFrom-Json } catch { Write-Host "Fehler: $($_.FullyQualifiedErrorId)" }
+    Pruefe 'Ziel liest nur die verlangten Bereiche' ((@($e.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'version,zustand'); Remove-Job $auftrag -Force
     # Verbindungen: ein offener und ein geschlossener Port auf diesem Rechner, mit .NET Framework gemessen
     $offen = Get-Portstand '127.0.0.1' 5985; $zu = Get-Portstand '127.0.0.1' 9
     Pruefe "Verbindung: offener Port in $($offen.Millisekunden) ms, geschlossener ohne Antwort" ($offen.Erreichbar -and $offen.Millisekunden -lt 1000 -and -not $zu.Erreichbar -and $null -eq $zu.Millisekunden)
@@ -211,6 +215,19 @@ try {
     Pruefe 'Dieser Server: gewählt steht er zuoberst in der Liste' ((Get-Teil 'Liste').Children.Count -eq 6 -and (Get-Leseliste 'Verwaltungsserver' $script:Auftrag)[0].Titel -eq 'Dieser Server')
     Save-Bild '12-dieser-server' 900 930
     (Get-Teil 'Dieser').IsChecked = $false
+
+    # Kontrolle nach dem Beheben: der Auftrag, wie ihn die App schreibt
+    $ordner = Join-Path ([IO.Path]::GetTempPath()) "auftrag-$([guid]::NewGuid().ToString('N'))"; $null = New-Item -ItemType Directory -Path $ordner
+    Copy-Item -LiteralPath "$wurzel\sammler\tests\kontrolle.json" -Destination $ordner
+    $leer = @{ Modus = ''; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path }
+    $k = Get-MitKontrolle $leer $ordner $false; Remove-Item -LiteralPath $ordner -Recurse -Force
+    Pruefe "Kontrolle: Auftrag der App gelesen $($k.Hinderung)" ([bool]$k.Kontrolle)
+    $wahl = $script:Fenster; $vorher = $script:Auftrag; Initialize-Fenster $k
+    Pruefe 'Kontrolle: Fenster zeigt den Auftrag' ((Get-Teil 'Titel').Text -eq 'Kontrolle nach dem Beheben' -and (Get-Teil 'Liste').Children.Count -eq 2 -and (Get-Teil 'Auswahl').Visibility -eq 'Collapsed')
+    Save-Bild '14-kontrolle'
+    Klick (Get-Teil 'KontrolleWeg')
+    Pruefe 'Kontrolle: weggelassen führt zur normalen Auswahl' ((Get-Teil 'Titel').Text -eq 'Das wird auf MGMT-01 gelesen' -and (Get-Teil 'Auswahl').Visibility -eq 'Visible' -and (Get-Teil 'Verzeichnis').IsChecked)
+    $script:Fenster = $wahl; $script:Auftrag = $vorher
 
     # Vorab-Prüfung: Ping echt, Ergebnis nachgestellt
     Pruefe 'Vorab: Ping an diesen Rechner und an einen Namen ohne System' ((Test-Antwort 'localhost') -and -not (Test-Antwort 'gibt-es-nicht.muster.invalid'))

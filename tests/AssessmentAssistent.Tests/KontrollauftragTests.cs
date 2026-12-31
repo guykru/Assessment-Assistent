@@ -81,6 +81,17 @@ public sealed class KontrollauftragTests : IAsyncLifetime
         Assert.Equal("Mandant EntraId: entra", Kurz(a[1]));
     }
 
+    /// <summary>Dieselbe Datei liest der Test des Sammlers. Ändert sich hier etwas, muss auch er es verstehen.</summary>
+    [Fact]
+    public void Datei_ist_die_aus_dem_Vertrag_mit_dem_Sammler()
+    {
+        var ordner = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(ordner, "AssessmentAssistent.slnx"))) ordner = Path.GetDirectoryName(ordner)!;
+        var auftrag = new Kontrollauftrag("Verwaltungsserver", 1, 14, 9, [new("CTX-W001", "Worker", ["defender", "version"]), new("MGMT-01", "Verwaltungsserver", ["ad"])], []);
+        Assert.Equal(File.ReadAllText(Path.Combine(ordner, "sammler", "tests", "kontrolle.json")).ReplaceLineEndings("\n").Trim(),
+            System.Text.Encoding.UTF8.GetString(auftrag.AlsDatei(new(2027, 1, 5))).ReplaceLineEndings("\n"));
+    }
+
     [Fact]
     public async Task Datei_nennt_den_Kunden_nicht_und_liegt_im_Paket()
     {

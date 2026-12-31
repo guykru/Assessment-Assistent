@@ -1,0 +1,23 @@
+{
+  "Format": 1,
+  "Erstellt": "2027-01-05",
+  "Modus": "Verwaltungsserver",
+  "Tage": 14,
+  "Systeme": [
+    {
+      "Name": "CTX-W001",
+      "Rolle": "Worker",
+      "Bereiche": [
+        "defender",
+        "version"
+      ]
+    },
+    {
+      "Name": "MGMT-01",
+      "Rolle": "Verwaltungsserver",
+      "Bereiche": [
+        "ad"
+      ]
+    }
+  ]
+}
