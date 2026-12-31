@@ -27,12 +27,12 @@ public sealed class EinstellungsregelnTests
         Assert.Empty(Satz.Fehler);
         Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer is ["verwaltungsserver"]));
         Assert.Equal(16, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
-        Assert.Equal((26, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
+        Assert.Equal((26, 15, 6, 5), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version"), Regeln.Count(r => r.Bereich == "zustand")));
     }
 
     [Fact]
     public void Diese_Regeln_gelten_auch_fuer_Server() => Assert.Equal(
-        [.. Enumerable.Range(1, 26).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
+        [.. Enumerable.Range(1, 26).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "SYS-001", "SYS-003", "SYS-004", "SYS-005", "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
 
     [Fact]
     public void Texte_fuer_Server_reden_nicht_nur_von_Workern()
@@ -48,7 +48,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Jede_Regel_nennt_Schritte_und_Aufwand()
     {
-        Assert.Equal(78, Regeln.Count());
+        Assert.Equal(83, Regeln.Count());
         Assert.All(Regeln, r => { Assert.InRange(r.Schritte?.Count ?? 0, 2, 4); Assert.NotNull(r.Aufwand); });
         Assert.All(Satz.Regeln.Where(r => r.Ereignis is not null), r => Assert.Null(r.Aufwand));
         // Was der Berater liest, passt auf eine Bildschirmbreite oder zwei
@@ -60,7 +60,7 @@ public sealed class EinstellungsregelnTests
     public void Verweise_in_Schritten_stimmen()
     {
         var ids = Satz.Regeln.Select(r => r.Id).ToHashSet();
-        Assert.All(Regeln, r => Assert.All(System.Text.RegularExpressions.Regex.Matches(string.Join(" ", r.Schritte!), @"\b(DEF|FSL|VER|AD|ENT|EVT)-\d{3}\b"), m => Assert.Contains(m.Value, ids)));
+        Assert.All(Regeln, r => Assert.All(System.Text.RegularExpressions.Regex.Matches(string.Join(" ", r.Schritte!), @"\b(DEF|FSL|VER|AD|ENT|EVT|SYS)-\d{3}\b"), m => Assert.Contains(m.Value, ids)));
     }
 
     [Fact]
@@ -374,7 +374,7 @@ public sealed class EinstellungsregelnTests
 
     [Fact]
     public void Eigener_Schwellenwert_ist_als_Erfahrungswert_ausgewiesen() =>
-        Assert.Equal(["DEF-018", "DEF-022"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
+        Assert.Equal(["DEF-018", "DEF-022", "SYS-002", "SYS-004", "SYS-005"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
 
     /// <summary>Läuft ein anderer Virenschutz, sagt die Einstellung von Defender nichts über den Schutz.</summary>
     [Fact]

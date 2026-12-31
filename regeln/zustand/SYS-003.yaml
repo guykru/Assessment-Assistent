@@ -1,0 +1,23 @@
+id: SYS-003
+titel: Neustart steht aus
+bereich: zustand
+gilt_fuer: [citrix-worker, server]
+pfad: zustand/Neustart/Aussteht
+vergleich: gleich
+sollwert: false
+anzeige:
+  name: Ausstehender Neustart
+  werte: { 'true': ja, 'false': nein }
+schwere: mittel
+begruendung: Windows wartet nach Updates oder nach Änderungen an seinen Komponenten auf einen Neustart. Erst danach sind sie abgeschlossen und wirken ganz.
+massnahme: Das System zu einem passenden Zeitpunkt neu starten.
+schritte:
+  - 'Einen Zeitpunkt wählen, an dem niemand arbeitet. Worker vorher in den Wartungsmodus setzen.'
+  - 'Das System neu starten.'
+  - 'Bei Workern aus einem Abbild steckt der ausstehende Neustart meist im Abbild: Das Abbild nach den Updates neu starten und neu verteilen.'
+  - 'Mit dem Sammler neu lesen. Bleibt der Punkt offen, im Verlauf der Windows-Updates nach einem gescheiterten Update suchen.'
+risiko: 'Der Neustart beendet Sitzungen und Dienste. Bei Servern die Reihenfolge mit den Anwendungen abstimmen.'
+pruefbefehl: "Get-Item 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired', 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Component Based Servicing\\RebootPending' -ErrorAction SilentlyContinue"
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/powershell/dsc/reference/resources/microsoft/windows/rebootpending/?view=dsc-3.0
+stand_der_quelle: 2026-12-24

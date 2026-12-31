@@ -44,7 +44,7 @@ const STAND = { ImportOffen: 'Import offen', InBewertung: 'In Bewertung', Berich
 const STATUS = { Abweichend: 'Abweichend', Erfuellt: 'Erfüllt', NichtPruefbar: 'Nicht prüfbar', NichtAnwendbar: 'Nicht anwendbar' };
 const SCHWERE = { Hoch: 'hoch', Mittel: 'mittel', Tief: 'tief' };
 const RANG = Object.keys(SCHWERE);
-const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', programm: 'Programme', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
+const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', zustand: 'Zustand', programm: 'Programme', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
 const MODUS = { Worker: 'Worker', Verwaltungsserver: 'Verwaltungsserver', EntraId: 'Entra ID' };
 
 /** «2026-12-26T09:00:00» wird «26.12.2026», ohne Umrechnung in eine andere Zeitzone. */

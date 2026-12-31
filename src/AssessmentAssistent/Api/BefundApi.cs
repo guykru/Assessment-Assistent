@@ -90,7 +90,7 @@ public static class BefundApi
                     Name = Worte.Name(b.Ergebnis.Regel, heutige.GetValueOrDefault(b.Ergebnis.Regel.Id)), GelesenWorte = Worte.Gelesen(b.Ergebnis), SollWorte = b.Ergebnis.Regel.Pruefung is null ? null : Worte.Soll(b.Ergebnis.Regel),
                     b.Ergebnis.Auffaellig, b.Ergebnis.Weggelassen,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
-                    b.Ergebnis.Herkunft, WeitereBefunde = konten.GetValueOrDefault(b.Ergebnis.Regel.Id),
+                    b.Ergebnis.Herkunft, b.Ergebnis.Zustand, b.Ergebnis.Zustandsbezug, b.Ergebnis.ZustandBei, WeitereBefunde = konten.GetValueOrDefault(b.Ergebnis.Regel.Id),
                     FuerServer = b.Ergebnis.Regel.NurServer, b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, b.Ergebnis.Regel.NurServer ? server : worker) : null,
                     Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart, v.Dotnet, v.Dotnetfehler,
                         Ursache = Codeart(b.Ergebnis.Regel) is { } art ? Code(b.Ergebnis.Regel, art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),

@@ -1,0 +1,23 @@
+id: SYS-001
+titel: Laufwerk C ist fast voll
+bereich: zustand
+gilt_fuer: [citrix-worker, server]
+pfad: zustand/System/FreiProzent
+vergleich: mindestens
+sollwert: 10
+anzeige:
+  name: Freier Platz auf dem Laufwerk von Windows
+  einheit: ['%', '%']
+schwere: mittel
+begruendung: Microsoft empfiehlt 10 bis 15 Prozent freien Platz auf der Festplatte. Fehlt er, scheitern Updates und Programme, und die Auslagerungsdatei kann nicht wachsen.
+massnahme: Unnötiges entfernen oder das Laufwerk vergrössern.
+schritte:
+  - 'In den Einstellungen unter «System > Speicher» nachsehen, was den Platz belegt.'
+  - 'Alte Benutzerprofile, Protokolle und temporäre Dateien entfernen. Mit der Datenträgerbereinigung auch alte Updates.'
+  - 'Reicht das nicht, das Laufwerk vergrössern.'
+  - 'Bei Workern aus einem Abbild das Abbild bereinigen oder vergrössern und neu verteilen. Sonst ist der Platz nach dem Neustart wieder belegt.'
+risiko: 'Gelöschte Dateien und Profile sind weg. Vorher klären, ob sie noch jemand braucht.'
+pruefbefehl: "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID, Size, FreeSpace"
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/stop-code-error-troubleshooting
+stand_der_quelle: 2026-12-29

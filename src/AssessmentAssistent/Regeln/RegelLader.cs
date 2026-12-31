@@ -20,7 +20,7 @@ public static partial class RegelLader
 
     private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
 
-    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
+    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "zustand", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig(Bewerter.Worker, Bewerter.Server, "verwaltungsserver", "entra-id");
     private static readonly Dictionary<string, bool> JaNein = new() { ["true"] = true, ["false"] = false };
     private static readonly Dictionary<string, bool> Ab = new() { ["1"] = true, ["schwelle"] = false };
@@ -126,7 +126,7 @@ public static partial class RegelLader
     private static string? LiesPruefbefehl(Dictionary<string, YamlNode> f) => Text(f, "pruefbefehl") is not { } befehl ? null
         : NurLesend().IsMatch(befehl) && !Aendernd().IsMatch(befehl) ? befehl : throw new Ungueltig("Feld pruefbefehl darf nur lesen");
 
-    [GeneratedRegex(@"^\(?(Get-|Search-ADAccount |gpresult |dsregcmd )")]
+    [GeneratedRegex(@"^\(?(Get-|Search-ADAccount |w32tm /query /status$|gpresult |dsregcmd )")]
     private static partial Regex NurLesend();
 
     [GeneratedRegex(@"\b(Set|Remove|Add|New|Disable|Enable|Clear|Invoke|Start|Stop|Update|Out|Export|Reset|Restart|Unlock|Move|Rename)-|[;>&`]", RegexOptions.IgnoreCase)]
@@ -166,7 +166,7 @@ public static partial class RegelLader
         if (ziele.Distinct().Count() < ziele.Count) throw new Ungueltig("Feld gilt_fuer nennt einen Wert doppelt");
         if (ziele.Count > 1 && ziele.Any(z => z is not (Bewerter.Worker or Bewerter.Server))) throw new Ungueltig("gilt_fuer als Liste geht nur für citrix-worker und server");
         // Mehr liest der Sammler auf einem gewöhnlichen Server nicht.
-        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender, version oder ereignis");
+        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Zustand.Bereich or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender, version, zustand oder ereignis");
         return ziele;
     }
 

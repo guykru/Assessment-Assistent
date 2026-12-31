@@ -13,7 +13,9 @@ public sealed record Vergleichsbild(int Worker, int Gleich, IReadOnlyList<Unters
 /// <summary>Vergleicht Worker untereinander, die gleich eingerichtet sein sollten. Kein Urteil, welcher Wert richtig ist.</summary>
 public static class Unterschiede
 {
-    private static readonly (string Name, string Titel)[] Bereiche = [("version", "Versionen"), ("fslogix", "FSLogix"), ("defender", "Defender")];
+    private static readonly (string Name, string Titel)[] Bereiche = [("version", "Versionen"), ("fslogix", "FSLogix"), ("defender", "Defender"), (Zustand.Bereich, Arbeitsspeicher)];
+
+    private const string Arbeitsspeicher = "Arbeitsspeicher";
 
     /// <param name="Feld">Ort in den Daten, um Lücken zu erkennen.</param>
     private sealed record Angabe(string Merkmal, string Feld, string Text);
@@ -27,7 +29,7 @@ public static class Unterschiede
         foreach (var (name, titel) in Bereiche)
         {
             if (!alle.Any(w => w.Bereiche.ContainsKey(name))) continue;
-            luecken.AddRange(alle.Where(w => !w.Bereiche.TryGetValue(name, out var b) || b.Status != Bereichsstand.Gelesen)
+            luecken.AddRange(alle.Where(w => !w.Bereiche.TryGetValue(name, out var b) || (name == Zustand.Bereich ? Zustand.ArbeitsspeicherGB(w) is null : b.Status != Bereichsstand.Gelesen))
                 .GroupBy(w => w.Bereiche.GetValueOrDefault(name)?.Grund is { Length: > 0 } g ? g : "nicht gelesen")
                 .Select(g => $"{titel}, {g.Key}{(g.Count() == alle.Length ? "" : ": " + string.Join(", ", g.Select(w => w.System)))}"));
             Vergleiche([.. alle.Where(w => w.Bereich(name) is not null)], name, w => Angaben(w, name), Fehlt(name));
@@ -63,7 +65,12 @@ public static class Unterschiede
     private static IEnumerable<Angabe> Angaben(SystemDaten w, string bereich)
     {
         var daten = w.Bereich(bereich);
-        if (bereich == "fslogix")
+        if (bereich == Zustand.Bereich)
+        {
+            // Platz, Uhr und Neustart ändern sich laufend. Nur die Ausstattung sagt etwas über die Einrichtung.
+            if (Zustand.ArbeitsspeicherGB(w) is { } gb) yield return new(Arbeitsspeicher, "ArbeitsspeicherMB", $"{gb} GB");
+        }
+        else if (bereich == "fslogix")
         {
             foreach (var schluessel in daten.Felder())
             {

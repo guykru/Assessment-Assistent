@@ -68,7 +68,7 @@ public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorke
 public sealed class Uebersicht(Datenbank db)
 {
     /// <summary>Alle Bereiche in der Reihenfolge der Oberfläche und der Berichte.</summary>
-    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Programmpruefung.Bereich, Ereignisse.Bereich, "ad", "entra"];
+    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Zustand.Bereich, Programmpruefung.Bereich, Ereignisse.Bereich, "ad", "entra"];
 
     public IReadOnlyList<Kundenkarte> Karten() => db.Lesen(v => (IReadOnlyList<Kundenkarte>)[.. Aktenablage.Alle(v).Select(a => Karte(v, a))]);
 
@@ -108,8 +108,8 @@ public sealed class Uebersicht(Datenbank db)
     public Stabilitaet? Stabilitaet(long akteId) => db.Lesen(v => Stabilitaet(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bewertungen.Aktuelle(v, akteId)?.Schwellen));
 
     internal static IReadOnlyList<Bereichszeile> Bereiche(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme) =>
-        // Bewertungen von früher kennen die Programme nicht. Ihre Berichte bleiben, wie sie sind.
-        [.. AlleBereiche.Where(x => x != Programmpruefung.Bereich || befunde.Any(b => b.Ergebnis.Regel.Bereich == x)).Select(bereich =>
+        // Bewertungen von früher kennen die Programme und den Zustand nicht. Ihre Berichte bleiben, wie sie sind.
+        [.. AlleBereiche.Where(x => x is not (Programmpruefung.Bereich or Zustand.Bereich) || befunde.Any(b => b.Ergebnis.Regel.Bereich == x)).Select(bereich =>
         {
             Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
             return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => Gelesen(bereich, s)), systeme.Count(s => Teilweise(bereich, s))) is var zeile && OhneFslogix(bereich, systeme) ? zeile with { Lage = Bereichslage.NichtInstalliert } : zeile;
