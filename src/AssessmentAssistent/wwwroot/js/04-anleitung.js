@@ -181,7 +181,7 @@ function anleitungsansicht(akte, x, auswertung) {
         for (const k of auswahl.children) k.setAttribute('aria-pressed', k.dataset.weg === name);
         grund.textContent = warum;
         const gpo = name === 'Gruppenrichtlinie' && x.herkunft?.gruppenrichtlinien?.length > 0;
-        feld.replaceChildren(...(weg ? [gpo && h('p', null, `Gelesen, dass ${guillemets(x.herkunft.gruppenrichtlinien)} diese Einstellung ${x.herkunft.gruppenrichtlinien.length === 1 ? 'setzt' : 'setzen'}. Zuerst mit «gpresult /h» bestätigen, dass die Richtlinie auf dem System wirkt.`),
+        feld.replaceChildren(...(weg ? [gpo && h('p', null, richtlinienweg(x.herkunft)),
           weg.punkte.length > 0 && schrittliste(weg.punkte), weg.befehl && befehl({ ...s, befehl: weg.befehl, art: weg.art })].flat(Infinity).filter(Boolean) : []));
       };
       const auswahl = h('div', { class: 'umschalter', role: 'group', 'aria-label': `Weg: ${s.titel}` }, s.wege.map(w => h('button', { type: 'button', 'data-weg': w.name, 'aria-pressed': 'false', click: () => {

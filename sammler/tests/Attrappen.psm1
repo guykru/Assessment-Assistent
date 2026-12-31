@@ -70,7 +70,7 @@ function Get-FremdeTypen($Quelltext, $Liste) {
 # Die Stellen mit Netzzugriff stehen wörtlich fest: nur GET, zum Delivery Controller ohne Umleitung. Vom Modul Microsoft Graph sind nur vier Befehle erlaubt
 function Get-FremdeAnfragen($Quelltext) {
     $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
-    $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList ''Ziel'', $Tage, $Vermutung -SessionOption $option -AsJob'
+    $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList $Art, $Tage, $Vermutung -SessionOption $option -AsJob'
     $option = 'New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer'
     $mg = @{ 'Connect-MgGraph -ContextScope Process -NoWelcome' = 'Connect-Mandant'; 'Get-MgContext' = 'Connect-Mandant'; 'Disconnect-MgGraph' = 'Disconnect-Mandant'
         'Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable' = 'Get-Graph' }
@@ -128,6 +128,20 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
     if ($ClassName -eq 'Win32_LogicalDisk') {
         $alle = @(@{ DeviceID = 'C:'; DriveType = 3; Size = [uint64]136365211648; FreeSpace = [uint64]4080009216; VolumeName = 'GEHEIM' }, @{ DeviceID = 'E:'; DriveType = 5; Size = [uint64]1; FreeSpace = [uint64]0 }) + @($script:lage.Laufwerke | Where-Object { $_ })
         return $alle | Where-Object { $Filter -ne 'DriveType=3' -or $_.DriveType -eq 3 } | ForEach-Object { New-Objekt $_ }
+    }
+    if ($ClassName -eq 'Win32_PingStatus') {
+        if ($Filter -notmatch "^Address='([^']+)' AND Timeout=1000$") { throw 'falsche Abfrage' }
+        $script:pings += $Matches[1]; $kurz = ($Matches[1] -split '\.')[0].ToUpper()
+        return New-Objekt @{ StatusCode = $(if ($script:lage.Ping -contains $kurz) { [uint32]0 } else { [uint32]11010 }) }
+    }
+    if ($ClassName -eq 'RSOP_GPO') {
+        if ($Namespace -ne 'root\rsop\computer') { throw 'falscher Namensraum' }
+        if ($script:lage.RsopLeer) { return }
+        New-Objekt @{ guidName = '{10000000-0000-0000-0000-00000000000A}'; name = 'GEHEIM'; enabled = $true; accessDenied = $false; filterAllowed = $true }
+        New-Objekt @{ guidName = '{20000000-0000-0000-0000-000000000000}'; enabled = $true; accessDenied = $true; filterAllowed = $true }
+        New-Objekt @{ guidName = '{30000000-0000-0000-0000-000000000000}'; enabled = $true; accessDenied = $false; filterAllowed = $false }
+        New-Objekt @{ guidName = '{40000000-0000-0000-0000-000000000000}'; enabled = $false; accessDenied = $false; filterAllowed = $true }
+        return New-Objekt @{ guidName = 'Local Group Policy'; enabled = $true; accessDenied = $false; filterAllowed = $true }
     }
     if ($ClassName -like 'Win32_PageFile*') { return $script:lage[$ClassName] | Where-Object { $_ } | ForEach-Object { New-Objekt $_ } }
     if ($ClassName -eq 'Win32_TerminalServiceSetting') { return New-Objekt @{ TerminalServerMode = [uint32]$(if ($script:lage.Einzelplatz) { 0 } else { 1 }) } }
@@ -233,6 +247,13 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
         if ($script:lage.SysvolLuecke) { $PSCmdlet.WriteError((New-Fehler 'DirUnauthorizedAccessError' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
         return $script:sysvol.Keys | ForEach-Object { New-Objekt @{ Name = 'x.xml'; FullName = "$p\$_" } }
     }
+    # Richtlinie 1 hat Werte, 2 nur einen Teil für Benutzer, 3 Einstellungen der Registry
+    if ($p -like '\\*\SYSVOL\*\Policies\{*') {
+        if ($script:lage.GpoGesperrt -and $p -like '*{2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
+        if ($script:lage.MachineGesperrt -and $p -like '*{1*\Machine') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+        $namen = switch -Wildcard ($p) { '*{1*\Machine' { 'Registry.pol' } '*{1*}' { 'Machine', 'User' } '*{2*}' { 'User' } '*{3*\Preferences' { 'Registry' } '*{3*\Machine' { 'Preferences', 'Scripts' } '*{3*}' { 'MACHINE', 'User' } }
+        return @($namen) | ForEach-Object { New-Objekt @{ Name = $_ } }
+    }
     if ($p -like '\\*\SYSVOL\*') {
         if ($script:lage.SysvolGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         New-Objekt @{ Name = 'PolicyDefinitions' }
@@ -258,10 +279,16 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
     } }
 
 # --- Active Directory ---
+$script:pings = @()
+function Get-Pings { $script:pings; $script:pings = @() }
+$script:gpofragen = @()
+function Get-Gpofragen { $script:gpofragen | Select-Object -Unique; $script:gpofragen = @() }
+$script:registryxml = '<RegistrySettings><Registry name="a"><GPOSettingOrder>1</GPOSettingOrder><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="LockedRetryCount" type="REG_DWORD" value="0000000C"/></Registry><Registry name="b" disabled="1"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Aus" value="1"/></Registry><Registry name="c"><GPOSettingOrder>3</GPOSettingOrder><Properties action="D" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Geloescht"/></Registry><Registry name="d"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Beispiel" name="Fremd" value="1"/></Registry><Registry name="leer"/><Registry name="e"><Filters/><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access\ProtectedFolders" name="D:\Daten\Hans Beispiel\GEHEIM" value="0"/></Registry></RegistrySettings>'
 $script:sysvol = @{}
 foreach ($n in 1..4) { $script:sysvol["{0000000$n-0000-0000-0000-000000000000}\User\Preferences\Drives\Drives.xml"] = '<Drives><Drive><Properties action="U" userName="GEHEIM" cpassword="' + @('GEHEIMPW', '', 'GEHEIMPW2', '')[$n - 1] + '"/></Drive></Drives>' }
 $script:sysvol['{00000001-0000-0000-0000-000000000000}\Machine\Preferences\Groups\Groups.xml'] = '<Groups><User><Properties cpassword="GEHEIMPW3"/></User></Groups>'
 function Get-Content { [CmdletBinding()] param($LiteralPath, [switch]$Raw, $Encoding)
+    if ("$LiteralPath" -like '*\Machine\Preferences\Registry\Registry.xml') { return $script:registryxml }
     if ("$LiteralPath" -like '\\*\SYSVOL\*') { return $script:sysvol["$LiteralPath" -replace '^.*\\Policies\\', ''] }
     Microsoft.PowerShell.Management\Get-Content @PSBoundParameters }
 
@@ -535,11 +562,9 @@ function Import-Module { [CmdletBinding()] param($Name, $MinimumVersion, [switch
     if ($script:lage.ModulFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Modules_ModuleNotFound' 'ResourceUnavailable' ([IO.FileNotFoundException]::new('Modul auf SRV-GEHEIM01 fehlt')))) }
     if ($PassThru) { New-Objekt @{ Version = [version]'2.30.0' } } }
 function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object { New-Objekt @{ Id = "$_$('0' * 7)-0000-0000-0000-000000000000"; DisplayName = "GPO $_" } } }
-function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
-    if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
-    "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/>$(if ($Guid -like '3*') { '<Registry name="a"><GPOSettingOrder>1</GPOSettingOrder><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="LockedRetryCount" type="REG_DWORD" value="0000000C"/></Registry><Registry name="b" disabled="1"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Aus" value="1"/></Registry><Registry name="c"><GPOSettingOrder>3</GPOSettingOrder><Properties action="D" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Geloescht"/></Registry><Registry name="d"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Beispiel" name="Fremd" value="1"/></Registry><Registry name="leer"/><Registry name="e"><Filters/><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access\ProtectedFolders" name="D:\Daten\Hans Beispiel\GEHEIM" value="0"/></Registry>' })</GPO>" }
 # Richtlinie 1 setzt Werte zu Defender. Ohne passenden Schlüssel meldet Windows einen Fehler.
 function Get-GPRegistryValue { [CmdletBinding()] param($Guid, $Key)
+    $script:gpofragen += "$Guid"
     if ($script:lage.GpoWerteGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
     $d = 'HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender'; $k = $Key -replace '^HKLM', 'HKEY_LOCAL_MACHINE'
     $werte = @{ $d = @('PUAProtection'); "$d\Windows Defender Exploit Guard\ASR\ASROnlyExclusions" = @('D:\GEHEIM\a.exe'); "$d\Windows Defender Exploit Guard\Controlled Folder Access\AllowedApplications" = @('D:\GEHEIM\b.exe'); "$d\Exclusions\Paths" = @('C:\Users\erika.muster\Werkzeug'); "$d\Spynet" = @('SpynetReporting', '-SubmitSamplesConsent') }

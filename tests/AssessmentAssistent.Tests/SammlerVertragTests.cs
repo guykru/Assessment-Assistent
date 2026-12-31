@@ -84,7 +84,9 @@ public sealed class SammlerVertragTests
         Assert.Equal(["Chefkonto"], ad.GetProperty("Gruppen").GetProperty("SchemaAdmins").GetProperty("Namen").EnumerateArray().Select(n => n.GetString()));
         Assert.Equal(["GPO 1", "GPO 3"], system.Daten["gpo"].GetProperty("Richtlinien").EnumerateArray().Select(r => r.GetProperty("Name").GetString()));
         Assert.Contains(@"SOFTWARE\Policies\Microsoft\Windows Defender\PUAProtection", system.Daten["gpo"].GetProperty("Richtlinien")[0].GetProperty("Werte").EnumerateArray().Select(n => n.GetString()));
-        Assert.Equal(3, zip.Dateien.Keys.Count(k => k.StartsWith("systeme/CTX-W001/gpo/", StringComparison.Ordinal)));
+        Assert.All(system.Daten["gpo"].GetProperty("Richtlinien").EnumerateArray(), r => Assert.True(Guid.TryParseExact(r.GetProperty("Id").GetString(), "D", out _)));
+        // Volle Berichte gehören nicht ins ZIP
+        Assert.DoesNotContain(zip.Dateien.Keys, k => k.Contains("/gpo/", StringComparison.Ordinal));
     }
 
     [SammlerZipsFact]

@@ -1,7 +1,7 @@
 ﻿# Alles, was der Sammler aufrufen darf. Was hier fehlt, lässt den Test «Nur erlaubte Befehle» scheitern.
 @{
     # Lesen vom System
-    Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-GPO', 'Get-GPOReport', 'Get-GPRegistryValue', 'Get-FileHash',
+    Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-GPO', 'Get-GPRegistryValue', 'Get-FileHash',
         'Get-ExecutionPolicy', 'Get-Content', 'whoami')
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
@@ -17,7 +17,7 @@
         'Compress-Archive' = @('Write-Paket')
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
-        'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele')
+        'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele', 'Read-Vorab')
         # Liest ein anderes System: schickt dieses Skript dorthin, wo es nur im Speicher läuft
         'Invoke-Command'   = @('Start-Ziel')
         'New-PSSessionOption' = @('Start-Ziel')
@@ -56,7 +56,7 @@
     # .NET: Methoden, die auf Objekten aufgerufen werden dürfen
     Methoden        = @('StartsWith', 'EndsWith', 'FindOne', 'FindAll', '[datetime]::FromFileTimeUtc', 'ToFileTimeUtc', 'Translate', 'GetDrive', '[Security.Principal.WindowsIdentity]::GetCurrent', '[regex]::Escape', '[regex]::Matches', 'ContainsKey', 'ToString', 'Contains',
         'ToArray', 'GetString', 'ToUniversalTime', 'ToLocalTime',
-        'ToUpper', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
+        'ToUpper', 'ToLower', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
         # nur für das Fenster
         '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[Windows.Media.Imaging.BitmapFrame]::Create', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
         'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')

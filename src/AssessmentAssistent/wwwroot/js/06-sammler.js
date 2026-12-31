@@ -27,6 +27,7 @@ async function seiteSammler() {
       h('ul', null, h('li', null, 'WinRM auf diesen Systemen und Port 5985 in der Firewall. Windows Server hat es ab Werk eingeschaltet.'),
         h('li', null, 'Ein Domänenkonto mit Administratorrechten auf diesen Systemen. Ein Domänen-Admin ist nicht nötig.'),
         h('li', null, 'Eine Meldung an das Sicherheitsteam. Viele Anmeldungen in kurzer Zeit können einen Alarm auslösen.')),
+      h('p', { class: 'meldung' }, 'Mit «Vorab prüfen» sieht der Kunde vor dem Lesen, welche Systeme nicht antworten und wo ein Recht fehlt.'),
       h('p', { class: 'leise klein meldung' }, 'Auf den Systemen entstehen Einträge im Ereignisprotokoll wie bei jeder Anmeldung. Protokolliert Windows dort Skripte, steht auch der Text des Sammlers darin. Die Computernamen stehen im ZIP.')),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Für Active Directory und Entra ID'),
       h('p', { class: 'meldung' }, 'Bei beiden stehen ', h('b', null, 'Kontonamen im ZIP und im vollen Bericht'), '. Die schriftliche Erlaubnis des Kunden muss das nennen.'),

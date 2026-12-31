@@ -1049,15 +1049,19 @@ async function durchlauf(page, app) {
   assert.match(await befundkarte.innerText(), /Betroffen: 5 Worker.*, 1 Server \(FILES01\) von 7 geprüften Systemen/);
   // Herkunft: auf den Workern eine Richtlinie, auf dem Server von Hand
   await befundkarte.getByText('Nicht überall gleich').waitFor();
-  await befundkarte.getByText('Die Gruppenrichtlinie «Muster Worker Basis» setzt diese Einstellung.').waitFor();
-  await befundkarte.getByText(/Ob sie auf diesen Systemen wirkt, ist nicht gelesen\./).waitFor();
+  await befundkarte.getByText('Ändern Sie «Muster Worker Basis». Windows hat sie auf 5 betroffenen Systemen angewendet.').waitFor();
+  const wirkung = befundkarte.getByRole('table', { name: 'Gruppenrichtlinien' });
+  assert.match(await wirkung.getByRole('row').nth(1).innerText(), /^Muster Worker Basis\s+CTX-W001 bis CTX-W005$/);
+  assert.match(await wirkung.getByRole('row').nth(2).innerText(), /^Muster Worker Test\s+keinem betroffenen System$/);
+  await page.waitForFunction(() => { const t = [...document.querySelectorAll('table')].find(t => t.innerText.includes('Wirkt auf')); t?.scrollIntoView({ block: 'center' }); return !!t; });
+  await bild('demo-richtlinie');
   assert.match(await systemvergleich.getByRole('row').nth(1).innerText(), /^CTX-W001 bis CTX-W005\s+Worker\s+C:\\Temp\s+Richtlinie$/);
   assert.match(await systemvergleich.getByRole('row').nth(2).innerText(), /^FILES01\s+Server\s+C:\\Temp\s+lokal$/);
   assert.match(await systemvergleich.getByRole('row').nth(3).innerText(), /^PRINT01\s+Server\s+leer/, 'Abweichende Systeme stehen oben');
   // Zwei Orte: kein Weg vorgewählt. Beim Weg «Gruppenrichtlinie» steht, welche gelesen ist
   await befundkarte.getByText(/^Nicht vorgewählt: Der Wert kommt nicht auf allen Systemen vom selben Ort\./).waitFor();
   await befundkarte.getByRole('button', { name: 'Gruppenrichtlinie', exact: true }).click();
-  await befundkarte.getByText(/^Gelesen, dass «Muster Worker Basis» diese Einstellung setzt\./).waitFor();
+  await befundkarte.getByText('«Muster Worker Basis» anpassen. Windows hat sie auf CTX-W001 bis CTX-W005 angewendet.').waitFor();
   assert.equal(await befundkarte.getByRole('heading', { name: 'Nächste Schritte' }).count(), 0);
   for (const t of ['Anleitung', 'Warum wichtig']) await befundkarte.getByRole('heading', { level: 3, name: t }).waitFor();
   await befundkarte.getByText('(Get-MpPreference).ExclusionPath').waitFor();

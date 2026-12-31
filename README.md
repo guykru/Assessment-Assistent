@@ -70,6 +70,7 @@ Alle Angaben und Voraussetzungen stehen in [sammler/LIESMICH.txt](sammler/LIESMI
 | Entra ID | Auf einem Gerät mit Internet | Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte und Administratoren | Modul `Microsoft.Graph.Authentication`, Rolle «Globaler Leser», einmalige Zustimmung |
 
 - **Zentral lesen:** Der Verwaltungsserver liest bis zu 500 andere Systeme in einem Lauf. Er schlägt sie aus Active Directory und vom Delivery Controller vor, gewählt ist zuerst nichts. Fehlende Systeme lassen sich einzeln nachholen
+- **Vorab prüfen:** Zeigt vor dem Lesen, welche Systeme antworten und wo ein Recht fehlt. Schreibt keine Datei
 - **Dieser Server:** Der Verwaltungsserver selbst wird nur mit dem Häkchen «Dieser Server» gelesen
 - **Active Directory:** Gelesen wird die Domäne des Kontos, das den Sammler startet. Mehrere Domänen: je Domäne einmal starten. Der Kunde kann den Punkt abwählen
 - **Entra ID:** Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Noch nie an einem echten Mandanten gelaufen
@@ -95,6 +96,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.12 | Herkunft der Werte von Defender und FSLogix |
 | 1.13 | Bezug zu Gruppenrichtlinien, nicht übernommene Einstellungen |
 | 1.16 | Zustand der Systeme: freier Platz, ausstehender Neustart, Uhrzeit, Auslagerungsdatei |
+| 1.17 | Vorab-Prüfung, auf welchen Systemen eine Gruppenrichtlinie wirkt |
 
 ## Die App
 
@@ -121,7 +123,7 @@ Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben
 
 ![Befunde nach Aufgaben mit den nächsten Schritten](docs/bilder/readme/app-aufgaben.png)
 
-Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers.
+Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers. Ab Sammler 1.17 steht dabei, auf welchen Systemen sie wirkt.
 
 Bisher gibt es 146 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
 
