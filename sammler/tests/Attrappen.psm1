@@ -404,6 +404,12 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 1530 'Microsoft-Windows-User Profiles Service' @("2 user registry handles leaked from \Registry\User\S-1-5-21-1-2-3-1105:`nProcess 2428 (\Device\HarddiskVolume1\Users\erika.muster\beispiel.exe) has opened key \REGISTRY\USER\S-1-5-21-1-2-3-1105`nProcess 99 (\Device\HarddiskVolume1\GEHEIM\zweites.exe) has opened key \REGISTRY\USER\S-1-5-21-1-2-3-1105") 3
         New-Ereignis 1002 'Application Hang' @('GEHEIM.exe'); New-Ereignis 1002 'Application Hang' @('GEHEIM.exe')
         New-Ereignis 77 'Werkzeug erika.muster' @('GEHEIM') 3
+        $id = '{11111111-2222-3333-4444-555555555555}'
+        New-Ereignis 4098 'Group Policy Drive Maps' @('user', 'erika.muster', "Muster Laufwerke $id", '0x80070005 Zugriff verweigert GEHEIM') 3 'S-1-5-21-1-2-3-1105'
+        New-Ereignis 4098 'Group Policy Files' @('Computer', 'C:\GEHEIM\erika.muster.txt', "Muster Dateien $id", 'abc GEHEIM') 3
+        New-Ereignis 4098 'Group Policy Printers' @('Benutzer', 'GEHEIM', '\\GEHEIM\erika.muster', '0x800706ba') 3
+        New-Ereignis 4098 'Fremde Quelle' @('user', 'GEHEIM', "GEHEIM $id", '0x80070005') 3
+        if ($script:lage.VieleWeitere) { foreach ($i in 1..30) { New-Ereignis 36871 'Schannel' @('GEHEIM') 2 '' $i } }
     }
     if ($Log -eq 'System') {
         New-Ereignis 5719 'NETLOGON' @('GEHEIMDOM', '%%1311', [byte[]](0xE5, 0, 0, 0xC0))
@@ -434,6 +440,8 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 5013 'Microsoft-Windows-Windows Defender' @('GEHEIM', 'HKLM\SOFTWARE\Microsoft\Windows Defender\Exclusions\Paths\C:\Users\erika.muster = 0x0') 4
     }
     if ($Log -like '*GroupPolicy/Operational') {
+        $n = 3; if ($script:lage.VieleLaeufe) { $n = 300 }
+        foreach ($i in 1..$n) { New-Ereignis 4006 'Microsoft-Windows-GroupPolicy' @('GEHEIM', 'GEHEIMDOM\CTX-W001$') 4 'S-1-5-18' $i }
         # Drei Anmeldungen. Die letzte 5016 gehört zu einer Aktualisierung im Hintergrund.
         foreach ($i in 1..3) {
             $e = New-Ereignis 8001 'Microsoft-Windows-GroupPolicy' @([uint32](10 * $i), [uint32]0, 'GEHEIMDOM\erika.muster', [uint32]0, $false) 4 'S-1-5-21-1-2-3-1105'; $e | Add-Member ActivityId "a$i"; $e
@@ -470,7 +478,7 @@ function Get-WinEvent {
     $log = "$LogName$ListLog"
     if ($ComputerName -and $script:lage.NichtErreichbar -contains $ComputerName) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'System.Diagnostics.Eventing.Reader.EventLogException' 'NotSpecified' ([Exception]::new("RPC $ComputerName")))) }
     if ($ListProvider) {
-        if ($ListProvider -eq 'Citrix Desktop Service') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'NoMatchingProvidersFound' 'ObjectNotFound' ([Exception]::new('kein Anbieter')))) }
+        if ($ListProvider -eq 'Citrix Desktop Service' -or ($script:lage.OhneEinstellungen -and $ListProvider -like 'Group Policy *')) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'NoMatchingProvidersFound' 'ObjectNotFound' ([Exception]::new('kein Anbieter')))) }
         if ($script:lage.OhneFeldnamen) { return New-Objekt @{ Name = $ListProvider; Events = @() } }
         return New-Objekt @{ Name = $ListProvider; Events = @(Get-Feldvorlagen $ListProvider) }
     }
@@ -483,6 +491,7 @@ function Get-WinEvent {
     $leer = $script:lage.LeeresLog -contains $log
     if ($ListLog) { return New-Objekt @{ RecordCount = $(if ($leer) { 0 } else { 100 }); IsEnabled = $true } }
     if ($leer) { $PSCmdlet.ThrowTerminatingError($nichts) }
+    if ($script:lage.OhneEinstellungen -and $FilterXPath -match 'EventID=4098') { $PSCmdlet.ThrowTerminatingError($nichts) }
     if (-not $FilterXPath -and -not $Oldest) {
         $e = New-Ereignis 1 'x' @() 4; $e | Add-Member MachineName $(if ($script:lage.Heisst -and $script:lage.Heisst[$ComputerName]) { $script:lage.Heisst[$ComputerName] } else { $ComputerName }); return $e
     }

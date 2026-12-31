@@ -64,6 +64,11 @@ foreach ($d in Get-ChildItem -LiteralPath "$wurzel\regeln\defender" -Filter '*.y
         Pruefe "$($d.BaseName): Windows kennt die Richtlinie «$n»" ($bekannt["$w"] -or $bekannt["$w\*"] -or $bekannt["$(Split-Path $w)\*"])
     }
 }
+# Der Bezug zu den Richtlinien stützt sich auf 4006. Was es bedeutet, sagt nur Windows selbst.
+$text = @((Get-WinEvent -ListProvider 'Microsoft-Windows-GroupPolicy').Events | Where-Object { $_.Id -eq 4006 } | ForEach-Object { $_.Description })
+Pruefe "4006 meldet die regelmässige Aktualisierung für den Computer: $($text -join ' / ')" ("$text" -match 'periodic' -and "$text" -match 'computer')
+$fehlt = @($script:Einstellungsquellen | Where-Object { -not (Get-WinEvent -ListProvider $_ -ErrorAction SilentlyContinue) })
+Pruefe "Quellen der Einstellungen aus Gruppenrichtlinien, es fehlen: $($fehlt -join ', ')" ($fehlt.Count -eq 0)
 # Heisst ein Feld auf diesem Windows anders, bliebe die Angabe im ZIP leer, ohne dass es jemand merkt
 $felder = [ordered]@{ 'Microsoft-Windows-Kernel-Power|41' = 'BugcheckCode', 'PowerButtonTimestamp'; 'Microsoft-Windows-GroupPolicy|1058' = 'ErrorCode'; 'Microsoft-Windows-GroupPolicy|1129' = 'ErrorCode'
     'Microsoft-Windows-Resource-Exhaustion-Detector|2004' = 'Process_1_Name', 'Process_3_Name'; 'Microsoft-Windows-User Profiles Service|1530' = 'Detail'; 'Ntfs|55' = 'DriveName'

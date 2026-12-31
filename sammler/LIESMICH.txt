@@ -124,6 +124,11 @@ Gruppenrichtlinien, nur auf Wunsch
   welche Richtlinie eine Einstellung von Defender oder FSLogix setzt. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt.
   Namen von Richtlinien und Gruppen bleiben.
 
+Gruppenrichtlinien in den Ereignissen, immer
+  Der Sammler liest, wann ein System seine Richtlinien aktualisiert hat. Konnte Windows eine
+  Einstellung daraus nicht übernehmen, stehen Name der Richtlinie, Bereich (zum Beispiel
+  Laufwerke) und Fehlercode im ZIP. Name der Einstellung, Laufwerk, Pfad und Benutzer nicht.
+
 Ergebnis im Ordner des Sammlers
   <System>_<Datum>.zip      Servernamen und Einstellungen, mit Active Directory und
                             Entra ID auch Namen von Konten. Geben Sie das ZIP von Hand an fleXunite
