@@ -1,0 +1,62 @@
+id: entra-mfa-alle
+regeln: [ENT-003]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-all-users-mfa-strength
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/howto-authentication-methods-activity
+    stand_der_quelle: 2026-12-20
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    stand_der_quelle: 2026-12-19
+schritte:
+  - id: lizenz
+    phase: vorbereiten
+    titel: Prüfen, ob Entra ID P1 oder P2 vorhanden ist
+    text: Bedingter Zugriff braucht mindestens P1. Ohne diese Lizenz stattdessen die Sicherheitsstandards einschalten, siehe ENT-001. Beides zusammen geht nicht.
+  - id: notfallkonten
+    phase: vorbereiten
+    titel: Zwei Notfallkonten bereitstellen und eine Anmeldung testen
+    text: Sie werden von der Richtlinie ausgenommen. Ohne sie sperrt ein Fehler alle Administratoren aus. Fehlen sie noch, zuerst ENT-007 beheben.
+  - id: registriert
+    phase: vorbereiten
+    titel: Prüfen, wer schon ein zweites Verfahren registriert hat
+    text: Unter «Entra ID > Authentication methods > Activity», Register «Registration». Die übrigen Benutzer rechtzeitig dazu auffordern.
+  - id: ausnahmen
+    phase: vorbereiten
+    titel: Dienstkonten und Geräte in Sitzungszimmern zusammentragen
+    text: Sie brauchen eine eigene Lösung, bevor die Richtlinie gilt.
+  - id: anlegen
+    phase: beheben
+    titel: Eine Richtlinie für alle Benutzer anlegen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Conditional Access Administrator». Eine bestehende Richtlinie ergänzen, wenn es schon eine passende gibt.
+    punkte:
+      - «Entra ID > Conditional Access > Policies» öffnen und «New policy» wählen.
+      - Unter «Users or workload identities» als «Include» «All users» wählen.
+      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen.
+      - Wird das lokale Verzeichnis synchronisiert, zusätzlich unter «Directory roles» die Rolle «Directory Synchronization Accounts» ausnehmen.
+      - Unter «Target resources» als «Include» «All resources» wählen.
+      - Unter «Access controls > Grant» «Grant access» und «Require multifactor authentication» wählen.
+      - «Enable policy» auf «Report-only» stellen und «Create» wählen.
+    risiko: Im Berichtsmodus blockiert die Richtlinie noch nichts.
+    rueckweg: Die Richtlinie wieder löschen.
+  - id: wirkung
+    phase: beheben
+    titel: Die Wirkung einige Tage beobachten
+    text: In den Anmeldeprotokollen unter «Entra ID > Monitoring & health > Sign-in logs» nachsehen, wen die Richtlinie getroffen hätte. Vor allem auf Dienstkonten und gemeinsam genutzte Geräte achten. Den Helpdesk vorbereiten.
+    risiko: Keines bekannt.
+    rueckweg: Nicht nötig.
+  - id: einschalten
+    phase: beheben
+    titel: Die Richtlinie auf «On» stellen
+    text: Die eigene Sitzung offen lassen, bis die Prüfung mit einem zweiten Konto geklappt hat.
+    risiko: Wer noch kein zweites Verfahren hat, muss es bei der nächsten Anmeldung einrichten. Dienstkonten ohne zweites Verfahren können ausfallen.
+    rueckweg: Die Richtlinie auf «Report-only» zurückstellen.
+  - id: notfall
+    phase: pruefen
+    titel: Mit einem Notfallkonto anmelden
+    erwartet: Die Anmeldung klappt trotz der Richtlinie.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem gewöhnlichen Benutzer neu anmelden
+    text: In einem privaten Fenster des Browsers, auch in einer Sitzung auf einem Worker.
+    erwartet: Entra ID verlangt den zweiten Faktor.

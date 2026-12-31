@@ -11,12 +11,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Angreifer verleiten Benutzer dazu, einen fremden Gerätecode einzugeben, und erhalten so deren Anmeldung.'
 massnahme: 'Den Gerätecodefluss per bedingtem Zugriff sperren. Ausnahmen nur für Geräte, die ihn wirklich brauchen.'
-schritte:
-  - 'Unter «Entra ID > Conditional Access > Policies» eine Richtlinie für alle Benutzer und alle Ressourcen anlegen. Unter «Conditions > Authentication Flows» den «Device code flow» wählen und «Block access» setzen.'
-  - 'Mit «Report-only» beginnen und prüfen, wer den Gerätecode noch nutzt, zum Beispiel Geräte in Sitzungszimmern oder Befehlszeilen.'
-  - 'Nur nötige Ausnahmen eintragen und die Richtlinie auf «On» stellen.'
-risiko: 'Zwei Notfallkonten ausnehmen, sonst sperrt ein Fehler in der Richtlinie alle Administratoren aus. Geräte ohne Tastatur können sich nicht mehr mit Code anmelden.'
-pruefbefehl: 'Get-MgIdentityConditionalAccessPolicy | Select-Object DisplayName, State'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
 stand_der_quelle: 2026-11-16

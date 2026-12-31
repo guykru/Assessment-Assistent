@@ -1,0 +1,49 @@
+id: entra-zustimmung
+regeln: [ENT-012]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-user-consent
+    stand_der_quelle: 2026-12-19
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-admin-consent-workflow
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: reviewer
+    phase: vorbereiten
+    titel: Festlegen, wer Anfragen für neue Anwendungen prüft
+    text: Ohne diese Personen bleiben Benutzer bei jeder neuen Anwendung stehen.
+  - id: ablauf
+    phase: beheben
+    titel: Den Ablauf für Anfragen einschalten
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Global Administrator».
+    punkte:
+      - «Entra ID > Enterprise apps > Consent and permissions > Admin consent settings» öffnen.
+      - «Users can request admin consent to apps they are unable to consent to» auf «Yes» stellen.
+      - Die prüfenden Personen eintragen und speichern. Es kann laut Microsoft bis zu einer Stunde dauern.
+    risiko: Gering. Die prüfenden Personen erhalten Anfragen per Mail.
+    rueckweg: Am selben Ort wieder auf «No» stellen.
+  - id: aendern
+    phase: beheben
+    titel: Die Zustimmung durch Benutzer beschränken
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Global Administrator».
+    punkte:
+      - «Entra ID > Enterprise apps > Consent and permissions > User consent settings» öffnen.
+      - Die Auswahl treffen, die nur Anwendungen von geprüften Herausgebern und nur ausgewählte Rechte erlaubt, und speichern.
+    risiko: Benutzer müssen für neue Anwendungen öfter eine Freigabe anfragen.
+    rueckweg: Am selben Ort die frühere Auswahl wieder einstellen.
+  - id: bestehende
+    phase: beheben
+    titel: Bereits erteilte Zustimmungen durchsehen
+    text: Die Umstellung ändert sie nicht. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Cloud Application Administrator».
+    punkte:
+      - «Entra ID > Enterprise apps > All applications» öffnen und unbekannte Anwendungen anklicken.
+      - Unter «Permissions» die Register «Admin consent» und «User consent» ansehen.
+      - Unerwünschte Anwendungen zuerst unter «Properties» mit «Enabled for users to sign-in?» auf «No» sperren.
+    risiko: Eine gesperrte Anwendung funktioniert für niemanden mehr.
+    rueckweg: «Enabled for users to sign-in?» wieder auf «Yes» stellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Mit einem Testbenutzer einer unbekannten Anwendung zustimmen
+    text: Zum Beispiel einer eigenen Testanwendung ohne geprüften Herausgeber.
+    erwartet: Statt der Zustimmung erscheint die Anfrage an einen Administrator.

@@ -11,12 +11,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Wer ein solches Konto übernimmt, hat die Rechte sofort und ohne Ablauf. Microsoft empfiehlt den Abruf auf Zeit. Bis zu zwei globale Administratoren nur in der Cloud zählen nicht mit, weil Notfallkonten die Rolle dauerhaft brauchen.'
 massnahme: 'Rollen mit Privileged Identity Management nur noch zum Abruf auf Zeit zuweisen. Das braucht die Lizenz Entra ID P2.'
-schritte:
-  - 'Klären, ob die Lizenz Entra ID P2 vorhanden ist. Ohne sie die Zahl der Konten mit hohen Rechten möglichst klein halten.'
-  - 'Pro Konto prüfen, ob die Rolle noch nötig ist, und unnötige Zuweisungen entfernen.'
-  - 'Die übrigen unter «ID Governance > Privileged Identity Management» auf «Eligible» umstellen, mit mehrstufiger Anmeldung beim Abruf.'
-  - 'Zwei Notfallkonten dauerhaft als globale Administratoren belassen und den Abruf mit einem anderen Konto testen.'
-risiko: 'Dienstkonten und Skripte können eine Rolle nicht abrufen und verlieren ihre Rechte. Sie zuerst auf eine Anwendung mit eigenen Rechten umstellen.'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
 stand_der_quelle: 2026-11-16

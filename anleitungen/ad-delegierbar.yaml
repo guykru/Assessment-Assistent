@@ -1,0 +1,35 @@
+id: ad-delegierbar
+regeln: [AD-011]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-adaccountcontrol?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: dienste
+    phase: vorbereiten
+    titel: Dienstkonten aussortieren, die Delegierung brauchen
+    text: Sie sollten keine hohen Rechte haben. Meist gehören sie auch zum Befund AD-010, dort zuerst beginnen.
+  - id: aendern
+    phase: beheben
+    titel: Die Delegierung für das Konto sperren
+    text: 'Für jedes betroffene Konto einzeln. Von Hand: Eigenschaften des Kontos, Registerkarte «Konto», «Konto ist vertraulich und kann nicht delegiert werden» einschalten.'
+    befehl: Set-ADAccountControl -Identity {konto} -AccountNotDelegated $true
+    art: aendert
+    risiko: Dienste, die im Namen dieses Kontos auf andere Server zugreifen, funktionieren danach nicht mehr.
+    rueckweg: Denselben Befehl mit «$false» ausführen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert am Konto prüfen
+    befehl: Get-ADUser -Identity {konto} -Properties AccountNotDelegated | Select-Object SamAccountName, Enabled, AccountNotDelegated
+    art: liest
+    erwartet: AccountNotDelegated «True».
+  - id: werkzeuge
+    phase: pruefen
+    titel: Mit einem Administrator die täglichen Werkzeuge testen
+    text: Er muss sich dafür neu anmelden.
+    erwartet: Alles funktioniert wie vorher.

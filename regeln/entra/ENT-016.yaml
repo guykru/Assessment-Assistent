@@ -11,12 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Eine Anwendung meldet sich ohne mehrstufige Anmeldung an. Wer ihr Geheimnis oder ihr Zertifikat hat, erhält ihre Rechte im Mandanten. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Pro Anwendung klären, welche Rechte sie braucht, und die Rolle durch einzelne Berechtigungen ersetzen.'
-schritte:
-  - 'Pro Anwendung den Verantwortlichen suchen und klären, was sie im Mandanten tut.'
-  - 'Nur die nötigen einzelnen Berechtigungen erteilen und die Anwendung testen.'
-  - 'Danach die Rolle entziehen. Nicht mehr benutzte Anwendungen zuerst deaktivieren und später entfernen.'
-  - 'Geheimnisse und Zertifikate der Anwendung erneuern, wenn unklar ist, wer sie kennt.'
-risiko: 'Automatische Abläufe wie Datensicherung oder Benutzerverwaltung können ausfallen.'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-engineering-systems#workload-identities-are-not-assigned-privileged-roles
 stand_der_quelle: 2026-12-04

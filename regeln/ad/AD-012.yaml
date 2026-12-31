@@ -11,12 +11,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Unbenutzte Konten fallen bei einem Missbrauch kaum auf.'
 massnahme: 'Konten prüfen, deaktivieren, eine Zeit lang beobachten und dann löschen. Dienstkonten zählen mit und brauchen eine eigene Prüfung.'
-schritte:
-  - 'Mit Konten beginnen, die auch hohe Rechte haben (AD-003 bis AD-006).'
-  - 'Bei Personen beim Kunden nachfragen, ob sie noch da sind. Bei Dienstkonten den Dienst suchen.'
-  - 'Konten deaktivieren und eine Zeit lang beobachten. Erst danach nach den Regeln des Kunden löschen.'
-risiko: 'Selten benutzte Dienste, zum Beispiel ein Jahresabschluss, können ausfallen. Deshalb nicht sofort löschen.'
-pruefbefehl: 'Search-ADAccount -AccountInactive -UsersOnly -TimeSpan 90.00:00:00'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23

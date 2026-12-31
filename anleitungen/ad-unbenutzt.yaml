@@ -1,0 +1,50 @@
+id: ad-unbenutzt
+regeln: [AD-012]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/search-adaccount?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/disable-adaccount?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/enable-adaccount?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: liste
+    phase: vorbereiten
+    titel: Die Konten mit letzter Anmeldung auflisten
+    text: Windows gleicht diesen Zeitpunkt zwischen den Domänencontrollern nur verzögert ab. Er kann einige Tage zurückliegen.
+    befehl: Search-ADAccount -AccountInactive -UsersOnly -TimeSpan 90.00:00:00 | Where-Object Enabled | Select-Object SamAccountName, LastLogonDate
+    art: liest
+  - id: nachfragen
+    phase: vorbereiten
+    titel: Bei Personen nachfragen, ob sie noch da sind
+    text: Mit Konten beginnen, die auch hohe Rechte haben (AD-003 bis AD-006).
+  - id: dienste
+    phase: vorbereiten
+    titel: Bei Dienstkonten den Dienst suchen
+    text: Manche laufen nur einmal im Jahr, zum Beispiel für den Jahresabschluss.
+  - id: deaktivieren
+    phase: beheben
+    titel: Das Konto deaktivieren
+    text: Für jedes betroffene Konto einzeln.
+    befehl: Disable-ADAccount -Identity {konto}
+    art: aendert
+    risiko: Selten benutzte Dienste können ausfallen. Deshalb nicht sofort löschen.
+    rueckweg: Das Konto mit «Enable-ADAccount» wieder einschalten.
+  - id: loeschen
+    phase: beheben
+    titel: Nach einigen Wochen ohne Rückmeldung löschen
+    text: 'Nach den Regeln des Kunden. Für die Kontrolle genügt das deaktivierte Konto: Den Schritt dann nur abhaken.'
+    risiko: Rechte und Mitgliedschaften des Kontos gehen verloren.
+    rueckweg: keiner
+  - id: pruefen
+    phase: pruefen
+    titel: Prüfen, ob das Konto ausgeschaltet ist
+    befehl: Get-ADUser -Identity {konto} | Select-Object SamAccountName, Enabled
+    art: liest
+    erwartet: Enabled «False», oder das Konto gibt es nicht mehr.

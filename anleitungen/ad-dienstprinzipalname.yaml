@@ -1,0 +1,76 @@
+id: ad-dienstprinzipalname
+regeln: [AD-010]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setspn
+    stand_der_quelle: 2026-10-27
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: namen
+    phase: vorbereiten
+    titel: Nachsehen, zu welchem Dienst und Server der Name gehört
+    befehl: Get-ADUser -Identity {konto} -Properties ServicePrincipalName, PasswordLastSet | Select-Object -ExpandProperty ServicePrincipalName
+    art: liest
+    erwartet: 'Zum Beispiel «MSSQLSvc/server:1433»: der Dienst, dann der Server.'
+  - id: laeuft
+    phase: vorbereiten
+    titel: Prüfen, ob der Dienst noch läuft
+    text: Auf dem genannten Server. Läuft er, ein eigenes Konto ohne hohe Rechte vorbereiten, am besten ein gruppenverwaltetes Dienstkonto (gMSA).
+  - id: umstellen
+    phase: beheben
+    titel: Den Dienst auf das neue Konto umstellen
+    text: Läuft der Dienst nicht mehr, den Schritt nur abhaken.
+    punkte:
+      - Dem neuen Konto nur die nötigen Rechte auf Server und Daten geben.
+      - Den Dienst im Wartungsfenster auf das neue Konto umstellen. Den alten Namen erst mit dem nächsten Schritt entfernen, er darf nur an einem Konto stehen.
+    risiko: Fehlen dem neuen Konto Rechte, startet der Dienst nicht.
+    rueckweg: Den Dienst wieder mit dem alten Konto starten.
+  - id: entfernen
+    phase: beheben
+    titel: Den Namen vom alten Konto entfernen
+    text: Für jeden Namen einzeln.
+    eingaben:
+      - name: spn
+        text: Dienstprinzipalname, genau wie oben ausgegeben
+    befehl: Set-ADUser -Identity {konto} -ServicePrincipalNames @{Remove= {spn} }
+    art: aendert
+    risiko: Läuft der Dienst noch mit diesem Konto, können sich Benutzer dort nicht mehr mit Kerberos anmelden.
+    rueckweg: Denselben Befehl mit «Add» statt «Remove» ausführen.
+  - id: eintragen
+    phase: beheben
+    titel: Den Namen am neuen Konto eintragen
+    text: Nur wenn der Dienst weiterläuft und den Namen nicht selbst einträgt.
+    eingaben:
+      - name: spn
+        text: Dienstprinzipalname, genau wie oben ausgegeben
+      - name: neueskonto
+        text: Neues Dienstkonto
+    befehl: setspn -S {spn} {neueskonto}
+    art: aendert
+    risiko: Gering. Der Befehl prüft zuerst, ob der Name schon vergeben ist.
+    rueckweg: Den Namen mit «setspn -D» wieder entfernen.
+  - id: kennwort
+    phase: beheben
+    titel: Das Kennwort des Kontos ändern
+    text: An einem früher angeforderten Ticket lässt sich das bisherige Kennwort weiter erraten.
+    punkte:
+      - Bei einem Dienstkonto zuerst alle Dienste, Aufgaben und Programme zusammentragen, die es benutzen.
+      - Das neue Kennwort am Konto und überall dort im selben Wartungsfenster eintragen.
+    risiko: Vergessene Stellen melden sich weiter mit dem alten Kennwort an und können das Konto sperren.
+    rueckweg: keiner
+  - id: pruefen
+    phase: pruefen
+    titel: Die Namen am alten Konto prüfen
+    befehl: Get-ADUser -Identity {konto} -Properties ServicePrincipalName | Select-Object SamAccountName, ServicePrincipalName
+    art: liest
+    erwartet: Kein Name mehr.
+  - id: anmeldung
+    phase: pruefen
+    titel: Den Dienst mit einem gewöhnlichen Benutzer testen
+    erwartet: Die Anmeldung klappt ohne neue Eingabe des Kennworts.

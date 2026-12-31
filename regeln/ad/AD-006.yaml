@@ -11,12 +11,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Konten-, Server-, Druck- und Sicherungs-Operatoren haben weitgehende Rechte auf Servern und Dateien. Das erhöht die Gefahr von Missbrauch.'
 massnahme: 'Konten entfernen, die diese Rechte nicht brauchen, und unbenutzte Konten deaktivieren.'
-schritte:
-  - 'Pro Konto klären, welche Aufgabe es hat. Bei Sicherungs-Operatoren zuerst die Software für die Datensicherung prüfen.'
-  - 'Nur die einzelnen nötigen Rechte delegieren und das Konto danach aus der Gruppe entfernen.'
-  - 'Alle vier Gruppen nachprüfen. Der Befehl unten liest die Sicherungs-Operatoren, die übrigen enden auf 548 (Konten), 549 (Server) und 550 (Druck).'
-risiko: 'Eine Datensicherung mit einem dieser Konten kann ausfallen. Danach eine Sicherung und eine Rücksicherung testen.'
-pruefbefehl: 'Get-ADGroupMember S-1-5-32-551 -Recursive'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23

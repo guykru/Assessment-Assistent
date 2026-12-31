@@ -10,12 +10,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Über eigene Anwendungen können Angreifer dauerhaft Zugriff behalten, ohne aufzufallen.'
 massnahme: 'Das Registrieren von Anwendungen für Benutzer ausschalten und wenigen Personen eine passende Rolle geben.'
-schritte:
-  - 'Klären, wer Anwendungen registriert, zum Beispiel Entwickler oder Dienstleister.'
-  - 'Diesen Personen die Rolle «Application Developer» geben.'
-  - 'In den Benutzereinstellungen von Entra ID das Registrieren von Anwendungen für Benutzer auf «No» stellen.'
-risiko: 'Bestehende Anwendungen laufen weiter. Benutzer ohne Rolle können keine neuen mehr registrieren.'
-pruefbefehl: '(Get-MgPolicyAuthorizationPolicy).DefaultUserRolePermissions | Select-Object AllowedToCreateApps'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-engineering-systems#creating-new-applications-and-service-principals-is-restricted-to-privileged-users
 stand_der_quelle: 2026-12-04

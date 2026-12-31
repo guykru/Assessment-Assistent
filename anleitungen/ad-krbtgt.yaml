@@ -1,0 +1,56 @@
+id: ad-krbtgt
+regeln: [AD-001]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/forest-recovery-guide/ad-forest-recovery-reset-the-krbtgt-password
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adreplicationfailure?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: replikation
+    phase: vorbereiten
+    titel: Prüfen, ob die Replikation fehlerfrei läuft
+    text: Erst weitermachen, wenn alle Fehler behoben sind.
+    befehl: Get-ADReplicationFailure -Target (Get-ADDomain).DNSRoot -Scope Domain
+    art: liest
+    erwartet: Keine Zeile mit einem aktuellen Fehler.
+  - id: ticketdauer
+    phase: vorbereiten
+    titel: Nachsehen, wie lange Kerberos-Tickets gelten
+    text: Der Standard sind 10 Stunden. Steht in den Kontorichtlinien der Domäne unter «Kerberos-Richtlinie» ein höherer Wert, zwischen den zwei Änderungen so lange warten.
+  - id: erstes
+    phase: beheben
+    titel: Das Kennwort von krbtgt ein erstes Mal ändern
+    text: Scheitert es an einem Kennwortfilter, mit dessen Hersteller klären. Konten mit dem Namen «krbtgt_» und einer Nummer gehören zu schreibgeschützten Domänencontrollern und bleiben, wie sie sind.
+    punkte:
+      - «Active Directory-Benutzer und -Computer» öffnen und unter «Ansicht» die «Erweiterten Features» einschalten.
+      - Im Ordner «Users» mit der rechten Maustaste auf «krbtgt» klicken und «Kennwort zurücksetzen» wählen.
+      - Ein beliebiges starkes Kennwort eintragen. Windows ersetzt es selbst durch ein eigenes, es muss nirgends notiert werden.
+    risiko: Eine einzelne Änderung lässt gültige Tickets weiter gelten.
+    rueckweg: keiner
+  - id: warten
+    phase: beheben
+    titel: Mindestens 10 Stunden warten und die Replikation nochmals prüfen
+    befehl: Get-ADReplicationFailure -Target (Get-ADDomain).DNSRoot -Scope Domain
+    art: liest
+    erwartet: Keine Zeile mit einem aktuellen Fehler.
+  - id: zweites
+    phase: beheben
+    titel: Das Kennwort von krbtgt ein zweites Mal ändern
+    text: Gleich wie beim ersten Mal. Erst danach sind alte Tickets ungültig.
+    risiko: Folgt die zweite Änderung zu früh, verlieren angemeldete Benutzer und Dienste ihre Tickets und müssen sich neu anmelden.
+    rueckweg: keiner
+  - id: datum
+    phase: pruefen
+    titel: Das Datum prüfen
+    befehl: Get-ADUser krbtgt -Properties PasswordLastSet | Select-Object SamAccountName, PasswordLastSet
+    art: liest
+    erwartet: Der Zeitpunkt der zweiten Änderung.
+  - id: termin
+    phase: pruefen
+    titel: Den nächsten Wechsel fest einplanen
+    text: Vor Ablauf von 180 Tagen.

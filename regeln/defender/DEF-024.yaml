@@ -19,12 +19,6 @@ anzeige:
 schwere: mittel
 begruendung: Defender läuft unter dem Systemkonto. Variablen wie %LOCALAPPDATA% zeigen dort laut Microsoft auf das Profil des Systems, nicht auf den Ordner des Benutzers. Der Ausschluss wirkt also nicht dort, wo er soll.
 massnahme: Klären, ob der Ausschluss noch nötig ist. Wenn ja, den genauen Pfad des Programms angeben. Sonst entfernen.
-schritte:
-  - 'Klären, wo das Programm wirklich liegt und ob der Ausschluss noch nötig ist. Bisher wirkte er nicht im Profil der Benutzer.'
-  - 'Den Eintrag dort ändern, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Process Exclusions».'
-  - 'Fehlt ein Grund, den Eintrag entfernen. Sonst die Variable durch den genauen Pfad des Programms ersetzen und den Grund festhalten.'
-risiko: 'Programme in Benutzerordnern kann jeder Benutzer austauschen. Ein Ausschluss dort ist heikel, besser das Programm unter «Program Files» installieren.'
-pruefbefehl: '(Get-MpPreference).ExclusionProcess'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-exclusions-overview
 stand_der_quelle: 2026-12-29

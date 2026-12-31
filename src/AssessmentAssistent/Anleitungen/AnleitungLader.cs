@@ -11,8 +11,8 @@ public static partial class AnleitungLader
     internal const string Worker = "worker", Server = "server";
 
     /// <summary>Diese Werte kennt die App aus dem Befund.</summary>
-    public const string System = "system", Dienst = "dienst", Programm = "programm", Eintrag = "eintrag";
-    private static readonly string[] Werte = [System, Dienst, Programm, Eintrag];
+    public const string System = "system", Dienst = "dienst", Programm = "programm", Eintrag = "eintrag", Konto = "konto";
+    private static readonly string[] Werte = [System, Dienst, Programm, Eintrag, Konto];
 
     public static Anleitungssatz Laden(string ordner)
     {

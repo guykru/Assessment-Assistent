@@ -1,0 +1,59 @@
+id: entra-mfa-administratoren
+regeln: [ENT-002]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-old-require-mfa-admin
+    stand_der_quelle: 2026-11-17
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    stand_der_quelle: 2026-12-19
+schritte:
+  - id: lizenz
+    phase: vorbereiten
+    titel: Prüfen, ob Entra ID P1 oder P2 vorhanden ist
+    text: Bedingter Zugriff braucht mindestens P1. Ohne diese Lizenz stattdessen die Sicherheitsstandards einschalten, siehe ENT-001. Beides zusammen geht nicht.
+  - id: notfallkonten
+    phase: vorbereiten
+    titel: Zwei Notfallkonten bereitstellen und eine Anmeldung testen
+    text: Sie werden von der Richtlinie ausgenommen. Ohne sie sperrt ein Fehler alle Administratoren aus. Fehlen sie noch, zuerst ENT-007 beheben.
+  - id: skripte
+    phase: vorbereiten
+    titel: Skripte und Dienste suchen, die sich mit einem Administratorkonto anmelden
+    text: Sie können keinen zweiten Faktor eingeben. Vorher auf eine Anwendung mit eigenen Rechten umstellen.
+  - id: anlegen
+    phase: beheben
+    titel: Eine Richtlinie für die Administratorrollen anlegen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Conditional Access Administrator». Eine bestehende Richtlinie ergänzen, wenn es schon eine passende gibt.
+    punkte:
+      - «Entra ID > Conditional Access > Policies» öffnen und «New policy» wählen.
+      - 'Unter «Users or workload identities» als «Include» «Directory roles» wählen und alle 14 Rollen ankreuzen: Global, Application, Authentication, Billing, Cloud Application, Conditional Access, Exchange, Helpdesk, Password, Privileged Authentication, Privileged Role, Security, SharePoint und User Administrator.'
+      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen.
+      - Unter «Target resources» als «Include» «All resources» wählen.
+      - Unter «Access controls > Grant» «Grant access» und «Require multifactor authentication» wählen.
+      - «Enable policy» auf «Report-only» stellen und «Create» wählen.
+    risiko: Im Berichtsmodus blockiert die Richtlinie noch nichts.
+    rueckweg: Die Richtlinie wieder löschen.
+  - id: wirkung
+    phase: beheben
+    titel: Die Wirkung einige Tage beobachten
+    text: In den Anmeldeprotokollen unter «Entra ID > Monitoring & health > Sign-in logs» nachsehen, wen die Richtlinie getroffen hätte. Fehlt einem Administrator das zweite Verfahren, es zuerst registrieren.
+    risiko: Keines bekannt.
+    rueckweg: Nicht nötig.
+  - id: einschalten
+    phase: beheben
+    titel: Die Richtlinie auf «On» stellen
+    text: Die eigene Sitzung offen lassen, bis die Prüfung mit einem zweiten Konto geklappt hat.
+    risiko: Administratoren ohne registriertes zweites Verfahren müssen es bei der nächsten Anmeldung einrichten. Skripte mit einem dieser Konten können ausfallen.
+    rueckweg: Die Richtlinie auf «Report-only» zurückstellen.
+  - id: notfall
+    phase: pruefen
+    titel: Mit einem Notfallkonto anmelden
+    erwartet: Die Anmeldung klappt trotz der Richtlinie.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem Administratorkonto neu anmelden
+    text: In einem privaten Fenster des Browsers.
+    erwartet: Entra ID verlangt den zweiten Faktor.
+  - id: phishing
+    phase: pruefen
+    titel: Als nächsten Schritt Verfahren gegen Phishing planen
+    text: Zum Beispiel Passkeys. Microsoft empfiehlt sie für diese Rollen.

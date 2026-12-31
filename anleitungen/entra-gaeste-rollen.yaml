@@ -1,0 +1,48 @@
+id: entra-gaeste-rollen
+regeln: [ENT-009]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants
+    stand_der_quelle: 2026-10-06
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/manage-roles-portal
+    stand_der_quelle: 2026-12-08
+  - adresse: https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user
+    stand_der_quelle: 2026-12-12
+schritte:
+  - id: auftrag
+    phase: vorbereiten
+    titel: Klären, welche Firma hinter dem Gast steht und ob der Auftrag noch läuft
+  - id: absprechen
+    phase: vorbereiten
+    titel: Den Wechsel mit dem externen Partner absprechen
+    text: Er kann sonst bis zur Umstellung nicht arbeiten.
+  - id: anlegen
+    phase: beheben
+    titel: Braucht die Person Rechte, ein eigenes Konto im Mandanten anlegen
+    text: Mit eigenem zweitem Verfahren. Ist der Auftrag beendet, den Schritt nur abhaken.
+    risiko: Das Konto muss am Ende des Auftrags wieder weg. Ein Ablaufdatum festhalten.
+    rueckweg: Das Konto wieder löschen.
+  - id: zuweisen
+    phase: beheben
+    titel: Dem neuen Konto die kleinste passende Rolle zuweisen
+    text: Ist der Auftrag beendet, den Schritt nur abhaken. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - «Entra ID > Roles & admins» öffnen und den Namen der Rolle anklicken, ohne sie anzukreuzen.
+      - «Add assignments» wählen, das Konto suchen und mit «Add» zuweisen.
+    risiko: Eine zu grosse Rolle gibt unnötige Rechte.
+    rueckweg: Die Zuweisung wieder entfernen.
+  - id: entziehen
+    phase: beheben
+    titel: Dem Gast die Rolle entziehen
+    text: Auch abrufbare Zuweisungen entfernen. Ist der Auftrag beendet, danach auch das Gastkonto löschen. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - 'Mit Privileged Identity Management: «ID Governance > Privileged Identity Management > Microsoft Entra roles > Roles» öffnen, die Rolle wählen, die Zuweisung unter «Active roles» oder «Eligible roles» suchen und «Remove» wählen.'
+      - 'Ohne: «Entra ID > Roles & admins» öffnen, den Namen der Rolle anklicken und die Zuweisung entfernen.'
+    risiko: Der externe Partner verliert sofort seine Rechte.
+    rueckweg: Die Rolle am selben Ort mit «Add assignments» wieder zuweisen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Zuweisungen der betroffenen Rollen ansehen
+    erwartet: Kein Gast mehr.

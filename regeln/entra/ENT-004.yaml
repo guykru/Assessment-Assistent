@@ -11,13 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Veraltete Verfahren kennen keine mehrstufige Anmeldung. Angriffe mit gestohlenen oder erratenen Kennwörtern umgehen so den zweiten Faktor.'
 massnahme: 'Exchange ActiveSync und andere veraltete Clients per bedingtem Zugriff für alle Benutzer sperren. Vorher in den Anmeldeprotokollen prüfen, wer sie noch nutzt.'
-schritte:
-  - 'Unter «Entra ID > Monitoring & health > Sign-in logs» nach «Client App» filtern und alle veralteten Verfahren auswählen. Auch das Register für nicht interaktive Anmeldungen prüfen.'
-  - 'Betroffene Programme und Geräte umstellen, oft sind es Drucker, Scanner und alte Mailprogramme.'
-  - 'Unter «Entra ID > Conditional Access > Policies» eine Richtlinie anlegen, die «Exchange ActiveSync clients» und «Other clients» für alle Benutzer blockiert.'
-  - 'Mit «Report-only» beginnen und erst nach der Prüfung auf «On» stellen.'
-risiko: 'Geräte und Programme, die nur Benutzername und Kennwort senden, können keine Mails mehr abrufen oder versenden.'
-pruefbefehl: 'Get-MgIdentityConditionalAccessPolicy | Select-Object DisplayName, State'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#block-legacy-authentication-policy-is-configured
 stand_der_quelle: 2026-11-16

@@ -18,12 +18,6 @@ anzeige:
 schwere: mittel
 begruendung: Ohne Cloudschutz fehlt die Abfrage bei Microsoft zu neuen, noch unbekannten Dateien. Microsoft empfiehlt, ihn eingeschaltet zu lassen.
 massnahme: Cloudschutz per Richtlinie auf «Advanced» stellen und prüfen, ob die Systeme die Adressen des Dienstes erreichen.
-schritte:
-  - 'Prüfen, ob die Systeme die Adressen des Cloudschutzes erreichen, auch über Proxy und Firewall.'
-  - 'Die Einstellung dort ändern, wo sie herkommt. Bei Gruppenrichtlinien steht sie unter «Windows-Komponenten > Microsoft Defender Antivirus > MAPS»: «Join Microsoft MAPS» auf «Enabled» und «Advanced MAPS» stellen.'
-  - 'Danach auf einem System den gelesenen Wert prüfen. Erwartet ist MAPSReporting 2.'
-risiko: 'Defender fragt danach bei Microsoft zu unbekannten Dateien nach. Datenschutz vorher mit dem Kunden klären.'
-pruefbefehl: 'Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/cloud-protection-configure
 stand_der_quelle: 2026-12-06

@@ -1,0 +1,57 @@
+id: ad-organisations-admins
+regeln: [AD-003]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/implementing-least-privilege-administrative-models
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/remove-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/add-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: zweck
+    phase: vorbereiten
+    titel: Pro Konto klären, wofür es Rechte in der ganzen Gesamtstruktur braucht
+    text: Konten mit weiteren Befunden zuerst ansehen. Das eingebaute Konto Administrator darf bleiben, der Befund nennt es nicht.
+  - id: dienste
+    phase: vorbereiten
+    titel: Bei Dienstkonten klären, welcher Dienst sie nutzt
+    text: Nach Diensten, geplanten Aufgaben und Programmen suchen. Zuerst gezielte Rechte einrichten und testen, erst danach entfernen.
+  - id: mitglieder
+    phase: vorbereiten
+    titel: Die direkten Mitglieder ansehen
+    text: Der Befund nennt auch Konten, die nur über eine andere Gruppe dazugehören.
+    befehl: Get-ADGroupMember ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-519") -Server (Get-ADForest).RootDomain | Select-Object SamAccountName, objectClass
+    art: liest
+    folgen:
+      - wenn: Das Konto fehlt in der Liste
+        dann: Es gehört über eine der gezeigten Gruppen dazu. Dort entfernen oder die ganze Gruppe herausnehmen
+  - id: entfernen
+    phase: beheben
+    titel: Das Konto aus der Gruppe Organisations-Admins entfernen
+    text: Für jedes betroffene Konto einzeln. Der Befehl fragt nach. Er sucht das Konto in der Stammdomäne der Gesamtstruktur. Konten aus einer anderen Domäne in «Active Directory-Benutzer und -Computer» entfernen.
+    befehl: Remove-ADGroupMember -Identity ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-519") -Members {konto} -Server (Get-ADForest).RootDomain
+    art: aendert
+    risiko: Dienste und geplante Aufgaben, die mit einem dieser Konten laufen, können ausfallen.
+    rueckweg: Das Konto wieder in die Gruppe aufnehmen, in der es war, zum Beispiel mit «Add-ADGroupMember».
+  - id: melden
+    phase: beheben
+    titel: Eine Meldung einrichten, wenn sich die Mitglieder ändern
+    text: Microsoft empfiehlt, die Verantwortlichen für das Verzeichnis und für Sicherheitsvorfälle zu benachrichtigen. Das Werkzeug dafür bestimmt der Kunde.
+    risiko: Keines bekannt.
+    rueckweg: Die Meldung wieder ausschalten.
+  - id: pruefen
+    phase: pruefen
+    titel: Alle Mitglieder prüfen
+    text: Auch jene über andere Gruppen.
+    befehl: Get-ADGroupMember ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-519") -Server (Get-ADForest).RootDomain -Recursive | Select-Object SamAccountName, objectClass
+    art: liest
+    erwartet: Höchstens das eingebaute Konto Administrator.
+  - id: betrieb
+    phase: pruefen
+    titel: Mit den Verantwortlichen die täglichen Arbeiten prüfen
+    text: Auch geplante Aufgaben, die nur nachts oder am Monatsende laufen.
+    erwartet: Alles läuft ohne die Gruppe.

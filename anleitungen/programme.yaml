@@ -1,0 +1,61 @@
+id: programme
+regeln: ["PRG-*"]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/powershell/scripting/samples/working-with-software-installations?view=powershell-7.6
+    stand_der_quelle: 2026-12-29
+schritte:
+  - id: ziel
+    phase: vorbereiten
+    titel: Im Befund nachsehen, welche Version die Lücken behebt
+    text: Sie steht dort unter «Behoben ab». Nennt der Befund mehrere, gehört zu jedem Zweig des Programms eine eigene.
+  - id: version
+    phase: vorbereiten
+    titel: Die installierte Version auf einem betroffenen System ansehen
+    text: Listet, was für alle Benutzer installiert ist. Programme, die jemand nur für sich installiert hat, fehlen hier.
+    befehl: Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Sort-Object DisplayName | Select-Object DisplayName, DisplayVersion, Publisher
+    art: liest
+  - id: gebraucht
+    phase: vorbereiten
+    titel: Klären, ob das Programm noch gebraucht wird
+    text: Wenn nicht, ist Entfernen der sicherste Weg.
+  - id: weg
+    phase: vorbereiten
+    titel: Klären, wie es heute aktualisiert wird
+    text: Im Image, mit einer Softwareverteilung oder von selbst. Den Updateweg des Programms im Image kontrollieren.
+  - id: aktualisieren
+    phase: beheben
+    titel: Das Programm zuerst an einer Stelle aktualisieren
+    punkte:
+      - Das Installationspaket nur von der Seite des Herstellers laden.
+      - Bei Workern im Image, sonst auf einem einzelnen Server installieren. Vorher einen Prüfpunkt oder eine Sicherung anlegen.
+      - Wird es nicht mehr gebraucht, stattdessen deinstallieren.
+      - Mit einer Testgruppe prüfen.
+    risiko: Eine neue Version kann Add-ins, Einstellungen oder Schnittstellen ändern.
+    rueckweg: Den Prüfpunkt oder die Sicherung wiederherstellen, bei Workern das vorherige Image.
+  - id: verteilen
+    phase: beheben
+    titel: Auf alle betroffenen Systeme verteilen
+    text: Lücken, die laut CISA schon ausgenutzt werden, zuerst und ohne lange Testzeit schliessen.
+    punkte:
+      - 'Worker aus einem Image: das neue Image in Etappen verteilen.'
+      - 'Einzelne Server: im Wartungsfenster aktualisieren.'
+    risiko: Das Programm steht während der Installation nicht zur Verfügung. Manche brauchen einen Neustart.
+    rueckweg: Worker auf das vorherige Image zurückstellen. Bei Servern die Sicherung oder den Prüfpunkt wiederherstellen.
+  - id: updateweg
+    phase: beheben
+    titel: Dafür sorgen, dass künftige Updates von selbst kommen
+    text: 'Einen festen Termin für neue Images und für Server einplanen (Erfahrungswert fleXunite: jeden Monat).'
+    risiko: Automatische Updates auf Workern ändern nur das laufende System, nicht das Image. Dort immer das Image aktualisieren.
+    rueckweg: Den Updateweg wieder wie vorher einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Version auf einem System prüfen
+    text: Ältere Fassungen können daneben installiert bleiben, zum Beispiel bei Java und .NET. Sie zählen weiter als Lücke und müssen weg.
+    befehl: Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*, HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue | Sort-Object DisplayName | Select-Object DisplayName, DisplayVersion, Publisher
+    art: liest
+    erwartet: Mindestens die Version aus dem Befund, oder das Programm fehlt.
+  - id: testen
+    phase: pruefen
+    titel: Die wichtigsten Anwendungen mit einem Benutzer prüfen
+    erwartet: Alles läuft wie vorher.

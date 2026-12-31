@@ -1,0 +1,32 @@
+id: entra-gaeste-einladen
+regeln: [ENT-013]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/external-id/external-collaboration-settings-configure
+    stand_der_quelle: 2026-12-03
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants
+    stand_der_quelle: 2026-10-06
+schritte:
+  - id: wer
+    phase: vorbereiten
+    titel: Klären, wer beim Kunden Gäste einlädt
+    text: Zum Beispiel Verantwortliche von Teams.
+  - id: rolle
+    phase: beheben
+    titel: Den Verantwortlichen die Rolle «Guest Inviter» geben
+    text: Damit laden sie weiterhin ein, ohne weitere Rechte zu erhalten.
+    risiko: Gering. Die Rolle erlaubt nur Einladungen.
+    rueckweg: Die Rolle wieder entziehen.
+  - id: aendern
+    phase: beheben
+    titel: Einladungen beschränken
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «External Identity Provider Administrator».
+    punkte:
+      - «Entra ID > External Identities > External collaboration settings» öffnen.
+      - 'Unter «Guest invite settings» «Only users assigned to specific admin roles can invite guest users» wählen und speichern. Mindestens aber die Stufe, die Gäste ausschliesst: «Member users and users assigned to specific admin roles …».'
+    risiko: Benutzer ohne Rolle können in Teams und SharePoint keine neuen Gäste mehr einladen.
+    rueckweg: Am selben Ort die frühere Auswahl wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Mit einem Gast und mit einer Person aus der Rolle eine Einladung versuchen
+    erwartet: Beim Gast scheitert sie, bei der berechtigten Person klappt sie.

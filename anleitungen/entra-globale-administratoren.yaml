@@ -1,0 +1,47 @@
+id: entra-globale-administratoren
+regeln: [ENT-006]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/manage-roles-portal
+    stand_der_quelle: 2026-12-08
+  - adresse: https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user
+    stand_der_quelle: 2026-12-12
+schritte:
+  - id: aufgaben
+    phase: vorbereiten
+    titel: Pro Person festhalten, wofür sie die Rolle braucht
+    text: Konten mit weiteren Befunden zuerst ansehen.
+  - id: behalten
+    phase: vorbereiten
+    titel: Festlegen, wer globaler Administrator bleibt
+    text: Die zwei Notfallkonten gehören immer dazu. Microsoft empfiehlt insgesamt weniger als fünf.
+  - id: zuweisen
+    phase: beheben
+    titel: Eine Rolle mit weniger Rechten zuweisen
+    text: Zum Beispiel «User Administrator» oder «Exchange Administrator». Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - «Entra ID > Roles & admins» öffnen und den Namen der Rolle anklicken, ohne sie anzukreuzen.
+      - «Add assignments» wählen, das Konto suchen und mit «Add» zuweisen.
+    risiko: Eine zu grosse Rolle gibt unnötige Rechte.
+    rueckweg: Die Zuweisung wieder entfernen.
+  - id: entziehen
+    phase: beheben
+    titel: Danach «Global Administrator» entziehen
+    text: Erst wenn die Person ihre Arbeit mit der neuen Rolle erledigen kann. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - 'Mit Privileged Identity Management: «ID Governance > Privileged Identity Management > Microsoft Entra roles > Roles» öffnen, die Rolle wählen, die Zuweisung unter «Active roles» oder «Eligible roles» suchen und «Remove» wählen.'
+      - 'Ohne: «Entra ID > Roles & admins» öffnen, den Namen der Rolle anklicken und die Zuweisung entfernen.'
+    risiko: Einzelne Aufgaben funktionieren mit der kleineren Rolle vielleicht nicht.
+    rueckweg: Die Rolle am selben Ort mit «Add assignments» wieder zuweisen.
+  - id: anzahl
+    phase: pruefen
+    titel: Die Zuweisungen der Rolle «Global Administrator» zählen
+    text: Auch die abrufbaren.
+    erwartet: Höchstens vier, darunter die zwei Notfallkonten.
+  - id: arbeit
+    phase: pruefen
+    titel: Mit den Personen ihre täglichen Aufgaben prüfen
+    text: Sie müssen sich dafür neu anmelden.
+    erwartet: Alles Nötige klappt.

@@ -22,11 +22,6 @@ anzeige:
 schwere: tief
 begruendung: Microsoft empfiehlt 3 Versuche im Abstand von 15 Sekunden, damit der Fehler schneller sichtbar wird.
 massnahme: LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen. Bei häufigen Sperren nach hängenden Sitzungen suchen.
-schritte:
-  - 'LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen, per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
-  - 'Bei häufigen Sperren nach hängenden Sitzungen suchen. Sie halten den Container auf einem anderen Worker offen.'
-risiko: 'Ist der Container länger als 45 Sekunden gesperrt, fehlen die Daten von Office in dieser Sitzung.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC, HKLM:\SOFTWARE\FSLogix\ODFC -ErrorAction SilentlyContinue | Select-Object PSPath, LockedRetryCount, LockedRetryInterval'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
 stand_der_quelle: 2026-11-09
