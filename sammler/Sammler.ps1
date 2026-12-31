@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.16'
+$script:Version = '1.17'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -83,18 +83,16 @@ $script:Allgemein = 'Administrator', 'Administrators', 'Admin', 'User', 'Benutze
     'Temp', 'Tmp', 'Java', 'Citrix', 'FSLogix', 'Microsoft', 'Windows', 'Office', 'Outlook', 'Teams', 'Edge', 'Chrome', 'Defender', 'Software', 'Program', 'Profile', 'Profiles', 'Data', 'Daten', 'Apps', 'Install', 'Test', 'Demo'
 
 # Ein einfaches Wort als Kontoname kommt auch in Einstellungen und Programmnamen vor. Es zählt nur in einem Pfad und nach der Domäne.
-# Im XML dürfen Element- und Attributnamen nicht ersetzt werden, auch wenn ein Konto gleich heisst
-function Get-OhneEigenenNamen([string]$Text, [switch]$InXml) {
+function Get-OhneEigenenNamen([string]$Text) {
     $n = "$env:USERNAME"
     if ($n.Length -lt 3 -or $script:Allgemein -contains $n) { return $Text }
     $wort = $n -notmatch '[._]|\d{4}'
     $n = [regex]::Escape($n)
     if ($wort) { return $Text -replace "(?i)(?<=[\\/])(?<!</)$n(?=$|[\\/\s`"'<&;,)\]])", '[Benutzer]' }
-    if ($InXml) { return $Text -replace "(?i)(?<![\w<:]|</)$n(?![\w=:])", '[Benutzer]' }
     $Text -replace "(?i)(?<!\w)$n(?!\w)", '[Benutzer]'
 }
 
-function Get-OhneKonten([string]$Text, [switch]$InXml) {
+function Get-OhneKonten([string]$Text) {
     foreach ($m in [regex]::Matches($Text, 'S-1-(5-21|12-1)(-\d+)+')) {
         $sid = $m.Value
         if ($sid -match '^S-1-5-21-\d+-\d+-\d+-(\d{1,3})$') { $ersatz = 'S-1-5-21-Domaene-' + $Matches[1] }
@@ -104,12 +102,6 @@ function Get-OhneKonten([string]$Text, [switch]$InXml) {
     $Text = $Text -replace '(?i)(\\Users\\)(?!Public\\|Default\\|All Users\\|[%*])[^\\/:*?"<>|;,]+', '$1[Benutzer]'
     $Text = $Text -replace '[\w.+-]+@[\w-]+(\.[\w-]+)+', '[Adresse]'
     # FSLogix Cloud Cache kann Speicherschlüssel enthalten
-    if ($InXml) {
-        # Nur bis zum Ende des Attributs oder Elements, damit das XML gültig bleibt
-        $Text = $Text -replace '(?i)\b(connectionString|AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=\s*"[^"]*"', '$1="[entfernt]"'
-        $Text = $Text -replace '(?i)(connectionString\s*=)(?!\s*")[^<"]*', '$1[entfernt]'
-        return $Text -replace '(?i)\b(AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=(?!\s*")\s*(&amp;|[^;&\s"<>])+', '$1=[entfernt]'
-    }
     $Text = $Text -replace '(?is)(connectionString\s*=).*', '$1[entfernt]'
     $Text -replace '(?i)\b(AccountKey|SharedAccessKey|SharedAccessSignature|password|pwd|sig)\s*=\s*[^;&\s]+', '$1=[entfernt]'
 }
@@ -120,39 +112,6 @@ function Get-Bereinigt([string]$Text) {
 }
 
 function Get-Dateiname($Wert) { (Get-Bereinigt "$Wert") -replace '^.*[\\/]', '' }
-
-# Namen von Werten, die ein Geheimnis oder ein Anmeldekonto enthalten, zum Beispiel für die automatische Anmeldung
-$script:Geheim = 'passw|pwd|kennwort|secret|credential|DefaultUserName|DefaultDomainName|NewAdministratorName|NewGuestName'
-
-# Berichte von Get-GPOReport: bekannte Kennwort- und Namensfelder entfernen, eingebaute Gruppen behalten
-function Get-GpoBereinigt([string]$Xml) {
-    $Xml = $Xml -replace '(?i)\b(cpassword|userName|runAs|accountName|password|fullName|description|newName|label|args|arguments)="[^"]+"', '$1="[entfernt]"'
-    # Registrywerte stehen als Attribute oder als Elemente da. «$im» sind ganze Attribute innerhalb derselben Klammer.
-    $im = '[^<>"]*(?:"[^"]*"[^<>"]*)*?'; $name = '\b(?:name|key|valueName)="[^"]*(?:' + $script:Geheim + ')[^"]*"'
-    $Xml = $Xml -replace "(?i)(<$im$name$im\bvalue=`")[^`"]*", '$1[entfernt]'
-    $Xml = $Xml -replace "(?i)(<$im\bvalue=`")[^`"]*(`"$im$name)", '$1[entfernt]$2'
-    $Xml = $Xml -replace ('(?i)(<(?:\w+:)?Name>[^<]*(?:' + $script:Geheim + ')[^<]*</(?:\w+:)?Name>\s*(?:<(?:\w+:)?(?:State|Type)>[^<]*</(?:\w+:)?(?:State|Type)>\s*)*<(?:\w+:)?(?:String|Value|SettingString)>)[^<]+'), '$1[entfernt]'
-    # Parameter von Skripten und Aufgaben enthalten oft Konto und Kennwort
-    $Xml = $Xml -replace '(<(?:\w+:)?(?:Parameters|Arguments)(?:\s[^<>"]*(?:"[^"]*"[^<>"]*)*)?(?<!/)>)[^<]+', '$1[entfernt]'
-    $Xml = $Xml -replace '(<(?:\w+:)?(?:FilterUser|Member|User)\b[^>]*?\bname=")[^"]*', '$1[entfernt]'
-    $Xml = $Xml -replace '(<(?:\w+:)?(?:Author|UserId|RunAs)\b[^>/]*>)(?!NT AUTHORITY\\|S-1-5-\d+<)[^<]+', '$1[entfernt]'
-    # Ordner heissen oft wie Personen. Es bleiben der Server, das Laufwerk und Pfade von Windows und Programmen.
-    $rest = '(?:&amp;|[^<>"|;,&])+'
-    $Xml = $Xml -replace "(\\\\[\w.%-]+\\)$rest", '$1[Pfad]'
-    $Xml = $Xml -replace "(?i)\b([a-z]:\\)(?!Windows\b|Program Files|ProgramData\b|Users\\)$rest", '$1[Pfad]'
-    $Xml = Get-OhneEigenenNamen (Get-OhneKonten $Xml -InXml) -InXml
-    # Namen von Mitgliedern und Berechtigten, mit oder ohne SID, in jeder Reihenfolge. Eingebaute Gruppen von Windows nennen niemanden.
-    $teile = @(); $ab = 0
-    foreach ($m in [regex]::Matches($Xml, '(?s)<((?:\w+:)?(?:Member|Trustee))\b(?:[^<>"]|"[^"]*")*(?<!/)>.*?</\1>')) {
-        $teile += $Xml.Substring($ab, $m.Index - $ab)
-        $teile += $m.Value -replace '(<(?:\w+:)?Name\b[^>]*>)(?!(?:BUILTIN|VORDEFINIERT|NT AUTHORITY|NT-AUTORITÄT)\\)[^<]+', '$1[entfernt]'
-        $ab = $m.Index + $m.Length
-    }
-    $Xml = ($teile -join '') + $Xml.Substring($ab)
-    # Name direkt nach einer ersetzten SID
-    $Xml = $Xml -replace '(<(?:\w+:)?SID\b[^>]*>Konto-\d+</(?:\w+:)?SID>\s*<(?:\w+:)?Name\b[^>]*>)[^<]*', '$1[entfernt]'
-    $Xml -replace '(<\?xml[^>]*encoding=")[^"]*', '$1utf-8'
-}
 
 # Wandelt einen Wert so um, dass PowerShell 5.1 ihn sauber als JSON schreibt
 function Get-Einfach($Wert) {
@@ -368,10 +327,16 @@ function Get-Uhrabweichung {
     $r
 }
 
+# Richtlinien, die Windows auf diesem Computer angewendet hat, nur ihre Kennung. Leer heisst in einer Domäne: nicht protokolliert, nicht «keine».
+function Get-AngewendeteRichtlinien {
+    $alle = @(Get-CimInstance -Namespace 'root\rsop\computer' -ClassName RSOP_GPO | Where-Object { $_.enabled -and -not $_.accessDenied -and $_.filterAllowed } | ForEach-Object { "$($_.guidName)" })
+    @($alle | Where-Object { $_ -match '^\{?([0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12})\}?$' } | ForEach-Object { $_.Trim('{', '}').ToLower() } | Sort-Object -Unique)
+}
+
 # Ein Moment, kein Verlauf. Ein anderes System fragt den Domänencontroller nicht selbst, dort gilt $OhneUhr.
 function Read-Zustand([bool]$OhneUhr) {
     $nicht = @(); $gruende = @(); $platten = @()
-    $daten = [ordered]@{ GelesenAm = Get-Einfach (Get-Date); Systemlaufwerk = "$env:SystemDrive"; Laufwerke = $null; Neustart = $null; Uhr = $null; Auslagerung = $null; ArbeitsspeicherMB = $null }
+    $daten = [ordered]@{ GelesenAm = Get-Einfach (Get-Date); Systemlaufwerk = "$env:SystemDrive"; Laufwerke = $null; Neustart = $null; Uhr = $null; Auslagerung = $null; ArbeitsspeicherMB = $null; Richtlinien = $null }
     try {
         $platten = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3'); $lesbar = @($platten | Where-Object { $_.Size })
         $daten.Laufwerke = @($lesbar | ForEach-Object { [ordered]@{ Buchstabe = "$($_.DeviceID)"; GroesseMB = Get-Megabyte $_.Size; FreiMB = Get-Megabyte $_.FreeSpace } })
@@ -398,6 +363,10 @@ function Read-Zustand([bool]$OhneUhr) {
     catch { $nicht += 'ArbeitsspeicherMB'; $gruende += 'Arbeitsspeicher: ' + (Get-Grund $_) }
     # Ohne Domäne gibt es keine Uhr zum Vergleichen. Das ist keine Lücke.
     $domaene = $true; try { $domaene = [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain } catch { $null = $_ }
+    if ($domaene) {
+        try { $daten.Richtlinien = @(Get-AngewendeteRichtlinien); if (-not $daten.Richtlinien.Count) { $daten.Richtlinien = $null; $nicht += 'Richtlinien'; $gruende += 'Angewendete Gruppenrichtlinien: Windows hat sie nicht festgehalten' } }
+        catch { $nicht += 'Richtlinien'; $gruende += 'Angewendete Gruppenrichtlinien: ' + (Get-Grund $_) }
+    }
     if ($domaene -and -not $OhneUhr) {
         $uhr = Get-Uhrabweichung
         if ($uhr.Grund) { $nicht += 'Uhr'; $gruende += "Uhrzeit: $($uhr.Grund)" } else { $daten.Uhr = [ordered]@{ AbweichungSekunden = $uhr.Sekunden } }
@@ -1056,7 +1025,7 @@ function Get-GpoWerte($Id, [string]$Schluessel) {
         elseif ("HKLM\$ort" -ne $Schluessel) { Get-GpoWerte $Id "HKLM\$ort" }
     }
 }
-# Dasselbe für Einstellungen der Registry (Group Policy Preferences), aus dem bereinigten Bericht.
+# Dasselbe für Einstellungen der Registry (Group Policy Preferences), aus der Datei Registry.xml der Richtlinie.
 # Zwischen «Registry» und «Properties» können weitere Elemente stehen, zum Beispiel die Reihenfolge.
 function Get-GpoVorgaben([string]$Xml) {
     foreach ($m in [regex]::Matches($Xml, '<(?:\w+:)?Registry\b([^>]*)(?<!/)>(?:(?!</?(?:\w+:)?Registry\b)[\s\S])*?<(?:\w+:)?Properties\b([^>]*)>')) {
@@ -1067,37 +1036,50 @@ function Get-GpoVorgaben([string]$Xml) {
     }
 }
 
-function Read-Gpo([string]$System) {
+# Setzt die Richtlinie für den Computer etwas in der Registry? Es zählt nur, was in SYSVOL wirklich aufgelistet ist:
+# Ein Ordner ohne Leserecht bricht ab und gilt nie als leer.
+function Get-GpoDateien([string]$Ordner) {
+    $r = @{ Werte = $false; Vorgaben = '' }
+    if (@(Get-ChildItem -LiteralPath $Ordner -Directory | Where-Object { $_.Name -eq 'Machine' }).Count) {
+        $inhalt = @(Get-ChildItem -LiteralPath "$Ordner\Machine" | ForEach-Object { "$($_.Name)" }); $r.Werte = $inhalt -contains 'Registry.pol'
+        if ($inhalt -contains 'Preferences' -and @(Get-ChildItem -LiteralPath "$Ordner\Machine\Preferences" | Where-Object { $_.Name -eq 'Registry' }).Count) { $r.Vorgaben = "$Ordner\Machine\Preferences\Registry\Registry.xml" }
+    }
+    $r
+}
+
+# Liest je Richtlinie nur, welche Werte zu Defender und FSLogix sie setzt. Kein voller Bericht: Er dauert lange, und die App braucht ihn nicht.
+function Read-Gpo {
     try { Import-Module -Name GroupPolicy; $alle = @(Get-GPO -All) }
     catch { return New-NichtGelesen (Get-Grund $_) }
-    $ok = 0; $gruende = @{}; $luecken = @(); $richtlinien = @(); $ohneWerte = ''
+    $basis = "\\$env:USERDNSDOMAIN\SYSVOL\$env:USERDNSDOMAIN\Policies"; $ordner = @(); $sysvol = ''
+    try { $ordner = @(Get-ChildItem -LiteralPath $basis -Directory | Where-Object { $_.Name -like '{*}' } | ForEach-Object { "$($_.Name)" }) }
+    catch { $sysvol = Get-Grund $_ }
+    $ok = 0; $nr = 0; $gruende = @{}; $luecken = @(); $richtlinien = @()
     foreach ($g in $alle) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
-        Send-Fortschritt "Liest Richtlinie $($ok + 1) von $($alle.Count)"
+        $nr++; Send-Fortschritt "Liest Richtlinie $nr von $($alle.Count)"
+        $id = "$($g.Id)".Trim('{', '}').ToLower()
         try {
-            $xml = Get-GpoBereinigt (Get-GPOReport -Guid $g.Id -ReportType Xml)
-            $null = [xml]$xml   # nur gültiges XML ablegen
-            Write-Datei "systeme/$System/gpo/$($g.Id).xml" $xml
+            # Ohne Blick in SYSVOL wird jede Richtlinie befragt. Die Einstellungen der Registry fehlen dann.
+            $da = @{ Werte = $true; Vorgaben = '' }
+            if (-not $sysvol) {
+                if ($ordner -notcontains "{$id}") { $gruende['Ordner in SYSVOL fehlt'] = 1; continue }
+                $da = Get-GpoDateien "$basis\{$id}"
+            }
+            $werte = @(if ($da.Werte) { foreach ($ort in 'Policies\Microsoft\Windows Defender', 'FSLogix', 'Policies\FSLogix') { Get-GpoWerte $g.Id "HKLM\SOFTWARE\$ort" } }
+                if ($da.Vorgaben) { Get-GpoVorgaben (Get-Content -LiteralPath $da.Vorgaben -Raw -Encoding UTF8) })
+            $werte = @($werte | ForEach-Object { Get-Bereinigt $_ } | Sort-Object -Unique)
+            if ($werte.Count) { $richtlinien += [ordered]@{ Id = $id; Name = Get-Bereinigt "$($g.DisplayName)"; Werte = $werte } }
             $ok++
         }
-        catch { $gruende[(Get-Grund $_)] = 1; continue }
-        if ($ohneWerte) { continue }
-        try {
-            $werte = @(foreach ($ort in 'Policies\Microsoft\Windows Defender', 'FSLogix', 'Policies\FSLogix') { Get-GpoWerte $g.Id "HKLM\SOFTWARE\$ort" }) + @(Get-GpoVorgaben $xml)
-            $werte = @($werte | ForEach-Object { Get-Bereinigt $_ } | Sort-Object -Unique)
-            if ($werte.Count) { $richtlinien += [ordered]@{ Name = Get-Bereinigt "$($g.DisplayName)"; Werte = $werte } }
-        }
-        catch { $ohneWerte = Get-Grund $_ }
+        catch { $gruende[(Get-Grund $_)] = 1 }
     }
     if ($ok -lt $alle.Count) { $luecken += "$($alle.Count - $ok) von $($alle.Count) nicht lesbar: " + (@($gruende.Keys | Sort-Object) -join ', ') }
     # Richtlinien ohne Leserecht fehlen in Get-GPO teils ohne Meldung. Die Ordner in SYSVOL zeigen die Lücke.
-    try {
-        $ordner = @(Get-ChildItem -Path "\\$env:USERDNSDOMAIN\SYSVOL\$env:USERDNSDOMAIN\Policies" -Directory | Where-Object { $_.Name -like '{*}' }).Count
-        if ($ordner -gt $alle.Count) { $luecken += "SYSVOL enthält $($ordner - $alle.Count) Ordner mehr als gelistete Richtlinien: Leserecht fehlt oder Ordner verwaist" }
-    }
-    catch { $luecken += 'Abgleich mit SYSVOL nicht möglich: ' + (Get-Grund $_) }
-    $daten = [ordered]@{ Richtlinien = $richtlinien }; $nicht = @()
-    if ($ohneWerte) { $daten = $null; $nicht = @('Richtlinien'); $luecken += "Welche Richtlinie Einstellungen zu Defender und FSLogix setzt, ist nicht lesbar: $ohneWerte" }
+    if ($sysvol) { $luecken += "SYSVOL nicht lesbar, Einstellungen der Registry fehlen: $sysvol" }
+    elseif ($ordner.Count -gt $alle.Count) { $luecken += "SYSVOL enthält $($ordner.Count - $alle.Count) Ordner mehr als gelistete Richtlinien: Leserecht fehlt oder Ordner verwaist" }
+    $daten = [ordered]@{ Richtlinien = $richtlinien; Lueckenhaft = [bool]$luecken.Count }; $nicht = @()
+    if ($alle.Count -and -not $ok) { $daten = $null; $nicht = @('Richtlinien') }
     New-Ergebnis $daten $ok $nicht ($luecken -join '. ')
 }
 
@@ -2011,7 +1993,7 @@ function Get-Schritte([hashtable]$Auftrag) {
         return
     }
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
-        if ($Auftrag.Gruppenrichtlinien) { @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo $s.System } } }
+        if ($Auftrag.Gruppenrichtlinien) { @{ System = $eigenes; Bereich = 'gpo'; Recht = 'Leserecht auf alle Gruppenrichtlinien und SYSVOL, Funktion «Gruppenrichtlinienverwaltung»'; Lesen = { Read-Gpo } } }
         if ($Auftrag.ActiveDirectory -ne $false) { @{ System = $eigenes; Bereich = 'ad'; Recht = 'Konto der Domäne, Leserecht auf SYSVOL'; Lesen = { Read-Ad } } }
         if ($Auftrag.DeliveryController) { @{ System = $eigenes; Bereich = 'citrix'; Recht = 'Rolle «Read Only Administrator» in Citrix'; Lesen = { Read-Citrix $Auftrag.DeliveryController } } }
         if ($Auftrag.Containerfreigabe) { @{ System = $eigenes; Bereich = 'container'; Recht = 'Leserecht auf die Freigabe und alle Ordner der Container'; Lesen = { Read-Container $Auftrag.Containerfreigabe } } }
@@ -2426,7 +2408,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     if ($Modus -eq 'Verwaltungsserver') {
         if ($Auftrag.Dieser) { Get-Eigenzeile }
         if ($Auftrag.Systeme.Count) { Get-Zielliste $Auftrag.Systeme }
-        if (-not $Auftrag -or $Auftrag.Gruppenrichtlinien) { @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Alle lesbaren Richtlinien. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt. Die App nennt damit, welche Richtlinie eine Einstellung setzt'; Quellen = 'Get-GPO', 'Get-GPOReport', 'Get-GPRegistryValue', 'Ordnernamen in SYSVOL' } }
+        if (-not $Auftrag -or $Auftrag.Gruppenrichtlinien) { @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Nur Name und Kennung der Richtlinien, die etwas zu Defender oder FSLogix setzen, und welche Werte. Die App nennt damit, welche Richtlinie eine Einstellung setzt'; Quellen = 'Get-GPO', 'Get-GPRegistryValue', 'Registry.xml in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
         if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
@@ -2435,7 +2417,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'defender'; Titel = 'Defender'; Laufend = 'Defender wird gelesen'; Beschreibung = 'Einstellungen, Ausschlüsse und Schutzstatus, und ob eine Richtlinie sie setzt'; Quellen = 'Get-MpPreference', 'Get-MpComputerStatus', 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender' }
     @{ Bereich = 'fslogix'; Titel = 'FSLogix'; Laufend = 'FSLogix wird gelesen'; Beschreibung = 'Werte zu Profilen und Office-Container'; Quellen = 'HKLM\SOFTWARE\FSLogix', 'HKLM\SOFTWARE\Policies\FSLogix' }
     @{ Bereich = 'version'; Titel = 'Versionen'; Laufend = 'Versionen werden gelesen'; Beschreibung = 'Windows-Build, installierte Updates und Programme mit Version und Installationsdatum'; Quellen = 'Registry, nur lesend', 'Get-CimInstance' }
-    @{ Bereich = 'zustand'; Titel = 'Zustand'; Laufend = 'Zustand wird gelesen'; Beschreibung = 'Freier Platz der Laufwerke, ausstehender Neustart, Uhrzeit, Auslagerungsdatei und Arbeitsspeicher. Fragt den Domänencontroller nach der Uhrzeit'; Quellen = 'Get-CimInstance', 'Registry, nur lesend', 'LDAP, nur die Uhrzeit' }
+    @{ Bereich = 'zustand'; Titel = 'Zustand'; Laufend = 'Zustand wird gelesen'; Beschreibung = 'Freier Platz der Laufwerke, ausstehender Neustart, Uhrzeit, Auslagerungsdatei, Arbeitsspeicher und Kennung der angewendeten Gruppenrichtlinien. Fragt den Domänencontroller nach der Uhrzeit'; Quellen = 'Get-CimInstance', 'Registry, nur lesend', 'LDAP, nur die Uhrzeit' }
     @{ Bereich = 'zertifikate'; Titel = 'Zertifikate'; Laufend = 'Zertifikate werden gelesen'; Beschreibung = 'Zertifikate des Computers: Name, Herausgeber, Ablauf und Zweck. Keine Schlüssel'; Quellen = 'Get-ChildItem', 'Cert:\LocalMachine\My' }
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }

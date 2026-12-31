@@ -86,27 +86,6 @@ Pruefe 'Speicherschlüssel in der Verbindungszeichenfolge' ($t -notmatch 'GEHEIM
 Pruefe 'Speicherschlüssel allein' ((Get-Bereinigt 'AccountKey=GEHEIM==;SharedAccessSignature=sv=1&sig=GEHEIM2') -notmatch 'GEHEIM')
 Pruefe 'Dateiname ohne Pfad' ((Get-Dateiname 'C:\Users\erika.muster\beispiel.dll') -eq 'beispiel.dll' -and (Get-Dateiname $null) -eq '')
 
-$xml = Get-GpoBereinigt '<?xml version="1.0" encoding="utf-16"?><GPO xmlns="urn:a" xmlns:t="urn:t"><Owner><t:SID>S-1-5-21-1-2-3-1105</t:SID><t:Name xmlns="urn:z">GEHEIMDOM\hans.beispiel</t:Name></Owner><G><t:SID>S-1-5-21-1-2-3-512</t:SID><t:Name>GEHEIMDOM\Domain Admins</t:Name></G><Properties cpassword="GEHEIMPW" userName="hans.beispiel"/><FilterUser bool="AND" name="GEHEIMDOM\hans.beispiel" sid="S-1-5-21-1-2-3-1106"/><Members><Member name="GEHEIMDOM\hans.beispiel" action="ADD" sid=""/></Members><Task><Author>GEHEIMDOM\hans.beispiel</Author><UserId>GEHEIMDOM\hans.beispiel</UserId></Task><Task><UserId>NT AUTHORITY\System</UserId></Task><Pfad>D:\erika.muster\x</Pfad><Q210:Value xmlns:Q210="urn:q">1</Q210:Value></GPO>'
-Pruefe 'GPO: keine Kennwörter, Namen und Mitglieder' ($xml -notmatch 'GEHEIMPW|hans|erika|-1105|-1106')
-Pruefe 'GPO: Gruppen und Systemkonten bleiben' ($xml -match 'Domain Admins' -and $xml -match 'NT AUTHORITY\\System')
-Pruefe 'GPO: gültiges XML, als UTF-8 ausgewiesen' (([xml]$xml).GPO -and $xml -match 'encoding="utf-8"')
-function Gueltig([string]$X) { $r = Get-GpoBereinigt $X; try { $null = [xml]$r; $r } catch { 'UNGUELTIG ' + $r } }
-$x = Gueltig '<GPO><Registry name="DefaultPassword"><Properties action="U" key="SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon" name="DefaultPassword" type="REG_SZ" value="GEHEIM1"/></Registry><Properties value="GEHEIM2" name="DefaultUserName" key="a>b"/><Properties name="Schwelle" value="42"/></GPO>'
-Pruefe 'GPO: Registrywerte mit Kennwort und Anmeldename geleert, andere bleiben' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match 'value="42"')
-$x = Gueltig '<GPO xmlns:q="urn:q"><q:Value><q:Name>DefaultPassword</q:Name><q:String>GEHEIM1</q:String></q:Value><q:EditText><q:Name>Proxy-Kennwort</q:Name><q:State>Enabled</q:State><q:Value>GEHEIM2</q:Value></q:EditText><q:Account><q:Name>MinimumPasswordLength</q:Name><q:SettingNumber>12</q:SettingNumber></q:Account></GPO>'
-Pruefe 'GPO: Kennwörter in Elementen geleert, Kennwortrichtlinie bleibt' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match '<q:SettingNumber>12<')
-$x = Gueltig '<GPO><Script><Command>anmelden.cmd</Command><Parameters>-Konto hans -Kennwort GEHEIM1</Parameters></Script><Exec><Arguments xmlns="http://a/b">/p GEHEIM2</Arguments></Exec><Properties args="/p GEHEIM3" appName="x"/><Parameters/><Rest>bleibt</Rest></GPO>'
-Pruefe 'GPO: Parameter von Skripten und Aufgaben entfernt' ($x -notmatch 'UNGUELTIG|GEHEIM|hans' -and $x -match 'anmelden.cmd' -and $x -match '<Rest>bleibt<')
-$x = Gueltig '<GPO><User clsid="{1}" name="hans.beispiel" image="2"><Properties action="U" newName="hans.neu" fullName="Hans Beispiel" description="Aushilfe Hans" userName="hans.beispiel"/></User><User><Enabled>true</Enabled></User></GPO>'
-Pruefe 'GPO: lokale Benutzer ohne Namen und Beschreibung' ($x -notmatch 'UNGUELTIG|hans|Aushilfe' -and $x -match 'image="2"' -and $x -match '<Enabled>true<')
-$x = Gueltig '<GPO><A password="GEHEIM1" connectionString="Server=x;pwd=GEHEIM2"/><B>Server=x;pwd=GEHEIM3&amp;GEHEIM4;Timeout=5</B><C>connectionString=&quot;AccountKey=GEHEIM5&quot;</C><D>bleibt</D></GPO>'
-Pruefe 'GPO: Bereinigen von Kennwörtern lässt gültiges XML zurück' ($x -notmatch 'UNGUELTIG|GEHEIM' -and $x -match 'Timeout=5' -and $x -match '<D>bleibt</D>')
-$x = Gueltig '<GPO xmlns:q="urn:q"><q:UserRightsAssignment><q:Name>SeBatchLogonRight</q:Name><q:Member><q:Name>GEHEIMDOM\hans.beispiel</q:Name></q:Member><q:Member><q:Name xmlns="urn:t">hans.neu</q:Name><q:SID xmlns="urn:t">S-1-5-21-1-2-3-1105</q:SID></q:Member><q:Member><q:Name>BUILTIN\Administrators</q:Name></q:Member></q:UserRightsAssignment><TrusteePermissions><Trustee><Name>GEHEIMDOM\hans.beispiel</Name><SID>S-1-5-21-1-2-3-1105</SID></Trustee></TrusteePermissions><Member/><Name>Bleibt</Name></GPO>'
-Pruefe 'GPO: Mitglieder und Berechtigte ohne Namen, auch ohne SID oder in anderer Reihenfolge' ($x -notmatch 'UNGUELTIG|hans|GEHEIM' -and $x -match 'SeBatchLogonRight' -and $x -match 'BUILTIN\\Administrators' -and $x -match '<Name>Bleibt<')
-$x = Gueltig '<GPO xmlns:q="urn:q"><Drive name="H:"><Properties path="\\files01\hans$\x" label="Hans Beispiel" letter="H"/></Drive><q:Location><q:DestinationPath>\\files01\profile\hans.beispiel &amp; co\Documents</q:DestinationPath></q:Location><Script><Command>\\files01\netlogon\hans.beispiel\start.cmd</Command></Script><Script><Command>D:\Skripte\hans\start.cmd</Command></Script><q:Account><q:Name>NewAdministratorName</q:Name><q:SettingString>hans.chef</q:SettingString></q:Account><Wert>C:\Program Files\Beispiel\x.exe</Wert></GPO>'
-Pruefe 'GPO: Laufwerke, Umleitung, Skriptpfade und neuer Administrator ohne Namen' ($x -notmatch 'UNGUELTIG|hans' -and $x -match '\\\\files01\\' -and $x -match 'C:\\Program Files\\Beispiel\\x\.exe<')
-$env:USERNAME = 'Owner'
-Pruefe 'GPO: Benutzername gleich einem Elementnamen zerstört das XML nicht' (([xml](Get-GpoBereinigt '<GPO><Owner Owner="1">x \Owner</Owner></GPO>')).GPO.Owner.Owner -eq '1')
 $env:USERNAME = 'erika.muster'
 
 $e = Get-Eigenschaften (New-Objekt @{ Liste = @('a'); Leer = $null; Zahl = [uint32]7; Schalter = $true; Zeit = [datetime]'2026-12-26T09:05:07'; Bytes = [byte[]](1, 2); PSPath = 'x'; CimClass = 'y'; ComputerID = 'GEHEIM' }) @('ComputerID')
@@ -344,6 +323,14 @@ function Get-Verzeichniszeit { if (Get-Lage 'DcWeg') { throw 'GEHEIM' }; (Get-Da
 function Nahe($Wert, [int]$Soll) { $null -ne $Wert -and $Wert - $Soll -le 3 -and $Soll - $Wert -le 3 }
 function Zustand([hashtable]$Lage, [bool]$OhneUhr) { Set-Lage $Lage; $r = Read-Zustand $OhneUhr; $r.Text = Json $r.Daten; $r }
 $z = Zustand @{}
+Pruefe 'Zustand: nur angewendete Richtlinien, nur ihre Kennung' ($z.Text -match '"Richtlinien":\["10000000-0000-0000-0000-00000000000a"\]' -and $z.Text -notmatch 'GEHEIM')
+$z = Zustand @{ RsopLeer = $true }
+Pruefe 'Zustand: leere Liste in der Domäne heisst nicht festgehalten' (@($z.NichtLesbar) -contains 'Richtlinien' -and $z.Status -eq 'teilweise' -and $z.Text -match '"Richtlinien":null')
+$z = Zustand @{ CimGesperrt = @('RSOP_GPO') }
+Pruefe 'Zustand: angewendete Richtlinien gesperrt' (@($z.NichtLesbar) -contains 'Richtlinien' -and $z.Grund -match 'Angewendete Gruppenrichtlinien: Zugriff verweigert')
+$z = Zustand @{ OhneDomaene = $true; RsopLeer = $true }
+Pruefe 'Zustand: ohne Domäne sind fehlende Richtlinien keine Lücke' (@($z.NichtLesbar) -notcontains 'Richtlinien')
+$z = Zustand @{}
 Pruefe 'Zustand: nur feste Laufwerke, Grösse und freier Platz in MB, kein Name' ($z.Status -eq 'gelesen' -and $z.Anzahl -eq 1 -and $z.Daten.Systemlaufwerk -eq 'C:' -and $z.Text -match '"Laufwerke":\[\{"Buchstabe":"C:","GroesseMB":130048,"FreiMB":3891\}\]' -and $z.Text -notmatch 'GEHEIM|E:')
 Pruefe 'Zustand: Arbeitsspeicher und Zeitpunkt' ($z.Daten.ArbeitsspeicherMB -eq 32768 -and $z.Daten.GelesenAm -match '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$')
 Pruefe 'Zustand: kein Neustart, keine Auslagerungsdatei' ($z.Text -match '"Neustart":\{"Aussteht":false,"Gruende":\[\]\}' -and $z.Text -match '"Auslagerung":\[\]')
@@ -392,27 +379,26 @@ Set-Lage
 
 # --- Gruppenrichtlinien ---
 function Gpo([hashtable]$Lage) {
-    Set-Lage $Lage
-    $script:Arbeit = New-Testordner
-    $r = Read-Gpo 'SRV-V01'
-    $r.Dateien = @(Get-ChildItem (Join-Path $script:Arbeit 'systeme/SRV-V01/gpo') -File -ErrorAction SilentlyContinue)
-    $r
+    Set-Lage $Lage; $null = Get-Gpofragen
+    $r = Read-Gpo; $r.Fragen = @(Get-Gpofragen); $r.Text = Json $r.Daten; $r
 }
 $g = Gpo @{}
-$xml = [xml](Get-Content -LiteralPath $g.Dateien[0].FullName -Raw -Encoding UTF8)
-Pruefe 'GPO: eine gültige XML-Datei pro Richtlinie, in UTF-8 und bereinigt' ($g.Status -eq 'gelesen' -and $g.Anzahl -eq 3 -and $g.Dateien.Count -eq 3 -and $xml.GPO.Name -like 'Härtung*' -and $xml.GPO.Properties.cpassword -eq '[entfernt]')
-$r = Json $g.Daten
-Pruefe 'GPO: Werte zu Defender und FSLogix, nur Namen' ($r -eq '{"Richtlinien":[{"Name":"GPO 1","Werte":["SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\PUAProtection","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet\\SpynetReporting","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\ASR\\ASROnlyExclusions","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Controlled Folder Access\\AllowedApplications"]},{"Name":"GPO 3","Werte":["SOFTWARE\\FSLogix\\Profiles\\LockedRetryCount","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Controlled Folder Access\\ProtectedFolders"]}]}')
-$h = Gpo @{ GpoWerteGesperrt = $true }
-Pruefe 'GPO: Werte nicht lesbar ist eine Lücke, die Berichte bleiben' (-not $h.Daten -and @($h.NichtLesbar) -contains 'Richtlinien' -and $h.Dateien.Count -eq 3 -and $h.Status -eq 'teilweise' -and $h.Grund -match 'Einstellungen zu Defender und FSLogix')
+Pruefe 'GPO: Werte zu Defender und FSLogix, nur Namen, auch aus Registry.xml' ($g.Status -eq 'gelesen' -and $g.Anzahl -eq 3 -and $g.Text -eq '{"Richtlinien":[{"Id":"10000000-0000-0000-0000-000000000000","Name":"GPO 1","Werte":["SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\PUAProtection","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet\\SpynetReporting","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\ASR\\ASROnlyExclusions","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Controlled Folder Access\\AllowedApplications"]},{"Id":"30000000-0000-0000-0000-000000000000","Name":"GPO 3","Werte":["SOFTWARE\\FSLogix\\Profiles\\LockedRetryCount","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Controlled Folder Access\\ProtectedFolders"]}],"Lueckenhaft":false}')
+Pruefe 'GPO: nur Richtlinien mit Registry.pol werden befragt' (($g.Fragen -join ',') -like '1*' -and $g.Fragen.Count -eq 1)
+$g = Gpo @{ GpoWerteGesperrt = $true }
+Pruefe 'GPO: Werte einer Richtlinie nicht lesbar ist eine Lücke, die anderen bleiben' ($g.Status -eq 'teilweise' -and $g.Text -match 'GPO 3' -and $g.Text -notmatch 'GPO 1' -and $g.Text -match '"Lueckenhaft":true' -and $g.Grund -match '^1 von 3 nicht lesbar')
 $g = Gpo @{ GpoGesperrt = $true }
-Pruefe 'GPO: eine von drei gesperrt' ($g.Status -eq 'teilweise' -and $g.Dateien.Count -eq 2 -and $g.Grund -match '^1 von 3 nicht lesbar')
+Pruefe 'GPO: gesperrter Ordner in SYSVOL gilt als nicht gelesen, nicht als leer' ($g.Status -eq 'teilweise' -and $g.Anzahl -eq 2 -and $g.Grund -match '^1 von 3 nicht lesbar: Zugriff verweigert')
+$g = Gpo @{ MachineGesperrt = $true }
+Pruefe 'GPO: gesperrter Ordner «Machine» gilt als nicht gelesen' ($g.Status -eq 'teilweise' -and $g.Anzahl -eq 2 -and $g.Text -notmatch 'GPO 1')
 $g = Gpo @{ Verwaist = 2 }
 Pruefe 'GPO: SYSVOL zeigt mehr Ordner als gelistet' ($g.Status -eq 'teilweise' -and $g.Grund -match 'SYSVOL enthält 2 Ordner mehr')
 $g = Gpo @{ SysvolGesperrt = $true }
-Pruefe 'GPO: Abgleich mit SYSVOL nicht möglich' ($g.Status -eq 'teilweise' -and $g.Grund -match '^Abgleich mit SYSVOL nicht möglich')
+Pruefe 'GPO: ohne SYSVOL wird jede befragt, die Lücke steht da' ($g.Status -eq 'teilweise' -and $g.Fragen.Count -eq 3 -and $g.Text -match 'GPO 1' -and $g.Grund -match 'SYSVOL nicht lesbar, Einstellungen der Registry fehlen')
+$g = Gpo @{ SysvolGesperrt = $true; GpoWerteGesperrt = $true }
+Pruefe 'GPO: gar nichts lesbar' (-not $g.Daten -and @($g.NichtLesbar) -contains 'Richtlinien' -and $g.Grund -match '^3 von 3')
 $g = Gpo @{ ModulFehlt = $true }
-Pruefe 'GPO: Modul fehlt' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Modul fehlt' -and $g.Dateien.Count -eq 0)
+Pruefe 'GPO: Modul fehlt' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Modul fehlt')
 Set-Lage
 
 # --- Citrix ---
@@ -772,7 +758,7 @@ $v = Lauf 'Verwaltungsserver' @{} @() $null '' 'ddc01.geheim.test' '\\files01\fs
 Pruefe 'Testbericht enthält weder Controller noch Freigabe' ($v.Text -match '(?m)^\[\w+( \w+)*\] citrix: ' -and $v.Text -match '\] container: 7 Einträge' -and "$($v.Text)$($v.Alles)" -notmatch 'ddc01|files01|fslogix\$')
 Pruefe 'AD: Kontonamen im ZIP nur in ad.json, nie im Testbericht und im Protokoll' ($v.Text -match '(?m)^\[gelesen\] ad: ' -and $v.Text -notmatch 'beispiel|Chefkonto|svc-|muster|Laufwerke' -and
     (@(Get-ChildItem -LiteralPath $v.Aus -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'a\.beispiel\.adm' } | ForEach-Object { $_.Name }) -join ',') -eq 'ad.json')
-Pruefe 'Verwaltungsserver: Richtlinien, Active Directory, Citrix und Container, sonst ohne Personen' (@($v.Bereiche).Count -eq 4 -and @(Get-ChildItem -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')).Count -eq 3 -and $v.Alles -notmatch $geheim)
+Pruefe 'Verwaltungsserver: Richtlinien, Active Directory, Citrix und Container, sonst ohne Personen' (@($v.Bereiche).Count -eq 4 -and (Test-Path -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo.json')) -and -not (Test-Path -LiteralPath (Join-Path $v.Aus 'systeme/CTX-W001/gpo')) -and $v.Alles -notmatch $geheim)
 
 Pruefe 'Andere Modi rufen das Modul nie auf' (@(Get-Graphrufe).Count -eq 0)
 Pruefe 'Auftrag: Zielordner und Namen werden geprüft' ((Get-Auftragsfehler @{ Zielordner = (Join-Path $w.Ziel 'gibtsnicht'); Worker = @() }) -match 'Zielordner' -and (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('a b') }) -match 'a b' -and -not (Get-Auftragsfehler @{ Zielordner = $w.Ziel; Worker = @('CTX-W002') }))
