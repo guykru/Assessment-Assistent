@@ -1,6 +1,6 @@
 # Muster in Ereignissen und Bezug zu Gruppenrichtlinien
 
-Stand: 31.12.2026. Auswahl der Bilder 1, 3 und 4 von Guy bestätigt (31.12.2026). Konzept: Freigabe offen. Baut auf `2026-12-30-uebrige-ereignisse-design.md` auf.
+Stand: 31.12.2026. Auswahl der Bilder 1, 3 und 4 von Guy bestätigt (31.12.2026). Konzept und Plan von Guy freigegeben, Bau mit Opus 5.6 (31.12.2026). Baut auf `2026-12-30-uebrige-ereignisse-design.md` auf.
 
 ## Ziel
 
