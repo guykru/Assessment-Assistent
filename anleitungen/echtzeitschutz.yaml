@@ -1,0 +1,83 @@
+id: echtzeitschutz
+regeln: [EVT-043, EVT-143]
+einleitung: Solange der Schutz fehlt, prüft Defender Dateien nicht oder nur teilweise. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/get-mpcomputerstatus?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-troubleshoot
+    stand_der_quelle: 2026-11-22
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: stand
+    phase: ursache
+    titel: Heutigen Zustand ansehen
+    befehl: Get-MpComputerStatus | Select-Object AMRunningMode, RealTimeProtectionEnabled
+    art: liest
+    erwartet: AMRunningMode Normal und RealTimeProtectionEnabled True. Dann hat sich Defender erholt.
+    folgen:
+      - wenn: Passive Mode
+        dann: Ein anderer Virenschutz ist zuständig. Dessen Zustand prüfen
+      - wenn: False oder Not running
+        dann: Ursache suchen, weiter mit dem nächsten Schritt
+  - id: ereignis
+    phase: ursache
+    titel: Art der Störung ansehen
+    text: "3002 und 5008 sind Störungen. 5001, 5010 und 5012 heissen: abgeschaltet. Folgt auf 3002 ein 3007, hat sich Defender erholt."
+    befehl: Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath "*[System[(EventID=3002 or EventID=3007 or EventID=5001 or EventID=5008 or EventID=5010 or EventID=5012)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    folgen:
+      - wenn: 3002 ohne 3007, oder 5008
+        dann: Den Worker neu starten
+        weiter: neu-starten
+      - wenn: 5001, 5010 oder 5012
+        dann: Abschaltung zurücknehmen
+        weiter: einschalten
+  - id: wer
+    phase: ursache
+    titel: Klären, wer den Schutz abgeschaltet hat
+    text: In Frage kommen eine Gruppenrichtlinie, Intune, ein Skript, ein anderer Virenschutz oder eine Person zur Zeit des Ereignisses (Erfahrungswert fleXunite).
+  - id: neu-starten
+    phase: beheben
+    titel: Den Worker neu starten
+    text: Nur ohne angemeldete Benutzer.
+    risiko: Offene Sitzungen brechen ab, nicht gespeicherte Eingaben gehen verloren.
+    rueckweg: keiner
+  - id: einschalten
+    phase: beheben
+    titel: Abschaltung zurücknehmen
+    punkte:
+      - Die Richtlinie finden, die den Echtzeitschutz abschaltet, und die Einstellung auf «Nicht konfiguriert» setzen.
+      - Reste eines früheren Virenschutzes mit dem Werkzeug seines Herstellers entfernen.
+      - Den Manipulationsschutz einschalten, damit es nicht wieder geschieht.
+    risiko: Neu prüft Defender alle Dateien. Ausnahmen für Fachanwendungen vorher bereitstellen.
+    rueckweg: Die bisherige Einstellung wieder setzen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: scannen
+    phase: beheben
+    titel: Vollständig scannen
+    text: Der Scan belastet das System. Am besten ohne angemeldete Benutzer starten.
+    befehl: Start-MpScan -ScanType FullScan
+    art: aendert
+    risiko: Das System ist während des Scans langsamer. Findet Defender etwas, behandelt es den Fund sofort.
+    rueckweg: Nicht nötig, der Scan ändert keine Einstellungen.
+  - id: aktiv
+    phase: pruefen
+    titel: Schutz ist aktiv
+    befehl: Get-MpComputerStatus | Select-Object AMRunningMode, RealTimeProtectionEnabled
+    art: liest
+    erwartet: AMRunningMode Normal und RealTimeProtectionEnabled True, auch nach dem nächsten Neustart.

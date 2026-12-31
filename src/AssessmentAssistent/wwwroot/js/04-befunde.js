@@ -70,7 +70,7 @@ function zeile(x, aktiv, adresse, b) {
   const zusatz = platz ? `Befund ${platz} ✓` : x.akzeptiert ? 'akzeptiert' : x.hinweis ? 'Wert geändert' : '';
   return h('li', null, h('a', { href: '#' + adresse({ befund: x.regel.id }), 'aria-current': aktiv && 'true' },
     h('div', { class: 'titel' }, x.titel),
-    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), x.regel.aufwand && h('span', { class: 'leise' }, `Aufwand ${AUFWAND[x.regel.aufwand]}`), zusatz && h('span', null, zusatz))));
+    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), x.regel.aufwand && h('span', { class: 'leise' }, `Aufwand ${AUFWAND[x.regel.aufwand]}`), fortschrittsfeld(x), zusatz && h('span', null, zusatz))));
 }
 
 function vorgabe({ vergleich, sollwerte }) {
@@ -141,12 +141,14 @@ function befund(x, akte, b) {
 
     const ereignis = x.regel.ereignis && !(x.status === 'Abweichend' && !x.vorkommen);
     const auswertung = h('div', null, ereignis ? ereignisansicht(x, b) : x.regel.ereignis ? gelesenes(x, b) : einstellungsansicht(x, b));
-    const warum = [h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung), h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
+    // Mit einer Anleitung ist die kurze Massnahme überflüssig, ausser der Berater hat sie selbst geschrieben
+    const warum = [h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung), ...(x.fortschritt && x.massnahme === x.regel.massnahme ? [] : [h('h3', null, 'Massnahme'), h('p', null, x.massnahme)])], klappe = klappbar(auswertung);
     kasten.replaceChildren(
       h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}${x.regel.aufwand ? ` · Aufwand ${AUFWAND[x.regel.aufwand]}` : ''}`)),
       h('h2', null, x.titel),
       auswertung,
-      x.regel.ereignis ? kiAnalyse(akte, x, auswertung) : '',
+      x.fortschritt ? anleitungsansicht(akte, x, klappe) : '',
+      x.regel.ereignis ? kiAnalyse(akte, x, klappe) : '',
       x.einzeln.length > 0 && !(ereignis && ohneTreffer(x)) && !['defender', 'fslogix', 'version'].includes(x.regel.bereich) ? h('details', null, h('summary', null, 'Einzelne Systeme'), h('table', null, h('tbody', null, x.einzeln.map(e =>
         h('tr', null, h('td', null, e.system), h('td', null, STATUS[e.status]), h('td', null, e.grund || e.gelesenWorte)))))) : '',
       ...(!x.regel.ereignis ? [] : ereignis && ohneTreffer(x) ? [h('details', null, h('summary', null, 'Falls es auftritt'), warum)] : warum),

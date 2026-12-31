@@ -126,13 +126,7 @@ public static partial class RegelLader
 
     /// <summary>Der Berater kopiert den Befehl beim Kunden. Deshalb sind nur Befehle erlaubt, die lesen.</summary>
     private static string? LiesPruefbefehl(Dictionary<string, YamlNode> f) => Text(f, "pruefbefehl") is not { } befehl ? null
-        : NurLesend().IsMatch(befehl) && !Aendernd().IsMatch(befehl) ? befehl : throw new Ungueltig("Feld pruefbefehl darf nur lesen");
-
-    [GeneratedRegex(@"^\(?(Get-|Search-ADAccount |gpresult |dsregcmd )")]
-    private static partial Regex NurLesend();
-
-    [GeneratedRegex(@"\b(Set|Remove|Add|New|Disable|Enable|Clear|Invoke|Start|Stop|Update|Out|Export|Reset|Restart|Unlock|Move|Rename)-|[;>&`]", RegexOptions.IgnoreCase)]
-    private static partial Regex Aendernd();
+        : Lesebefehl.Ist(befehl) ? befehl : throw new Ungueltig("Feld pruefbefehl darf nur lesen");
 
     private static Richtliniennamen? LiesHerkunft(Dictionary<string, YamlNode> f, string bereich)
     {

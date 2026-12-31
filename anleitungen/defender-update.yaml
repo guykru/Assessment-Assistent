@@ -1,0 +1,85 @@
+id: defender-update
+regeln: [EVT-042, EVT-142]
+einleitung: 2001 betrifft die Signaturen, 2003 die Engine. Microsoft nennt unterbrochene Netzverbindungen als Ursache. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/get-mpcomputerstatus?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/update-mpsignature?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/configure-network-connections-microsoft-defender-antivirus
+    stand_der_quelle: 2026-10-27
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: stand
+    phase: ursache
+    titel: Alter der Signaturen ansehen
+    befehl: Get-MpComputerStatus | Select-Object AMRunningMode, AntivirusSignatureLastUpdated
+    art: liest
+    erwartet: Höchstens einen Tag alt (Erfahrungswert fleXunite).
+    folgen:
+      - wenn: Aktuell
+        dann: Spätere Versuche gelangen. Bei Häufung das Netz prüfen
+        weiter: netz-pruefen
+      - wenn: Alt
+        dann: Update von Hand anstossen
+        weiter: signaturen
+  - id: ereignis
+    phase: ursache
+    titel: Quelle und Fehlercode ansehen
+    befehl: Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath "*[System[(EventID=2001 or EventID=2003)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Die Quelle des Updates und der Fehlercode.
+    folgen:
+      - wenn: WSUS oder Freigabe
+        dann: Quelle der Updates berichtigen
+        weiter: quelle
+      - wenn: Microsoft
+        dann: Verbindung zu Microsoft prüfen
+        weiter: netz-pruefen
+  - id: netz-pruefen
+    phase: ursache
+    titel: Verbindung zu Microsoft prüfen
+    text: Gilt ohne Proxy. Mit Proxy dort nachsehen, ob die Adressen gesperrt sind.
+    befehl: Test-NetConnection -ComputerName definitionupdates.microsoft.com -Port 443
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: Firewall oder Proxy berichtigen
+        weiter: netz
+  - id: signaturen
+    phase: beheben
+    titel: Signaturen aktualisieren
+    befehl: Update-MpSignature
+    art: aendert
+    risiko: Gering. Der Befehl holt die neusten Signaturen aus der eingestellten Quelle.
+    rueckweg: Nicht nötig, Defender aktualisiert sie ohnehin laufend.
+  - id: quelle
+    phase: beheben
+    titel: Quelle der Updates berichtigen
+    punkte:
+      - In der Richtlinie von Defender nachsehen, welche Quellen in welcher Reihenfolge gelten.
+      - Bei WSUS prüfen, ob die Definitionsupdates freigegeben sind. Bei einer Freigabe prüfen, ob sie erreichbar und aktuell ist.
+      - Microsoft als weitere Quelle zulassen, falls das erlaubt ist.
+    risiko: Laden viele Systeme direkt bei Microsoft, belastet das die Internetverbindung.
+    rueckweg: Die bisherige Reihenfolge wieder eintragen.
+  - id: netz
+    phase: beheben
+    titel: Firewall oder Proxy berichtigen
+    punkte:
+      - Die Adressen aus der Liste von Microsoft (siehe Quellen) über Port 443 freigeben, wo dort angegeben auch über Port 80.
+      - Prüfen, ob der Proxy auch für das Konto des Systems gilt, nicht nur für Benutzer.
+    risiko: Nur die genannten Adressen freigeben, nicht das ganze Internet.
+    rueckweg: Die Freigabe wieder entfernen.
+  - id: stand-pruefen
+    phase: pruefen
+    titel: Signaturen sind aktuell
+    befehl: Get-MpComputerStatus | Select-Object AntivirusSignatureLastUpdated
+    art: liest
+    erwartet: Datum von heute, auch am nächsten Tag ohne Eingriff.

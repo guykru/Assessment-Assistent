@@ -1,0 +1,76 @@
+id: gpo-einstellung
+regeln: [EVT-032, EVT-132]
+einleitung: Betroffen ist eine Einstellung aus dem Teil «Einstellungen» einer Gruppenrichtlinie, zum Beispiel ein Laufwerk oder ein Drucker.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/information-group-policy-preferences-events
+    stand_der_quelle: 2026-10-04
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Bereich, Richtlinie und Fehlercode ansehen
+    text: Auf einem betroffenen Worker in PowerShell als Administrator. Die Quelle nennt den Bereich, der Text die Einstellung, die Richtlinie und den Fehlercode. Einträge der Quelle «VSS» gehören nicht dazu. Der Text kann Namen von Benutzern enthalten.
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[(EventID=4098 or EventID=8192 or EventID=8194)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Meist dieselbe Einstellung in derselben Richtlinie.
+    folgen:
+      - wenn: Fehler 0x80070005
+        dann: "Zugriff verweigert: Rechte und Ziel berichtigen"
+        weiter: rechte
+      - wenn: Fehler 0x80070002, 0x80070003 oder 0x80070035
+        dann: "Pfad oder Name gibt es nicht: Einstellung berichtigen"
+        weiter: berichtigen
+  - id: wirkung
+    phase: ursache
+    titel: Angewendete Richtlinien ansehen
+    text: Als betroffener Benutzer oder für den Worker. Der Bericht landet im aktuellen Ordner. Er enthält Namen und gehört nicht in fremde Hände.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+    erwartet: Die Richtlinie aus dem Ereignis steht unter den angewendeten.
+    folgen:
+      - wenn: Niemand braucht die Einstellung
+        dann: Einstellung entfernen
+        weiter: entfernen
+  - id: berichtigen
+    phase: beheben
+    titel: Einstellung berichtigen
+    punkte:
+      - In der Gruppenrichtlinienverwaltung die genannte Richtlinie bearbeiten und unter «Einstellungen» den Bereich öffnen.
+      - Quelle, Ziel und Name des Servers prüfen und berichtigen. Den bisherigen Wert notieren.
+      - Mit der Zielgruppenadressierung dafür sorgen, dass nur Systeme und Benutzer sie erhalten, bei denen es das Ziel gibt.
+    risiko: Die Richtlinie gilt für alle verknüpften Systeme und Benutzer, nicht nur für den Worker.
+    rueckweg: Den notierten Wert wieder eintragen.
+  - id: rechte
+    phase: beheben
+    titel: Rechte und Ziel berichtigen
+    punkte:
+      - Bei Einstellungen für Benutzer mit einem Testbenutzer prüfen, ob er das Ziel öffnen oder ändern darf. Bei Einstellungen für Computer gilt das Konto des Workers.
+      - Das fehlende Recht vergeben oder die Einstellung auf ein Ziel ändern, das der Benutzer schreiben darf.
+    risiko: Ein zu weites Recht betrifft auch andere Benutzer.
+    rueckweg: Das vergebene Recht wieder entziehen.
+  - id: entfernen
+    phase: beheben
+    titel: Einstellung entfernen
+    punkte:
+      - Eine nicht mehr gebrauchte Einstellung in der Richtlinie zuerst deaktivieren.
+      - Nach einigen Wochen ohne Rückmeldung löschen.
+    risiko: Wer die Einstellung doch braucht, verliert sie.
+    rueckweg: Die Einstellung wieder aktivieren.
+  - id: aktualisieren
+    phase: beheben
+    titel: Richtlinien neu anwenden
+    befehl: gpupdate /force
+    art: aendert
+    risiko: Windows wendet alle Richtlinien neu an. Einzelne verlangen eine Abmeldung oder einen Neustart.
+    rueckweg: Nicht nötig, Windows wendet Richtlinien ohnehin regelmässig an.
+  - id: beobachten
+    phase: pruefen
+    titel: Meldung bleibt aus
+    text: Bei Einstellungen für Benutzer zuerst neu anmelden.
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[(EventID=4098 or EventID=8192 or EventID=8194)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

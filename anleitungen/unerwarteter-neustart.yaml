@@ -1,0 +1,90 @@
+id: unerwarteter-neustart
+regeln: [EVT-020, EVT-120]
+einleitung: Windows wurde nicht sauber heruntergefahren. Zuerst klären, ob ein Bluescreen, der Hypervisor oder der Strom der Grund war. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: verlauf
+    phase: ursache
+    titel: Verlauf der Neustarts ansehen
+    text: 1001 steht für einen Bluescreen, 1074 für einen geplanten Neustart, 41 und 6008 für einen unerwarteten.
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[(EventID=41 or EventID=1001 or EventID=1074 or EventID=6008)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    folgen:
+      - wenn: 1001 zur gleichen Zeit
+        dann: Treiber oder Update zurücknehmen
+        weiter: treiber
+      - wenn: Nur 41 und 6008
+        dann: Es war kein erfasster Bluescreen, weiter mit dem nächsten Schritt
+  - id: hypervisor
+    phase: ursache
+    titel: Im Hypervisor nachsehen
+    text: Fiel der Host zur gleichen Zeit aus, oder hat die Überwachung (Heartbeat) die Maschine neu gestartet? Bei einem physischen Gerät Stromversorgung und Temperatur prüfen.
+    folgen:
+      - wenn: Überwachung hat neu gestartet
+        dann: Überwachung im Hypervisor anpassen
+        weiter: ueberwachung
+      - wenn: Host fiel aus
+        dann: Den Host untersuchen, die Maschine ist nicht die Ursache
+  - id: energieverwaltung
+    phase: ursache
+    titel: Energieverwaltung von Citrix prüfen
+    text: In Studio nachsehen, ob Citrix oder ein Zeitplan den Worker zu diesem Zeitpunkt ausgeschaltet hat (Erfahrungswert fleXunite).
+    nur_fuer: worker
+  - id: davor
+    phase: ursache
+    titel: Neue Treiber und Updates suchen
+    text: 7045 steht für einen neu installierten Dienst oder Treiber, 19 für ein installiertes Update.
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Service Control Manager' or @Name='Microsoft-Windows-WindowsUpdateClient'] and (EventID=19 or EventID=7045)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag kurz vor dem ersten unerwarteten Neustart.
+    folgen:
+      - wenn: Eintrag kurz davor
+        dann: Treiber oder Update zurücknehmen
+        weiter: treiber
+  - id: treiber
+    phase: beheben
+    titel: Treiber oder Update zurücknehmen
+    punkte:
+      - Den Treiber oder das Update, das kurz vor dem ersten Neustart dazukam, entfernen oder auf die vorherige Version setzen.
+    risiko: Mit einem Sicherheitsupdate fällt auch dessen Schutz weg. Nur bis zur Klärung.
+    rueckweg: Treiber oder Update wieder installieren.
+  - id: ueberwachung
+    phase: beheben
+    titel: Überwachung im Hypervisor anpassen
+    punkte:
+      - Klären, warum die Maschine nicht mehr antwortete. Oft ist sie überlastet (Erfahrungswert fleXunite).
+      - Die Last senken oder die Wartezeit der Überwachung verlängern.
+    risiko: Mit einer längeren Wartezeit bleibt eine wirklich hängende Maschine länger stehen.
+    rueckweg: Die bisherige Wartezeit wieder einstellen.
+  - id: abbild
+    phase: beheben
+    titel: Speicherabbild ermöglichen
+    text: Nur wenn der Grund offen bleibt. Steht im Protokoll «System» das Ereignis 46 von «volmgr», konnte Windows kein Speicherabbild vorbereiten.
+    punkte:
+      - In den erweiterten Systemeinstellungen unter «Starten und Wiederherstellen» ein Speicherabbild einschalten.
+      - Prüfen, ob die Auslagerungsdatei dafür reicht.
+    risiko: Das Speicherabbild braucht Platz und enthält Daten aus dem Arbeitsspeicher. Geschützt ablegen.
+    rueckweg: Die bisherige Einstellung wieder wählen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[(EventID=41 or EventID=1001 or EventID=6008)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

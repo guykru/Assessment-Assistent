@@ -1,0 +1,76 @@
+id: schadsoftware
+regeln: [EVT-040, EVT-140]
+einleitung: Einen möglichen Befall zuerst nach den Vorgaben des Kunden melden (Erfahrungswert fleXunite). Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/get-mpthreatdetection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/update-mpsignature?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: funde
+    phase: ursache
+    titel: Funde und Ergebnis ansehen
+    befehl: Get-MpThreatDetection
+    art: liest
+    erwartet: Zu jedem Fund die Datei und ob die Aktion gelang.
+    folgen:
+      - wenn: Aktion gelang
+        dann: Defender hat den Fund behandelt, weiter mit dem nächsten Schritt
+      - wenn: Aktion gelang nicht
+        dann: Signaturen aktualisieren
+        weiter: signaturen
+  - id: herkunft
+    phase: ursache
+    titel: Klären, wie die Datei auf den Worker kam
+    text: Liegt sie in einem Benutzerprofil, einem Download oder in einer Freigabe? In einer Freigabe auch die Geräte prüfen, die darauf zugreifen (Erfahrungswert fleXunite).
+  - id: signaturen
+    phase: beheben
+    titel: Signaturen aktualisieren
+    befehl: Update-MpSignature
+    art: aendert
+    risiko: Gering. Der Befehl holt die neusten Signaturen aus der eingestellten Quelle.
+    rueckweg: Nicht nötig, Defender aktualisiert sie ohnehin laufend.
+  - id: scannen
+    phase: beheben
+    titel: Vollständig scannen
+    text: Der Scan belastet das System. Am besten ohne angemeldete Benutzer starten.
+    befehl: Start-MpScan -ScanType FullScan
+    art: aendert
+    risiko: Das System ist während des Scans langsamer. Findet Defender etwas, behandelt es den Fund sofort.
+    rueckweg: Nicht nötig, der Scan ändert keine Einstellungen.
+  - id: neu-bereitstellen
+    phase: beheben
+    titel: Worker aus dem Image neu bereitstellen
+    text: Der sicherste Weg, wenn der Worker aus einem Image kommt und die Datei nicht im Image liegt (Erfahrungswert fleXunite).
+    risiko: Was nur auf diesem Worker liegt, geht verloren, auch Spuren für eine Untersuchung.
+    rueckweg: keiner
+    nur_fuer: worker
+  - id: quelle-schliessen
+    phase: beheben
+    titel: Quelle schliessen
+    punkte:
+      - "Die Datei auch dort entfernen, wo sie herkam: Freigabe, Profil oder Postfach."
+      - Meldet Defender eine erwünschte Datei, sie zuerst vom Hersteller bestätigen lassen und erst danach eine enge Ausnahme eintragen.
+    risiko: Eine Ausnahme für eine schädliche Datei hebt den Schutz auf.
+    rueckweg: Die Ausnahme wieder entfernen. Eine gelöschte Datei kommt nur aus der Sicherung zurück.
+  - id: image
+    phase: beheben
+    titel: Image bereinigen
+    text: Nötig, wenn die Datei im Image liegt. Sonst kommt sie mit jedem neuen Worker zurück.
+    punkte:
+      - Ein Image von vor dem Befall nehmen oder das Image neu erstellen und vollständig scannen.
+      - Zuerst einen einzelnen Worker damit bereitstellen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Nicht auf das befallene Image zurückgehen.
+    nur_fuer: worker
+  - id: bereinigt
+    phase: pruefen
+    titel: Fund ist bereinigt
+    befehl: Get-MpThreatDetection
+    art: liest
+    erwartet: Kein neuer Fund seit dem Scan.

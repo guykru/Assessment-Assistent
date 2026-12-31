@@ -1,0 +1,80 @@
+id: vda-verbindung
+regeln: [EVT-051]
+einleitung: Ein Delivery Controller antwortet zeitweise nicht rechtzeitig. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Citrix
+quellen:
+  - adresse: https://support.citrix.com/external/article/133768/intermittent-xendesktop-registration-fai.html
+    stand_der_quelle: 2026-12-26
+  - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2411/manage-deployment/vda-registration
+    stand_der_quelle: 2026-12-22
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Controller und Zeitpunkte ansehen
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Citrix Desktop Service'] and EventID=1002]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Welcher Controller nicht antwortete. Immer derselbe spricht für diesen Controller, verschiedene für das Netz (Erfahrungswert fleXunite).
+  - id: controller-netz
+    phase: ursache
+    titel: Verbindung zum Controller prüfen
+    text: Den Port nennt die Konfiguration des Controllers. Mit WebSocket ist es laut Citrix 443.
+    eingaben:
+      - name: controller
+        text: Name des Controllers
+      - name: port
+        text: Port
+    befehl: Test-NetConnection -ComputerName {controller} -Port {port}
+    art: liest
+    erwartet: "TcpTestSucceeded: True, auch bei mehreren Versuchen."
+    folgen:
+      - wenn: False oder wechselnd
+        dann: Netz berichtigen
+        weiter: netz
+  - id: autotuning
+    phase: ursache
+    titel: Receive Window Auto-Tuning vergleichen
+    text: Citrix nennt einen Unterschied zwischen VDA und Controller als Ursache.
+    punkte:
+      - Auf dem Worker und auf jedem Controller «netsh int tcp show global» ausführen.
+      - Den Wert der Zeile zu Auto-Tuning vergleichen und notieren.
+    erwartet: Auf beiden Seiten derselbe Wert.
+    folgen:
+      - wenn: Verschieden
+        dann: Auto-Tuning angleichen
+        weiter: angleichen
+  - id: angleichen
+    phase: beheben
+    titel: Auto-Tuning angleichen
+    text: Auf der Seite ausführen, die nicht «normal» zeigt.
+    befehl: netsh int tcp set global autotuninglevel=normal
+    art: aendert
+    risiko: Die Einstellung gilt für alle Verbindungen des Systems. Wurde sie wegen eines alten Netzwerkgeräts geändert, kann dessen Problem wiederkommen.
+    rueckweg: Denselben Befehl mit dem notierten Wert ausführen.
+  - id: netz
+    phase: beheben
+    titel: Netz berichtigen
+    punkte:
+      - Firewall und Netzwerkgeräte zwischen Worker und Controller auf Abbrüche und Überlast prüfen.
+      - Den Controller auf hohe Last prüfen, wenn nur er betroffen ist.
+    risiko: Eine Änderung an der Firewall kann andere Verbindungen treffen.
+    rueckweg: Die bisherige Einstellung wieder herstellen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Citrix Desktop Service'] and EventID=1002]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

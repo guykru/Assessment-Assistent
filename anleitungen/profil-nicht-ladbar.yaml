@@ -1,0 +1,60 @@
+id: profil-nicht-ladbar
+regeln: [EVT-012]
+einleitung: Laut Microsoft liegt es am Schreibschutz oder an den Rechten der Dateien «NTUSER.DAT» und «UsrClass.dat». Der betroffene Benutzer ist dabei abgemeldet.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/user-profiles-and-logon/desktop-location-unavailable
+    stand_der_quelle: 2026-11-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Zeitpunkt ansehen
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and EventID=1542]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Der Zeitpunkt zeigt, welche Anmeldung betroffen war.
+  - id: schreibschutz
+    phase: ursache
+    titel: Schreibschutz prüfen
+    text: «UsrClass.dat» liegt im Profil unter «AppData\Local\Microsoft\Windows». Beide Dateien sind versteckt.
+    punkte:
+      - Im Explorer die Eigenschaften beider Dateien im betroffenen Profil öffnen.
+      - Dasselbe im Standardprofil unter C:\Users\Default. Daraus entstehen neue Profile.
+    erwartet: «Schreibgeschützt» ist nicht gewählt.
+    folgen:
+      - wenn: Gewählt
+        dann: Schreibschutz entfernen
+        weiter: schreibschutz-entfernen
+  - id: rechte
+    phase: ursache
+    titel: Rechte prüfen
+    punkte:
+      - In den Eigenschaften beider Dateien unter «Sicherheit» nachsehen.
+    erwartet: Der Benutzer hat Vollzugriff auf seine beiden Dateien.
+    folgen:
+      - wenn: Fehlt
+        dann: Rechte berichtigen
+        weiter: rechte-berichtigen
+  - id: schreibschutz-entfernen
+    phase: beheben
+    titel: Schreibschutz entfernen
+    punkte:
+      - In den Eigenschaften der Datei das Häkchen bei «Schreibgeschützt» entfernen.
+      - Betrifft es das Standardprofil, dieselbe Änderung im Image machen.
+    risiko: Gering. Ohne Schreibschutz kann Windows das Profil laden.
+    rueckweg: Das Häkchen wieder setzen.
+  - id: rechte-berichtigen
+    phase: beheben
+    titel: Rechte berichtigen
+    punkte:
+      - Die bisherigen Rechte notieren.
+      - Dem Benutzer Vollzugriff auf seine beiden Dateien geben, sonst niemandem neue Rechte.
+    risiko: Mit falschen Rechten kann jemand anderes das Profil lesen.
+    rueckweg: Die notierten Rechte wieder setzen.
+  - id: anmelden
+    phase: pruefen
+    titel: Mit dem betroffenen Benutzer anmelden
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-User Profiles Service'] and EventID=1542]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

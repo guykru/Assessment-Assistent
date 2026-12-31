@@ -1,0 +1,94 @@
+id: dienst-beendet
+regeln: [EVT-022, EVT-122]
+einleitung: Der Dienst fiel im Betrieb aus. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/dd349369(v=ws.10)
+    stand_der_quelle: 2026-12-07
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+    stand_der_quelle: 2026-11-28
+  - adresse: https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-service
+    stand_der_quelle: 2026-12-13
+  - adresse: https://learn.microsoft.com/en-us/powershell/scripting/samples/managing-services?view=powershell-7.6
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: zustand
+    phase: ursache
+    titel: Zustand des Dienstes ansehen
+    befehl: Get-Service -DisplayName {dienst} | Select-Object Status, StartType
+    art: liest
+    erwartet: Status Running. Dann hat Windows ihn wieder gestartet, die Ursache besteht trotzdem.
+    folgen:
+      - wenn: Stopped
+        dann: Dienst starten
+        weiter: starten
+  - id: ereignis
+    phase: ursache
+    titel: Meldungen zum Dienst ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Service Control Manager'] and (EventID=7031 or EventID=7034)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Wie oft der Dienst ausfiel und was Windows danach tat.
+  - id: konto
+    phase: ursache
+    titel: Konto und Programm des Dienstes ansehen
+    text: Den Namen des Programms braucht der nächste Schritt.
+    befehl: Get-CimInstance Win32_Service | Where-Object DisplayName -eq {dienst} | Select-Object State, StartMode, StartName, PathName
+    art: liest
+  - id: absturz
+    phase: ursache
+    titel: Absturz des Programms suchen
+    text: Steht hier das Programm des Dienstes zur gleichen Zeit, ist es abgestürzt.
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Application Error'] and EventID=1000]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    folgen:
+      - wenn: Absturz zur gleichen Zeit
+        dann: Programm des Dienstes aktualisieren
+        weiter: aktualisieren
+  - id: starten
+    phase: beheben
+    titel: Dienst starten
+    befehl: Start-Service -DisplayName {dienst}
+    art: aendert
+    risiko: Der Dienst kann sofort wieder ausfallen.
+    rueckweg: Den Dienst mit «Stop-Service» wieder anhalten.
+  - id: aktualisieren
+    phase: beheben
+    titel: Programm des Dienstes aktualisieren
+    punkte:
+      - Die neuste Version installieren und auf einem Worker testen.
+      - Hilft das nicht, dem Hersteller Name des Dienstes, Zeitpunkte und Version melden.
+    risiko: Während der Installation steht der Dienst still.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: wiederherstellung
+    phase: beheben
+    titel: Verhalten bei einem Ausfall festlegen
+    text: Das behebt die Ursache nicht, verkürzt aber den Ausfall.
+    punkte:
+      - «services.msc» öffnen, die Eigenschaften des Dienstes und dort «Wiederherstellung».
+      - Bisherige Werte notieren und für den ersten und zweiten Fehler «Dienst neu starten» wählen.
+    risiko: Ein Dienst, der sofort wieder ausfällt, startet immer wieder neu und belastet das System.
+    rueckweg: Die notierten Werte wieder wählen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: laeuft
+    phase: pruefen
+    titel: Dienst läuft, auch nach einem Neustart
+    befehl: Get-Service -DisplayName {dienst}
+    art: liest
+    erwartet: Status Running, auch nach dem nächsten Neustart des Workers.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Service Control Manager'] and (EventID=7031 or EventID=7034)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
