@@ -15,12 +15,6 @@ anzeige:
 schwere: mittel
 begruendung: Mit «Block at first sight» stoppt Defender neue Schadsoftware innert Sekunden. Microsoft rät davon ab, die Funktion dauerhaft auszuschalten.
 massnahme: DisableBlockAtFirstSeen auf «false» stellen. Cloudschutz und automatisches Senden von Dateien müssen ebenfalls eingeschaltet sein.
-schritte:
-  - 'Zuerst prüfen, ob Cloudschutz (DEF-002) und automatisches Senden (DEF-014) in Ordnung sind. Ohne sie wirkt die Funktion nicht.'
-  - '«Configure the ''Block at First Sight'' feature» unter «Windows-Komponenten > Microsoft Defender Antivirus > MAPS» auf «Enabled» stellen.'
-  - 'Auf einem System alle drei Werte prüfen. Erwartet sind MAPSReporting 2, SubmitSamplesConsent 1 oder 3 und DisableBlockAtFirstSeen «False».'
-risiko: 'Unbekannte Programme aus dem Internet können beim ersten Start kurz angehalten werden.'
-pruefbefehl: 'Get-MpPreference | Select-Object DisableBlockAtFirstSeen, MAPSReporting, SubmitSamplesConsent'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-13

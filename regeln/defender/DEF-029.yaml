@@ -14,12 +14,6 @@ anzeige:
 schwere: hoch
 begruendung: Für mindestens eine Gefahrenstufe ist eingestellt, dass Defender den Fund zulässt oder nur meldet. Die Schadsoftware bleibt dann aktiv. Microsoft sieht das nur für besondere Umgebungen vor, etwa Industrieanlagen.
 massnahme: Für alle Gefahrenstufen «Quarantine» oder «Remove» einstellen oder die Vorgabe entfernen, damit Defender selbst entscheidet.
-schritte:
-  - 'Klären, wer die Reaktion eingestellt hat und weshalb.'
-  - 'Prüfen, ob Defender auf diesen Systemen schon Funde zugelassen hat, und die Systeme vollständig prüfen lassen.'
-  - 'Die Vorgabe entfernen oder für jede Stufe «Quarantine» oder «Remove» setzen. Bei Gruppenrichtlinien steht sie unter «Microsoft Defender Antivirus > Threats».'
-risiko: 'Defender entfernt oder isoliert danach auch Programme, die bisher bewusst zugelassen waren. Nötige Ausnahmen vorher einzeln festlegen.'
-pruefbefehl: 'Get-MpPreference | Select-Object LowThreatDefaultAction, ModerateThreatDefaultAction, HighThreatDefaultAction, SevereThreatDefaultAction'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
 stand_der_quelle: 2026-12-31

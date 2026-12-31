@@ -1,0 +1,58 @@
+id: entra-notfallkonten
+regeln: [ENT-007]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    stand_der_quelle: 2026-12-19
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/manage-roles-portal
+    stand_der_quelle: 2026-12-08
+schritte:
+  - id: vorhanden
+    phase: vorbereiten
+    titel: Prüfen, ob es schon Notfallkonten gibt
+    text: Gibt es ein globales Administratorkonto nur in der Cloud, das niemand im Alltag nutzt, genügt vielleicht ein zweites.
+  - id: ort
+    phase: vorbereiten
+    titel: Zwei getrennte, sichere Aufbewahrungsorte festlegen
+    text: Und wer im Notfall Zugang hat.
+  - id: anlegen
+    phase: beheben
+    titel: Die Konten anlegen
+    text: Zwei Konten nur in der Cloud, mit der Endung «onmicrosoft.com» und ohne Bezug zu einer Person.
+    risiko: Diese Konten haben alle Rechte. Ohne Überwachung sind sie selbst ein Risiko.
+    rueckweg: Das Konto wieder löschen.
+  - id: zuweisen
+    phase: beheben
+    titel: Beide dauerhaft als «Global Administrator» einsetzen
+    text: 'Nicht nur zum Abruf: Im Notfall könnte der Abruf nicht funktionieren. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».'
+    punkte:
+      - «Entra ID > Roles & admins» öffnen und den Namen der Rolle anklicken, ohne sie anzukreuzen.
+      - «Add assignments» wählen, das Konto suchen und mit «Add» zuweisen.
+    risiko: Eine zu grosse Rolle gibt unnötige Rechte.
+    rueckweg: Die Zuweisung wieder entfernen.
+  - id: passkey
+    phase: beheben
+    titel: Für jedes Konto einen Passkey (FIDO2) registrieren
+    text: Er erfüllt auch die Pflicht zur mehrstufigen Anmeldung. Die Schlüssel an den zwei Orten aufbewahren.
+    risiko: Geht der Schlüssel verloren, ist das Konto unbrauchbar.
+    rueckweg: Den Schlüssel am Konto entfernen und einen neuen registrieren.
+  - id: ausnehmen
+    phase: beheben
+    titel: Beide von Richtlinien ausnehmen, die Anmeldungen blockieren oder einschränken
+    text: Dafür eine eigene Sicherheitsgruppe anlegen, zum Beispiel «EmergencyAccess», und in jeder Richtlinie unter «Exclude» eintragen.
+    risiko: Die Ausnahme gilt für alle in dieser Gruppe. Niemand sonst gehört hinein.
+    rueckweg: Die Gruppe aus der Richtlinie entfernen.
+  - id: melden
+    phase: beheben
+    titel: Eine Meldung bei jeder Anmeldung einrichten
+    text: 'Laut Microsoft mit Azure Monitor: Anmeldeprotokolle dorthin senden und eine Warnregel für die zwei Konten anlegen.'
+    risiko: Azure Monitor verursacht laufende Kosten.
+    rueckweg: Die Warnregel ausschalten.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit beiden Konten anmelden
+    erwartet: Beide Anmeldungen klappen, und die Meldung kommt an.
+  - id: termin
+    phase: pruefen
+    titel: Einen Test mindestens alle 90 Tage einplanen
+    text: Auch nach einem Wechsel in der Informatik.

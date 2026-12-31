@@ -1,0 +1,58 @@
+id: defender-erstes-auftreten
+regeln: [DEF-015]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-13
+  - adresse: https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-microsoftdefenderantivirus
+    stand_der_quelle: 2026-10-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: voraussetzung
+    phase: vorbereiten
+    titel: Cloudschutz und automatisches Senden prüfen
+    text: Ohne beide wirkt die Sperre nicht. Sind DEF-002 oder DEF-014 abweichend, zuerst diese Befunde beheben.
+    befehl: Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent
+    art: liest
+    erwartet: MAPSReporting 2 und SubmitSamplesConsent 1 oder 3.
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Sperre beim ersten Auftreten einschalten
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > MAPS» öffnen.
+          - «Configure the 'Block at First Sight' feature» auf «Enabled» stellen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -DisableBlockAtFirstSeen $false
+        art: aendert
+        rueckweg: «Set-MpPreference -DisableBlockAtFirstSeen $true» ausführen.
+    risiko: Unbekannte Programme aus dem Internet können beim ersten Start kurz angehalten werden.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: Get-MpPreference | Select-Object DisableBlockAtFirstSeen, MAPSReporting, SubmitSamplesConsent
+    art: liest
+    erwartet: DisableBlockAtFirstSeen «False», MAPSReporting 2 und SubmitSamplesConsent 1 oder 3.
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern

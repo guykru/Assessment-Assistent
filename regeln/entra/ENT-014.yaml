@@ -10,12 +10,6 @@ anzeige:
 schwere: tief
 begruendung: 'Ein übernommenes Gastkonto kann sonst Angaben zu Benutzern und Gruppen auskundschaften.'
 massnahme: 'Den Zugriff von Gästen auf ihre eigenen Verzeichnisobjekte beschränken. Vorher prüfen, ob gemeinsame Teams das vertragen.'
-schritte:
-  - 'Klären, ob Gäste in gemeinsamen Teams die Mitglieder sehen müssen.'
-  - 'Unter «Entra ID > External Identities > External collaboration settings» bei «Guest user access» die strengste Stufe wählen.'
-  - 'Mit einem Testgast prüfen, ob Teams und SharePoint weiter funktionieren.'
-risiko: 'Gäste sehen die übrigen Mitglieder von Gruppen und Teams nicht mehr überall.'
-pruefbefehl: 'Get-MgPolicyAuthorizationPolicy | Select-Object GuestUserRoleId'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#guests-have-restricted-access-to-directory-objects
 stand_der_quelle: 2026-10-06

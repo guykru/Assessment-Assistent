@@ -10,12 +10,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Ein übernommenes Gastkonto kann so weitere fremde Konten in den Mandanten holen.'
 massnahme: 'Einladungen auf Administratoren und die Rolle «Gasteinladender» beschränken, mindestens aber Gäste ausschliessen.'
-schritte:
-  - 'Klären, wer beim Kunden Gäste einlädt, zum Beispiel Verantwortliche von Teams.'
-  - 'Unter «Entra ID > External Identities > External collaboration settings» die Option «Only users assigned to specific admin roles can invite guest users» wählen.'
-  - 'Den Verantwortlichen die Rolle «Guest Inviter» geben.'
-risiko: 'Benutzer ohne Rolle können in Teams und SharePoint keine neuen Gäste mehr einladen.'
-pruefbefehl: 'Get-MgPolicyAuthorizationPolicy | Select-Object AllowInvitesFrom'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants#guests-cant-invite-other-guests
 stand_der_quelle: 2026-10-06

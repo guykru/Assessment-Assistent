@@ -24,13 +24,6 @@ anzeige:
 schwere: mittel
 begruendung: Die Regel verhindert, dass Programme Anmeldedaten aus dem Speicher von LSASS lesen. Sie gehört zu den Standardregeln von Microsoft. Ist der LSA-Schutz von Windows aktiv, ist sie laut Microsoft nicht nötig. Das liest der Sammler nicht.
 massnahme: Zuerst prüfen, ob der LSA-Schutz aktiv ist. Wenn nicht, die Regel «Block credential stealing from the Windows local security authority subsystem» bei einer kleinen Gruppe auf «Block» stellen.
-schritte:
-  - 'Prüfen, ob der LSA-Schutz aktiv ist: in msinfo32 oder in der Registry unter «SYSTEM\CurrentControlSet\Control\Lsa» der Wert «RunAsPPL». Ist er aktiv, den Befund akzeptieren.'
-  - 'Sonst die Regel mit der Kennung 9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2 zuerst bei wenigen Systemen auf «Block» stellen.'
-  - 'Windows Server 2012 R2 und 2016 brauchen dafür das neue Paket von Defender for Endpoint («modern unified solution»).'
-  - 'Anmeldung und Programme mit einer Testgruppe prüfen, danach auf alle Systeme verteilen.'
-risiko: 'Werkzeuge, die auf LSASS zugreifen, können ausfallen, zum Beispiel für den Abgleich von Kennwörtern. Die Regel kennt nur wenige Ausnahmen.'
-pruefbefehl: 'Get-MpPreference | Select-Object AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
 stand_der_quelle: 2026-12-19

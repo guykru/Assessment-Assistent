@@ -1,0 +1,53 @@
+id: ad-unsicheres-kennwort
+regeln: [AD-009]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-adaccountcontrol?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: merkmal
+    phase: vorbereiten
+    titel: Nachsehen, welches der zwei Merkmale gesetzt ist
+    befehl: Get-ADUser -Identity {konto} -Properties PasswordNotRequired, AllowReversiblePasswordEncryption | Select-Object SamAccountName, Enabled, PasswordNotRequired, AllowReversiblePasswordEncryption
+    art: liest
+    erwartet: Eines der beiden steht auf «True».
+  - id: grund
+    phase: vorbereiten
+    titel: Klären, wer das Konto benutzt und ob ein Programm das Merkmal verlangt
+    text: Alte Verfahren wie CHAP oder Digest brauchen das umkehrbar gespeicherte Kennwort.
+  - id: kennwortpflicht
+    phase: beheben
+    titel: Ein Kennwort verlangen
+    text: Für jedes betroffene Konto einzeln.
+    befehl: Set-ADAccountControl -Identity {konto} -PasswordNotRequired $false
+    art: aendert
+    risiko: Hat das Konto heute ein leeres Kennwort, muss es im selben Zug ein neues erhalten.
+    rueckweg: Denselben Befehl mit «$true» ausführen.
+  - id: umkehrbar
+    phase: beheben
+    titel: Das Kennwort nicht mehr umkehrbar speichern
+    text: Für jedes betroffene Konto einzeln.
+    befehl: Set-ADAccountControl -Identity {konto} -AllowReversiblePasswordEncryption $false
+    art: aendert
+    risiko: Verfahren wie CHAP oder Digest funktionieren mit diesem Konto nach dem nächsten Kennwortwechsel nicht mehr.
+    rueckweg: Denselben Befehl mit «$true» ausführen und das Kennwort neu setzen.
+  - id: kennwort
+    phase: beheben
+    titel: Das Kennwort des Kontos ändern
+    text: Erst dann verschwindet die umkehrbar gespeicherte Fassung.
+    punkte:
+      - Bei einem Dienstkonto zuerst alle Dienste, Aufgaben und Programme zusammentragen, die es benutzen.
+      - Das neue Kennwort am Konto und überall dort im selben Wartungsfenster eintragen.
+    risiko: Vergessene Stellen melden sich weiter mit dem alten Kennwort an und können das Konto sperren.
+    rueckweg: keiner
+  - id: pruefen
+    phase: pruefen
+    titel: Prüfen, ob noch ein Konto eines der Merkmale hat
+    befehl: Get-ADUser -LDAPFilter "(|(userAccountControl:1.2.840.113556.1.4.803:=32)(userAccountControl:1.2.840.113556.1.4.803:=128))" | Select-Object SamAccountName, Enabled
+    art: liest
+    erwartet: Keine Zeile, höchstens das eingebaute und deaktivierte Konto Gast.

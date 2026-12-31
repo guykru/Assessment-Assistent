@@ -20,12 +20,6 @@ anzeige:
 schwere: mittel
 begruendung: Bleibt der Zwischenspeicher liegen, füllt er die lokale Platte des Workers. Microsoft empfiehlt, ihn bei gemeinsam genutzten Desktops zu löschen, auch wegen möglichem Datenverlust.
 massnahme: ClearCacheOnLogoff auf 1 stellen.
-schritte:
-  - 'Freien Platz auf der Platte mit dem Zwischenspeicher prüfen.'
-  - 'ClearCacheOnLogoff unter «HKLM\SOFTWARE\FSLogix\Profiles» auf 1 stellen, im Image oder per Gruppenrichtlinie.'
-  - 'Mit einem Testbenutzer an- und abmelden und prüfen, ob der lokale Ordner danach leer ist.'
-risiko: 'Bei der nächsten Anmeldung lädt FSLogix die Daten neu vom Speicherort. Das belastet Netz und Speicher stärker.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object ClearCacheOnLogoff'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
 stand_der_quelle: 2026-11-23

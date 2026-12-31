@@ -1,0 +1,29 @@
+id: entra-mandanten-erstellen
+regeln: [ENT-011]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-tenants
+    stand_der_quelle: 2026-10-06
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions
+    stand_der_quelle: 2026-12-09
+schritte:
+  - id: bisher
+    phase: vorbereiten
+    titel: Prüfen, ob schon Mandanten entstanden sind
+    text: In den Audit-Protokollen von Entra ID nach «Create Company» in der Kategorie «DirectoryManagement» suchen. Mit den Erstellern klären, was daraus wurde.
+  - id: aendern
+    phase: beheben
+    titel: Das Erstellen auf Administratoren beschränken
+    text: Im Microsoft Entra Admin Center unter «Entra ID > Users > User settings» «Restrict non-admin users from creating tenants» auf «Yes» stellen und speichern.
+    risiko: Gering. Benutzer ohne Rolle können keine Mandanten mehr erstellen, bestehende bleiben.
+    rueckweg: Am selben Ort wieder auf «No» stellen.
+  - id: rolle
+    phase: beheben
+    titel: Wer Mandanten erstellen muss, erhält die Rolle «Tenant Creator»
+    text: Braucht es niemand, den Schritt nur abhaken.
+    risiko: Wer einen Mandanten erstellt, wird dort globaler Administrator.
+    rueckweg: Die Rolle wieder entziehen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Einstellung nach dem Speichern neu laden
+    erwartet: «Restrict non-admin users from creating tenants» steht auf «Yes».

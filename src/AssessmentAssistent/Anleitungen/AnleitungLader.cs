@@ -11,8 +11,8 @@ public static partial class AnleitungLader
     internal const string Worker = "worker", Server = "server";
 
     /// <summary>Diese Werte kennt die App aus dem Befund.</summary>
-    public const string System = "system", Dienst = "dienst", Programm = "programm";
-    private static readonly string[] Werte = [System, Dienst, Programm];
+    public const string System = "system", Dienst = "dienst", Programm = "programm", Eintrag = "eintrag", Konto = "konto";
+    private static readonly string[] Werte = [System, Dienst, Programm, Eintrag, Konto];
 
     public static Anleitungssatz Laden(string ordner)
     {
@@ -52,7 +52,7 @@ public static partial class AnleitungLader
 
     private static Anleitungsschritt LiesSchritt(YamlMappingNode w)
     {
-        var f = Listen.Felder(w, "id", "phase", "titel", "text", "punkte", "befehl", "art", "eingaben", "erwartet", "folgen", "risiko", "rueckweg", "nur_fuer");
+        var f = Listen.Felder(w, "id", "phase", "titel", "text", "punkte", "befehl", "art", "eingaben", "erwartet", "folgen", "risiko", "rueckweg", "nur_fuer", "wege");
         var id = Listen.Pflicht(f, "id");
         try
         {
@@ -66,15 +66,38 @@ public static partial class AnleitungLader
             Eingabe[] eingaben = [.. Optional(f, "eingaben").Select(e => { var x = Listen.Felder(e, "name", "text"); return new Eingabe(Listen.Pflicht(x, "name"), Listen.Pflicht(x, "text")); })];
             Folge[] folgen = [.. Optional(f, "folgen").Select(e => { var x = Listen.Felder(e, "wenn", "dann", "weiter"); return new Folge(Listen.Pflicht(x, "wenn"), Listen.Pflicht(x, "dann"), Listen.Text(x, "weiter")); })];
             var (befehl, risiko, rueckweg) = (Listen.Text(f, "befehl"), Listen.Text(f, "risiko"), Listen.Text(f, "rueckweg"));
-            Befehlsart? art = Listen.Text(f, "art") switch { null => null, "liest" => Befehlsart.Liest, "aendert" => Befehlsart.Aendert, var fremd => throw new InvalidDataException($"Unbekannte Art: {fremd}") };
-            if (befehl is null != art is null) throw new InvalidDataException("befehl und art gehören zusammen");
-            if (befehl is not null) PruefeBefehl(befehl, art!.Value, eingaben);
+            var art = Art(f, befehl, eingaben);
+            Weg[] wege = f.TryGetValue("wege", out var knoten) ? LiesWege(knoten, eingaben) : [];
+            if (wege.Length > 0 && (phase != Phase.Beheben || befehl is not null || f.ContainsKey("punkte"))) throw new InvalidDataException("wege gehören zur Phase beheben und ersetzen befehl und punkte");
+            if (eingaben.FirstOrDefault(e => !wege.Select(x => x.Befehl).Append(befehl).Any(b => b?.Contains($"{{{e.Name}}}", StringComparison.Ordinal) == true)) is { } ungenutzt) throw new InvalidDataException($"Eingabe ohne Platzhalter: {ungenutzt.Name}");
+            if (wege.Any(x => x.Art == Befehlsart.Aendert && (risiko is null || (x.Rueckweg ?? rueckweg) is null))) throw new InvalidDataException("Ein Befehl, der ändert, braucht risiko und rueckweg");
             if (art == Befehlsart.Aendert && (risiko is null || rueckweg is null)) throw new InvalidDataException("Ein Befehl, der ändert, braucht risiko und rueckweg");
             var fuer = Listen.Text(f, "nur_fuer");
             if (fuer is not (null or Worker or Server)) throw new InvalidDataException($"Unbekannter Wert für nur_fuer: {fuer}");
-            return new(id, phase, Listen.Pflicht(f, "titel"), Listen.Text(f, "text"), f.ContainsKey("punkte") ? Listen.Texte(f, "punkte") : [], befehl, art, eingaben, Listen.Text(f, "erwartet"), folgen, risiko, rueckweg, fuer);
+            return new(id, phase, Listen.Pflicht(f, "titel"), Listen.Text(f, "text"), f.ContainsKey("punkte") ? Listen.Texte(f, "punkte") : [], befehl, art, eingaben, Listen.Text(f, "erwartet"), folgen, risiko, rueckweg, wege, fuer);
         }
         catch (InvalidDataException x) { throw new InvalidDataException($"{id}: {x.Message}"); }
+    }
+
+    private static Befehlsart? Art(Dictionary<string, YamlNode> f, string? befehl, Eingabe[] eingaben)
+    {
+        Befehlsart? art = Listen.Text(f, "art") switch { null => null, "liest" => Befehlsart.Liest, "aendert" => Befehlsart.Aendert, var fremd => throw new InvalidDataException($"Unbekannte Art: {fremd}") };
+        if (befehl is null != art is null) throw new InvalidDataException("befehl und art gehören zusammen");
+        if (befehl is not null) PruefeBefehl(befehl, art!.Value, eingaben);
+        return art;
+    }
+
+    private static Weg[] LiesWege(YamlNode knoten, Eingabe[] eingaben)
+    {
+        var f = Listen.Felder(knoten as YamlMappingNode ?? throw new InvalidDataException("wege braucht je Weg einen Eintrag"), "gruppenrichtlinie", "intune", "lokal");
+        Weg[] wege = [.. f.Select(w =>
+        {
+            var x = Listen.Felder(w.Value as YamlMappingNode ?? throw new InvalidDataException($"Weg {w.Key} ist leer"), "punkte", "befehl", "art", "rueckweg");
+            var (befehl, punkte) = (Listen.Text(x, "befehl"), x.ContainsKey("punkte") ? Listen.Texte(x, "punkte") : []);
+            if (befehl is null && punkte.Length == 0) throw new InvalidDataException($"Weg {w.Key} ist leer");
+            return new Weg(w.Key switch { "gruppenrichtlinie" => Wegart.Gruppenrichtlinie, "intune" => Wegart.Intune, _ => Wegart.Lokal }, punkte, befehl, Art(x, befehl, eingaben), Listen.Text(x, "rueckweg"));
+        }).OrderBy(w => w.Name)];
+        return wege.Length > 1 ? wege : throw new InvalidDataException("wege braucht mindestens zwei Wege");
     }
 
     /// <summary>So beginnen die Kennungen aus <see cref="ErsteSchritte"/>.</summary>
@@ -92,7 +115,6 @@ public static partial class AnleitungLader
             var (vor, nach) = (befehl[..m.Index], befehl[(m.Index + m.Length)..]);
             if (vor.Count(c => c == '\'') % 2 == 1 || vor.Count(c => c == '"') % 2 == 1 || !vor.EndsWith(' ') || (nach.Length > 0 && nach[0] is not (' ' or ')' or ','))) throw new InvalidDataException($"Der Platzhalter {m.Value} muss allein stehen");
         }
-        if (eingaben.FirstOrDefault(e => !befehl.Contains($"{{{e.Name}}}", StringComparison.Ordinal)) is { } ungenutzt) throw new InvalidDataException($"Eingabe ohne Platzhalter: {ungenutzt.Name}");
     }
 
     [GeneratedRegex(@"\{([a-z]+)\}")]

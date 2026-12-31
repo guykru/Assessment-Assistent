@@ -16,12 +16,6 @@ anzeige:
 schwere: tief
 begruendung: Eine Auslagerungsdatei mit fester Grösse kann nicht wachsen. Arbeitsspeicher und Auslagerungsdatei bilden zusammen die Grenze, über die Windows keinen Speicher vergibt. Laut Microsoft ist eine volle Datei allein noch kein Problem, deshalb ist das nur ein Hinweis.
 massnahme: Den Speicherbedarf prüfen und die Auslagerungsdatei von Windows verwalten lassen oder vergrössern.
-schritte:
-  - 'Prüfen, ob auf dem System auch knapper Speicher gemeldet ist, siehe EVT-024 und EVT-124.'
-  - 'Die grössten Verbraucher ansehen: Programm aktualisieren, Sitzungen besser verteilen oder Arbeitsspeicher erhöhen.'
-  - 'Die Auslagerungsdatei von Windows verwalten lassen oder ihre feste Grösse erhöhen. Dafür muss auf dem Laufwerk genug Platz sein.'
-risiko: 'Eine grössere Datei belegt Platz auf dem Laufwerk. Eine kleinere Grösse gilt erst nach einem Neustart.'
-pruefbefehl: 'Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, PeakUsage'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/how-to-determine-the-appropriate-page-file-size-for-64-bit-versions-of-windows
 stand_der_quelle: 2026-12-22

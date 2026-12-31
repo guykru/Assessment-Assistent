@@ -14,6 +14,17 @@ public static class Kontenbefunde
     /// <summary>Bei den Operatoren nennt der Sammler die Gruppe hinter dem Konto.</summary>
     private static string Schluessel(string konto) => (konto.EndsWith("-Operatoren)", StringComparison.Ordinal) ? konto[..konto.LastIndexOf(" (", StringComparison.Ordinal)] : konto).ToUpperInvariant();
 
+    /// <summary>Der Name für einen Befehl in der eigenen Domäne. Leer bei Konten aus einer anderen: Dort träfe der Befehl ein gleichnamiges Konto.</summary>
+    public static string? Anmeldename(string konto)
+    {
+        var name = konto;
+        if (name.EndsWith("-Operatoren)", StringComparison.Ordinal)) name = name[..name.LastIndexOf(" (", StringComparison.Ordinal)];
+        if (name.EndsWith(Deaktiviert, StringComparison.Ordinal)) name = name[..^Deaktiviert.Length];
+        return name.Contains('\\') || name.StartsWith("Fremdes Konto (", StringComparison.Ordinal) ? null : name;
+    }
+
+    private const string Deaktiviert = " (deaktiviert)";
+
     /// <returns>Je Regel: Konto und die übrigen Regeln, die es auch nennen. Konten ohne weiteren Befund fehlen.</returns>
     public static Dictionary<string, Dictionary<string, string[]>> Rechne(IReadOnlyList<Ergebnis> ergebnisse)
     {

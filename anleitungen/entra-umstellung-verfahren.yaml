@@ -1,0 +1,51 @@
+id: entra-umstellung-verfahren
+regeln: [ENT-019]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-authentication-methods-manage
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/concept-authentication-methods-manage
+    stand_der_quelle: 2026-12-10
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/howto-authentication-methods-activity
+    stand_der_quelle: 2026-12-20
+schritte:
+  - id: alte-mfa
+    phase: vorbereiten
+    titel: Die alten Einstellungen für mehrstufige Anmeldung festhalten
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Authentication Policy Administrator». Unter «Entra ID > Users > Per-user MFA > service settings» notieren, welche Verfahren erlaubt sind.
+  - id: alte-ruecksetzung
+    phase: vorbereiten
+    titel: Die alten Einstellungen für das Zurücksetzen des Kennworts festhalten
+    text: Unter «Entra ID > Users > Password reset > Authentication methods» die Verfahren notieren, unter «Properties», für wen sie gelten.
+  - id: registriert
+    phase: vorbereiten
+    titel: Auswerten, wer welches Verfahren nutzt
+    text: Unter «Entra ID > Authentication methods > Activity», Register «Registration».
+  - id: beginnen
+    phase: beheben
+    titel: Die Umstellung beginnen
+    text: «Entra ID > Authentication methods > Policies» öffnen, «Manage migration» und dann «Migration in progress» wählen.
+    risiko: Gering. In diesem Stand gelten alte und neue Einstellungen zusammen.
+    rueckweg: Unter «Manage migration» den früheren Stand wählen.
+  - id: uebernehmen
+    phase: beheben
+    titel: Die gewünschten Verfahren in den neuen Richtlinien einschalten
+    text: Was in beiden alten Einstellungen erlaubt war, für alle einschalten. SMS und Anruf nur, solange sie noch nötig sind (ENT-015). Mit einer Testgruppe prüfen.
+    risiko: Ein zusätzlich erlaubtes Verfahren steht allen gewählten Benutzern offen.
+    rueckweg: Das Verfahren am selben Ort wieder ausschalten.
+  - id: alte-ausschalten
+    phase: beheben
+    titel: Die Verfahren in den alten Einstellungen einzeln ausschalten
+    text: Nach jedem Verfahren die Anmeldung testen.
+    risiko: Wer nur ein Verfahren registriert hat, das danach fehlt, kann sich nicht mehr anmelden.
+    rueckweg: Das Verfahren in der alten Einstellung wieder einschalten.
+  - id: abschliessen
+    phase: beheben
+    titel: Die Umstellung abschliessen
+    text: Unter «Manage migration» «Migration Complete» wählen. Danach gelten nur noch die neuen Richtlinien.
+    risiko: Alte Einstellungen lassen sich danach nicht mehr ändern.
+    rueckweg: Laut Microsoft lässt sich der Stand jederzeit auf «Migration in progress» zurückstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Mit Testbenutzern die Anmeldung und das Zurücksetzen des Kennworts prüfen
+    erwartet: Beides klappt mit den gewünschten Verfahren.

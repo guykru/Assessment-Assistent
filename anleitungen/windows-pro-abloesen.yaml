@@ -1,0 +1,30 @@
+id: windows-pro-abloesen
+regeln: [VER-006]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
+    stand_der_quelle: 2026-12-05
+schritte:
+  - id: ausgabe
+    phase: vorbereiten
+    titel: Klären, ob die Geräte Enterprise statt Pro brauchen
+    text: Enterprise erhält jede Version ein Jahr länger. Auch prüfen, ob die Geräte die Anforderungen von Windows 11 erfüllen.
+  - id: esu
+    phase: vorbereiten
+    titel: Bei Windows 10 klären, ob kostenpflichtige Updates (ESU) bezogen werden
+    text: Sie überbrücken die Zeit bis zur Umstellung.
+  - id: umstellen
+    phase: beheben
+    titel: Auf eine unterstützte Version von Windows 11 wechseln
+    punkte:
+      - Zuerst eine Testgruppe auf eine unterstützte Version von Windows 11 aktualisieren. Bei Workern aus einem Image ein neues Image bauen.
+      - Treiber und Fachanwendungen prüfen.
+      - Gruppenweise umstellen. Das alte Image behalten, bis alle Gruppen stabil arbeiten.
+    risiko: Treiber und Fachanwendungen müssen die neue Version unterstützen.
+    rueckweg: Die Gruppe auf das alte Image oder das alte Gerät zurückstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Version prüfen
+    befehl: Get-ComputerInfo -Property OsName, OSDisplayVersion, OsBuildNumber
+    art: liest
+    erwartet: Windows 11 Version 25H2 oder neuer, Build mindestens 26200.

@@ -17,12 +17,6 @@ anzeige:
 schwere: tief
 begruendung: Ohne Einstellung versucht FSLogix es 12-mal im Abstand von 5 Sekunden. Microsoft empfiehlt 3 Versuche im Abstand von 15 Sekunden, damit der Fehler schneller sichtbar wird.
 massnahme: LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen. Bei häufigen Sperren nach hängenden Sitzungen suchen.
-schritte:
-  - 'LockedRetryCount auf 3 und LockedRetryInterval auf 15 stellen, im Image oder per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
-  - 'Mit einem Testbenutzer an- und abmelden und die Anmeldedauer vergleichen.'
-  - 'Bei häufigen Sperren nach hängenden Sitzungen suchen. Sie halten den Container auf einem anderen Worker offen.'
-risiko: 'Ist der Container länger als 45 Sekunden gesperrt, scheitert die Anmeldung mit dem Profil früher als heute.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object LockedRetryCount, LockedRetryInterval'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
 quelle_standard: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings

@@ -1,0 +1,40 @@
+id: office-gemeinsam-genutzt
+regeln: [VER-004]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/microsoft-365-apps/licensing-activation/overview-shared-computer-activation
+    stand_der_quelle: 2026-12-03
+  - adresse: https://learn.microsoft.com/en-us/powershell/scripting/samples/working-with-registry-entries?view=powershell-7.6
+    stand_der_quelle: 2026-12-28
+schritte:
+  - id: bedarf
+    phase: vorbereiten
+    titel: Klären, ob mehrere Benutzer denselben Worker nutzen
+    text: Bei fest zugeteilten Desktops ist die Einstellung nicht nötig. Dann den Befund mit dieser Begründung akzeptieren.
+  - id: lizenz
+    phase: vorbereiten
+    titel: Die Lizenzen der Benutzer prüfen
+    text: Nötig ist zum Beispiel Microsoft 365 E3 oder Business Premium. Business Standard reicht laut Microsoft nicht.
+  - id: aendern
+    phase: beheben
+    titel: Die Aktivierung für gemeinsam genutzte Computer einschalten
+    text: Den Befehl im Image in PowerShell als Administrator ausführen und den Computer danach neu starten.
+    punkte:
+      - War Office im Image schon aktiviert, die Aktivierung vorher zurücksetzen.
+      - Wird Office mit dem Office Deployment Tool installiert, in der Konfiguration auch «<Property Name="SharedComputerLicensing" Value="1" />» eintragen. Sonst fehlt der Wert im nächsten Image.
+      - Es geht auch per Gruppenrichtlinie mit «Use shared computer activation». Der Sammler liest aber nur den Wert im Image, der Befund bleibt dann stehen. Ihn in diesem Fall mit dieser Begründung akzeptieren.
+    befehl: New-ItemProperty -Path HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration -Name SharedComputerLicensing -Value 1 -PropertyType String -Force
+    art: aendert
+    risiko: Benutzer ohne passende Lizenz können Office danach nur eingeschränkt nutzen.
+    rueckweg: Den Befehl mit dem früheren Wert ausführen und neu starten.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem Worker prüfen
+    text: Nach dem Neustart.
+    befehl: Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration | Select-Object SharedComputerLicensing
+    art: liest
+    erwartet: SharedComputerLicensing 1.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit zwei Testbenutzern Word öffnen
+    erwartet: Bei beiden steht unter «Datei > Konto», dass das Produkt aktiviert ist.

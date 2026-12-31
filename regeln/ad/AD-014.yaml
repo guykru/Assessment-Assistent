@@ -11,13 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Jeder angemeldete Benutzer kann ein solches Kennwort auslesen und entschlüsseln. Das Update von Microsoft entfernt bestehende Einträge nicht.'
 massnahme: 'Einstellungen mit Kennwort aus den genannten Richtlinien entfernen und die betroffenen Kennwörter ändern.'
-schritte:
-  - 'In den genannten Richtlinien nachsehen, für welches Konto das Kennwort gilt: lokales Konto, Laufwerk, Dienst, geplante Aufgabe oder Datenquelle.'
-  - 'Ersatz einrichten, für lokale Administratoren zum Beispiel Windows LAPS.'
-  - 'Die Einstellungen mit Kennwort aus den Richtlinien löschen. Das Update von Microsoft entfernt sie nicht.'
-  - 'Alle betroffenen Kennwörter ändern. Sie gelten als bekannt.'
-risiko: 'Dienste, Aufgaben und Laufwerke mit diesen Konten brauchen das neue Kennwort gleichzeitig.'
-pruefbefehl: 'Get-ChildItem "\\$env:USERDNSDOMAIN\SYSVOL\*\Policies" -Recurse -Filter *.xml | Select-String ''cpassword="[^"]+"'' -List | Select-Object Path'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/security-updates/SecurityBulletins/2014/ms14-025
 stand_der_quelle: 2026-11-14

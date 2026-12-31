@@ -1,0 +1,48 @@
+id: entra-rollen-auf-abruf
+regeln: [ENT-017]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user
+    stand_der_quelle: 2026-12-12
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    stand_der_quelle: 2026-12-19
+schritte:
+  - id: lizenz
+    phase: vorbereiten
+    titel: Prüfen, ob Entra ID P2 vorhanden ist
+    text: Der Abruf auf Zeit braucht diese Lizenz. Ohne sie die Zahl der Konten mit hohen Rechten klein halten und den Befund mit dieser Begründung akzeptieren.
+  - id: notfall
+    phase: vorbereiten
+    titel: Zwei Notfallkonten festlegen, die dauerhaft globale Administratoren bleiben
+    text: Siehe ENT-007.
+  - id: dienste
+    phase: vorbereiten
+    titel: Dienstkonten und Skripte aussortieren
+    text: Sie können eine Rolle nicht abrufen. Zuerst auf eine Anwendung mit eigenen Rechten umstellen.
+  - id: unnoetige
+    phase: beheben
+    titel: Unnötige Zuweisungen entfernen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator». «ID Governance > Privileged Identity Management > Microsoft Entra roles > Roles» öffnen, die Rolle wählen und unter «Active roles» «Remove» wählen.
+    risiko: Die Person verliert die Rechte sofort.
+    rueckweg: Die Rolle mit «Add assignments» wieder zuweisen.
+  - id: umstellen
+    phase: beheben
+    titel: Die übrigen auf «Eligible» umstellen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator». Mit einem einzelnen Konto beginnen, nicht mit dem eigenen.
+    punkte:
+      - «ID Governance > Privileged Identity Management > Microsoft Entra roles > Roles» öffnen und «Add assignments» wählen.
+      - Rolle und Konto wählen, als «Assignment type» «Eligible» einstellen und zuweisen.
+      - Danach die dauerhafte Zuweisung unter «Active roles» entfernen.
+    risiko: Klappt der Abruf nicht, fehlen der Person die Rechte.
+    rueckweg: Die Rolle mit dem «Assignment type» «Active» wieder zuweisen.
+  - id: abruf
+    phase: pruefen
+    titel: Den Abruf mit einem umgestellten Konto testen
+    text: Mit mehrstufiger Anmeldung.
+    erwartet: Die Rolle gilt nach dem Abruf und endet nach der eingestellten Zeit.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Zuweisungen unter «Active roles» ansehen
+    erwartet: Dauerhaft stehen dort nur noch die zwei Notfallkonten.

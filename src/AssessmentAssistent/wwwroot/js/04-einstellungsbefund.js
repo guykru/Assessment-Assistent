@@ -43,6 +43,13 @@ function wirkungssatz(k) {
   if (da.length > 1) return ['', 'Mehrere dieser Richtlinien wirken auf betroffene Systeme. Welche gewinnt, zeigt «gpresult /h».'];
   return ['offen', unbekannt.length ? `Auf den Systemen mit Angaben wirkt keine davon. ${aufzaehlung(unbekannt, 5)} ${unbekannt.length === 1 ? 'nennt' : 'nennen'} die angewendeten Richtlinien nicht.` : 'Keine davon wirkt auf den betroffenen Systemen.'];
 }
+/** Für den Weg «Gruppenrichtlinie» der Anleitung: Wirkt genau eine, ist sie die richtige. Sonst zuerst nachsehen. */
+function richtlinienweg(k) {
+  const da = wirksame(k);
+  if (da.length === 1) return `«${da[0].name}» anpassen. Windows hat sie auf ${aufzaehlung(namensreihen(da[0].systeme), 5)} angewendet.`;
+  const namen = da.length ? da.map(w => w.name) : k.gruppenrichtlinien;
+  return `Gelesen, dass ${guillemets(namen)} diese Einstellung ${namen.length === 1 ? 'setzt' : 'setzen'}. Zuerst mit «gpresult /h» bestätigen, ${namen.length === 1 ? 'dass die Richtlinie auf dem System wirkt' : 'welche auf dem System gewinnt'}.`;
+}
 function wirkungstabelle(k) {
   if (!k?.wirkung) return '';
   const auf = w => [w.systeme.length ? aufzaehlung(namensreihen(w.systeme), 5) : w.unbekannt.length ? '' : 'keinem betroffenen System', w.unbekannt.length > 0 && h('span', { class: 'leise' }, `${w.systeme.length ? ', ' : ''}nicht bekannt bei ${aufzaehlung(namensreihen(w.unbekannt), 5)}`)];
@@ -127,6 +134,9 @@ function ersterSchritt(x) {
   return ort && k.gruppenrichtlinien.length > 0 && [`Auf ${ort.systeme[0]} mit «gpresult /h» bestätigen, dass ${guillemets(k.gruppenrichtlinien)} ${k.gruppenrichtlinien.length === 1 ? 'wirkt' : 'wirken'}.`];
 }
 
+/** Mit einer Anleitung stehen Schritte, Risiko und Prüfbefehl dort. */
+const eigeneMassnahme = x => eigenerText(x) && [h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
+
 /** Bewertungen von früher kennen keine Schritte. Dort bleibt die Massnahme. */
 function schritteansicht(x) {
   const r = x.regel;
@@ -141,5 +151,5 @@ function schritteansicht(x) {
 function einstellungsansicht(x, b) {
   const vergleich = ['defender', 'fslogix', 'version'].includes(x.regel.bereich) && x.einzeln.length > 0;
   return h('div', { class: 'ereignis' }, x.regel.bereich === 'zustand' ? zustandsansicht(x) : vergleich ? [herkunftskasten(x), wirkungstabelle(x.herkunft), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
-    schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
+    x.fortschritt ? eigeneMassnahme(x) : schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
 }

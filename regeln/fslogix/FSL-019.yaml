@@ -18,12 +18,6 @@ anzeige:
 schwere: tief
 begruendung: Erhält ein Benutzer ein temporäres Profil, gehen seine Änderungen bei der Abmeldung verloren. Ohne diese Einstellung bemerkt er das oft zu spät. Microsoft beschreibt die Einstellung, empfiehlt aber keinen Wert. Der Sollwert ist ein Erfahrungswert fleXunite.
 massnahme: PreventLoginWithTempProfile auf 1 stellen, wenn der Kunde lieber eine Meldung als ein temporäres Profil will.
-schritte:
-  - 'Mit dem Kunden klären, was wichtiger ist: arbeiten mit einem temporären Profil oder eine klare Meldung.'
-  - 'PreventLoginWithTempProfile unter «HKLM\SOFTWARE\FSLogix\Profiles» auf 1 stellen, im Image oder per Gruppenrichtlinie.'
-  - 'Den Support informieren: Betroffene sehen einen Hinweis und können sich nur abmelden.'
-risiko: 'Betroffene können bis zur Behebung nicht arbeiten.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object PreventLoginWithTempProfile'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
 stand_der_quelle: 2026-12-14

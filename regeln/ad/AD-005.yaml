@@ -11,13 +11,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Laut Microsoft gehört im Alltag höchstens das eingebaute Konto Administrator in diese Gruppe.'
 massnahme: 'Aufgaben mit gezielten Rechten delegieren und die Konten danach entfernen. Dienstkonten zuerst prüfen.'
-schritte:
-  - 'Mit Konten beginnen, die weitere Befunde haben, zum Beispiel seit 90 Tagen ohne Anmeldung (AD-012).'
-  - 'Bei Dienstkonten (AD-010) klären, welcher Dienst sie nutzt, bevor sie entfernt werden.'
-  - 'Tägliche Aufgaben mit gezielten Rechten delegieren und die Konten danach entfernen.'
-  - 'Eine Meldung einrichten, wenn sich die Mitglieder der Gruppe ändern.'
-risiko: 'Dienste und geplante Aufgaben, die mit einem dieser Konten laufen, können ausfallen.'
-pruefbefehl: 'Get-ADGroupMember ((Get-ADDomain).DomainSID.Value + "-512") -Recursive'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/plan/security-best-practices/implementing-least-privilege-administrative-models
 stand_der_quelle: 2026-12-26

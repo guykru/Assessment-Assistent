@@ -74,16 +74,93 @@ public sealed class AnleitungLaderTests : IDisposable
         Assert.NotEmpty(alle);
         Assert.All(alle.SelectMany(a => a.Quellen), q => Assert.DoesNotContain("example.com", q.Adresse));
         var bekannt = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Select(r => r.Id).ToHashSet();
-        Assert.Empty(alle.SelectMany(a => a.Regeln).Except(bekannt));
+        Assert.Empty(alle.SelectMany(a => a.Regeln).Where(r => !r.StartsWith("PRG-", StringComparison.Ordinal)).Except(bekannt)); // Zu Programmen gibt es keine Regeldateien
     }
 
-    /// <summary>Wird mit jedem Paket kürzer. Regeln zu Einstellungen folgen in den Paketen 3 und 4.</summary>
     [Fact]
-    public void Jede_Ereignisregel_hat_eine_Anleitung()
+    public void Jede_Regel_und_jedes_Programm_hat_eine_Anleitung()
     {
         var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
-        var ohne = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => r.Ereignis is not null && anleitungen.Zu(r) is null).Select(r => r.Id);
-        Assert.Empty(ohne);
+        var regeln = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln;
+        Assert.Empty(regeln.Where(r => anleitungen.Zu(r) is null).Select(r => r.Id));
+        var vorlage = regeln[0] with { GiltFuer = ["citrix-worker", "server"] };
+        Assert.Equal(["windows-updates", "office-updates", "programme"], new[] { "PRG-001", "PRG-002", "PRG-013" }.Select(id => anleitungen.Zu(vorlage with { Id = id })?.Id));
+    }
+
+    /// <summary>Der Befehl träfe sonst ein gleichnamiges Konto der eigenen Domäne.</summary>
+    [Fact]
+    public void Konten_ohne_Zusatz_und_fremde_Domaene()
+    {
+        var satz = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln"));
+        var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
+        string[] Konten(string id, params string[] namen)
+        {
+            var e = new Ergebnis(satz.Regeln.Single(r => r.Id == id), Status.Abweichend, "", "", 1, 1, [new("MGMT-01", Status.Abweichend, $"{namen.Length}", "", namen)]);
+            return Anleitungsbild.Zu(new(e, "", "", "", false, false, null, null), anleitungen, satz.Listen!, new Dictionary<string, Akten.Befund>(), null)!.Werte[AnleitungLader.Konto];
+        }
+        Assert.Equal(["svc-test"], Konten("AD-006", "svc-test (deaktiviert) (Sicherungs-Operatoren)", "ANDERE\\svc-fremd"));
+        Assert.Empty(Konten("AD-014", "Muster Richtlinie"));
+        Assert.Empty(Konten("ENT-006", "admin@beispiel.example"));
+    }
+
+    /// <summary>Was der Berater liest, passt auf eine Bildschirmbreite oder zwei. Verweise führen zu Regeln, die es gibt.</summary>
+    [Fact]
+    public void Texte_sind_kurz_und_stimmen()
+    {
+        var ids = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Select(r => r.Id).ToHashSet();
+        foreach (var a in AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen")).Alle)
+            foreach (var t in a.Schritte.SelectMany(s => new[] { s.Titel, s.Text, s.Erwartet, s.Risiko, s.Rueckweg }.Concat(s.Punkte).Concat(s.Wege.SelectMany(w => w.Punkte.Append(w.Rueckweg)))).OfType<string>().Append(a.Einleitung ?? ""))
+            {
+                Assert.True(t.Length <= 360, $"{a.Id}: {t.Length} Zeichen: {t}");
+                Assert.DoesNotContain("ß", t);
+                Assert.All(System.Text.RegularExpressions.Regex.Matches(t, @"\b(DEF|FSL|VER|AD|ENT|EVT)-\d{3}\b"), m => Assert.Contains(m.Value, ids));
+            }
+    }
+
+    /// <summary>Nennt die App eine Herkunft, gibt es dort auch einen Weg.</summary>
+    [Fact]
+    public void Zu_jeder_bekannten_Herkunft_gibt_es_einen_Weg()
+    {
+        var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
+        foreach (var regel in RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => r.Herkunft is not null))
+        {
+            var wege = anleitungen.Zu(regel)!.Schritte.SelectMany(s => s.Wege).Select(w => w.Name).ToHashSet();
+            Assert.True(regel.Herkunft!.Richtlinie.Count == 0 || wege.Contains(Wegart.Gruppenrichtlinie), regel.Id);
+            Assert.True(regel.Herkunft.Mdm.Count == 0 || wege.Contains(Wegart.Intune), regel.Id);
+            Assert.True(wege.Contains(Wegart.Lokal), regel.Id);
+        }
+    }
+
+    private const string Wege = """
+        wege:
+              lokal:
+                befehl: Set-MpPreference -ExclusionPath {eintrag}
+                art: aendert
+              gruppenrichtlinie:
+                punkte: [Auf dem Worker ansehen]
+        """;
+
+    private static string MitWegen(string wege = Wege) => Mit("befehl: Start-Service -Name {dienst}\n    art: aendert", wege);
+
+    [Fact]
+    public void Wege_laden_in_fester_Reihenfolge()
+    {
+        var satz = Lade(MitWegen());
+        var wege = satz.Alle[0].Schritte[1].Wege;
+        Assert.Equal([Wegart.Gruppenrichtlinie, Wegart.Lokal], wege.Select(w => w.Name));
+        Assert.Equal((Befehlsart.Aendert, "Auf dem Server ansehen"), (wege[1].Art, satz.Alle[0].Fuer(server: true).Schritte[1].Wege[0].Punkte[0]));
+    }
+
+    [Fact]
+    public void Falsche_Wege()
+    {
+        Scheitert("mindestens zwei", MitWegen("wege:\n      lokal:\n        punkte: [A]"));
+        Scheitert("ist leer", MitWegen("wege:\n      intune:\n        rueckweg: A\n      lokal:\n        punkte: [A]"));
+        Scheitert("ersetzen befehl", MitWegen(Wege + "\n    punkte: [A]"));
+        Scheitert("zur Phase beheben", Gueltig + "\n    wege:\n      intune:\n        punkte: [A]\n      lokal:\n        punkte: [A]");
+        Scheitert("risiko und rueckweg", MitWegen().Replace("    rueckweg: Dienst anhalten.\n", ""));
+        Scheitert("Unbekannter Platzhalter", MitWegen(Wege.Replace("{eintrag}", "{fremd}")));
+        Scheitert("befehl und art", MitWegen(Wege.Replace("art: aendert", "rueckweg: A")));
     }
 
     [Fact]
@@ -130,7 +207,7 @@ public sealed class AnleitungLaderTests : IDisposable
     [Fact] public void Doppelter_Schritt() => Scheitert("doppelt", Mit("- id: pruefen", "- id: starten"));
     [Fact] public void Doppelte_Kennung() => Scheitert("doppelt", Gueltig, Gueltig.Replace("EVT-001", "EVT-002"));
     [Fact] public void Regel_in_zwei_Anleitungen() => Scheitert("EVT-001 gehört zu zwei Anleitungen", Gueltig, Gueltig.Replace("id: beispiel", "id: beispiel2"));
-    [Fact] public void Unbekannter_Platzhalter() => Scheitert("Unbekannter Platzhalter: {konto}", Mit("Get-Service -Name {dienst}", "Get-Service -Name {konto}"));
+    [Fact] public void Unbekannter_Platzhalter() => Scheitert("Unbekannter Platzhalter: {fremd}", Mit("Get-Service -Name {dienst}", "Get-Service -Name {fremd}"));
     [Theory]
     [InlineData("Get-Service -Name '{dienst}'")]
     [InlineData("Get-Service -Name \"{dienst}\"")]
@@ -152,6 +229,14 @@ public sealed class AnleitungLaderTests : IDisposable
     [InlineData("zuerst-1")]
     [InlineData("Gross")]
     public void Vergebene_oder_falsche_Kennung(string id) => Scheitert("Kennung", Mit("- id: pruefen", $"- id: {id}"));
+
+    [Fact]
+    public void Muster_gilt_wenn_keine_genaue_Kennung_passt()
+    {
+        var satz = Lade(Gueltig.Replace("EVT-001", "\"PRG-*\"").Replace("id: beispiel", "id: alle"), Gueltig.Replace("EVT-001", "PRG-001").Replace("id: beispiel", "id: eine"));
+        Regel Zu(string id) => new(id, "T", "programm", ["citrix-worker"], null, [], null, Schwere.Hoch, "W.", "T.", "https://example.com/a", new(2026, 12, 6), true);
+        Assert.Equal(("eine", "alle", null), (satz.Zu(Zu("PRG-001"))?.Id, satz.Zu(Zu("PRG-009"))?.Id, satz.Zu(Zu("DEF-001"))?.Id));
+    }
 
     [Fact]
     public void Eingabe_ist_ein_Platzhalter()

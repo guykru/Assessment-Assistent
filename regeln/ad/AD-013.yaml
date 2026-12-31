@@ -11,12 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Das Konto Gast erlaubt Zugriff auf die Domäne ohne Kennwort.'
 massnahme: 'Konto Gast deaktivieren.'
-schritte:
-  - 'Klären, ob eine alte Freigabe oder ein Drucker das Konto Gast benutzt.'
-  - 'Das Konto Gast deaktivieren.'
-  - 'Prüfen, ob eine Gruppenrichtlinie das Konto wieder einschaltet.'
-risiko: 'Freigaben oder Geräte, die ohne Anmeldung benutzt werden, sind danach nicht mehr erreichbar.'
-pruefbefehl: 'Get-ADUser ((Get-ADDomain).DomainSID.Value + "-501")'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
 stand_der_quelle: 2026-12-09

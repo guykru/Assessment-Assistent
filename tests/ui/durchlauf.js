@@ -1004,7 +1004,7 @@ async function durchlauf(page, app) {
   await akte('Test AG');
   await reiter('Befunde');
   await oeffneAufgabe('Defender-Einstellungen anpassen');
-  assert.match(await tabelleDerAufgabe.getByRole('row').filter({ hasText: 'Cloudschutz' }).first().innerText(), /^mittel\s+Cloudschutz\s+Technischer Name\s+aus.*\s+ein\s+ansehen$/);
+  assert.match(await tabelleDerAufgabe.getByRole('row').filter({ hasText: 'Cloudschutz' }).first().innerText(), /^mittel\s+Cloudschutz\s+Technischer Name\s+aus.*\s+ein\s+nicht begonnen\s+ansehen$/);
   await tabelleDerAufgabe.getByText('Technischer Name').first().click();
   await tabelleDerAufgabe.getByText('MAPSReporting', { exact: true }).waitFor();
   await tabelleDerAufgabe.getByText(/^gelesen 0.*, Soll 1 oder 2 · Regel DEF-002$/).waitFor();
@@ -1058,19 +1058,20 @@ async function durchlauf(page, app) {
   assert.match(await systemvergleich.getByRole('row').nth(1).innerText(), /^CTX-W001 bis CTX-W005\s+Worker\s+C:\\Temp\s+Richtlinie$/);
   assert.match(await systemvergleich.getByRole('row').nth(2).innerText(), /^FILES01\s+Server\s+C:\\Temp\s+lokal$/);
   assert.match(await systemvergleich.getByRole('row').nth(3).innerText(), /^PRINT01\s+Server\s+leer/, 'Abweichende Systeme stehen oben');
-  await befundkarte.getByText('Die Gruppenrichtlinie «Muster Worker Basis» anpassen, nicht den einzelnen Wert auf dem System.').waitFor();
-  for (const t of ['Nächste Schritte', 'Risiko der Änderung', 'Danach prüfen', 'Warum wichtig']) await befundkarte.getByRole('heading', { level: 3, name: t }).waitFor();
+  // Zwei Orte: kein Weg vorgewählt. Beim Weg «Gruppenrichtlinie» steht, welche gelesen ist
+  await befundkarte.getByText(/^Nicht vorgewählt: Der Wert kommt nicht auf allen Systemen vom selben Ort\./).waitFor();
+  await befundkarte.getByRole('button', { name: 'Gruppenrichtlinie', exact: true }).click();
+  await befundkarte.getByText('«Muster Worker Basis» anpassen. Windows hat sie auf CTX-W001 bis CTX-W005 angewendet.').waitFor();
+  assert.equal(await befundkarte.getByRole('heading', { name: 'Nächste Schritte' }).count(), 0);
+  for (const t of ['Anleitung', 'Warum wichtig']) await befundkarte.getByRole('heading', { level: 3, name: t }).waitFor();
   await befundkarte.getByText('(Get-MpPreference).ExclusionPath').waitFor();
   await text('Sortiert nach Schwere, Aufwand und Anzahl Systeme');
-  // Eine eigene Massnahme steht vorne, die Schritte der Regel klappen auf
+  // Eine eigene Massnahme bleibt neben der Anleitung sichtbar
   const eigene = async r => { const a = await r.fetch(), j = await a.json(); await r.fulfill({ response: a, json: { ...j, befunde: j.befunde.map(x => ({ ...x, massnahme: 'Erfundene eigene Massnahme.' })) } }); };
   await page.route(/\/akten\/\d+\/befunde$/, eigene);
   await page.reload();
   await befundkarte.getByText('Erfundene eigene Massnahme.').waitFor();
-  const ausRegel = befundkarte.locator('details').filter({ hasText: 'Schritte aus der Regel' });
-  assert.equal(await ausRegel.evaluate(d => d.open), false);
-  await ausRegel.locator('summary').click();
-  await ausRegel.getByText('Die Gruppenrichtlinie «Muster Worker Basis» anpassen, nicht den einzelnen Wert auf dem System.').waitFor();
+  await befundkarte.getByRole('heading', { name: 'Anleitung', exact: true }).waitFor(); // Sie bleibt daneben stehen
   await page.unroute(/\/akten\/\d+\/befunde$/, eigene);
   await page.reload();
   await befundkarte.getByText('Nicht überall gleich').waitFor();
@@ -1102,6 +1103,12 @@ async function durchlauf(page, app) {
   await page.getByRole('heading', { level: 2, name: 'Konten in den Operatoren-Gruppen' }).waitFor();
   await page.goBack();
   await befundkarte.getByText('3 Konten betroffen').waitFor();
+  // Konten stehen im Befehl der Anleitung, mit Auswahl
+  const entfernen = befundkarte.getByRole('listitem', { name: 'Den Namen vom alten Konto entfernen' });
+  assert.match(await entfernen.getByLabel('Befehl', { exact: true }).innerText(), /^Set-ADUser -Identity 'a\.beispiel\.adm' -ServicePrincipalNames @\{Remove= <Dienstprinzipalname/);
+  await entfernen.getByRole('combobox').selectOption('svc-sql-muster');
+  await entfernen.getByLabel(/^Dienstprinzipalname/).fill('MSSQLSvc/muster:1433');
+  assert.equal(await entfernen.getByLabel('Befehl', { exact: true }).innerText(), "Set-ADUser -Identity 'svc-sql-muster' -ServicePrincipalNames @{Remove= 'MSSQLSvc/muster:1433' }");
   await bild('demo-befund-konten');
   await schmal('demo-befund-konten');
   await befunde().filter({ hasText: 'ohne Anmeldung seit 90 Tagen' }).click();

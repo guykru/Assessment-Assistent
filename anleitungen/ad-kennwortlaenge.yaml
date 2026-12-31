@@ -1,0 +1,45 @@
+id: ad-kennwortlaenge
+regeln: [AD-015]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/minimum-password-length
+    stand_der_quelle: 2026-12-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-addefaultdomainpasswordpolicy?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: informieren
+    phase: vorbereiten
+    titel: Benutzer rechtzeitig informieren
+    text: Zu Kennwortsätzen raten. Sie sind lang und leichter zu merken.
+  - id: dienste
+    phase: vorbereiten
+    titel: Dienstkonten und alte Geräte getrennt prüfen
+    text: Manche alten Geräte nehmen nur kurze Kennwörter an.
+  - id: wert
+    phase: vorbereiten
+    titel: Den heutigen Wert notieren
+    befehl: Get-ADDefaultDomainPasswordPolicy | Select-Object MinPasswordLength, ComplexityEnabled, MaxPasswordAge
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Die minimale Kennwortlänge auf mindestens 8 stellen
+    punkte:
+      - «gpmc.msc» öffnen und die Richtlinie bearbeiten, die an der Domäne die Kennwortregeln setzt. Meist ist es die «Default Domain Policy».
+      - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Kontorichtlinien > Kennwortrichtlinien» öffnen.
+      - «Minimale Kennwortlänge» auf mindestens 8 stellen. Mehr als 14 unterstützt Microsoft dort nicht.
+    risiko: Vergessene Kennwörter und gesperrte Konten können am Anfang zunehmen.
+    rueckweg: Am selben Ort den notierten Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert prüfen
+    text: Zuerst auf dem Domänencontroller «gpupdate /force» ausführen.
+    befehl: Get-ADDefaultDomainPasswordPolicy | Select-Object MinPasswordLength
+    art: liest
+    erwartet: Mindestens 8.
+  - id: wechsel
+    phase: pruefen
+    titel: Mit einem Testkonto das Kennwort wechseln
+    text: Die neue Länge gilt erst beim nächsten Wechsel. Bestehende kurze Kennwörter bleiben bis dahin.
+    erwartet: Ein Kennwort mit 7 Zeichen wird abgelehnt.

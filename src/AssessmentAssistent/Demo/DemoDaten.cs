@@ -53,7 +53,8 @@ public static class DemoDaten
 
     public static Regelsatz Regeln() => Satz.Value;
 
-    public static Anleitungssatz Anleitungen() => Wege.Value;
+    /// <summary>Für die bestätigten Regeln gelten auch in der Demo die mitgelieferten Anleitungen.</summary>
+    public static Anleitungssatz Anleitungen(Anleitungssatz mitgeliefert) => new([.. Wege.Value.Alle, .. mitgeliefert.Alle]);
 
     /// <summary>Legt die Kunden an. Die Daten nehmen denselben Weg wie ein echtes ZIP.</summary>
     public static void Fuellen(Datenbank demo)

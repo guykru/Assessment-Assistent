@@ -1,0 +1,105 @@
+id: netzwerkschutz-server-alt
+regeln: [DEF-026]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/enable-network-protection
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/antivirus
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: paket
+    phase: vorbereiten
+    titel: Prüfen, ob das neue Paket von Defender for Endpoint installiert ist
+    text: Ohne die «modern unified solution» gibt es den Netzwerkschutz auf Windows Server 2016 und 2012 R2 nicht.
+  - id: voraussetzung
+    phase: vorbereiten
+    titel: Prüfen, ob die Voraussetzungen stimmen
+    text: Der Netzwerkschutz braucht Echtzeitschutz, Verhaltensüberwachung und Cloudschutz.
+    befehl: Get-MpComputerStatus | Select-Object AMRunningMode, RealTimeProtectionEnabled, BehaviorMonitorEnabled
+    art: liest
+    erwartet: AMRunningMode «Normal», die übrigen «True».
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: beobachten
+    phase: beheben
+    titel: Den Netzwerkschutz zuerst nur überwachen lassen
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > Microsoft Defender Exploit Guard > Network protection» öffnen.
+          - «Prevent users and apps from accessing dangerous websites» auf «Enabled» und «Audit Mode» stellen.
+      intune:
+        punkte:
+          - Im Intune Admin Center unter «Endpoint security > Antivirus» die Richtlinie mit dem Profil «Microsoft Defender Antivirus» öffnen. Fehlt sie, mit «Create policy» eine für die Plattform «Windows» anlegen.
+          - «Enable network protection» auf «Enabled (audit mode)» stellen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -EnableNetworkProtection AuditMode
+        art: aendert
+        rueckweg: «Set-MpPreference -EnableNetworkProtection» mit dem früheren Wert ausführen.
+    risiko: Während der Überwachung blockiert Defender nichts. Sonst sperrt er sofort, sobald er auf dem Server erlaubt ist.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: erlauben
+    phase: beheben
+    titel: Den Netzwerkschutz auf dem Server erlauben
+    wege:
+      intune:
+        punkte:
+          - Im Microsoft-Defender-Portal unter «Endpoint security policies» eine Richtlinie mit der Vorlage «Microsoft Defender Antivirus» öffnen.
+          - «Allow Network Protection Down Level» auf «Network protection will be enabled downlevel» stellen.
+          - Zusätzlich auf den Servern «Set-MpPreference -AllowNetworkProtectionOnWinServer $true» ausführen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -AllowNetworkProtectionDownLevel $true -AllowNetworkProtectionOnWinServer $true
+        art: aendert
+        rueckweg: Denselben Befehl mit «$false» ausführen.
+    risiko: Auf Servern mit viel UDP wie DNS, Domänencontrollern, SQL und Exchange «AllowDatagramProcessingOnWinServer» auf «False» lassen, sonst leidet das Netzwerk.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: blockieren
+    phase: beheben
+    titel: Danach blockieren
+    text: Einige Tage auswerten, welche Verbindungen betroffen wären.
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > Microsoft Defender Exploit Guard > Network protection» öffnen.
+          - «Prevent users and apps from accessing dangerous websites» auf «Enabled» und «Block» stellen.
+      intune:
+        punkte:
+          - Im Intune Admin Center unter «Endpoint security > Antivirus» die Richtlinie mit dem Profil «Microsoft Defender Antivirus» öffnen. Fehlt sie, mit «Create policy» eine für die Plattform «Windows» anlegen.
+          - «Enable network protection» auf «Enabled (block mode)» stellen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -EnableNetworkProtection Enabled
+        art: aendert
+        rueckweg: «Set-MpPreference -EnableNetworkProtection AuditMode» ausführen.
+    risiko: Gesperrte Adressen sind danach nicht mehr erreichbar. Einzelne Anwendungen können betroffen sein.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: Get-MpPreference | Select-Object EnableNetworkProtection, AllowNetworkProtectionOnWinServer, AllowNetworkProtectionDownLevel, AllowDatagramProcessingOnWinServer
+    art: liest
+    erwartet: AllowNetworkProtectionDownLevel und AllowNetworkProtectionOnWinServer «True».
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern
