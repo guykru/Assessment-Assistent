@@ -153,6 +153,8 @@ CREATE TABLE IF NOT EXISTS behebung(
   akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
   regel_id TEXT NOT NULL,
   begonnen TEXT NOT NULL,
+  regel_sha256 TEXT,                      -- was die Regel beim ersten Häkchen verlangte, zeigt spätere Änderungen
+  behoben TEXT,                           -- wann die App zum ersten Mal sah, dass der Fehler weg ist. Kommt er wieder, heisst er «wieder aufgetreten»
   PRIMARY KEY(akte_id, regel_id));
 
 CREATE TABLE IF NOT EXISTS behebung_schritt(
@@ -160,6 +162,7 @@ CREATE TABLE IF NOT EXISTS behebung_schritt(
   regel_id TEXT NOT NULL,
   schritt TEXT NOT NULL,                  -- Kennung aus der Anleitung
   am TEXT NOT NULL,
+  behebt INTEGER NOT NULL DEFAULT 0,      -- 1: Der Schritt ändert etwas. Ab hier zählt die Kontrolle
   PRIMARY KEY(akte_id, regel_id, schritt),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
@@ -175,4 +178,4 @@ CREATE TABLE IF NOT EXISTS behebung_vorher(
   PRIMARY KEY(akte_id, regel_id, system, rolle),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
-PRAGMA user_version = 11;
+PRAGMA user_version = 12;

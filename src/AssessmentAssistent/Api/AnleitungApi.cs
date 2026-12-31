@@ -16,8 +16,9 @@ public static class AnleitungApi
         anleitung.MapPut("/schritte/{schritt}", (long id, string regelId, string schritt, SchrittEingabe e, Aktenablage akten, Bearbeitungen b, Behebungen behebungen, Anleitungssatz satz, Listen listen) =>
         {
             if (e.Erledigt is not { } erledigt) throw new Abgelehnt(400, "Die Angabe «erledigt» fehlt.");
-            if (!Hole(id, regelId, akten, b, behebungen, satz, listen).Kennt(schritt)) throw new Abgelehnt(404, "Diesen Schritt gibt es nicht.");
-            behebungen.Setze(id, regelId, schritt, erledigt);
+            var bild = Hole(id, regelId, akten, b, behebungen, satz, listen);
+            if (!bild.Kennt(schritt)) throw new Abgelehnt(404, "Diesen Schritt gibt es nicht.");
+            behebungen.Setze(id, regelId, schritt, erledigt, bild.Behebt(schritt));
             return Hole(id, regelId, akten, b, behebungen, satz, listen).Fortschritt;
         });
         anleitung.MapDelete("", (long id, string regelId, Behebungen behebungen) => { behebungen.Neu(id, regelId); return Results.NoContent(); });

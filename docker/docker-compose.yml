@@ -5,6 +5,9 @@ services:
     container_name: assessment-assistent
     # Nur unter Linux nötig, siehe LIESMICH.md
     user: "${BENUTZER:-1654:1654}"
+    # Die App vergleicht Zeiten der gelesenen Systeme mit den eigenen, das ZIP nennt nur die Ortszeit
+    environment:
+      TZ: "${ZEITZONE:-Europe/Zurich}"
     ports:
       # 127.0.0.1 nicht entfernen: Ohne diese Angabe erreicht jeder im Netz die App. Der Zugangscode wäre dann der einzige Schutz und unverschlüsselt.
       - "127.0.0.1:5090:8080"
