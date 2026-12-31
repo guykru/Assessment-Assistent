@@ -114,6 +114,8 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", ["programm"] = "Programme", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
     };
 
+    internal static string Name(string bereich) => Namen.GetValueOrDefault(bereich, bereich);
+
     public Berichtsinhalt Sammle(long akteId, Berichtsart art) => db.Lesen(v =>
     {
         var akte = Aktenablage.Hole(v, akteId);

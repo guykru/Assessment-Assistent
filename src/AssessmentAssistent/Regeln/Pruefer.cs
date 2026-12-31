@@ -21,6 +21,9 @@ public sealed record Einzelergebnis(string System, Status Status, string Gelesen
 /// </summary>
 public static partial class Pruefer
 {
+    /// <summary>So schreibt es der Sammler, siehe «Read-FSLogix» in sammler/Sammler.ps1.</summary>
+    internal const string FslogixFehlt = "FSLogix nicht installiert";
+
     /// <summary>Was unter den Pfaden einer Bedingung steht. Mit Grund: Es ist keine Aussage möglich.</summary>
     private readonly record struct Fund(JsonElement? Wert, string? Grund);
 
