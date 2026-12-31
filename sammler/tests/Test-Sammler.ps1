@@ -224,7 +224,7 @@ Pruefe 'Bluescreen mit Fehlercode' (@($x.Gruppen | Where-Object { $_.Quelle -lik
 $g = @(Gruppe 26 | ForEach-Object { $_.Textklasse })
 Pruefe 'FSLogix 26: bekannter Text oder «nicht eingeordnet»' ($g.Count -eq 2 -and $g -contains 'Gruppen-SIDs des Computers' -and $g -contains 'nicht eingeordnet')
 $w = @($x.Weitere | Where-Object { $_.Id -eq 1002 })
-Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 7 -and $w[0].Erste -and $w[0].Letzte)
+Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 8 -and @($w[0].Zeitpunkte).Count -eq 2 -and $w[0].Erste -and $w[0].Letzte)
 $g = @(Gruppe 1000)[0]
 Pruefe 'Absturz: Versionen von Programm und Modul' ($g.ProgrammVersion -eq '16.0.1' -and $g.ModulVersion -eq '1.0')
 $g = @(Gruppe 45 'Beispiel.Addin')[0]; $g2 = @(Gruppe 45 'Zwei.Addin')[0]
@@ -250,9 +250,17 @@ Gleich 'Defender: ein Pfad ist kein Fund' (Angaben 1118) '|andere||schwerwiegend
 Gleich 'Defender: Update' ((Angaben 2001) + ' ; ' + (Angaben 2003)) '0x80501004|Signaturen|| ; 0x80508007|Engine||'
 Gleich 'Defender: ausgefallene Funktion' (Angaben 3002) '0x80508020||On Access|'
 Gleich 'Defender: blockierte Einstellung, Ausschluss und Ordner ohne Pfad' (Angaben 5013) '||| ; ||Ausschluss| ; ||DisableRealtimeMonitoring|'
+function Einstellung([string]$Quelle) { @($x.Gruppen | Where-Object { $_.Quelle -eq $Quelle } | ForEach-Object { "$($_.Id)|$($_.Stufe)|$($_.Programm)|$($_.Code)|$($_.Grund)|$($_.Name)|$($_.AnzahlBenutzer)" }) -join ' ; ' }
+Gleich 'Einstellung aus Richtlinie: Bereich, Code, Art und Richtlinie, nie die Einstellung' (Einstellung 'Group Policy Drive Maps') '4098|Warnung|Drive Maps|0x80070005|Benutzer|Muster Laufwerke|1'
+Gleich 'Einstellung aus Richtlinie: unbekannter Code bleibt leer' (Einstellung 'Group Policy Files') '4098|Warnung|Files||Computer|Muster Dateien|0'
+Gleich 'Einstellung aus Richtlinie: ohne Kennung kein Name' (Einstellung 'Group Policy Printers') '4098|Warnung|Printers|0x800706BA|Benutzer||0'
+Pruefe 'Einstellungen aus Richtlinien: 21 Quellen gelesen, eine fremde Quelle zählt unter «Weitere»' (@($x.Quellen | Where-Object { $_.Quelle -like 'Group Policy *' -and $_.Gelesen -and $_.Ids -contains 4098 }).Count -eq 21 -and
+    @($x.Weitere | Where-Object { $_.Id -eq 4098 }).Count -eq 1 -and @($x.Weitere | Where-Object { $_.Id -eq 4098 })[0].Quelle -eq 'Fremde Quelle')
+$l = $x.Richtlinienlaeufe
+Pruefe 'Aktualisierung der Richtlinien: Zeitpunkte, neuste zuerst' ($l.Gelesen -and $l.Grund -eq '' -and @($l.Zeitpunkte).Count -eq 3 -and @($l.Zeitpunkte)[0] -gt @($l.Zeitpunkte)[2] -and $l.AeltesterEintrag -lt @($l.Zeitpunkte)[2])
 Pruefe 'Starts des Systems mit Zeitpunkt' (@(@(Gruppe 6005)[0].Zeitpunkte).Count -eq 1)
 Pruefe 'Weitere: ohne Ereignisse der festen Liste' (-not @($x.Weitere | Where-Object { $_.Id -in 1000, 63, 5719 }))
-Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users')
+Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users\\')
 Pruefe 'Zeitraum: gewählt und voll gelesen' ($x.TageGewaehlt -eq 14 -and $x.Protokolle[0].TageGelesen -eq 14 -and $x.LetzterStart)
 $c = @($x.Quellen | Where-Object { $_.Quelle -eq 'Citrix Desktop Service' })
 Pruefe 'Unbekannter Anbieter: nicht gelesen statt null Ereignisse' ($c[0].Gelesen -eq $false -and $c[0].Grund -eq 'Quelle auf diesem System nicht vorhanden')
@@ -283,6 +291,12 @@ Pruefe 'Ohne Feldnamen: Angaben leer, keine Lücke' ($e.Status -eq 'gelesen' -an
 Set-Lage @{ Abstuerze = 25 }; $x = (Read-Ereignis 14 '').Daten; $g = @(Gruppe 1000)[0]
 Pruefe 'Zeitpunkte: höchstens 20, neuste zuerst' ($g.Anzahl -eq 25 -and @($g.Zeitpunkte).Count -eq 20 -and $g.Zeitpunkte[0] -eq $g.Letzte -and $g.Zeitpunkte[0] -gt $g.Zeitpunkte[19] -and $g.Zeitpunkte[19] -gt $g.Erste)
 
+Set-Lage @{ VieleLaeufe = $true; VieleWeitere = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten; $l = $x.Richtlinienlaeufe; $w = @($x.Weitere | Where-Object { $_.Id -eq 36871 })[0]
+Pruefe 'Aktualisierung der Richtlinien: höchstens 250, verglichen wird nur so weit zurück' ($l.Gelesen -and @($l.Zeitpunkte).Count -eq 250 -and $l.AeltesterEintrag -eq @($l.Zeitpunkte)[249] -and $e.Status -eq 'gelesen')
+Pruefe 'Weitere: die letzten 20 Zeitpunkte' ($w.Anzahl -eq 30 -and @($w.Zeitpunkte).Count -eq 20 -and @($w.Zeitpunkte)[0] -eq $w.Letzte)
+Set-Lage @{ LogFehlt = @('Microsoft-Windows-GroupPolicy/Operational'); OhneEinstellungen = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten; $l = $x.Richtlinienlaeufe
+Pruefe 'Protokoll der Richtlinien fehlt: übrige Ereignisse bleiben gelesen' (-not $l.Gelesen -and $l.Grund -and @($l.Zeitpunkte).Count -eq 0 -and $e.Status -eq 'gelesen')
+Pruefe 'Einstellungen aus Richtlinien: ohne Quelle nicht gelesen statt null Ereignisse' (@($x.Quellen | Where-Object { $_.Quelle -like 'Group Policy *' -and -not $_.Gelesen -and $_.Grund -eq 'Quelle auf diesem System nicht vorhanden' }).Count -eq 21)
 Set-Lage @{ AeltesterTage = 9 }; $x = (Read-Ereignis 14 '').Daten
 Pruefe 'Kurzer Zeitraum mit Punkt, auch bei deutscher Ländereinstellung' ($x.Protokolle[0].TageGelesen -ge 8.9 -and $x.Protokolle[0].TageGelesen -le 9.1 -and (Json $x) -match '"TageGelesen":(9|8\.9|9\.1)(\.0)?[,}]')
 # Der Start liegt 30 Stunden zurück. Davor steht nur, was aus dem Abbild stammt.
@@ -940,7 +954,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { "$zeile$(Get-Wahlzeile $true)$(Get-Ergebniszeile)" -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Richtlinienlaeufe', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
         'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '

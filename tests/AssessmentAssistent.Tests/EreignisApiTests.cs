@@ -19,7 +19,7 @@ public sealed class EreignisApiTests : IAsyncLifetime
         Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 14 } },
         Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" } },
         Gruppen = new[] { new { Quelle = "Application Error", Id = 1000, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "beispiel-addin.dll", Code = "0xC0000005", Textklasse = "", Anzahl = abstuerze } },
-        Weitere = new[] { new { Quelle = "Beispiel-Fachanwendung", Id = 300, Protokoll = "Application", Stufe = "Fehler", Anzahl = 4 } },
+        Weitere = new[] { new { Quelle = "Beispiel-Fachanwendung", Id = 300, Protokoll = "Application", Stufe = "Fehler", Anzahl = 4, Zeitpunkte = Enumerable.Range(0, 7).Select(i => new DateTime(2026, 12, 25, 18, 0, 0).AddMinutes(-60 * i)) } },
     };
 
     private async Task<long> Akte(string modus = "Worker")
@@ -46,6 +46,8 @@ public sealed class EreignisApiTests : IAsyncLifetime
         var o = Assert.Single(e.GetProperty("ohneRegel").EnumerateArray());
         Assert.Equal(("Beispiel-Fachanwendung", 300, "Fehler", 8, 2), (o.GetProperty("quelle").GetString(), o.GetProperty("id").GetInt32(), o.GetProperty("stufe").GetString(),
             o.GetProperty("anzahl").GetInt32(), o.GetProperty("worker").GetInt32()));
+        Assert.Equal(("Abstand", 60), (Assert.Single(o.GetProperty("muster").EnumerateArray()).GetProperty("art").GetString(), o.GetProperty("muster")[0].GetProperty("minuten").GetInt32()));
+        Assert.Empty(a.GetProperty("muster").EnumerateArray());
     }
 
     [Fact]

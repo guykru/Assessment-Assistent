@@ -97,7 +97,7 @@ public static class BefundApi
     /// <param name="stand">Alle Befunde nach Regel: Ein Verweis nennt Titel und Ergebnis, auch wenn der Filter den Befund ausblendet.</param>
     private static object Zeige(Zusammenhangsbild z, Func<string, string, Codeeintrag?> ursache, Dictionary<string, Befund> stand) => new
     {
-        z.Ausloeser, z.EinzelheitenFehlen, z.Bluescreen,
+        z.Ausloeser, z.EinzelheitenFehlen, z.Bluescreen, z.Richtlinien,
         Vorfaelle = z.Vorfaelle.Select(v => new { v.System, v.Zeit, v.Grund, v.Code, v.Davor, Ursache = ursache(Codeeintrag.Neustart, v.Grund.Length > 0 ? v.Grund : "keine Angabe"), Stoppcode = ursache(Codeeintrag.Bluescreen, v.Code) }),
         Funde = z.Funde.Select(f => new { f.Name, f.Einstufung, f.Worker, f.Zuletzt, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code, Ursache = ursache(Codeeintrag.Defender, f.Code) }),
         Verweise = z.Ausloeser.Select(a => a.RegelId).Concat(z.Vorfaelle.SelectMany(v => v.Davor).Select(d => d.RegelId)).Concat(z.Bluescreen is { } s ? [s.RegelId] : []).Distinct().Where(stand.ContainsKey)
@@ -107,17 +107,18 @@ public static class BefundApi
     private static string Codename(string art) => art switch
     {
         Codeeintrag.Bluescreen => "Bluescreen", Codeeintrag.Absturz => "Absturz", Codeeintrag.Neustart => "Neustart", Codeeintrag.Dienst => "Dienst",
-        Codeeintrag.Richtlinie => "Gruppenrichtlinie", Codeeintrag.Netzanmeldung => "Netzanmeldung", _ => "Defender",
+        Codeeintrag.Richtlinie => "Gruppenrichtlinie", Codeeintrag.Einstellung => "Einstellung aus Gruppenrichtlinie", Codeeintrag.Netzanmeldung => "Netzanmeldung", _ => "Defender",
     };
 
     /// <summary>Welche Codes ein Ereignis nennt. Leer, wenn die Liste dazu nichts enthält.</summary>
-    private static string? Codeart(Regel regel) => regel.Ereignis?.Ereignisse.Select(e => (e.Quelle, e.Id) switch
+    internal static string? Codeart(Regel regel) => regel.Ereignis?.Ereignisse.Select(e => (e.Quelle, e.Id) switch
     {
         ("Application Error", 1000) => Codeeintrag.Absturz,
         ("Microsoft-Windows-WER-SystemErrorReporting", 1001) => Codeeintrag.Bluescreen,
         ("Microsoft-Windows-Kernel-Power", 41) => Codeeintrag.Neustart,
         ("Service Control Manager", 7000 or 7001) => Codeeintrag.Dienst,
         ("Microsoft-Windows-GroupPolicy", 1058) => Codeeintrag.Richtlinie,
+        (_, 4098) when e.Quelle.StartsWith("Group Policy ", StringComparison.Ordinal) => Codeeintrag.Einstellung,
         ("NETLOGON", 5719) => Codeeintrag.Netzanmeldung,
         ("Microsoft-Windows-Windows Defender", 1008 or 1118 or 1119 or 2001 or 2003 or 3002) => Codeeintrag.Defender,
         _ => null,

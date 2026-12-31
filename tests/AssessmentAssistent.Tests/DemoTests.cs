@@ -325,7 +325,7 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Empty(satz.Fehler);
         Assert.Equal("Demo", satz.Stand);
         var beispiele = satz.Regeln.Where(r => !Echt.Contains(r.Id)).ToArray();
-        Assert.Equal(["DEMO-EVT-001", "DEMO-EVT-002", "DEMO-EVT-003", "DEMO-EVT-004", "DEMO-EVT-005", "DEMO-EVT-006", "DEMO-EVT-007", "DEMO-EVT-008", "DEMO-EVT-009", "DEMO-EVT-010", "DEMO-EVT-011", "DEMO-EVT-012", "DEMO-EVT-013", "DEMO-EVT-014", "DEMO-VER-001", "DEMO-VER-002", "DEMO-VER-003"], beispiele.Select(r => r.Id));
+        Assert.Equal(["DEMO-EVT-001", "DEMO-EVT-002", "DEMO-EVT-003", "DEMO-EVT-004", "DEMO-EVT-005", "DEMO-EVT-006", "DEMO-EVT-007", "DEMO-EVT-008", "DEMO-EVT-009", "DEMO-EVT-010", "DEMO-EVT-011", "DEMO-EVT-012", "DEMO-EVT-013", "DEMO-EVT-014", "DEMO-EVT-015", "DEMO-EVT-016", "DEMO-VER-001", "DEMO-VER-002", "DEMO-VER-003"], beispiele.Select(r => r.Id));
         Assert.All(beispiele, r => Assert.EndsWith("(Beispiel, keine geprüfte Regel)", r.Begruendung));
         Assert.Equal(["ad", "defender", "entra", "ereignis", "fslogix", "version"], satz.Regeln.Select(r => r.Bereich).Distinct().Order());
     }
@@ -349,10 +349,17 @@ public abstract class DemoTestsBasis : IDisposable
         Assert.Equal((Status.Abweichend, "4-mal auf 2 Servern", "DEMO-EVT-013"), (neustart.Status, neustart.Gelesen, neustart.Zusammenhang!.Bluescreen!.RegelId));
         Assert.Equal("DEMO-EVT-014", Assert.Single(neustart.Zusammenhang.Vorfaelle.SelectMany(v => v.Davor)).RegelId);
 
+        // Muster: Dienst nach der Aktualisierung der Richtlinien, Einstellung bei der Anmeldung
+        var dienst = Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == "DEMO-EVT-015").Ergebnis;
+        var bezug = dienst.Zusammenhang!.Richtlinien!;
+        Assert.Equal((57, 60, 100, 3), (bezug.Treffer, bezug.Vergleichbar, bezug.Minuten, bezug.Systeme.Count));
+        Assert.Equal([Musterart.Benutzer], Assert.Single(Befunde(_demo, "Muster AG").Single(b => b.Ergebnis.Regel.Id == "DEMO-EVT-016").Ergebnis.Auffaellig!).Muster!.Select(m => m.Art));
+
         var worker = new Import.Importe(_demo.Aktuell).Daten(Kunden(_demo).Single(a => a.Name == "Muster AG").Id).Where(s => s.Modus == "Worker").ToArray();
         Assert.Equal([14, 9, 9, 14, 14], Ereignisse.Zeitraeume(worker).Select(z => (int)z.TageGelesen!));
         Assert.Equal([new("Microsoft-Windows-DistributedCOM", 10016, "Warnung", 412, 5, new(2026, 12, 26, 8, 12, 0)), new("Application Hang", 1002, "Fehler", 7, 2, new(2026, 12, 23, 14, 5, 0)), new("Beispiel-Fachanwendung", 300, "Fehler", 4, 1, new(2026, 12, 22, 9, 40, 0))],
-            Ereignisse.OhneGeprueft(DemoDaten.Regeln(), worker));
+            Ereignisse.OhneGeprueft(DemoDaten.Regeln(), worker).Select(o => o with { Muster = null }));
+        Assert.Equal([new(Musterart.Abstand, 100), new(Musterart.Ueberall)], Ereignisse.OhneGeprueft(DemoDaten.Regeln(), worker)[0].Muster!);
     }
 
     [Fact]
@@ -368,7 +375,7 @@ public abstract class DemoTestsBasis : IDisposable
 
         await Schalte("ein");
         Assert.True((await Hole("zustand")).GetProperty("demo").GetBoolean());
-        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 89);
+        Assert.True((await Hole("regeln")).GetProperty("anzahl").GetInt32() == 91);
         var muster = (await Hole("akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
         // Auch eine neue Bewertung in der Demo nutzt die Beispielregeln.
         (await c.PostAsync($"/api/akten/{muster}/bewerten", null)).EnsureSuccessStatusCode();

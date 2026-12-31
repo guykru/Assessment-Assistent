@@ -45,6 +45,16 @@ public sealed class SammlerVertragTests
         Assert.Equal(("OUTLOOK.EXE", 3), (absturz.GetProperty("Programm").GetString(), absturz.GetProperty("Anzahl").GetInt32()));
         Assert.Equal(20000, w["anmeldung"].GetProperty("MedianMs").GetInt64());
 
+        // Muster: Aktualisierung der Richtlinien, nicht übernommene Einstellungen, Zeitpunkte ohne geprüfte Regel
+        var laeufe = Ereignisse.Zeitpunkte(w["ereignis"].GetProperty("Richtlinienlaeufe")).ToArray();
+        Assert.NotEmpty(laeufe);
+        Assert.NotNull(Ereignisse.Zeit(w["ereignis"].GetProperty("Richtlinienlaeufe"), "AeltesterEintrag"));
+        var satz = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln"));
+        var einstellung = Bewerter.Bewerte(satz, [new("CTX-W001", "Worker", zip.Systeme[0].Bereiche, w)], new(1, 1)).Single(e => e.Regel.Id == "EVT-032");
+        Assert.Equal(Status.Abweichend, einstellung.Status);
+        Assert.Contains(einstellung.Vorkommen!, v => (v.Programm, v.Code, v.Name, v.Grund, v.Benutzer) == ("Drive Maps", "0x80070005", "Muster Laufwerke", "Benutzer", 1));
+        Assert.Contains(w["ereignis"].GetProperty("Weitere").EnumerateArray(), x => Ereignisse.Zeitpunkte(x).Any());
+
         // Die App findet die Herkunft unter denselben Namen, die der Sammler schreibt
         var namen = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln.Where(r => r.Herkunft is not null).ToDictionary(r => r.Id, r => r.Herkunft!);
         string?[] Namen(string ort) => [.. w["defender"].GetProperty("Herkunft").GetProperty(ort).EnumerateArray().Select(n => n.GetString())];

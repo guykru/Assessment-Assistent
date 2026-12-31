@@ -83,6 +83,7 @@ function outlookansicht(x) {
       h('div', { class: 'leise' }, [v.datei, v.version && `Version ${v.version}`, v.hersteller].filter(Boolean).join(' · ')),
       hinweisliste([...v.hinweise, ...(i === e.verdaechtige.length - 1 ? daneben : [])]))),
     !e.verdaechtige.length && h('div', { class: 'verdacht' }, h('div', { class: 'warnung' }, 'Ursache offen'), h('b', { class: 'gross' }, 'Kein Add-in eindeutig beteiligt'), hinweisliste(e.offen)),
+    x.auffaellig.filter(a => gleich(a.programm, OUTLOOK) && mustertext(a.muster)).map(a => h('p', { class: 'absatz' }, `Muster${a.modul ? ` mit ${a.modul}` : ''}: ${klein(mustertext(a.muster))} (Erfahrungswert fleXunite).`)),
     h('h3', null, 'Vergleich der Worker'),
     e.vergleich.length ? ereignistabelle('Vergleich der Worker', ['Worker', 'Abstürze', e.vergleichAddin, 'Office', 'Windows'].filter(Boolean),
       e.vergleich.map((w, i) => ({ versteckt: i >= ZEILEN_SOFORT, klasse: w.abstuerze > 0 && 'betroffen', felder: [w.system, w.abstuerze, ...(e.vergleichAddin ? [w.addin || '–'] : []), w.office || '–', w.windows || '–'] })))
@@ -135,7 +136,7 @@ function schritteZurUrsache(x) {
 }
 
 // Was der Name im Ereignis bedeutet
-const NAMENSART = { 'Service Control Manager': 'Wartet auf den Dienst', 'Microsoft-Windows-Resource-Exhaustion-Detector': 'Grösste Verbraucher', 'Microsoft-Windows-User Profiles Service': 'Hält das Profil offen',
+const NAMENSART = { 'Group Policy Environment': 'Richtlinie', 'Group Policy Drive Maps': 'Richtlinie', 'Service Control Manager': 'Wartet auf den Dienst', 'Microsoft-Windows-Resource-Exhaustion-Detector': 'Grösste Verbraucher', 'Microsoft-Windows-User Profiles Service': 'Hält das Profil offen',
   disk: 'Betroffen', Ntfs: 'Betroffenes Laufwerk', 'Microsoft-Windows-Ntfs': 'Betroffenes Laufwerk', 'Microsoft-Windows-Windows Defender': 'Betroffen' };
 const GRUNDART = { Computer: 'Richtlinien für Computer', Benutzer: 'Richtlinien für Benutzer', Engine: 'Update der Engine', Signaturen: 'Update der Signaturen' };
 
@@ -154,11 +155,48 @@ function startHinweis(liste, x) {
   return start > 0 && start * 2 >= bekannt && ['', `${start === bekannt ? 'Immer' : `${start} von ${bekannt}-mal`} innert 5 Minuten nach einem Start des ${system(x)}s (Erfahrungswert fleXunite).`];
 }
 
+/** «Start» steht schon mit Zahlen da */
+function musterpunkt(muster) {
+  const text = mustertext(muster.filter(m => m.art !== 'Start'));
+  return text && ['', `Muster: ${klein(text)} (Erfahrungswert fleXunite).`];
+}
+
+const LAUFABSTAND = { quelle: 'https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-policy/group-policy-processing', stand: '2026-12-19' };
+
+/** Dienste, die oft kurz nach einer Aktualisierung der Gruppenrichtlinien ausfallen */
+function richtlinienansicht(x) {
+  const b = x.zusammenhang?.richtlinien;
+  if (!b) return '';
+  const alle = summe(x.auffaellig.filter(a => b.programme.some(p => gleich(p, a.programm))).map(a => a.anzahl)), dienste = aufzaehlung(b.programme.map(p => `«${p}»`), 5), mehrere = b.programme.length > 1;
+  return [kasten('Wahrscheinlich beteiligt, nicht bewiesen', 'Aktualisierung der Gruppenrichtlinien', [
+    x.auffaellig.length > 1 && ['', `Betrifft ${mehrere ? 'die Dienste' : 'den Dienst'} ${dienste}.`],
+    b.minuten > 0 && ['', `Muster: alle rund ${dauertext(b.minuten)}.`],
+    ['', 'Windows aktualisiert Richtlinien standardmässig alle 90 bis 120 Minuten.'],
+    ['', `${b.treffer} von ${b.vergleichbar} ${b.vergleichbar < alle ? 'vergleichbaren Meldungen' : 'Meldungen'} kamen innert 2 Minuten nach einer Aktualisierung (Erfahrungswert fleXunite).`]]),
+  quellenzeile(LAUFABSTAND.quelle, LAUFABSTAND.stand), zeitstrahl(b, x),
+  h('h3', null, 'Nächste Schritte'), schrittliste([`Auf ${b.systeme[0].system} als Administrator «gpresult /h richtlinien.html» ausführen und nachsehen, welche Richtlinie ${mehrere ? 'die Dienste' : 'den Dienst'} ${dienste} einstellt.`,
+    `Diese Einstellung auf einem ${system(x)} ausnehmen und einen halben Tag warten.`, `${mehrere ? 'Bleiben die Dienste' : 'Bleibt der Dienst'} dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr.`]), REIHENFOLGE()];
+}
+
+/** 12 Stunden je System: Striche für die Aktualisierung, Punkte für die Meldung. Die Lage in Prozent hält die Schrift auf jeder Breite gleich gross. */
+function zeitstrahl(b, x) {
+  const ms = t => Date.parse(`${t.slice(0, 19)}Z`), [von, bis] = [ms(b.von), ms(b.bis)], lage = t => `${((ms(t) - von) / (bis - von) * 100).toFixed(2)}%`;
+  const stunden = [0, 3, 6, 9, 12].map(n => new Date(von + n * 36e5).toISOString().slice(11, 16));
+  const marke = (name, angaben, t, text) => svg(name, angaben, svg('title', {}, `${kurzzeit(t)} ${text}`));
+  const zeile = s => [h('span', { class: 'leise' }, s.system), svg('svg', { height: 34, 'aria-hidden': 'true' }, svg('line', { class: 'achse', x1: '0%', x2: '100%', y1: 17, y2: 17 }),
+    s.laeufe.map(t => marke('line', { class: 'lauf', x1: lage(t), x2: lage(t), y1: 5, y2: 29 }, t, 'Richtlinien aktualisiert')), s.ereignisse.map(t => marke('circle', { cx: lage(t), cy: 17, r: 5 }, t, x.titel)))];
+  const tage = b.von.slice(0, 10) === b.bis.slice(0, 10) ? `${uhrzeit(b.von)} bis ${b.bis.slice(11, 16)}` : `${uhrzeit(b.von)} bis ${uhrzeit(b.bis)}`;
+  return [h('h3', null, tage), h('p', { class: 'legende leise klein' }, h('span', null, h('i', { class: 'lauf' }), 'Richtlinien aktualisiert'), h('span', null, h('i', { class: 'punkt' }), x.titel)),
+    h('div', { class: 'strahl' }, b.systeme.map(zeile), h('span'), h('div', { class: 'stunden leise klein', 'aria-hidden': 'true' }, stunden.map(s => h('span', null, s)))),
+    h('details', null, h('summary', null, 'Als Tabelle anzeigen'), ereignistabelle('Zeitpunkte im Vergleich', [system(x), 'Richtlinien aktualisiert', x.titel],
+      b.systeme.map(s => ({ felder: [s.system, s.laeufe.map(kurzzeit).join(' · ') || '–', s.ereignisse.map(kurzzeit).join(' · ')] }))))];
+}
+
 /** Ursache und Schritte aus dem Code im Ereignis */
-function codeansicht(liste, x) {
+function codeansicht(liste, x, muster = []) {
   const alle = summe(liste.map(v => v.anzahl)), mit = gruppiert(liste.filter(v => v.code), v => v.code), ohne = liste.filter(v => !v.code), verbunden = x.zusammenhang?.ausloeser.some(a => a.ablauf.length > 0);
   const bei = eigene => { const n = summe(eigene.map(v => v.anzahl)); return n === alle ? `bei allen ${alle} Meldungen` : `bei ${n} von ${alle} Meldungen`; };
-  const angaben = eigene => [...einzelheiten(eigene, x), !verbunden && startHinweis(eigene, x)];
+  const angaben = eigene => [...einzelheiten(eigene, x), !verbunden && startHinweis(eigene, x), eigene.length === liste.length && musterpunkt(muster)];
   const teile = mit.map(([code, eigene]) => {
     const u = eigene[0].ursache;
     return [kasten(u ? 'Mögliche Ursache' : 'Ursache offen', u?.titel || `Fehler ${code}`, [
@@ -167,7 +205,8 @@ function codeansicht(liste, x) {
     u && quellenzeile(u.quelle, u.geprueftAm), u?.schritte.length > 0 && [h('h3', null, 'Nächste Schritte'), schrittliste(u.schritte), REIHENFOLGE()]];
   });
   const rest = ohne.length > 0 ? angaben(ohne).filter(Boolean) : [];
-  return [teile, rest.length > 0 && kasten(verbunden ? 'Aus dem Ereignis' : 'Ursache offen', 'Angaben im Ereignis', rest, !verbunden)];
+  const quer = mit.length + (ohne.length > 0) > 1 && musterpunkt(muster);
+  return [quer && h('p', null, quer[1]), teile, rest.length > 0 && kasten(verbunden ? 'Aus dem Ereignis' : 'Ursache offen', 'Angaben im Ereignis', rest, !verbunden)];
 }
 
 const NEUSTART = { Bluescreen: 'Bluescreen', Einschaltknopf: 'Einschaltknopf', 'keine Angabe': 'keine Angabe', '': 'keine Angabe', 'nicht gelesen': 'nicht gelesen' };
@@ -214,16 +253,19 @@ function fundansicht(x) {
 /** Alles zu einem Programm mit seinem Modul */
 function haeufungsansicht(a, x) {
   const eigene = x.vorkommen.filter(v => gleich(v.programm, a.programm) && gleich(v.modul, a.modul));
-  const codes = new Set(eigene.map(v => v.code).filter(Boolean)), name = a.programm || a.modul, bluescreen = x.codeart === 'bluescreen';
+  const codes = new Set(eigene.map(v => v.code).filter(Boolean)), name = (x.codeart === 'einstellung' ? einstellungsbereich(a.programm) : a.programm) || a.modul, bluescreen = x.codeart === 'bluescreen';
   const versionen = feld => [...new Set(eigene.map(v => v[feld]).filter(Boolean))].join(', ');
   const [programm, modul] = [versionen('programmVersion'), versionen('modulVersion')];
   const angaben = [a.programm && a.modul && `auffällig in Verbindung mit ${a.modul}`, !bluescreen && codes.size === 1 && `Code ${[...codes][0]}`, x.auffaellig.length > 1 && `${a.anzahl}-mal auf ${systeme(x, a.worker)}`].filter(Boolean);
   const zeitpunkte = summe(eigene.map(v => v.zeitpunkte?.length ?? 0)), dotnet = summe(eigene.map(v => v.dotnet ?? 0)), fehler = [...new Set(eigene.flatMap(v => (v.dotnetfehler ?? '').split(', ')).filter(Boolean))];
+  // Was schon beim Bezug zu den Richtlinien steht, kommt hier nicht noch einmal
+  const bezug = x.zusammenhang?.richtlinien?.programme.some(p => gleich(p, a.programm)), muster = (a.muster ?? []).filter(m => !bezug || !['Richtlinien', 'Abstand'].includes(m.art));
   return [name && h('h3', null, name),
     angaben.length > 0 && h('p', { class: 'leise' }, angaben.join(' · ')),
     (programm || modul) && h('p', { class: 'leise' }, [programm && `Version ${programm}`, modul && `Modul ${modul}`].filter(Boolean).join(', ')),
     dotnet > 0 && h('p', null, h('b', null, fehler.length ? `.NET-Fehler: ${fehler.join(', ')}. ` : '.NET-Fehler. '), `Bei ${dotnet} von ${anzahl(zeitpunkte, 'Absturz', 'Abstürzen')} meldete .NET innert 1 Minute einen Fehler desselben Programms (Erfahrungswert fleXunite).`),
-    !ALTE_CODES.includes(x.codeart) && codeansicht(eigene, x), vorkommenstabelle(eigene, codes.size > 0 && (bluescreen ? 'Stoppcode' : codes.size > 1 && 'Code')), ursachen(eigene, x)];
+    ALTE_CODES.includes(x.codeart) ? mustertext(muster) && h('p', null, `Muster: ${klein(mustertext(muster))} (Erfahrungswert fleXunite).`) : codeansicht(eigene, x, muster),
+    x.codeart === 'einstellung' && h('p', { class: 'leise klein' }, 'Namen von Benutzern, Laufwerken und Pfaden liest der Sammler absichtlich nicht.'), vorkommenstabelle(eigene, codes.size > 0 && (bluescreen ? 'Stoppcode' : codes.size > 1 && 'Code')), ursachen(eigene, x)];
 }
 
 function ereignisansicht(x, b) {
@@ -232,7 +274,7 @@ function ereignisansicht(x, b) {
   const rahmen = (...inhalt) => h('div', { class: 'ereignis' }, kopfzeile(x, x.vorkommen), einzelheitenFehlen(x), ...inhalt, weggelassenes(x));
   if (x.zusammenhang?.funde.length) return rahmen(fundansicht(x));
   if (x.codeart === 'neustart' && x.zusammenhang?.vorfaelle.length) return rahmen(neustartansicht(x));
-  if (!outlook) return rahmen(gemeinsameUrsache(x), schritteZurUrsache(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
+  if (!outlook) return rahmen(gemeinsameUrsache(x), schritteZurUrsache(x), richtlinienansicht(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
   return h('div', { class: 'ereignis' }, outlook && [x.auffaellig.some(a => !gleich(a.programm, OUTLOOK)) && h('h3', null, 'Outlook'), outlookansicht(x)],
     x.auffaellig.filter(a => !outlook || !gleich(a.programm, OUTLOOK)).map(a => haeufungsansicht(a, x)));
 }

@@ -271,6 +271,52 @@ codes:
       - "Klappt das nicht, DNS-Server des Workers und Firewall prüfen."
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
     stand_der_quelle: 2026-12-01
+  - art: einstellung
+    code: "0x80070002"
+    name: ERROR_FILE_NOT_FOUND
+    titel: Eine Datei fehlt
+    text: "Windows findet eine Datei nicht, auf die sich die Einstellung bezieht."
+    schritte:
+      - "In der genannten Richtlinie unter «Einstellungen» den betroffenen Bereich öffnen und Quelle und Ziel jeder Einstellung prüfen."
+      - "Die Datei vom Worker aus öffnen. Fehlt sie, den Pfad berichtigen oder die Einstellung entfernen."
+      - "Steht die Einstellung auf «Aktualisieren» oder «Löschen», prüfen, ob es das Ziel auf dem Worker noch gibt."
+      - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
+    stand_der_quelle: 2026-12-13
+  - art: einstellung
+    code: "0x80070003"
+    name: ERROR_PATH_NOT_FOUND
+    titel: Ein Ordner fehlt
+    text: "Windows findet einen Pfad nicht, auf den sich die Einstellung bezieht."
+    schritte:
+      - "In der genannten Richtlinie unter «Einstellungen» den betroffenen Bereich öffnen und jeden Pfad prüfen."
+      - "Den Pfad vom Worker aus öffnen. Fehlt er, ihn berichtigen oder die Einstellung entfernen."
+      - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
+    stand_der_quelle: 2026-12-13
+  - art: einstellung
+    code: "0x80070005"
+    name: ERROR_ACCESS_DENIED
+    titel: Zugriff verweigert
+    text: "Dem Benutzer oder dem Computer fehlt ein Recht, das die Einstellung braucht."
+    schritte:
+      - "In der genannten Richtlinie unter «Einstellungen» den betroffenen Bereich öffnen und Ziel und Zielgruppe jeder Einstellung prüfen."
+      - "Rechte auf Freigabe, Ordner oder Registry prüfen: bei «Benutzer» mit einem Testbenutzer, bei «Computer» für das Konto des Workers."
+      - "Bei geplanten Aufgaben für Benutzer die Option «Im Sicherheitskontext des angemeldeten Benutzers ausführen» ausschalten. Microsoft nennt sie als Ursache dieses Fehlers."
+      - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/user-gpp-scheduled-task-item-fails-apply
+    stand_der_quelle: 2026-12-09
+  - art: einstellung
+    code: "0x80070035"
+    name: ERROR_BAD_NETPATH
+    titel: Netzwerkpfad nicht gefunden
+    text: "Der Worker erreicht den Netzwerkpfad nicht, den die Einstellung nennt."
+    schritte:
+      - "In der genannten Richtlinie unter «Einstellungen» den Namen des Servers prüfen. Alte Dateiserver oder Druckserver entfernen."
+      - "Vom Worker aus Namensauflösung und Zugriff auf die Freigabe prüfen."
+      - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
+    quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
+    stand_der_quelle: 2026-12-13
   - art: netzanmeldung
     code: "0xC000005E"
     name: STATUS_NO_LOGON_SERVERS
