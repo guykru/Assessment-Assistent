@@ -308,9 +308,9 @@ async function durchlauf(page, app) {
   assert.equal(await befunde().count(), 3);
 
   // Text ändern. Der Befund steht schon offen: Ein Klick vor dem Neuzeichnen träfe die alte Seite.
-  const vorher = await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).elementHandle();
+  const offenerTitel = await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).elementHandle();
   await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
-  await vorher.waitForElementState('hidden');
+  await offenerTitel.waitForElementState('hidden');
   await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor();
   await klick('Text bearbeiten');
   await page.getByLabel('Titel').fill('Eigener Titel & mehr');
