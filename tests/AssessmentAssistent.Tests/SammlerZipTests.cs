@@ -84,7 +84,7 @@ public sealed class SammlerZipTests
 
     [Fact]
     public void Neueres_Format() =>
-        Assert.Equal("Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.", Fehler(Worker().Format(4).Bauen()));
+        Assert.Equal("Dieses ZIP stammt von einem neueren Sammler. Bitte die App aktualisieren.", Fehler(Worker().Format(5).Bauen()));
 
     private static ZipBauer Zentral() => new ZipBauer().Format(2).Modus("Verwaltungsserver");
 

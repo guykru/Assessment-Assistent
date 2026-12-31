@@ -86,11 +86,13 @@ async function seiteImport(frage) {
     try {
       const e = await api(`akten/${akte}/import?ersetzen=${ersetzen}`, 'POST', f);
       // «Ersetzt» nennt manchmal auch Bereiche, die danach fehlen: «CTX-W001 (danach ohne fslogix)»
-      const neue = e.systeme.filter(s => !e.ersetzt.some(alt => alt.split(' (')[0].toLowerCase() === s.toLowerCase()));
+      const kontrolle = e.bereiche !== null, neue = kontrolle ? [] : e.systeme.filter(s => !e.ersetzt.some(alt => alt.split(' (')[0].toLowerCase() === s.toLowerCase()));
       kasten.replaceChildren(kopf,
+        kontrolle && h('p', null, `In «${e.kunde}» ${anzahl(e.bereiche, 'Bereich', 'Bereiche')} von ${aufzaehlung(e.systeme)} neu gelesen. Alles andere bleibt.`) || '',
+        e.nichtGelesen.length > 0 && h('p', { class: 'warnung' }, `Nicht gelesen, der alte Stand bleibt: ${aufzaehlung(e.nichtGelesen)}.`) || '',
         neue.length > 0 && h('p', null, `In «${e.kunde}» importiert: ${aufzaehlung(neue)}.`) || '',
         e.ersetzt.length > 0 && h('p', null, `In «${e.kunde}» ersetzt: ${aufzaehlung(e.ersetzt)}.`) || '',
-        e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
+        !kontrolle && e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
         h('div', { class: 'reihe meldung' }, e.fehlendeModi.includes('Worker') ? verweis('Akte öffnen', `#/akte/${akte}`) : verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt')));
       await zeichneRahmen();
     } catch (fehler) {

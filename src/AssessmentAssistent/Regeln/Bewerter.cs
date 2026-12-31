@@ -162,7 +162,7 @@ public static class Bewerter
         SystemDaten[] mit = [.. server.Where(s => s.Bereiche.ContainsKey(Verzeichnis))];
         if (mit.Length == 0) return server;
         return [.. mit.GroupBy(s => Domaene(s) ?? "\n" + s.System, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.OrderByDescending(s => s.Beginn, StringComparer.Ordinal).First()).OrderBy(s => s.System, StringComparer.Ordinal)];
+            .Select(g => g.OrderByDescending(s => s.BeginnVon(Verzeichnis), StringComparer.Ordinal).First()).OrderBy(s => s.System, StringComparer.Ordinal)];
     }
 
     private static string? Domaene(SystemDaten s) => s.Daten.TryGetValue(Verzeichnis, out var d) && d.ValueKind == JsonValueKind.Object

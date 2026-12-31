@@ -169,7 +169,7 @@ public sealed class Aktenweitergabe(Datenbank db)
             while (r.Read())
             {
                 object?[] werte = [.. spalten.Select((s, i) => (s, i)).Where(x => x.s != "id").Select(x => r.IsDBNull(x.i) ? null
-                    : x.s.EndsWith("_id", StringComparison.Ordinal) && nummern.TryGetValue(x.s[..^3], out var bezug) ? bezug[r.GetInt64(x.i)] : r.GetValue(x.i))];
+                    : x.s.EndsWith("_id", StringComparison.Ordinal) && nummern.TryGetValue(x.s == "versuch_id" ? "import" : x.s[..^3], out var bezug) ? bezug[r.GetInt64(x.i)] : r.GetValue(x.i))];
                 if (eigene < 0) nach.Fuehre(einfuegen, werte);
                 else nummern[tabelle][r.GetInt64(eigene)] = nach.Einfuegen(einfuegen, werte);
             }

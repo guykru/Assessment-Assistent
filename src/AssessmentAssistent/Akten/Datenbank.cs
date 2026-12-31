@@ -8,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    internal const int Schemastand = 13;
+    internal const int Schemastand = 14;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -54,6 +54,7 @@ public sealed class Datenbank(string datei)
         // Vorher gab es die Tabellen nicht. Welche Häkchen von damals behoben, ist offen: Für sie gibt es keine Kontrolle
         if (stand == 11) v.Fuehre("ALTER TABLE behebung ADD COLUMN regel_sha256 TEXT; ALTER TABLE behebung ADD COLUMN behoben TEXT; ALTER TABLE behebung_schritt ADD COLUMN behebt INTEGER NOT NULL DEFAULT 0;");
         if (stand is 11 or 12) v.Fuehre("ALTER TABLE behebung_schritt ADD COLUMN weg TEXT");
+        if (stand is >= 1 and <= 13) v.Fuehre("ALTER TABLE bereich ADD COLUMN import_id INTEGER REFERENCES import(id) ON DELETE CASCADE; ALTER TABLE bereich ADD COLUMN versuch_id INTEGER REFERENCES import(id) ON DELETE SET NULL; ALTER TABLE bereich ADD COLUMN versuch_grund TEXT;");
         v.Fuehre(schema.ReadToEnd());
         if (stand is >= 1 and <= 9) KiUebertragungen.UebernimmHinweise(v);
         t.Commit();
