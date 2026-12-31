@@ -1,0 +1,56 @@
+id: ad-delegierung
+regeln: [AD-007]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-adaccountcontrol?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adobject?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/setspn
+    stand_der_quelle: 2026-10-27
+schritte:
+  - id: zweck
+    phase: vorbereiten
+    titel: Pro System klären, welcher Dienst die Delegierung braucht
+    text: Und auf welche Ziele er im Namen der Benutzer zugreift. Den Verantwortlichen der Anwendung fragen.
+  - id: ziele
+    phase: vorbereiten
+    titel: Die Dienstprinzipalnamen der nötigen Ziele notieren
+    text: Auf dem Zielsystem oder für das Dienstkonto des Ziels. Sie kommen im nächsten Schritt in die Liste.
+    eingaben:
+      - name: ziel
+        text: Name des Zielsystems oder Dienstkontos
+    befehl: setspn -L {ziel}
+    art: liest
+  - id: einschraenken
+    phase: beheben
+    titel: Die Delegierung auf die nötigen Dienste einschränken
+    text: Braucht es die Delegierung nicht, diesen Schritt nur abhaken und den nächsten ausführen.
+    punkte:
+      - In «Active Directory-Benutzer und -Computer» die Eigenschaften des Kontos öffnen, Registerkarte «Delegierung».
+      - Die Delegierung nur für angegebene Dienste erlauben («Trust this computer for delegation to specified services only»).
+      - Nur die notierten Ziele eintragen.
+    risiko: Fehlt ein Ziel, funktioniert der Zugriff der Anwendung darauf nicht mehr. Vorher testen.
+    rueckweg: In derselben Registerkarte die frühere Auswahl wieder einstellen.
+  - id: ausschalten
+    phase: beheben
+    titel: Wird die Delegierung nicht gebraucht, ganz ausschalten
+    text: Für jedes betroffene Konto einzeln, auch für Computer.
+    befehl: Set-ADAccountControl -Identity {konto} -TrustedForDelegation $false
+    art: aendert
+    risiko: Anwendungen, die im Namen der Benutzer auf andere Server zugreifen, können ausfallen.
+    rueckweg: Denselben Befehl mit «$true» ausführen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die übrigen Konten mit uneingeschränkter Delegierung ansehen
+    befehl: Get-ADObject -LDAPFilter "(userAccountControl:1.2.840.113556.1.4.803:=524288)" | Select-Object Name, ObjectClass
+    art: liest
+    erwartet: Nur Domänencontroller. Sie erscheinen dort immer, das ist richtig.
+  - id: anwendung
+    phase: pruefen
+    titel: Die Anwendung mit einem gewöhnlichen Benutzer testen
+    text: Vorher abmelden und neu anmelden, damit der Benutzer neue Tickets erhält.
+    erwartet: Der Zugriff auf die Ziele klappt.

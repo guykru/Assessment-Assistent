@@ -15,7 +15,8 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
 - 19 neue Regeln mit Stand 0.19 (31.12.2026), DEF-027 bis 030, FSL-016 bis 019, ENT-017 bis 019, EVT-028, 029, 033, 034 und die Gegenstücke 128, 129, 133, 134: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**. EVT-026 und EVT-126 zählen neu auch Ntfs 98, ebenso **offen**
 - 5 neue Regeln mit Stand 0.20 (31.12.2026), SYS-001 bis 005: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
-- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
+- Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
+- Mit Stand 0.21 stehen Schritte, Prüfbefehl und Risiko nicht mehr in den Regeln, sondern in den Anleitungen, siehe `anleitungen/LIESMICH.md`. Grundlage sind die am 31.12.2026 bestätigten Schritte
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
@@ -84,9 +85,6 @@ stand_der_quelle: 2026-12-26
 
 # Wahlfrei
 einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
-schritte: [Erster Schritt., Zweiter Schritt.]   # 2 bis 4 Schritte, stehen im Befund statt der Massnahme. Berichte zeigen weiter die Massnahme
-pruefbefehl: (Get-MpPreference).ExclusionPath    # PowerShell, darf nur lesen
-risiko: Was die Änderung stören kann, in einem Satz
 aufwand: klein              # klein | mittel | gross, Erfahrungswert fleXunite. Ohne Angabe zählt mittel für die Reihenfolge
 anzeige:                    # Name der Einstellung und Worte für die gelesenen Werte. Der technische Name steht zum Aufklappen
   name: Cloudschutz         # neutral, ohne Behauptung: Er steht auch da, wenn die Regel erfüllt oder nicht prüfbar ist
@@ -105,6 +103,8 @@ nur_wenn:                   # sonst «nicht anwendbar»
   sollwert: PLATZHALTER
   standardwert: 0           # wahlfrei, wie oben. Bei Mustern geht auch «ausser»
 ```
+
+Jede neue Regel braucht eine Anleitung unter `anleitungen/`, siehe dort. `schritte`, `pruefbefehl` und `risiko` liest die App weiter, mitgelieferte Regeln nutzen sie nicht mehr: Beides steht in der Anleitung.
 
 Jede neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`: Er sagt, mit welcher Aufgabe der Befund erledigt ist. Ein Test prüft das.
 

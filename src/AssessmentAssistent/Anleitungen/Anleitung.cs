@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Anleitungen;
@@ -62,8 +63,8 @@ public sealed record Anleitung(string Id, [property: JsonIgnore] IReadOnlyList<s
 
 public sealed record Anleitungssatz(IReadOnlyList<Anleitung> Alle)
 {
-    /// <summary>In der Fassung für Worker oder für gewöhnliche Server.</summary>
-    public Anleitung? Zu(Regel regel) => Alle.FirstOrDefault(a => a.Regeln.Contains(regel.Id))?.Fuer(regel.NurServer);
+    /// <summary>In der Fassung für Worker oder für gewöhnliche Server. Die genaue Kennung geht vor einem Muster wie «PRG-*».</summary>
+    public Anleitung? Zu(Regel regel) => (Alle.FirstOrDefault(a => a.Regeln.Contains(regel.Id)) ?? Alle.FirstOrDefault(a => a.Regeln.Any(r => r.Contains('*') && Muster.Passt(r, regel.Id))))?.Fuer(regel.NurServer);
 
     /// <summary>Anleitungen, deren Stand der Quelle länger als die Warnfrist zurückliegt.</summary>
     public IReadOnlyList<string> Veraltet(DateOnly heute, int warnfristTage) =>

@@ -11,13 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Wer das Kennwort von krbtgt kennt, kann sich selbst gültige Kerberos-Tickets ausstellen. Je älter es ist, desto länger bleibt ein gestohlenes Kennwort nutzbar.'
 massnahme: 'Kennwort von krbtgt zweimal ändern und dazwischen mindestens 10 Stunden warten.'
-schritte:
-  - 'Prüfen, ob die Replikation zwischen allen Domänencontrollern fehlerfrei läuft.'
-  - 'Das Kennwort von krbtgt ein erstes Mal ändern und die Replikation abwarten.'
-  - 'Mindestens 10 Stunden warten und das Kennwort ein zweites Mal ändern. Erst danach sind alte Tickets ungültig.'
-  - 'Den nächsten Wechsel fest einplanen.'
-risiko: 'Folgt die zweite Änderung zu früh, verlieren angemeldete Benutzer und Dienste ihre Tickets und müssen sich neu anmelden.'
-pruefbefehl: 'Get-ADUser krbtgt -Properties PasswordLastSet'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23

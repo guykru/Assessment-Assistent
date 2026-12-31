@@ -1103,6 +1103,12 @@ async function durchlauf(page, app) {
   await page.getByRole('heading', { level: 2, name: 'Konten in den Operatoren-Gruppen' }).waitFor();
   await page.goBack();
   await befundkarte.getByText('3 Konten betroffen').waitFor();
+  // Konten stehen im Befehl der Anleitung, mit Auswahl
+  const entfernen = befundkarte.getByRole('listitem', { name: 'Den Namen vom alten Konto entfernen' });
+  assert.match(await entfernen.getByLabel('Befehl', { exact: true }).innerText(), /^Set-ADUser -Identity 'a\.beispiel\.adm' -ServicePrincipalNames @\{Remove= <Dienstprinzipalname/);
+  await entfernen.getByRole('combobox').selectOption('svc-sql-muster');
+  await entfernen.getByLabel(/^Dienstprinzipalname/).fill('MSSQLSvc/muster:1433');
+  assert.equal(await entfernen.getByLabel('Befehl', { exact: true }).innerText(), "Set-ADUser -Identity 'svc-sql-muster' -ServicePrincipalNames @{Remove= 'MSSQLSvc/muster:1433' }");
   await bild('demo-befund-konten');
   await schmal('demo-befund-konten');
   await befunde().filter({ hasText: 'ohne Anmeldung seit 90 Tagen' }).click();

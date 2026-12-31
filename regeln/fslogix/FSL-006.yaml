@@ -17,12 +17,6 @@ anzeige:
 schwere: tief
 begruendung: Einzelne Verbindungen sind laut Microsoft einfacher und schneller. Wird ein Container nicht gleichzeitig benutzt, soll ProfileType auf 0 stehen.
 massnahme: Prüfen, ob Benutzer wirklich mehrere Sitzungen mit demselben Profil brauchen. Wenn nicht, ProfileType auf allen Workern auf 0 stellen.
-schritte:
-  - 'Klären, ob Benutzer dasselbe Profil gleichzeitig in mehreren Sitzungen brauchen, zum Beispiel aus zwei Bereitstellungsgruppen.'
-  - 'Wenn nicht, ProfileType auf allen Workern mit demselben Speicherort gleichzeitig auf 0 stellen.'
-  - 'Danach eine zweite Sitzung mit demselben Benutzer testen.'
-risiko: 'Eine zweite gleichzeitige Sitzung erhält den Container nicht mehr. Der Wert 0 darf laut Microsoft nicht mit anderen Werten gemischt sein.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object ProfileType'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
 stand_der_quelle: 2026-12-14

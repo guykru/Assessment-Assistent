@@ -20,13 +20,6 @@ anzeige:
 schwere: hoch
 begruendung: Version 2508 im halbjährlichen Kanal wurde laut Microsoft bis 8. September 2026 unterstützt. Seither gilt auch dort Version 2606 oder neuer.
 massnahme: Microsoft 365 Apps auf eine unterstützte Version aktualisieren und den Updateweg im Image prüfen.
-schritte:
-  - 'Klären, wie das Image aktualisiert wird und ob Updates von Office dort ausgeschaltet oder auf Version 2508 festgehalten sind.'
-  - 'Microsoft 365 Apps im Image auf eine unterstützte Version aktualisieren. Das erste Update ist laut Microsoft rund 1,6 GB gross.'
-  - 'Outlook, Teams und Add-ins mit einer Testgruppe prüfen und das Image danach verteilen.'
-  - 'Einen festen Termin im Monat für neue Images einplanen.'
-risiko: 'Neue Funktionen kommen häufiger. Add-ins vor jedem neuen Image testen.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration | Select-Object VersionToReport, UpdateChannel'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/updates/unified-update-channels
 stand_der_quelle: 2026-11-28

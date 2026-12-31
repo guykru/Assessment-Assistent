@@ -28,13 +28,6 @@ anzeige:
 schwere: mittel
 begruendung: Ohne Ausnahme prüft Defender die Container der Benutzer beim Einbinden mit. Das kann Anmeldungen verlangsamen oder den Zugriff blockieren. Microsoft nennt die Ausnahme als Voraussetzung für FSLogix.
 massnahme: Die Dateien VHD und VHDX auf der Freigabe der Container ausnehmen, mit dem vollen Pfad der Freigabe.
-schritte:
-  - 'Den Pfad der Freigabe in den Einstellungen von FSLogix nachsehen (VHDLocations oder CCDLocations).'
-  - 'Für diese Freigabe die Einträge «\\server\freigabe\*\*.VHD» und «\\server\freigabe\*\*.VHDX» ausnehmen, dazu die Dateien mit den Endungen «.lock», «.meta» und «.metadata».'
-  - 'Auch die übrigen Ausnahmen auf der Seite von Microsoft vergleichen, bei Cloud Cache die lokalen Ordner «Cache» und «Proxy».'
-  - 'Die Dateien auf dem Dateiserver selbst weiterhin prüfen lassen, soweit dessen Hersteller das vorsieht.'
-risiko: 'Schadsoftware in einem Container erkennt Defender erst, wenn er eingebunden ist. Die Ausnahme darum eng auf die Freigabe und die Endungen begrenzen.'
-pruefbefehl: '(Get-MpPreference).ExclusionPath'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/overview-prerequisites
 stand_der_quelle: 2026-12-12

@@ -65,6 +65,20 @@ public sealed class KontrolleTests : IDisposable
         Assert.Null(Kontrolle.Rechne(null, null, [], [], new(), Zuerich));
     }
 
+    /// <summary>Entfernt ist auch behoben. Bei einer Einstellung heisst «nicht anwendbar» weiter «nicht prüfbar».</summary>
+    [Theory]
+    [InlineData(true, K.Behoben)]
+    [InlineData(false, K.NichtPruefbar)]
+    public void Entferntes_Programm_ist_behoben(bool programm, K stand)
+    {
+        Importiere(Spaeter, SpaeterImport, Gut("CTX-W001"), Gut("CTX-W002"), Gut("CTX-W003"));
+        var e = new Bewertungen(_test.Db).Aktuelle(_id)!.Ergebnisse.Single(x => x.Regel.Id == R);
+        e = e with { Regel = e.Regel with { Programm = programm ? new("Beispiel", 30) : null }, Einzeln = [.. e.Einzeln.Select(x => x with { Status = Status.NichtAnwendbar, Gelesen = "", Grund = "Nicht installiert" })] };
+        var k = Kontrolle.Rechne(_b.Hole(_id, R)! with { Behoben = null }, e, _importe.Daten(_id), Satz.Ausnahmen, new(), Zuerich)!;
+        Assert.Equal(stand, k.Stand);
+        Assert.All(k.Systeme, z => Assert.Equal(programm ? ("Nicht installiert", "") : ("", "Nicht installiert"), (z.Nachher, z.Grund)));
+    }
+
     [Fact]
     public void Ohne_behebendes_Haekchen_keine_Kontrolle()
     {

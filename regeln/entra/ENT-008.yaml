@@ -11,11 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Wer das lokale Active Directory übernimmt, übernimmt damit auch den Mandanten. Geprüft werden nur die 14 Rollen, für die Microsoft mindestens mehrstufige Anmeldung empfiehlt.'
 massnahme: 'Für die Verwaltung eigene Konten nur in der Cloud anlegen und den synchronisierten Konten die Rollen entziehen.'
-schritte:
-  - 'Pro Person ein eigenes Konto nur in der Cloud anlegen und für die Verwaltung einrichten.'
-  - 'Die Rollen auf das neue Konto übertragen und die Anmeldung testen.'
-  - 'Erst danach dem synchronisierten Konto die Rollen entziehen.'
-risiko: 'Skripte und Werkzeuge, die mit dem alten Konto angemeldet sind, verlieren ihre Rechte.'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#privileged-accounts-are-cloud-native-identities
 stand_der_quelle: 2026-11-16

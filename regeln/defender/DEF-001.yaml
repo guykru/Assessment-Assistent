@@ -15,12 +15,6 @@ anzeige:
 schwere: hoch
 begruendung: Ohne Echtzeitschutz prüft Defender Dateien nicht beim Öffnen und Schreiben. Microsoft empfiehlt, ihn einzuschalten.
 massnahme: Echtzeitschutz per Richtlinie einschalten und klären, wer ihn ausgeschaltet hat und warum. Leistungsprobleme gezielt mit einzelnen Ausschlüssen lösen.
-schritte:
-  - 'Klären, wer den Echtzeitschutz ausgeschaltet hat und warum. Oft steckt ein Leistungsproblem oder ein zweiter Virenscanner dahinter.'
-  - 'Die Einstellung dort ändern, wo sie herkommt. Bei Gruppenrichtlinien steht sie unter «Windows-Komponenten > Microsoft Defender Antivirus > Real-time Protection»: «Turn off real-time protection» auf «Disabled» oder «Not configured» stellen.'
-  - 'Bei Leistungsproblemen das betroffene Programm suchen und nur dafür einen einzelnen Ausschluss mit vollem Pfad prüfen.'
-risiko: 'Programme mit vielen Dateizugriffen können langsamer werden. Zuerst auf einem System testen.'
-pruefbefehl: 'Get-MpComputerStatus | Select-Object AMRunningMode, RealTimeProtectionEnabled'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
 stand_der_quelle: 2026-12-26

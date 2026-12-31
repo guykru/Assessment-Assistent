@@ -1,0 +1,50 @@
+id: entra-synchronisierte-administratoren
+regeln: [ENT-008]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+    stand_der_quelle: 2026-11-16
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/best-practices
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/manage-roles-portal
+    stand_der_quelle: 2026-12-08
+  - adresse: https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user
+    stand_der_quelle: 2026-12-12
+schritte:
+  - id: rollen
+    phase: vorbereiten
+    titel: Pro Konto die Rollen festhalten
+    text: Und Skripte oder Werkzeuge suchen, die mit dem Konto angemeldet sind.
+  - id: anlegen
+    phase: beheben
+    titel: Pro Person ein eigenes Konto nur in der Cloud anlegen
+    text: Für die Verwaltung, getrennt vom täglichen Konto. Gleich ein zweites Verfahren für die Anmeldung registrieren, am besten einen Passkey.
+    risiko: Gering. Das bisherige Konto funktioniert weiter.
+    rueckweg: Das neue Konto wieder löschen.
+  - id: zuweisen
+    phase: beheben
+    titel: Die Rollen dem neuen Konto zuweisen
+    text: Nur jene, die die Person wirklich braucht. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - «Entra ID > Roles & admins» öffnen und den Namen der Rolle anklicken, ohne sie anzukreuzen.
+      - «Add assignments» wählen, das Konto suchen und mit «Add» zuweisen.
+    risiko: Eine zu grosse Rolle gibt unnötige Rechte.
+    rueckweg: Die Zuweisung wieder entfernen.
+  - id: testen
+    phase: beheben
+    titel: Mit dem neuen Konto die täglichen Aufgaben testen
+    risiko: Keines bekannt.
+    rueckweg: Nicht nötig.
+  - id: entziehen
+    phase: beheben
+    titel: Dem synchronisierten Konto die Rollen entziehen
+    text: Erst nach dem Test. Auch abrufbare Zuweisungen entfernen. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - 'Mit Privileged Identity Management: «ID Governance > Privileged Identity Management > Microsoft Entra roles > Roles» öffnen, die Rolle wählen, die Zuweisung unter «Active roles» oder «Eligible roles» suchen und «Remove» wählen.'
+      - 'Ohne: «Entra ID > Roles & admins» öffnen, den Namen der Rolle anklicken und die Zuweisung entfernen.'
+    risiko: Skripte und Werkzeuge, die mit dem alten Konto angemeldet sind, verlieren ihre Rechte.
+    rueckweg: Die Rolle am selben Ort mit «Add assignments» wieder zuweisen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Zuweisungen der betroffenen Rollen ansehen
+    erwartet: Kein Konto mehr, das aus dem lokalen Verzeichnis stammt.

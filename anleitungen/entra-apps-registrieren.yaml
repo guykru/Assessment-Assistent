@@ -1,0 +1,35 @@
+id: entra-apps-registrieren
+regeln: [ENT-010]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/delegate-app-roles
+    stand_der_quelle: 2026-11-06
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/manage-roles-portal
+    stand_der_quelle: 2026-12-08
+schritte:
+  - id: wer
+    phase: vorbereiten
+    titel: Klären, wer Anwendungen registriert
+    text: Zum Beispiel Entwickler oder Dienstleister.
+  - id: zuweisen
+    phase: beheben
+    titel: Diesen Personen die Rolle «Application Developer» zuweisen
+    text: Damit können sie weiterhin Anwendungen registrieren. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - «Entra ID > Roles & admins» öffnen und den Namen der Rolle anklicken, ohne sie anzukreuzen.
+      - «Add assignments» wählen, das Konto suchen und mit «Add» zuweisen.
+    risiko: Eine zu grosse Rolle gibt unnötige Rechte.
+    rueckweg: Die Zuweisung wieder entfernen.
+  - id: aendern
+    phase: beheben
+    titel: Das Registrieren für alle übrigen ausschalten
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Cloud Application Administrator».
+    punkte:
+      - «Entra ID > Users > User settings» öffnen.
+      - «Users can register applications» auf «No» stellen und speichern.
+    risiko: Benutzer ohne Rolle können keine neuen Anwendungen mehr registrieren. Bestehende laufen weiter.
+    rueckweg: Am selben Ort wieder auf «Yes» stellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Mit einem gewöhnlichen Benutzer versuchen, eine Anwendung zu registrieren
+    erwartet: Es ist nicht möglich. Mit der Rolle «Application Developer» klappt es.

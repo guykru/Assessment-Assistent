@@ -1,0 +1,56 @@
+id: entra-uebertragung
+regeln: [ENT-018]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-block-authentication-flows
+    stand_der_quelle: 2026-12-13
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/security-emergency-access
+    stand_der_quelle: 2026-12-19
+schritte:
+  - id: lizenz
+    phase: vorbereiten
+    titel: Prüfen, ob Entra ID P1 oder P2 vorhanden ist
+    text: Bedingter Zugriff braucht mindestens P1. Ohne diese Lizenz stattdessen die Sicherheitsstandards einschalten, siehe ENT-001. Beides zusammen geht nicht.
+  - id: notfallkonten
+    phase: vorbereiten
+    titel: Zwei Notfallkonten bereitstellen und eine Anmeldung testen
+    text: Sie werden von der Richtlinie ausgenommen. Ohne sie sperrt ein Fehler alle Administratoren aus. Fehlen sie noch, zuerst ENT-007 beheben.
+  - id: nutzung
+    phase: vorbereiten
+    titel: Klären, ob Benutzer die Übertragung brauchen
+    text: Zum Beispiel um Outlook auf dem Mobiltelefon einzurichten. Ist sie gewollt, den Befund mit dieser Begründung akzeptieren.
+  - id: anlegen
+    phase: beheben
+    titel: Eine Richtlinie gegen «Authentication transfer» anlegen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Conditional Access Administrator». Eine bestehende Richtlinie ergänzen, wenn es schon eine passende gibt.
+    punkte:
+      - «Entra ID > Conditional Access > Policies» öffnen und «New policy» wählen.
+      - Unter «Users or workload identities» als «Include» «All users» wählen.
+      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen.
+      - Unter «Target resources» als «Include» «All resources» wählen.
+      - Unter «Conditions > Authentication Flows» «Configure» auf «Yes» stellen und «Authentication transfer» ankreuzen.
+      - Unter «Access controls > Grant» «Block access» wählen.
+      - «Enable policy» auf «Report-only» stellen und «Create» wählen.
+    risiko: Im Berichtsmodus blockiert die Richtlinie noch nichts.
+    rueckweg: Die Richtlinie wieder löschen.
+  - id: wirkung
+    phase: beheben
+    titel: Die Wirkung einige Tage beobachten
+    text: In den Anmeldeprotokollen unter «Entra ID > Monitoring & health > Sign-in logs» nachsehen, wen die Richtlinie getroffen hätte. Benutzer über die Änderung informieren.
+    risiko: Keines bekannt.
+    rueckweg: Nicht nötig.
+  - id: einschalten
+    phase: beheben
+    titel: Die Richtlinie auf «On» stellen
+    text: Die eigene Sitzung offen lassen, bis die Prüfung mit einem zweiten Konto geklappt hat.
+    risiko: Benutzer müssen sich auf dem Mobilgerät neu anmelden statt einen Code zu scannen.
+    rueckweg: Die Richtlinie auf «Report-only» zurückstellen.
+  - id: notfall
+    phase: pruefen
+    titel: Mit einem Notfallkonto anmelden
+    erwartet: Die Anmeldung klappt trotz der Richtlinie.
+  - id: anmeldung
+    phase: pruefen
+    titel: Am PC versuchen, die Anmeldung auf ein Mobilgerät zu übertragen
+    text: Mit einem Testbenutzer.
+    erwartet: Die Übertragung wird abgelehnt.

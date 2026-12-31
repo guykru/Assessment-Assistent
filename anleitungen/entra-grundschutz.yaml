@@ -1,0 +1,43 @@
+id: entra-grundschutz
+regeln: [ENT-001]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-block-legacy-authentication
+    stand_der_quelle: 2026-12-06
+schritte:
+  - id: lizenz
+    phase: vorbereiten
+    titel: Prüfen, ob Entra ID P1 oder P2 vorhanden ist
+    text: Ohne sie sind die Sicherheitsstandards der richtige Weg. Mit ihr empfiehlt Microsoft Richtlinien für bedingten Zugriff. Beides zusammen geht nicht.
+  - id: alte-verfahren
+    phase: vorbereiten
+    titel: Prüfen, wer noch veraltete Verfahren oder den Gerätecode nutzt
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Reports Reader».
+    punkte:
+      - «Entra ID > Monitoring & health > Sign-in logs» öffnen und die Spalte «Client App» einblenden.
+      - Mit «Add filters > Client App» alle veralteten Verfahren auswählen. Auch das Register «User sign-ins (non-interactive)» prüfen.
+  - id: informieren
+    phase: vorbereiten
+    titel: Benutzer informieren
+    text: Alle müssen sich für die mehrstufige Anmeldung registrieren.
+  - id: standards
+    phase: beheben
+    titel: 'Ohne P1: die Sicherheitsstandards einschalten'
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Conditional Access Administrator». Mit P1 oder P2 diesen Schritt nur abhaken.
+    punkte:
+      - «Entra ID > Overview > Properties» öffnen.
+      - «Manage security defaults» wählen, auf «Enabled» stellen und speichern.
+    risiko: Veraltete Verfahren und die Anmeldung mit Gerätecode sind sofort gesperrt.
+    rueckweg: Am selben Ort wieder auf «Disabled» stellen.
+  - id: richtlinien
+    phase: beheben
+    titel: 'Mit P1 oder P2: Richtlinien für bedingten Zugriff einrichten'
+    text: 'In dieser Reihenfolge, je mit der Anleitung zum Befund: Administratoren (ENT-002), alle Benutzer (ENT-003), veraltete Verfahren (ENT-004). Ohne P1 den Schritt nur abhaken.'
+    risiko: Ein Fehler in einer Richtlinie kann alle aussperren. Notfallkonten immer ausnehmen.
+    rueckweg: Die Richtlinie auf «Report-only» zurückstellen.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit einem Administrator und einem gewöhnlichen Benutzer neu anmelden
+    erwartet: Entra ID verlangt den zweiten Faktor oder die Registrierung dafür.

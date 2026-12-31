@@ -1,0 +1,47 @@
+id: ad-richtlinien-kennwort
+regeln: [AD-014]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/security-updates/SecurityBulletins/2014/ms14-025
+    stand_der_quelle: 2026-11-14
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-overview
+    stand_der_quelle: 2026-12-18
+schritte:
+  - id: dateien
+    phase: vorbereiten
+    titel: Die betroffenen Dateien suchen
+    text: 'Der Pfad zeigt, worum es geht: Groups für lokale Konten, Drives für Laufwerke, Services, ScheduledTasks oder DataSources.'
+    befehl: Get-ChildItem "\\$env:USERDNSDOMAIN\SYSVOL\*\Policies" -Recurse -Filter *.xml | Select-String 'cpassword="[^"]+"' -List | Select-Object Path
+    art: liest
+  - id: konten
+    phase: vorbereiten
+    titel: Pro Eintrag das Konto und seine Verwendung festhalten
+    text: Das Kennwort selbst nicht notieren. Es gilt als bekannt.
+  - id: ersatz
+    phase: beheben
+    titel: Einen Ersatz einrichten
+    text: 'Für lokale Administratoren zum Beispiel Windows LAPS: Es verwaltet für jedes Gerät ein eigenes Kennwort.'
+    risiko: Ohne Ersatz fehlt nach dem Löschen ein Laufwerk, ein Dienst oder eine Aufgabe.
+    rueckweg: Den Ersatz wieder ausschalten.
+  - id: loeschen
+    phase: beheben
+    titel: Die Einstellungen mit Kennwort aus den Richtlinien löschen
+    text: Das Update von Microsoft entfernt sie nicht.
+    punkte:
+      - «gpmc.msc» öffnen und die Richtlinie aus dem Befund sichern.
+      - Die Richtlinie bearbeiten und unter «Einstellungen» den Eintrag mit dem Kennwort löschen.
+      - Steht im Befund «Ordner ohne Richtlinie», gibt es dazu keine Richtlinie mehr. Den Ordner in SYSVOL sichern und entfernen.
+    risiko: Was die Richtlinie bisher einrichtete, kommt auf neuen Geräten nicht mehr an.
+    rueckweg: Die gesicherte Richtlinie wiederherstellen. Damit ist auch das Kennwort wieder lesbar.
+  - id: kennwort
+    phase: beheben
+    titel: Alle betroffenen Kennwörter ändern
+    text: Jeder angemeldete Benutzer konnte sie lesen.
+    risiko: Dienste, Aufgaben und Laufwerke mit diesen Konten brauchen das neue Kennwort gleichzeitig.
+    rueckweg: keiner
+  - id: pruefen
+    phase: pruefen
+    titel: Nochmals nach Kennwörtern suchen
+    befehl: Get-ChildItem "\\$env:USERDNSDOMAIN\SYSVOL\*\Policies" -Recurse -Filter *.xml | Select-String 'cpassword="[^"]+"' -List | Select-Object Path
+    art: liest
+    erwartet: Keine Zeile.

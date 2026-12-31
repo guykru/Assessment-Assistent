@@ -57,6 +57,8 @@ public sealed record Anleitungsbild(Anleitung Anleitung, IReadOnlyList<ErsterSch
             [AnleitungLader.System] = [.. e.Einzeln.Where(x => x.Status == Status.Abweichend).Select(x => x.System).Distinct().OrderByDescending(s => anzahl[s].Sum()).ThenBy(s => s, StringComparer.Ordinal)],
             [AnleitungLader.Dienst] = dienst ? programme : [], [AnleitungLader.Programm] = dienst ? [] : programme,
             [AnleitungLader.Eintrag] = [.. (e.Herkunft?.Orte ?? []).SelectMany(o => o.Eintraege).Distinct(StringComparer.OrdinalIgnoreCase)],
+            [AnleitungLader.Konto] = e.Regel.Bereich == "ad" && Kontenbefunde.NenntKonten(e.Regel)
+                ? [.. e.Einzeln.Where(x => x.Status == Status.Abweichend).SelectMany(x => x.Einzelheiten ?? []).Select(Kontenbefunde.Anmeldename).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)] : [],
         };
     }
 }

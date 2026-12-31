@@ -17,12 +17,6 @@ anzeige:
 schwere: tief
 begruendung: Der Standard von 60 Versuchen im Abstand von 10 Sekunden ergibt bis zu 10 Minuten Wartezeit. Microsoft empfiehlt 3 Versuche, damit der Fehler schneller sichtbar wird.
 massnahme: ReAttachRetryCount auf 3 und ReAttachIntervalSeconds auf 15 stellen. Bei häufigen Unterbrüchen den Profilspeicher und das Netzwerk prüfen.
-schritte:
-  - 'ReAttachRetryCount auf 3 und ReAttachIntervalSeconds auf 15 stellen, im Image oder per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
-  - 'In den Ereignissen von FSLogix prüfen, wie oft Container die Verbindung verlieren.'
-  - 'Bei häufigen Unterbrüchen Profilspeicher und Netzwerk untersuchen. Die Einstellung behebt die Ursache nicht.'
-risiko: 'Dauert ein Unterbruch länger als 45 Sekunden, bricht FSLogix früher ab als heute.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object ReAttachRetryCount, ReAttachIntervalSeconds'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
 quelle_standard: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings

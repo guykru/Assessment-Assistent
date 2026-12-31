@@ -11,13 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Ohne beides schützt nur das Kennwort die Anmeldung. Die Sicherheitsstandards von Microsoft verlangen mehrstufige Anmeldung und sperren veraltete Verfahren.'
 massnahme: 'Ohne Lizenz Entra ID P1 die Sicherheitsstandards einschalten. Mit P1 oder P2 Richtlinien für bedingten Zugriff einrichten.'
-schritte:
-  - 'Klären, ob Lizenzen für Entra ID P1 oder P2 vorhanden sind. Bedingter Zugriff und Sicherheitsstandards lassen sich nicht zusammen nutzen.'
-  - 'Prüfen, ob noch Geräte oder Programme veraltete Anmeldeverfahren oder den Gerätecode nutzen. Die Sicherheitsstandards sperren beides.'
-  - 'Ohne P1: unter «Entra ID > Overview > Properties > Manage security defaults» einschalten.'
-  - 'Mit P1 oder P2: Richtlinien für Administratoren (ENT-002), alle Benutzer (ENT-003) und veraltete Verfahren (ENT-004) einrichten.'
-risiko: 'Alle Benutzer müssen sich für die mehrstufige Anmeldung registrieren. Vorher informieren.'
-pruefbefehl: 'Get-MgPolicyIdentitySecurityDefaultEnforcementPolicy | Select-Object IsEnabled'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/security-defaults
 stand_der_quelle: 2026-12-26

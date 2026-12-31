@@ -1,0 +1,40 @@
+id: entra-sms-anruf
+regeln: [ENT-015]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/concept-authentication-methods-manage
+    stand_der_quelle: 2026-12-10
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/how-to-authentication-methods-manage
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/authentication/howto-authentication-methods-activity
+    stand_der_quelle: 2026-12-20
+schritte:
+  - id: auswerten
+    phase: vorbereiten
+    titel: Auswerten, wer nur SMS oder Anruf registriert hat
+    text: Unter «Entra ID > Authentication methods > Activity», Register «Registration». Das braucht Entra ID P1 oder P2.
+  - id: umstellen
+    phase: beheben
+    titel: Diese Benutzer auf Microsoft Authenticator oder Passkeys umstellen
+    text: Erst weitermachen, wenn alle ein stärkeres Verfahren registriert haben.
+    risiko: Keines bekannt. SMS und Anruf funktionieren weiter.
+    rueckweg: Nicht nötig.
+  - id: ausschalten
+    phase: beheben
+    titel: SMS und Anruf ausschalten
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Authentication Policy Administrator».
+    punkte:
+      - «Entra ID > Authentication methods > Policies» öffnen.
+      - «SMS» und danach «Voice call» öffnen, ausschalten und speichern.
+    risiko: Wer nur SMS oder Anruf registriert hat, kann sich nicht mehr anmelden.
+    rueckweg: Das Verfahren am selben Ort wieder einschalten.
+  - id: alte
+    phase: beheben
+    titel: Die Verfahren auch in den alten Einstellungen ausschalten
+    text: Laut Microsoft gilt ein Verfahren, solange es in einer der Richtlinien erlaubt ist. Ist die Umstellung schon abgeschlossen, den Schritt nur abhaken. Sonst mit ENT-019 abschliessen.
+    risiko: Gleich wie beim Schritt davor.
+    rueckweg: Die Verfahren in den alten Einstellungen wieder einschalten.
+  - id: pruefen
+    phase: pruefen
+    titel: Mit einem Testbenutzer die Anmeldung und das Zurücksetzen des Kennworts prüfen
+    erwartet: Beides klappt, SMS und Anruf stehen nicht mehr zur Auswahl.

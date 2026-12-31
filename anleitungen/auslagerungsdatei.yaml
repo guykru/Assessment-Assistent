@@ -1,0 +1,47 @@
+id: auslagerungsdatei
+regeln: [SYS-005]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/how-to-determine-the-appropriate-page-file-size-for-64-bit-versions-of-windows
+    stand_der_quelle: 2026-12-22
+schritte:
+  - id: belegung
+    phase: vorbereiten
+    titel: Grösse und höchste Belegung ansehen
+    text: Beides in MB.
+    befehl: Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, PeakUsage
+    art: liest
+  - id: speicher
+    phase: vorbereiten
+    titel: Prüfen, ob auch knapper Speicher gemeldet ist
+    text: Siehe EVT-024 und EVT-124. Dann zuerst dort beginnen. Laut Microsoft ist eine volle Datei allein noch kein Problem.
+  - id: platz
+    phase: vorbereiten
+    titel: Den freien Platz auf dem Laufwerk prüfen
+    text: Von Windows verwaltet kann die Datei auf das Dreifache des Arbeitsspeichers wachsen.
+    befehl: Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID, Size, FreeSpace
+    art: liest
+  - id: verwalten
+    phase: beheben
+    titel: Die Auslagerungsdatei von Windows verwalten lassen
+    punkte:
+      - In den Systemeigenschaften «Erweitert > Leistung > Einstellungen > Erweitert > Virtueller Arbeitsspeicher» öffnen und die heutige Grösse notieren.
+      - Die Verwaltung durch Windows wählen. Will der Kunde eine feste Grösse behalten, sie erhöhen.
+      - Das System neu starten, wenn Windows es verlangt.
+    risiko: Eine grössere Datei belegt Platz auf dem Laufwerk.
+    rueckweg: Am selben Ort die notierte Grösse wieder eintragen.
+  - id: image
+    phase: beheben
+    titel: Bei Workern aus einem Image die Änderung im Image machen
+    text: Sonst ist sie nach dem Neustart weg. Gibt es kein Image, den Schritt nur abhaken.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Belegung an einem Tag mit üblicher Last prüfen
+    befehl: Get-CimInstance Win32_PageFileUsage | Select-Object Name, AllocatedBaseSize, PeakUsage
+    art: liest
+    erwartet: PeakUsage deutlich unter AllocatedBaseSize.

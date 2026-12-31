@@ -1,0 +1,61 @@
+id: ad-operatoren
+regeln: [AD-006]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/remove-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/add-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: aufgabe
+    phase: vorbereiten
+    titel: Pro Konto klären, welche Aufgabe es hat
+    text: Die Gruppe steht im Befund in Klammern hinter dem Konto. Bei Sicherungs-Operatoren zuerst die Software für die Datensicherung prüfen.
+  - id: mitglieder
+    phase: vorbereiten
+    titel: Die direkten Mitglieder der Gruppe ansehen
+    text: 'Kennung der Gruppe: «S-1-5-32-548» für Konten-Operatoren, «S-1-5-32-549» für Server-Operatoren, «S-1-5-32-550» für Druck-Operatoren, «S-1-5-32-551» für Sicherungs-Operatoren.'
+    eingaben:
+      - name: gruppe
+        text: Kennung der Gruppe, zum Beispiel S-1-5-32-551
+    befehl: Get-ADGroupMember -Identity {gruppe} | Select-Object SamAccountName, objectClass
+    art: liest
+    folgen:
+      - wenn: Das Konto fehlt in der Liste
+        dann: Es gehört über eine der gezeigten Gruppen dazu. Dort entfernen oder die ganze Gruppe herausnehmen
+  - id: delegieren
+    phase: beheben
+    titel: Nur die einzelnen nötigen Rechte vergeben
+    text: Braucht das Konto keine mehr, den Schritt nur abhaken.
+    risiko: Fehlt ein Recht, scheitert die Aufgabe erst beim nächsten Lauf.
+    rueckweg: Die einzelnen Rechte wieder entziehen.
+  - id: entfernen
+    phase: beheben
+    titel: Das Konto aus der Gruppe entfernen
+    text: Für jedes betroffene Konto einzeln. Der Befehl fragt nach.
+    eingaben:
+      - name: gruppe
+        text: Kennung der Gruppe, zum Beispiel S-1-5-32-551
+    befehl: Remove-ADGroupMember -Identity {gruppe} -Members {konto}
+    art: aendert
+    risiko: Eine Datensicherung mit einem dieser Konten kann ausfallen.
+    rueckweg: Das Konto wieder in dieselbe Gruppe aufnehmen, zum Beispiel mit «Add-ADGroupMember».
+  - id: pruefen
+    phase: pruefen
+    titel: Alle vier Gruppen nachprüfen
+    eingaben:
+      - name: gruppe
+        text: Kennung der Gruppe, zum Beispiel S-1-5-32-551
+    befehl: Get-ADGroupMember -Identity {gruppe} -Recursive | Select-Object SamAccountName, objectClass
+    art: liest
+    erwartet: Keine Zeile, bei jeder der vier Kennungen.
+  - id: sicherung
+    phase: pruefen
+    titel: Eine Sicherung und eine Rücksicherung testen
+    text: Nur wenn Sicherungs-Operatoren betroffen waren.
+    erwartet: Beides klappt.

@@ -16,13 +16,6 @@ anzeige:
 schwere: hoch
 begruendung: Kerberos erlaubt nach dem Standard von Microsoft höchstens 5 Minuten Unterschied zum Domänencontroller. Liegt die Uhr weiter daneben, scheitern Anmeldungen. Schon eine kleinere Abweichung zeigt, dass der Abgleich der Uhrzeit nicht greift.
 massnahme: Die Zeitquelle prüfen und das System auf die Domäne als Zeitquelle stellen.
-schritte:
-  - 'Mit dem Prüfbefehl die Quelle und den letzten Abgleich ansehen.'
-  - 'Nennt er nicht einen Domänencontroller, die Zeitquelle auf die Domäne stellen. Eine Gruppenrichtlinie kann sie vorgeben.'
-  - 'Bei virtuellen Systemen prüfen, ob der Hypervisor die Uhr verstellt. Nur eine der beiden Quellen soll gelten.'
-  - 'Weichen alle Systeme gleich ab, geht die Uhr des Domänencontrollers falsch. Dann dort beginnen.'
-risiko: 'Ein grosser Sprung der Uhr kann laufende Anwendungen und geplante Aufgaben stören. Ausserhalb der Arbeitszeit berichtigen.'
-pruefbefehl: w32tm /query /status
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-10/security/threat-protection/security-policy-settings/maximum-tolerance-for-computer-clock-synchronization
 stand_der_quelle: 2026-11-29

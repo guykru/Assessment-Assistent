@@ -17,12 +17,6 @@ anzeige:
 schwere: mittel
 begruendung: Besteht auf dem Worker schon ein lokales Profil, arbeitet der Benutzer darin statt im Container und kann Daten verlieren.
 massnahme: Zuerst prüfen, welche lokalen Profile bestehen, und nötige Daten sichern. Danach DeleteLocalProfileWhenVHDShouldApply auf 1 stellen, FSLogix löscht diese Profile dann endgültig.
-schritte:
-  - 'Auf den betroffenen Workern nachsehen, welche lokalen Profile unter C:\Users liegen und wem sie gehören.'
-  - 'Mit den Benutzern klären, ob darin Daten liegen, die im Container fehlen, und diese sichern.'
-  - 'Erst danach DeleteLocalProfileWhenVHDShouldApply auf 1 stellen, im Image oder per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
-risiko: 'FSLogix löscht lokale Profile dieser Benutzer bei der nächsten Anmeldung endgültig.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object DeleteLocalProfileWhenVHDShouldApply'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
 stand_der_quelle: 2026-11-23

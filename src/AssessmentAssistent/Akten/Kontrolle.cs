@@ -60,6 +60,7 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
             {
                 Status.Abweichend => (Kontrollstand.BestehtNoch, Behebungen.Wert(ergebnis, e), ""),
                 Status.Erfuellt => (Kontrollstand.Behoben, Behebungen.Wert(ergebnis, e), ""),
+                Status.NichtAnwendbar when ergebnis.Regel.Programm is not null => (Kontrollstand.Behoben, e.Grund, ""), // Entfernt statt aktualisiert
                 _ => (Kontrollstand.NichtPruefbar, "", e.Grund),
             };
         }

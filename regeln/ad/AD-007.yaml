@@ -11,13 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Ein solches System kann sich gegenüber jedem Dienst als ein Benutzer ausgeben, der sich bei ihm anmeldet.'
 massnahme: 'Delegierung ausschalten oder auf die nötigen Dienste einschränken.'
-schritte:
-  - 'Pro System klären, welcher Dienst die Delegierung braucht und auf welche Ziele er zugreift.'
-  - 'Im Konto auf der Registerkarte «Delegierung» auf angegebene Dienste einschränken und nur die nötigen Ziele eintragen.'
-  - 'Wird die Delegierung nicht gebraucht, ganz ausschalten.'
-  - 'Mit dem Befehl unten nachprüfen. Domänencontroller erscheinen dort immer, das ist richtig.'
-risiko: 'Anwendungen, die im Namen der Benutzer auf andere Server zugreifen, können ausfallen. Vorher testen.'
-pruefbefehl: 'Get-ADObject -LDAPFilter "(userAccountControl:1.2.840.113556.1.4.803:=524288)"'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23
