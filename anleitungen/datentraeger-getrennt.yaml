@@ -1,6 +1,6 @@
 id: datentraeger-getrennt
 regeln: [EVT-028, EVT-128]
-einleitung: Laut Microsoft hat meist etwas die Verbindung zum Datenträger gestört: das Speichernetz, der Bus oder der Datenträger selbst. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+einleitung: "Laut Microsoft hat meist etwas die Verbindung zum Datenträger gestört: das Speichernetz, der Bus oder der Datenträger selbst. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen."
 hersteller: Microsoft
 quellen:
   - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
