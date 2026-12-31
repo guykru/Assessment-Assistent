@@ -13,7 +13,7 @@ public static partial class RegelLader
          "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft", "anzeige"];
     private static readonly string[] FelderHerkunft = ["richtlinie", "mdm"];
     private static readonly string[] FelderAnzeige = ["name", "werte", "einheit", "soll"];
-    private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
+    private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben", "protokoll"];
     private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft", "anzeige"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "stand_der_quelle"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
@@ -22,6 +22,8 @@ public static partial class RegelLader
 
     private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig(Bewerter.Worker, Bewerter.Server, "verwaltungsserver", "entra-id");
+    // Diese vier liest der Sammler
+    private static readonly Dictionary<string, string> Protokolle = Gleichnamig("Application", "System", "Microsoft-Windows-Windows Defender/Operational", "Microsoft-FSLogix-Apps/Operational");
     private static readonly Dictionary<string, bool> JaNein = new() { ["true"] = true, ["false"] = false };
     private static readonly Dictionary<string, bool> Ab = new() { ["1"] = true, ["schwelle"] = false };
     private static readonly Dictionary<string, Zaehlweise> Zaehlweisen = new() { ["summe"] = Zaehlweise.Summe, ["hoechste"] = Zaehlweise.Hoechste };
@@ -190,7 +192,7 @@ public static partial class RegelLader
         var ereignisse = Liste(f, "ereignis");
         if (ereignisse.Count == 0) throw new Ungueltig("Feld fehlt: ereignis");
         return new([.. ereignisse.Select(LiesId)], Wahl(f, "ab", Ab), f.ContainsKey("zaehlweise") ? Wahl(f, "zaehlweise", Zaehlweisen) : Zaehlweise.Summe,
-            Text(f, "nicht_neben") is { } neben ? LiesId(neben) : null);
+            Text(f, "nicht_neben") is { } neben ? LiesId(neben) : null) { Protokoll = f.ContainsKey("protokoll") ? Wahl(f, "protokoll", Protokolle) : null };
     }
 
     private static Ausnahme LiesAusnahme(Dictionary<string, YamlNode> f, string quelle, DateOnly geprueftAm)

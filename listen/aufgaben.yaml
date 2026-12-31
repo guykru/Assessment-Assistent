@@ -235,7 +235,7 @@ aufgaben:
       - Programm aktualisieren, Sitzungen besser verteilen oder Arbeitsspeicher erhöhen.
   - id: datentraeger
     titel: Datenträger und Dateisystem prüfen
-    regeln: [EVT-025, EVT-026, EVT-125, EVT-126]
+    regeln: [EVT-025, EVT-026, EVT-028, EVT-125, EVT-126, EVT-128]
     aufwand: mittel
     schritte:
       - Prüfen, ob eine aktuelle Sicherung vorhanden ist.
@@ -247,11 +247,18 @@ aufgaben:
       - Das Dateisystem in einem Wartungsfenster prüfen und danach neu lesen.
   - id: domaene
     titel: Verbindung zur Domäne prüfen
-    regeln: [EVT-030, EVT-031, EVT-130, EVT-131, DEMO-EVT-007]
+    regeln: [EVT-030, EVT-031, EVT-033, EVT-034, EVT-130, EVT-131, EVT-133, EVT-134, DEMO-EVT-007]
     aufwand: mittel
     schritte:
       - Prüfen, ob die Fehler kurz nach dem Start auftreten.
       - Namensauflösung und Erreichbarkeit der Domänencontroller auf einem betroffenen System prüfen.
+  - id: ports
+    titel: Programme mit zu vielen Verbindungen finden
+    regeln: [EVT-029, EVT-129]
+    aufwand: mittel
+    schritte:
+      - Zu den genannten Zeiten auf einem betroffenen System nachsehen, welches Programm die meisten Verbindungen offen hält.
+      - Das Programm aktualisieren oder den Hersteller fragen und danach neu lesen.
   - id: richtlinien-einstellungen
     titel: Einstellungen aus Gruppenrichtlinien berichtigen
     regeln: [EVT-032, EVT-132, DEMO-EVT-016]

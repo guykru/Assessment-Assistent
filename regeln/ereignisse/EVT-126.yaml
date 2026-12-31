@@ -2,7 +2,8 @@ id: EVT-126
 titel: Dateisystem auf Servern beschädigt
 bereich: ereignis
 gilt_fuer: server
-ereignis: [Ntfs/55, Microsoft-Windows-Ntfs/55]
+ereignis: [Ntfs/55, Microsoft-Windows-Ntfs/55, Ntfs/98, Microsoft-Windows-Ntfs/98]
+protokoll: System
 ab: 1
 schwere: hoch
 begruendung: Dateien auf dem Laufwerk können unlesbar sein.

@@ -1,0 +1,12 @@
+id: EVT-028
+titel: Datenträger unerwartet getrennt
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: disk/157
+protokoll: System
+ab: schwelle
+schwere: mittel
+begruendung: Windows hat die Verbindung zu einem Datenträger verloren, der nicht entfernt werden sollte. Laut Microsoft liegt das meist an Speichernetz, Bus oder Datenträger. Während einer Datensicherung auf Hyper-V ist die Meldung harmlos.
+massnahme: Zeitpunkte mit Datensicherungen vergleichen. Passen sie nicht dazu, Speichersystem, Datenträger und Verbindungen prüfen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
+stand_der_quelle: 2026-11-12

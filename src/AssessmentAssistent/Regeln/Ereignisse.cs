@@ -100,7 +100,7 @@ public static class Ereignisse
         var anderer = b.NichtNeben is { } neben ? satz.Regeln.FirstOrDefault(r => r.NurServer == regel.NurServer && r.Ereignis?.Ereignisse.Any(e => Gleich(e, neben)) == true) : null;
         return [.. worker.SelectMany(s =>
             {
-                Gruppe[] alle = [.. Gruppen(s, "Gruppen")];
+                Gruppe[] alle = [.. Alle(b, s)];
                 return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis))).Select(g => (Gruppe: g, Ausnahme: satz.Ausnahmen.FirstOrDefault(a => Trifft(a, g, s) == true), Neben: StehtDaneben(b, g, alle)));
             }).Where(x => x.Ausnahme is not null || x.Neben).GroupBy(x => x.Ausnahme).OrderBy(g => g.Key?.Id, StringComparer.Ordinal).Select(g =>
             {
@@ -185,7 +185,7 @@ public static class Ereignisse
 
     private static readonly int[] MitEinzelheiten = [41, 55, 153, 1008, 1058, 1116, 1118, 1119, 1530, 2001, 2003, 2004, 3002, 5013, 7000, 7001];
 
-    internal static bool IstGelesen(EreignisId e, SystemDaten s) => QuelleVon(e, s) is { } q && Wahr(q, "Gelesen");
+    internal static bool IstGelesen(EreignisId e, SystemDaten s, string? protokoll = null) => QuelleVon(e, s, protokoll) is { } q && Wahr(q, "Gelesen");
     private static double SeitStartTage(IEnumerable<Lesedauer?> dauer) => Math.Round(dauer.Sum(d => d is { SeitStart: true } ? d.Tage : 0), 1); // Der Sammler liefert Zehntel
 
     /// <summary>Wie weit die Protokolle jedes Workers zurückreichen.</summary>
@@ -200,7 +200,7 @@ public static class Ereignisse
         })];
 
     public static Lesestand Lesestand(Ereignisbedingung b, IReadOnlyList<SystemDaten> worker) => new(
-        [.. worker.Where(s => s.Daten.ContainsKey(Bereich)).SelectMany(s => b.Ereignisse.Select(e => QuelleVon(e, s)).OfType<JsonElement>().Select(q => Text(q, "Protokoll"))).Where(p => p.Length > 0).Distinct().Order(StringComparer.Ordinal)],
+        [.. worker.Where(s => s.Daten.ContainsKey(Bereich)).SelectMany(s => b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll)).OfType<JsonElement>().Select(q => Text(q, "Protokoll"))).Where(p => p.Length > 0).Distinct().Order(StringComparer.Ordinal)],
         [.. worker.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => Kuerzestes(b, s) is not { } k ? null
             : new Zeitraum(s.System, Zeit(k.Protokoll, "AeltesterEintrag"), Zeit(s.Daten[Bereich], "LetzterStart"), k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich]))).OfType<Zeitraum>()]);
 
@@ -227,7 +227,7 @@ public static class Ereignisse
     /// <param name="zweifel">Nur Ereignisse, bei denen offen ist, ob eine Ausnahme zutrifft. Sonst nur die sicheren.</param>
     private static IEnumerable<Gruppe> Treffer(Ereignisbedingung b, IReadOnlyList<Ausnahme> ausnahmen, SystemDaten s, bool zweifel)
     {
-        Gruppe[] alle = [.. Gruppen(s, "Gruppen")];
+        Gruppe[] alle = [.. Alle(b, s)];
         return alle.Where(g => b.Ereignisse.Any(e => Gleich(e, g.Ereignis)) && !ausnahmen.Any(a => Trifft(a, g, s) == true)
             && ausnahmen.Any(a => Trifft(a, g, s) is null) == zweifel
             && !StehtDaneben(b, g, alle));
@@ -249,7 +249,7 @@ public static class Ereignisse
     private static string? Luecke(Ereignisbedingung b, SystemDaten s)
     {
         if (Pruefer.BereichFehlt(Bereich, s) is { } fehlt) return fehlt;
-        string[] gruende = [.. b.Ereignisse.Select(e => QuelleVon(e, s) is not { } q ? $"{e.Quelle} {e.Id} wurde nicht gelesen"
+        string[] gruende = [.. b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll) is not { } q ? $"{e.Quelle} {e.Id} wurde nicht gelesen"
             : Wahr(q, "Gelesen") && !Text(q, "Grund").StartsWith("Abgeschnitten", StringComparison.Ordinal) ? "" : Text(q, "Grund") is { Length: > 0 } g ? g : $"{e.Quelle} {e.Id} wurde nicht gelesen")];
         return gruende.FirstOrDefault(g => g.Length > 0 && !NichtVorhanden.Contains(g)) ?? (gruende.Contains("") ? null : gruende[0]);
     }
@@ -283,7 +283,7 @@ public static class Ereignisse
     private static (JsonElement Protokoll, double Tage)? Kuerzestes(Ereignisbedingung b, SystemDaten s)
     {
         if (!s.Daten.TryGetValue(Bereich, out var daten)) return null;
-        var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
+        var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
         var kuerzestes = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name")))
             .Select(p => (Protokoll: p, Tage: Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null))).Where(p => p.Tage is not null).OrderBy(p => p.Tage).FirstOrDefault(); // Ein leeres Protokoll sagt nichts über die Tage davor
         return kuerzestes.Tage is { } t ? (kuerzestes.Protokoll, t) : null;
@@ -354,11 +354,27 @@ public static class Ereignisse
 
     private static string Erster(IEnumerable<string> namen) => namen.Order(StringComparer.Ordinal).First();
 
-    private static JsonElement? QuelleVon(EreignisId e, SystemDaten s) => !s.Daten.TryGetValue(Bereich, out var daten) ? null : Liste(daten, "Quellen")
+    private const string Gekuerzt = "Weitere Warnungen und Fehler";
+
+    /// <summary>Was die Regel zählen darf. Mit «protokoll» gehören die weiteren Warnungen und Fehler daraus dazu.</summary>
+    private static IEnumerable<Gruppe> Alle(Ereignisbedingung b, SystemDaten s) =>
+        b.Protokoll is not { } p ? Gruppen(s, "Gruppen") : Gruppen(s, "Gruppen").Concat(Gruppen(s, "Weitere", p));
+
+    /// <summary>Was der Sammler nicht einzeln abfragt, ist gelesen, wenn er alle Warnungen und Fehler des Protokolls gezählt hat.</summary>
+    private static JsonElement? QuelleVon(EreignisId e, SystemDaten s, string? protokoll)
+    {
+        if (EinzelnGelesen(e, s) is { } einzeln) return einzeln;
+        if (protokoll is null || !s.Daten.TryGetValue(Bereich, out var daten) || Liste(daten, "Protokolle").Where(p => Text(p, "Name") == protokoll).Select(p => (JsonElement?)p).FirstOrDefault() is not { } stand) return null;
+        var grund = Text(stand, "Grund");
+        return JsonSerializer.SerializeToElement(new { Protokoll = protokoll, Gelesen = Wahr(stand, "Lesbar") && !grund.StartsWith(Gekuerzt, StringComparison.Ordinal), Grund = grund });
+    }
+
+    private static JsonElement? EinzelnGelesen(EreignisId e, SystemDaten s) => !s.Daten.TryGetValue(Bereich, out var daten) ? null : Liste(daten, "Quellen")
         .Where(q => Text(q, "Quelle").Equals(e.Quelle, StringComparison.OrdinalIgnoreCase) && Liste(q, "Ids").Any(i => i.ValueKind == JsonValueKind.Number && i.TryGetInt32(out var id) && id == e.Id))
         .Select(q => (JsonElement?)q).FirstOrDefault();
 
-    private static IEnumerable<Gruppe> Gruppen(SystemDaten s, string feld) => !s.Daten.TryGetValue(Bereich, out var daten) ? [] : Liste(daten, feld)
+    private static IEnumerable<Gruppe> Gruppen(SystemDaten s, string feld, string? protokoll = null) => !s.Daten.TryGetValue(Bereich, out var daten) ? [] : Liste(daten, feld)
+        .Where(g => protokoll is null || Text(g, "Protokoll") == protokoll)
         .Select(g => new Gruppe(s.System, new(Text(g, "Quelle"), Zahl(g, "Id")), Text(g, "Stufe"), Text(g, "Programm"), Text(g, "Modul"), Text(g, "Code"), Text(g, "Textklasse"), Zahl(g, "Anzahl"),
             Zahl(g, "AnzahlBenutzer"), Zeit(g, "Erste"), Zeit(g, "Letzte"), Zeitpunkte(g),
             Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null))

@@ -47,7 +47,7 @@ public static class Zeitmuster
     internal static IReadOnlyList<Auffaelligkeit>? MitMuster(Ergebnis e, IReadOnlyList<SystemDaten> systeme)
     {
         if (e.Auffaellig is not { Count: > 0 } auffaellig || e.Vorkommen is not { } vorkommen) return e.Auffaellig;
-        SystemDaten[] gelesen = [.. systeme.Where(s => e.Regel.Ereignis!.Ereignisse.Any(x => Ereignisse.IstGelesen(x, s)))];
+        SystemDaten[] gelesen = [.. systeme.Where(s => e.Regel.Ereignis!.Ereignisse.Any(x => Ereignisse.IstGelesen(x, s, e.Regel.Ereignis!.Protokoll)))];
         static bool Gleich(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
         return [.. auffaellig.Select(a => a with
         {

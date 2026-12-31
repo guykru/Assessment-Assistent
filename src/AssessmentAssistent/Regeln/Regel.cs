@@ -31,7 +31,12 @@ public enum Geraeteart { NurEntra, Server2025 }
 /// <param name="AbEinem">Ein einzelnes Ereignis genügt. Sonst gelten die Schwellen aus den Einstellungen.</param>
 /// <param name="Zaehlweise">«Hoechste»: Mehrere Ereignisse melden dasselbe Problem, pro Worker zählt nur das häufigste.</param>
 /// <param name="NichtNeben">Zählt nicht, wenn dasselbe Programm auf demselben Worker auch hier vorkommt.</param>
-public sealed record Ereignisbedingung(IReadOnlyList<EreignisId> Ereignisse, bool AbEinem, Zaehlweise Zaehlweise, EreignisId? NichtNeben);
+public sealed record Ereignisbedingung(IReadOnlyList<EreignisId> Ereignisse, bool AbEinem, Zaehlweise Zaehlweise, EreignisId? NichtNeben)
+{
+    /// <summary>Hier stehen auch Ereignisse, die der Sammler nicht einzeln liest, sondern unter den weiteren Warnungen und Fehlern zählt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Protokoll { get; init; }
+}
 
 /// <summary>Bekannte harmlose Ereignisse, mit Quelle des Herstellers.</summary>
 public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, string? Textklasse, Geraeteart? NurAuf, string Quelle, DateOnly GeprueftAm);
