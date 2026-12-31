@@ -1,6 +1,6 @@
 # Anleitungen zum Beheben
 
-Stand: 31.12.2026. Zur Freigabe durch Guy.
+Stand: 31.12.2026. Von Guy freigegeben (31.12.2026). Plan für Paket 1: `2026-12-31-anleitungen-paket-1.md`.
 
 ## Ziel
 
