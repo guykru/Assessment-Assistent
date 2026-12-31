@@ -6,7 +6,7 @@ Stand: 30.12.2026. Von Guy freigegeben (30.12.2026). Baut auf den Konzepten zu E
 
 Guy will für alle Befunde dasselbe wie bei Ereignissen, und Auswertungen, die «super detailliert und hilfreich» sind (bestätigt). Lesart (offen): Der Berater weiss nach dem Öffnen, was am wichtigsten ist, woher der falsche Wert kommt und was er genau tun muss.
 
-Es geht um 72 Regeln (20 Defender, 15 FSLogix, 6 Versionen, 15 Active Directory, 16 Entra ID) und die Befunde zu Programmen.
+Es geht um 78 Regeln (26 Defender, davon 6 seit den Korrekturen vom 30.12.2026, 15 FSLogix, 6 Versionen, 15 Active Directory, 16 Entra ID) und die Befunde zu Programmen.
 
 Scheitern würde es, wenn die App eine Herkunft behauptet, die sie nicht gelesen hat. Dann ändert jemand die falsche Richtlinie. Ohne Beleg heisst es «Herkunft offen».
 
@@ -77,7 +77,7 @@ Vier neue Felder je Regel, alle an der Quelle nachgelesen oder als «Erfahrungsw
 
 ## Grenzen und offene Punkte
 
-- Namen der Werte bei Intune heissen anders als bei Gruppenrichtlinien. Sie stehen je Regel unter `herkunft`. Zu DEF-006 und DEF-015 ist keiner bekannt, dort bleibt die Herkunft ohne Richtlinie offen
+- Namen der Werte bei Intune heissen anders als bei Gruppenrichtlinien. Sie stehen je Regel unter `herkunft`. Zu DEF-006 und DEF-015 ist keiner bekannt, zu DEF-025 und DEF-026 nennt Microsoft gar keinen Ort in der Registry, dort bleibt die Herkunft ohne Richtlinie offen
 - Registrywerte unter «Einstellungen» (Preferences) liest der Sammler aus dem Bericht der Richtlinie mit. Zielgruppenadressierung kennt er nicht
 - Offen: Verhalten von `Get-GPRegistryValue` ohne gesetzte Werte am echten Verwaltungsserver
 - Offen: Defender kann Ausschlüsse vor Administratoren verbergen. Dann fehlt auch die Herkunft

@@ -34,12 +34,15 @@ function gruppenrichtlinien(k, auch) {
     ['keiner', `Ob sie auf diesen Systemen ${k.gruppenrichtlinien.length === 1 ? 'wirkt' : 'wirken'}, ist nicht gelesen.${auch ? ` ${auch}` : ''}`]];
 }
 
+/** Regeln zu Listen: Gemeldet werden Einträge, nicht ein Wert. */
+const IST_AUSSCHLUSS = p => ['Fehlt', 'FehltMuster', 'NurMuster'].includes(p.vergleich);
+
 const AUCH_RICHTLINIE = 'Möglich sind auch Configuration Manager oder Defender for Endpoint.';
 
 function herkunftskasten(x) {
   const k = x.herkunft;
   if (!k) return '';
-  const arten = k.orte.map(o => o.art), office = x.regel.bereich === 'fslogix', ausschluss = x.regel.pruefung.vergleich === 'Fehlt', wo = o => aufzaehlung(namensreihen(o.systeme), 5), was = o => o.eintraege.length ? `${aufzaehlung(o.eintraege, 5)}: ` : '';
+  const arten = k.orte.map(o => o.art), office = x.regel.bereich === 'fslogix', ausschluss = IST_AUSSCHLUSS(x.regel.pruefung), wo = o => aufzaehlung(namensreihen(o.systeme), 5), was = o => o.eintraege.length ? `${aufzaehlung(o.eintraege, 5)}: ` : '';
   const satz = {
     Richtlinie: o => ['', office ? `${wo(o)}: Der Wert steht am Ort für Richtlinien. Dort landet er auch, wenn ihn jemand nach Anleitung von Microsoft von Hand setzt.` : `${was(o)}auf ${wo(o)} per Richtlinie gesetzt.`],
     Mdm: o => ['', `${was(o)}auf ${wo(o)} über Intune gesetzt. Möglich ist auch Configuration Manager mit Anbindung an Intune.`],
@@ -65,7 +68,7 @@ function herkunftskasten(x) {
 
 /** Systeme mit gleichem Ergebnis stehen in einer Zeile, die abweichenden zuoberst. */
 function vergleichstabelle(x) {
-  const p = x.regel.pruefung, ausschluss = p.vergleich === 'Fehlt', herkunft = e => (x.herkunft?.orte ?? []).filter(o => o.systeme.includes(e.system)).map(o => ausschluss && o.art === 'Lokal' ? 'lokal' : HERKUNFT[o.art]).join(' und ');
+  const p = x.regel.pruefung, ausschluss = IST_AUSSCHLUSS(p), herkunft = e => (x.herkunft?.orte ?? []).filter(o => o.systeme.includes(e.system)).map(o => ausschluss && o.art === 'Lokal' ? 'lokal' : HERKUNFT[o.art]).join(' und ');
   const mitHerkunft = x.herkunft?.orte.length > 0 && (x.regel.bereich === 'defender' || x.herkunft.orte.length > 1), mitRolle = x.einzeln.some(e => e.rolle === 'Server') && x.einzeln.some(e => e.rolle === 'Worker');
   const wert = e => e.status === 'Abweichend' ? h('b', null, e.gelesen || 'nicht gesetzt') : e.status === 'Erfuellt' ? e.gelesen || (ausschluss ? 'kein solcher Eintrag' : 'nicht gesetzt') : `${STATUS[e.status].toLowerCase()}: ${e.grund || e.gelesen}`;
   const gruppen = new Map();

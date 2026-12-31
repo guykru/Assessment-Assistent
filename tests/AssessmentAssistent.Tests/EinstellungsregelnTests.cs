@@ -27,12 +27,12 @@ public sealed class EinstellungsregelnTests
         Assert.Empty(Satz.Fehler);
         Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer is ["verwaltungsserver"]));
         Assert.Equal(16, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
-        Assert.Equal((20, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
+        Assert.Equal((26, 15, 6), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version")));
     }
 
     [Fact]
     public void Diese_Regeln_gelten_auch_fuer_Server() => Assert.Equal(
-        [.. Enumerable.Range(1, 20).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
+        [.. Enumerable.Range(1, 26).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
 
     [Fact]
     public void Texte_fuer_Server_reden_nicht_nur_von_Workern()
@@ -48,7 +48,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Jede_Regel_nennt_Schritte_und_Aufwand()
     {
-        Assert.Equal(72, Regeln.Count());
+        Assert.Equal(78, Regeln.Count());
         Assert.All(Regeln, r => { Assert.InRange(r.Schritte?.Count ?? 0, 2, 4); Assert.NotNull(r.Aufwand); });
         Assert.All(Satz.Regeln.Where(r => r.Ereignis is not null), r => Assert.Null(r.Aufwand));
         // Was der Berater liest, passt auf eine Bildschirmbreite oder zwei
@@ -216,6 +216,21 @@ public sealed class EinstellungsregelnTests
     [InlineData("DEF-005", """{ "ExclusionProcess": ["frxsvc.exe", "frxccds.exe"] }""", Status.Erfuellt)]
     [InlineData("DEF-005", """{ "ExclusionProcess": ["PowerShell.exe"] }""", Status.Abweichend)]
     [InlineData("DEF-005", """{ "ExclusionProcess": ["C:\\Windows\\System32\\cmd.exe"] }""", Status.Abweichend)]
+    [InlineData("DEF-003", """{ "ExclusionPath": ["%windir%\\temp\\"] }""", Status.Abweichend)]
+    [InlineData("DEF-021", """{ "ExclusionPath": ["%LocalAppData%\\Beispiel"] }""", Status.Abweichend)]
+    [InlineData("DEF-021", """{ "ExclusionPath": "%TEMP%" }""", Status.Abweichend)]
+    [InlineData("DEF-021", """{ "ExclusionPath": ["%temp%\\*\\*.vhdx", "%TEMP%\\*\\*.VHD", "%ProgramData%\\FSLogix\\Cache\\*"] }""", Status.Erfuellt)] // Empfehlung für FSLogix
+    [InlineData("DEF-021", """{ "ExclusionPath": null }""", Status.Erfuellt)]
+    [InlineData("DEF-022", """{ "ExclusionPath": ["C:\\Temp\\Beispiel"] }""", Status.Abweichend)]
+    [InlineData("DEF-022", """{ "ExclusionPath": ["C:\\Users\\*\\AppData\\Local\\Temp"] }""", Status.Abweichend)]
+    [InlineData("DEF-022", """{ "ExclusionPath": ["C:\\Windows\\Temp\\*.exe"] }""", Status.Abweichend)]
+    [InlineData("DEF-022", """{ "ExclusionPath": ["C:\\Temp\\*", "C:\\Windows\\Temp"] }""", Status.Erfuellt)] // meldet DEF-003
+    [InlineData("DEF-022", """{ "ExclusionPath": ["%WINDIR%\\TEMP\\*\\*.VHDX", "C:\\Programme\\Template", "C:\\Users\\*\\AppData\\Local\\Temp\\*\\*.VHD"] }""", Status.Erfuellt)]
+    [InlineData("DEF-023", """{ "ExclusionProcess": ["beispiel.exe"] }""", Status.Abweichend)]
+    [InlineData("DEF-023", """{ "ExclusionProcess": ["C:\\Program Files\\Beispiel\\beispiel.exe", "frxsvc.exe", "PowerShell.exe"] }""", Status.Erfuellt)]
+    [InlineData("DEF-023", """{ "ExclusionProcess": [] }""", Status.Erfuellt)]
+    [InlineData("DEF-024", """{ "ExclusionProcess": ["%LOCALAPPDATA%\\Beispiel\\beispiel.exe"] }""", Status.Abweichend)]
+    [InlineData("DEF-024", """{ "ExclusionProcess": ["%ProgramFiles%\\Beispiel\\beispiel.exe"] }""", Status.Erfuellt)]
     [InlineData("DEF-006", """{ "RandomizeScheduleTaskTimes": true }""", Status.Erfuellt)]
     [InlineData("DEF-006", """{ "RandomizeScheduleTaskTimes": false }""", Status.Abweichend)]
     [InlineData("DEF-008", """{ "DisableBehaviorMonitoring": false }""", Status.Erfuellt)]
@@ -256,6 +271,25 @@ public sealed class EinstellungsregelnTests
     private const string Server2019 = """{ "Windows": { "Build": "10.0.17763.1" } }""";
 
     [Theory]
+    [InlineData("DEF-025", "10.0.17763.1", "Server", """ "EnableNetworkProtection": 1, "AllowNetworkProtectionOnWinServer": false """, Status.Abweichend)]
+    [InlineData("DEF-025", "10.0.17763.1", "Server Core", """ "EnableNetworkProtection": 2, "AllowNetworkProtectionOnWinServer": true """, Status.Erfuellt)]
+    [InlineData("DEF-025", "10.0.17763.1", "Server", """ "EnableNetworkProtection": 0, "AllowNetworkProtectionOnWinServer": false """, Status.NichtAnwendbar)] // meldet DEF-012
+    [InlineData("DEF-025", "10.0.26100.1", "Client", """ "EnableNetworkProtection": 1, "AllowNetworkProtectionOnWinServer": false """, Status.NichtAnwendbar)]
+    [InlineData("DEF-025", "10.0.17763.1", "Server", """ "EnableNetworkProtection": 1 """, Status.NichtPruefbar)]
+    [InlineData("DEF-026", "10.0.14393.9060", "Server", """ "EnableNetworkProtection": 1, "AllowNetworkProtectionDownLevel": false """, Status.Abweichend)]
+    [InlineData("DEF-026", "10.0.9600.1", "Server", """ "EnableNetworkProtection": 1, "AllowNetworkProtectionDownLevel": true """, Status.Erfuellt)]
+    [InlineData("DEF-026", "10.0.17763.1", "Server", """ "EnableNetworkProtection": 1, "AllowNetworkProtectionDownLevel": false """, Status.NichtAnwendbar)]
+    public void Netzwerkschutz_auf_Servern(string id, string build, string art, string werte, Status erwartet) =>
+        Assert.Equal(erwartet, Pruefe(id, $"{{{werte}}}", version: $$"""{ "Windows": { "Build": "{{build}}", "InstallationType": "{{art}}" } }""").Status);
+
+    [Fact]
+    public void Programme_ohne_Pfad_meldet_nur_eine_Regel()
+    {
+        var namen = Regeln.Single(r => r.Id == "DEF-005").Pruefung!.Sollwerte.Where(s => !s.Contains('\\'));
+        Assert.Empty(namen.Except(Regeln.Single(r => r.Id == "DEF-023").Pruefung!.Ausser!));
+    }
+
+    [Theory]
     [InlineData("1", Status.Erfuellt, "Blockiert")]
     [InlineData("0", Status.Abweichend, "Aus")]
     [InlineData("2", Status.Abweichend, "Protokolliert")]
@@ -283,9 +317,13 @@ public sealed class EinstellungsregelnTests
 
     [Theory]
     [InlineData("10.0.14393.1", Status.NichtAnwendbar)] // Windows Server 2016 kennt die Regel nicht
+    [InlineData("10.0.9600.1", Status.Abweichend)] // Windows Server 2012 R2 kennt sie laut Microsoft
+    [InlineData("10.0.9200.1", Status.NichtAnwendbar)]
+    [InlineData("10.0.15063.1", Status.NichtAnwendbar)]
+    [InlineData("10.0.16299.1", Status.Abweichend)]
     [InlineData("10.0.17763.1", Status.Abweichend)]
     [InlineData("10.0.26100.1", Status.Abweichend)]
-    public void Schutzregel_erst_ab_Windows_Server_2019(string build, Status erwartet) =>
+    public void Schutzregel_nur_auf_Windows_das_sie_kennt(string build, Status erwartet) =>
         Assert.Equal(erwartet, Pruefe("DEF-020", version: $$"""{ "Windows": { "Build": "{{build}}" } }""").Status);
 
     [Fact]
@@ -316,7 +354,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Standardwert_hat_eine_eigene_Quelle()
     {
-        Assert.Equal(["FSL-004", "FSL-005"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
+        Assert.Equal(["FSL-004", "FSL-005", "FSL-014", "FSL-015"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
         Assert.All(Regeln.Where(r => r.QuelleStandard is not null), r => Assert.True(Herstellerseite.Ist(r.QuelleStandard!)));
     }
 
@@ -336,7 +374,7 @@ public sealed class EinstellungsregelnTests
 
     [Fact]
     public void Eigener_Schwellenwert_ist_als_Erfahrungswert_ausgewiesen() =>
-        Assert.Equal(["DEF-018"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
+        Assert.Equal(["DEF-018", "DEF-022"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
 
     /// <summary>Läuft ein anderer Virenschutz, sagt die Einstellung von Defender nichts über den Schutz.</summary>
     [Fact]
@@ -387,6 +425,8 @@ public sealed class EinstellungsregelnTests
     [InlineData("FSL-014", "{}", """{ "Enabled": 1, "ReAttachRetryCount": 3 }""", Status.Erfuellt)]
     [InlineData("FSL-015", "{}", """{ "Enabled": 1, "LockedRetryCount": 12 }""", Status.Abweichend)]
     [InlineData("FSL-015", "{}", """{ "Enabled": 1, "LockedRetryCount": 3 }""", Status.Erfuellt)]
+    [InlineData("FSL-014", "{}", """{ "Enabled": 1 }""", Status.Abweichend)] // Standard 60
+    [InlineData("FSL-015", "{}", """{ "Enabled": 1 }""", Status.Abweichend)] // Standard 12
     [InlineData("FSL-015", """{ "Enabled": 1 }""", "{}", Status.NichtAnwendbar)]
     public void OfficeContainer(string id, string profile, string odfc, Status erwartet) => Assert.Equal(erwartet, Pruefe(id, profile: profile, odfc: odfc).Status);
 

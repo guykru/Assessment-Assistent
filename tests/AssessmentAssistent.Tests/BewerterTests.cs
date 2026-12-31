@@ -89,9 +89,9 @@ public sealed class BewerterTests
     }
 
     [Theory]
-    [InlineData("citrix-worker", "ZIP «Worker» fehlt")]
-    [InlineData("verwaltungsserver", "ZIP «Verwaltungsserver» fehlt")]
-    [InlineData("entra-id", "ZIP «Entra ID» fehlt")]
+    [InlineData("citrix-worker", "Kein Worker gelesen")]
+    [InlineData("verwaltungsserver", "Kein Verwaltungsserver gelesen")]
+    [InlineData("entra-id", "Entra ID ist nicht gelesen")]
     public void Fehlender_Modus(string ziel, string grund)
     {
         var e = Eines(Regel(ziel: ziel));

@@ -56,7 +56,7 @@ public static class BefundApi
     ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
-        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen)
+        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen, Regelsatz satz)
     {
         var akte = akten.Hole(id);
         var daten = importe.Daten(id);
@@ -70,6 +70,7 @@ public static class BefundApi
             akte.DatenVom,
             bewertung?.Regelstand,
             bewertung?.Schwellen,
+            Veraltet = Bewertungen.Veraltet(bewertung, satz),
             ListeVom = bewertung?.Programme?.ListeVom,
             // Immer über alle Befunde, unabhängig vom Filter
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
@@ -81,11 +82,11 @@ public static class BefundApi
                     && (string.IsNullOrEmpty(bereich) || b.Ergebnis.Regel.Bereich == bereich) && (akzeptiert is null || b.Akzeptiert == akzeptiert))
                 .Select(b => new
                 {
-                    b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig,
+                    b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig, b.Ergebnis.Weggelassen,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
                     b.Ergebnis.Herkunft, WeitereBefunde = konten.GetValueOrDefault(b.Ergebnis.Regel.Id),
                     FuerServer = b.Ergebnis.Regel.NurServer, b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, b.Ergebnis.Regel.NurServer ? server : worker) : null,
-                    Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart,
+                    Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart, v.Dotnet, v.Dotnetfehler,
                         Ursache = Codeart(b.Ergebnis.Regel) is { } art ? Code(b.Ergebnis.Regel, art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),
                     Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, (art, code) => Code(b.Ergebnis.Regel, art, code), stand) : null,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,

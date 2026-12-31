@@ -43,8 +43,8 @@ public static partial class Programmpruefung
     private static readonly DateOnly Einteilung = new(2026, 12, 30);
     private const decimal Hoch = 9.0m, Mittel = 7.0m; // Erfahrungswerte fleXunite
 
-    /// <param name="Merkmal">Worauf «nur» in der Liste passt: die Version, bei Windows die Art der Installation.</param>
-    private sealed record Installation(string Text, Produktversion? Version, string Merkmal);
+    /// <param name="Art">Art der Installation von Windows: «Server», «Server Core» oder «Client».</param>
+    private sealed record Installation(string Text, Produktversion? Version, string Art);
 
     private sealed record Treffer(Luecke Luecke, Fassung Fassung, Installation Installation, bool Faellig);
 
@@ -70,7 +70,9 @@ public static partial class Programmpruefung
             nichtPruefbar.AddRange(befunde.Where(b => b.Einzel.Status == Status.NichtPruefbar && (b.Installationen.Count > 0 || liste is null)).GroupBy(b => b.Einzel.Grund)
                 .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{p.Name}: {g.Key}{(stand is null || g.Key.Contains("noch nicht ausgewertet", StringComparison.Ordinal) ? "" : $" ({string.Join(", ", g.Select(b => b.System.System))})")}"));
         }
-        var fremd = passend.SelectMany(Programmliste).Where(x => !produkte.Any(p => Ist(p, x.Name, x.Hersteller))).ToLookup(x => Kbnummer().IsMatch(x.Name), x => $"{x.Name} {x.Version}".Trim());
+        // Office steht auch in der Liste der Programme. Geprüft wird es über seine eigene Angabe, wenn es sie gibt.
+        var office = produkte.Where(p => p.Art == Produkt.Office).ToArray();
+        var fremd = passend.SelectMany(s => Programmliste(s).Where(x => !office.Any(p => Heisst(p, x.Name, x.Hersteller) && Finde(p, s).Any()))).Where(x => !produkte.Any(p => Ist(p, x.Name, x.Hersteller))).ToLookup(x => Kbnummer().IsMatch(x.Name), x => $"{x.Name} {x.Version}".Trim());
         string[] Einmal(bool updates) => [.. fremd[updates].Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
         // Ohne Liste sagt der eine Satz «nicht geprüft» alles, je Produkt braucht es ihn nicht.
         return (ergebnisse, new(liste?.Erstellt, liste is null ? null : pruefsumme, liste?.Hinweis, ergebnisse.Count(e => e.Geprueft > 0),
@@ -100,7 +102,7 @@ public static partial class Programmpruefung
         var alle = (from l in stand.Luecken
                     from i in installationen
                     where i.Version is not null
-                    let f = p.Art == Produkt.Windows ? Windowsfassung(stand, l, i) : l.Fassungen.FirstOrDefault(f => Gilt(f, i) && f.Bereich.Enthaelt(i.Version!))
+                    let f = p.Art == Produkt.Windows ? Windowsfassung(stand, l, i) : Programmfassung(l, i)
                     where f is not null
                     select new Treffer(l, f, i, f.Unsicher is null && (l.Ausgenutzt || lesetag.DayNumber - l.Veroeffentlicht.DayNumber >= frist))).ToArray();
         string[] danach = [.. alle.Where(t => t.Luecke.Veroeffentlicht > lesetag).Select(t => t.Luecke.Cve).Distinct()];
@@ -113,6 +115,7 @@ public static partial class Programmpruefung
         var (status, grund) = sicher.Any(t => t.Faellig) ? (Status.Abweichend, offen > 0 ? meldungen : "")
             : installationen.FirstOrDefault(i => i.Version is null) is { } unlesbar ? (Status.NichtPruefbar, unlesbar.Text.Length == 0 ? "Keine Version angegeben" : $"Version «{unlesbar.Text}» ist nicht lesbar")
             : bekannt.FirstOrDefault(t => t.Fassung.Unsicher is not null) is { } u ? (Status.NichtPruefbar, u.Fassung.Unsicher!)
+            : p.Art == Produkt.Windows && installationen.FirstOrDefault(i => !stand.Luecken.SelectMany(l => l.Fassungen).Any(f => Gilt(f, i) && f.Bereich.Bis.Beginn(3) == i.Version!.Beginn(3))) is { } build ? (Status.NichtPruefbar, build.Art.Length == 0 ? ArtFehlt : $"Build {build.Version!.Beginn(3)} steht nicht in der Sicherheitsliste")
             : p.NurBekannteZweige && installationen.Where(i => !Zweige(stand).Contains(i.Version!.Beginn(2))).MinBy(i => i.Version) is { } ohneAngabe ? (Status.NichtPruefbar, $"Zweig {ohneAngabe.Version!.Beginn(2)} steht nicht in der Sicherheitsliste")
             : offen > 0 ? (Status.NichtPruefbar, meldungen)
             : (Status.Erfuellt, sicher.Select(t => t.Luecke.Cve).Distinct().Count() switch { 0 => "", 1 => "1 Lücke, Korrektur noch in der Frist", var n => $"{n} Lücken, Korrektur noch in der Frist" });
@@ -123,7 +126,17 @@ public static partial class Programmpruefung
 
     private static HashSet<string> Zweige(Produktstand stand) => [.. stand.Luecken.SelectMany(l => l.Fassungen).Select(f => f.Bereich.Bis).Concat(stand.Neuste.Select(n => n.Version)).Select(v => v.Beginn(2))];
 
-    private static bool Gilt(Fassung f, Installation i) => f.Nur is null || Muster.Passt(f.Nur, i.Merkmal);
+    private const string ArtFehlt = "Ob Windows ein Server oder ein Arbeitsplatz ist, wurde nicht gelesen";
+
+    private static bool Gilt(Fassung f, Installation i) => f.Nur is null || Passt(f.Nur, i);
+
+    /// <summary>«Client» und «Server*» meinen die Art von Windows, alles andere die Version.</summary>
+    private static bool Passt(string nur, Installation i) => Muster.Passt(nur, MeintArt(nur) ? i.Art : i.Text);
+    private static bool MeintArt(string nur) => nur.StartsWith("Client", StringComparison.OrdinalIgnoreCase) || nur.StartsWith("Server", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Ist die Art von Windows nicht bekannt, bleibt offen, ob die Lücke dieses System betrifft.</summary>
+    private static Fassung? Programmfassung(Luecke l, Installation i) => l.Fassungen.FirstOrDefault(f => Gilt(f, i) && f.Bereich.Enthaelt(i.Version!))
+        ?? (i.Art.Length > 0 || l.Fassungen.FirstOrDefault(f => f.Nur is { } nur && MeintArt(nur) && f.Bereich.Enthaelt(i.Version!)) is not { } offen ? null : offen with { Unsicher = ArtFehlt });
 
     /// <summary>
     /// Microsoft nennt vereinzelt einen Bereich über mehrere Builds hinweg, sein Ende gehört dann zu einem fremden Build. Updates von Windows sind kumulativ:
@@ -170,7 +183,7 @@ public static partial class Programmpruefung
         var regel = new Regel(p.Id, $"{p.Name} hat bekannte Sicherheitslücken", Bereich, [Bewerter.Worker, Bewerter.Server], null, [], null, schwere, begruendung, massnahme,
             beleg?.Quelle ?? Verzeichnis, beleg?.StandDerQuelle ?? Einteilung, true) { Programm = new(p.Name, frist), Aufwand = Aufwand.Mittel, Schritte = Schritte(p, ab, image.Length > 0) };
         var grund = string.Join("; ", einzeln.Where(e => e.Status is Status.Abweichend or Status.Erfuellt && e.Grund.Length > 0).Select(e => e.Grund).Distinct().Order(StringComparer.Ordinal).Prepend(Bewerter.Luecken(einzeln)).Where(t => t.Length > 0));
-        if (einzeln.Length == 0) (status, grund) = (Status.NichtPruefbar, "ZIP «Worker» fehlt");
+        if (einzeln.Length == 0) (status, grund) = (Status.NichtPruefbar, "Kein Worker gelesen");
         return new(regel, status, Bewerter.Werte(einzeln), grund, Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln)
         {
             Luecken = luecken.Length == 0 ? null : [.. luecken.Take(HoechstensGenannt)], LueckenGesamt = luecken.Length, LueckenAusgenutzt = ausgenutzt, BehobenAb = ab,
@@ -193,7 +206,7 @@ public static partial class Programmpruefung
     private static string Neuste(IReadOnlyList<Treffer> treffer) => treffer.MaxBy(t => t.Fassung.Bereich.Bis)!.Fassung.BehobenAb;
 
     /// <summary>Jede betroffene Installation braucht die höchste ihrer behobenen Versionen. Bei mehreren Zweigen sind das mehrere.</summary>
-    private static string Ziel(IReadOnlyList<Treffer> treffer) => string.Join(" oder ", treffer.GroupBy(t => (t.Installation.Text, t.Installation.Merkmal))
+    private static string Ziel(IReadOnlyList<Treffer> treffer) => string.Join(" oder ", treffer.GroupBy(t => (t.Installation.Text, t.Installation.Art))
         .Select(g => g.MaxBy(t => t.Fassung.Bereich.Bis)!.Fassung).OrderBy(f => f.Bereich.Bis).Select(f => f.BehobenAb).Distinct(StringComparer.Ordinal));
 
     private static Programmzeile? Zeile(Produkt p, Befund[] befunde, Ergebnis e)
@@ -209,7 +222,7 @@ public static partial class Programmpruefung
     private static string[] Namen(IEnumerable<Befund> befunde, string modus) => [.. befunde.Where(b => b.System.Modus == modus).Select(b => b.System.System)];
 
     private static IEnumerable<Versionszeile> Neuer(Produkt p, Produktstand? stand, Befund[] befunde) => stand is null ? [] :
-        befunde.SelectMany(b => b.Installationen.Where(i => i.Version is not null).Select(i => (Befund: b, i.Text, i.Version, Neuste: stand.Neuste.FirstOrDefault(n => n.Nur is null || Muster.Passt(n.Nur, i.Merkmal))?.Version)))
+        befunde.SelectMany(b => b.Installationen.Where(i => i.Version is not null).Select(i => (Befund: b, i.Text, i.Version, Neuste: stand.Neuste.FirstOrDefault(n => n.Nur is null || Passt(n.Nur, i))?.Version)))
             .Where(x => x.Neuste is not null && x.Neuste.CompareTo(x.Version) > 0
                 // Das Paketverzeichnis hinkt manchmal nach
                 && !x.Befund.Treffer.Any(t => t.Installation.Text == x.Text && t.Fassung.Bereich.Bis.CompareTo(x.Neuste) > 0)).GroupBy(x => (x.Text, Neuste: x.Neuste!.ToString())).OrderBy(g => g.First().Version)
@@ -225,7 +238,7 @@ public static partial class Programmpruefung
             Produkt.Teams => s.Bereich("teams-edge").Feld("Teams").Texte(),
             _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).Select(x => p.VersionAusName && VersionImNamen().Match(x.Name) is { Success: true } m ? m.Value : x.Version),
         };
-        return texte.Select(t => t.Trim()).Distinct().Select(t => new Installation(t, Produktversion.Lies(t), p.Art == Produkt.Windows ? version.Feld("Windows").Feld("InstallationType").Text() : t));
+        return texte.Select(t => t.Trim()).Distinct().Select(t => new Installation(t, Produktversion.Lies(t), version.Feld("Windows").Feld("InstallationType").Text()));
     }
 
     [GeneratedRegex(@"(?<![\d.])\d+\.\d+\.\d+(?![\d.])")]
@@ -234,7 +247,9 @@ public static partial class Programmpruefung
     [GeneratedRegex(@"\(KB\d+\)", RegexOptions.IgnoreCase)]
     private static partial Regex Kbnummer();
 
-    private static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Muster.Passt(p.Hersteller!, hersteller)
+    private static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Heisst(p, name, hersteller);
+
+    private static bool Heisst(Produkt p, string name, string hersteller) => p.Hersteller is { } h && Muster.Passt(h, hersteller)
         && p.Erkennen.Any(m => Muster.Passt(m, name)) && !p.Ausser.Any(m => Muster.Passt(m, name));
 
     private static IEnumerable<(string Name, string Version, string Hersteller)> Programmliste(SystemDaten s) =>

@@ -10,10 +10,10 @@ public static partial class RegelLader
 {
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
-         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
+         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
     private static readonly string[] FelderHerkunft = ["richtlinie", "mdm"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
-    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "stand_der_quelle"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
@@ -32,6 +32,7 @@ public static partial class RegelLader
     {
         ["gleich"] = Vergleich.Gleich, ["mindestens"] = Vergleich.Mindestens, ["hoechstens"] = Vergleich.Hoechstens,
         ["enthaelt"] = Vergleich.Enthaelt, ["fehlt"] = Vergleich.Fehlt, ["anzahl"] = Vergleich.Anzahl,
+        ["fehlt_muster"] = Vergleich.FehltMuster, ["nur_muster"] = Vergleich.NurMuster,
     };
 
     private sealed class Ungueltig(string grund) : Exception(grund);
@@ -205,7 +206,8 @@ public static partial class RegelLader
             throw new Ungueltig($"{name} braucht genau einen Sollwert");
         if (vergleich == Vergleich.Anzahl && !AnzahlVorgabe().IsMatch(soll[0]))
             throw new Ungueltig("Sollwert für anzahl muss die Form 3, <=3 oder >=3 haben");
-        return new(pfade, vergleich, soll);
+        if (f.ContainsKey("ausser") && vergleich is not (Vergleich.FehltMuster or Vergleich.NurMuster)) throw new Ungueltig("Feld ausser passt nur zu fehlt_muster und nur_muster");
+        return new(pfade, vergleich, soll) { Ausser = Liste(f, "ausser") is { Count: > 0 } ausser ? ausser : null };
     }
 
     [GeneratedRegex(@"^(<=|>=)?[0-9]{1,6}\z")]

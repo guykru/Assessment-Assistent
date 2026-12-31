@@ -90,6 +90,21 @@ public sealed class ImportTests : IDisposable
         Assert.Equal([0, 1, 1, 1, 1], _importe.Daten(_id).Select(Wert));
     }
 
+    /// <summary>Neue Daten neben einer alten Bewertung wären ein Widerspruch: Der Import gilt ganz oder gar nicht.</summary>
+    [Fact]
+    public void Scheitert_die_Bewertung_bleibt_auch_der_alte_Stand()
+    {
+        Importiere(FuenfWorker());
+        var vorher = Zeilen();
+        var kaputt = new Regelsatz("1.0", [new Regel("DEF-001", "Titel", "defender", ["gibt-es-nicht"], new(["defender/Wert"], Vergleich.Gleich, ["1"]), [], null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/q", new(2026, 12, 26), false)], []);
+        var zip = SammlerZip.Lesen(new MemoryStream(Zip("Worker", 0, "CTX-W001").Bauen()));
+        Assert.Throws<ArgumentException>(() => _importe.Importieren(_id, zip, true, kaputt));
+        Assert.Equal(vorher, Zeilen());
+        Assert.All(_importe.Daten(_id), s => Assert.Equal(1, Wert(s)));
+        _importe.Importieren(_id, zip, true, kaputt with { Regeln = [] });
+        Assert.Equal(1, _test.Zahl("SELECT COUNT(*) FROM bewertung"));
+    }
+
     [Fact]
     public void Rueckfrage_nennt_Bereiche_die_beim_Ersetzen_wegfallen()
     {

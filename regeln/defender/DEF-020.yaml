@@ -11,13 +11,20 @@ nur_wenn:
     vergleich: gleich
     sollwert: Normal
   - pfad: version/Windows/Build
-    vergleich: mindestens
-    sollwert: 10.0.17763
+    # Windows vor Version 1709 und Windows Server 2016 kennen die Regel nicht. Windows Server 2012 R2 (Build 9600) kennt sie.
+    vergleich: fehlt_muster
+    sollwert:
+      - '10.0.9200*'
+      - '10.0.10240*'
+      - '10.0.10586*'
+      - '10.0.14393*'
+      - '10.0.15063*'
 schwere: mittel
 begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber ablegen. Sie gehört zu den drei Standardregeln von Microsoft. Auf der Stufe «Audit» protokolliert sie nur, auf «Warn» kann der Benutzer die Sperre umgehen.
-massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist.
+massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist. Windows Server 2012 R2 braucht dafür das neue Paket von Defender for Endpoint («modern unified solution»).
 schritte:
   - 'Die Regel «Block abuse of exploited vulnerable signed drivers» zuerst auf «Audit» stellen, mit der Kennung 56a863a9-875e-4185-98a7-b882c64b5ce5.'
+  - 'Windows Server 2012 R2 braucht dafür das neue Paket von Defender for Endpoint («modern unified solution»). Fehlt es, zuerst installieren.'
   - 'Einige Tage auswerten, ob ein benötigtes Programm einen betroffenen Treiber ablegt, zum Beispiel Werkzeuge für Hardware oder Monitoring.'
   - 'Für solche Programme eine neuere Version suchen und die Regel danach auf «Block» stellen.'
 risiko: 'Installationen mit einem betroffenen Treiber scheitern. Schon vorhandene Treiber blockiert die Regel nicht.'

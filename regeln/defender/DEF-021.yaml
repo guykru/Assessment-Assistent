@@ -1,0 +1,35 @@
+id: DEF-021
+titel: Ausschluss mit einer Benutzervariablen zeigt auf den falschen Ordner
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: defender/Einstellungen/ExclusionPath
+vergleich: fehlt_muster
+sollwert:
+  - '*%appdata%*'
+  - '*%localappdata%*'
+  - '*%userprofile%*'
+  - '*%temp%*'
+  - '*%tmp%*'
+# Microsoft empfiehlt diese Ausschlüsse für FSLogix: https://learn.microsoft.com/en-us/fslogix/overview-prerequisites (Stand 2026-12-12)
+ausser:
+  - '%TEMP%\*\*.VHD'
+  - '%TEMP%\*\*.VHDX'
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+schwere: mittel
+begruendung: Defender läuft unter dem Systemkonto. Variablen wie %APPDATA% oder %USERPROFILE% zeigen dort laut Microsoft auf das Profil des Systems oder auf C:\Windows\TEMP, nicht auf den Ordner des Benutzers. Der Ausschluss wirkt also nicht dort, wo er soll.
+massnahme: Klären, ob der Ausschluss noch nötig ist. Wenn ja, den genauen Pfad angeben, für alle Benutzer zum Beispiel mit «C:\Users\*\AppData» und dem Ordner des Programms. Sonst entfernen.
+schritte:
+  - 'Klären, welches Programm den Ausschluss braucht. Bisher wirkte er nicht im Profil der Benutzer, das Programm lief also ohne ihn.'
+  - 'Den Eintrag dort ändern, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Path Exclusions».'
+  - 'Fehlt ein Grund, den Eintrag entfernen. Sonst die Variable durch den genauen Pfad ersetzen, für alle Benutzer mit «*» anstelle des Benutzernamens, und den Grund festhalten.'
+risiko: 'Mit dem richtigen Pfad prüft Defender den Ordner bei allen Benutzern nicht mehr. Den Pfad deshalb so eng wie möglich fassen.'
+pruefbefehl: '(Get-MpPreference).ExclusionPath'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-exclusions-overview
+stand_der_quelle: 2026-12-29
+herkunft:
+  richtlinie: Exclusions\Paths
+  mdm: ExcludedPaths

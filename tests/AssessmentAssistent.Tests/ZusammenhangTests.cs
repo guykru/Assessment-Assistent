@@ -13,6 +13,7 @@ public sealed class ZusammenhangTests
     {
         private readonly List<object> _gruppen = [];
         private string? _start;
+        private string[] _doppelt = [];
         private static string[] Zeiten(string[] uhrzeiten) => [.. uhrzeiten.Select(u => $"2026-12-26T{(u.Length == 5 ? u + ":00" : u)}")];
 
         public Worker Am(string quelle, int id, string[] um, string programm = "", string code = "", string grund = "", string fund = "", string einstufung = "", int? anzahl = null)
@@ -26,12 +27,14 @@ public sealed class ZusammenhangTests
         public Worker NurGezaehlt(string quelle, int id, params string[] um) { _gruppen.Add(new { Quelle = quelle, Id = id, Stufe = "Fehler", Programm = "", Modul = "", Code = "", Textklasse = "", Anzahl = um.Length, Zeitpunkte = Zeiten(um) }); return this; }
         public Worker Gestartet(string um) { _start = $"2026-12-26T{um}:00"; return this; }
 
+        public Worker Doppelt(string stunde) { _doppelt = [$"2026-12-26T{stunde}:00:00"]; return this; }
+
         public SystemDaten Daten()
         {
             var ids = Satz.Regeln.Where(r => r.Ereignis is not null).SelectMany(r => r.Ereignis!.Ereignisse).Distinct();
             var ereignis = JsonSerializer.SerializeToElement(new
             {
-                TageGewaehlt = 14, LetzterStart = _start, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-01T08:00:00", TageGelesen = 14 } },
+                TageGewaehlt = 14, LetzterStart = _start, DoppelteStunden = _doppelt, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-01T08:00:00", TageGelesen = 14 } },
                 Quellen = ids.Select(e => new { e.Quelle, Protokoll = "System", Ids = new[] { e.Id }, Gelesen = true, Grund = "" }), Gruppen = _gruppen, Weitere = Array.Empty<object>(),
             });
             return new(name, "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new("gelesen", "", []) }, new Dictionary<string, JsonElement> { ["ereignis"] = ereignis });
@@ -69,6 +72,17 @@ public sealed class ZusammenhangTests
         Assert.Equal(treffer, bild?.Ausloeser.Sum(a => a.Treffer) ?? 0);
     }
 
+    /// <summary>Bei der Umstellung auf Winterzeit steht «02:05» für zwei verschiedene Zeitpunkte.</summary>
+    [Theory]
+    [InlineData("06", 0)]
+    [InlineData("07", 2)]
+    public void In_der_doppelten_Stunde_wird_nicht_verglichen(string stunde, int treffer)
+    {
+        var bild = Bild("EVT-050", W(1).Doppelt(stunde).Am(Citrix, 1022, ["06:10"]).Am(Netlogon, 5719, ["06:05"]), W(2).Doppelt(stunde).Am(Citrix, 1022, ["06:10"]).Am(Netlogon, 5719, ["06:05"]));
+        Assert.Equal(treffer, bild?.Ausloeser.Sum(a => a.Treffer) ?? 0);
+        Assert.Equal(treffer / 2, Ergebnis("EVT-050", W(1).Doppelt(stunde).Gestartet("06:01").Am(Citrix, 1022, ["06:04"])).Vorkommen!.Single().NachStart);
+    }
+
     [Fact]
     public void Anderer_Worker_zaehlt_nicht() => Assert.Null(Bild("EVT-050", W(1).Am(Citrix, 1022, ["06:04", "07:04"]), W(2).Am(Netlogon, 5719, ["06:02", "07:02"])));
 
@@ -77,6 +91,19 @@ public sealed class ZusammenhangTests
     {
         var a = Bild("EVT-050", W(1).Am(Citrix, 1022, ["06:04", "07:04"]).Am(Netlogon, 5719, ["06:02", "07:02"]), W(2).Am(Netlogon, 5719, ["06:02"]), W(3))!.Ausloeser.Single();
         Assert.Equal(["CTX-W003"], a.OhneBeide);
+    }
+
+    /// <summary>Ein abgewählter oder gescheiterter Bereich darf die Bewertung der ganzen Akte nicht abbrechen.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("EVT-020")]
+    public void Worker_ohne_gelesene_Ereignisse_bricht_nichts_ab(string? regel)
+    {
+        var ohne = new SystemDaten("CTX-W009", "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new(Bereichsstand.NichtGelesen, "Kein Zugriff", []) }, new Dictionary<string, JsonElement>());
+        var mit = regel is null ? W(1).Am(Citrix, 1022, ["06:04", "07:04"]).Am(Netlogon, 5719, ["06:02", "07:02"])
+            : W(1).Am(Kernel, 41, ["06:04", "07:04"]).Am("Microsoft-Windows-Resource-Exhaustion-Detector", 2004, ["06:02", "07:02"]);
+        var e = Bewerter.Bewerte(Satz, [mit.Daten(), W(3).Daten(), ohne], new()).Single(e => e.Regel.Id == (regel ?? "EVT-050"));
+        Assert.Equal(["CTX-W003"], Assert.Single(e.Zusammenhang!.Ausloeser).OhneBeide);
     }
 
     [Fact]
@@ -141,6 +168,7 @@ public sealed class ZusammenhangTests
     [InlineData(false, "1116 10:00", "1117 10:01 Zulassen")]
     [InlineData(false, "1116 10:00", "1117 10:01 Blockieren")]
     [InlineData(false, "1116 10:00", "1119 10:01 Entfernen")]
+    [InlineData(false, "1116 10:00", "1117 10:01 Quarantäne", "1119 10:01 Entfernen")]
     public void Fund_gilt_erst_nach_einer_gelungenen_Aktion_als_bereinigt(bool bereinigt, params string[] schritte)
     {
         var bild = Bild("EVT-040", MitFund(1, [.. schritte.Select(s => s.Split(' ')).Select(t => (int.Parse(t[0]), t[1], t.Length > 2 ? t[2] : ""))]))!;
@@ -198,6 +226,34 @@ public sealed class ZusammenhangTests
     {
         var v = Assert.Single(Ergebnis("EVT-020", W(1).Am(Kernel, 41, ["07:31"], grund: "Einschaltknopf").Am("EventLog", 6008, ["07:32"])).Vorkommen!);
         Assert.Equal((1, "Einschaltknopf"), (v.Anzahl, v.Grund));
+    }
+
+    private const string Fehler1000 = "Application Error", Net = ".NET Runtime", NichtGefunden = "System.IO.FileNotFoundException";
+
+    [Fact]
+    public void Absturz_nennt_den_NET_Fehler_kurz_davor()
+    {
+        var w = W(1).Am(Fehler1000, 1000, ["10:00:30", "11:00", "12:00"], "beispiel.exe", "0xE0434352").Am(Net, 1026, ["10:00:28", "11:01", "12:01:01"], "Beispiel.exe", NichtGefunden).Am(Net, 1026, ["12:00"], "anderes.exe", "System.Exception");
+        var v = Assert.Single(Ergebnis("EVT-001", w).Vorkommen!);
+        Assert.Equal((2, NichtGefunden), (v.Dotnet, v.Dotnetfehler)); // 12:01:01 liegt mehr als 1 Minute daneben
+        Assert.Equal((0, ""), Ergebnis("EVT-002", w).Vorkommen!.Select(x => (x.Dotnet, x.Dotnetfehler)).Single());
+    }
+
+    [Fact]
+    public void Doppelt_gemeldeter_Absturz_verweist_auf_den_anderen_Befund()
+    {
+        var e = Ergebnis("EVT-002", W(1).Am(Fehler1000, 1000, ["10:00", "11:00"], "beispiel.exe").Am(Net, 1026, ["10:00", "11:00"], "beispiel.exe", NichtGefunden), W(2));
+        Assert.Equal((Status.Erfuellt, "2-mal auf 1 Worker, steht bei «Programm stürzt ab»"), (e.Status, e.Gelesen));
+        Assert.Equal(["2-mal, steht bei «Programm stürzt ab»", "kein Ereignis"], e.Einzeln.Select(x => x.Gelesen));
+        var w = Assert.Single(e.Weggelassen!);
+        Assert.Equal((2, "CTX-W001", "EVT-001", "Programm stürzt ab", ""), (w.Anzahl, Assert.Single(w.Systeme), w.RegelId, w.Titel, w.Quelle));
+    }
+
+    [Fact]
+    public void Zu_langsamer_Dienst_loest_den_gescheiterten_Start_desselben_Dienstes_aus()
+    {
+        var a = Assert.Single(Bild("EVT-023", W(1).Am(Dienste, 7009, ["06:00", "07:00"], "Beispieldienst").Am(Dienste, 7000, ["06:01", "07:01"], "Beispieldienst", "1053"))!.Ausloeser);
+        Assert.Equal(("EVT-027", 2), (a.RegelId, a.Treffer));
     }
 
     [Fact]

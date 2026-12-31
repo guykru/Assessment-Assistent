@@ -17,7 +17,7 @@ massnahme: Netzwerkschutz zuerst im Überwachungsmodus einschalten. Auf Windows 
 schritte:
   - 'Prüfen, ob Echtzeitschutz, Verhaltensüberwachung und Cloudschutz eingeschaltet sind. Der Netzwerkschutz braucht alle drei.'
   - 'Unter «Windows-Komponenten > Microsoft Defender Antivirus > Microsoft Defender Exploit Guard > Network protection» die Richtlinie «Prevent users and apps from accessing dangerous websites» auf «Audit Mode» stellen.'
-  - 'Auf Windows Server zusätzlich AllowNetworkProtectionOnWinServer einschalten, auf Server 2016 auch AllowNetworkProtectionDownLevel. Sonst bleibt die Richtlinie ohne Wirkung.'
+  - 'Auf Windows Server zusätzlich AllowNetworkProtectionOnWinServer einschalten, auf Server 2016 und 2012 R2 auch AllowNetworkProtectionDownLevel. Sonst bleibt die Richtlinie ohne Wirkung.'
   - 'Ereignisse einige Tage auswerten und erst danach auf «Block» wechseln.'
 risiko: 'Auf Servern mit viel UDP wie DNS, Domänencontrollern, SQL und Exchange AllowDatagramProcessingOnWinServer auf «false» lassen, sonst leidet das Netzwerk.'
 pruefbefehl: 'Get-MpPreference | Select-Object EnableNetworkProtection, AllowNetworkProtectionOnWinServer, AllowNetworkProtectionDownLevel, AllowDatagramProcessingOnWinServer'

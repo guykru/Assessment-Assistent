@@ -4,9 +4,9 @@ namespace AssessmentAssistent.Start;
 
 /// <remarks>
 /// «Temporaer»: gleiche Version, aber macOS führt sie aus einem temporären Ordner aus. «FremderBenutzer»: Die App kennt den Code
-/// dieses Datenordners nicht. «Container»: Er hat einen eigenen Code und lässt sich nur von aussen beenden.
+/// dieses Datenordners nicht. «OhneNachweis»: Sie nennt sich so, weist sich aber nicht aus, wie 0.1.4 und älter. «Container»: Er hat einen eigenen Code und lässt sich nur von aussen beenden.
 /// </remarks>
-public enum Startlage { Frei, EigeneApp, AndereVersion, FremdesProgramm, Temporaer, FremderBenutzer, Container }
+public enum Startlage { Frei, EigeneApp, AndereVersion, OhneNachweis, FremdesProgramm, Temporaer, FremderBenutzer, Container }
 
 public interface ISystemzugriff
 {
@@ -29,7 +29,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
     {
         File.Delete(_grund);
         var lage = Pruefe();
-        if (lage is Startlage.AndereVersion or Startlage.Temporaer)
+        if (lage is Startlage.AndereVersion or Startlage.OhneNachweis or Startlage.Temporaer)
         {
             // Zum Beispiel nach dem Ersetzen der App auf dem Mac, während die alte noch läuft.
             system.BeendeAndere();
@@ -41,8 +41,8 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
             system.StarteDienst();
             lage = WarteAuf(Startlage.EigeneApp);
         }
-        // Den Code bekommt nur eine App, die sich ausgewiesen hat.
-        if (lage is Startlage.EigeneApp or Startlage.AndereVersion or Startlage.Container)
+        // Nur eine App, die sich ausgewiesen hat, öffnet sich von selbst. Ein fremdes Programm könnte die Startseite sonst vortäuschen.
+        if (lage is Startlage.EigeneApp or Startlage.AndereVersion)
         {
             system.OeffneBrowser(lage == Startlage.EigeneApp ? Anmeldeseite() : Programm.Adresse);
             return 0;
@@ -51,6 +51,10 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
             ? $"Port {Programm.Port} ist durch ein anderes Programm belegt. Beenden Sie es und starten Sie die App noch einmal."
             : lage == Startlage.FremderBenutzer
             ? "Die App läuft schon unter einem anderen Benutzer dieses Geräts. Beenden Sie sie dort in der App mit «App beenden» und starten Sie sie hier noch einmal."
+            : lage == Startlage.Container
+            ? $"Auf Port {Programm.Port} läuft die App in einem Container. Sie kann sich hier nicht ausweisen. Haben Sie ihn selbst gestartet, öffnen Sie im Browser {Programm.Adresse}. Sonst beenden Sie ihn und starten Sie die App noch einmal."
+            : lage == Startlage.OhneNachweis
+            ? $"Auf Port {Programm.Port} läuft ein Programm, das sich als diese App ausgibt, sich aber nicht ausweist. Vielleicht ist es eine alte Version. Beenden Sie es oder starten Sie das Gerät neu, und starten Sie die App noch einmal."
             : File.Exists(_grund) ? File.ReadAllText(_grund)
             : $"Einzelheiten stehen in der Datei {Path.Combine(datenordner, Protokoll.Dateiname)}."));
         return 1;

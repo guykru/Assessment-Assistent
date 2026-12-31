@@ -63,7 +63,7 @@ public static class Herkunft
         if (pruefung.Pfade[0].Split('/') is [_, "Einstellungen", var liste] && liste.StartsWith("Exclusion", StringComparison.Ordinal))
         {
             var (richtlinie, mdm) = (Texte(h, "AusschluesseRichtlinie").ToHashSet(StringComparer.OrdinalIgnoreCase), Texte(h, "AusschluesseMdm").ToHashSet(StringComparer.OrdinalIgnoreCase));
-            var treffer = (defender.TryGetProperty("Einstellungen", out var e) ? Texte(e, liste) : []).Where(t => pruefung.Sollwerte.Contains(t, StringComparer.OrdinalIgnoreCase));
+            var treffer = defender.TryGetProperty("Einstellungen", out var e) ? Pruefer.Unerwuenscht(pruefung, Liste(e, liste)) : [];
             return treffer.SelectMany(t => Arten(richtlinie.Contains(t), mdm.Contains(t), mdmBekannt: true).Select(a => (a, t)));
         }
         return Arten(Texte(h, "Richtlinie").Any(n => namen.Richtlinie.Contains(n, StringComparer.OrdinalIgnoreCase)), Texte(h, "Mdm").Any(n => namen.Mdm.Contains(n, StringComparer.OrdinalIgnoreCase)), namen.Mdm.Count > 0)

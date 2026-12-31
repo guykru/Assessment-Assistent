@@ -70,16 +70,30 @@ public sealed class StarterTests : IDisposable
     {
         var system = new Nachgestellt(Startlage.AndereVersion);
         Assert.Equal(0, Starte(system));
-        Assert.Equal(["beenden", "http://127.0.0.1:5090"], system.Ablauf); // ohne Code: Sie hat sich nicht ausgewiesen
+        Assert.Equal(["beenden", "http://127.0.0.1:5090"], system.Ablauf); // ohne Code, sie fragt selbst danach
     }
 
-    /// <summary>Der Container hat einen eigenen Code. Seine Seite fragt danach.</summary>
+    /// <summary>Auf Geräten mit mehreren Benutzern könnte ein fremdes Programm die Startseite vortäuschen.</summary>
+    [Fact]
+    public void Ohne_Nachweis_oeffnet_sich_nur_der_Hinweis()
+    {
+        var system = new Nachgestellt(Startlage.OhneNachweis);
+        Assert.Equal(1, Starte(system));
+        Assert.Contains("sich aber nicht ausweist", Fehlerseite(system));
+        Assert.Equal(["beenden"], system.Ablauf[..^1]);
+        system = new Nachgestellt(Startlage.OhneNachweis, Startlage.Frei, Startlage.EigeneApp); // 0.1.4 lässt sich beenden
+        Assert.Equal(0, Starte(system));
+        Assert.Equal(["beenden", "dienst", Oeffnen], system.Ablauf);
+    }
+
+    /// <summary>Der Container hat einen eigenen Code und kann sich dem Starter nicht ausweisen. Ob es der eigene ist, weiss nur der Benutzer.</summary>
     [Fact]
     public void Container_auf_dem_Port()
     {
         var system = new Nachgestellt(Startlage.Container);
-        Assert.Equal(0, Starte(system));
-        Assert.Equal(["http://127.0.0.1:5090"], system.Ablauf);
+        Assert.Equal(1, Starte(system));
+        Assert.Contains("öffnen Sie im Browser http://127.0.0.1:5090", Fehlerseite(system));
+        Assert.Single(system.Ablauf);
     }
 
     [Fact]
@@ -195,7 +209,7 @@ public sealed class StarterTests : IDisposable
         Assert.Equal(Startlage.Temporaer, await LageBei(eigene.Replace("}", ",\"temporaer\":true}")));
         Assert.Equal(Startlage.AndereVersion, await LageBei("""{"app":"assessment-assistent","version":"99.0.0","nachweis":"RICHTIG"}"""));
         // Die 0.1.4 kennt den Nachweis noch nicht
-        Assert.Equal(Startlage.AndereVersion, await LageBei($$"""{"app":"assessment-assistent","version":"{{Programm.Version}}"}"""));
+        Assert.Equal(Startlage.OhneNachweis, await LageBei($$"""{"app":"assessment-assistent","version":"{{Programm.Version}}"}"""));
         foreach (var version in new[] { Programm.Version, "99.0.0" })
             Assert.Equal(Startlage.FremderBenutzer, await LageBei($$"""{"app":"assessment-assistent","version":"{{version}}","nachweis":"falsch"}"""));
         Assert.Equal(Startlage.Container, await LageBei(eigene.Replace("RICHTIG", "falsch").Replace("}", ",\"imContainer\":true}")));

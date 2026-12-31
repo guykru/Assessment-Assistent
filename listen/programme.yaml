@@ -14,6 +14,9 @@ programme:
   - id: PRG-002
     name: Microsoft 365 Apps
     art: office
+    # Nur damit es nicht zusätzlich unter «Nicht geprüft» steht. Erkannt wird es an seiner eigenen Angabe.
+    erkennen: ["Microsoft 365 Apps *", "Microsoft Office 365 *"]
+    hersteller: "Microsoft*"
     weg: von-hand
     cve:
       aussteller: [microsoft]
@@ -215,6 +218,7 @@ programme:
     ausser: ["Java Auto Updater"]
     hersteller: "Oracle*"
     weg: von-hand
+    nur_bekannte_zweige: true
     cve:
       aussteller: [oracle]
       hersteller: ["Oracle*"]

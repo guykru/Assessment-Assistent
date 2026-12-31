@@ -18,7 +18,8 @@ public sealed record Importzeile(long Id, string Modus, IReadOnlyList<Importsyst
 public sealed class Importe(Datenbank db)
 {
     /// <summary>Übernimmt ein ZIP ganz oder gar nicht. Von jedem System gilt nur der zuletzt importierte Stand, als Verwaltungsserver und als Worker oder Server getrennt.</summary>
-    public Importergebnis Importieren(long akteId, ZipInhalt zip, bool ersetzen) => db.Schreiben(v =>
+    /// <param name="satz">Bewertet im selben Schritt neu: Scheitert das, bleibt auch der alte Stand der Daten.</param>
+    public Importergebnis Importieren(long akteId, ZipInhalt zip, bool ersetzen, Regelsatz? satz = null) => db.Schreiben(v =>
     {
         var akte = Aktenablage.Hole(v, akteId);
         if (akte.Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen. Es lässt sich nichts mehr importieren.");
@@ -35,6 +36,8 @@ public sealed class Importe(Datenbank db)
         Speichern(v, akteId, zip);
 
         var modi = FuehreNach(v, akte);
+        // Ohne Worker gäbe es fast nur Lücken zu zeigen
+        if (satz is not null && modi.Contains("Worker")) Bewertungen.Bewerten(v, akteId, satz);
         return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
             [.. SammlerZip.Modi.Except(modi)], akte.Name, namen);
     });
@@ -89,8 +92,12 @@ public sealed class Importe(Datenbank db)
         db.Bereinigen();
     }
 
-    /// <summary>Nach dem Ersetzen dürfen die alten Daten auch in freien Seiten und im Protokoll der Datenbank nicht liegen bleiben.</summary>
-    public void BereinigeNachErsetzen() => db.Bereinigen();
+    /// <summary>Nach dem Ersetzen dürfen die alten Daten weder in freien Seiten und im Protokoll der Datenbank noch in der Kopie vom letzten Update liegen bleiben.</summary>
+    public void BereinigeNachErsetzen()
+    {
+        db.EntferneSicherung();
+        db.Bereinigen();
+    }
 
     private static Akte Pruefe(SqliteConnection v, long akteId, long nr)
     {

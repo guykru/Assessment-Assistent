@@ -7,13 +7,13 @@ async function seiteBericht(_, id) {
   const { akte, zahlen } = b, meldung = h('div'), offen = akte.stand !== 'Abgeschlossen';
   const kopf = h('div', { class: 'reihe' }, h('h1', null, 'Bericht'), h('span', { class: 'leise' }, h('a', { href: `#/akte/${id}` }, akte.name)),
     h('span', { class: 'leise' }, [STAND[akte.stand], akte.datenVom && `Daten vom ${datum(akte.datenVom)}`, b.regelstand && `Regelstand ${b.regelstand}`].filter(Boolean).join(' · ')));
-  if (!zahlen) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt das ZIP «Worker».'));
+  if (!zahlen) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Noch nicht bewertet. Dafür fehlt ein gelesener Worker.'));
 
   const zeile = (text, wert, filter) => h(filter ? 'a' : 'div', { class: 'zeile', href: filter && befundadresse(id, filter) }, h('span', null, text), ' ', h('span', { class: filter && 'wert' }, wert));
   const abweichungen = zahlen.hoch + zahlen.mittel + zahlen.tief;
   const schliesse = abgeschlossen => e => versuche(meldung, async () => { await api(`akten/${id}/abschluss`, 'PUT', { abgeschlossen }); await zeige(); }, e.currentTarget);
 
-  return h('div', null, kopf, regelhinweis(regeln.fehler), h('div', { class: 'spalten zwei' },
+  return h('div', null, kopf, regelhinweis(regeln.fehler), veraltethinweis(b, akte), h('div', { class: 'spalten zwei' },
     berichtskarte(id, 'eine-seite', 'Eine Seite', 'Die gewählten Befunde für das erste Gespräch.', b.eineSeite,
       b.gewaehlt.map((x, i) => zeile(`${i + 1}. ${x.titel}`, schwere(x.schwere))), offen && h('a', { href: `#/akte/${id}/befunde` }, 'Auswahl ändern')),
     berichtskarte(id, 'voll', 'Voller Bericht', 'Alle Befunde nach Bereich, mit Quellen und Lücken.', b.voll, [

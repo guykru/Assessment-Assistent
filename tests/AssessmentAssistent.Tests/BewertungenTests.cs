@@ -104,7 +104,9 @@ public sealed class BewertungenTests : IDisposable
             {
                 var c = app.Client();
                 id = await AkteMitImport(c);
-                vorher = (await Befunde(c, id)).GetRawText();
+                var alt = await Befunde(c, id);
+                Assert.Equal(JsonValueKind.Null, alt.GetProperty("veraltet").ValueKind);
+                vorher = alt.GetProperty("befunde").GetRawText();
             }
 
             Regel("DEF-001", "defender", "B", "hoch", titel: "Neuer Titel");
@@ -113,10 +115,15 @@ public sealed class BewertungenTests : IDisposable
             await using (var app = new AppFactory { Regelordner = _ordner, Ordner = daten, OrdnerBehalten = true })
             {
                 var c = app.Client();
-                Assert.Equal(vorher, (await Befunde(c, id)).GetRawText());
+                var bisher = await Befunde(c, id);
+                Assert.Equal(("1.0", vorher), (bisher.GetProperty("regelstand").GetString(), bisher.GetProperty("befunde").GetRawText()));
+                const string hinweis = "Seit dieser Bewertung haben sich die Regeln geändert (Stand 1.0, jetzt 1.1).";
+                Assert.Equal(hinweis, bisher.GetProperty("veraltet").GetString());
+                Assert.Equal(hinweis, (await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/berichte")).GetProperty("veraltet").GetString());
                 (await c.PostAsync($"/api/akten/{id}/bewerten", null)).EnsureSuccessStatusCode();
                 var neu = await Befunde(c, id);
                 Assert.Equal("1.1", neu.GetProperty("regelstand").GetString());
+                Assert.Equal(JsonValueKind.Null, neu.GetProperty("veraltet").ValueKind);
                 var erster = neu.GetProperty("befunde")[0];
                 Assert.Equal(("Neuer Titel", "Abweichend"), (erster.GetProperty("regel").GetProperty("titel").GetString(), erster.GetProperty("status").GetString()));
             }
@@ -147,6 +154,21 @@ public sealed class BewertungenTests : IDisposable
         var vorher = _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256;
         Regel("DEF-001", "defender", "A", "hoch", titel: "Neuer Titel");
         Assert.NotEqual(vorher, _bewertungen.Bewerten(_id, RegelLader.Laden(_ordner)).RegelnSha256);
+    }
+
+    [Fact]
+    public void Neuere_Sicherheitsliste_macht_die_Bewertung_veraltet()
+    {
+        Importiere();
+        static Sicherheit.Sicherheitsliste Vom(int tag) => new(1, new(2026, 12, tag, 9, 0, 0, DateTimeKind.Utc), "Erfunden", []);
+        var satz = RegelLader.Laden(_ordner);
+        Regelsatz Mit(Sicherheit.Sicherheitsliste? l) => satz with { Programme = new([], l, l is null ? null : $"{l.Erstellt:dd}") };
+        var b = _bewertungen.Bewerten(_id, Mit(Vom(20)));
+        Assert.Null(Bewertungen.Veraltet(b, Mit(Vom(20))));
+        Assert.Null(Bewertungen.Veraltet(b, Mit(null))); // nichts Neueres da
+        Assert.Null(Bewertungen.Veraltet(b, Mit(Vom(19))));
+        Assert.Equal("Seit dieser Bewertung gibt es eine neuere Sicherheitsliste (vom 21.12.2026).", Bewertungen.Veraltet(b, Mit(Vom(21))));
+        Assert.Equal("Seit dieser Bewertung haben sich die Regeln geändert und gibt es eine neuere Sicherheitsliste (vom 21.12.2026).", Bewertungen.Veraltet(b with { RegelnSha256 = "" }, Mit(Vom(21))));
     }
 
     [Fact]
@@ -240,7 +262,7 @@ public sealed class BewertungenTests : IDisposable
         await using var app = new AppFactory();
         var r = await app.Client().GetFromJsonAsync<JsonElement>("/api/regeln");
         var regeln = r.GetProperty("regeln").EnumerateArray().ToDictionary(x => x.GetProperty("id").GetString()!);
-        Assert.Equal((114, 114), (r.GetProperty("anzahl").GetInt32(), regeln.Count));
+        Assert.Equal((120, 120), (r.GetProperty("anzahl").GetInt32(), regeln.Count));
         string? Text(string id, string feld) => regeln[id].GetProperty(feld).GetString();
         Assert.Equal(("defender", "Hoch", "höchstens 3"), (Text("DEF-018", "bereich"), Text("DEF-018", "schwere"), Text("DEF-018", "vorgabe")));
         Assert.StartsWith("https://learn.microsoft.com/", Text("DEF-018", "quelle"));

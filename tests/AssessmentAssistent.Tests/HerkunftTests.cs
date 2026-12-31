@@ -58,6 +58,16 @@ public sealed class HerkunftTests
         Assert.Equal(@"Richtlinie W1: C:\Temp | Lokal W1: C:\", Orte(e));
     }
 
+    /// <summary>Regeln mit Mustern nennen dieselben Einträge wie der Befund, nicht das Muster und nicht die Ausnahmen.</summary>
+    [Fact]
+    public void Ausschluesse_nach_Muster()
+    {
+        var pfade = Befund("DEF-022", Worker("W1", new { ExclusionPath = new[] { @"C:\Temp\beispiel", @"C:\Windows\Temp\a.log", @"%windir%\TEMP\*\*.VHD", @"D:\Daten" } }, ausRichtlinie: [@"C:\Temp\beispiel"]));
+        Assert.Equal(@"Richtlinie W1: C:\Temp\beispiel | Lokal W1: C:\Windows\Temp\a.log", Orte(pfade));
+        var programme = Befund("DEF-023", Worker("W1", new { ExclusionProcess = new[] { "beispiel.exe", @"C:\Beispiel\a.exe", "frxsvc.exe" } }, ausMdm: ["beispiel.exe"]));
+        Assert.Equal("Mdm W1: beispiel.exe", Orte(programme));
+    }
+
     [Fact]
     public void Nur_abweichende_Systeme()
     {

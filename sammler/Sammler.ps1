@@ -62,6 +62,9 @@ param(
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
 $script:Version = '1.12'
+# PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
+# «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
+if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -486,12 +489,20 @@ function Get-Stufe($Level) {
 
 # Ohne lesbaren ältesten Eintrag gilt ein Protokoll als nicht lesbar:
 # Windows meldet fehlende Rechte teils als «keine Ereignisse».
+# Das erste Ereignis einer Abfrage. Kann Windows dessen Text nicht darstellen, kommt es trotzdem: Der Text wird nie gebraucht.
+function Get-ErstesEreignis([hashtable]$Abfrage) {
+    $fehler = @(); $e = @(Get-WinEvent @Abfrage -MaxEvents 1 -ErrorAction SilentlyContinue -ErrorVariable fehler)
+    if ($e.Count) { return $e[0] }
+    foreach ($f in $fehler) { if ("$($f.FullyQualifiedErrorId)" -notmatch 'NoEventMessage') { throw $f } }
+    $null
+}
+
 function Get-Protokollstand([string]$Name, [hashtable]$Ziel) {
     $r = @{ Name = $Name; Lesbar = $false; Grund = ''; Aeltester = $null }
     try { $l = Get-WinEvent @Ziel -ListLog $Name }
     catch { $r.Grund = Get-Grund $_; return $r }
     if ($l.IsEnabled -eq $false) { $r.Grund = 'Protokoll ist ausgeschaltet'; return $r }
-    try { $r.Aeltester = (Get-WinEvent @Ziel -LogName $Name -MaxEvents 1 -Oldest).TimeCreated; $r.Lesbar = $true }
+    try { $r.Aeltester = (Get-ErstesEreignis ($Ziel + @{ LogName = $Name; Oldest = $true })).TimeCreated; $r.Lesbar = $true }
     catch {
         if ("$($_.FullyQualifiedErrorId)" -notmatch 'NoMatchingEventsFound') { $r.Grund = Get-Grund $_ }
         elseif ($l.RecordCount -eq 0) { $r.Lesbar = $true }
@@ -512,7 +523,7 @@ function Get-LetzterStart([hashtable]$Ziel) {
     try {
         if ($Ziel.Count -eq 0) { return (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime }
         # 6005: Der Ereignisprotokolldienst wurde gestartet, also kurz nach dem Start des Systems
-        (Get-WinEvent @Ziel -LogName 'System' -FilterXPath "*[System[Provider[@Name='EventLog'] and EventID=6005]]" -MaxEvents 1).TimeCreated
+        (Get-ErstesEreignis ($Ziel + @{ LogName = 'System'; FilterXPath = "*[System[Provider[@Name='EventLog'] and EventID=6005]]" })).TimeCreated
     }
     catch { $null }
 }
@@ -525,7 +536,7 @@ function Get-StartNachLuecke($Start, $System, [int]$Tage, [hashtable]$Ziel) {
     if (-not $Start -or $Start -lt $jetzt.AddDays(-1 * $Tage) -or -not $System.Lesbar -or -not $System.Aeltester -or $System.Aeltester -ge $Start) { return $null }
     # Die ersten Einträge eines Starts entstehen kurz vor dem gemeldeten Zeitpunkt
     $bis = [long]($jetzt - $Start).TotalMilliseconds + 600000; $von = $bis + 86400000
-    try { $null = Get-WinEvent @Ziel -LogName 'System' -FilterXPath "*[System[TimeCreated[timediff(@SystemTime) >= $bis and timediff(@SystemTime) <= $von]]]" -MaxEvents 1; $null }
+    try { $null = Get-ErstesEreignis ($Ziel + @{ LogName = 'System'; FilterXPath = "*[System[TimeCreated[timediff(@SystemTime) >= $bis and timediff(@SystemTime) <= $von]]]" }); $null }
     catch { if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $Start } else { $null } }
 }
 
@@ -560,9 +571,11 @@ function Get-Feldwert($Ereignis, [string]$Name) {
 
 function Get-Dienstfehler($Wert) { if ("$Wert" -match '^%%(\d{1,5})$') { return $Matches[1] }; '' }
 
-# Die Nummern der Stufen sind nicht eindeutig dokumentiert, deshalb der Name. Unbekannte Namen bleiben leer.
-function Get-Fundstufe([string]$Name) {
+# Der Name der Stufe steht in der Sprache von Windows. In anderen Sprachen als Deutsch und Englisch hilft die Nummer.
+# Microsoft dokumentiert die 4 einmal als «High» und einmal als «Severe»: Sie gilt als «hoch», also mindestens so schwer.
+function Get-Fundstufe([string]$Name, [string]$Nummer) {
     switch -Regex ($Name) { '^(Low|Niedrig)$' { return 'niedrig' } '^(Moderate|Mittel)$' { return 'mittel' } '^(High|Hoch)$' { return 'hoch' } '^(Severe|Schwerwiegend)$' { return 'schwerwiegend' } }
+    switch ($Nummer) { '1' { return 'niedrig' } '2' { return 'mittel' } '3' { return 'hoch' } '4' { return 'hoch' } '5' { return 'schwerwiegend' } }
     ''
 }
 # Nummern laut Microsoft, Klasse MSFT_MpPreference
@@ -579,6 +592,19 @@ function Get-Abschaltgrund([string]$Text) {
     if ($t -match '(?i)crash|absturz|abgestürzt') { return 'Absturz' }
     if ($t -match '(?i)slow|langsam') { return 'langsam' }
     'nicht eingeordnet'
+}
+
+# Datei und Ladezeit eines Add-ins. Outlook schreibt die Bezeichnungen in seiner Sprache, deshalb entscheidet der Wert.
+function Get-Addinangaben([string]$Text) {
+    $a = @{ Pfad = ''; Ms = 0 }
+    foreach ($zeile in $Text -split '\r?\n') {
+        if ($zeile -match '(?i)^\s*Name\s*:') { continue }
+        if ($zeile -match '(?i)\([^)]*mil+i[^)]*\)\s*:\s*(\d{1,9})\s*$' -or $zeile -match '(?i)^\s*(?:Boot Time|Time Taken)[^:]*:\s*(\d{1,9})') { $a.Ms = [int]$Matches[1]; continue }
+        if ($zeile -notmatch '^[^:]{1,60}:\s*(.+?)\s*$') { continue }
+        $wert = $Matches[1] -replace '"', '' -replace '\|vstolocal$', ''
+        if (-not $a.Pfad -and $wert -match '(?i)^(?:[a-z]:\\|\\\\|%\w+%\\|file:/)|\.(?:dll|exe|ocx|vsto|manifest)$') { $a.Pfad = $wert }
+    }
+    $a
 }
 
 # Liefert zu einem Ereignis eine oder mehrere Zeilen mit bereinigten Feldern. Freitext wird nie übernommen.
@@ -637,15 +663,15 @@ function Get-Zeilen($Ereignis, [string]$Art) {
                 2003 { $z.Grund = 'Engine' }
                 3002 { if ("$(Get-Feldwert $Ereignis 'Feature Name')" -match '^[\w ,-]{1,60}$') { $z.Name = Get-Bereinigt $Matches[0] } }
                 5013 {
-                    # «Schlüssel\Name = Wert». Ein Ausschluss trägt den Pfad im Namen.
+                    # «Schlüssel\Name = Wert». Ausschlüsse, geschützte Ordner und erlaubte Programme tragen einen Pfad im Namen.
                     $wert = "$(Get-Feldwert $Ereignis 'Value')"
                     if ($wert -match '(?i)exclusion') { $z.Name = 'Ausschluss' }
-                    elseif ($wert -match '^HK[^=]*\\(\w+)\s*=') { $z.Name = $Matches[1] }
+                    elseif ($wert -match '^HK[^=:%]*[^=:%\\]\\(\w+)\s*=' -and $wert -notmatch '(?i)folders\\|applications\\|^[^=]*\\\\') { $z.Name = $Matches[1] }
                 }
                 { $_ -in 1008, 1116, 1117, 1118, 1119 } {
                     # So benennt Microsoft einen Fund: «Art:Plattform/Familie». Alles andere könnte ein Pfad sein.
                     if ("$(Get-Feldwert $Ereignis 'Threat Name')" -match '^[A-Za-z]{3,}:\w+/[\w.!@&#-]+$') { $z.Name = $Matches[0] }
-                    $z.Einstufung = Get-Fundstufe "$(Get-Feldwert $Ereignis 'Severity Name')"
+                    $z.Einstufung = Get-Fundstufe "$(Get-Feldwert $Ereignis 'Severity Name')" "$(Get-Feldwert $Ereignis 'Severity ID')"
                     if ($Ereignis.Id -ne 1116) {
                         $aktion = Get-Feldwert $Ereignis 'Action ID'; if ($null -eq $aktion) { $aktion = Get-Feldwert $Ereignis 'Cleaning Action Index' }
                         if ($null -ne $aktion) { $z.Grund = Get-Fundaktion "$aktion" }
@@ -672,13 +698,14 @@ function Get-Zeilen($Ereignis, [string]$Art) {
             # Bei 45 steht der Name vor dem ProgID, bei 59 danach
             $namensmuster = '(?im)^\s*Name\s*:\s*([^\r\n]+)'; $davor = $abschnitte[0] -match $namensmuster; $nr = -1
             foreach ($teil in $teile) {
-                $nr++; $name = ''; $pfad = ''; $grund = ''
+                $nr++; $name = ''; $grund = ''
                 $beiName = $teil; if ($davor) { $beiName = $abschnitte[$nr] }
                 if ($beiName -match $namensmuster) { $name = Get-Bereinigt $Matches[1].Trim() }
-                if ($teil -match '(?im)^\s*Location\s*:\s*([^\r\n]+)') { $pfad = $Matches[1].Trim() }
+                # Bei 45 folgt schon der Name des nächsten Add-ins
+                $eigen = $teil; if ($davor) { $eigen = @($teil -split '(?im)^\s*Name\s*:')[0] }
+                $angaben = Get-Addinangaben $eigen; $pfad = $angaben.Pfad
                 if ($Ereignis.Id -eq 59) { $grund = Get-Abschaltgrund $teil }
-                $ms = 0; if ($teil -match '(?im)^\s*(Boot Time|Time Taken)[^:\r\n]*:\s*(\d{1,9})') { $ms = [int]$Matches[2] }
-                @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $ms
+                @{ Programm = (Get-Bereinigt ($teil -replace '(?s)[\r\n].*$', '').Trim()); Modul = ''; Code = ''; Textklasse = ''; Ms = $angaben.Ms
                     ProgrammVersion = ''; ModulVersion = ''; Name = $name; Datei = Get-Dateiname $pfad; Grund = $grund; Pfad = $pfad; Einstufung = '' }
             }
             return
@@ -701,22 +728,44 @@ function Get-Addindateien([string[]]$Pfade) {
 }
 
 # Liest ein Protokoll und ruft pro Ereignis $Aktion auf. Liefert Anzahl und Grund einer Lücke.
-function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung, [int]$Tage, [int]$Max, [scriptblock]$Aktion) {
-    $r = @{ Anzahl = 0; Grund = ''; Leer = $false }
+# Was vor $Seit liegt, stammt aus dem Abbild und zählt nur unter «Vorher»: Sonst käme es auf jedem Worker nochmals vor.
+function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung, [int]$Tage, [int]$Max, $Seit, [scriptblock]$Aktion) {
+    $r = @{ Anzahl = 0; Grund = ''; Leer = $false; Vorher = 0; Unlesbar = 0 }; $fehler = @(); $gelesen = 0
     $xpath = "*[System[$Bedingung and TimeCreated[timediff(@SystemTime) <= $([long]$Tage * 86400000)]]]"
+    # Die ersten Einträge eines Starts entstehen kurz vor dem gemeldeten Zeitpunkt
+    $grenze = $null; if ($Seit) { $grenze = $Seit.AddDays(-10 / 1440) }
     try {
-        Get-WinEvent @Ziel -LogName $Protokoll -FilterXPath $xpath -MaxEvents $Max | ForEach-Object {
-            $r.Anzahl++
+        # Ein einzelnes Ereignis, das Windows nicht darstellen kann, darf das Lesen nicht beenden
+        Get-WinEvent @Ziel -LogName $Protokoll -FilterXPath $xpath -MaxEvents $Max -ErrorAction SilentlyContinue -ErrorVariable fehler | ForEach-Object {
+            $gelesen++
             # Das Fenster bleibt auch bei Tausenden Einträgen bedienbar
-            if ($r.Anzahl % 200 -eq 0) { Send-Fortschritt "Zählt Einträge in «$Protokoll»" }
-            & $Aktion $_
+            if ($gelesen % 200 -eq 0) { Send-Fortschritt "Zählt Einträge in «$Protokoll»" }
+            if ($grenze -and $_.TimeCreated -lt $grenze) { $r.Vorher++ }
+            else {
+                $r.Anzahl++
+                try { & $Aktion $_ } catch { $r.Unlesbar++ }
+            }
         }
-        if ($r.Anzahl -ge $Max) { $r.Grund = "Abgeschnitten nach $Max Einträgen" }
     }
-    catch {
-        if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $r.Leer = $true } else { $r.Grund = Get-Grund $_ }
+    catch { $fehler = @($_) }
+    # Fehlt nur der Text eines Ereignisses, kommt es trotzdem mit allen Feldern
+    foreach ($f in $fehler) {
+        $id = "$($f.FullyQualifiedErrorId)"
+        if ($id -match 'NoEventMessage') { continue }
+        if ($id -match 'NoMatchingEventsFound') { $r.Leer = $true } elseif (-not $r.Grund) { $r.Grund = Get-Grund $f }
     }
+    if (-not $r.Grund -and $gelesen -ge $Max) { $r.Grund = "Abgeschnitten nach $Max Einträgen" }
+    if (-not $r.Grund -and $r.Unlesbar) { $r.Grund = "$($r.Unlesbar) von $($r.Anzahl) Ereignissen nicht verständlich" }
     $r
+}
+
+# Bei der Umstellung auf Winterzeit kommt eine Stunde zweimal vor. Zeiten darin lassen sich nicht vergleichen.
+function Get-DoppelteStunden([datetime]$Von, [datetime]$Bis) {
+    $u = $Von.ToUniversalTime(); $ende = $Bis.ToUniversalTime(); $davor = ''
+    while ($u -le $ende) {
+        $stunde = $u.ToLocalTime().ToString('yyyy-MM-ddTHH'); if ($stunde -eq $davor) { "${stunde}:00:00" }
+        $davor = $stunde; $u = $u.AddDays(1 / 24)
+    }
 }
 
 function Read-Ereignis([int]$Tage, [string]$Computer) {
@@ -743,7 +792,9 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     if (-not $lesbar) { return New-NichtGelesen ($luecken -join '. ') }
     # Ein Worker kann als Name und als Adresse in der Liste stehen. Das neuste Ereignis nennt seinen Namen, ältere evtl. noch den des Images.
     $heisst = ''
-    if ($Computer) { try { $heisst = Get-Systemname (Get-WinEvent @ziel -LogName $lesbar[0].Name -MaxEvents 1).MachineName } catch { $heisst = '' } }
+    if ($Computer) { try { $heisst = Get-Systemname (Get-ErstesEreignis ($ziel + @{ LogName = $lesbar[0].Name })).MachineName } catch { $heisst = '' } }
+
+    $start = Get-LetzterStart $ziel; $seit = Get-StartNachLuecke $start $staende['System'] $Tage $ziel; $vorher = @{}
 
     foreach ($q in $script:Ereignisliste) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
@@ -754,7 +805,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
 
         $bedingung = "Provider[@Name='$($q.Quelle)'] and (" + (@($q.Ids | ForEach-Object { "EventID=$_" }) -join ' or ') + ')'
         if ($q.NurFehler) { $bedingung += ' and Level=2' }
-        $r = Read-Protokoll $ziel $q.Protokoll $bedingung $Tage $script:MaxProQuelle {
+        $r = Read-Protokoll $ziel $q.Protokoll $bedingung $Tage $script:MaxProQuelle $seit {
             param($e)
             $stufe = Get-Stufe $e.Level
             foreach ($z in @(Get-Zeilen $e $q.Art)) {
@@ -779,14 +830,14 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
                 if ("$($e.UserId)" -match '^S-1-(5-21|12-1)-') { $benutzer[$k]["$($e.UserId)"] = 1; $g.AnzahlBenutzer = $benutzer[$k].Count }
             }
         }
-        $anzahl += $r.Anzahl
+        $anzahl += $r.Anzahl; $vorher[$q.Protokoll] += $r.Vorher
         if ($r.Leer) {
             # Null Ereignisse zählen nur, wenn es die Quelle auf diesem System gibt
             try { $null = Get-WinEvent @ziel -ListProvider $q.Quelle }
             catch { $eintrag.Gelesen = $false; $eintrag.Grund = 'Quelle auf diesem System nicht vorhanden' }
         }
         elseif ($r.Grund) {
-            $eintrag.Gelesen = $r.Grund -like 'Abgeschnitten*'; $eintrag.Grund = $r.Grund
+            $eintrag.Gelesen = $r.Grund -match '^Abgeschnitten|nicht verständlich$'; $eintrag.Grund = $r.Grund
             $luecken += "$($q.Quelle): $($r.Grund)"
         }
     }
@@ -797,7 +848,7 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
         if (-not $s.Lesbar) { continue }
         Send-Fortschritt "Zählt Warnungen und Fehler in «$($s.Name)»"
-        $r = Read-Protokoll $ziel $s.Name '(Level=1 or Level=2 or Level=3)' $Tage $script:MaxWeitere {
+        $r = Read-Protokoll $ziel $s.Name '(Level=1 or Level=2 or Level=3)' $Tage $script:MaxWeitere $seit {
             param($e)
             if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
             $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
@@ -810,15 +861,14 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
     }
     foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
 
-    $start = Get-LetzterStart $ziel; $seit = Get-StartNachLuecke $start $staende['System'] $Tage $ziel
     $protokolle = @(foreach ($s in $staende.Values) {
-            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage $seit; SeitStart = [bool]($seit -and $s.Aeltester -and $s.Aeltester -lt $seit) }
+            [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage $seit; SeitStart = [bool]($seit -and $s.Aeltester -and $s.Aeltester -lt $seit); VorStart = [int]$vorher[$s.Name] }
         })
     foreach ($g in @($gruppen.Values) + @($weitere.Values)) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
     foreach ($g in $gruppen.Values) { $g.Zeitpunkte = @($g.Zeitpunkte | ForEach-Object { Get-Einfach $_ }) }
     # Dateien liegen auf dem gelesenen System. Von einem weiteren Worker kommen nur die Ereignisse.
     $addins = @(); if (-not $Computer) { $addins = @(Get-Addindateien @($pfade.Keys | Sort-Object)) }
-    $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach $start
+    $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach $start; DoppelteStunden = @(Get-DoppelteStunden $von $jetzt)
         Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Addins = $addins; Weitere = @($weitere.Values) }
     $e = New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
     $e.Heisst = $heisst
@@ -1413,13 +1463,19 @@ function Get-Adressen([string]$Name) {
     try { @(Resolve-DnsName -Name $Name | Where-Object { "$($_.Type)" -match '^A(AAA)?$' } | ForEach-Object { "$($_.IPAddress)" }) } catch { @() }
 }
 
+# Viele Firmen geben ihren Servern neben der privaten IPv4-Adresse eine öffentliche IPv6-Adresse. Gibt es eine IPv4-Adresse, entscheidet deshalb sie.
+function Test-NurPrivat([string[]]$Adressen) {
+    $v4 = @($Adressen | Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' }); if ($v4.Count) { $Adressen = $v4 }
+    @($Adressen).Count -gt 0 -and @($Adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count -eq 0
+}
+
 # Leer heisst erlaubt. Eine Freigabe darf anders heissen als die eigene Domäne, wenn ihr Name nur auf private Adressen zeigt.
 function Get-Netzfehler([string]$Name, [string]$Was) {
     if ($Was -ne 'Freigabe' -and -not (Test-ImNetz $Name)) { return "«$Name» steht nicht im Netz des Kunden. Bitte den kurzen Namen ohne Domäne, einen Namen in der eigenen Domäne oder eine private IP-Adresse angeben." }
     if (Test-PrivateAdresse $Name) { return '' }
     $adressen = @()
     if ($Name -notmatch '^[\d.]+$') { $adressen = @(Get-Adressen $Name) }
-    if ($adressen.Count -and @($adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count -eq 0) { return '' }
+    if (Test-NurPrivat $adressen) { return '' }
     if ($Name -match '\.core\.') { return "Azure Files liest der Sammler nur über einen privaten Endpunkt. «$Name» zeigt ins Internet oder liess sich nicht auflösen." }
     "Der Sammler liest nur im Netz des Kunden. «$Name» zeigt ins Internet oder liess sich nicht auflösen."
 }
@@ -1771,14 +1827,15 @@ function Read-Anmeldung([int]$Tage) {
     $stand = Get-Protokollstand $script:LogGpo @{}
     if (-not $stand.Lesbar) { return New-NichtGelesen $stand.Grund }
     $anbieter = "Provider[@Name='Microsoft-Windows-GroupPolicy'] and "
+    $seit = Get-StartNachLuecke (Get-LetzterStart @{}) (Get-Protokollstand 'System' @{}) $Tage @{}
     # 8001: Richtlinien bei der Anmeldung eines Benutzers fertig, Sekunden an erster Stelle. Der Benutzer steht an dritter und wird nie gelesen.
     $laeufe = @{}; $gesamt = @{ Ms = @() }
-    $r = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=8001)" $Tage $script:MaxProQuelle {
+    $r = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=8001)" $Tage $script:MaxProQuelle $seit {
         param($e) $laeufe["$($e.ActivityId)"] = $true; $gesamt.Ms += [long](Get-Feld $e 0) * 1000
     }
     # 5016: eine Erweiterung fertig, Millisekunden an erster, Name an dritter Stelle. Nur Läufe einer Anmeldung zählen.
     $erweiterungen = @{}
-    $r2 = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=5016)" $Tage $script:MaxWeitere {
+    $r2 = Read-Protokoll @{} $script:LogGpo "$anbieter(EventID=5016)" $Tage $script:MaxWeitere $seit {
         param($e)
         if (-not $laeufe.ContainsKey("$($e.ActivityId)")) { return }
         $n = Get-Bereinigt "$(Get-Feld $e 2)"
@@ -1788,7 +1845,6 @@ function Read-Anmeldung([int]$Tage) {
     if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
     $gruende = @($r.Grund, $r2.Grund | Where-Object { $_ }); if (-not $gesamt.Ms.Count -and -not $r.Grund) { $gruende += 'Keine Anmeldung im Zeitraum' }
     $liste = @(foreach ($n in $erweiterungen.Keys) { [ordered]@{ Name = $n; Anzahl = $erweiterungen[$n].Count; MedianMs = Get-Median $erweiterungen[$n] } })
-    $seit = Get-StartNachLuecke (Get-LetzterStart @{}) (Get-Protokollstand 'System' @{}) $Tage @{}
     New-Ergebnis ([ordered]@{ TageGelesen = Get-TageGelesen $stand $Tage $seit; Anzahl = $gesamt.Ms.Count; MedianMs = Get-Median $gesamt.Ms
             Erweiterungen = @($liste | Sort-Object { -1 * $_.MedianMs }) }) $gesamt.Ms.Count @() ($gruende -join '. ')
 }
@@ -1885,8 +1941,14 @@ function Get-Rolle([string]$Vermutung) {
     $w = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
     # «ServerRdsh» ist Windows 11 für mehrere Sitzungen
     if ("$($w.InstallationType)" -eq 'Client' -and "$($w.EditionID)" -ne 'ServerRdsh') { return 'Arbeitsplatz' }
-    if ($Vermutung -eq 'Worker' -or (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent')) { return 'Worker' }
+    $vda = Test-Path -LiteralPath 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent'
+    if ($vda -and (Test-Einzelplatz)) { return 'Arbeitsplatz' }
+    if ($Vermutung -eq 'Worker' -or $vda) { return 'Worker' }
     'Server'
+}
+# Windows Server als Arbeitsplatz für eine Person («Server VDI»): Laut Citrix lässt sich der Agent dafür nur ohne die Rolle Remotedesktopdienste installieren.
+function Test-Einzelplatz {
+    try { "$((Get-CimInstance -Namespace 'root/CIMv2/TerminalServices' -ClassName Win32_TerminalServiceSetting).TerminalServerMode)" -eq '0' } catch { $false }
 }
 
 # Leer auf einem Citrix-Worker. Sonst würde ein Verwaltungsserver unbemerkt als Worker bewertet.
@@ -1994,7 +2056,7 @@ function Get-Zielhindernis([string]$Name) {
     if (-not (Test-ImNetz $Name)) { return 'Steht nicht im Netz des Kunden' }
     $adressen = @(Get-Adressen $Name)
     if (-not $adressen.Count) { return 'Name nicht gefunden' }
-    if (@($adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count) { return 'Zeigt auf eine Adresse im Internet und wird nicht gelesen' }
+    if (-not (Test-NurPrivat $adressen)) { return 'Zeigt auf eine Adresse im Internet und wird nicht gelesen' }
     ''
 }
 

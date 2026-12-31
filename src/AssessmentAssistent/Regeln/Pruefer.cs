@@ -63,7 +63,7 @@ public static partial class Pruefer
         if (fund.Grund is { } grund) return (Status.NichtPruefbar, "", grund);
         if (fund.Wert is { } unklar && Finde(unklar, ["Offen"]) is { ValueKind: JsonValueKind.String } offen) return (Status.NichtPruefbar, "", offen.GetString()!);
         if (fund.Wert is { } wert) return Vergleiche(b, wert, Anzeige(wert));
-        if (b.Vergleich == Vergleich.Fehlt) return (Status.Erfuellt, "nicht gesetzt", "");
+        if (b.Vergleich is Vergleich.Fehlt or Vergleich.FehltMuster or Vergleich.NurMuster) return (Status.Erfuellt, "nicht gesetzt", "");
         if (standard is null) return (Status.NichtPruefbar, "nicht gesetzt", "Einstellung ist nicht gesetzt");
         return Vergleiche(b, JsonSerializer.SerializeToElement(standard), $"nicht gesetzt, Standard {standard}");
     }
@@ -86,12 +86,22 @@ public static partial class Pruefer
             var stand = daten.Bereiche[teile[0]];
             var schritte = teile[1..];
             // Ein verborgener Pfad mit Vorrang lässt keine Aussage zu, auch wenn ein späterer Pfad einen Wert hat.
-            if (stand.NichtLesbar.Any(n => BeginntMit(schritte, n.Split('/')))) return new(null, "Einstellung war nicht lesbar");
+            if (stand.NichtLesbar.Any(n => BeginntMit(schritte, n.Split('/')))) return new(null, NichtLesbar(stand, schritte));
             if (Finde(daten.Daten[teile[0]], schritte) is { } wert) return new(wert, null);
             if (stand.Status == Bereichsstand.Teilweise)
                 luecke ??= stand.Grund.Length > 0 ? stand.Grund : "Bereich wurde nur teilweise gelesen";
         }
         return new(null, luecke);
+    }
+
+    /// <summary>Der Sammler nennt den Grund je Bereich. Gehört zu jeder Einstellung genau ein Satz, steht nur der passende da.</summary>
+    internal static string NichtLesbar(Bereichsstand stand, string[] schritte)
+    {
+        const string kurz = "Einstellung war nicht lesbar";
+        if (stand.Grund.Length == 0) return kurz;
+        var saetze = stand.Grund.Split(". ");
+        var nr = stand.NichtLesbar.ToList().FindIndex(n => BeginntMit(schritte, n.Split('/')));
+        return $"{kurz}. {(nr >= 0 && saetze.Length == stand.NichtLesbar.Count ? saetze[nr] : stand.Grund)}";
     }
 
     private static bool BeginntMit(string[] schritte, string[] anfang) =>
@@ -117,12 +127,12 @@ public static partial class Pruefer
         if (liste.Any(e => e.ValueKind is JsonValueKind.Object or JsonValueKind.Array)) return Unklar();
 
         if (b.Vergleich == Vergleich.Enthaelt) return Urteil(b.Sollwerte.All(s => liste.Any(e => Gleich(e, s))));
-        if (b.Vergleich == Vergleich.Fehlt && b.Sollwerte.Count > 0)
+        if (b.Vergleich == Vergleich.Fehlt && b.Sollwerte.Count == 0) return Urteil(false);
+        if (b.Vergleich is Vergleich.Fehlt or Vergleich.FehltMuster or Vergleich.NurMuster)
         {
-            var treffer = liste.Where(e => b.Sollwerte.Any(s => Gleich(e, s))).Select(Text).ToArray();
+            var treffer = Unerwuenscht(b, liste);
             return treffer.Length == 0 ? Urteil(true) : (Status.Abweichend, string.Join(", ", treffer), "");
         }
-        if (b.Vergleich == Vergleich.Fehlt) return Urteil(false);
 
         if (liste.Length != 1) return Unklar();
         if (b.Vergleich == Vergleich.Gleich) return Urteil(b.Sollwerte.Any(s => Gleich(liste[0], s)));
@@ -131,6 +141,16 @@ public static partial class Pruefer
 
         (Status, string, string) Urteil(bool erfuellt) => (erfuellt ? Status.Erfuellt : Status.Abweichend, gelesen, "");
         (Status, string, string) Unklar() => (Status.NichtPruefbar, gelesen, "Wert ist nicht vergleichbar");
+    }
+
+    /// <summary>Welche Einträge einer Liste die Regel beanstandet.</summary>
+    internal static string[] Unerwuenscht(Bedingung b, IEnumerable<JsonElement> liste)
+    {
+        return [.. liste.Where(e => b.Vergleich == Vergleich.Fehlt ? b.Sollwerte.Any(s => Gleich(e, s))
+            : !Passt(b.Ausser ?? [], Text(e)) && Passt(b.Sollwerte, Text(e)) == (b.Vergleich == Vergleich.FehltMuster)).Select(Text)];
+
+        // Der umgekehrte Schrägstrich steht für sich selbst, nicht als Fluchtzeichen
+        static bool Passt(IReadOnlyList<string> muster, string text) => muster.Any(m => Auswertungen.Muster.Passt(m.Replace("\\", "\\\\"), text));
     }
 
     private static bool Gleich(JsonElement wert, string soll)

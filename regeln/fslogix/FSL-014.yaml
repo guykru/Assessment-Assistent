@@ -7,6 +7,8 @@ pfad:
   - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/ReAttachRetryCount
 vergleich: hoechstens
 sollwert: 3
+standardwert: 60
+quelle_standard: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
 nur_wenn:
   pfad:
     - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled

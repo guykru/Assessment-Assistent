@@ -74,6 +74,12 @@ codes:
     text: Der Arbeitsspeicher des Programms ist beschädigt. Der Schaden entstand oft früher als der Absturz.
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
     stand_der_quelle: 2026-11-28
+  - art: absturz
+    code: "0xE0434352"
+    name: CLR-Ausnahme (.NET)
+    text: Ein Programm mit .NET löste einen Fehler aus, den es nicht abfing. Welcher es war, steht laut Microsoft im Ereignis 1026 der Quelle «.NET Runtime».
+    quelle: https://learn.microsoft.com/en-us/troubleshoot/developer/webapps/iis/site-behavior-performance/process-termination-crash
+    stand_der_quelle: 2026-10-30
   # Ab hier mit Titel und Schritten. Die Bedeutung stammt aus der Quelle, die Reihenfolge der Schritte ist ein Erfahrungswert fleXunite.
   - art: neustart
     code: "Bluescreen"
@@ -94,7 +100,7 @@ codes:
     code: "Einschaltknopf"
     name: PowerButtonTimestamp
     titel: Der Einschaltknopf wurde lange gedrückt
-    text: "Das Ereignis nennt einen Zeitpunkt für den Einschaltknopf. Laut Microsoft geschieht das meist, wenn ein Computer nicht mehr reagiert. Bei einer virtuellen Maschine kommt der Befehl vom Hypervisor."
+    text: "Das Ereignis nennt einen Zeitpunkt für den Einschaltknopf. Laut Microsoft geschieht das meist, wenn ein Computer nicht mehr reagiert."
     schritte:
       - "Im Hypervisor und in der Energieverwaltung von Citrix nachsehen, wer den Worker zu diesem Zeitpunkt ausgeschaltet hat."
       - "War er vorher hängen geblieben, die Ereignisse kurz davor ansehen."
