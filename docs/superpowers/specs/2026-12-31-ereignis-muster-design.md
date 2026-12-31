@@ -76,8 +76,8 @@ Bekannte Fehlercodes mit Ursache und Schritten: Zugriff verweigert (0x80070005),
 
 ## Quellen
 
-- [Ereignisse der Einstellungen aus Gruppenrichtlinien](https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/information-group-policy-preferences-events), Stand 12.02.2026
-- [Verarbeitung von Gruppenrichtlinien](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-policy/group-policy-processing), Stand 16.06.2025: alle 90 Minuten plus bis zu 30 Minuten, Domänencontroller alle 5 Minuten
+- [Ereignisse der Einstellungen aus Gruppenrichtlinien](https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/information-group-policy-preferences-events), Stand der Quelle 04.10.2026
+- [Verarbeitung von Gruppenrichtlinien](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-policy/group-policy-processing), Stand der Quelle 19.12.2026: alle 90 Minuten plus bis zu 30 Minuten, Domänencontroller alle 5 Minuten
 
 ## Offen
 

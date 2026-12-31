@@ -111,7 +111,7 @@ public static class BefundApi
     };
 
     /// <summary>Welche Codes ein Ereignis nennt. Leer, wenn die Liste dazu nichts enthält.</summary>
-    private static string? Codeart(Regel regel) => regel.Ereignis?.Ereignisse.Select(e => (e.Quelle, e.Id) switch
+    internal static string? Codeart(Regel regel) => regel.Ereignis?.Ereignisse.Select(e => (e.Quelle, e.Id) switch
     {
         ("Application Error", 1000) => Codeeintrag.Absturz,
         ("Microsoft-Windows-WER-SystemErrorReporting", 1001) => Codeeintrag.Bluescreen,

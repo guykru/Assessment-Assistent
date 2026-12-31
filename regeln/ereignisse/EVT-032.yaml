@@ -8,4 +8,4 @@ schwere: mittel
 begruendung: Windows konnte eine Einstellung aus einer Gruppenrichtlinie nicht übernehmen. Sie fehlt auf dem Worker oder bei den betroffenen Benutzern.
 massnahme: Richtlinie und Fehlercode im Befund ansehen und die Einstellung in dieser Richtlinie berichtigen oder entfernen.
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/information-group-policy-preferences-events
-stand_der_quelle: 2026-02-12
+stand_der_quelle: 2026-10-04

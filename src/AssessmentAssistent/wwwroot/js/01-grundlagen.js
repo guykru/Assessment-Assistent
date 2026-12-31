@@ -60,6 +60,27 @@ function aufzaehlung(namen, hoechstens = 10) {
   return teile.length < 2 ? teile.join('') : `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}`;
 }
 
+const MUSTER = {
+  Richtlinien: () => 'Meist kurz nach der Aktualisierung der Richtlinien',
+  Abstand: m => `Alle rund ${dauertext(m.minuten)}`,
+  Start: () => 'Meist kurz nach dem Start',
+  Benutzer: () => 'Jeder betroffene Benutzer genau einmal je Worker, vermutlich bei der Anmeldung',
+  Ueberall: () => 'Auf allen Workern ähnlich oft, vermutlich im Abbild oder in einer Richtlinie',
+};
+/** Ab 3 Stunden liest sich die Zahl der Minuten schlecht */
+const dauertext = minuten => minuten < 180 ? `${minuten} Minuten` : `${Math.round(minuten / 30) / 2} Stunden`;
+const klein = text => text.charAt(0).toLowerCase() + text.slice(1);
+/** Höchstens zwei Muster in einem Satz. Sie sind beobachtet und beweisen nichts. */
+const mustertext = muster => (muster ?? []).filter(m => MUSTER[m.art]).slice(0, 2).map((m, i) => i ? klein(MUSTER[m.art](m)) : MUSTER[m.art](m)).join(', ');
+const MUSTERWERT = 'Muster in den Zeitpunkten: Erfahrungswert fleXunite.';
+
+/** Bereiche der Einstellungen aus Gruppenrichtlinien, wie sie im Editor heissen. Unbekannte bleiben, wie sie sind. */
+const EINSTELLUNGSBEREICH = { 'Environment': 'Umgebungsvariablen', 'Local Users and Groups': 'Lokale Benutzer und Gruppen', 'Device Settings': 'Geräte', 'Network Options': 'Netzwerkoptionen', 'Drive Maps': 'Laufwerke',
+  'Folders': 'Ordner', 'Network Shares': 'Netzwerkfreigaben', 'Files': 'Dateien', 'Data Sources': 'Datenquellen', 'Ini Files': 'INI-Dateien', 'Services': 'Dienste', 'Folder Options': 'Ordneroptionen',
+  'Scheduled Tasks': 'Geplante Aufgaben', 'Applications': 'Anwendungen', 'Printers': 'Drucker', 'Shortcuts': 'Verknüpfungen', 'Internet Settings': 'Interneteinstellungen',
+  'Start Menu Settings': 'Startmenü', 'Regional Options': 'Regionale Einstellungen', 'Power Options': 'Energieoptionen' };
+const einstellungsbereich = name => EINSTELLUNGSBEREICH[name] ? `${EINSTELLUNGSBEREICH[name]} (${name})` : name;
+
 const schwellentext = s => `Ab ${anzahl(s.mindestensWorker, 'Worker', 'Workern')} oder ${s.mindestensAnzahl}-mal`;
 const serverschwelle = s => `Ab ${s.mindestensAnzahl}-mal auf demselben Server oder auf ${anzahl(s.mindestensWorker, 'Server', 'Servern')}`;
 

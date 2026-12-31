@@ -282,7 +282,7 @@ codes:
       - "Steht die Einstellung auf «Aktualisieren» oder «Löschen», prüfen, ob es das Ziel auf dem Worker noch gibt."
       - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
-    stand_der_quelle: 2025-07-14
+    stand_der_quelle: 2026-12-13
   - art: einstellung
     code: "0x80070003"
     name: ERROR_PATH_NOT_FOUND
@@ -293,7 +293,7 @@ codes:
       - "Den Pfad vom Worker aus öffnen. Fehlt er, ihn berichtigen oder die Einstellung entfernen."
       - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
-    stand_der_quelle: 2025-07-14
+    stand_der_quelle: 2026-12-13
   - art: einstellung
     code: "0x80070005"
     name: ERROR_ACCESS_DENIED
@@ -305,7 +305,7 @@ codes:
       - "Bei geplanten Aufgaben für Benutzer die Option «Im Sicherheitskontext des angemeldeten Benutzers ausführen» ausschalten. Microsoft nennt sie als Ursache dieses Fehlers."
       - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
     quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/user-gpp-scheduled-task-item-fails-apply
-    stand_der_quelle: 2026-02-12
+    stand_der_quelle: 2026-12-09
   - art: einstellung
     code: "0x80070035"
     name: ERROR_BAD_NETPATH
@@ -316,7 +316,7 @@ codes:
       - "Vom Worker aus Namensauflösung und Zugriff auf die Freigabe prüfen."
       - "Danach gpupdate /force ausführen oder den Benutzer neu anmelden und prüfen, ob die Meldung ausbleibt."
     quelle: https://learn.microsoft.com/en-us/windows/win32/debug/system-error-codes--0-499-
-    stand_der_quelle: 2025-07-14
+    stand_der_quelle: 2026-12-13
   - art: netzanmeldung
     code: "0xC000005E"
     name: STATUS_NO_LOGON_SERVERS

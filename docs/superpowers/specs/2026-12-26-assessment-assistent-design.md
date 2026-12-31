@@ -169,6 +169,8 @@ Ab Sammler 1.9 kommen Fehlercodes von Diensten, Gruppenrichtlinie und Defender, 
 
 Ab Sammler 1.11 zählen Ereignisse aus der Zeit vor dem Start eines Abbilds nicht mehr mit. Sie stehen als Zahl beim gelesenen Zeitraum. Dazu nennt der Sammler die Stunden, die bei der Umstellung auf Winterzeit doppelt vorkommen. Die App vergleicht Zeitpunkte darin nicht.
 
+Ab Sammler 1.13 kommen die Zeitpunkte der regelmässigen Aktualisierung der Gruppenrichtlinien dazu, zu nicht übernommenen Einstellungen (Ereignis 4098) Bereich, Name der Richtlinie und Fehlercode, und zu Ereignissen ohne geprüfte Regel die neusten 20 Zeitpunkte. Name der Einstellung, Fehlertext und Benutzer bleiben weg (bestätigt, Guy, 31.12.2026).
+
 ### Signatur und Bereitstellung
 
 Die App stellt das Sammler-Paket bereit. Die Einstellung «Signatur» bestimmt die Form (bestätigt):
@@ -286,6 +288,8 @@ Massgebend sind die Regeln in `regeln/ereignisse/`, mit Quelle und Stand je ID. 
 **Mögliche Ursache (bestätigt am 30.12.2026):** Der Befund zeigt Zeitpunkte, die Bedeutung des Codes laut Microsoft (`listen/codes.yaml`) und bei Outlook, welches Add-in wahrscheinlich beteiligt ist, immer als «nicht bewiesen». Bericht und Präsentation nennen den Verdacht nicht. Einzelheiten: `2026-12-30-ereignis-details-design.md`.
 
 **Gemeinsame Ursache (bestätigt am 30.12.2026):** Kam ein anderes Ereignis bei mindestens der Hälfte der Vorkommen höchstens 10 Minuten davor auf demselben Worker vor, verbindet die App beide Befunde als «wahrscheinlich beteiligt, nicht bewiesen» (Erfahrungswert fleXunite). Das gilt nur für feste Paare. Einzelheiten: `2026-12-30-uebrige-ereignisse-design.md`.
+
+**Muster (bestätigt am 31.12.2026):** Die App nennt höchstens zwei Muster in den Zeitpunkten, zum Beispiel «Alle rund 100 Minuten». Bei Diensten verbindet sie den Befund mit der Aktualisierung der Gruppenrichtlinien als «wahrscheinlich beteiligt, nicht bewiesen». Alle Zahlen sind ein «Erfahrungswert fleXunite», Status und Schwellen ändern sich nicht. Einzelheiten: `2026-12-31-ereignis-muster-design.md`.
 
 **Fallen, die das Programm behandeln muss:**
 
