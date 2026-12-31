@@ -44,7 +44,7 @@ Reine Logik. Status, Anzahl und Schwellen der Befunde ändern sich nicht. Alle Z
 | Muster | Bedingung | Text |
 |---|---|---|
 | Richtlinien | mindestens 3 Treffer und mindestens die Hälfte der vergleichbaren Zeitpunkte, je höchstens 2 Minuten nach einer Aktualisierung auf demselben System | «Meist kurz nach der Aktualisierung der Richtlinien» |
-| Abstand | auf einem System mindestens 6 Zeitpunkte, Median der Abstände 5 Minuten bis 12 Stunden, 80 % der Abstände höchstens 20 % daneben | «Alle rund 100 Minuten» |
+| Abstand (ab 180 Minuten in Stunden) | auf einem System mindestens 6 Zeitpunkte, Median der Abstände 5 Minuten bis 12 Stunden, 80 % der Abstände höchstens 20 % daneben | «Alle rund 100 Minuten» |
 | Start | mindestens 2 und mindestens die Hälfte innert 5 Minuten nach einem Start (wie heute) | «Meist kurz nach dem Start» |
 | Benutzer | mindestens 3 Benutzer, auf jedem System so viele Benutzer wie Ereignisse | «Jeder betroffene Benutzer genau einmal je Worker, vermutlich bei der Anmeldung» |
 | Überall | mindestens 3 Worker, alle gelesenen betroffen, die grösste Anzahl höchstens doppelt so gross wie die kleinste | «Auf allen Workern ähnlich oft, vermutlich im Abbild oder in einer Richtlinie» |
@@ -81,6 +81,6 @@ Bekannte Fehlercodes mit Ursache und Schritten: Zugriff verweigert (0x80070005),
 
 ## Offen
 
-- Ereignis 4006 bedeutet «regelmässige Aktualisierung für den Computer beginnt»: Dafür fand ich keine Seite von Microsoft. Der Test unter Windows liest die Beschreibung aus Windows selbst. Stimmt sie nicht, entfällt der Bezug zu Richtlinien
+- Ereignis 4006 bedeutet «regelmässige Aktualisierung für den Computer beginnt»: **bestätigt** (31.12.2026). Eine Seite von Microsoft fand ich nicht, aber Windows Server selbst beschreibt es so («Starting periodic policy processing for computer»). `tests/sammler-windows.ps1` prüft es bei jedem Lauf
 - Nennt Windows bei 4098 den angemeldeten Benutzer oder nur «System»? Bei «System» erscheint das Muster «Benutzer» dort nicht. Prüfung am echten System
 - Domänencontroller aktualisieren alle 5 Minuten, Treffer wären dort oft Zufall. Die App vergleicht nur Systeme, deren Aktualisierungen im Median mindestens 30 Minuten auseinanderliegen
