@@ -41,6 +41,16 @@ public sealed class ServerereignisseTests
         Assert.Null(Befund("EVT-101", alle).Eingrenzung);
     }
 
+    /// <summary>7031 heisst: Windows hat danach eine Massnahme ausgeführt. Ausgefallen ist der Dienst trotzdem.</summary>
+    [Fact]
+    public void Dienst_mit_und_ohne_Massnahme_zaehlt_zusammen()
+    {
+        Assert.Equal((Status.Abweichend, "Beispieldienst: 12-mal auf 1 Worker"), (Befund("EVT-022", Worker("CTX-W001", new Gruppe(Dienste, 7031, 12, "Beispieldienst"))) is var a ? (a.Status, a.Gelesen) : default));
+        Gruppe[] beide = [new(Dienste, 7031, 6, "Beispieldienst"), new(Dienste, 7034, 5, "Beispieldienst")];
+        Assert.Equal("Beispieldienst: 11-mal auf 1 Worker", Befund("EVT-022", Worker("CTX-W001", beide)).Gelesen);
+        Assert.Equal("Beispieldienst: 11-mal auf 1 Server", Befund("EVT-122", Server("SRV-APP01", beide)).Gelesen);
+    }
+
     [Fact]
     public void Nicht_uebernommene_Einstellungen_je_Bereich()
     {

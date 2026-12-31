@@ -409,6 +409,9 @@ function Get-Vorrat([string]$Log) {
         New-Ereignis 4098 'Group Policy Drive Maps' @('user', 'erika.muster', "Muster Laufwerke $id", '0x80070005 Zugriff verweigert GEHEIM') 3 'S-1-5-21-1-2-3-1105'
         New-Ereignis 4098 'Group Policy Files' @('Computer', 'C:\GEHEIM\erika.muster.txt', "Muster Dateien $id", 'abc GEHEIM') 3
         New-Ereignis 4098 'Group Policy Printers' @('Benutzer', 'GEHEIM', '\\GEHEIM\erika.muster', '0x800706ba') 3
+        New-Ereignis 8194 'Group Policy Shortcuts' @('apply', 'user', "Muster GEHEIM $id", '0x80070005') 3 'S-1-5-21-1-2-3-1105'
+        New-Ereignis 8192 'Group Policy Shortcuts' @('user', 'erika.muster', "Muster GEHEIM $id", '0x80070005') 3
+        New-Ereignis 8194 'VSS' @('GEHEIM') 2
         New-Ereignis 4098 'Fremde Quelle' @('user', 'GEHEIM', "GEHEIM $id", '0x80070005') 3
         if ($script:lage.VieleWeitere) { foreach ($i in 1..30) { New-Ereignis 36871 'Schannel' @('GEHEIM') 2 '' $i } }
     }

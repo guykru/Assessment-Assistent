@@ -354,7 +354,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Standardwert_hat_eine_eigene_Quelle()
     {
-        Assert.Equal(["FSL-004", "FSL-005", "FSL-014", "FSL-015"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
+        Assert.Equal(["FSL-004", "FSL-005", "FSL-013", "FSL-014", "FSL-015"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
         Assert.All(Regeln.Where(r => r.QuelleStandard is not null), r => Assert.True(Herstellerseite.Ist(r.QuelleStandard!)));
     }
 
@@ -420,7 +420,7 @@ public sealed class EinstellungsregelnTests
     [InlineData("FSL-007", "{}", """{ "Enabled": 1 }""", Status.NichtAnwendbar)] // Nur Office-Container neben einer anderen Profillösung
     [InlineData("FSL-013", "{}", """{ "Enabled": 1, "VolumeType": "vhd" }""", Status.Abweichend)]
     [InlineData("FSL-013", "{}", """{ "Enabled": 1, "VolumeType": "VHDX" }""", Status.Erfuellt)]
-    [InlineData("FSL-013", "{}", """{ "Enabled": 1 }""", Status.NichtPruefbar)] // Den Standard für Office-Container nennt die gelesene Seite nicht
+    [InlineData("FSL-013", "{}", """{ "Enabled": 1 }""", Status.Abweichend)] // Standard vhd
     [InlineData("FSL-014", "{}", """{ "Enabled": 1, "ReAttachRetryCount": 60 }""", Status.Abweichend)]
     [InlineData("FSL-014", "{}", """{ "Enabled": 1, "ReAttachRetryCount": 3 }""", Status.Erfuellt)]
     [InlineData("FSL-015", "{}", """{ "Enabled": 1, "LockedRetryCount": 12 }""", Status.Abweichend)]

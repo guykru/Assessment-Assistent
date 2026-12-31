@@ -256,6 +256,8 @@ function Einstellung([string]$Quelle) { @($x.Gruppen | Where-Object { $_.Quelle 
 Gleich 'Einstellung aus Richtlinie: Bereich, Code, Art und Richtlinie, nie die Einstellung' (Einstellung 'Group Policy Drive Maps') '4098|Warnung|Drive Maps|0x80070005|Benutzer|Muster Laufwerke|1'
 Gleich 'Einstellung aus Richtlinie: unbekannter Code bleibt leer' (Einstellung 'Group Policy Files') '4098|Warnung|Files||Computer|Muster Dateien|0'
 Gleich 'Einstellung aus Richtlinie: ohne Kennung kein Name' (Einstellung 'Group Policy Printers') '4098|Warnung|Printers|0x800706BA|Benutzer||0'
+Gleich 'Einstellung aus Richtlinie: 8192 und 8194 zählen nur mit dem Bereich' (((Einstellung 'Group Policy Shortcuts') -split ' ; ' | Sort-Object) -join ' ; ') '8192|Warnung|Shortcuts||||0 ; 8194|Warnung|Shortcuts||||1'
+Pruefe 'Ereignis 8194 einer anderen Quelle ist keine Richtlinie' (@($x.Weitere | Where-Object { $_.Id -eq 8194 -and $_.Quelle -eq 'VSS' }).Count -eq 1 -and @($x.Gruppen | Where-Object { $_.Quelle -eq 'VSS' }).Count -eq 0)
 Pruefe 'Einstellungen aus Richtlinien: 21 Quellen gelesen, eine fremde Quelle zählt unter «Weitere»' (@($x.Quellen | Where-Object { $_.Quelle -like 'Group Policy *' -and $_.Gelesen -and $_.Ids -contains 4098 }).Count -eq 21 -and
     @($x.Weitere | Where-Object { $_.Id -eq 4098 }).Count -eq 1 -and @($x.Weitere | Where-Object { $_.Id -eq 4098 })[0].Quelle -eq 'Fremde Quelle')
 $l = $x.Richtlinienlaeufe

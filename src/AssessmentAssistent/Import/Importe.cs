@@ -37,7 +37,8 @@ public sealed class Importe(Datenbank db)
 
         var modi = FuehreNach(v, akte);
         // Ohne Worker gäbe es fast nur Lücken zu zeigen
-        if (satz is not null && modi.Contains("Worker")) Bewertungen.Bewerten(v, akteId, satz);
+        if (!modi.Contains("Worker")) { if (alte.Count > 0) OhneBewertung(v, akteId); }
+        else if (satz is not null) Bewertungen.Bewerten(v, akteId, satz);
         return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
             [.. SammlerZip.Modi.Except(modi)], akte.Name, namen);
     });
@@ -90,6 +91,15 @@ public sealed class Importe(Datenbank db)
             return true;
         });
         db.Bereinigen();
+    }
+
+    /// <summary>Ein ZIP kann den letzten Worker durch einen Server ersetzen. Die alte Bewertung gälte dann für Daten, die es nicht mehr gibt.</summary>
+    private static void OhneBewertung(SqliteConnection v, long akteId)
+    {
+        v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1", akteId);
+        Bearbeitungen.Abgleichen(v, akteId);
+        Bearbeitungen.VergissAlteWerte(v, akteId);
+        KiHinweise.EntferneUeberzaehlige(v, akteId);
     }
 
     /// <summary>Nach dem Ersetzen dürfen die alten Daten weder in freien Seiten und im Protokoll der Datenbank noch in der Kopie vom letzten Update liegen bleiben.</summary>

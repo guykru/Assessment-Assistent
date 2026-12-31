@@ -469,7 +469,7 @@ $script:Ereignisliste = @(
     @{ Quelle = 'Microsoft Office 16'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
     @{ Quelle = 'Microsoft-Windows-User Profiles Service'; Protokoll = 'Application'; Ids = @(1511, 1530, 1542); Art = 'Profil' }
     # Eine Abfrage für alle Bereiche: Windows erlaubt in einer Abfrage nicht beliebig viele Quellen, und 21 Abfragen dauern über das Netz lange
-    @{ Quelle = 'Group Policy Registry'; Quellen = $script:Einstellungsquellen; Protokoll = 'Application'; Ids = @(4098); Art = 'Einstellung' }
+    @{ Quelle = 'Group Policy Registry'; Quellen = $script:Einstellungsquellen; Protokoll = 'Application'; Ids = @(4098, 8192, 8194); Art = 'Einstellung' }
     @{ Quelle = 'Citrix Desktop Service'; Protokoll = 'Application'; Ids = @(1001, 1002, 1017, 1022); Art = 'Zahl' }
     @{ Quelle = 'Microsoft-Windows-Kernel-Power'; Protokoll = 'System'; Ids = @(41); Art = 'Neustart' }
     @{ Quelle = 'EventLog'; Protokoll = 'System'; Ids = @(6008); Art = 'Zahl' }
@@ -671,6 +671,8 @@ function Get-Zeilen($Ereignis, [string]$Art) {
         'Einstellung' {
             # Das zweite Feld ist der Name der Einstellung. Er kann ein Laufwerk, ein Pfad oder ein Konto sein und bleibt weg.
             $z.Programm = "$($Ereignis.ProviderName)" -replace '^Group Policy ', ''
+            # 8192 und 8194 zählen nur, ihre Felder stehen an anderer Stelle
+            if ($Ereignis.Id -ne 4098) { return $z }
             switch -Regex ("$(Get-Feld $Ereignis 0)") { '^comp' { $z.Grund = 'Computer' } '^(user|benutzer)' { $z.Grund = 'Benutzer' } }
             if ("$(Get-Feld $Ereignis 2)" -match '^(.+?)\s*\{[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}$') { $z.Name = Get-Bereinigt $Matches[1] }
             if ("$(Get-Feld $Ereignis 3)" -match '^0x([0-9a-fA-F]{8})\b') { $z.Code = '0x' + $Matches[1].ToUpper() }
