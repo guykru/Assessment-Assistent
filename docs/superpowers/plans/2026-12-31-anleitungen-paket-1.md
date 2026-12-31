@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-31-anleitungen-design.md`, Bilder `docs/mockups/app/anleitung-1` bis `-3`
 
+**Freigabe:** Guy per Karte, 31.12.2026, Bau mit Opus 5.6
+
 **Lieferung:** Beginn nach dem Merge von PR 46 und des Reiters «KI», Branch neu ab main, ein Pull Request, ein Commit pro Task. Der erste enthält Konzept, Plan und Bilder
 
 ## Global Constraints
