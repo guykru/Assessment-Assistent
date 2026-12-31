@@ -68,7 +68,7 @@ Sie ersetzt «Nächste Schritte», «Risiko der Änderung» und «Danach prüfen
 
 ### Kontrolle nach dem neuen Lesen
 
-Reine Logik ohne KI. Beim ersten Häkchen merkt sich die App je betroffenem System den Wert und den Tag. Ein Häkchen allein ergibt nie «behoben».
+Reine Logik ohne KI. Beim ersten Häkchen merkt sich die App je betroffenem System den Wert und den Tag. Ein Häkchen allein ergibt nie «behoben». Ohne Häkchen bei «Beheben» gibt es keine Kontrolle. Weicht ein weiteres System neu ab, besteht der Befund noch, und die App nennt es als neu dazugekommen.
 
 **Einstellungen, Versionen, Konten und Programme:**
 
@@ -119,7 +119,7 @@ Je Paket ein Pull Request, von Guy übernommen.
 
 | Paket | Inhalt | Anleitungen |
 |---|---|---|
-| 1 | Anleitung im Befund, Befehle, Abhaken. Texte zu allen Ereignissen | 26, sie gelten für die 44 Regeln zu Workern und Servern |
+| 1 | Anleitung im Befund, Befehle, Abhaken. Texte zu allen Ereignissen | 25, sie gelten für die 44 Regeln zu Workern und Servern |
 | 2 | Kontrolle mit Vorher und Nachher, behobene Befunde | keine |
 | 3 | Defender, FSLogix, Versionen | 47 |
 | 4 | Active Directory, Entra ID, Programme | 31 und eine gemeinsame für Programme |
