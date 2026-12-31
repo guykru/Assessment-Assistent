@@ -89,7 +89,7 @@ public static class Zusammenhang
             .Where(a => a.Vorfaelle.Length >= MindestensTreffer && a.Vorfaelle.Length * 2 >= vorfaelle.Length).OrderByDescending(a => a.Vorfaelle.Length)
             .Select(a => new Ausloeser(a.Regel.Id, a.Regel.Titel, a.Vorfaelle.Length, vorfaelle.Length, a.Vorfaelle[0].System,
                 Stopp(a.Regel) ? [] : Ablauf(a.Vorfaelle[0], regel, a.Regel, Kurz(a.Vorfaelle[0], a.Punkte), starts[a.Vorfaelle[0].System]),
-                [.. worker.Where(s => b.Ereignisse.Concat(a.Regel.Ereignis!.Ereignisse).All(e => Ereignisse.IstGelesen(e, s)) && !vorkommen.Any(v => v.System == s.System) && !a.Punkte.Contains(s.System)).Select(s => s.System)]))];
+                [.. worker.Where(s => b.Ereignisse.All(e => Ereignisse.IstGelesen(e, s, b.Protokoll)) && a.Regel.Ereignis!.Ereignisse.All(e => Ereignisse.IstGelesen(e, s, a.Regel.Ereignis.Protokoll)) && !vorkommen.Any(v => v.System == s.System) && !a.Punkte.Contains(s.System)).Select(s => s.System)]))];
         var funde = b.Ereignisse.Any(e => e == Erkannt || Gescheitert.Contains(e)) ? Funde(worker) : [];
         var fehlen = worker.Any(s => Ereignisse.OhneEinzelheiten(s, b.Ereignisse));
         Vorfall[] zeigen = Neustart(regel) || vorfaelle.Any(v => v.Davor.Count > 0) ? [.. vorfaelle.Take(HoechstensVorfaelle)] : [];

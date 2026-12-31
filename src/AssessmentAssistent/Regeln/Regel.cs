@@ -8,8 +8,8 @@ public enum Schwere { Hoch, Mittel, Tief }
 
 public enum Aufwand { Klein, Mittel, Gross }
 
-/// <remarks>«FehltMuster»: Kein Eintrag passt auf ein Muster. «NurMuster»: Jeder Eintrag passt auf eines. Muster kennen * und ?.</remarks>
-public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl, FehltMuster, NurMuster }
+/// <remarks>«FehltMuster»: Kein Eintrag passt auf ein Muster. «NurMuster»: Jeder Eintrag passt auf eines. «EnthaeltMuster»: Zu jedem Muster gibt es einen Eintrag. Muster kennen * und ?.</remarks>
+public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl, FehltMuster, NurMuster, EnthaeltMuster }
 
 /// <summary>Was geprüft wird. Von mehreren Pfaden zählt der erste, der in den Daten vorhanden ist.</summary>
 public sealed record Bedingung(IReadOnlyList<string> Pfade, Vergleich Vergleich, IReadOnlyList<string> Sollwerte)
@@ -31,7 +31,12 @@ public enum Geraeteart { NurEntra, Server2025 }
 /// <param name="AbEinem">Ein einzelnes Ereignis genügt. Sonst gelten die Schwellen aus den Einstellungen.</param>
 /// <param name="Zaehlweise">«Hoechste»: Mehrere Ereignisse melden dasselbe Problem, pro Worker zählt nur das häufigste.</param>
 /// <param name="NichtNeben">Zählt nicht, wenn dasselbe Programm auf demselben Worker auch hier vorkommt.</param>
-public sealed record Ereignisbedingung(IReadOnlyList<EreignisId> Ereignisse, bool AbEinem, Zaehlweise Zaehlweise, EreignisId? NichtNeben);
+public sealed record Ereignisbedingung(IReadOnlyList<EreignisId> Ereignisse, bool AbEinem, Zaehlweise Zaehlweise, EreignisId? NichtNeben)
+{
+    /// <summary>Hier stehen auch Ereignisse, die der Sammler nicht einzeln liest, sondern unter den weiteren Warnungen und Fehlern zählt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Protokoll { get; init; }
+}
 
 /// <summary>Bekannte harmlose Ereignisse, mit Quelle des Herstellers.</summary>
 public sealed record Ausnahme(string Id, EreignisId Ereignis, string? Code, string? Textklasse, Geraeteart? NurAuf, string Quelle, DateOnly GeprueftAm);

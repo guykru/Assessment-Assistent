@@ -36,7 +36,7 @@ public sealed class MandantTests
         ["Rolle"] = rolle, ["Art"] = art, ["Name"] = name, ["Aktiv"] = aktiv, ["Gast"] = gast, ["Synchronisiert"] = sync, ["Abrufbar"] = abrufbar, ["Mandantweit"] = ganz,
     };
 
-    private static JsonObject Inhaber(params JsonObject[] zuweisungen) => new() { ["AbrufbareGelesen"] = true, ["Zuweisungen"] = new JsonArray([.. zuweisungen]) };
+    private static JsonObject Inhaber(params JsonObject[] zuweisungen) => new() { ["AbrufbareGelesen"] = true, ["Zuweisungen"] = new JsonArray([.. zuweisungen.Select(z => z.DeepClone())]) };
 
     private static JsonElement Werte(JsonObject? entra, JsonObject? rollen = null, Bereichsstand? stand = null)
     {
@@ -365,5 +365,62 @@ public sealed class MandantTests
         var d = Mandant.Ergaenze(new("Mandant", "EntraId", new Dictionary<string, Bereichsstand> { ["entra"] = new(Bereichsstand.Gelesen, "", []) },
             new Dictionary<string, JsonElement> { ["entra"] = JsonSerializer.SerializeToElement(Entra(false, Richtlinie("A", ("Alle", false), ("Rollen", Liste(Global))))) }), new Dictionary<string, string>());
         Assert.StartsWith("Offen", Wert(d.Daten["mandant"], "MfaAdministratoren"));
+    }
+
+    private static string Dauerhaft(params JsonObject[] zuweisungen) => Anzahl(Werte(null, Inhaber(zuweisungen)), "Dauerhaft");
+
+    [Fact]
+    public void Dauerhafte_Rechte_ohne_zwei_Notfallkonten()
+    {
+        var (n1, n2) = (Zuweisung("notfall1"), Zuweisung("notfall2"));
+        Assert.Equal("0", Dauerhaft(n1, n2));
+        Assert.Equal("0", Dauerhaft(n1, n2, Zuweisung("erika", Helpdesk, abrufbar: true), Zuweisung("Dienst", Helpdesk, "Anwendung")));
+        Assert.Equal("1", Dauerhaft(n1, n2, Zuweisung("Konto 1", Helpdesk)));
+        Assert.Equal("1", Dauerhaft(n1, Zuweisung("lokal", sync: true)));
+        // Welches der drei zu viel ist, weiss die App nicht. Sie nennt alle
+        var drei = Werte(null, Inhaber(n1, n2, Zuweisung("max")));
+        Assert.Equal("1", Anzahl(drei, "Dauerhaft"));
+        Assert.Equal(["max", "notfall1", "notfall2"], Texte(drei, "Dauerhaft", "Namen"));
+        Assert.Equal(["Konto 1"], Texte(Werte(null, Inhaber(n1, n2, Zuweisung("Konto 1", Helpdesk))), "Dauerhaft", "Namen"));
+    }
+
+    [Fact]
+    public void Dauerhafte_Rechte_mit_Luecken()
+    {
+        var (n1, konto) = (Zuweisung("notfall1"), Zuweisung("Konto 1", Helpdesk));
+        var ohne = Inhaber(n1, konto);
+        ohne["AbrufbareGelesen"] = false;
+        Assert.StartsWith("Offen: Abrufbare Rollen", Anzahl(Werte(null, ohne), "Dauerhaft"));
+        Assert.Contains("1 Gruppe", Dauerhaft(n1, Zuweisung("Gruppe 1", Helpdesk, "Gruppe", null, null, null)));
+        Assert.Equal("1", Dauerhaft(n1, konto, Zuweisung("Gruppe 1", Helpdesk, "Gruppe", null, null, null)));
+        Assert.Contains("1 Konto ohne lesbare Angaben", Dauerhaft(n1, Zuweisung("Konto 2", aktiv: null, gast: null, sync: null)));
+        Assert.StartsWith("Offen: Microsoft lieferte keinen", Dauerhaft());
+        Assert.Equal("Offen: Die Zustimmung fehlt", Anzahl(Werte(null), "Dauerhaft"));
+    }
+
+    [Fact]
+    public void Uebertragung_der_Anmeldung()
+    {
+        static JsonObject Sperre(params (string, JsonNode?)[] anders) => Richtlinie("Übertragung", [("Verlangt", Liste("block")), ("Verfahren", Liste("deviceCodeFlow", "authenticationTransfer")), .. anders]);
+        const string feld = "UebertragungGesperrt";
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Sperre())), feld));
+        Assert.Equal("Nein", Wert(Werte(Entra(false, Richtlinie("Gerätecode", ("Verlangt", Liste("block")), ("Verfahren", Liste("deviceCodeFlow"))))), feld));
+        var bericht = Werte(Entra(false, Sperre(("Zustand", "enabledForReportingButNotEnforced"))));
+        Assert.Equal("Nein", Wert(bericht, feld));
+        Assert.Equal(["Richtlinie «Übertragung»: nur Berichtsmodus"], Texte(bericht, feld, "Ausnahmen"));
+        Assert.StartsWith("Offen: ", Wert(Werte(Entra(false, Sperre(("Bedingungen", Liste("Orte"))))), feld));
+        Assert.StartsWith("Offen: Ob die Sicherheitsstandards", Wert(Werte(Entra(true)), feld));
+    }
+
+    [Theory]
+    [InlineData("migrationComplete", "Abgeschlossen")]
+    [InlineData("migrationInProgress", "Läuft")]
+    [InlineData("preMigration", "Nicht begonnen")]
+    [InlineData("", "Offen: Der Stand der Umstellung der Anmeldeverfahren war nicht lesbar")]
+    public void Umstellung_der_Anmeldeverfahren(string gelesen, string erwartet)
+    {
+        var e = Entra(false);
+        e["Umstellung"] = gelesen;
+        Assert.Equal(erwartet, Text(Werte(e).GetProperty("Umstellung")));
     }
 }
