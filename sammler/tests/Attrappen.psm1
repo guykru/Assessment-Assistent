@@ -123,7 +123,13 @@ function Get-MpPreference { [CmdletBinding()] param()
 function Get-MpComputerStatus { [CmdletBinding()] param()
     if ($script:lage.DefenderAus -or $script:lage.ZustandAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus' 0))) }
     New-Objekt @{ AMRunningMode = 'Normal'; AntivirusSignatureLastUpdated = (Get-Date); ComputerID = 'GEHEIM-ID' } }
-function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace)
+function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filter)
+    if ($script:lage.CimGesperrt -contains $ClassName) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+    if ($ClassName -eq 'Win32_LogicalDisk') {
+        $alle = @(@{ DeviceID = 'C:'; DriveType = 3; Size = [uint64]136365211648; FreeSpace = [uint64]4080009216; VolumeName = 'GEHEIM' }, @{ DeviceID = 'E:'; DriveType = 5; Size = [uint64]1; FreeSpace = [uint64]0 }) + @($script:lage.Laufwerke | Where-Object { $_ })
+        return $alle | Where-Object { $Filter -ne 'DriveType=3' -or $_.DriveType -eq 3 } | ForEach-Object { New-Objekt $_ }
+    }
+    if ($ClassName -like 'Win32_PageFile*') { return $script:lage[$ClassName] | Where-Object { $_ } | ForEach-Object { New-Objekt $_ } }
     if ($ClassName -eq 'Win32_TerminalServiceSetting') { return New-Objekt @{ TerminalServerMode = [uint32]$(if ($script:lage.Einzelplatz) { 0 } else { 1 }) } }
     if ($ClassName -eq 'Win32_QuickFixEngineering') {
         if ($script:lage.UpdatesGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
@@ -137,8 +143,8 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace)
         New-Objekt @{ Name = 'CDPUserSvc_4b7c2'; StartMode = 'Auto'; State = 'Stopped' }
         return New-Objekt @{ Name = 'VSS'; StartMode = 'Manual'; State = 'Stopped' }
     }
-    if ($ClassName -eq 'Win32_ComputerSystem') { return New-Objekt @{ PartOfDomain = $true; UserName = 'GEHEIMDOM\erika.muster' } }
-    New-Objekt @{ LastBootUpTime = (Get-Date).AddHours(-30) } }
+    if ($ClassName -eq 'Win32_ComputerSystem') { return New-Objekt @{ PartOfDomain = -not $script:lage.OhneDomaene; UserName = 'GEHEIMDOM\erika.muster' } }
+    New-Objekt @{ LastBootUpTime = (Get-Date).AddHours(-30); TotalVisibleMemorySize = [uint64]33554432; CSName = 'GEHEIM' } }
 
 function Get-ScheduledTask { [CmdletBinding()] param($TaskPath, $TaskName)
     $alle = @(@('\Microsoft\Windows\Defrag\', 'ScheduledDefrag', 'Ready'), @('\Microsoft\Windows\Maps\', 'MapsToastTask', 'Disabled'), @('\Microsoft\Windows\Shell\', 'IndexerAutomaticMaintenance', 'Running'),
@@ -165,6 +171,8 @@ $script:registry = @{
     'HKLM:\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-1-2-3-1105' = @{ Enabled = 0 }
     'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' = $null
     'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent' = $null
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired' = $null
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending' = $null
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' = @{ PUAProtection = 1 }
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' = @{ DisableBehaviorMonitoring = 1 }
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions' = $null
@@ -175,7 +183,7 @@ $script:registry = @{
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
-function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and -not ($script:lage.OhneRichtlinie -and $_ -like '*Policies\Microsoft\Windows Defender*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
+function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and -not ($script:lage.OhneRichtlinie -and $_ -like '*Policies\Microsoft\Windows Defender*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') -and ($_ -notlike '*\Reboot*' -or $script:lage.Neustart -contains ($_ -split '\\')[-1]) } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
 function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
@@ -552,7 +560,7 @@ function Get-Auftraege { $a = $script:auftraege; $h = $script:hoechstens; $scrip
 function New-PSSessionOption { [CmdletBinding()] param([switch]$NoMachineProfile, $OpenTimeout, $CancelTimeout, $ProxyAccessType) New-Objekt $PSBoundParameters }
 function Invoke-Command { [CmdletBinding()] param($ComputerName, $FilePath, $ArgumentList, $SessionOption, [switch]$AsJob)
     $kurz = ($ComputerName -split '\.')[0].ToUpper(); $z = $script:lage.Ziele; if ($z) { $z = $z[$kurz] }; if (-not $z) { $z = @{} }
-    $j = New-Objekt @{ Name = $ComputerName; Kurz = $kurz; Ziel = $z; Angaben = $ArgumentList; Fertig = $script:takt + 1; Gestoppt = $false; Entfernt = $false }
+    $j = New-Objekt @{ Name = $ComputerName; Kurz = $kurz; Ziel = $z; Angaben = $ArgumentList; PSEndTime = $(if (-not $z.OhneEnde) { (Get-Date).AddSeconds(-1 * [int]$z.Ende) }); Fertig = $script:takt + 1; Gestoppt = $false; Entfernt = $false }
     $j | Add-Member -MemberType ScriptProperty -Name State -Value { if ($this.Gestoppt) { 'Stopped' } elseif ($this.Ziel.Haengt -or (Get-Takt) -lt $this.Fertig) { 'Running' } elseif ($this.Ziel.Fehler) { 'Failed' } else { 'Completed' } }
     $script:auftraege += $j
     $offen = @($script:auftraege | Where-Object { -not $_.Entfernt }).Count; if ($offen -gt $script:hoechstens) { $script:hoechstens = $offen }
@@ -568,7 +576,13 @@ function Receive-Job { [CmdletBinding()] param($Job)
     if ($z.Antwort) { return $z.Antwort }
     $alt = $env:COMPUTERNAME; $lage = $script:lage; $env:COMPUTERNAME = $(if ($z.Heisst) { $z.Heisst } else { $Job.Kurz }); $script:lage = $lage.Clone(); foreach ($k in $z.Keys) { $script:lage[$k] = $z[$k] }
     $a = $Job.Angaben
-    try { & $script:zielskript $a[0] $a[1] $a[2] } finally { $env:COMPUTERNAME = $alt; $script:lage = $lage } }
+    try {
+        $t = & $script:zielskript $a[0] $a[1] $a[2]
+        # Die Uhr des Ziels steht als Text in der Antwort. lage.Uhr verschiebt sie, lage.OhneUhr lässt sie weg.
+        if ($z.OhneUhr) { $t = $t -replace '"Uhr":"[^"]+",', '' }
+        elseif ($z.Uhr -or $z.Ende) { $t = $t -replace '"Uhr":"[^"]+"', ('"Uhr":"' + (Get-Date).ToUniversalTime().AddSeconds([int]$z.Uhr - [int]$z.Ende).ToString('yyyy-MM-ddTHH\:mm\:ssZ') + '"') }
+        $t
+    } finally { $env:COMPUTERNAME = $alt; $script:lage = $lage } }
 $script:citrixfelder = @{
     Session = 'SessionKey', 'StartDate', 'LogOnDuration', 'UserId', 'MachineId', 'CreatedDate'
     Connection = 'Id', 'ClientName', 'ClientAddress', 'IsReconnect', 'CreatedDate', 'BrokeringDuration', 'AuthenticationDuration', 'VMStartStartDate', 'VMStartEndDate', 'HdxStartDate', 'HdxEndDate', 'GpoStartDate', 'GpoEndDate',
