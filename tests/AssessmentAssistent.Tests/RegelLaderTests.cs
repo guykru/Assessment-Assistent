@@ -60,6 +60,31 @@ public sealed class RegelLaderTests : IDisposable
     }
 
     [Fact]
+    public void Protokoll_nur_bei_Ereignissen_und_nur_bekannte()
+    {
+        const string ereignis = """
+            id: EVT-900
+            titel: Titel
+            bereich: ereignis
+            gilt_fuer: citrix-worker
+            ereignis: disk/157
+            ab: schwelle
+            schwere: mittel
+            begruendung: Weil.
+            massnahme: Tun.
+            quelle: https://example.com/quelle
+            stand_der_quelle: 2026-12-26
+            protokoll: 
+            """;
+        Schreibe(ereignis + "System");
+        Assert.Equal("System", Assert.Single(Laden().Regeln).Ereignis!.Protokoll);
+        Schreibe(ereignis + "Security");
+        ErwarteFehler("Unbekannter Wert für protokoll: Security");
+        Schreibe(Gueltig + "\nprotokoll: System");
+        ErwarteFehler("Feld protokoll passt nur zu bereich: ereignis");
+    }
+
+    [Fact]
     public void Wahlfreie_Felder_werden_gelesen()
     {
         Schreibe(Gueltig + """

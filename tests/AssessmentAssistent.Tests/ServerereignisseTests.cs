@@ -83,6 +83,7 @@ public sealed class ServerereignisseTests
     [InlineData("EVT-120", Kernel, 41)]
     [InlineData("EVT-121", Stopp, 1001)]
     [InlineData("EVT-126", "Ntfs", 55)]
+    [InlineData("EVT-126", "Ntfs", 98)]
     [InlineData("EVT-140", "Microsoft-Windows-Windows Defender", 1116)]
     [InlineData("EVT-141", "Microsoft-Windows-Windows Defender", 1119)]
     public void Ab_einem_Mal(string regel, string quelle, int id) => Assert.Equal(Status.Abweichend, Befund(regel, Server("SRV-FILE01", new Gruppe(quelle, id, 1))).Status);
@@ -135,11 +136,11 @@ public sealed class ServerereignisseTests
 
     /// <summary>Jede Regel für Server hat dieselbe Quelle und dieselben Ereignisse wie ihr Gegenstück und spricht nicht von Workern.</summary>
     [Fact]
-    public void Neunzehn_Gegenstuecke()
+    public void Dreiundzwanzig_Gegenstuecke()
     {
         var regeln = Satz.Regeln.ToDictionary(r => r.Id);
         Regel[] server = [.. Satz.Regeln.Where(r => r.Ereignis is not null && r.GiltFuer is ["server"])];
-        Assert.Equal(19, server.Length);
+        Assert.Equal(23, server.Length);
         Assert.All(server, r =>
         {
             var w = regeln[$"EVT-0{r.Id[^2..]}"];

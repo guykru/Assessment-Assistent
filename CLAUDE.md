@@ -18,6 +18,8 @@ Konzept: `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`. Fre
 - Eine Aufgabe nach der anderen. Pro Vorhaben ein Branch und ein Pull Request.
 - Sichtbare Neuerungen zuerst als Mockup zeigen.
 - Entscheide (Merge, Varianten, Modellwahl) als anklickbare Karte zeigen.
+- Bei jeder Änderung an App oder Sammler prüfen: Passt das Regelwerk noch, fehlt eine Regel, stimmen Aufgaben und Anleitungen?
+  Neue Werte des Sammlers brauchen eine Regel oder einen Entscheid in `listen/abdeckung.yaml` (Test `AbdeckungTests`).
 - Gehört ein Thema in einen neuen Chat, darauf hinweisen und einen Einstiegstext liefern.
 
 ## Modelle und Prüfungen

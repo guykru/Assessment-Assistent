@@ -1,0 +1,12 @@
+id: EVT-029
+titel: Ausgehende Netzwerkverbindungen scheitern an belegten Ports
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: Tcpip/4227
+protokoll: System
+ab: schwelle
+schwere: mittel
+begruendung: Windows konnte keine neue Verbindung aufbauen, weil der gewählte Port noch gesperrt war. Laut Microsoft öffnet und schliesst meist ein Programm zu viele Verbindungen in kurzer Zeit.
+massnahme: Während der Störung auf dem Worker mit «netstat -anob» das Programm mit den meisten Verbindungen suchen und beim Hersteller klären.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/tcp-ip-port-exhaustion-troubleshooting
+stand_der_quelle: 2026-11-29

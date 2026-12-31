@@ -1,0 +1,31 @@
+id: FSL-017
+titel: Cloud Cache erlaubt Anmeldungen ohne erreichbaren Speicherort
+bereich: fslogix
+gilt_fuer: citrix-worker
+pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/HealthyProvidersRequiredForRegister
+vergleich: gleich
+sollwert: 1
+standardwert: 0
+nur_wenn:
+  - pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
+    vergleich: gleich
+    sollwert: 1
+    standardwert: 0
+  - pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/CCDLocations
+    vergleich: enthaelt_muster
+    sollwert: '?*'
+anzeige:
+  name: Erreichbare Speicherorte für die Anmeldung
+  werte: { '0': keine Vorgabe, '1': mindestens einer }
+schwere: mittel
+begruendung: Ist kein Speicherort erreichbar, arbeitet der Benutzer nur mit einem lokalen Zwischenspeicher. Microsoft empfiehlt, dafür mindestens einen erreichbaren Speicherort zu verlangen.
+massnahme: HealthyProvidersRequiredForRegister auf 1 stellen.
+schritte:
+  - 'Prüfen, ob alle Speicherorte von Cloud Cache von den Workern aus erreichbar sind.'
+  - 'HealthyProvidersRequiredForRegister unter «HKLM\SOFTWARE\FSLogix\Profiles» auf 1 stellen, im Image oder per Gruppenrichtlinie.'
+  - 'Mit einem Testbenutzer anmelden und danach in einem Wartungsfenster den Ausfall eines Speicherorts prüfen.'
+risiko: 'Fallen alle Speicherorte aus, legt FSLogix keinen neuen Zwischenspeicher mehr an. Das Verhalten vorher testen und den Support informieren.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object HealthyProvidersRequiredForRegister'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-configuration-examples
+stand_der_quelle: 2026-11-23

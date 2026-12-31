@@ -1,0 +1,133 @@
+# Entscheide zu allem, was der Sammler fest liest und keine Regel direkt nutzt. Die App liest diese Datei nicht, nur der Test «AbdeckungTests».
+# Er schlägt fehl, wenn der Sammler etwas Neues liest, das weder in einer Regel noch hier steht, und wenn ein Eintrag veraltet ist.
+# Je Eintrag «pfad» (mit * für beliebigen Text) oder «ereignis», dazu genau eines:
+#   regeln: Regeln, die den Wert über eine Ableitung der App nutzen
+#   grund:  warum es keine Regel dazu gibt
+eintraege:
+  # Entra ID: Die App leitet daraus den Bereich «mandant» ab (Regeln/Mandant.cs)
+  - pfad: entra/MandantId
+    grund: Kennung des Mandanten, keine Einstellung
+  - pfad: entra/Modul
+    grund: Version des Moduls, mit dem gelesen wurde
+  - pfad: entra/Sicherheitsstandards
+    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-018]
+  - pfad: entra/Richtlinien*
+    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-018]
+  - pfad: entra/Sms
+    regeln: [ENT-015]
+  - pfad: entra/Anruf
+    regeln: [ENT-015]
+  - pfad: entra/Umstellung
+    regeln: [ENT-015, ENT-019]
+  - pfad: entra/AppsRegistrieren
+    regeln: [ENT-010]
+  - pfad: entra/MandantenErstellen
+    regeln: [ENT-011]
+  - pfad: entra/Zustimmung
+    regeln: [ENT-012]
+  - pfad: entra/Einladen
+    regeln: [ENT-013]
+  - pfad: entra/Gastrolle
+    regeln: [ENT-014]
+  - pfad: entra-rollen/*
+    regeln: [ENT-006, ENT-007, ENT-008, ENT-009, ENT-016, ENT-017]
+
+  # Active Directory
+  - pfad: ad/Domaene
+    grund: Name der Domäne, keine Einstellung
+
+  # Defender: Je nach Version liefert Windows andere Werte. Neue Namen von Microsoft erkennt der Test nicht
+  - pfad: defender/Einstellungen/AttackSurfaceReductionRules_*
+    regeln: [DEF-020, DEF-027, DEF-028]
+  - pfad: defender/Einstellungen/*ThreatDefaultAction
+    regeln: [DEF-029]
+  - pfad: defender/Einstellungen/DisableRealtimeMonitoring
+    grund: DEF-001 prüft den tatsächlichen Zustand (RealTimeProtectionEnabled)
+  - pfad: defender/Einstellungen/ControlledFolderAccess*
+    grund: Überwachter Ordnerzugriff blockiert auf gemeinsam genutzten Systemen oft Fachanwendungen. Eine pauschale Empfehlung wäre falsch
+  - pfad: defender/Einstellungen/AttackSurfaceReductionOnlyExclusions
+    grund: Ausnahmen der Schutzregeln hängen von den Programmen des Kunden ab
+  - pfad: defender/Einstellungen/ExclusionIpAddress
+    grund: Selten benutzt, Microsoft nennt keinen Sollwert
+  - pfad: defender/Einstellungen/Scan*
+    grund: Zeitpunkt und Art geplanter Prüfungen sind Sache des Betriebs. Last und Startzeit prüfen DEF-006 und DEF-017
+  - pfad: defender/Einstellungen/Signature*
+    grund: Woher die Signaturen kommen, ist Sache des Betriebs. Ihr Alter prüft DEF-018
+  - pfad: defender/Herkunft/*
+    grund: Sagt, wer einen Wert gesetzt hat. Steht beim Befund
+  - pfad: defender/Zustand/AntivirusSignatureLastUpdated
+    grund: DEF-018 prüft das Alter in Tagen
+
+  # FSLogix
+  - pfad: fslogix/*ObjectSpecific\*
+    grund: Eigene Einstellungen für einzelne Gruppen. Ob sie gewollt sind, weiss nur der Kunde
+
+  # Windows, Office und Programme
+  - pfad: version/Geraet/*
+    grund: Entscheidet nur, ob eine Ausnahme zu einem Ereignis oder die Regel zur Uhrzeit (SYS-004) gilt
+  - pfad: version/Windows/DisplayVersion
+    grund: Name zur Build-Nummer. Die Regeln prüfen den Build
+  - pfad: version/Office/Platform
+    grund: 32 oder 64 Bit hängt von den Add-ins des Kunden ab
+  - pfad: version/Office/CDNBaseUrl
+    grund: Kanal der Updates. Den Stand der Version prüfen VER-003 und VER-005
+  - pfad: version/Office/UpdateChannel
+    grund: Kanal der Updates. Den Stand der Version prüfen VER-003 und VER-005
+  - pfad: version/Office/UpdatesEnabled
+    grund: Im Image sind Office-Updates oft absichtlich aus
+  - pfad: version/Programme*
+    grund: Bekannte Lücken prüft «Sicherheit der Programme» (listen/programme.yaml), das Ende des Supports «listen/support-ende.yaml»
+  - pfad: version/Updates
+    grund: Stand der Windows-Updates prüft «Sicherheit der Programme» am Build
+
+  # Bereiche, die die App auswertet, aber bewusst nicht als Befund meldet
+  - pfad: anmeldung/*
+    grund: Dauer der Anmeldung ohne Grenzwert eines Herstellers, eigene Auswertung
+  - pfad: citrix/*
+    grund: Auslastung und Anmeldedauer ohne Grenzwert eines Herstellers, eigene Auswertung
+  - pfad: container/*
+    grund: Grösse und verwaiste Container ohne Grenzwert eines Herstellers, eigene Auswertung
+  - pfad: ballast/*
+    grund: Nur Hinweise, der Kunde entscheidet (listen/ballast.yaml)
+  - pfad: teams-edge/*
+    grund: Nur Hinweise
+  - pfad: zertifikate/*
+    grund: Nur Hinweise auf den Ablauf
+  - pfad: gpo/*
+    grund: Namen der Richtlinien, die einen Wert setzen. Stehen beim Befund
+  - pfad: ereignis/*
+    grund: Aufbau der Ereignisdaten. Jedes einzeln gelesene Ereignis steht in einer Regel oder unten
+
+  # Zustand der Systeme: Die App rechnet daraus Prozent und Sekunden (Regeln/Zustand.cs)
+  - pfad: zustand/Laufwerke*
+    regeln: [SYS-001, SYS-002]
+  - pfad: zustand/Systemlaufwerk
+    regeln: [SYS-001, SYS-002]
+  - pfad: zustand/Uhr/*
+    regeln: [SYS-004]
+  - pfad: zustand/Auslagerung*
+    regeln: [SYS-005]
+  - pfad: zustand/Neustart/Gruende
+    grund: Woher der ausstehende Neustart kommt. Ob einer aussteht, prüft SYS-003
+  - pfad: zustand/ArbeitsspeicherMB
+    grund: Ausstattung ohne Sollwert. Steht im Vergleich der Worker und beim Befund zu knappem Speicher
+  - pfad: zustand/GelesenAm
+    grund: Zeitpunkt des Lesens, steht beim Befund
+
+  # Ereignisse
+  - ereignis: Windows Error Reporting/1001
+    grund: Meldet denselben Absturz wie Application Error 1000 (EVT-001)
+  - ereignis: Outlook/45
+    grund: Normale Liste der geladenen Add-ins, dient zum Eingrenzen von Abstürzen
+  - ereignis: Microsoft Office 16/63
+    grund: Die Seite von Microsoft zu EVT-004 nennt Outlook, aber nicht diese Quelle. Steht unter «Ohne geprüfte Regel»
+  - ereignis: Microsoft-Windows-User Profiles Service/1511
+    grund: Microsoft führt dazu nur eine archivierte Seite. EVT-010 ist deshalb entfernt
+  - ereignis: Microsoft-FSLogix-Apps/26
+    grund: Sammelmeldung von FSLogix. Belegt ist nur der harmlose Fall (AUS-001), alles andere steht unter «Ohne geprüfte Regel»
+  - ereignis: EventLog/6005
+    grund: Start des Systems, dient nur zum Vergleich der Zeitpunkte
+  - ereignis: Microsoft-Windows-Windows Defender/1117
+    grund: Erfolgreich behandelter Fund. Funde meldet EVT-040, gescheiterte EVT-041
+  - ereignis: Microsoft-Windows-Windows Defender/5007
+    grund: Jede Änderung an den Einstellungen, auch durch Updates. Unerwünschte zeigt der gelesene Wert selbst

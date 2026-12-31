@@ -11,8 +11,9 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 | `codes.yaml` | Bedeutung der Codes von Bluescreens, Abstürzen, Neustarts, Diensten, Gruppenrichtlinie, Einstellungen aus Gruppenrichtlinien, Netzanmeldung und Defender, aus der Beschreibung von Microsoft. Die Schritte ergänzt fleXunite. `schritte_server` ersetzt sie bei gewöhnlichen Servern, wo sie sonst vom Image oder vom Wartungsmodus sprächen, und «Worker» heisst dort «Server». Ein Code ohne belegte Seite fehlt absichtlich |
 | `bekannte-namen.yaml` | Dateien, Dienste und Add-ins von Microsoft und Citrix, deren Namen die KI-Analyse nicht ersetzt |
 | `luecken-von-hand.yaml` | Behobene Versionen zu Meldungen, deren Version im CVE-Verzeichnis nicht lesbar ist |
+| `abdeckung.yaml` | Entscheide zu allem, was der Sammler fest liest und keine Regel direkt nutzt. Die App liest sie nicht, nur der Test `AbdeckungTests`. Liest der Sammler etwas Neues, braucht es eine Regel oder hier einen Eintrag mit `regeln` oder `grund` |
 
-- Jeder Eintrag braucht `quelle` (https) und `stand_der_quelle`. Alte Prüfdaten zeigt die App auf der Seite «Regeln»
+- Jeder Eintrag ausser in `aufgaben.yaml` und `abdeckung.yaml` braucht `quelle` (https) und `stand_der_quelle`. Alte Prüfdaten zeigt die App auf der Seite «Regeln»
 - Genau eines der Felder `windows_build`, `programm` oder `office_auf_build` sagt, woran ein Produkt zu erkennen ist. In `programm` steht `*` für beliebigen Text. `programm_auch` nennt weitere Namen desselben Produkts, etwa bei .NET
 - `stand_der_quelle` ist der Tag, von dem die gelesene Fassung der Seite stammt. Die Seite zu SUP-023 nennt keinen, dort steht der Tag des Lesens. Bei SUP-024 bis 026 stammt der Tag aus den Angaben der Seite, gelesen in der tschechischen Fassung, weil sie die neuste war
 - **Offen:** genaue Termine der Citrix LTSR ausser 7.15 und 2203, etwa 1912. Bis dahin meldet die App «kein belegter Termin»

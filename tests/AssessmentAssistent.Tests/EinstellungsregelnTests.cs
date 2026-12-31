@@ -12,27 +12,27 @@ public sealed class EinstellungsregelnTests
     // Feldnamen und Zahlenwerte wie von Get-MpPreference, Get-MpComputerStatus und aus der Registry
     private static Einzelergebnis Pruefe(string id, string einstellungen = "{}", string profile = "{}", string modus = "Normal", string echtzeit = "true",
         string zustand = "", string odfc = "{}", string version = "{}", string odfcOhneRichtlinie = "{}") =>
-        Pruefer.Pruefe(Regeln.Single(r => r.Id == id), Schutzregeln.Ergaenze(new("CTX-W001", "Worker",
+        Pruefer.Pruefe(Regeln.Single(r => r.Id == id), Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(new("CTX-W001", "Worker",
             new Dictionary<string, Bereichsstand> { ["defender"] = new(Bereichsstand.Gelesen, "", []), ["fslogix"] = new(Bereichsstand.Gelesen, "", []), ["version"] = new(Bereichsstand.Gelesen, "", []) },
             new Dictionary<string, JsonElement>
             {
                 ["defender"] = JsonDocument.Parse($$"""{ "Einstellungen": {{einstellungen}}, "Zustand": { "AMRunningMode": "{{modus}}", "RealTimeProtectionEnabled": {{echtzeit}} {{zustand}} } }""").RootElement,
                 ["fslogix"] = JsonDocument.Parse($$"""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": {{profile}}, "HKLM\\SOFTWARE\\Policies\\FSLogix\\ODFC": {{odfc}}, "HKLM\\SOFTWARE\\FSLogix\\ODFC": {{odfcOhneRichtlinie}} }""").RootElement,
                 ["version"] = JsonDocument.Parse(version).RootElement,
-            })));
+            }))));
 
     [Fact]
     public void Alle_Regeln_laden()
     {
         Assert.Empty(Satz.Fehler);
         Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer is ["verwaltungsserver"]));
-        Assert.Equal(16, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
-        Assert.Equal((26, 15, 6, 5), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version"), Regeln.Count(r => r.Bereich == "zustand")));
+        Assert.Equal(19, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
+        Assert.Equal((30, 19, 6, 5), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version"), Regeln.Count(r => r.Bereich == "zustand")));
     }
 
     [Fact]
     public void Diese_Regeln_gelten_auch_fuer_Server() => Assert.Equal(
-        [.. Enumerable.Range(1, 26).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "SYS-001", "SYS-003", "SYS-004", "SYS-005", "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
+        [.. Enumerable.Range(1, 29).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "SYS-001", "SYS-003", "SYS-004", "SYS-005", "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
 
     [Fact]
     public void Texte_fuer_Server_reden_nicht_nur_von_Workern()
@@ -48,7 +48,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Jede_Regel_nennt_Schritte_und_Aufwand()
     {
-        Assert.Equal(83, Regeln.Count());
+        Assert.Equal(94, Regeln.Count());
         Assert.All(Regeln, r => { Assert.InRange(r.Schritte?.Count ?? 0, 2, 4); Assert.NotNull(r.Aufwand); });
         Assert.All(Satz.Regeln.Where(r => r.Ereignis is not null), r => Assert.Null(r.Aufwand));
         // Was der Berater liest, passt auf eine Bildschirmbreite oder zwei
@@ -194,6 +194,80 @@ public sealed class EinstellungsregelnTests
         Assert.Equal(["Beispiel-Sicherung"], befund.Einzelheiten);
         Assert.Equal(Status.Erfuellt, PruefeEntra("ENT-016", "{}", Inhaber("")).Status);
         Assert.Equal(Status.NichtPruefbar, PruefeEntra("ENT-016", "{}", Inhaber("", ", \"Art\": \"Gruppe\"")).Status);
+    }
+
+    private const string MitFslogix = """{ "Enabled": 1 }""";
+
+    [Theory]
+    [InlineData("DEF-027", "9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2", "10.0.14393.7000", Status.Abweichend)] // Windows Server 2016
+    [InlineData("DEF-027", "9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2", "10.0.16299.10", Status.NichtAnwendbar)]
+    [InlineData("DEF-028", "e6db77e5-3df2-4cf1-b95a-636979351e5b", "10.0.20348.2849", Status.Abweichend)]
+    [InlineData("DEF-028", "e6db77e5-3df2-4cf1-b95a-636979351e5b", "10.0.17763.10", Status.NichtAnwendbar)] // Windows Server 2019
+    public void Weitere_Standardregeln(string id, string kennung, string build, Status ohne)
+    {
+        var version = $$"""{ "Windows": { "Build": "{{build}}" } }""";
+        Assert.Equal(ohne, Pruefe(id, version: version).Status);
+        Einzelergebnis Stufe(int stufe) => Pruefe(id, $$"""{ "AttackSurfaceReductionRules_Ids": ["{{kennung.ToUpperInvariant()}}"], "AttackSurfaceReductionRules_Actions": [{{stufe}}] }""", version: version);
+        if (ohne == Status.NichtAnwendbar) return;
+        Assert.Equal((Status.Erfuellt, Status.Abweichend), (Stufe(1).Status, Stufe(2).Status));
+    }
+
+    [Theory]
+    [InlineData("""{ "LowThreatDefaultAction": 0, "ModerateThreatDefaultAction": 2, "HighThreatDefaultAction": 3, "SevereThreatDefaultAction": 10 }""", Status.Erfuellt, "nicht gesetzt")]
+    [InlineData("""{ "LowThreatDefaultAction": 6, "ModerateThreatDefaultAction": 0, "HighThreatDefaultAction": 9, "SevereThreatDefaultAction": 11 }""", Status.Abweichend, "Niedrig: zulassen, Hoch: keine Aktion, Schwerwiegend: nur melden")]
+    [InlineData("{}", Status.NichtPruefbar, "")]
+    public void Reaktion_auf_Funde(string einstellungen, Status erwartet, string gelesen)
+    {
+        var e = Pruefe("DEF-029", einstellungen);
+        Assert.Equal((erwartet, gelesen), (e.Status, e.Gelesen));
+        Assert.Equal(Status.NichtAnwendbar, Pruefe("DEF-029", einstellungen, modus: "Passive Mode").Status);
+    }
+
+    [Theory]
+    [InlineData("null", Status.Abweichend)]
+    [InlineData("""["C:\\Temp"]""", Status.Abweichend)]
+    [InlineData("""["%TEMP%\\*\\*.VHDX"]""", Status.Abweichend)]
+    [InlineData("""["\\\\dateiserver\\profile\\*\\*.VHDX"]""", Status.Erfuellt)]
+    [InlineData("""["\\\\dateiserver.beispiel.ch\\profile"]""", Status.NichtAnwendbar)] // ganzer Ordner, ob er passt, ist nicht sicher
+    public void Container_vom_Virenschutz_ausgenommen(string pfade, Status erwartet)
+    {
+        Assert.Equal(erwartet, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}} }""", MitFslogix).Status);
+        Assert.Equal(Status.NichtAnwendbar, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}}, "ExclusionExtension": [".vhdx"] }""", MitFslogix).Status);
+        Assert.Equal(Status.NichtAnwendbar, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}} }""").Status);
+    }
+
+    [Theory]
+    [InlineData(false, Status.NichtAnwendbar)]
+    [InlineData(true, Status.NichtPruefbar)]
+    public void Container_ohne_FSLogix_oder_mit_verborgenen_Ausschluessen(bool installiert, Status erwartet)
+    {
+        SystemDaten s = new("CTX-W001", "Worker", new Dictionary<string, Bereichsstand>
+            {
+                ["defender"] = new(Bereichsstand.Teilweise, "Ausschlüsse fehlen", ["Einstellungen/ExclusionPath", "Einstellungen/ExclusionExtension"]),
+                ["fslogix"] = installiert ? new(Bereichsstand.Gelesen, "", []) : new(Bereichsstand.NichtGelesen, "FSLogix nicht installiert", []),
+            },
+            new Dictionary<string, JsonElement>
+            {
+                ["defender"] = JsonDocument.Parse("""{ "Einstellungen": {}, "Zustand": { "AMRunningMode": "Normal" } }""").RootElement,
+                ["fslogix"] = JsonDocument.Parse("""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": { "Enabled": 1 } }""").RootElement,
+            });
+        Assert.Equal(erwartet, Pruefer.Pruefe(Regeln.Single(r => r.Id == "DEF-030"), s).Status);
+    }
+
+    [Theory]
+    [InlineData("FSL-016", "ClearCacheOnLogoff", true)]
+    [InlineData("FSL-017", "HealthyProvidersRequiredForRegister", true)]
+    [InlineData("FSL-018", "PreventLoginWithFailure", false)]
+    [InlineData("FSL-019", "PreventLoginWithTempProfile", false)]
+    public void Anmeldung_mit_Container(string id, string wert, bool nurCloudCache)
+    {
+        string Profile(string ccd, string zusatz = "") => $$"""{ "Enabled": 1{{ccd}}{{zusatz}} }""";
+        const string ccd = """, "CCDLocations": "type=azure,connectionString=\"[entfernt]\"" """;
+        Assert.Equal(nurCloudCache ? Status.NichtAnwendbar : Status.Abweichend, Pruefe(id, profile: Profile("")).Status);
+        Assert.Equal(Status.Abweichend, Pruefe(id, profile: Profile(ccd)).Status);
+        Assert.Equal(Status.Erfuellt, Pruefe(id, profile: Profile(ccd, $", \"{wert}\": 1")).Status);
+        Assert.Equal(Status.NichtAnwendbar, Pruefe(id).Status);
+        Assert.Equal(!nurCloudCache, Regeln.Single(r => r.Id == id).Erfahrungswert);
     }
 
     [Theory]
@@ -374,7 +448,7 @@ public sealed class EinstellungsregelnTests
 
     [Fact]
     public void Eigener_Schwellenwert_ist_als_Erfahrungswert_ausgewiesen() =>
-        Assert.Equal(["DEF-018", "DEF-022", "SYS-002", "SYS-004", "SYS-005"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
+        Assert.Equal(["DEF-018", "DEF-022", "FSL-018", "FSL-019", "SYS-002", "SYS-004", "SYS-005"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
 
     /// <summary>Läuft ein anderer Virenschutz, sagt die Einstellung von Defender nichts über den Schutz.</summary>
     [Fact]

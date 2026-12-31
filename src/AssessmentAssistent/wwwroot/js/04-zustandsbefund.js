@@ -25,11 +25,13 @@ function zustandstabelle(x) {
   const namen = g => aufzaehlung(namensreihen([...new Set(g.map(e => e.system))]), 5), leer = platz ? (weitere ? ['–', '–'] : ['–']) : [];
   const frei = g => [h(g[0].schlecht ? 'b' : 'span', null, `${g[0].freiProzent} %`), new Set(g.map(l => `${l.freiMB} ${l.groesseMB}`)).size === 1 && `, ${speichermenge(g[0].freiMB / 1024, g[0].groesseMB / 1024)}`];
   const belegt = g => svg('svg', { class: `fuellstand${g[0].schlecht ? ' voll' : ''}`, height: 8, 'aria-hidden': 'true' }, svg('rect', { class: 'grund', width: '100%', height: 8, rx: 4 }), svg('rect', { width: `${100 - g[0].freiProzent}%`, height: 8, rx: 4 }));
-  return ereignistabelle('Zustand der Systeme', ['System', mitRolle && 'Rolle', weitere && 'Laufwerk', platz && 'Belegt', platz ? 'Frei' : 'Uhr', soll].filter(Boolean), [
+  const tabelle = ereignistabelle('Zustand der Systeme', ['System', mitRolle && 'Rolle', weitere && 'Laufwerk', platz && 'Belegt', platz ? 'Frei' : 'Uhr', soll].filter(Boolean), [
     ...gruppen.map(g => ({ klasse: g[0].schlecht && 'betroffen', felder: [namen(g), ...(mitRolle ? [rolle.get(g[0].system)] : []), ...(weitere ? [g[0].laufwerk] : []),
       ...(platz ? [belegt(g), frei(g)] : [h(g[0].schlecht ? 'b' : 'span', null, uhrwort(g[0].sekunden))]), x.sollWorte] })),
     ...offen.map(g => ({ felder: [namen(g), ...(mitRolle ? [g[0].rolle] : []), ...leer, `${STATUS[g[0].status].toLowerCase()}: ${g[0].grund}`, x.sollWorte] })),
   ].map((z, i) => ({ ...z, versteckt: i >= ZEILEN_SOFORT })));
+  tabelle.querySelector('table').classList.add('stapel');
+  return tabelle;
 }
 
 function zustandsansicht(x) {
