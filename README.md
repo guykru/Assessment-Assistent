@@ -108,8 +108,9 @@ Die App liest auch ZIP älterer Sammler. Dann fehlen einzelne Angaben:
 | Überblick | Fazit, nächste Aufgaben, Stand je Bereich |
 | Befunde | Abweichungen nach Aufgabe oder einzeln, «Nicht prüfbar» nach Grund |
 | Systeme | Was gelesen ist, dazu Umgebung, Programme, Betrieb und Ereignisse |
+| KI | Schlüssel, Zustimmungen, was sich analysieren oder erklären lässt, bisherige Übertragungen |
 | Bericht | Auswahl, Präsentation und Berichte |
-| Verwalten | Akte weitergeben, Importe, Zustimmungen, Löschen |
+| Verwalten | Akte weitergeben, Importe, Löschen |
 
 Akten aus früheren Versionen zeigen die Werte in Worten erst nach «Neu bewerten».
 
@@ -146,14 +147,16 @@ Diese Seiten stehen in der Kundenakte unter «Systeme». Jede Auswertung lässt 
 
 ### KI, nur auf Klick
 
-Der Vergleich mit den Regeln kommt ohne KI aus. Auf Klick und nach Zustimmung des Kunden fragt die App Claude von Anthropic. Die Antwort ist immer als «KI-Vermutung, nicht geprüft» bezeichnet.
+Der Vergleich mit den Regeln kommt ohne KI aus. Auf Klick und nach Zustimmung des Kunden fragt die App Claude von Anthropic. Die Antwort ist immer als «KI-Vermutung, nicht geprüft» bezeichnet. Alles dazu steht an einem Ort im Reiter «KI».
 
-![KI-Analyse zu einem Befund, als nicht geprüft gekennzeichnet](docs/bilder/readme/app-ki-analyse.png)
+![Reiter «KI» einer Kundenakte](docs/bilder/readme/app-ki.png)
 
 - **KI-Hinweise:** Eine mögliche Ursache zu Ereignissen ohne geprüfte Regel. Übertragen werden nur Quelle und ID. Ein Hinweis kostet rund 3 US-Cent (eigene Schätzung)
-- **KI-Analyse:** Mögliche Ursachen zu einem Befund über Ereignisse, Nachfragen sind möglich. Dafür braucht es eine eigene Zustimmung des Kunden unter «Verwalten». Vor jeder Übertragung zeigt die App den genauen Inhalt. Namen von Servern und unbekannten Programmen sind ersetzt, einzelne Programmnamen kann der Berater freigeben. Nachfragen gehen als freier Text mit, ohne die Namen aus der Akte
-- **Kontrolle:** «An die KI übertragen» listet alles auf, was hinausging. In den vollen Bericht kommt eine Analyse erst, wenn der Berater sie übernimmt
-- **Schlüssel:** Aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys), unter Einstellungen, «KI-Hinweise». Er liegt verschlüsselt auf dem Gerät. Für Docker siehe [docker/LIESMICH.md](docker/LIESMICH.md)
+- **KI-Analyse:** Mögliche Ursachen zu einem Befund über Ereignisse, Nachfragen sind möglich. Dafür braucht es eine eigene Zustimmung des Kunden, die der Berater im Reiter «KI» oder gleich im Befund bestätigt. Vor jeder Übertragung zeigt die App den genauen Inhalt. Namen von Servern und unbekannten Programmen sind ersetzt, einzelne Programmnamen kann der Berater freigeben. Nachfragen gehen als freier Text mit, ohne die Namen aus der Akte
+- **Kontrolle:** «Was bisher übertragen wurde» im Reiter «KI» listet alles auf, was hinausging. In den vollen Bericht kommt eine Analyse erst, wenn der Berater sie übernimmt
+- **Schlüssel:** Aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys), einzutragen im Reiter «KI» oder in den Einstellungen. Er liegt verschlüsselt auf dem Gerät. Für Docker siehe [docker/LIESMICH.md](docker/LIESMICH.md)
+
+![KI-Analyse zu einem Befund, als nicht geprüft gekennzeichnet](docs/bilder/readme/app-ki-analyse.png)
 
 ### Berichte und Präsentation
 

@@ -53,6 +53,8 @@ const URL = 'http://127.0.0.1:5090';
     await befund('Outlook stürzt ab');
     await page.getByRole('region', { name: 'KI-Analyse' }).waitFor();
     await bild('app-ki-analyse');
+    await reiter('KI');
+    await bild('app-ki');
     await system('Programme');
     await bild('app-programme');
     await system('Betrieb');

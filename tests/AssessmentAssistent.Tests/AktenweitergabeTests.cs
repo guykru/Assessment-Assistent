@@ -41,7 +41,7 @@ public sealed class Quellbestand : IDisposable
     private void Analysiere()
     {
         var ki = new KiAnalysen(Test.Db, DemoDaten.Regeln(), new(new Dictionary<string, string>()), new ErfundeneKi(), new(), new SchluesselImSpeicher { Wert = NachgestellteKi.Schluessel });
-        ki.SetzeZustimmung(Id, true);
+        new KiZustimmungen(Test.Db).Setze(Id, new Aktenablage(Test.Db).Hole(Id).KiErlaubt, true);
         ki.Analysiere(Id, Regel, new HashSet<string>(), ki.Vorschau(Id, Regel, new HashSet<string>()).Pruefsumme, ki.Hole(Id, Regel)?.Id).GetAwaiter().GetResult();
         var nr = ki.Hole(Id, Regel)!.Id;
         ki.Frage(Id, nr, "Warum?", ki.Fragevorschau(Id, nr, "Warum?").Pruefsumme).GetAwaiter().GetResult();

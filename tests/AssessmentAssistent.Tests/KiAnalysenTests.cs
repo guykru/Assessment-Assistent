@@ -56,7 +56,7 @@ public sealed class KiAnalysenTests : IAsyncLifetime
     }
 
     private string A => $"/api/akten/{_id}";
-    private Task<HttpResponseMessage> Zustimmung(bool erteilt) => _c.PutAsJsonAsync($"{A}/ki-analyse-zustimmung", new { erteilt });
+    private Task<HttpResponseMessage> Zustimmung(bool erteilt) => _c.PutAsJsonAsync($"{A}/ki-zustimmungen", new { hinweis = false, analyse = erteilt });
     private Task<JsonElement> Vorschau(params string[] freigegeben) => Json(_c.PostAsJsonAsync($"{A}/ki-analysen/vorschau", new { regelId = Regel, freigegeben }));
     private Task<HttpResponseMessage> Sende(string pruefsumme, long? ersetzt = null, params string[] freigegeben) => _c.PostAsJsonAsync($"{A}/ki-analysen", new { regelId = Regel, freigegeben, pruefsumme, ersetzt });
     private async Task<HttpResponseMessage> Analysiere(long? ersetzt = null) => await Sende((await Vorschau()).GetProperty("pruefsumme").GetString()!, ersetzt);
@@ -154,7 +154,7 @@ public sealed class KiAnalysenTests : IAsyncLifetime
     public async Task Ohne_eigene_Zustimmung_und_nach_Widerruf()
     {
         const string meldung = "Für diesen Kunden ist keine Zustimmung zur KI-Analyse bestätigt.";
-        await _c.PutAsJsonAsync($"{A}/ki-zustimmung", new { erteilt = true }); // Gilt nur für KI-Hinweise
+        await _c.PutAsJsonAsync($"{A}/ki-zustimmungen", new { hinweis = true, analyse = false }); // Gilt nur für KI-Hinweise
         await NichtsGesendet(meldung, await Analysiere());
         await Bereit();
         await Zustimmung(false);
@@ -189,7 +189,7 @@ public sealed class KiAnalysenTests : IAsyncLifetime
     {
         await _c.PostAsync("/api/demo/ein", null);
         var muster = (await _c.GetFromJsonAsync<JsonElement>("/api/akten")).EnumerateArray().Single(a => a.GetProperty("name").GetString() == "Muster AG").GetProperty("id").GetInt64();
-        await _c.PutAsJsonAsync($"/api/akten/{muster}/ki-analyse-zustimmung", new { erteilt = true });
+        await _c.PutAsJsonAsync($"/api/akten/{muster}/ki-zustimmungen", new { hinweis = false, analyse = true });
         await Meldung("Im Demo-Modus ist die KI-Analyse gesperrt.", await _c.PostAsJsonAsync($"/api/akten/{muster}/ki-analysen", new { regelId = Regel, freigegeben = Array.Empty<string>(), pruefsumme = "x" }));
         await Meldung("Im Demo-Modus ist die KI-Analyse gesperrt.", await _c.PostAsJsonAsync($"/api/akten/{muster}/ki-analysen/1/fragen", new { text = "x", pruefsumme = "x" }));
         Assert.Empty(_app.Ki.Anfragen);
@@ -377,8 +377,7 @@ public sealed class KiAnalysenTests : IAsyncLifetime
     [InlineData(true)]
     public async Task Import_waehrend_der_Anfrage_entfernt(bool hinweis)
     {
-        await Zustimmung(true);
-        await _c.PutAsJsonAsync($"{A}/ki-zustimmung", new { erteilt = true });
+        await _c.PutAsJsonAsync($"{A}/ki-zustimmungen", new { hinweis = true, analyse = true });
         if (hinweis) _app.Ki.Text = new NachgestellteKi().Text;
         _app.Ki.BeimFragen = () => EntferneImport();
         await Meldung("Der Import wurde inzwischen entfernt. Die Antwort der KI ist verworfen.",
@@ -438,8 +437,8 @@ public sealed class KiAnalysenTests : IAsyncLifetime
         await Zustimmung(true);
         Assert.StartsWith(DateTime.UtcNow.ToString("yyyy-MM-dd"), await Am("kiAnalyseErlaubtAm"));
         Assert.Null(await Am("kiErlaubtAm"));
-        await _c.PutAsJsonAsync($"{A}/ki-zustimmung", new { erteilt = true });
-        await Zustimmung(false);
+        await _c.PutAsJsonAsync($"{A}/ki-zustimmungen", new { hinweis = true, analyse = true });
+        await _c.PutAsJsonAsync($"{A}/ki-zustimmungen", new { hinweis = true, analyse = false });
         Assert.Null(await Am("kiAnalyseErlaubtAm"));
         Assert.NotNull(await Am("kiErlaubtAm"));
     }
@@ -468,7 +467,7 @@ public sealed class KiAnalysenTests : IAsyncLifetime
     public async Task Hinweis_steht_in_der_Liste()
     {
         _app.Ki.Text = new NachgestellteKi().Text;
-        await _c.PutAsJsonAsync($"{A}/ki-zustimmung", new { erteilt = true });
+        await _c.PutAsJsonAsync($"{A}/ki-zustimmungen", new { hinweis = true, analyse = false });
         (await _c.PostAsJsonAsync($"{A}/ki-hinweise", new { quelle = "Application Hang", id = 1002 })).EnsureSuccessStatusCode();
         var u = Assert.Single(await Liste());
         Assert.Equal(("Hinweis", "beantwortet"), (u.GetProperty("funktion").GetString(), u.GetProperty("ergebnis").GetString()));
