@@ -44,14 +44,10 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         await schlange.Einzeln.WaitAsync();
         try
         {
-            if (Pruefe(akteId, ereignis, nameGeprueft) is not { } gesucht) return;
+            var auftrag = db.Schreiben(v => Pruefe(v, akteId, ereignis, nameGeprueft) is { } g ? Tuple.Create(g, KiUebertragungen.Beginne(v, akteId, KiUebertragungen.Hinweis, KiDienst.Uebertragungstext(g))) : null);
+            if (auftrag is not var (gesucht, nr)) return;
             // Ohne Abbruch, wenn die Seite geschlossen wird: Die Antwort ist bezahlt und wird gespeichert.
-            var antwort = await dienst.Frage(gesucht, CancellationToken.None);
-            db.Schreiben(v =>
-            {
-                Aktenablage.Hole(v, akteId); // Der Kunde könnte inzwischen gelöscht sein
-                return Speichern(v, akteId, gesucht, antwort);
-            });
+            await KiUebertragungen.Sende(db, akteId, nr, () => dienst.Frage(gesucht, CancellationToken.None), a => a.Modell, (v, a) => Speichern(v, akteId, gesucht, a));
         }
         finally { schlange.Einzeln.Release(); }
     }
@@ -73,9 +69,8 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
     }
 
     /// <summary>Gibt das Ereignis so zurück, wie es in den Daten steht, oder null, wenn es schon einen Hinweis hat.</summary>
-    private EreignisId? Pruefe(long akteId, EreignisId ereignis, bool nameGeprueft)
+    private EreignisId? Pruefe(SqliteConnection v, long akteId, EreignisId ereignis, bool nameGeprueft)
     {
-        using var v = db.Oeffnen();
         var akte = Aktenablage.Hole(v, akteId);
         if (akte.Stand == Aktenstand.Abgeschlossen) throw Abgeschlossen();
         if (!akte.KiErlaubt) throw new Abgelehnt(409, "Für diesen Kunden ist keine Zustimmung zu KI-Hinweisen bestätigt.");

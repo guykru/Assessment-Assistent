@@ -6,6 +6,7 @@ using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Demo;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Weitergabe;
 using Microsoft.Data.Sqlite;
@@ -28,12 +29,33 @@ public sealed class Quellbestand : IDisposable
         new Berichtswahl(Test.Db).Setze(Id, Berichtswahl.Ballast, false);
         new Einstellungen(Test.Db).Speichern(new(7, 77));
         foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
+        Analysiere();
         Datei = Ausgeben(Test.Db, Id);
         var kopie = Path.Combine(Path.GetDirectoryName(Test.Db.Datei)!, "kopie.db");
         using (var v = Test.Db.Oeffnen()) v.Fuehre("VACUUM INTO $1", kopie);
         VierKunden = File.ReadAllBytes(kopie);
         File.Delete(kopie);
     }
+
+    /// <summary>Eine Analyse mit Nachfrage, erfunden.</summary>
+    private void Analysiere()
+    {
+        var ki = new KiAnalysen(Test.Db, DemoDaten.Regeln(), new(new Dictionary<string, string>()), new ErfundeneKi(), new(), new SchluesselImSpeicher { Wert = NachgestellteKi.Schluessel });
+        ki.SetzeZustimmung(Id, true);
+        ki.Analysiere(Id, Regel, new HashSet<string>(), ki.Vorschau(Id, Regel, new HashSet<string>()).Pruefsumme, ki.Hole(Id, Regel)?.Id).GetAwaiter().GetResult();
+        var nr = ki.Hole(Id, Regel)!.Id;
+        ki.Frage(Id, nr, "Warum?", ki.Fragevorschau(Id, nr, "Warum?").Pruefsumme).GetAwaiter().GetResult();
+        ki.Uebernehmen(Id, nr, true);
+    }
+
+    private sealed class ErfundeneKi : IKiDienst
+    {
+        public Task<KiAntwort> Frage(EreignisId ereignis, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Analyseantwort> Analysiere(IReadOnlyList<Angabe> angaben, CancellationToken ct) => Task.FromResult(new Analyseantwort(new([new("Erfunden auf Worker 1", [new("Beleg", [1])], [], "Prüfen", "Bedeutung")], ["Mehr"]), "Claude Opus 5.6"));
+        public Task<Frageantwort> Frage(IReadOnlyList<Angabe> angaben, Analyse analyse, IReadOnlyList<Fragerunde> verlauf, string frage, CancellationToken ct) => Task.FromResult(new Frageantwort("Darum.", [1], "Claude Opus 5.6"));
+    }
+
+    public const string Regel = "DEMO-EVT-001";
 
     /// <summary>Der ganze Bestand als Datei. Ihn für jeden Test neu zu bewerten, dauert zu lange.</summary>
     public byte[] VierKunden { get; }
@@ -68,6 +90,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
         ["bereich"] = "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)", ["rohdatei"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)",
         ["bewertung"] = "akte_id=$1", ["ergebnis"] = "bewertung_id IN (SELECT id FROM bewertung WHERE akte_id=$1)", ["bearbeitung"] = "akte_id=$1", ["auswahl"] = "akte_id=$1",
         ["ki_hinweis"] = "akte_id=$1", ["bericht"] = "akte_id=$1", ["nicht_im_bericht"] = "akte_id=$1",
+        ["ki_uebertragung"] = "akte_id=$1", ["ki_uebertragung_import"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)", ["ki_analyse"] = "akte_id=$1", ["ki_frage"] = "ki_analyse_id IN (SELECT id FROM ki_analyse WHERE akte_id=$1)",
     };
 
     private readonly TestDatenbank _ziel = new();
@@ -125,6 +148,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
             Akte = new Aktenablage(db).Hole(id) with { Id = 0 }, Befunde = new Bearbeitungen(db).Befunde(id), Gewaehlt = new Bearbeitungen(db).Gewaehlt(id), Bewertung = new Bewertungen(db).Aktuelle(id)! with { Id = 0 },
             Daten = new Importe(db).Daten(id), Importe = new Importe(db).Alle(id).Select(i => i with { Id = 0 }), Abgewaehlt = new Berichtswahl(db).Abgewaehlt(id),
             Ki = db.Lesen(v => v.Lies("SELECT quelle, ereignis_id, ursache, empfehlung, modell, am, uebernommen FROM ki_hinweis WHERE akte_id=$1 ORDER BY id", r => string.Join("|", Enumerable.Range(0, 7).Select(r.GetValue)), id)),
+            Uebertragen = new KiUebertragungen(db).Alle(id).Select(u => u with { Id = 0 }), Analyse = db.Lesen(v => KiAnalysen.Alle(v, id)).Select(a => a with { Id = 0 }),
             Voll = sammler.Sammle(id, Berichtsart.Voll),
         });
         return text;
@@ -269,6 +293,15 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     }
 
     [Fact]
+    public void Datei_von_Schemastand_9_hat_noch_keine_Analyse()
+    {
+        var id = Lies(Praepariert($"{TestDatenbank.OhneKiAnalyse} PRAGMA user_version=9")).Neu!.AkteId;
+        Assert.False(new Aktenablage(_ziel.Db).Hole(id).KiAnalyseErlaubt);
+        Assert.Empty(_ziel.Db.Lesen(v => KiAnalysen.Alle(v, id)));
+        Assert.All(new KiUebertragungen(_ziel.Db).Alle(id), u => Assert.Equal("Hinweis", u.Funktion));
+    }
+
+    [Fact]
     public void Datei_von_Schemastand_6_ergibt_dieselben_Befunde()
     {
         var id = Lies(Praepariert($"""
@@ -360,6 +393,25 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("PRAGMA user_version=0")]
     [InlineData("UPDATE akte SET name_schluessel='ETWAS ANDERES'")]
     [InlineData("UPDATE ki_hinweis SET ereignis_id=99999999999")]
+    [InlineData("UPDATE akte SET ki_analyse_erlaubt='ja'")]
+    [InlineData("UPDATE ki_uebertragung SET funktion='Fremd'")]
+    [InlineData("UPDATE ki_uebertragung SET ergebnis='bestens'")]
+    [InlineData("UPDATE ki_uebertragung SET am='x'")]
+    [InlineData("UPDATE ki_uebertragung_import SET import_id=999 WHERE rowid=1")]
+    [InlineData("UPDATE ki_analyse SET am='x'")]
+    [InlineData("UPDATE ki_analyse SET daten_vom='x'")]
+    [InlineData("UPDATE ki_analyse SET ki_uebertragung_id=999")]
+    [InlineData("UPDATE ki_analyse SET angaben='kein JSON'")]
+    [InlineData("UPDATE ki_analyse SET angaben='[null]'")]
+    [InlineData("UPDATE ki_analyse SET namen=json_set(namen, '$[0].Art', 'Fremd')")]
+    [InlineData("UPDATE ki_analyse SET namen=json_set(namen, '$[0].Ersatzname', '')")]
+    [InlineData("UPDATE ki_analyse SET namen=json_set(namen, '$[0].Freigebbar', json('false'), '$[0].Freigegeben', json('true'))")]
+    [InlineData("UPDATE ki_analyse SET namen=json_set(namen, '$[#]', json_extract(namen, '$[0]'))")]
+    [InlineData("UPDATE ki_analyse SET antwort='null'")]
+    [InlineData("UPDATE ki_analyse SET antwort=json_set(antwort, '$.Ursachen[0]', NULL)")]
+    [InlineData("UPDATE ki_analyse SET antwort=json_remove(antwort, '$.Fehlt')")]
+    [InlineData("UPDATE ki_frage SET am='x'")]
+    [InlineData("UPDATE ki_frage SET antwort='{}'")]
     [InlineData("INSERT INTO auswahl SELECT akte_id, 9, regel_id FROM auswahl LIMIT 1")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Auffaellig', json('[null]'))")]
     [InlineData("UPDATE ergebnis SET inhalt=json_set(inhalt, '$.Einzeln', json('[null]'))")]

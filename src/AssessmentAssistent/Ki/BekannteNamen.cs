@@ -3,6 +3,9 @@ using AssessmentAssistent.Sicherheit;
 
 namespace AssessmentAssistent.Ki;
 
+/// <summary>Die mitgelieferte Liste, wie <see cref="BekannteNamen"/> sie liest.</summary>
+public sealed record Namensliste(IReadOnlyDictionary<string, string> Namen);
+
 /// <summary>Namen, die von Herstellern stammen und deshalb keinen Kunden verraten. Der Schlüssel gilt ohne Gross- und Kleinschreibung, der Wert ist die Schreibweise der Liste.</summary>
 public static class BekannteNamen
 {

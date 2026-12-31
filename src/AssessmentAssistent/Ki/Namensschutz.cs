@@ -64,6 +64,13 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
             : Regex.Replace(text, $@"(?<!\w)(?:{string.Join('|', namen.Keys.OrderByDescending(n => n.Length).Select(Regex.Escape))})(?!\w)", t => namen[t.Value], RegexOptions.CultureInvariant);
     }
 
+    /// <summary>Ob eine gespeicherte Zuordnung von hier stammen kann. Akten kommen auch von anderen Geräten.</summary>
+    public static bool Stimmig(Ersatz? e) => e is not null && e.Name.Length > 0 && Ersatzmuster().IsMatch(e.Ersatzname) && (e.Freigebbar || !e.Freigegeben)
+        && !(e.Freigebbar && e.Art is Namensart.Worker or Namensart.Server or Namensart.Richtlinie);
+
+    [GeneratedRegex(@"^(?:(?:Programm|Modul|Add-in|Dienst|Richtlinie) [A-Z]{1,4}|(?:Worker|Server) \d{1,6})\z")]
+    private static partial Regex Ersatzmuster();
+
     private static string Rechnername(string name) => name.Split('.')[0];
     private int Anzahl(Namensart art) => _zuordnung.Count(e => e.Art == art);
     private static string Wort(Namensart art) => art == Namensart.Addin ? "Add-in" : art.ToString();

@@ -5,7 +5,8 @@ CREATE TABLE IF NOT EXISTS akte(
   stand TEXT NOT NULL,
   erstellt TEXT NOT NULL,
   daten_vom TEXT,
-  ki_erlaubt INTEGER NOT NULL DEFAULT 0);  -- Der Kunde hat KI-Hinweisen zugestimmt
+  ki_erlaubt INTEGER NOT NULL DEFAULT 0,  -- Der Kunde hat KI-Hinweisen zugestimmt
+  ki_analyse_erlaubt INTEGER NOT NULL DEFAULT 0);  -- Der Kunde hat der KI-Analyse zugestimmt, unabhängig von den Hinweisen
 
 CREATE TABLE IF NOT EXISTS import(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,4 +107,43 @@ CREATE TABLE IF NOT EXISTS nicht_im_bericht(
   auswertung TEXT NOT NULL,
   PRIMARY KEY(akte_id, auswertung));
 
-PRAGMA user_version = 9;
+-- Alles, was an die KI ging, aufgezeichnet vor dem Senden.
+CREATE TABLE IF NOT EXISTS ki_uebertragung(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
+  am TEXT NOT NULL,
+  funktion TEXT NOT NULL,                 -- Hinweis, Analyse oder Nachfrage
+  inhalt TEXT,                            -- wörtlich, leer nach dem Entfernen des Imports, auf dem er beruhte
+  ergebnis TEXT NOT NULL,                 -- offen, beantwortet oder gescheitert
+  modell TEXT);
+
+-- Auf welchen Importen der Inhalt beruht.
+CREATE TABLE IF NOT EXISTS ki_uebertragung_import(
+  ki_uebertragung_id INTEGER NOT NULL REFERENCES ki_uebertragung(id) ON DELETE CASCADE,
+  import_id INTEGER NOT NULL REFERENCES import(id) ON DELETE CASCADE,
+  PRIMARY KEY(ki_uebertragung_id, import_id));
+
+-- «angaben» und «antwort» als JSON mit Ersatznamen, «namen» als JSON mit der Zuordnung zu den echten.
+CREATE TABLE IF NOT EXISTS ki_analyse(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
+  regel_id TEXT NOT NULL,
+  ki_uebertragung_id INTEGER NOT NULL REFERENCES ki_uebertragung(id) ON DELETE CASCADE,
+  daten_vom TEXT NOT NULL,
+  angaben TEXT NOT NULL,
+  namen TEXT NOT NULL,
+  antwort TEXT NOT NULL,
+  modell TEXT NOT NULL,
+  am TEXT NOT NULL,
+  uebernommen INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(akte_id, regel_id));
+
+CREATE TABLE IF NOT EXISTS ki_frage(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ki_analyse_id INTEGER NOT NULL REFERENCES ki_analyse(id) ON DELETE CASCADE,
+  frage TEXT NOT NULL,                    -- mit Ersatznamen
+  antwort TEXT NOT NULL,                  -- JSON mit Ersatznamen
+  modell TEXT NOT NULL,
+  am TEXT NOT NULL);
+
+PRAGMA user_version = 10;
