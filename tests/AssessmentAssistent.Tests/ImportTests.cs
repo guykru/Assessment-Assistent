@@ -61,6 +61,18 @@ public sealed class ImportTests : IDisposable
         Assert.Equal(JsonSerializer.Serialize(vorher.Daten.OrderBy(b => b.Key)), JsonSerializer.Serialize(nachher.Daten.OrderBy(b => b.Key)));
     }
 
+    [Theory]
+    [InlineData("\"1.14\"", "1.14")]
+    [InlineData("\"<b>neu</b>\"", "")]
+    [InlineData("7", "")]
+    [InlineData(null, "")]
+    public void Jeder_Import_nennt_die_Version_des_Sammlers(string? imZip, string erwartet)
+    {
+        var version = imZip is null ? "" : $"\"Version\":{imZip},";
+        Importiere(Zip("Worker", 1, "CTX-W001").Datei("sammler.json", $$"""{"Format":1,{{version}}"Modus":"Worker","Beginn":"2026-12-24T08:00:00","Tage":14,"Administrator":true}"""));
+        Assert.Equal(erwartet, Assert.Single(_importe.Alle(_id)).Sammler);
+    }
+
     [Fact]
     public void Gleiches_ZIP_zweimal()
     {
