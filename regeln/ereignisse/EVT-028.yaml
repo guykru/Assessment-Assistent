@@ -6,7 +6,8 @@ ereignis: disk/157
 protokoll: System
 ab: schwelle
 schwere: mittel
-begruendung: Windows hat die Verbindung zu einem Datenträger verloren, der nicht entfernt werden sollte. Laut Microsoft liegt das meist an Speichernetz, Bus oder Datenträger. Während einer Datensicherung auf Hyper-V ist die Meldung harmlos.
+begruendung: Windows hat die Verbindung zu einem Datenträger verloren, der nicht entfernt werden sollte. Laut Microsoft liegt das meist an Speichernetz, Bus oder Datenträger. Während der Datensicherung einer virtuellen Maschine auf Hyper-V kann man die Meldung laut Microsoft ignorieren (Seite «Considerations for backing up and restoring virtual machines», zu Windows Server 2012 und 2012 R2).
 massnahme: Zeitpunkte mit Datensicherungen vergleichen. Passen sie nicht dazu, Speichersystem, Datenträger und Verbindungen prüfen.
+# Beleg zur Datensicherung: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn798286(v=ws.11), gelesene Fassung vom 2026-11-22
 quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
 stand_der_quelle: 2026-11-12
