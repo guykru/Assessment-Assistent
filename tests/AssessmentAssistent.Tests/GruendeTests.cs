@@ -33,13 +33,20 @@ public sealed class GruendeTests
     [InlineData("Einträge nicht lesbar, vermutlich fehlt ein Recht", "ereignis", Grundart.Rechte)]
     [InlineData("zu wenig gelesen: 3 von 14 Tagen", "ereignis", Grundart.ProtokollKurz)]
     [InlineData("zu wenig gelesen: Protokolle nur seit dem letzten Neustart, zusammen 3 statt 7 Tage", "ereignis", Grundart.ProtokollSeitStart)]
+    [InlineData("Zugriff verweigert, Administratorrechte auf diesem System fehlen", "defender", Grundart.RechteZiel)]
+    [InlineData("Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu", "ereignis", Grundart.NichtErreichbar)]
+    [InlineData("Name nicht gefunden", "version", Grundart.NichtErreichbar)]
+    [InlineData("Anmeldung nicht möglich: Das System gehört nicht zur Domäne, oder Kerberos kennt diesen Namen nicht", "defender", Grundart.NichtErreichbar)]
+    [InlineData("Verbindung nicht möglich oder abgebrochen (PSSessionStateBroken)", "defender", Grundart.NichtErreichbar)]
+    [InlineData("Nach 15 Minuten abgebrochen", "defender", Grundart.Abgebrochen)]
+    [InlineData("Einstellung ist nicht gesetzt", "defender", Grundart.NichtGesetzt)]
+    [InlineData("Voraussetzung nicht prüfbar: Einstellung ist nicht gesetzt", "version", Grundart.NichtGesetzt)]
     // Ohne sicheren Schritt bleibt der Text stehen
     [InlineData("Zugriff verweigert, Rolle oder Lizenz fehlt", "entra", Grundart.Weitere)]
     [InlineData("Zugriff verweigert, Recht fehlt", "ad", Grundart.Weitere)]
     [InlineData("Die Anmeldung bei Microsoft wurde abgebrochen oder ist gescheitert. Verlangte das Fenster eine Genehmigung, fehlt die Zustimmung des Administrators", "entra", Grundart.Weitere)]
     [InlineData("Bereich defender wurde nicht gelesen", "defender", Grundart.Weitere)]
     [InlineData("Bereich ereignis wurde nicht gelesen", "ereignis", Grundart.Weitere)]
-    [InlineData("Einstellung ist nicht gesetzt", "defender", Grundart.Weitere)]
     [InlineData("Einstellung war nicht lesbar", "defender", Grundart.Weitere)]
     [InlineData("Wert ist nicht vergleichbar", "defender", Grundart.Weitere)]
     [InlineData("Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen", "ereignis", Grundart.Weitere)]
@@ -51,6 +58,12 @@ public sealed class GruendeTests
     /// <summary>Die Einordnung lebt von diesen Texten. Ändert sie jemand im Sammler, fällt es hier auf.</summary>
     [Theory]
     [InlineData("'FSLogix nicht installiert'")]
+    [InlineData("'Zugriff verweigert, Administratorrechte auf diesem System fehlen'")]
+    [InlineData("'Antwortet nicht: ")]
+    [InlineData("'Name nicht gefunden'")]
+    [InlineData("'Anmeldung nicht möglich: ")]
+    [InlineData("\"Verbindung nicht möglich oder abgebrochen (")]
+    [InlineData(" Minuten abgebrochen")]
     [InlineData("'Abgebrochen'")]
     [InlineData("'System nicht erreichbar: ")]
     [InlineData("Administratorrechte nötig oder per Richtlinie verborgen")]
@@ -92,6 +105,20 @@ public sealed class GruendeTests
     {
         var g = Assert.Single(Gruende.Aus([Offen("ENT-001", "entra", ("M", "Die Zustimmung zum Recht «Policy.Read.All» fehlt")), Offen("ENT-006", "entra", ("M", "Die Zustimmung zum Recht «Directory.Read.All» fehlt"))], []));
         Assert.StartsWith("Der Administrator des Kunden stimmt zu: «Directory.Read.All» und «Policy.Read.All».", g.Schritt);
+    }
+
+    /// <summary>Bis Sammler 1.9 hatten Server keine Ereignisse. Bei einem Worker sagt der fehlende Bereich nichts über das Alter.</summary>
+    [Theory]
+    [InlineData("Server", Grundart.AlterSammler)]
+    [InlineData("Worker", Grundart.Weitere)]
+    public void Server_ohne_Ereignisse_stammt_von_einem_aelteren_Sammler(string modus, Grundart art) =>
+        Assert.Equal(art, Assert.Single(Gruende.Aus([Offen("EVT-120", "ereignis", ("S", "Bereich ereignis wurde nicht gelesen"))], [System("S", modus, "version")])).Art);
+
+    [Fact]
+    public void Jeder_Grund_ausser_den_weiteren_nennt_einen_Schritt()
+    {
+        string[] texte = ["Zugriff verweigert, Administratorrechte auf diesem System fehlen", "Name nicht gefunden", "Nach 15 Minuten abgebrochen", "Einstellung ist nicht gesetzt"];
+        Assert.All(Gruende.Aus([.. texte.Select((t, i) => Offen($"DEF-{i}", "defender", ("S", t)))], [System("S")]), g => Assert.NotEmpty(g.Schritt));
     }
 
     /// <summary>Bei Servern nennt der Text nur die Tage. Warten hülfe nicht, wenn das Protokoll mit jedem Start neu beginnt.</summary>

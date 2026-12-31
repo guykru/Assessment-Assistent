@@ -4,7 +4,7 @@ using AssessmentAssistent.Akten;
 namespace AssessmentAssistent.Regeln;
 
 /// <summary>Warum sich eine Regel nicht prüfen liess. Bei Gleichstand gilt diese Reihenfolge.</summary>
-public enum Grundart { EntraFehlt, VerzeichnisFehlt, WorkerFehlt, Rechte, Zustimmung, NichtErreichbar, Abgebrochen, AlterSammler, ProtokollSeitStart, ProtokollKurz, ListeFehlt, FslogixFehlt, Weitere }
+public enum Grundart { EntraFehlt, VerzeichnisFehlt, WorkerFehlt, Rechte, RechteZiel, Zustimmung, NichtErreichbar, Abgebrochen, AlterSammler, ProtokollSeitStart, ProtokollKurz, ListeFehlt, FslogixFehlt, NichtGesetzt, Weitere }
 
 /// <summary>Wohin der Knopf führt.</summary>
 public enum Grundziel { Import, Anleitung, Sicherheitsliste, Keines }
@@ -33,6 +33,12 @@ public static partial class Gruende
             "Kein Worker gelesen" or "Kein Server gelesen" => Grundart.WorkerFehlt,
             Pruefer.FslogixFehlt => Grundart.FslogixFehlt,
             "Abgebrochen" => Grundart.Abgebrochen,
+            Pruefer.NichtGesetzt => Grundart.NichtGesetzt,
+            // Von einem anderen System aus gelesen: Rechte auf dem eigenen Gerät helfen dort nicht
+            "Zugriff verweigert, Administratorrechte auf diesem System fehlen" => Grundart.RechteZiel,
+            "Name nicht gefunden" => Grundart.NichtErreichbar,
+            _ when Beginnt("Antwortet nicht: ") || Beginnt("Anmeldung nicht möglich: ") || Beginnt("Verbindung nicht möglich oder abgebrochen") => Grundart.NichtErreichbar,
+            _ when Zeitgrenze().IsMatch(text) => Grundart.Abgebrochen,
             Auswertungen.Umgebungsbild.AlterSammler => Grundart.AlterSammler,
             Sicherheit.Programmpruefung.ListeFehlt => Grundart.ListeFehlt,
             _ when Zustimmung().IsMatch(text) => Grundart.Zustimmung,
@@ -65,9 +71,13 @@ public static partial class Gruende
         return (gruppe.Key.Art, gruppe.Key.Text, [.. gruppe.Select(x => x.Text)], [.. gruppe.Select(x => x.System).Where(s => s.Length > 0)], regel.Id);
     }
 
-    /// <summary>Bei Servern nennt der Text nur die Tage. Ob das Protokoll mit jedem Start neu beginnt, steht in den Daten.</summary>
+    /// <summary>
+    /// Bei Servern nennt der Text nur die Tage. Ob das Protokoll mit jedem Start neu beginnt, steht in den Daten.
+    /// Fehlt bei einem gelesenen Server der Bereich «ereignis» ganz, stammt das ZIP von Sammler 1.9 oder älter.
+    /// </summary>
     private static Grundart Genauer(Grundart art, Regel regel, IReadOnlyList<SystemDaten> systeme, string system) =>
-        art == Grundart.ProtokollKurz && systeme.Any(s => s.System == system && Ereignisse.NurSeitStart(regel, s)) ? Grundart.ProtokollSeitStart : art;
+        art == Grundart.ProtokollKurz && systeme.Any(s => s.System == system && Ereignisse.NurSeitStart(regel, s)) ? Grundart.ProtokollSeitStart
+        : art == Grundart.Weitere && regel.Bereich == Ereignisse.Bereich && systeme.Any(s => s.System == system && s.Modus == "Server" && s.Bereiche.Count > 0 && !s.Bereiche.ContainsKey(Ereignisse.Bereich)) ? Grundart.AlterSammler : art;
 
     private static Grundgruppe Beschreibe(Grundart art, string text, string[] texte, string[] systeme, string[] regeln, HashSet<string> worker)
     {
@@ -77,14 +87,16 @@ public static partial class Gruende
             Grundart.VerzeichnisFehlt => ("Active Directory ist nicht gelesen", "Den Sammler auf dem Verwaltungsserver starten, den Punkt «Active Directory» gewählt lassen und das ZIP importieren.", Grundziel.Import),
             Grundart.WorkerFehlt => ("Kein Worker gelesen", "Den Sammler auf einem Worker starten und das ZIP importieren.", Grundziel.Import),
             Grundart.Rechte => ("Administratorrechte fehlten", "Den Sammler mit «Als Administrator ausführen» starten und das ZIP importieren. Verbirgt eine Richtlinie die Werte, bleibt der Punkt offen.", Grundziel.Import),
+            Grundart.RechteZiel => ("Rechte auf anderen Systemen fehlten", "Den Sammler mit einem Konto starten, das auf diesen Systemen Administrator ist, oder ihn dort direkt starten. Danach das ZIP importieren.", Grundziel.Import),
             Grundart.Zustimmung => ("Die Zustimmung im Mandanten fehlt", $"Der Administrator des Kunden stimmt zu: {Fazit.Aufzaehlung([.. texte.SelectMany(t => Zustimmung().Matches(t)).Select(m => $"«{m.Groups[1].Value}»").Distinct().Order(StringComparer.Ordinal)])}. Danach neu lesen und das ZIP importieren.", Grundziel.Import),
-            Grundart.NichtErreichbar => ("System war nicht erreichbar", "Name, Netz und Firewall prüfen, danach neu lesen und das ZIP importieren.", Grundziel.Import),
-            Grundart.Abgebrochen => ("Das Lesen wurde abgebrochen", "Den Sammler noch einmal bis zum Ende laufen lassen und das ZIP importieren.", Grundziel.Import),
+            Grundart.NichtErreichbar => ("System war nicht erreichbar", "Name, Netz, Firewall und WinRM prüfen oder den Sammler auf dem System direkt starten. Danach das ZIP importieren.", Grundziel.Import),
+            Grundart.Abgebrochen => ("Das Lesen wurde abgebrochen", "Den Sammler noch einmal bis zum Ende laufen lassen und das ZIP importieren. Dauert ein anderes System zu lange, den Sammler dort direkt starten.", Grundziel.Import),
             Grundart.AlterSammler => ("Mit einem älteren Sammler gelesen", "Mit dem aktuellen Sammler neu lesen und das ZIP importieren.", Grundziel.Import),
-            Grundart.ProtokollSeitStart => ("Das Protokoll beginnt mit jedem Neustart neu", "Warten hilft hier nicht. Zuerst das Protokoll auf ein Laufwerk legen, das den Neustart übersteht.", Grundziel.Anleitung),
+            Grundart.ProtokollSeitStart => ("Das Protokoll beginnt mit jedem Neustart neu", "War das System nur länger als einen Tag ausgeschaltet, mit Sammler 1.14 oder neuer neu lesen. Sonst hilft Warten nicht: Zuerst das Protokoll auf ein Laufwerk legen, das den Neustart übersteht.", Grundziel.Anleitung),
             Grundart.ProtokollKurz => ("Das Protokoll reicht zu wenig weit zurück", "Später noch einmal lesen, sobald die Protokolle weiter zurückreichen.", Grundziel.Import),
             Grundart.ListeFehlt => ("Keine Sicherheitsliste geladen", "In den Einstellungen die Sicherheitsliste laden und die Akte danach neu bewerten.", Grundziel.Sicherheitsliste),
             Grundart.FslogixFehlt => (worker.IsSubsetOf(systeme) ? "FSLogix ist auf keinem Worker installiert" : $"FSLogix ist auf {systeme.Length} von {worker.Count} Workern nicht installiert", "Setzt der Kunde dort kein FSLogix ein, ist nichts zu tun.", Grundziel.Keines),
+            Grundart.NichtGesetzt => (Pruefer.NichtGesetzt, "Im Befund steht der Prüfbefehl. Den Wert auf einem System nachsehen und von Hand beurteilen.", Grundziel.Keines),
             _ => (text.Length > 0 ? text : "Ohne Angabe", "", Grundziel.Keines),
         };
         return new(art, titel, schritt, ziel, systeme, regeln);
@@ -99,4 +111,7 @@ public static partial class Gruende
 
     [GeneratedRegex("Die Zustimmung zum Recht «([^»]+)» fehlt")]
     private static partial Regex Zustimmung();
+
+    [GeneratedRegex(@"^Nach \d+ Minuten abgebrochen$")]
+    private static partial Regex Zeitgrenze();
 }

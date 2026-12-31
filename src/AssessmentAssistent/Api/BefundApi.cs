@@ -65,6 +65,7 @@ public static class BefundApi
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
         var heutige = satz.Regeln.ToDictionary(r => r.Id);
         var stand = alle.ToDictionary(b => b.Ergebnis.Regel.Id, b => b);
+        var aufgaben = Aufgaben.Aus(alle, listen.Aufgaben);
         var konten = Kontenbefunde.Rechne([.. alle.Select(b => b.Ergebnis)]);
         return new
         {
@@ -76,11 +77,10 @@ public static class BefundApi
             // Immer über alle Befunde, unabhängig vom Filter
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
                 g => Enum.GetValues<Status>().ToDictionary(s => s, s => g.Count(b => b.Ergebnis.Status == s))),
-            Aufgaben = Aufgaben.Aus(alle, listen.Aufgaben),
+            Aufgaben = aufgaben,
             Gruende = Gruende.Aus(alle, daten),
             Auswahl = bearbeitungen.Gewaehlt(id),
-            Vorschlag = Bewerter.Vorschlag(alle.Select(b => b.Ergebnis), alle.Where(b => b.Akzeptiert).Select(b => b.Ergebnis.Regel.Id).ToHashSet())
-                .Select(e => e.Regel.Id),
+            Vorschlag = Aufgaben.Vorschlag(aufgaben),
             Befunde = alle.Where(b => (status is null || b.Ergebnis.Status == status) && (schwere is null || b.Ergebnis.Regel.Schwere == schwere)
                     && (string.IsNullOrEmpty(bereich) || b.Ergebnis.Regel.Bereich == bereich) && (akzeptiert is null || b.Akzeptiert == akzeptiert))
                 .Select(b => new

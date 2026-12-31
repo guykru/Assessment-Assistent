@@ -119,12 +119,12 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
     {
         Aufgabenvorlage[] alle = [.. Eintraege(Felder(w, "aufgaben"), "aufgaben").Select(e =>
         {
-            var f = Felder(e, "id", "titel", "wendung", "regeln", "aufwand", "schritte");
+            var f = Felder(e, "id", "titel", "wendung", "regeln", "aufwand", "schritte", "schritte_server");
             var id = Pflicht(f, "id");
             try
             {
                 Aufwand? aufwand = Text(f, "aufwand") switch { null => null, "klein" => Aufwand.Klein, "mittel" => Aufwand.Mittel, "gross" => Aufwand.Gross, var fremd => throw new InvalidDataException($"Unbekannter Aufwand: {fremd}") };
-                return new Aufgabenvorlage(id, Pflicht(f, "titel"), Text(f, "wendung"), Texte(f, "regeln"), aufwand, Texte(f, "schritte") is { Length: > 0 } s ? s : throw new InvalidDataException("Schritte fehlen"));
+                return new Aufgabenvorlage(id, Pflicht(f, "titel"), Text(f, "wendung"), Texte(f, "regeln"), aufwand, Texte(f, "schritte") is { Length: > 0 } s ? s : throw new InvalidDataException("Schritte fehlen")) { SchritteServer = f.ContainsKey("schritte_server") ? Texte(f, "schritte_server") : [] };
             }
             catch (InvalidDataException x) { throw new InvalidDataException($"{id}: {x.Message}"); }
         })];

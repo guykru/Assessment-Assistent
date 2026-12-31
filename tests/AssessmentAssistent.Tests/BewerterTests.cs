@@ -145,21 +145,6 @@ public sealed class BewerterTests
             JsonSerializer.Serialize(Bewerter.Bewerte(satz, [.. systeme.Reverse()], new())));
     }
 
-    [Fact]
-    public void Vorschlag_nach_Schwere_dann_Id()
-    {
-        Ergebnis[] alle = [Abweichung("A-1", Schwere.Mittel), Abweichung("D-1", Schwere.Hoch), Abweichung("C-1", Schwere.Hoch), Abweichung("B-1", Schwere.Hoch)];
-        Assert.Equal(["B-1", "C-1", "D-1"], Bewerter.Vorschlag(alle, new HashSet<string>()).Select(e => e.Regel.Id));
-        Assert.Equal(["C-1", "D-1", "A-1"], Bewerter.Vorschlag(alle, new HashSet<string> { "B-1" }).Select(e => e.Regel.Id));
-    }
-
-    [Fact]
-    public void Nur_Abweichungen_werden_vorgeschlagen()
-    {
-        Ergebnis[] alle = [Abweichung("A-1", Schwere.Hoch) with { Status = Status.NichtPruefbar }, Abweichung("B-1", Schwere.Tief)];
-        Assert.Equal(["B-1"], Bewerter.Vorschlag(alle, new HashSet<string>()).Select(e => e.Regel.Id));
-    }
-
     private static readonly Regel Adregel = Regel("AD-010", ziel: "verwaltungsserver") with
     {
         Bereich = "ad", Pruefung = new(["ad/Anzahl"], Vergleich.Gleich, ["0"]), Einzelheiten = "ad/Namen",
