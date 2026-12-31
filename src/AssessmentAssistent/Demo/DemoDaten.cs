@@ -84,7 +84,7 @@ public static class DemoDaten
         var (dienst, ohneFreigabe) = (new Beispieldienst(b), new HashSet<string>());
         var bekannt = BekannteNamen.Lade(Path.Combine(Start.Programm.Ordner, "listen"), Regeln().Ereignisquellen);
         var ki = new KiAnalysen(demo, Regeln(), new(bekannt), dienst, new(), dienst) { FuelltDemo = true };
-        ki.SetzeZustimmung(id, true);
+        new KiZustimmungen(demo).Setze(id, new Aktenablage(demo).Hole(id).KiErlaubt, true);
         ki.Analysiere(id, b.RegelId, ohneFreigabe, ki.Vorschau(id, b.RegelId, ohneFreigabe).Pruefsumme, null).GetAwaiter().GetResult();
         var nr = ki.Hole(id, b.RegelId)!.Id;
         ki.Frage(id, nr, b.Frage, ki.Fragevorschau(id, nr, b.Frage).Pruefsumme).GetAwaiter().GetResult();
