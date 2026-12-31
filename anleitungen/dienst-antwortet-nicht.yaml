@@ -56,7 +56,7 @@ schritte:
     punkte:
       - In «regedit» unter «HKLM\SYSTEM\CurrentControlSet\Control» den Wert «ServicesPipeTimeout» (DWORD, dezimal) setzen, zum Beispiel auf 60000. Fehlt er, ihn anlegen.
       - In kleinen Schritten erhöhen, bis der Dienst startet.
-      - Den Worker neu starten.
+      - Den Worker in einem Wartungsfenster neu starten.
     risiko: Windows wartet danach bei jedem Dienst länger, auch bei einem, der nie antwortet.
     rueckweg: Den notierten Wert wieder setzen oder «ServicesPipeTimeout» löschen, falls es ihn nicht gab. Danach neu starten.
   - id: starten

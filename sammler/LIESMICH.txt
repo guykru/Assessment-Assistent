@@ -30,8 +30,14 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             Der Sammler fragt den Citrix Monitor Service im internen
                             Netz ab, nur lesend. Nötig ist in Citrix die Rolle
                             «Read Only Administrator». Citrix Cloud fragt er nicht ab.
-                            Geben Sie den kurzen Namen, einen Namen in der eigenen
-                            Domäne oder eine private IP-Adresse an.
+                            Geben Sie den vollen Namen in der eigenen Domäne an, zum
+                            Beispiel ddc01.firma.example. Er muss im Zertifikat des
+                            Controllers stehen, und dieser Rechner muss dem Zertifikat
+                            vertrauen. Ab Werk ist es bei neueren Versionen selbst
+                            signiert: Dann braucht der Controller ein Zertifikat Ihrer
+                            eigenen Zertifizierungsstelle. Der Sammler umgeht das nicht.
+                            Der kurze Name oder eine private IP-Adresse genügen nur, wenn
+                            der Controller kein HTTPS anbietet.
                             Persönliche Arbeitsplätze werden nur gezählt.
   Freigabe der Container    Zahlen zu den FSLogix-Containern: Anzahl, Grösse, letzte
                             Änderung, freier Platz. Nötig ist Leserecht auf die
@@ -49,6 +55,10 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
   Dieser Server             Der Server, auf dem Sie den Sammler starten. Das Häkchen ist aus:
                             Er wird nicht ausgewertet. Eingeschaltet liest der Sammler ihn
                             direkt, wie jeden anderen Server oder Worker.
+
+  Alle Angaben müssen auf private Adressen zeigen (10.x, 172.16 bis 172.31, 192.168.x). Verwendet
+  Ihr Netz im Innern öffentliche Adressen, liest der Sammler andere Systeme, Controller und
+  Freigaben nicht. Starten Sie ihn dann im Modus «Citrix-Worker» auf den Systemen selbst.
 
 Server und Worker von hier aus lesen, nur auf Wunsch
   Der Sammler kann im Modus «Verwaltungsserver» bis zu 500 andere Server und Worker lesen.
@@ -152,6 +162,8 @@ Verbindungen der Worker, immer
   Er sendet darüber nichts und meldet sich nirgends an. Es sind höchstens zehn Ziele, nur
   mit privaten Adressen. Eine Überwachung im Netz kann das melden. Ins ZIP kommen die Namen
   dieser Server, ihre Ports, die Dauer und der Name des Standorts, keine Pfade.
+  Zeigt die Profilfreigabe auf einen DFS-Namensraum der eigenen Domäne, prüft er sie nicht. Bei
+  einem anderen DFS-Namensraum misst er den Server des Namensraums, nicht den Dateiserver.
 
 Angewendete Gruppenrichtlinien, immer
   Jedes gelesene System in einer Domäne nennt die Kennungen der Richtlinien, die Windows
@@ -170,10 +182,13 @@ Ergebnis im Ordner des Sammlers
                             Nennt auch die Startart für Skripte (Execution Policy) und
                             ob der Sammler als Administrator lief.
 
+  Schliessen Sie die Konsole nicht, solange der Sammler liest: Sonst bleibt der Ordner
+  «Sammler-Arbeit_<Datum>» mit gelesenen Daten liegen. Löschen Sie ihn dann von Hand.
+
 Nicht im ZIP
   Namen von Benutzern, Texte von Ereignissen, Dokumentnamen und Kennwörter.
   Meldet Defender Schadsoftware, steht nur ihr Name im ZIP, nicht die Datei und nicht ihr Ort.
-  Benutzer erscheinen nur als Nummer. Einzige Ausnahme: Aus Active Directory und Entra ID
+  Benutzer erscheinen nur als Nummer. Ausnahme: Aus Active Directory und Entra ID
   stehen die Anmeldenamen betroffener Konten im ZIP, zum Beispiel von Administratoren oder
   von Konten ohne sicheres Kennwort. Von Ausnahmen im bedingten Zugriff steht nur die Zahl
   im ZIP. Steht in einer Gruppenrichtlinie ein Kennwort, nennt
@@ -181,4 +196,7 @@ Nicht im ZIP
   keine Ordner- und Dateinamen. Von Add-ins für Outlook stehen Name, Dateiname, Version und
   Hersteller im ZIP, nie der Pfad. Von Zertifikaten steht nur der öffentliche Teil
   im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
-  Diensten und Gruppenrichtlinien sind enthalten. Bitte schauen Sie das ZIP vor der Weitergabe durch.
+  Diensten und Gruppenrichtlinien sind enthalten. Ausschlüsse von Defender und
+  Pfade in den Einstellungen stehen so da, wie sie eingestellt sind. Ersetzt werden darin nur
+  Ordner unter «Users» und Ihr eigenes Konto. Nennt ein solcher Eintrag eine Person oder ein
+  Dokument, steht der Name im ZIP. Bitte schauen Sie das ZIP vor der Weitergabe durch.

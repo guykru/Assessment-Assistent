@@ -27,8 +27,8 @@ schritte:
   - id: wirkung
     phase: ursache
     titel: Angewendete Richtlinien ansehen
-    text: Als betroffener Benutzer oder für den Worker. Der Bericht landet im aktuellen Ordner. Er enthält Namen und gehört nicht in fremde Hände.
-    befehl: gpresult /h richtlinien.html
+    text: Als betroffener Benutzer oder für den Worker. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
     erwartet: Die Richtlinie aus dem Ereignis steht unter den angewendeten.
     folgen:

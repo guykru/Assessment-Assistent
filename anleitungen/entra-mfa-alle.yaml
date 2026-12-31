@@ -32,7 +32,7 @@ schritte:
     punkte:
       - «Entra ID > Conditional Access > Policies» öffnen und «New policy» wählen.
       - Unter «Users or workload identities» als «Include» «All users» wählen.
-      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen.
+      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen, einzeln oder als eigene Gruppe. Bei einer Gruppe heisst der Befund danach «nicht prüfbar», weil der Sammler ihre Mitglieder nicht liest.
       - Wird das lokale Verzeichnis synchronisiert, zusätzlich unter «Directory roles» die Rolle «Directory Synchronization Accounts» ausnehmen.
       - Unter «Target resources» als «Include» «All resources» wählen.
       - Unter «Access controls > Grant» «Grant access» und «Require multifactor authentication» wählen.

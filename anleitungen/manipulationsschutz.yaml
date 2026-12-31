@@ -19,8 +19,8 @@ schritte:
   - id: richtlinie
     phase: ursache
     titel: In den Richtlinien suchen
-    text: Mit eingeschaltetem Manipulationsschutz scheinen Änderungen per Gruppenrichtlinie zu gelingen, werden aber blockiert. Der Bericht landet im aktuellen Ordner.
-    befehl: gpresult /h richtlinien.html
+    text: Mit eingeschaltetem Manipulationsschutz scheinen Änderungen per Gruppenrichtlinie zu gelingen, werden aber blockiert. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
     folgen:
       - wenn: Einstellung steht in einer Gruppenrichtlinie

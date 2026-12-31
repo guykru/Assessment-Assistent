@@ -59,7 +59,7 @@ public sealed class ErsteSchritteTests
     public void Aktualisierung_der_Richtlinien()
     {
         var z = Leer with { Richtlinien = new(["Beispieldienst"], 10, 11, 100, Zeit, Zeit.AddHours(12), [new("CTX-W001", [Zeit], [Zeit])]) };
-        Assert.Equal(["Auf CTX-W001 als Administrator «gpresult /h richtlinien.html» ausführen und nachsehen, welche Richtlinie den Dienst «Beispieldienst» einstellt.",
+        Assert.Equal(["Auf CTX-W001 als Administrator «gpresult /h richtlinien.html /f» ausführen und nachsehen, welche Richtlinie den Dienst «Beispieldienst» einstellt.",
             "Diese Einstellung auf einem Worker ausnehmen und einen halben Tag warten.", "Bleibt der Dienst dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr."], Schritte(Befund("EVT-022", [V("CTX-W001", "Beispieldienst")], z)).Select(s => s.Text));
         var mehrere = z with { Richtlinien = z.Richtlinien with { Programme = ["A", "B"] } };
         Assert.Equal("Bleiben die Dienste dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr.", Schritte(Befund("EVT-022", [V("CTX-W001", "A")], mehrere))[2].Text);

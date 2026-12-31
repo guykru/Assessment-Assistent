@@ -45,8 +45,8 @@ schritte:
   - id: neu-starten
     phase: beheben
     titel: Den Worker neu starten
-    text: Nur ohne angemeldete Benutzer.
-    risiko: Offene Sitzungen brechen ab, nicht gespeicherte Eingaben gehen verloren.
+    text: In einem Wartungsfenster und ohne angemeldete Benutzer.
+    risiko: Offene Sitzungen brechen ab, nicht gespeicherte Eingaben gehen verloren. Was das System für andere bereitstellt, fällt so lange aus. Domänencontroller nie gleichzeitig neu starten.
     rueckweg: keiner
   - id: einschalten
     phase: beheben

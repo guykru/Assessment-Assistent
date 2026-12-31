@@ -161,6 +161,17 @@ public sealed class KontrolleTests : IDisposable
     }
 
     [Fact]
+    public void Aelteres_ZIP_loescht_behoben()
+    {
+        Importiere(Spaeter, SpaeterImport, Gut("CTX-W001"), Gut("CTX-W002"));
+        new Bewertungen(_test.Db).Bewerten(_id, Satz);
+        Assert.NotNull(_b.Hole(_id, R)!.Behoben);
+        Importiere("2026-12-01T09:00:00", "2026-12-21T10:00:00", new Bild("CTX-W001", 0, []));
+        Assert.Null(_b.Hole(_id, R)!.Behoben);
+        Assert.Equal(K.NichtNeuGelesen, Rechne()!.Stand);
+    }
+
+    [Fact]
     public void Entfernen_loescht_behoben()
     {
         Importiere(Spaeter, SpaeterImport, Gut("CTX-W001"));

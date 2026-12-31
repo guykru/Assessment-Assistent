@@ -26,7 +26,7 @@ schritte:
     punkte:
       - «Entra ID > Conditional Access > Policies» öffnen und «New policy» wählen.
       - Unter «Users or workload identities» als «Include» «All users» wählen.
-      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen.
+      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen, einzeln oder als eigene Gruppe. Bei einer Gruppe heisst der Befund danach «nicht prüfbar», weil der Sammler ihre Mitglieder nicht liest.
       - Unter «Target resources» als «Include» «All resources» wählen.
       - Unter «Conditions > Authentication Flows» «Configure» auf «Yes» stellen und «Authentication transfer» ankreuzen.
       - Unter «Access controls > Grant» «Block access» wählen.

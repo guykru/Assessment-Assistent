@@ -43,11 +43,17 @@ public sealed class Importe(Datenbank db)
 
         var alte = Ersetzte(v, akteId, zip);
         string[] ersetzt = [.. alte.Select(a => a.Name).Distinct()], namen = [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];
-        if (alte.Count > 0 && !ersetzen) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt);
+        // Das neuste Datum zählt: Auch ein einzelner Bereich aus einer Kontrolle ginge verloren
+        var neuster = alte.Select(a => v.Lies("SELECT MAX(COALESCE(n.beginn, i.beginn)) FROM system s JOIN import i ON i.id=s.import_id LEFT JOIN bereich b ON b.system_id=s.id LEFT JOIN import n ON n.id=b.import_id WHERE s.id=$1", r => r.Zeit(0), a.Id).Single())
+            .DefaultIfEmpty(DateTime.MinValue).Max();
+        var aelter = neuster > zip.Beginn;
+        if (alte.Count > 0 && !ersetzen) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt, aelter ? $"Das ZIP vom {Tag(zip.Beginn)} ist älter als der Stand vom {Tag(neuster)} in der Akte." : null);
         foreach (var (id, _, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
         Aufraeumen(v, akteId);
 
         Speichern(v, akteId, zip);
+        // «Behoben» beruht vielleicht auf dem neueren Stand. Die nächste Bewertung entscheidet neu
+        if (aelter) Behebungen.VergissBehoben(v, akteId);
 
         var modi = FuehreNach(v, akte);
         // Ohne Worker gäbe es fast nur Lücken zu zeigen
@@ -56,6 +62,8 @@ public sealed class Importe(Datenbank db)
         return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
             [.. SammlerZip.Modi.Except(modi)], akte.Name, namen);
     });
+
+    private static string Tag(DateTime zeit) => zeit.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>Ein ZIP, von dem nichts mehr gilt, verschwindet ganz.</summary>
     private static void Aufraeumen(SqliteConnection v, long akteId)

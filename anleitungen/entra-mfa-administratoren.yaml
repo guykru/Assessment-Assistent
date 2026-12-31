@@ -26,7 +26,7 @@ schritte:
     punkte:
       - «Entra ID > Conditional Access > Policies» öffnen und «New policy» wählen.
       - 'Unter «Users or workload identities» als «Include» «Directory roles» wählen und alle 14 Rollen ankreuzen: Global, Application, Authentication, Billing, Cloud Application, Conditional Access, Exchange, Helpdesk, Password, Privileged Authentication, Privileged Role, Security, SharePoint und User Administrator.'
-      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen.
+      - Als «Exclude» unter «Users and groups» die Notfallkonten eintragen, einzeln oder als eigene Gruppe. Bei einer Gruppe heisst der Befund danach «nicht prüfbar», weil der Sammler ihre Mitglieder nicht liest.
       - Unter «Target resources» als «Include» «All resources» wählen.
       - Unter «Access controls > Grant» «Grant access» und «Require multifactor authentication» wählen.
       - «Enable policy» auf «Report-only» stellen und «Create» wählen.

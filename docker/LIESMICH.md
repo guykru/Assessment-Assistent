@@ -39,9 +39,9 @@ mkdir daten && echo "BENUTZER=$(id -u):$(id -g)" > .env
 
 Ein Container kann sich nicht selbst ersetzen. Die App lädt und prüft aber das neue Abbild und zeigt die zwei Befehle, die das Update abschliessen: Einstellungen, «Updates». Eine Einrichtung braucht es nicht.
 
-## KI-Hinweise zu Ereignissen
+## KI-Hinweise und KI-Analyse
 
-Nur nötig, wenn die App zu Ereignissen ohne geprüfte Regel eine Vermutung holen soll. Sie überträgt auf Klick Quelle und ID des Ereignisses an Anthropic, sonst nichts aus der Akte.
+Nur nötig, wenn die App zu Ereignissen ohne geprüfte Regel eine Vermutung holen oder einen Befund analysieren soll. Beides geschieht nur auf Klick und nach Zustimmung. Bei einem Hinweis überträgt sie Quelle und ID des Ereignisses an Anthropic. Bei einer Analyse sind es die Angaben zum Befund, die sie vorher wörtlich anzeigt, zum Beispiel Anzahl, Zeitpunkte, Versionen und Codes.
 
 1. In der [Konsole von Anthropic](https://platform.claude.com/settings/keys) einen Schlüssel erstellen.
 2. Ihn als einzige Zeile in die Datei `ki_schluessel.txt` neben `docker-compose.yml` schreiben. Die Datei ist nicht verschlüsselt, der Ordner gehört auch deshalb auf ein verschlüsseltes Laufwerk.

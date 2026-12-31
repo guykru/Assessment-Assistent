@@ -23,8 +23,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: beobachten
     phase: beheben
@@ -50,20 +50,11 @@ schritte:
   - id: erlauben
     phase: beheben
     titel: Den Netzwerkschutz auf dem Server erlauben
-    wege:
-      gruppenrichtlinie:
-        punkte:
-          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
-          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > Microsoft Defender Exploit Guard > Network protection» öffnen.
-          - «Allow Network Protection on Windows Server» auf «Enabled» stellen.
-      lokal:
-        punkte:
-          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
-        befehl: Set-MpPreference -AllowNetworkProtectionOnWinServer $true
-        art: aendert
-        rueckweg: «Set-MpPreference -AllowNetworkProtectionOnWinServer $false» ausführen.
+    text: Microsoft nennt dafür nur PowerShell. Den Befehl auf jedem betroffenen System als Administrator ausführen, bei Workern aus einem Image im Image. Setzt schon eine Richtlinie den Wert, ihn dort ändern.
+    befehl: Set-MpPreference -AllowNetworkProtectionOnWinServer $true
+    art: aendert
     risiko: Auf Servern mit viel UDP wie DNS, Domänencontrollern, SQL und Exchange «AllowDatagramProcessingOnWinServer» auf «False» lassen, sonst leidet das Netzwerk.
-    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+    rueckweg: «Set-MpPreference -AllowNetworkProtectionOnWinServer $false» ausführen.
   - id: blockieren
     phase: beheben
     titel: Danach blockieren

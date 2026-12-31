@@ -39,7 +39,11 @@ schritte:
   - id: ausnehmen
     phase: beheben
     titel: Beide von Richtlinien ausnehmen, die Anmeldungen blockieren oder einschränken
-    text: Dafür eine eigene Sicherheitsgruppe anlegen, zum Beispiel «EmergencyAccess», und in jeder Richtlinie unter «Exclude» eintragen.
+    text: Dafür eine eigene Sicherheitsgruppe anlegen, zum Beispiel «EmergencyAccess», und in jeder Richtlinie unter «Exclude» eintragen. So empfiehlt es Microsoft.
+    punkte:
+      - Der Sammler liest die Mitglieder einer Gruppe nicht. Die Befunde ENT-002, ENT-003, ENT-004 und ENT-018 heissen danach «nicht prüfbar».
+      - Sind nur die zwei Konten in der Gruppe, ist der Zweck trotzdem erfüllt. Den Kunden darauf hinweisen, dass der Bericht das nicht zeigt.
+      - Wer die zwei Konten einzeln einträgt, kann die Befunde weiter prüfen.
     risiko: Die Ausnahme gilt für alle in dieser Gruppe. Niemand sonst gehört hinein.
     rueckweg: Die Gruppe aus der Richtlinie entfernen.
   - id: melden

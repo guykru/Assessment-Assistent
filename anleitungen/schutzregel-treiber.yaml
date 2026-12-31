@@ -20,8 +20,8 @@ schritte:
   - id: herkunft
     phase: vorbereiten
     titel: Nachsehen, welche Richtlinie wirkt
-    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
-    befehl: gpresult /h richtlinien.html
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
     art: liest
   - id: beobachten
     phase: beheben
@@ -63,6 +63,7 @@ schritte:
       lokal:
         punkte:
           - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+          - Bleibt die Stufe beim Prüfen auf 2, die Kennung zuerst mit «Remove-MpPreference -AttackSurfaceReductionRules_Ids 56a863a9-875e-4185-98a7-b882c64b5ce5» entfernen und den Befehl wiederholen. Microsoft sagt nicht, ob «Add-MpPreference» eine bestehende Stufe ändert.
         befehl: Add-MpPreference -AttackSurfaceReductionRules_Ids 56a863a9-875e-4185-98a7-b882c64b5ce5 -AttackSurfaceReductionRules_Actions Enabled
         art: aendert
         rueckweg: «Remove-MpPreference -AttackSurfaceReductionRules_Ids 56a863a9-875e-4185-98a7-b882c64b5ce5» ausführen.
@@ -72,9 +73,9 @@ schritte:
     phase: pruefen
     titel: Den Wert auf einem System prüfen
     text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
-    befehl: Get-MpPreference | Select-Object AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions
+    befehl: (Get-MpPreference).AttackSurfaceReductionRules_Ids + (Get-MpPreference).AttackSurfaceReductionRules_Actions
     art: liest
-    erwartet: Neben «56a863a9-875e-4185-98a7-b882c64b5ce5» steht 1. Die beiden Listen haben dieselbe Reihenfolge.
+    erwartet: 'Zuerst stehen die Kennungen untereinander, danach in derselben Reihenfolge die Stufen. Zu «56a863a9-875e-4185-98a7-b882c64b5ce5» gehört 1. Beispiel: Steht sie an dritter Stelle, zählt die dritte Stufe.'
     folgen:
       - wenn: Eine Richtlinie überschreibt den Wert wieder
         dann: Nachsehen, welche Richtlinie wirkt

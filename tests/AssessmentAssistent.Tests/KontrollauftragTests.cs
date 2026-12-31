@@ -107,6 +107,18 @@ public sealed class KontrollauftragTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Entfernte_Kontrolle_nennt_ihre_Systeme_wieder()
+    {
+        await Behebe("DEF-001");
+        var vorher = Kurz(Assert.Single(await Auftraege()));
+        await Importiere(new ZipBauer().Format(4).Modus("Verwaltungsserver").Beginn(DateTime.Now.AddMinutes(5).ToString("s")).Rolle("Worker").Bereich("CTX-W001", "defender", Defender(false)));
+        var importe = (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{_id}/importe")).EnumerateArray().ToArray();
+        (await _c.DeleteAsync($"/api/akten/{_id}/importe/{importe.Max(i => i.GetProperty("id").GetInt64())}")).EnsureSuccessStatusCode();
+        Assert.Contains("CTX-W001 Worker: defender", Kurz(Assert.Single(await Auftraege())), StringComparison.Ordinal);
+        Assert.Equal(vorher, Kurz(Assert.Single(await Auftraege())));
+    }
+
+    [Fact]
     public async Task Nach_der_Kontrolle_wartet_nichts_mehr()
     {
         await Behebe("DEF-001");

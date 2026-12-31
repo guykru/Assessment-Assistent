@@ -32,10 +32,11 @@ public sealed partial record Kontrollauftrag(string Modus, int Befunde, int Tage
         {
             if (behebungen.GetValueOrDefault(b.Ergebnis.Regel.Id) is not { Behebend: { } behebend } behebung) return [];
             var kontrolle = Kontrolle.Rechne(behebung, b.Ergebnis, systeme, satz.Ausnahmen, schwellen, zone);
-            var bereiche = Regelbereiche.Alle(b.Ergebnis.Regel);
+            string[] bereiche = [.. Regelbereiche.Alle(b.Ergebnis.Regel)], eigene = [.. Regelbereiche.Eigene(b.Ergebnis.Regel)];
             return Ziele(b, behebung, kontrolle).Select(z => Finde(z, b.Ergebnis.Regel)).OfType<SystemDaten>().Distinct()
-                // Nur was die Akte vom System kennt: Von manchen Workern liest der Sammler nur Ereignisse
-                .Select(s => (Regel: b.Ergebnis.Regel.Id, System: s, Bereiche: bereiche.Where(s.Bereiche.ContainsKey).ToArray(), Behebend: behebend)).Where(t => t.Bereiche.Length > 0);
+                // Nur was die Akte vom System kennt: Von manchen Workern liest der Sammler nur Ereignisse. Beim ersten Häkchen war der Bereich da.
+                // Fehlt er jetzt, wurde eine Kontrolle entfernt, und er ist neu zu lesen. Von mehreren eigenen fehlen dann alle
+                .Select(s => (Regel: b.Ergebnis.Regel.Id, System: s, Bereiche: bereiche.Where(n => s.Bereiche.ContainsKey(n) || eigene.Contains(n) && !eigene.Any(s.Bereiche.ContainsKey) && WarDa(behebung, s)).ToArray(), Behebend: behebend)).Where(t => t.Bereiche.Length > 0);
         }).ToArray();
 
         return [.. teile.GroupBy(t => t.System.Modus == Entra ? Entra : Zentral).OrderByDescending(g => g.Key, StringComparer.Ordinal).Select(g =>
@@ -46,6 +47,8 @@ public sealed partial record Kontrollauftrag(string Modus, int Befunde, int Tage
             return new Kontrollauftrag(g.Key, g.Select(t => t.Regel).Distinct().Count(), Zeitraum([.. g.Where(t => t.Bereiche.Contains(Ereignisse.Bereich)).Select(t => (t.System, t.Behebend))], jetzt),
                 systeme.Where(s => s.Modus == Entra == (g.Key == Entra)).Select(s => s.System.ToUpperInvariant()).Distinct().Count(), ziele, [.. gueltig[false].Select(t => t.System.System).Distinct().Order(StringComparer.Ordinal)]);
         }).Where(a => a.Systeme.Count > 0)];
+
+        static bool WarDa(Behebung behebung, SystemDaten s) => behebung.Vorher.Any(v => v.System.Equals(s.System, StringComparison.OrdinalIgnoreCase) && v.Rolle == s.Modus);
 
         IEnumerable<(string System, string Rolle)> Ziele(Befund b, Behebung behebung, Kontrolle? kontrolle)
         {
