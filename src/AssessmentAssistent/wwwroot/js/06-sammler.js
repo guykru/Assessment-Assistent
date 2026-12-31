@@ -21,7 +21,7 @@ async function seiteSammler() {
       h('ul', null, h('li', null, 'Delivery Controller. Nötig ist in Citrix die Rolle «Read Only Administrator».'),
         h('li', null, 'Freigabe der FSLogix-Container. Nötig ist Leserecht auf die Freigabe und alle Ordner darin.'),
         h('li', null, 'Active Directory, vorausgewählt. Der Kunde kann es abwählen.'),
-        h('li', null, 'Gruppenrichtlinien, nicht vorausgewählt. Die App bewertet sie noch nicht.'))),
+        h('li', null, 'Gruppenrichtlinien, nicht vorausgewählt. Die App nennt damit, welche Richtlinie eine Einstellung von Defender oder FSLogix setzt.'))),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Server und Worker zentral lesen'),
       h('p', { class: 'meldung' }, 'Vom Verwaltungsserver aus liest der Sammler auf Wunsch auch andere Server und Worker. Er schlägt sie aus Active Directory und vom Delivery Controller vor, der Kunde wählt aus. Der Kunde bereitet drei Dinge vor:'),
       h('ul', null, h('li', null, 'WinRM auf diesen Systemen und Port 5985 in der Firewall. Windows Server hat es ab Werk eingeschaltet.'),

@@ -32,7 +32,7 @@
 .PARAMETER OhneActiveDirectory
     Active Directory nicht lesen, nur im Modus Verwaltungsserver. Sonst stehen Namen auffälliger Konten im ZIP.
 .PARAMETER Gruppenrichtlinien
-    Auch die Gruppenrichtlinien lesen, nur im Modus Verwaltungsserver. Die App bewertet sie noch nicht.
+    Auch die Gruppenrichtlinien lesen, nur im Modus Verwaltungsserver. Die App nennt damit, welche Richtlinie eine Einstellung von Defender oder FSLogix setzt.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.13'
+$script:Version = '1.14'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -211,6 +211,9 @@ function New-NichtGelesen([string]$Grund) {
     @{ Daten = $null; Status = 'nicht gelesen'; Grund = $Grund; NichtLesbar = @(); Anzahl = 0 }
 }
 
+# Unter diesen Schlüsseln ist der Name jedes Werts ein Pfad: Ausschlüsse, geschützte Ordner und erlaubte Programme
+function Test-Pfadliste([string]$Schluessel) { $Schluessel -match '\\(Exclusions\\.*|ProtectedFolders|AllowedApplications|ASROnlyExclusions)$' }
+
 # Woher ein Wert kommt: Namen der Werte, die eine Richtlinie oder Intune setzt. Ihr Inhalt bleibt weg.
 # Leer, wenn ein Schlüssel nicht lesbar ist: «Keine Richtlinie» wäre dann geraten.
 function Get-Herkunft {
@@ -234,6 +237,7 @@ function Get-Herkunft {
                 if ($n -eq 'AttackSurfaceReductionRules') { foreach ($e in $werte[$n] -split '\|') { if ($e -match '^\s*\{?([0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})\}?\s*=') { $r.Mdm += "$n\$($Matches[1])" } } }
             }
         }
+        elseif (Test-Pfadliste $unter) { if ($werte.Count) { $r.Richtlinie += $unter } }
         else { foreach ($n in $werte.Keys) { $r.Richtlinie += Get-Bereinigt ("$unter\$n" -replace '^\\', '') } }
     }
     $r
@@ -252,11 +256,12 @@ function Read-Defender {
         foreach ($name in $alle.Keys) {
             if ("$($alle[$name])" -like 'N/A:*') { $nicht += "$teil/$name" } else { $sichtbar[$name] = $alle[$name] }
         }
+        # Auch andere Felder können verborgen sein, zum Beispiel zum überwachten Ordnerzugriff. Sie stehen nur unter «NichtLesbar».
+        # Der Grund steht gleich hier: Die App ordnet Gründe und fehlende Teile nach der Reihenfolge zu.
+        if ($nicht -like "$teil/*Exclusion*") { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
         $daten[$teil] = $sichtbar; $anzahl += $sichtbar.Count
     }
     if ($daten.Count -eq 0) { return New-NichtGelesen $gruende[0] }
-    # Auch andere Felder können verborgen sein, zum Beispiel zum überwachten Ordnerzugriff. Sie stehen nur unter «NichtLesbar».
-    if ($nicht -like '*/*Exclusion*') { $gruende += 'Ausschlüsse fehlen: Administratorrechte nötig oder per Richtlinie verborgen' }
     # Fehlt die Herkunft, ist trotzdem jeder Wert gelesen
     $herkunft = Get-Herkunft; if ($herkunft) { $daten['Herkunft'] = $herkunft } else { $nicht += 'Herkunft' }
     New-Ergebnis $daten $anzahl $nicht ($gruende -join '. ')
@@ -535,15 +540,26 @@ function Get-LetzterStart([hashtable]$Ziel) {
 }
 
 # Ein Worker ohne dauerhafte Festplatte beginnt nach jedem Start wieder mit den Protokollen seines Abbilds. Deren alte Einträge
-# sagen nichts über die Tage dazwischen. Erkannt wird das daran, dass «System» am Tag vor dem Start keinen Eintrag hat.
-# War ein gewöhnlicher Server so lange ausgeschaltet, gilt für ihn dasselbe: lieber zu kurz als zu lang ausgewiesen.
+# sagen nichts über die Tage dazwischen. Erkannt wird das daran, dass «System» am Tag vor dem Start keinen Eintrag hat und die
+# Einträge davor den Namen eines anderen Computers tragen. Mit demselben Namen war das System nur ausgeschaltet: Dann zählt alles.
+# Ist ein Name nicht lesbar, gilt es als Abbild: lieber zu kurz als zu lang ausgewiesen.
 function Get-StartNachLuecke($Start, $System, [int]$Tage, [hashtable]$Ziel) {
     $jetzt = Get-Date
     if (-not $Start -or $Start -lt $jetzt.AddDays(-1 * $Tage) -or -not $System.Lesbar -or -not $System.Aeltester -or $System.Aeltester -ge $Start) { return $null }
     # Die ersten Einträge eines Starts entstehen kurz vor dem gemeldeten Zeitpunkt
     $bis = [long]($jetzt - $Start).TotalMilliseconds + 600000; $von = $bis + 86400000
     try { $null = Get-ErstesEreignis ($Ziel + @{ LogName = 'System'; FilterXPath = "*[System[TimeCreated[timediff(@SystemTime) >= $bis and timediff(@SystemTime) <= $von]]]" }); $null }
-    catch { if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound') { $Start } else { $null } }
+    catch { if ("$($_.FullyQualifiedErrorId)" -match 'NoMatchingEventsFound' -and -not (Test-GleicherName $bis $Ziel)) { $Start } else { $null } }
+}
+
+# Trägt das letzte Ereignis vor der Lücke denselben Computernamen wie das neuste? Die Namen werden nur verglichen.
+function Test-GleicherName([long]$Bis, [hashtable]$Ziel) {
+    try {
+        $alt = "$((Get-ErstesEreignis ($Ziel + @{ LogName = 'System'; FilterXPath = "*[System[TimeCreated[timediff(@SystemTime) >= $Bis]]]" })).MachineName)"
+        $neu = "$((Get-ErstesEreignis ($Ziel + @{ LogName = 'System' })).MachineName)"
+        [bool]($alt -and $neu -and (Get-Systemname $alt) -eq (Get-Systemname $neu))
+    }
+    catch { $false }
 }
 
 function Get-Feld($Ereignis, [int]$Nr) {
@@ -742,7 +758,7 @@ function Get-Addindateien([string[]]$Pfade) {
 
 # Liest ein Protokoll und ruft pro Ereignis $Aktion auf. Liefert Anzahl und Grund einer Lücke.
 # Was vor $Seit liegt, stammt aus dem Abbild und zählt nur unter «Vorher»: Sonst käme es auf jedem Worker nochmals vor.
-function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung, [int]$Tage, [int]$Max, $Seit, [scriptblock]$Aktion) {
+function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung, [int]$Tage, [int]$Max, $Seit, [scriptblock]$Aktion, [hashtable]$SchonGezaehlt = @{}) {
     $r = @{ Anzahl = 0; Grund = ''; Leer = $false; Vorher = 0; Unlesbar = 0 }; $fehler = @(); $gelesen = 0
     $xpath = "*[System[$Bedingung and TimeCreated[timediff(@SystemTime) <= $([long]$Tage * 86400000)]]]"
     # Die ersten Einträge eines Starts entstehen kurz vor dem gemeldeten Zeitpunkt
@@ -753,7 +769,7 @@ function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung
             $gelesen++
             # Das Fenster bleibt auch bei Tausenden Einträgen bedienbar
             if ($gelesen % 200 -eq 0) { Send-Fortschritt "Zählt Einträge in «$Protokoll»" }
-            if ($grenze -and $_.TimeCreated -lt $grenze) { $r.Vorher++ }
+            if ($grenze -and $_.TimeCreated -lt $grenze) { if (-not $SchonGezaehlt["$($_.ProviderName)|$($_.Id)"]) { $r.Vorher++ } }
             else {
                 $r.Anzahl++
                 try { & $Aktion $_ } catch { $r.Unlesbar++ }
@@ -893,7 +909,8 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             if ($w.Zeitpunkte.Count -lt $script:MaxZeitpunkte -or $e.TimeCreated -gt $w.Zeitpunkte[-1]) {
                 $w.Zeitpunkte = @($w.Zeitpunkte + @($e.TimeCreated) | Sort-Object -Descending | Select-Object -First $script:MaxZeitpunkte)
             }
-        }
+        } $fest
+        $vorher[$s.Name] += $r.Vorher
         if ($r.Grund) { $s.Grund = "Weitere Warnungen und Fehler: $($r.Grund)"; $luecken += "$($s.Name): $($r.Grund)" }
     }
     foreach ($w in $weitere.Values) { $anzahl += $w.Anzahl }
@@ -976,19 +993,19 @@ function Get-GpoWerte($Id, [string]$Schluessel) {
         $felder = @($e.PSObject.Properties | ForEach-Object { $_.Name }); $ort = "$($e.FullKeyPath)" -replace '^HKEY_LOCAL_MACHINE\\', ''
         if ($felder -contains 'HasValue' -and $e.HasValue) {
             if ("$($e.PolicyState)" -eq 'Delete') { continue }
-            # Bei Ausschlüssen ist der Name des Werts ein Pfad
-            if ($ort -match '\\Exclusions\\') { $ort } else { "$ort\$($e.ValueName)" }
+            if (Test-Pfadliste $ort) { $ort } else { "$ort\$($e.ValueName)" }
         }
         elseif ("HKLM\$ort" -ne $Schluessel) { Get-GpoWerte $Id "HKLM\$ort" }
     }
 }
-# Dasselbe für Einstellungen der Registry (Group Policy Preferences), aus dem bereinigten Bericht
+# Dasselbe für Einstellungen der Registry (Group Policy Preferences), aus dem bereinigten Bericht.
+# Zwischen «Registry» und «Properties» können weitere Elemente stehen, zum Beispiel die Reihenfolge.
 function Get-GpoVorgaben([string]$Xml) {
-    foreach ($m in [regex]::Matches($Xml, '<(?:\w+:)?Registry\b([^>]*)>\s*<(?:\w+:)?Properties\b([^>]*)>')) {
+    foreach ($m in [regex]::Matches($Xml, '<(?:\w+:)?Registry\b([^>]*)(?<!/)>(?:(?!</?(?:\w+:)?Registry\b)[\s\S])*?<(?:\w+:)?Properties\b([^>]*)>')) {
         $kopf = $m.Groups[1].Value; $p = $m.Groups[2].Value
         if ($kopf -match '\bdisabled="1"' -or $p -match '\baction="D"' -or $p -notmatch '\bhive="HKEY_LOCAL_MACHINE"') { continue }
         if ($p -notmatch '\bkey="(SOFTWARE\\(?:Policies\\)?(?:FSLogix|Microsoft\\Windows Defender)\b[^"]*)"') { continue }
-        $ort = $Matches[1]; if ($p -match '\bname="([^"]+)"') { if ($ort -match '\\Exclusions\\') { $ort } else { "$ort\$($Matches[1])" } }
+        $ort = $Matches[1]; if ($p -match '\bname="([^"]+)"') { $name = $Matches[1]; if (Test-Pfadliste $ort) { $ort } else { "$ort\$name" } }
     }
 }
 
@@ -1500,9 +1517,10 @@ function Get-Adressen([string]$Name) {
     try { @(Resolve-DnsName -Name $Name | Where-Object { "$($_.Type)" -match '^A(AAA)?$' } | ForEach-Object { "$($_.IPAddress)" }) } catch { @() }
 }
 
-# Viele Firmen geben ihren Servern neben der privaten IPv4-Adresse eine öffentliche IPv6-Adresse. Gibt es eine IPv4-Adresse, entscheidet deshalb sie.
-function Test-NurPrivat([string[]]$Adressen) {
-    $v4 = @($Adressen | Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' }); if ($v4.Count) { $Adressen = $v4 }
+# Viele Firmen geben ihren Servern neben der privaten IPv4-Adresse eine öffentliche IPv6-Adresse. Gibt es eine IPv4-Adresse,
+# entscheidet deshalb bei Namen der eigenen Domäne sie. Bei allen anderen muss jede Adresse privat sein.
+function Test-NurPrivat([string[]]$Adressen, [bool]$Eigene) {
+    $v4 = @($Adressen | Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' }); if ($Eigene -and $v4.Count) { $Adressen = $v4 }
     @($Adressen).Count -gt 0 -and @($Adressen | Where-Object { -not (Test-PrivateAdresse $_) }).Count -eq 0
 }
 
@@ -1512,7 +1530,7 @@ function Get-Netzfehler([string]$Name, [string]$Was) {
     if (Test-PrivateAdresse $Name) { return '' }
     $adressen = @()
     if ($Name -notmatch '^[\d.]+$') { $adressen = @(Get-Adressen $Name) }
-    if (Test-NurPrivat $adressen) { return '' }
+    if (Test-NurPrivat $adressen (Test-ImNetz $Name)) { return '' }
     if ($Name -match '\.core\.') { return "Azure Files liest der Sammler nur über einen privaten Endpunkt. «$Name» zeigt ins Internet oder liess sich nicht auflösen." }
     "Der Sammler liest nur im Netz des Kunden. «$Name» zeigt ins Internet oder liess sich nicht auflösen."
 }
@@ -2093,7 +2111,7 @@ function Get-Zielhindernis([string]$Name) {
     if (-not (Test-ImNetz $Name)) { return 'Steht nicht im Netz des Kunden' }
     $adressen = @(Get-Adressen $Name)
     if (-not $adressen.Count) { return 'Name nicht gefunden' }
-    if (-not (Test-NurPrivat $adressen)) { return 'Zeigt auf eine Adresse im Internet und wird nicht gelesen' }
+    if (-not (Test-NurPrivat $adressen $true)) { return 'Zeigt auf eine Adresse im Internet und wird nicht gelesen' }
     ''
 }
 
@@ -2466,7 +2484,7 @@ function Show-Text([hashtable]$Auftrag) {
         if (-not $Auftrag.DeliveryController) { $Auftrag.DeliveryController = Get-Angabe (Read-Host 'Delivery Controller (leer: Citrix wird nicht gelesen)') }
         if (-not $Auftrag.Containerfreigabe) { $Auftrag.Containerfreigabe = Get-Angabe (Read-Host 'Freigabe der Container, zum Beispiel \\server\freigabe$ (leer: Container werden nicht gelesen)') }
         if ($null -eq $Auftrag.ActiveDirectory) { $Auftrag.ActiveDirectory = (Read-Host 'Active Directory lesen, mit Kontonamen? Enter heisst ja, N heisst nein') -match '^\s*(j|ja)?\s*$' }
-        if ($null -eq $Auftrag.Gruppenrichtlinien) { $Auftrag.Gruppenrichtlinien = (Read-Host 'Gruppenrichtlinien lesen? Die App bewertet sie noch nicht. J heisst ja, Enter heisst nein') -match '^\s*(j|ja)\s*$' }
+        if ($null -eq $Auftrag.Gruppenrichtlinien) { $Auftrag.Gruppenrichtlinien = (Read-Host 'Gruppenrichtlinien lesen? Die App nennt damit, welche Richtlinie eine Einstellung von Defender oder FSLogix setzt. J heisst ja, Enter heisst nein') -match '^\s*(j|ja)\s*$' }
         if ($Auftrag.SystemeSuchen) { $Auftrag.Systeme = @(@($Auftrag.Systeme) + @(Select-Systeme $Auftrag) | Where-Object { $_ }) }
         elseif (-not $Auftrag.Systeme.Count) { Write-Host 'Andere Server und Worker lesen: mit -SystemeSuchen oder -Systeme name1,name2 starten.' }
         if (-not $Auftrag.Dieser) { Write-Host 'Diesen Server mitlesen: mit -DieserServer starten.' }
@@ -2658,7 +2676,7 @@ function Get-Fensteraufbau {
             <TextBlock Grid.Row="8" Grid.Column="2" Text="aus: Active Directory wird nicht gelesen" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
             <TextBlock Grid.Row="10" Text="Gruppenrichtlinien" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <CheckBox x:Name="Richtlinien" Grid.Row="10" Grid.Column="1" Content="lesen" AutomationProperties.Name="Gruppenrichtlinien lesen"/>
-            <TextBlock Grid.Row="10" Grid.Column="2" Text="Die App bewertet sie noch nicht" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <TextBlock Grid.Row="10" Grid.Column="2" Text="Die App nennt damit, welche Richtlinie Defender oder FSLogix einstellt" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
           </Grid>
         </StackPanel>
       </StackPanel>

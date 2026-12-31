@@ -168,6 +168,7 @@ $script:registry = @{
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' = @{ PUAProtection = 1 }
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' = @{ DisableBehaviorMonitoring = 1 }
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions' = $null
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access\ProtectedFolders' = @{ 'D:\Daten\Hans Beispiel\GEHEIM' = 0 }
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions\Paths' = @{ 'C:\Users\erika.muster\Werkzeug' = 0; 'C:\Beispiel' = 0 }
     'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Policy Manager' = @{ AllowCloudProtection = 1; ExcludedExtensions = 'lib|obj'; AttackSurfaceReductionRules = '56A863A9-875E-4185-98A7-B882C64B5CE5=1|GEHEIM=1' }
     'HKLM:\SOFTWARE\Policies\Microsoft\Edge' = @{ StartupBoostEnabled = 0; HomepageLocation = 'https://GEHEIM.example' }
@@ -412,6 +413,7 @@ function Get-Vorrat([string]$Log) {
         if ($script:lage.VieleWeitere) { foreach ($i in 1..30) { New-Ereignis 36871 'Schannel' @('GEHEIM') 2 '' $i } }
     }
     if ($Log -eq 'System') {
+        if ($script:lage.AlteWarnungen) { foreach ($i in 1..$script:lage.AlteWarnungen) { New-Ereignis 36871 'Schannel' @('GEHEIM') 2 '' 90 } }
         New-Ereignis 5719 'NETLOGON' @('GEHEIMDOM', '%%1311', [byte[]](0xE5, 0, 0, 0xC0))
         New-Ereignis 7031 'Service Control Manager' @('Beispieldienst_1a2b3c', '1'); New-Ereignis 7009 'Service Control Manager' @('30000', 'Zweitdienst')
         New-Ereignis 1001 'Microsoft-Windows-WER-SystemErrorReporting' @('0x0000009f (0x1, 0x2, 0x3, 0x4)', 'C:\GEHEIM.dmp')
@@ -493,9 +495,11 @@ function Get-WinEvent {
     if ($leer) { $PSCmdlet.ThrowTerminatingError($nichts) }
     if ($script:lage.OhneEinstellungen -and $FilterXPath -match 'EventID=4098') { $PSCmdlet.ThrowTerminatingError($nichts) }
     if (-not $FilterXPath -and -not $Oldest) {
-        $e = New-Ereignis 1 'x' @() 4; $e | Add-Member MachineName $(if ($script:lage.Heisst -and $script:lage.Heisst[$ComputerName]) { $script:lage.Heisst[$ComputerName] } else { $ComputerName }); return $e
+        $e = New-Ereignis 1 'x' @() 4; $e | Add-Member MachineName $(if ($script:lage.NameJetzt) { $script:lage.NameJetzt } elseif ($script:lage.Heisst -and $script:lage.Heisst[$ComputerName]) { $script:lage.Heisst[$ComputerName] } else { $ComputerName }); return $e
     }
     if ($Oldest) { return New-Ereignis 1 'x' @() 4 '' (24 * $script:lage.AeltesterTage) }
+    # Das letzte Ereignis vor dem Start, ohne Grenze nach hinten
+    if ($FilterXPath -match 'timediff\(@SystemTime\) >= \d+\]') { $e = New-Ereignis 1 'x' @() 4 '' 90; $e | Add-Member MachineName $script:lage.NameVorher; return $e }
     if ($FilterXPath -match 'timediff\(@SystemTime\) >= ') {
         if ($script:lage.LueckeVorStart) { $PSCmdlet.ThrowTerminatingError($nichts) }
         return New-Ereignis 1 'x' @() 4 '' 31
@@ -522,12 +526,12 @@ function Import-Module { [CmdletBinding()] param($Name, $MinimumVersion, [switch
 function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object { New-Objekt @{ Id = "$_$('0' * 7)-0000-0000-0000-000000000000"; DisplayName = "GPO $_" } } }
 function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
     if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
-    "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/>$(if ($Guid -like '3*') { '<Registry name="a"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="LockedRetryCount" type="REG_DWORD" value="0000000C"/></Registry><Registry name="b" disabled="1"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Aus" value="1"/></Registry><Registry name="c"><Properties action="D" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Geloescht"/></Registry><Registry name="d"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Beispiel" name="Fremd" value="1"/></Registry>' })</GPO>" }
+    "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/>$(if ($Guid -like '3*') { '<Registry name="a"><GPOSettingOrder>1</GPOSettingOrder><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="LockedRetryCount" type="REG_DWORD" value="0000000C"/></Registry><Registry name="b" disabled="1"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Aus" value="1"/></Registry><Registry name="c"><GPOSettingOrder>3</GPOSettingOrder><Properties action="D" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Geloescht"/></Registry><Registry name="d"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Beispiel" name="Fremd" value="1"/></Registry><Registry name="leer"/><Registry name="e"><Filters/><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access\ProtectedFolders" name="D:\Daten\Hans Beispiel\GEHEIM" value="0"/></Registry>' })</GPO>" }
 # Richtlinie 1 setzt Werte zu Defender. Ohne passenden Schlüssel meldet Windows einen Fehler.
 function Get-GPRegistryValue { [CmdletBinding()] param($Guid, $Key)
     if ($script:lage.GpoWerteGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
     $d = 'HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender'; $k = $Key -replace '^HKLM', 'HKEY_LOCAL_MACHINE'
-    $werte = @{ $d = @('PUAProtection'); "$d\Exclusions\Paths" = @('C:\Users\erika.muster\Werkzeug'); "$d\Spynet" = @('SpynetReporting', '-SubmitSamplesConsent') }
+    $werte = @{ $d = @('PUAProtection'); "$d\Windows Defender Exploit Guard\ASR\ASROnlyExclusions" = @('D:\GEHEIM\a.exe'); "$d\Windows Defender Exploit Guard\Controlled Folder Access\AllowedApplications" = @('D:\GEHEIM\b.exe'); "$d\Exclusions\Paths" = @('C:\Users\erika.muster\Werkzeug'); "$d\Spynet" = @('SpynetReporting', '-SubmitSamplesConsent') }
     if ($Guid -notlike '1*' -or -not @($werte.Keys | Where-Object { "$_\" -like "$k\*" })) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'UnableToRetrievePolicyRegistryItem' 'InvalidArgument' ([ArgumentException]::new('GEHEIM')))) }
     foreach ($n in $werte[$k]) { New-Objekt @{ FullKeyPath = $k; HasValue = $true; ValueName = $n.TrimStart('-'); PolicyState = $(if ($n -like '-*') { 'Delete' } else { 'Set' }); Value = 'GEHEIM' } }
     $werte.Keys | Where-Object { $_ -like "$k\*" } | ForEach-Object { "$k\" + ($_.Substring($k.Length + 1) -replace '\\.*$', '') } | Sort-Object -Unique | ForEach-Object { New-Objekt @{ FullKeyPath = $_; Hive = 'LocalMachine' } } }
