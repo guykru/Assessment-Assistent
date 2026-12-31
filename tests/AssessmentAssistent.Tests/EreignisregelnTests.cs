@@ -36,7 +36,7 @@ public sealed partial class EreignisregelnTests
             .SelectMany(m => m.Groups[2].Value.Split(',').Select(id => new EreignisId(m.Groups[1].Value, int.Parse(id)))).ToHashSet();
         Assert.True(gelesen.Count > 40);
         // Die Einstellungen aus Gruppenrichtlinien stehen als eine Zeile mit vielen Quellen da
-        gelesen.UnionWith(Einstellungsquellen().Select(q => new EreignisId(q, 4098)));
+        gelesen.UnionWith(Einstellungsquellen().SelectMany(q => new[] { 4098, 8192, 8194 }.Select(id => new EreignisId(q, id))));
         var gebraucht = Regeln.SelectMany(r => r.Ereignis!.NichtNeben is { } n ? r.Ereignis.Ereignisse.Append(n) : r.Ereignis.Ereignisse).Concat(Satz.Ausnahmen.Select(a => a.Ereignis));
         Assert.All(gebraucht, e => Assert.Contains(e, gelesen));
     }
@@ -54,7 +54,9 @@ public sealed partial class EreignisregelnTests
     public void Einstellungen_aus_Gruppenrichtlinien_alle_21_Bereiche(string id)
     {
         Assert.Equal(21, Einstellungsquellen().Length);
-        Assert.Equal(Einstellungsquellen().Order(), Satz.Regeln.Single(r => r.Id == id).Ereignis!.Ereignisse.Where(e => e.Id == 4098).Select(e => e.Quelle).Order());
+        Assert.Contains("Ids = @(4098, 8192, 8194); Art = 'Einstellung'", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "sammler", "Sammler.ps1")));
+        var ereignisse = Satz.Regeln.Single(r => r.Id == id).Ereignis!.Ereignisse;
+        Assert.All([4098, 8192, 8194], nr => Assert.Equal(Einstellungsquellen().Order(), ereignisse.Where(e => e.Id == nr).Select(e => e.Quelle).Order()));
     }
 
     [Fact]

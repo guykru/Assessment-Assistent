@@ -99,7 +99,7 @@ public static class Zusammenhang
     }
 
     /// <summary>Nur bei Diensten: Richtlinien können Dienste einstellen, die Startart und die Rechte.</summary>
-    private static readonly int[] Dienstausfall = [7000, 7001, 7022, 7034];
+    private static readonly int[] Dienstausfall = [7000, 7001, 7022, 7031, 7034];
     private static readonly TimeSpan Zeitstrahldauer = TimeSpan.FromHours(12);
     private const int HoechstensZeitstrahlen = 5;
 
@@ -117,11 +117,15 @@ public static class Zusammenhang
             return (System: g.Key, Laeufe: l.Zeiten, Zeiten: zeiten, Treffer: zeiten.Where(z => Zeitmuster.Trifft(z, l.Zeiten)).ToArray());
         }).Where(x => x.Treffer?.Length > 0).ToArray();
         var neuster = jeSystem.Max(x => x.Treffer[^1]);
-        var bis = neuster.Date.AddHours(neuster.Hour + 1);
-        var von = bis - Zeitstrahldauer;
+        // Zeiten am Rand des Kalenders kommen nur in einem beschädigten ZIP vor. Sie dürfen den Import nicht abbrechen.
+        var stunde = neuster.Date.AddHours(neuster.Hour);
+        var bis = DateTime.MaxValue - stunde < TimeSpan.FromHours(1) ? DateTime.MaxValue : stunde.AddHours(1);
+        var von = bis - DateTime.MinValue < Zeitstrahldauer ? DateTime.MinValue : bis - Zeitstrahldauer;
         DateTime[] ImFenster(IEnumerable<DateTime> zeiten) => [.. zeiten.Where(z => z >= von && z < bis)];
         int Zahl(Func<Ereignismuster, int> welche) => passend.Sum(a => welche(a.Muster!.First(m => m.Art == Musterart.Richtlinien)));
-        return new([.. passend.Select(a => a.Programm)], Zahl(m => m.Treffer), Zahl(m => m.Vergleichbar), passend[0].Muster!.FirstOrDefault(m => m.Art == Musterart.Abstand)?.Minuten ?? 0, von, bis,
+        // Der Satz «alle rund 90 Minuten» gilt für alle genannten Dienste oder für keinen
+        int[] abstaende = [.. passend.Select(a => a.Muster!.FirstOrDefault(m => m.Art == Musterart.Abstand)?.Minuten ?? 0).Distinct()];
+        return new([.. passend.Select(a => a.Programm)], Zahl(m => m.Treffer), Zahl(m => m.Vergleichbar), abstaende.Length == 1 ? abstaende[0] : 0, von, bis,
             [.. jeSystem.Where(x => ImFenster(x.Treffer).Length > 0).OrderByDescending(x => x.Treffer.Length).ThenBy(x => x.System, StringComparer.Ordinal).Take(HoechstensZeitstrahlen)
                 .Select(x => new Zeitstrahl(x.System, ImFenster(x.Laeufe), ImFenster(x.Zeiten)))]);
     }
@@ -139,7 +143,7 @@ public static class Zusammenhang
     {
         var (starts, eindeutig) = (Starts(worker), worker.ToDictionary(s => s.System, Ereignisse.Eindeutig));
         // Der Dienst, der den Start meldet, läuft nicht als Erster
-        return (system, zeiten) => zeiten.Count(z => eindeutig[system](z) && starts[system].Any(t => z >= t.AddMinutes(-1) && z - t <= KurzNachStart));
+        return (system, zeiten) => zeiten.Count(z => eindeutig[system](z) && starts[system].Any(t => t - z <= TimeSpan.FromMinutes(1) && z - t <= KurzNachStart));
     }
 
     /// <summary>«Nicht neben» verhindert doppelte Befunde. Als Auslöser zählt das Ereignis gerade dann, wenn das andere folgt.</summary>

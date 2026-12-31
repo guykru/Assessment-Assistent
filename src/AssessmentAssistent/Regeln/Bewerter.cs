@@ -103,11 +103,6 @@ public static class Bewerter
         return [.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))];
     }
 
-    /// <summary>Bis zu drei Abweichungen: nach Schwere, bei gleicher Schwere nach Regel-ID.</summary>
-    public static IReadOnlyList<Ergebnis> Vorschlag(IEnumerable<Ergebnis> ergebnisse, IReadOnlySet<string> akzeptiert) =>
-        [.. ergebnisse.Where(e => e.Status == Status.Abweichend && !akzeptiert.Contains(e.Regel.Id))
-            .OrderBy(e => e.Regel.Schwere).ThenBy(e => e.Regel.Id, StringComparer.Ordinal).Take(3)];
-
     private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, Regelsatz satz, Schwellen schwellen)
     {
         (string Modus, string Name)[] ziele = [.. regel.GiltFuer.Select(Ziel)];

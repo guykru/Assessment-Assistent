@@ -94,6 +94,22 @@ public sealed class ImportEntfernenTests : IDisposable
         Assert.Equal("Eigener Titel", Befund().Titel); // Texte des Beraters bleiben
     }
 
+    /// <summary>Das zentrale Lesen kann einen Worker als gewöhnlichen Server erkennen. Dann ist kein Worker mehr da.</summary>
+    [Fact]
+    public void Wird_der_letzte_Worker_zum_Server_bleibt_keine_alte_Bewertung()
+    {
+        Importiere("Worker", "2026-12-01T09:00:00", ("CTX-W001", 0));
+        _bearbeitungen.Speichern(_id, "DEF-001", "Eigener Titel", null, null);
+        _bearbeitungen.Waehlen(_id, ["DEF-001"]);
+        var zip = new ZipBauer().Format(2).Modus("Verwaltungsserver").Beginn("2026-12-02T09:00:00").Rolle("Server").Bereich("CTX-W001", "defender", new { Wert = 0 });
+        _importe.Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true, Satz);
+        Assert.Equal(Aktenstand.ImportOffen, _akten.Hole(_id).Stand);
+        Assert.Null(_bewertungen.Aktuelle(_id));
+        Assert.Empty(_bearbeitungen.Gewaehlt(_id));
+        Importiere("Worker", "2026-12-03T09:00:00", ("CTX-W002", 0));
+        Assert.Equal("Eigener Titel", Befund().Titel);
+    }
+
     [Fact]
     public void Eine_Annahme_gilt_nur_weiter_wenn_ihr_Wert_noch_da_ist()
     {

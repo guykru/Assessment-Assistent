@@ -89,6 +89,15 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     [Fact]
+    public void Demo_fasst_Ereignisse_zu_Aufgaben_zusammen()
+    {
+        _demo.Einschalten();
+        var aufgaben = Aufgaben.Aus(Befunde(_demo, "Muster AG"), DemoDaten.Regeln().Listen!.Aufgaben);
+        Assert.All(aufgaben, a => Assert.NotEmpty(a.Schritte));
+        Assert.Contains(aufgaben, a => a.Id == "neustarts" && a.RegelIds.Contains("DEMO-EVT-004") && a.RegelIds.Contains("DEMO-EVT-005"));
+    }
+
+    [Fact]
     public void Demo_zeigt_Worker_und_Server()
     {
         _demo.Einschalten();
