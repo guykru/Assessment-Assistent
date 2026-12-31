@@ -1,0 +1,38 @@
+id: windows-server-abloesen
+regeln: [VER-001]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
+    stand_der_quelle: 2026-12-25
+  - adresse: https://learn.microsoft.com/en-us/windows-server/get-started/install-upgrade-migrate
+    stand_der_quelle: 2026-12-18
+schritte:
+  - id: rollen
+    phase: vorbereiten
+    titel: Pro System Rollen, Anwendungen und Verantwortliche festhalten
+    befehl: Get-WindowsFeature | Where-Object Installed | Select-Object Name, DisplayName
+    art: liest
+  - id: hersteller
+    phase: vorbereiten
+    titel: Bei den Herstellern der Anwendungen nachfragen
+    text: Unterstützen sie Windows Server 2025? Wenn nicht, welche neuere Version?
+  - id: esu
+    phase: vorbereiten
+    titel: Für die Zeit bis zur Ablösung kostenpflichtige Updates (ESU) prüfen
+    text: Für alle Systeme, die nicht rechtzeitig fertig werden.
+  - id: neu
+    phase: beheben
+    titel: Neues System aufbauen und umziehen
+    text: Microsoft erlaubt auch die direkte Aktualisierung bestehender Systeme. Ein neues System ist sicherer, weil das alte bis zum Schluss läuft (Erfahrungswert fleXunite).
+    punkte:
+      - Ein neues System mit Windows Server 2025 neben dem alten aufbauen. Bei Workern aus einem Image ein neues Image bauen.
+      - Rollen, Anwendungen und Daten umziehen und mit den Fachleuten testen.
+      - Benutzer oder Dienste umstellen und das alte System einige Wochen ausgeschaltet behalten.
+    risiko: Alte Anwendungen laufen möglicherweise nicht auf der neuen Version. Früh testen.
+    rueckweg: Auf das alte System zurückstellen, solange es noch da ist.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Version prüfen
+    befehl: Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber
+    art: liest
+    erwartet: Windows Server 2019 oder neuer, Build mindestens 17763.

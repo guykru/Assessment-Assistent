@@ -137,7 +137,7 @@ Zu Abstürzen, Neustarts, Diensten, VDA und Schadsoftware zeigt die App Zeitpunk
 
 ### Anleitungen
 
-Jeder Befund zu Ereignissen führt Schritt für Schritt zur Lösung: Ursache finden, beheben, prüfen, neu lesen. Befehle lassen sich kopieren und sind als «liest nur» oder «ändert» gekennzeichnet. Die App führt keinen aus. Häkchen bleiben in der Akte, abgehakt heisst nicht behoben. Aufbau: [anleitungen/LIESMICH.md](anleitungen/LIESMICH.md)
+Befunde zu Ereignissen, Defender, FSLogix und Versionen führen Schritt für Schritt zur Lösung: vorbereiten oder Ursache finden, beheben, prüfen, neu lesen. Bei Einstellungen wählt die App den Weg vor, über den der Wert kommt: Gruppenrichtlinie, Intune oder Image. Befehle lassen sich kopieren und sind als «liest nur» oder «ändert» gekennzeichnet. Die App führt keinen aus. Häkchen bleiben in der Akte, abgehakt heisst nicht behoben. Aufbau: [anleitungen/LIESMICH.md](anleitungen/LIESMICH.md)
 
 Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist.
 

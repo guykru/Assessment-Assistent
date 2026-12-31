@@ -250,6 +250,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         Nur("bereich", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
         Nur("behebung_vorher", "rolle", SammlerZip.Rollen);
         Verlange(v.Lies("SELECT schritt FROM behebung_schritt", r => r.GetString(0)).All(Behebungen.IstSchritt));
+        Verlange(!v.Lies("SELECT DISTINCT weg FROM behebung_schritt WHERE weg IS NOT NULL", r => r.GetString(0)).Except(Enum.GetNames<Anleitungen.Wegart>()).Any());
         Verlange(v.Lies("SELECT 1 FROM behebung_schritt WHERE behebt NOT IN (0, 1)", _ => 0).Count == 0);
         Verlange(v.Lies("SELECT import_sha256 FROM behebung_vorher UNION ALL SELECT regel_sha256 FROM behebung WHERE regel_sha256 IS NOT NULL", r => r.GetString(0)).All(s => s.Length == 64 && s.All(char.IsAsciiHexDigit)));
         Nur("bericht", "art", Enum.GetNames<Berichtsart>());

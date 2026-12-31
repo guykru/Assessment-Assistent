@@ -1,0 +1,30 @@
+id: windows-enterprise-abloesen
+regeln: [VER-002]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/release-health/supported-versions-windows-client
+    stand_der_quelle: 2026-12-05
+schritte:
+  - id: anforderung
+    phase: vorbereiten
+    titel: Prüfen, ob die Geräte Windows 11 tragen
+    text: Bei virtuellen Desktops auch TPM und Secure Boot der virtuellen Maschinen.
+  - id: esu
+    phase: vorbereiten
+    titel: Bei Windows 10 klären, ob kostenpflichtige Updates (ESU) bezogen werden
+    text: Sie überbrücken die Zeit bis zur Umstellung.
+  - id: umstellen
+    phase: beheben
+    titel: Auf eine unterstützte Version von Windows 11 wechseln
+    punkte:
+      - Ein neues Image mit einer unterstützten Version von Windows 11 Enterprise bauen.
+      - Virtual Delivery Agent, Treiber und Fachanwendungen darin prüfen. Der Agent muss die Version von Windows unterstützen.
+      - Gruppenweise umstellen. Das alte Image behalten, bis alle Gruppen stabil arbeiten.
+    risiko: Treiber, der Virtual Delivery Agent und Fachanwendungen müssen die neue Version unterstützen.
+    rueckweg: Die Gruppe auf das alte Image oder das alte Gerät zurückstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Version prüfen
+    befehl: Get-ComputerInfo -Property OsName, OSDisplayVersion, OsBuildNumber
+    art: liest
+    erwartet: Windows 11 Version 24H2 oder neuer, Build mindestens 26100.

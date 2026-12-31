@@ -1,0 +1,33 @@
+id: defender-manipulationsschutz-aus
+regeln: [DEF-007]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/antivirus
+    stand_der_quelle: 2026-12-09
+schritte:
+  - id: eingebunden
+    phase: vorbereiten
+    titel: Prüfen, ob die Systeme in Defender for Endpoint eingebunden sind
+    text: Intune verlangt das für den Manipulationsschutz. Ohne lässt er sich nicht zentral einschalten.
+  - id: skripte
+    phase: vorbereiten
+    titel: Klären, was heute Einstellungen von Defender ändert
+    text: Skripte und lokale Änderungen an geschützten Einstellungen wirken danach nicht mehr. Offene Änderungen an Defender zuerst abschliessen.
+  - id: aendern
+    phase: beheben
+    titel: Manipulationsschutz einschalten
+    punkte:
+      - 'Für alle Geräte: im Microsoft-Defender-Portal auf der Seite «Advanced features» (security.microsoft.com/preferences2/endpoints) «Tamper protection» auf «On» stellen.'
+      - 'Für einzelne Gruppen: im Intune Admin Center unter «Endpoint security > Antivirus» eine Richtlinie mit dem Profil «Windows Security Experience» anlegen und «Tamper protection (device)» auf «On» stellen.'
+      - Gibt es beides, gilt laut Microsoft die Richtlinie aus Intune.
+    risiko: Geschützte Einstellungen lassen sich danach nur noch zentral ändern. Änderungen am System scheinen zu gelingen, bleiben aber ohne Wirkung.
+    rueckweg: Am selben Ort wieder auf «Off» stellen. Für einzelne Geräte gibt es den Modus zur Fehlersuche (troubleshooting mode).
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Die Änderung kommt nicht sofort an, nach einer Einbindung in Defender for Endpoint später.
+    befehl: Get-MpComputerStatus | Select-Object IsTamperProtected, RealTimeProtectionEnabled
+    art: liest
+    erwartet: IsTamperProtected «True».

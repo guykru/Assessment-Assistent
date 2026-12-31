@@ -1,0 +1,76 @@
+id: defender-bereinigt-nicht
+regeln: [DEF-029]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/set-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/evaluate-mdav-using-gp
+    stand_der_quelle: 2026-12-17
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/evaluate-mda-using-mde-security-settings-management
+    stand_der_quelle: 2026-11-05
+  - adresse: https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/antivirus
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/remove-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+schritte:
+  - id: grund
+    phase: vorbereiten
+    titel: Klären, wer die Reaktion eingestellt hat und weshalb
+    text: Bewusst zugelassene Programme vorher einzeln festlegen, sonst isoliert Defender sie danach.
+  - id: funde
+    phase: vorbereiten
+    titel: Nachsehen, ob Defender schon Funde zugelassen hat
+    befehl: Get-MpThreatDetection | Select-Object InitialDetectionTime, ThreatID, ActionSuccess, Resources
+    art: liest
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Für jede Gefahrenstufe «Quarantine» setzen
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > Threats» öffnen.
+          - «Specify threat alert levels at which default action should not be taken when detected» auf «Enabled» stellen und «Show...» wählen.
+          - Für die Stufen 5, 4, 2 und 1 je den Wert 2 (Quarantine) eintragen.
+      intune:
+        punkte:
+          - Im Intune Admin Center unter «Endpoint security > Antivirus» die Richtlinie mit dem Profil «Microsoft Defender Antivirus» öffnen. Fehlt sie, mit «Create policy» eine für die Plattform «Windows» anlegen.
+          - «Remediation action» für «Severe», «High», «Moderate» und «Low» auf «Quarantine» stellen.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-MpPreference -LowThreatDefaultAction Quarantine -ModerateThreatDefaultAction Quarantine -HighThreatDefaultAction Quarantine -SevereThreatDefaultAction Quarantine
+        art: aendert
+        rueckweg: Den Befehl mit den früheren Werten ausführen.
+    risiko: Defender isoliert danach auch Programme, die bisher bewusst zugelassen waren.
+    rueckweg: Am selben Ort den früheren Wert wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: Get-MpPreference | Select-Object LowThreatDefaultAction, ModerateThreatDefaultAction, HighThreatDefaultAction, SevereThreatDefaultAction
+    art: liest
+    erwartet: Keine Stufe steht auf «Allow» oder «NoAction» (6 oder 9).
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern
+  - id: scan
+    phase: pruefen
+    titel: Die Systeme einmal vollständig prüfen lassen
+    text: Mit «Start-MpScan -ScanType FullScan», ausserhalb der Arbeitszeit.
+    erwartet: Defender meldet keinen offenen Fund.

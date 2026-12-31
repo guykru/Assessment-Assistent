@@ -21,6 +21,9 @@ public sealed record Behebung(DateTime Begonnen, IReadOnlyDictionary<string, Dat
     /// <summary>Wann die App zum ersten Mal sah, dass der Fehler weg ist.</summary>
     public DateTime? Behoben { get; init; }
 
+    /// <summary>Je Schritt der gewählte Weg, soweit es mehrere gab.</summary>
+    public IReadOnlyDictionary<string, string> Wege { get; init; } = new Dictionary<string, string>();
+
     /// <summary>Was die Regel beim ersten Häkchen verlangte.</summary>
     public string? RegelSha256 { get; init; }
 }
@@ -35,18 +38,18 @@ public sealed partial class Behebungen(Datenbank db)
 
     internal static IReadOnlyDictionary<string, Behebung> Alle(SqliteConnection v, long akteId)
     {
-        var schritte = v.Lies("SELECT regel_id, schritt, am, behebt FROM behebung_schritt WHERE akte_id=$1", r => (Regel: r.GetString(0), Schritt: r.GetString(1), Am: r.Zeit(2), Behebt: r.GetInt64(3) == 1), akteId).ToLookup(s => s.Regel);
+        var schritte = v.Lies("SELECT regel_id, schritt, am, behebt, weg FROM behebung_schritt WHERE akte_id=$1", r => (Regel: r.GetString(0), Schritt: r.GetString(1), Am: r.Zeit(2), Behebt: r.GetInt64(3) == 1, Weg: r.IsDBNull(4) ? null : r.GetString(4)), akteId).ToLookup(s => s.Regel);
         var vorher = v.Lies("SELECT regel_id, system, rolle, wert, gelesen FROM behebung_vorher WHERE akte_id=$1 ORDER BY system, rolle",
             r => (Regel: r.GetString(0), Vorher: new Vorher(r.GetString(1), r.GetString(2), r.GetString(3), r.Zeit(4))), akteId).ToLookup(x => x.Regel, x => x.Vorher);
         return (IReadOnlyDictionary<string, Behebung>)v.Lies("SELECT regel_id, begonnen, behoben, regel_sha256 FROM behebung WHERE akte_id=$1",
                 r => (Regel: r.GetString(0), Begonnen: r.Zeit(1), Behoben: r.IsDBNull(2) ? (DateTime?)null : r.Zeit(2), Sha256: r.IsDBNull(3) ? null : r.GetString(3)), akteId)
             .ToDictionary(b => b.Regel, b => new Behebung(b.Begonnen, schritte[b.Regel].OrderBy(s => s.Schritt, StringComparer.Ordinal).ToDictionary(s => s.Schritt, s => s.Am), [.. vorher[b.Regel]])
-            { Behebend = schritte[b.Regel].Where(s => s.Behebt).Max(s => (DateTime?)s.Am), Behoben = b.Behoben, RegelSha256 = b.Sha256 });
+            { Behebend = schritte[b.Regel].Where(s => s.Behebt).Max(s => (DateTime?)s.Am), Behoben = b.Behoben, RegelSha256 = b.Sha256, Wege = schritte[b.Regel].Where(s => s.Weg is not null).ToDictionary(s => s.Schritt, s => s.Weg!) });
     }
 
     /// <summary>Das erste Häkchen merkt sich auch, was heute auf den betroffenen Systemen gilt.</summary>
     /// <param name="behebt">Der Schritt ändert etwas. Die Kontrolle zählt ab dem letzten solchen Häkchen.</param>
-    public void Setze(long akteId, string regelId, string schritt, bool erledigt, bool behebt = false) => Aendern(akteId, v =>
+    public void Setze(long akteId, string regelId, string schritt, bool erledigt, bool behebt = false, string? weg = null) => Aendern(akteId, v =>
     {
         if (!IstSchritt(schritt)) throw new Abgelehnt(404, "Diesen Schritt gibt es nicht.");
         var ergebnis = Bearbeitungen.Befunde(v, akteId).FirstOrDefault(b => b.Ergebnis.Regel.Id == regelId)?.Ergebnis ?? throw new Abgelehnt(404, "Diesen Befund gibt es nicht.");
@@ -58,7 +61,7 @@ public sealed partial class Behebungen(Datenbank db)
         }
         var jetzt = DateTime.UtcNow.AlsText();
         if (v.Fuehre("INSERT INTO behebung(akte_id, regel_id, begonnen, regel_sha256) VALUES($1, $2, $3, $4) ON CONFLICT DO NOTHING", akteId, regelId, jetzt, Pruefsumme(ergebnis.Regel)) > 0) Merke(v, akteId, ergebnis);
-        var neu = v.Fuehre("INSERT INTO behebung_schritt(akte_id, regel_id, schritt, am, behebt) VALUES($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING", akteId, regelId, schritt, jetzt, behebt ? 1 : 0) > 0;
+        var neu = v.Fuehre("INSERT INTO behebung_schritt(akte_id, regel_id, schritt, am, behebt, weg) VALUES($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING", akteId, regelId, schritt, jetzt, behebt ? 1 : 0, weg) > 0;
         // Wer noch einmal etwas ändert, beginnt eine neue Runde
         if (neu && behebt) v.Fuehre("UPDATE behebung SET behoben=NULL WHERE akte_id=$1 AND regel_id=$2", akteId, regelId);
     });

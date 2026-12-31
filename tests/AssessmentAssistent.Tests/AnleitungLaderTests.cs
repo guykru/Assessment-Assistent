@@ -77,13 +77,59 @@ public sealed class AnleitungLaderTests : IDisposable
         Assert.Empty(alle.SelectMany(a => a.Regeln).Except(bekannt));
     }
 
-    /// <summary>Wird mit jedem Paket kürzer. Regeln zu Einstellungen folgen in den Paketen 3 und 4.</summary>
+    /// <summary>Regeln zu Active Directory, Entra ID und Programmen folgen in Paket 4.</summary>
     [Fact]
-    public void Jede_Ereignisregel_hat_eine_Anleitung()
+    public void Jede_Regel_hat_eine_Anleitung()
     {
         var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
-        var ohne = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => r.Ereignis is not null && anleitungen.Zu(r) is null).Select(r => r.Id);
+        var ohne = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => (r.Ereignis is not null || r.Bereich is "defender" or "fslogix" or "version") && anleitungen.Zu(r) is null).Select(r => r.Id);
         Assert.Empty(ohne);
+    }
+
+    /// <summary>Nennt die App eine Herkunft, gibt es dort auch einen Weg.</summary>
+    [Fact]
+    public void Zu_jeder_bekannten_Herkunft_gibt_es_einen_Weg()
+    {
+        var anleitungen = AnleitungLader.Laden(Path.Combine(Start.Programm.Ordner, "anleitungen"));
+        foreach (var regel in RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Where(r => r.Herkunft is not null))
+        {
+            var wege = anleitungen.Zu(regel)!.Schritte.SelectMany(s => s.Wege).Select(w => w.Name).ToHashSet();
+            Assert.True(regel.Herkunft!.Richtlinie.Count == 0 || wege.Contains(Wegart.Gruppenrichtlinie), regel.Id);
+            Assert.True(regel.Herkunft.Mdm.Count == 0 || wege.Contains(Wegart.Intune), regel.Id);
+            Assert.True(wege.Contains(Wegart.Lokal), regel.Id);
+        }
+    }
+
+    private const string Wege = """
+        wege:
+              lokal:
+                befehl: Set-MpPreference -ExclusionPath {eintrag}
+                art: aendert
+              gruppenrichtlinie:
+                punkte: [Auf dem Worker ansehen]
+        """;
+
+    private static string MitWegen(string wege = Wege) => Mit("befehl: Start-Service -Name {dienst}\n    art: aendert", wege);
+
+    [Fact]
+    public void Wege_laden_in_fester_Reihenfolge()
+    {
+        var satz = Lade(MitWegen());
+        var wege = satz.Alle[0].Schritte[1].Wege;
+        Assert.Equal([Wegart.Gruppenrichtlinie, Wegart.Lokal], wege.Select(w => w.Name));
+        Assert.Equal((Befehlsart.Aendert, "Auf dem Server ansehen"), (wege[1].Art, satz.Alle[0].Fuer(server: true).Schritte[1].Wege[0].Punkte[0]));
+    }
+
+    [Fact]
+    public void Falsche_Wege()
+    {
+        Scheitert("mindestens zwei", MitWegen("wege:\n      lokal:\n        punkte: [A]"));
+        Scheitert("ist leer", MitWegen("wege:\n      intune:\n        rueckweg: A\n      lokal:\n        punkte: [A]"));
+        Scheitert("ersetzen befehl", MitWegen(Wege + "\n    punkte: [A]"));
+        Scheitert("zur Phase beheben", Gueltig + "\n    wege:\n      intune:\n        punkte: [A]\n      lokal:\n        punkte: [A]");
+        Scheitert("risiko und rueckweg", MitWegen().Replace("    rueckweg: Dienst anhalten.\n", ""));
+        Scheitert("Unbekannter Platzhalter", MitWegen(Wege.Replace("{eintrag}", "{fremd}")));
+        Scheitert("befehl und art", MitWegen(Wege.Replace("art: aendert", "rueckweg: A")));
     }
 
     [Fact]

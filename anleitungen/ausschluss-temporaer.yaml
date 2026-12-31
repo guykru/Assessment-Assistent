@@ -1,0 +1,75 @@
+id: ausschluss-temporaer
+regeln: [DEF-022]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
+    stand_der_quelle: 2026-12-20
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-exclusions-configure
+    stand_der_quelle: 2026-12-15
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/remove-mppreference?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/intune/device-configuration/endpoint-security/antivirus
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-windows-configure
+    stand_der_quelle: 2026-12-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/defender/start-mpscan?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: grund
+    phase: vorbereiten
+    titel: Klären, welches Programm in den temporären Ordner schreibt
+    text: Wer hat den Ausschluss verlangt, und gilt der Grund noch?
+  - id: ersatz
+    phase: vorbereiten
+    titel: Beim Hersteller nach einem anderen Weg fragen
+    text: Lässt sich der Arbeitsordner verlegen, oder genügt ein Ausschluss des Programms mit vollem Pfad? Die Ausschlüsse, die Microsoft für FSLogix nennt, bleiben bestehen.
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie wirkt
+    text: Auf einem betroffenen System in PowerShell als Administrator ausführen und die Datei öffnen. Nennt der Bericht keine Gruppenrichtlinie zu dieser Einstellung, kommt der Wert aus Intune oder ist lokal eingestellt.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+  - id: aendern
+    phase: beheben
+    titel: Den gemeldeten Eintrag entfernen
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die den Wert setzt.
+          - «Computerkonfiguration > Administrative Vorlagen > Windows-Komponenten > Microsoft Defender Antivirus > Exclusions» öffnen.
+          - «Path Exclusions» öffnen, «Show...» wählen und den gemeldeten Eintrag löschen.
+          - Den Ersatz an derselben Stelle eintragen, falls einer nötig ist.
+      intune:
+        punkte:
+          - Im Intune Admin Center unter «Endpoint security > Antivirus» die Richtlinie mit dem Profil «Microsoft Defender Antivirus exclusions» öffnen. Fehlt sie, mit «Create policy» eine für die Plattform «Windows» anlegen.
+          - Unter «Excluded paths» den gemeldeten Eintrag löschen.
+          - Den Ersatz an derselben Stelle eintragen, falls einer nötig ist.
+      lokal:
+        punkte:
+          - Falls ein Ersatz nötig ist, ihn mit «Add-MpPreference -ExclusionPath» eintragen.
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Remove-MpPreference -ExclusionPath {eintrag}
+        art: aendert
+        rueckweg: «Add-MpPreference -ExclusionPath» mit dem alten Eintrag ausführen.
+    risiko: Das Programm kann langsamer werden. Zuerst auf einem System testen.
+    rueckweg: Den alten Eintrag am selben Ort wieder eintragen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf einem System prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    befehl: (Get-MpPreference).ExclusionPath
+    art: liest
+    erwartet: Der gemeldete Eintrag steht nicht mehr in der Liste.
+    folgen:
+      - wenn: Eine Richtlinie überschreibt den Wert wieder
+        dann: Nachsehen, welche Richtlinie wirkt
+        weiter: herkunft
+      - wenn: Der Befehl meldet keinen Fehler, der Wert bleibt aber alt
+        dann: Der Manipulationsschutz blockiert lokale Änderungen. Dann in Intune oder im Microsoft-Defender-Portal ändern
+  - id: scan
+    phase: pruefen
+    titel: Den Ordner einmal prüfen lassen
+    text: Bisher blieb Schadsoftware dort unerkannt. Mit «Start-MpScan -ScanType CustomScan -ScanPath» und dem Pfad des Ordners, ausserhalb der Arbeitszeit.
+    erwartet: Defender meldet keinen Fund.
