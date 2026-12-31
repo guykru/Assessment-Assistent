@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AssessmentAssistent.Akten;
 using AssessmentAssistent.Tests.Erfunden;
 
 namespace AssessmentAssistent.Tests;
