@@ -129,6 +129,11 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
         $alle = @(@{ DeviceID = 'C:'; DriveType = 3; Size = [uint64]136365211648; FreeSpace = [uint64]4080009216; VolumeName = 'GEHEIM' }, @{ DeviceID = 'E:'; DriveType = 5; Size = [uint64]1; FreeSpace = [uint64]0 }) + @($script:lage.Laufwerke | Where-Object { $_ })
         return $alle | Where-Object { $Filter -ne 'DriveType=3' -or $_.DriveType -eq 3 } | ForEach-Object { New-Objekt $_ }
     }
+    if ($ClassName -eq 'Win32_PingStatus') {
+        if ($Filter -notmatch "^Address='([^']+)' AND Timeout=1000$") { throw 'falsche Abfrage' }
+        $script:pings += $Matches[1]; $kurz = ($Matches[1] -split '\.')[0].ToUpper()
+        return New-Objekt @{ StatusCode = $(if ($script:lage.Ping -contains $kurz) { [uint32]0 } else { [uint32]11010 }) }
+    }
     if ($ClassName -eq 'RSOP_GPO') {
         if ($Namespace -ne 'root\rsop\computer') { throw 'falscher Namensraum' }
         if ($script:lage.RsopLeer) { return }
@@ -274,6 +279,8 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
     } }
 
 # --- Active Directory ---
+$script:pings = @()
+function Get-Pings { $script:pings; $script:pings = @() }
 $script:gpofragen = @()
 function Get-Gpofragen { $script:gpofragen | Select-Object -Unique; $script:gpofragen = @() }
 $script:registryxml = '<RegistrySettings><Registry name="a"><GPOSettingOrder>1</GPOSettingOrder><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="LockedRetryCount" type="REG_DWORD" value="0000000C"/></Registry><Registry name="b" disabled="1"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Aus" value="1"/></Registry><Registry name="c"><GPOSettingOrder>3</GPOSettingOrder><Properties action="D" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Geloescht"/></Registry><Registry name="d"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Beispiel" name="Fremd" value="1"/></Registry><Registry name="leer"/><Registry name="e"><Filters/><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Policies\Microsoft\Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access\ProtectedFolders" name="D:\Daten\Hans Beispiel\GEHEIM" value="0"/></Registry></RegistrySettings>'

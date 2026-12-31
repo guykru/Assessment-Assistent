@@ -14,7 +14,7 @@
 .PARAMETER Tage
     Zeitraum der Ereignisse, 1 bis 30 Tage. Standard 14. Gilt auch für andere Systeme.
 .PARAMETER Vermutung
-    Nur intern, zusammen mit dem Modus «Ziel»: So liest der Verwaltungsserver ein anderes System.
+    Nur intern, zusammen mit den Modi «Ziel» und «Vorab»: So liest der Verwaltungsserver ein anderes System.
 .PARAMETER Worker
     Namen weiterer Worker. Von ihnen werden nur Ereignisse gelesen.
 .PARAMETER Systeme
@@ -33,6 +33,8 @@
     Active Directory nicht lesen, nur im Modus Verwaltungsserver. Sonst stehen Namen auffälliger Konten im ZIP.
 .PARAMETER Gruppenrichtlinien
     Auch die Gruppenrichtlinien lesen, nur im Modus Verwaltungsserver. Die App nennt damit, welche Richtlinie eine Einstellung von Defender oder FSLogix setzt.
+.PARAMETER VorabPruefen
+    Im Textmodus vor dem Lesen prüfen, was erreichbar ist, nur im Modus Verwaltungsserver. Danach fragt der Sammler, ob er lesen soll.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -44,7 +46,7 @@
 #>
 # Urheberhinweis: offen
 param(
-    [ValidateSet('Worker', 'Verwaltungsserver', 'EntraId', 'Ziel')][string]$Modus,
+    [ValidateSet('Worker', 'Verwaltungsserver', 'EntraId', 'Ziel', 'Vorab')][string]$Modus,
     [ValidateRange(1, 30)][int]$Tage = 14,
     [ValidateSet('', 'Worker', 'Server')][string]$Vermutung,
     [string[]]$Worker,
@@ -55,6 +57,7 @@ param(
     [string]$Containerfreigabe,
     [switch]$OhneActiveDirectory,
     [switch]$Gruppenrichtlinien,
+    [switch]$VorabPruefen,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
@@ -64,7 +67,7 @@ $ErrorActionPreference = 'Stop'
 $script:Version = '1.17'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
-if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
+if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -2114,9 +2117,9 @@ function Read-Ziel([int]$Tage, [string]$Vermutung) {
 $script:Serverbereiche = 'defender', 'version', 'zustand', 'zertifikate', 'ereignis'
 
 # Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
-function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage) {
+function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage, [string]$Modus = 'Ziel') {
     $option = New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer
-    Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList 'Ziel', $Tage, $Vermutung -SessionOption $option -AsJob
+    Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList $Modus, $Tage, $Vermutung -SessionOption $option -AsJob
 }
 function Stop-Ziel($Job, [switch]$Laeuft) { try { if ($Laeuft) { Stop-Job -Job $Job } } catch { $null = $_ }; try { Remove-Job -Job $Job -Force } catch { $null = $_ } }
 function Receive-Ziel($Job) { @(Receive-Job -Job $Job) }
@@ -2145,6 +2148,19 @@ function Get-Zielgrund($Fehler) {
     $g = Get-Grund $Fehler
     if ($g -like 'Anderer Fehler*') { $g = "Verbindung nicht möglich oder abgebrochen ($($g -replace '^Anderer Fehler \((.*)\)$', '$1'))" }
     $g
+}
+
+# Wer auf WinRM nicht antwortet, läuft vielleicht trotzdem. Ein Ping sagt es, höchstens eine Sekunde lang.
+function Test-Antwort([string]$Name) {
+    if ($Name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}$') { return $false }
+    try { $a = @(Get-CimInstance -ClassName Win32_PingStatus -Filter "Address='$Name' AND Timeout=1000")[0]; $null -ne $a -and "$($a.StatusCode)" -eq '0' } catch { $false }
+}
+$script:WinrmZu = 'WinRM antwortet nicht: Das System ist eingeschaltet, Port 5985 ist aber zu'
+$script:KeineAntwort = 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles'
+function Get-Verbindungsgrund($Fehler, [string]$Adresse) {
+    $g = Get-Zielgrund $Fehler
+    if ($g -notlike 'Antwortet nicht:*' -or -not $Adresse) { return $g }
+    if (Test-Antwort $Adresse) { $script:WinrmZu } else { $script:KeineAntwort }
 }
 
 # Leer heisst: darf verbunden werden
@@ -2253,7 +2269,7 @@ function Read-Ziele($Systeme, [int]$Tage, [bool]$Dieser) {
                     $grund = Get-Zielhindernis $z.Adresse
                     if (-not $grund) {
                         try { $z.Job = Start-Ziel $z.Adresse $z.Vermutung $Tage; $z.Seit = Get-Date; $z.Stand = 'Liest'; continue }
-                        catch { $grund = Get-Zielgrund $_ }
+                        catch { $grund = Get-Verbindungsgrund $_ $z.Adresse }
                     }
                 }
                 elseif ("$($z.Job.State)" -in 'NotStarted', 'Running') {
@@ -2262,7 +2278,7 @@ function Read-Ziele($Systeme, [int]$Tage, [bool]$Dieser) {
                 }
                 else {
                     $ende = $z.Job.PSEndTime
-                    try { $antwort = Get-Zielantwort (Receive-Ziel $z.Job) } catch { $grund = Get-Zielgrund $_ }
+                    try { $antwort = Get-Zielantwort (Receive-Ziel $z.Job) } catch { $grund = Get-Verbindungsgrund $_ $z.Adresse }
                     Stop-Ziel $z.Job
                 }
                 $z.Job = $null
@@ -2278,6 +2294,128 @@ function Read-Ziele($Systeme, [int]$Tage, [bool]$Dieser) {
     finally { foreach ($z in $script:Ziele) { if ($z.Job) { Stop-Ziel $z.Job -Laeuft; $z.Job = $null } } }
     $ergebnisse
 }
+
+# =====================================================================
+# Vorab-Prüfung: Was ist erreichbar? Liest keine Einstellungen und schreibt keine Datei
+# =====================================================================
+
+# Läuft auf dem anderen System, nur im Speicher
+function Read-Vorabziel([string]$Vermutung) {
+    ConvertTo-Json -InputObject ([ordered]@{ Rolle = Get-Rolle $Vermutung; Administrator = Test-Administrator; Sprachmodus = "$($ExecutionContext.SessionState.LanguageMode)" }) -Compress
+}
+
+$script:MaxVorabsekunden = 30
+function New-Vorabzeile([string]$Name, [string]$Art, [string]$Feld) { @{ Name = $Name; Art = $Art; Feld = $Feld; Adresse = ''; Vermutung = ''; Stand = 'Wartet'; Detail = ''; Seit = $null; Job = $null; Fertig = $false; Offen = $false } }
+function Set-Vorab([hashtable]$Zeile, [string]$Stand, [string]$Detail) {
+    $Zeile.Stand = $Stand; $Zeile.Detail = $Detail; $Zeile.Fertig = $true; $Zeile.Offen = $Stand -in 'Geht nicht', 'Teilweise'; $Zeile.Job = $null
+}
+# Was zu tun ist, statt nur der Grund
+function Get-Vorabrat([string]$Grund) {
+    if ($Grund -eq $script:WinrmZu) { return 'Eingeschaltet, aber WinRM antwortet nicht. Port 5985 in der Firewall öffnen lassen.' }
+    if ($Grund -eq $script:KeineAntwort) { return 'Antwortet gar nicht. Zuerst nachsehen, ob das System läuft. Sonst sperrt die Firewall alles.' }
+    if ($Grund -like 'Zugriff verweigert*') { return 'Ihr Konto ist dort nicht Administrator.' }
+    "$Grund."
+}
+
+# Alles, was dieser Lauf braucht und nicht auf diesem Server selbst liegt
+function Get-Vorabliste([hashtable]$Auftrag) {
+    if ($Auftrag.Dieser) { New-Vorabzeile (Get-Systemname $env:COMPUTERNAME) 'Dieser' 'Dieser' }
+    $schon = @()
+    foreach ($s in $Auftrag.Systeme) {
+        $name = Get-Systemname $s.Name; if ($schon -contains $name) { continue }; $schon += $name
+        $z = New-Vorabzeile $name $(if ($s.Rolle -eq 'Worker') { 'Worker' } else { 'Server' }) 'Systeme'; $z.Vermutung = $z.Art; $z.Adresse = $(if ($s.Adresse) { $s.Adresse } else { $s.Name }); $z
+    }
+    if ($Auftrag.DeliveryController) { New-Vorabzeile "Delivery Controller $($Auftrag.DeliveryController)" '' 'Controller' }
+    if ($Auftrag.Containerfreigabe) { New-Vorabzeile $Auftrag.Containerfreigabe 'Freigabe' 'Freigabe' }
+    if ($Auftrag.ActiveDirectory -ne $false) { New-Vorabzeile 'Active Directory' '' 'Verzeichnis' }
+    if ($Auftrag.Gruppenrichtlinien) { New-Vorabzeile 'Gruppenrichtlinien' '' 'Richtlinien' }
+}
+
+function Test-Vorabquelle([hashtable]$Zeile, [hashtable]$Auftrag) {
+    if ($Zeile.Feld -eq 'Dieser') {
+        if (Test-Administrator) { Set-Vorab $Zeile 'Bereit' '' } else { Set-Vorab $Zeile 'Teilweise' 'Der Sammler läuft nicht als Administrator. Einzelne Angaben fehlen dann.' }
+    }
+    elseif ($Zeile.Feld -eq 'Controller') {
+        $c = Get-Citrixzugang $Auftrag.DeliveryController; $grund = $c.Grund
+        if (-not $grund) { try { $null = Get-CitrixSeite $c.Basis 'DesktopGroups?$top=1&$select=Id' } catch { $grund = Get-Netzgrund $_ } }
+        if ($grund) { Set-Vorab $Zeile 'Geht nicht' "$grund." } else { Set-Vorab $Zeile 'Bereit' 'Rolle in Citrix reicht aus' }
+    }
+    elseif ($Zeile.Feld -eq 'Freigabe') {
+        try { $null = @(Get-ChildItem -LiteralPath $Auftrag.Containerfreigabe -Directory | Select-Object -First 1); Set-Vorab $Zeile 'Bereit' '' }
+        catch {
+            $grund = Get-Grund $_
+            if ($grund -like 'Zugriff verweigert*') { Set-Vorab $Zeile 'Teilweise' 'Erreichbar, aber das Leserecht fehlt. Ohne Recht zählt der Sammler keine Container.' }
+            else { Set-Vorab $Zeile 'Geht nicht' 'Nicht erreichbar. Name des Servers und der Freigabe prüfen.' }
+        }
+    }
+    elseif ($Zeile.Feld -eq 'Verzeichnis') {
+        $da = $false; try { $da = [bool](Get-Verzeichniswurzel).Domaene } catch { $null = $_ }
+        if ($da) { Set-Vorab $Zeile 'Bereit' '' } else { Set-Vorab $Zeile 'Geht nicht' 'Antwortet nicht. Der Sammler braucht ein Konto der Domäne und einen erreichbaren Domänencontroller.' }
+    }
+    else {
+        try { Import-Module -Name GroupPolicy; Set-Vorab $Zeile 'Bereit' '' }
+        catch { Set-Vorab $Zeile 'Geht nicht' 'Die Funktion «Gruppenrichtlinienverwaltung» fehlt auf diesem Server.' }
+    }
+}
+
+function Complete-Vorabziel([hashtable]$Zeile, $Texte) {
+    try { $a = ConvertFrom-Json "$(@($Texte)[0])" } catch { $a = $null }
+    if (-not $a -or "$($a.Rolle)" -notin 'Worker', 'Server', 'Arbeitsplatz') { Set-Vorab $Zeile 'Geht nicht' "$script:Unverstaendlich."; return }
+    if ($a.Rolle -eq 'Arbeitsplatz') { Set-Vorab $Zeile 'Übersprungen' 'Persönlicher Arbeitsplatz, wird nur gezählt'; return }
+    $Zeile.Art = "$($a.Rolle)"
+    if (-not $a.Administrator) { Set-Vorab $Zeile 'Teilweise' 'Ihr Konto ist dort nicht Administrator. Einzelne Angaben fehlen dann.' }
+    elseif ("$($a.Sprachmodus)" -ne 'FullLanguage') { Set-Vorab $Zeile 'Bereit' 'PowerShell läuft dort eingeschränkt, einzelne Angaben können fehlen' }
+    else { Set-Vorab $Zeile 'Bereit' '' }
+}
+
+# Prüft alle Zeilen in $script:Vorab, die noch nicht fertig sind. $Fortschritt liefert $true für «Abbrechen».
+function Read-Vorab([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
+    $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Bereich = 'vorab'
+    $ziele = @($script:Vorab | Where-Object { $_.Feld -eq 'Systeme' })
+    try {
+        while (-not $script:Abbruch -and @($ziele | Where-Object { -not $_.Fertig }).Count) {
+            foreach ($z in $ziele) {
+                if ($z.Fertig -or $script:Abbruch) { continue }
+                if (-not $z.Job) {
+                    if (@($ziele | Where-Object { $_.Job }).Count -ge $script:MaxGleichzeitig) { continue }
+                    $grund = Get-Zielhindernis $z.Adresse
+                    if (-not $grund) {
+                        try { $z.Job = Start-Ziel $z.Adresse $z.Vermutung 1 'Vorab'; $z.Seit = Get-Date; $z.Stand = 'Prüft'; continue }
+                        catch { $grund = Get-Verbindungsgrund $_ $z.Adresse }
+                    }
+                    Set-Vorab $z 'Geht nicht' (Get-Vorabrat $grund)
+                }
+                elseif ("$($z.Job.State)" -in 'NotStarted', 'Running') {
+                    if (((Get-Date) - $z.Seit).TotalSeconds -lt $script:MaxVorabsekunden) { continue }
+                    Stop-Ziel $z.Job -Laeuft; $z.Job = $null
+                    if (Test-Antwort $z.Adresse) { Set-Vorab $z 'Geht nicht' "Eingeschaltet, aber keine Antwort innert $script:MaxVorabsekunden Sekunden." } else { Set-Vorab $z 'Geht nicht' (Get-Vorabrat $script:KeineAntwort) }
+                }
+                else {
+                    $grund = ''; $texte = $null
+                    try { $texte = Receive-Ziel $z.Job } catch { $grund = Get-Verbindungsgrund $_ $z.Adresse }
+                    Stop-Ziel $z.Job
+                    if ($grund) { Set-Vorab $z 'Geht nicht' (Get-Vorabrat $grund) } else { Complete-Vorabziel $z $texte }
+                }
+                Send-Fortschritt '' $z
+            }
+            Send-Fortschritt 'Prüft'
+            if (-not $script:Abbruch -and @($ziele | Where-Object { -not $_.Fertig }).Count) { Start-Sleep -Milliseconds 300 }
+        }
+        foreach ($z in $script:Vorab) {
+            if ($z.Fertig -or $script:Abbruch) { continue }
+            $z.Stand = 'Prüft'; $z.Seit = Get-Date; Send-Fortschritt 'Prüft'
+            if (-not $script:Abbruch) { Test-Vorabquelle $z $Auftrag; Send-Fortschritt '' $z }
+        }
+    }
+    finally { foreach ($z in $ziele) { if ($z.Job) { Stop-Ziel $z.Job -Laeuft; $z.Job = $null } }; $script:Melder = $null }
+    -not $script:Abbruch
+}
+
+function Get-Vorabtitel {
+    $n = @($script:Vorab | Where-Object { $_.Offen }).Count
+    if ($n -eq 0) { 'Vorab geprüft: alles bereit' } elseif ($n -eq 1) { 'Vorab geprüft: 1 Punkt ist offen' } else { "Vorab geprüft: $n Punkte sind offen" }
+}
+$script:Vorabhinweis = 'Die Prüfung meldet sich auf jedem System einmal kurz an und liest keine Einstellungen aus. Dort entstehen Einträge im Ereignisprotokoll wie bei jeder Anmeldung. Protokolliert Windows dort Skripte, steht auch der Text des Sammlers darin.'
 
 # Volle Angabe und kurzer Servername, für die letzte Sicherung im Testbericht
 function Get-Angabenamen([hashtable]$Auftrag) {
@@ -2572,11 +2710,20 @@ function Show-Text([hashtable]$Auftrag) {
         if (Test-Zeitraum $Auftrag) { Write-Host "  Ereignisse der Worker: letzte $($Auftrag.Tage) Tage" }
         if ($Auftrag.DeliveryController) { Write-Host "  Delivery Controller: $($Auftrag.DeliveryController)" }
         if ($Auftrag.Containerfreigabe) { Write-Host "  Freigabe der Container: $($Auftrag.Containerfreigabe)" }
+        if (-not $Auftrag.Vorab) { Write-Host '  Vorab prüfen, was erreichbar ist: mit -VorabPruefen starten.' }
     }
     if ($Auftrag.Modus -eq 'EntraId') { Write-Host ('  ' + ($script:Anmeldetext -replace '«Lesen starten»', 'dem Start')) }
     Write-Host "$(Get-Netzsatz $Auftrag.Modus)."
     Write-Host "Ausgabe: $($Auftrag.Zielordner)"
     Write-Host ''
+    if ($Auftrag.Vorab) {
+        if ((Read-Host "$script:Vorabhinweis Mit J vorab prüfen, Enter überspringt") -match '^\s*[jJ]\s*$') {
+            $script:Vorab = @(Get-Vorabliste $Auftrag)
+            $null = Read-Vorab $Auftrag { param($Bereich, $Text, $Ergebnis) if ($Ergebnis) { Write-Host "  [$($Ergebnis.Stand)] $(@($Ergebnis.Name, $Ergebnis.Detail | Where-Object { $_ }) -join ', ')" }; $false }
+            Write-Host "$(Get-Vorabtitel). Gelesen ist noch nichts."
+            Write-Host ''
+        }
+    }
     if ((Read-Host 'Mit J starten, alles andere bricht ab') -notmatch '^\s*[jJ]\s*$') { Write-Host 'Abgebrochen. Es wurde nichts gelesen und nichts geschrieben.'; return }
 
     try {
@@ -2778,7 +2925,7 @@ function Get-Fensteraufbau {
       <StackPanel>
         <Grid x:Name="Zielkopf" Margin="0,0,0,6" Visibility="Collapsed">
           <Grid.ColumnDefinitions><ColumnDefinition Width="200"/><ColumnDefinition Width="80"/><ColumnDefinition Width="170"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <TextBlock Text="System" Foreground="#9AA58D"/><TextBlock Grid.Column="1" Text="Art" Foreground="#9AA58D"/><TextBlock Grid.Column="2" Text="Stand" Foreground="#9AA58D"/><TextBlock Grid.Column="3" Text="Einzelheiten" Foreground="#9AA58D"/>
+          <TextBlock Text="System" Foreground="#9AA58D"/><TextBlock Grid.Column="1" Text="Art" Foreground="#9AA58D"/><TextBlock x:Name="ZielkopfStand" Grid.Column="2" Text="Stand" Foreground="#9AA58D"/><TextBlock x:Name="ZielkopfDetail" Grid.Column="3" Text="Einzelheiten" Foreground="#9AA58D"/>
         </Grid>
         <Grid x:Name="Spaltenkopf" Margin="0,0,0,8">
           <Grid.ColumnDefinitions><ColumnDefinition Width="30"/><ColumnDefinition Width="*"/><ColumnDefinition Width="260"/></Grid.ColumnDefinitions>
@@ -2787,6 +2934,10 @@ function Get-Fensteraufbau {
         </Grid>
         <StackPanel x:Name="Liste"/>
         <TextBlock x:Name="Danach" Foreground="#9AA58D" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
+        <StackPanel x:Name="Vorabknoepfe" Orientation="Horizontal" Margin="0,16,0,12" Visibility="Collapsed">
+          <Button x:Name="OffenePruefen" Content="Offene nochmals prüfen" Margin="0" Padding="13,5"/>
+          <Button x:Name="OffeneAbwaehlen" Content="Offene abwählen" Padding="13,5"/>
+        </StackPanel>
         <Button x:Name="Nochmals" Content="Fehlende Systeme nochmals lesen" HorizontalAlignment="Left" Margin="0,16,0,0" Padding="13,5" Visibility="Collapsed"/>
         <Border x:Name="Zielkasten" BorderBrush="#92D93F" BorderThickness="3,0,0,0" Padding="12,2,0,2" Margin="0,4,0,8" Visibility="Collapsed">
           <TextBlock x:Name="Zielhinweis" Foreground="#C6CEBB" TextWrapping="Wrap"/>
@@ -2818,6 +2969,7 @@ function Get-Fensteraufbau {
           <Button x:Name="Zurueck" Content="Zurück" Visibility="Collapsed"/>
           <Button x:Name="Uebernehmen" Style="{StaticResource Haupt}" Content="Auswahl übernehmen" Visibility="Collapsed"/>
           <Button x:Name="Schliessen" Content="Schliessen" Visibility="Collapsed"/>
+          <Button x:Name="VorabPruefen" Content="Vorab prüfen" IsEnabled="False" Visibility="Collapsed"/>
           <Button x:Name="Starten" Style="{StaticResource Haupt}" Content="Lesen starten" IsEnabled="False"/>
           <Button x:Name="OrdnerOeffnen" Style="{StaticResource Haupt}" Content="Ordner öffnen" Visibility="Collapsed"/>
         </StackPanel>
@@ -2937,7 +3089,8 @@ function Set-Modus([string]$Modus) {
     if ($ziele) { (Get-Teil 'Zielhinweis').Text = Get-Zielhinweis $script:Auftrag.Systeme }
     Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver'); Show-Teil (Get-Teil 'Mandant') ($Modus -eq 'EntraId')
     (Get-Teil 'Titel').Text = Get-Listentitel $Modus $script:Auftrag.Systeme; (Get-Teil 'KeinInternet').Text = Get-Netzsatz $Modus
-    (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false
+    (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false; (Get-Teil 'VorabPruefen').IsEnabled = $false
+    Show-Teil (Get-Teil 'VorabPruefen') ($Modus -eq 'Verwaltungsserver')
 }
 
 # Ein ausgefülltes oder geleertes Feld ändert die Liste. Dann muss sie neu geprüft werden.
@@ -2961,7 +3114,7 @@ function Show-Fenster([hashtable]$Auftrag) {
 }
 
 function Initialize-Fenster([hashtable]$Auftrag) {
-    $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false
+    $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false; $script:Vorabansicht = $false
     (Get-Teil 'Mandant').Text = $script:Anmeldetext
     (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
     (Get-Teil 'Tage').Text = "$($Auftrag.Tage)"; (Get-Teil 'ZielTage').Text = "$($Auftrag.Tage)"; $script:Vorschlaege = $null
@@ -2983,16 +3136,17 @@ function Initialize-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Verzeichnis').Add_Checked({ Update-Angaben }); (Get-Teil 'Verzeichnis').Add_Unchecked({ Update-Angaben })
     (Get-Teil 'Richtlinien').Add_Checked({ Update-Angaben }); (Get-Teil 'Richtlinien').Add_Unchecked({ Update-Angaben })
     (Get-Teil 'Dieser').Add_Checked({ Update-Angaben }); (Get-Teil 'Dieser').Add_Unchecked({ Update-Angaben })
-    (Get-Teil 'Geprueft').Add_Checked({ (Get-Teil 'Starten').IsEnabled = $true })
-    (Get-Teil 'Geprueft').Add_Unchecked({ (Get-Teil 'Starten').IsEnabled = $false })
+    (Get-Teil 'Geprueft').Add_Checked({ foreach ($t in 'Starten', 'VorabPruefen') { (Get-Teil $t).IsEnabled = $true } })
+    (Get-Teil 'Geprueft').Add_Unchecked({ foreach ($t in 'Starten', 'VorabPruefen') { (Get-Teil $t).IsEnabled = $false } })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
-    (Get-Teil 'SystemeAendern').Add_Click({ Open-Systemwahl }); (Get-Teil 'Zurueck').Add_Click({ Close-Systemwahl }); (Get-Teil 'Uebernehmen').Add_Click({ Save-Systemwahl })
+    (Get-Teil 'SystemeAendern').Add_Click({ Open-Systemwahl }); (Get-Teil 'Zurueck').Add_Click({ if ($script:Vorabansicht) { Close-Vorab } else { Close-Systemwahl } }); (Get-Teil 'Uebernehmen').Add_Click({ Save-Systemwahl })
     (Get-Teil 'AlleWorker').Add_Click({ foreach ($s in $script:Vorschlaege.Systeme) { if ($s.Rolle -eq 'Worker') { $s.Gewaehlt = $true } }; Show-Wahlstand })
     (Get-Teil 'AuswahlLeeren').Add_Click({ foreach ($s in $script:Vorschlaege.Systeme) { $s.Gewaehlt = $false }; Show-Wahlstand })
     (Get-Teil 'Filter').Add_TextChanged({ Show-Teil (Get-Teil 'FilterText') (-not (Get-Teil 'Filter').Text); Show-Wahlstand })
     (Get-Teil 'WeitereNamen').Add_TextChanged({ Show-Teil (Get-Teil 'WeitereText') (-not (Get-Teil 'WeitereNamen').Text) })
     (Get-Teil 'Hinzufuegen').Add_Click({ Add-Handsysteme })
     (Get-Teil 'Nochmals').Add_Click({ Restart-Fehlende })
+    (Get-Teil 'VorabPruefen').Add_Click({ Open-Vorab }); (Get-Teil 'OffenePruefen').Add_Click({ Restart-Vorab }); (Get-Teil 'OffeneAbwaehlen').Add_Click({ Clear-Offene })
     (Get-Teil 'Abbrechen').Add_Click({ if ($script:Laeuft) { Request-Abbruch } else { $script:Fenster.Close() } })
     (Get-Teil 'Schliessen').Add_Click({ $script:Fenster.Close() })
     (Get-Teil 'BerichtAnsehen').Add_Click({ Show-Bericht })
@@ -3004,7 +3158,7 @@ function Initialize-Fenster([hashtable]$Auftrag) {
 
 function Show-Systemwahl([bool]$Offen) {
     foreach ($t in 'Systemwahl', 'Zurueck', 'Uebernehmen', 'Fusstext', 'Untertitel') { Show-Teil (Get-Teil $t) $Offen }
-    foreach ($t in 'Auswahl', 'Inhalt', 'Geprueft', 'Starten', 'Abbrechen') { Show-Teil (Get-Teil $t) (-not $Offen) }
+    foreach ($t in 'Auswahl', 'Inhalt', 'Geprueft', 'Starten', 'VorabPruefen', 'Abbrechen') { Show-Teil (Get-Teil $t) (-not $Offen) }
     (Get-Teil 'Meldung').Text = ''
 }
 
@@ -3014,7 +3168,7 @@ function Open-Systemwahl {
     $controller = $script:Auftrag.DeliveryController
     if (-not $script:Vorschlaege -or $script:Vorschlaege.Gruende.Count -or $script:Vorschlaege.Controller -ne $controller) {
         (Get-Teil 'Titel').Text = 'Server und Worker werden gesucht'; (Get-Teil 'Untertitel').Text = 'Gelesen werden nur Computernamen und Betriebssysteme.'
-        foreach ($t in 'Auswahl', 'Inhalt', 'Geprueft', 'Starten') { Show-Teil (Get-Teil $t) $false }; Show-Teil (Get-Teil 'Untertitel') $true
+        foreach ($t in 'Auswahl', 'Inhalt', 'Geprueft', 'Starten', 'VorabPruefen') { Show-Teil (Get-Teil $t) $false }; Show-Teil (Get-Teil 'Untertitel') $true
         Update-Fenster
         $script:Laeuft = $true; $script:Wunsch = $false; $script:Abbruch = $false; $script:Melder = { Update-Fenster; $script:Wunsch }
         try { $v = Find-Systeme $script:Auftrag } catch { $v = @{ Systeme = @(); Arbeitsplaetze = 0; Gruende = @(Get-Grund $_) } }
@@ -3115,7 +3269,7 @@ function New-Ergebniszeile([string]$Name, [string]$Art) {
 function Set-Ergebnis([hashtable]$Zeile, [string]$Stand, [string]$Detail, [string]$Art) {
     $bild = "$Stand|$Detail|$Art"; if ($Zeile.Bild -eq $bild) { return }
     $Zeile.Bild = $bild; $farbe = '#9AA58D'; $zeichen = ''
-    if ($Stand -eq 'Gelesen') { $farbe = '#92D93F'; $zeichen = "$([char]0x2713) " } elseif ($Stand -eq 'Liest') { $farbe = '#92D93F' } elseif ($Stand -in 'Nicht gelesen', 'Teilweise gelesen') { $farbe = '#FFBA4A'; $zeichen = '! ' }
+    if ($Stand -in 'Gelesen', 'Bereit') { $farbe = '#92D93F'; $zeichen = "$([char]0x2713) " } elseif ($Stand -in 'Liest', 'Prüft') { $farbe = '#92D93F' } elseif ($Stand -in 'Nicht gelesen', 'Teilweise gelesen', 'Geht nicht', 'Teilweise') { $farbe = '#FFBA4A'; $zeichen = '! ' }
     $s = $Zeile.Zeile.FindName('Stand'); $s.Text = "$zeichen$Stand"; $s.Foreground = $farbe
     $Zeile.Zeile.FindName('Detail').Text = $Detail; $Zeile.Zeile.FindName('Art').Text = $Art
 }
@@ -3182,30 +3336,111 @@ function Show-Stand($Zeile, $Zusammenfassung) {
     $Zeile.FindName('Detail').Text = $Zusammenfassung.Text
 }
 
-function Invoke-Fensterlauf {
+# Übernimmt die Angaben aus dem Fenster. Ein Fehler steht danach unten im Fenster.
+function Test-Fensterauftrag {
     $meldung = Get-Teil 'Meldung'; $meldung.Text = ''
     $auftrag = $script:Auftrag; $tage = "$((Get-Teil 'Tage').Text)".Trim()
     if ($auftrag.Modus -eq 'Worker') {
-        if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return }
+        if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return $false }
         $auftrag.Tage = [int]$tage
         $auftrag.Worker = @(Get-Workerliste (Get-Teil 'Worker').Text)
     }
     elseif ($auftrag.Modus -eq 'Verwaltungsserver') {
         Update-Angaben
         if (Test-Zeitraum $auftrag) {
-            $tage = "$((Get-Teil 'ZielTage').Text)".Trim(); if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return }
+            $tage = "$((Get-Teil 'ZielTage').Text)".Trim(); if ($tage -notmatch '^([1-9]|[12]\d|30)$') { $meldung.Text = 'Bitte 1 bis 30 Tage angeben.'; return $false }
             $auftrag.Tage = [int]$tage
         }
     }
     $fehler = Get-Auftragsfehler $auftrag
-    if ($fehler) { $meldung.Text = $fehler; return }
-    Start-Fensterlauf $auftrag
+    if ($fehler) { $meldung.Text = $fehler; return $false }
+    $true
+}
+
+function Invoke-Fensterlauf {
+    if ($script:Vorabansicht) { Close-Vorab }
+    if (Test-Fensterauftrag) { Start-Fensterlauf $script:Auftrag }
+}
+
+# --- Vorab prüfen ---
+
+function Show-Vorabansicht([bool]$Offen) {
+    $script:Vorabansicht = $Offen
+    foreach ($t in 'Untertitel', 'Zielkopf', 'Zielkasten') { Show-Teil (Get-Teil $t) $Offen }
+    foreach ($t in 'Auswahl', 'Spaltenkopf', 'VorabPruefen') { Show-Teil (Get-Teil $t) (-not $Offen) }
+    foreach ($t in 'Vorabknoepfe', 'Zurueck') { Show-Teil (Get-Teil $t) $false }
+    foreach ($t in 'Geprueft', 'Starten', 'Abbrechen') { Show-Teil (Get-Teil $t) $true }
+    (Get-Teil 'ZielkopfStand').Text = $(if ($Offen) { 'Ergebnis' } else { 'Stand' }); (Get-Teil 'ZielkopfDetail').Text = $(if ($Offen) { 'Was zu tun ist' } else { 'Einzelheiten' })
+    (Get-Teil 'Starten').Content = 'Lesen starten'; (Get-Teil 'Meldung').Text = ''
+}
+function Close-Vorab { Show-Vorabansicht $false; $script:Ergebniszeilen = @(); Set-Modus $script:Auftrag.Modus }
+
+function Open-Vorab {
+    if (-not (Test-Fensterauftrag)) { return }
+    $script:Vorab = @(Get-Vorabliste $script:Auftrag); Invoke-Vorab
+}
+function Restart-Vorab {
+    foreach ($z in $script:Vorab) { if ($z.Offen) { $z.Fertig = $false; $z.Offen = $false; $z.Stand = 'Wartet'; $z.Detail = '' } }
+    Invoke-Vorab
+}
+
+function Show-Vorabstand {
+    if (-not $script:Ergebniszeilen.Count) { foreach ($z in $script:Vorab) { $null = New-Ergebniszeile $z.Name $z.Art } }
+    for ($i = 0; $i -lt $script:Vorab.Count; $i++) {
+        $z = $script:Vorab[$i]; $detail = $z.Detail; if ($z.Stand -eq 'Prüft') { $detail = Get-Dauertext ([int]((Get-Date) - $z.Seit).TotalSeconds) }
+        Set-Ergebnis $script:Ergebniszeilen[$i] $z.Stand $detail $z.Art
+    }
+    Update-Fenster
+}
+
+function Invoke-Vorab {
+    Show-Vorabansicht $true; (Get-Teil 'Zielhinweis').Text = $script:Vorabhinweis
+    foreach ($t in 'Geprueft', 'Starten') { Show-Teil (Get-Teil $t) $false }
+    (Get-Teil 'Titel').Text = 'Vorab-Prüfung läuft'; (Get-Teil 'Untertitel').Text = 'Es wird nichts gelesen und nichts geschrieben.'
+    (Get-Teil 'Liste').Children.Clear(); $script:Ergebniszeilen = @()
+    $script:Laeuft = $true; $script:Wunsch = $false; $fertig = $false; $fehler = ''
+    try { $fertig = Read-Vorab $script:Auftrag { Show-Vorabstand; $script:Wunsch } } catch { $fehler = "Die Vorab-Prüfung ist gescheitert: $(Get-Grund $_)" }
+    $script:Laeuft = $false; $script:Wunsch = $false; $script:Abbruch = $false; (Get-Teil 'Abbrechen').IsEnabled = $true
+    if (-not $fertig) { Close-Vorab; (Get-Teil 'Meldung').Text = $(if ($fehler) { $fehler } else { 'Die Vorab-Prüfung wurde abgebrochen.' }); return }
+    Show-Vorabergebnis $false
+}
+
+# Zuerst, was offen ist. Bereite Systeme stehen in einer Zeile, bis man sie anzeigen lässt.
+function Show-Vorabergebnis([bool]$Alle) {
+    $offen = @($script:Vorab | Where-Object { $_.Offen }); $bereit = @($script:Vorab | Where-Object { -not $_.Offen -and $_.Feld -eq 'Systeme' -and $_.Stand -eq 'Bereit' -and -not $_.Detail })
+    (Get-Teil 'Titel').Text = Get-Vorabtitel
+    (Get-Teil 'Untertitel').Text = 'Gelesen ist noch nichts. ' + $(if ($offen.Count) { 'Sie können die Punkte beheben und nochmals prüfen oder trotzdem starten.' } else { 'Sie können jetzt starten.' })
+    (Get-Teil 'Liste').Children.Clear(); $script:Ergebniszeilen = @()
+    foreach ($z in $offen) { Set-Ergebnis (New-Ergebniszeile $z.Name) $z.Stand $z.Detail $z.Art }
+    if ($Alle -or $bereit.Count -eq 1) { foreach ($z in $bereit) { Set-Ergebnis (New-Ergebniszeile $z.Name) $z.Stand $z.Detail $z.Art } }
+    elseif ($bereit.Count) {
+        $r = New-Ergebniszeile (Get-Systemzahl @($bereit | ForEach-Object { @{ Rolle = $_.Art } })); Set-Ergebnis $r 'Bereit' '' ''
+        $k = $r.Zeile.FindName('Anzeigen'); Show-Teil $k $true; $k.Add_Click({ Show-Vorabergebnis $true })
+    }
+    foreach ($z in $script:Vorab) { if (-not $z.Offen -and ($z.Feld -ne 'Systeme' -or $z.Stand -ne 'Bereit' -or $z.Detail)) { Set-Ergebnis (New-Ergebniszeile $z.Name) $z.Stand $z.Detail $z.Art } }
+    Show-Teil (Get-Teil 'Vorabknoepfe') ($offen.Count -gt 0); Show-Teil (Get-Teil 'Abbrechen') $false
+    foreach ($t in 'Zurueck', 'Geprueft', 'Starten') { Show-Teil (Get-Teil $t) $true }
+    (Get-Teil 'Geprueft').IsChecked = $true; (Get-Teil 'Starten').IsEnabled = $true; (Get-Teil 'Starten').Content = $(if ($offen.Count) { 'Trotzdem lesen' } else { 'Lesen starten' })
+}
+
+# Nimmt aus dem Auftrag, was die Prüfung als offen zeigt
+function Clear-Offene {
+    $offen = @($script:Vorab | Where-Object { $_.Offen }); $weg = @($offen | Where-Object { $_.Feld -eq 'Systeme' } | ForEach-Object { $_.Name })
+    $script:Vorab = @($script:Vorab | Where-Object { -not $_.Offen })
+    $script:Auftrag.Systeme = @($script:Auftrag.Systeme | Where-Object { $weg -notcontains (Get-Systemname $_.Name) })
+    foreach ($f in @($offen | ForEach-Object { $_.Feld })) {
+        if ($f -in 'Controller', 'Freigabe') { (Get-Teil $f).Text = '' }
+        if ($f -in 'Dieser', 'Verzeichnis', 'Richtlinien') { (Get-Teil $f).IsChecked = $false }
+    }
+    if (-not $script:Vorab.Count) { Close-Vorab; (Get-Teil 'Meldung').Text = 'Alles ist abgewählt. Bitte wählen Sie mindestens einen Bereich.'; return }
+    # Die Änderungen haben die Leseliste neu gezeichnet, darum die ganze Ansicht nochmals
+    Show-Vorabansicht $true; (Get-Teil 'Zielhinweis').Text = $script:Vorabhinweis; Show-Vorabergebnis $false
 }
 
 function Start-Fensterlauf([hashtable]$auftrag) {
     $meldung = Get-Teil 'Meldung'; $meldung.Text = ''; $script:Laufauftrag = $auftrag; $script:Wunsch = $false; $script:Ergebniszeilen = @()
     $zentral = Test-Zentral $auftrag
-    foreach ($t in 'Zielkasten', 'Nochmals', 'Schliessen', 'BerichtAnsehen', 'OrdnerOeffnen', 'Weitergabe', 'Bericht') { Show-Teil (Get-Teil $t) $false }
+    foreach ($t in 'Zielkasten', 'Nochmals', 'VorabPruefen', 'Schliessen', 'BerichtAnsehen', 'OrdnerOeffnen', 'Weitergabe', 'Bericht') { Show-Teil (Get-Teil $t) $false }
     Show-Teil (Get-Teil 'Zusage') $true; Show-Teil (Get-Teil 'Liste') $true; Show-Teil (Get-Teil 'Abbrechen') $true; (Get-Teil 'Abbrechen').IsEnabled = $true; (Get-Teil 'BerichtAnsehen').Content = 'Testbericht ansehen'
     if ($zentral) {
         (Get-Teil 'Titel').Text = 'Server und Worker werden gelesen'; (Get-Teil 'Liste').Children.Clear()
@@ -3309,6 +3544,7 @@ function Start-Sammler([hashtable]$Auftrag, [bool]$OhneFenster) {
         return
     }
     if (($Auftrag.Systeme.Count -or $Auftrag.SystemeSuchen) -and $Auftrag.Modus -ne 'Verwaltungsserver') { Write-Host 'Andere Systeme liest der Sammler nur im Modus «Verwaltungsserver». Es wurde nichts gelesen.'; return }
+    if ($Auftrag.Vorab -and $Auftrag.Modus -ne 'Verwaltungsserver') { Write-Host '«-VorabPruefen» gibt es nur im Modus «Verwaltungsserver». Es wurde nichts gelesen.'; return }
     if ($Auftrag.Dieser -and $Auftrag.Modus -ne 'Verwaltungsserver') { Write-Host '«-DieserServer» gibt es nur im Modus «Verwaltungsserver». Es wurde nichts gelesen.'; return }
     if (-not $OhneFenster) {
         $script:Gezeigt = $false
@@ -3387,9 +3623,10 @@ RK5CYII=
 $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($Modus -eq 'Ziel') { Read-Ziel $Tage $Vermutung }
+elseif ($Modus -eq 'Vorab') { Read-Vorabziel $Vermutung }
 elseif ($MyInvocation.InvocationName -ne '.') {
     if (-not $Modus -and ($Systeme -or $SystemeSuchen -or $DieserServer)) { $Modus = 'Verwaltungsserver' }
     Start-Sammler @{ Modus = $Modus; Systeme = @(Get-Handsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Dieser = [bool]$DieserServer; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
         DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe
-        ActiveDirectory = $(if ($OhneActiveDirectory) { $false }); Gruppenrichtlinien = $(if ($Gruppenrichtlinien) { $true }) } $Textmodus
+        ActiveDirectory = $(if ($OhneActiveDirectory) { $false }); Gruppenrichtlinien = $(if ($Gruppenrichtlinien) { $true }); Vorab = [bool]$VorabPruefen } $Textmodus
 }

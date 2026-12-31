@@ -17,7 +17,7 @@
         'Compress-Archive' = @('Write-Paket')
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
-        'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele')
+        'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele', 'Read-Vorab')
         # Liest ein anderes System: schickt dieses Skript dorthin, wo es nur im Speicher läuft
         'Invoke-Command'   = @('Start-Ziel')
         'New-PSSessionOption' = @('Start-Ziel')
