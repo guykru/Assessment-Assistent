@@ -70,7 +70,7 @@ public static class DemoDaten
                 {
                     foreach (var h in hinweise) KiHinweise.Speichern(v, id, new(h.Quelle, h.Id), new(h.Ursache, h.Empfehlung, Beispiel));
                     foreach (var h in hinweise.Where(h => h.Uebernommen)) v.Fuehre("UPDATE ki_hinweis SET uebernommen=1 WHERE akte_id=$1 AND quelle=$2 AND ereignis_id=$3", id, h.Quelle, h.Id);
-                    return v.Fuehre("UPDATE akte SET ki_erlaubt=1 WHERE id=$1", id);
+                    return v.Fuehre("UPDATE akte SET ki_erlaubt=1, ki_erlaubt_am=$1 WHERE id=$2", DateTime.UtcNow.AlsText(), id);
                 });
             if (kunde.KiAnalyse is { } analyse) Analysiere(demo, id, analyse);
             if (kunde.Abschliessen) akten.SetzeStand(id, Aktenstand.Abgeschlossen);

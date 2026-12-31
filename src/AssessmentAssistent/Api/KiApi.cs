@@ -35,7 +35,7 @@ public static class KiApi
         akte.MapPost("/ki-analysen", async (long id, AnalyseEingabe e, KiAnalysen ki) => { await ki.Analysiere(id, e.RegelId ?? "", e.Frei, e.Pruefsumme ?? "", e.Ersetzt); return Results.NoContent(); });
         akte.MapGet("/ki-analysen/{regelId}", (long id, string regelId, KiAnalysen ki, Aktenablage akten, Datenbank db, [FromKeyedServices("ki")] ISchluesselablage ablage) => new
         {
-            Moeglich = ki.Moeglich(id, regelId), Erlaubt = akten.Hole(id).KiAnalyseErlaubt, SchluesselVorhanden = ablage.Vorhanden, Demo = db.IstDemo,
+            Moeglich = ki.Moeglich(id, regelId), Erlaubt = akten.Hole(id).KiAnalyseErlaubt, SchluesselVorhanden = ablage.Vorhanden, Demo = db.IstDemo, Laeuft = ki.Laeuft(id, regelId),
             KiAnalysen.HoechstensFragen, KiAnalysen.LaengsteFrage, Analyse = ki.Hole(id, regelId),
         });
         akte.MapPut("/ki-analysen/{nr:long}", (long id, long nr, UebernahmeEingabe e, KiAnalysen ki) => { ki.Uebernehmen(id, nr, e.Uebernommen); return Results.NoContent(); });

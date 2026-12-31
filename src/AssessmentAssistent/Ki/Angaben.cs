@@ -14,6 +14,12 @@ public sealed record Angabe(int Nr, string Text);
 public sealed record Angabenquelle(string Kunde, IReadOnlyList<SystemDaten> Systeme, Regelsatz Satz, IReadOnlyDictionary<string, string> Bekannte)
 {
     public IReadOnlyList<Systemname> Namen => [.. Systeme.Where(s => s.Modus != "EntraId").Select(s => new Systemname(s.System, s.Modus == "Worker")).Distinct()];
+
+    /// <summary>Auch der Name der Domäne verrät den Kunden.</summary>
+    public IReadOnlyList<string> Domaenen => [.. Systeme.Select(s => s.Daten.TryGetValue("ad", out var ad) ? Ereignisse.Text(ad, "Domaene") : "").Where(d => d.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>Alle Namen von Programmen in der Akte. In eine Nachfrage schreibt der Berater vielleicht einen, der im Befund nicht vorkommt.</summary>
+    public IReadOnlyList<Programmname> Programme => [.. Systeme.SelectMany(s => Angaben.Programmnamen(s)).Where(p => p.Name.Length > 0).DistinctBy(p => (p.Name.ToUpperInvariant(), p.Art == Namensart.Richtlinie))];
 }
 
 /// <param name="Pruefsumme">Ändert sich mit jedem Wort und mit jedem ersetzten Namen.</param>
@@ -25,6 +31,7 @@ public sealed record Angabenbild(IReadOnlyList<Angabe> Angaben, IReadOnlyList<Er
 /// </summary>
 public static partial class Angaben
 {
+    internal const int Hoechstens = 40;
     private const int HoechstensZeitpunkte = 20, HoechstensNamen = 12;
     private const int Gruppen = 6, Systeme = 12, Vergleiche = 10, HoechstensMuster = 4, HoechstensDavor = 5; // Mit zwei Sätzen Kopf und einem zu den Protokollen: 40
     /// <summary>Erfahrungswerte fleXunite.</summary>
@@ -39,11 +46,29 @@ public static partial class Angaben
     public static Angabenbild Bilde(Ergebnis befund, Angabenquelle quelle, IReadOnlySet<string> freigegeben)
     {
         if (!Moeglich(befund) || quelle.Satz.Regeln.FirstOrDefault(r => r.Id == befund.Regel.Id && r.Ereignis is not null) is not { } regel) throw new ArgumentException("Kein Befund zu einem Ereignis", nameof(befund));
-        var bau = new Bau(befund with { Regel = regel }, quelle, new(quelle.Kunde, quelle.Namen, quelle.Bekannte, freigegeben));
+        var bau = new Bau(befund with { Regel = regel }, quelle, new(quelle.Kunde, quelle.Namen, quelle.Bekannte, freigegeben, null, quelle.Domaenen));
         Angabe[] angaben = [.. bau.Saetze().Select((t, i) => new Angabe(i + 1, t))];
         var namen = bau.Namen;
         var summe = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { angaben, namen }))));
         return new(angaben, namen, summe);
+    }
+
+    internal static IEnumerable<Programmname> Programmnamen(SystemDaten s)
+    {
+        static IEnumerable<Programmname> Als(Namensart art, params string[] namen) => namen.SelectMany(n => n.Split(", ", StringSplitOptions.RemoveEmptyEntries)).Select(n => new Programmname(n, art));
+        if (s.Daten.TryGetValue(Ereignisse.Bereich, out var d))
+        {
+            foreach (var g in Ereignisse.Liste(d, "Gruppen"))
+            {
+                var (quelle, programm, name) = (Ereignisse.Text(g, "Quelle"), Ereignisse.Text(g, "Programm"), Ereignisse.Text(g, "Name"));
+                foreach (var p in quelle == Dienste ? Als(Namensart.Dienst, programm, name) : quelle == Outlook ? Als(Namensart.Addin, name, programm)
+                    : quelle.StartsWith(Richtlinien, StringComparison.Ordinal) ? Als(Namensart.Richtlinie, name)
+                    : Ereignisse.Zahl(g, "Id") is 2004 or 1530 ? Als(Namensart.Programm, programm, name) : Als(Namensart.Programm, programm)) yield return p;
+                foreach (var p in Als(Namensart.Modul, Ereignisse.Text(g, "Modul"), Ereignisse.Text(g, "Datei"))) yield return p;
+            }
+            foreach (var a in Ereignisse.Liste(d, "Addins")) yield return new(Ereignisse.Text(a, "Datei"), Namensart.Modul);
+        }
+        foreach (var p in Ereignisse.Liste(s.Daten.GetValueOrDefault("version"), "Programme")) yield return new(Ereignisse.Text(p, "Name"), Namensart.Programm);
     }
 
     // ---------- Was in einem Satz stehen darf ----------
@@ -52,13 +77,17 @@ public static partial class Angaben
     private static string Tag(DateOnly t) => t.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>Mehrere Versionen trennt die Bewertung mit Komma.</summary>
-    private static string Version(string text) => string.Join(" und ", text.Split(',', StringSplitOptions.TrimEntries).Where(v => Versionsmuster().IsMatch(v)).Take(3));
+    private static string Version(string text) => string.Join(" und ", text.Split(',', StringSplitOptions.TrimEntries).Where(v => Versionsmuster().IsMatch(v) && !PrivateAdresse().IsMatch(v)).Take(3));
     private static string Code(string text) => Codemuster().IsMatch(text) ? text : "";
     private static string Mit(string wort, string wert) => wert.Length == 0 ? "" : $", {wort} {wert}";
     private static string Menge(int n, string eins, string viele) => $"{n} {(n == 1 ? eins : viele)}";
 
-    [GeneratedRegex(@"^\d[\d.]{0,39}\z")]
+    /// <summary>Höchstens vier Teile. Mehr Zahlen hintereinander sind eine Telefonnummer oder sonst etwas Fremdes.</summary>
+    [GeneratedRegex(@"^\d{1,10}(?:\.\d{1,10}){0,3}\z")]
     private static partial Regex Versionsmuster();
+
+    [GeneratedRegex(@"^(?:10|127|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01]))(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){2,3}(?<=^\d+\.\d+\.\d+\.\d+)\z")]
+    private static partial Regex PrivateAdresse();
 
     [GeneratedRegex(@"^(0x)?[0-9A-Fa-f]{1,16}\z")]
     private static partial Regex Codemuster();

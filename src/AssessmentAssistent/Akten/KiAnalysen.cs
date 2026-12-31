@@ -26,6 +26,7 @@ public sealed record Analysebild(long Id, string RegelId, IReadOnlyList<Angabe> 
 public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, IKiDienst dienst, KiWarteschlange schlange, [FromKeyedServices("ki")] ISchluesselablage ablage)
 {
     internal const int HoechstensFragen = 10, LaengsteFrage = 1000;
+    private const int LaengsteAngabe = 4000;
 
     /// <summary>Auch zum Prüfen fremder Dateien: Es darf nichts fehlen.</summary>
     private static readonly JsonSerializerOptions Format = new()
@@ -44,7 +45,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
     public void SetzeZustimmung(long akteId, bool erteilt) => db.Schreiben(v =>
     {
         if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen && erteilt) throw Abgeschlossen();
-        return v.Fuehre("UPDATE akte SET ki_analyse_erlaubt=$1 WHERE id=$2", erteilt ? 1 : 0, akteId);
+        return v.Fuehre("UPDATE akte SET ki_analyse_erlaubt=$1, ki_analyse_erlaubt_am=$2 WHERE id=$3", erteilt ? 1 : 0, erteilt ? DateTime.UtcNow.AlsText() : null, akteId);
     });
 
     /// <summary>Ob es zu diesem Befund etwas zu analysieren gibt.</summary>
@@ -55,7 +56,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
 
     /// <param name="pruefsumme">Aus der Vorschau, die der Berater gesehen hat.</param>
     /// <param name="ersetzt">Die Analyse, die er neu machen will. Gilt inzwischen eine andere, war es ein zweiter Klick.</param>
-    public Task Analysiere(long akteId, string regelId, IReadOnlySet<string> freigegeben, string pruefsumme, long? ersetzt) => Einzeln(async () =>
+    public Task Analysiere(long akteId, string regelId, IReadOnlySet<string> freigegeben, string pruefsumme, long? ersetzt) => Einzeln(akteId, regelId, async () =>
     {
         var auftrag = db.Schreiben(v =>
         {
@@ -78,7 +79,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
     /// <summary>Die Frage ohne Namen. Überträgt nichts.</summary>
     public Fragevorschau Fragevorschau(long akteId, long nr, string text) => db.Lesen(v => Bilde(v, Aktenablage.Hole(v, akteId), nr, text).Vorschau);
 
-    public Task Frage(long akteId, long nr, string text, string pruefsumme) => Einzeln(async () =>
+    public Task Frage(long akteId, long nr, string text, string pruefsumme) => Einzeln(akteId, db.Lesen(v => Zeilen(v, akteId).SingleOrDefault(z => z.Id == nr)?.RegelId) ?? "", async () =>
     {
         var (zeile, verlauf, namen, vorschau, uebertragung) = db.Schreiben(v =>
         {
@@ -93,6 +94,9 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
             v.Fuehre("INSERT INTO ki_frage(ki_analyse_id, frage, antwort, modell, am) VALUES($1, $2, $3, $4, $5)", nr, vorschau.Text, Json(new Antworttext(a.Antwort, a.Angaben)), a.Modell, DateTime.UtcNow.AlsText());
         });
     });
+
+    /// <summary>Ob zu diesem Befund gerade eine Anfrage unterwegs ist, auch aus einem anderen Fenster.</summary>
+    public bool Laeuft(long akteId, string regelId) => schlange.Laeuft((db.Datei, akteId, regelId));
 
     public Analysebild? Hole(long akteId, string regelId) => db.Lesen(v =>
     {
@@ -117,7 +121,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
             string Echt(string text) => Namensschutz.Zurueck(text, z.Namen);
             Beleg[] Belege(IReadOnlyList<Beleg> belege) => [.. belege.Select(b => b with { Text = Echt(b.Text) })];
             return new Analysebild(z.Id, z.RegelId, [.. z.Angaben.Select(a => a with { Text = Echt(a.Text) })], z.Namen,
-                new([.. z.Analyse.Ursachen.Select(u => new Ursache(Echt(u.Titel), Belege(u.Dafuer), Belege(u.Dagegen), Echt(u.Pruefen), Echt(u.Bedeutung)))], [.. z.Analyse.Fehlt.Select(Echt)]),
+                new([.. z.Analyse.Ursachen.Select(u => new Ursache(Echt(u.Titel), Belege(u.Dafuer), Belege(u.Dagegen), Echt(u.Pruefen), Echt(u.Bedeutung)))], [.. z.Analyse.Fehlt.Select(Echt)], Echt(z.Analyse.Zusammenfassung)),
                 z.Modell, z.Am, z.DatenVom, !jetzt.SetEquals(KiUebertragungen.Grundlage(v, akteId, z.Uebertragung)), z.Uebernommen,
                 [.. Fragen(v, z.Id).Select(f => f with { Frage = Echt(f.Frage), Antwort = Echt(f.Antwort) })]);
         })];
@@ -131,15 +135,18 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
 
     /// <summary>Prüft Analysen aus einer fremden Datei. Wirft, wenn etwas fehlt oder nicht lesbar ist.</summary>
     internal static bool Stimmig(SqliteConnection v, long akteId) =>
-        Zeilen(v, akteId).All(z => z.Angaben.All(a => a is not null) && z.Namen.All(Namensschutz.Stimmig)
-            && z.Analyse.Ursachen.All(u => u is not null && u.Dafuer.Concat(u.Dagegen).All(b => b is not null)) && z.Analyse.Fehlt.All(f => f is not null))
-        && Alle(v, akteId).All(a => a.Fragen.Count <= HoechstensFragen);
+        Zeilen(v, akteId).All(z => z.Angaben.Count is > 0 and <= Angaben.Hoechstens && z.Angaben.Select((a, i) => a is { Text.Length: > 0 and <= LaengsteAngabe } && a.Nr == i + 1).All(ja => ja) && z.Namen.All(Namensschutz.Stimmig)
+            && KiDienst.IstModell(z.Modell) && KiDienst.Stimmig(z.Analyse, z.Angaben)
+            && Fragen(v, z.Id) is { Count: <= HoechstensFragen } fragen && fragen.All(f => f.Frage.Length is > 0 and <= 6 * LaengsteFrage && KiDienst.IstModell(f.Modell) && KiDienst.Stimmig(f.Antwort, f.Angaben, z.Angaben)))
+        && v.Lies("SELECT modell FROM ki_uebertragung WHERE modell IS NOT NULL UNION SELECT modell FROM ki_hinweis", r => r.GetString(0)).All(KiDienst.IstModell)
+        && Alle(v, akteId).Count >= 0; // Baut jedes Bild einmal
 
     // ---------- Gemeinsames ----------
 
-    private async Task Einzeln(Func<Task> arbeit)
+    private async Task Einzeln(long akteId, string regelId, Func<Task> arbeit)
     {
         if (db.IstDemo && !FuelltDemo) throw new Abgelehnt(409, "Im Demo-Modus ist die KI-Analyse gesperrt.");
+        using var _ = schlange.Merke((db.Datei, akteId, regelId));
         await schlange.Einzeln.WaitAsync();
         try { await arbeit(); }
         finally { schlange.Einzeln.Release(); }
@@ -178,7 +185,7 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
         Fragerunde[] verlauf = [.. Fragen(v, nr).Select(f => new Fragerunde(f.Frage, f.Antwort, f.Angaben))];
         if (verlauf.Length >= HoechstensFragen) throw new Abgelehnt(409, $"Mehr als {HoechstensFragen} Nachfragen sind zu einer Analyse nicht möglich.");
         var quelle = Quelle(v, akte);
-        var schutz = new Namensschutz(quelle.Kunde, quelle.Namen, quelle.Bekannte, new HashSet<string>(), zeile.Namen);
+        var schutz = new Namensschutz(quelle.Kunde, quelle.Namen, quelle.Bekannte, new HashSet<string>(), zeile.Namen, quelle.Domaenen, quelle.Programme);
         var frage = schutz.Frage(text);
         var uebertragen = KiDienst.Uebertragungstext(zeile.Angaben, zeile.Analyse, verlauf, frage);
         return (zeile, verlauf, schutz.Zuordnung, new(frage, uebertragen, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(uebertragen)))));

@@ -84,8 +84,6 @@ public sealed class KiTests
     }
 
     [Theory]
-    [InlineData("refusal", """{"ursache":"a","empfehlung":"b"}""")]
-    [InlineData("max_tokens", """{"ursache":"a","empfehlung":"b"}""")]
     [InlineData("schema_enforcement_failed", "{")]
     [InlineData("end_turn", "kein JSON")]
     [InlineData("end_turn", """{"ursache":"a"}""")]
@@ -100,7 +98,7 @@ public sealed class KiTests
     // ---------- Analyse und Nachfrage ----------
 
     private const string Gut = """
-        {"ursachen":[{"titel":"Add-in A stürzt ab","dafuer":[{"text":"Alle nennen Modul A.","angaben":[2,99,2]}],"dagegen":[{"text":"Nichts.","angaben":[99]}],"pruefen":"Auf Worker 1 abschalten, siehe https://fremd.example/x.","bedeutung":"Dann liegt es daran."}],"fehlt":["Speicherabbild"]}
+        {"zusammenfassung":"Am ehesten Add-in A.","ursachen":[{"titel":"Add-in A stürzt ab","dafuer":[{"text":"Alle nennen Modul A.","angaben":[2,99,2]}],"dagegen":[{"text":"Nichts.","angaben":[99]}],"pruefen":"Auf Worker 1 abschalten, siehe https://fremd.example/x.","bedeutung":"Dann liegt es daran."}],"fehlt":["Speicherabbild"]}
         """;
     private static readonly Angabe[] Zwei = [new(1, "Befund: Outlook stürzt ab."), new(2, "4-mal: Modul Modul A.")];
     private static readonly Analyse Erste = new([new("Add-in A", [new("Weil.", [2])], [], "Abschalten.", "Dann ja.")], ["Speicherabbild"]);
@@ -123,6 +121,7 @@ public sealed class KiTests
         Assert.Empty(Assert.Single(u.Dagegen).Angaben); // Nummer 99 gibt es nicht
         Assert.Equal("Auf Worker 1 abschalten, siehe [Link entfernt]", u.Pruefen);
         Assert.Equal(["Speicherabbild"], a.Analyse.Fehlt);
+        Assert.Equal("Am ehesten Add-in A.", a.Analyse.Zusammenfassung);
 
         var gesendet = Assert.Single(_ki.Anfragen).Inhalt;
         var j = JsonDocument.Parse(gesendet).RootElement;
@@ -162,8 +161,6 @@ public sealed class KiTests
     }
 
     [Theory]
-    [InlineData("refusal", Gut)]
-    [InlineData("max_tokens", Gut)]
     [InlineData("schema_enforcement_failed", Gut)]
     [InlineData("end_turn", "{")]
     [InlineData("end_turn", "null")]
@@ -175,6 +172,69 @@ public sealed class KiTests
     {
         (_ki.Ende, _ki.Text) = (ende, text);
         Assert.Equal("Der KI-Dienst hat keine brauchbare Analyse geliefert.", (await Assert.ThrowsAsync<Abgelehnt>(() => Dienst().Analysiere(Zwei, CancellationToken.None))).Message);
+    }
+
+    [Theory]
+    [InlineData("refusal", "Der KI-Dienst hat die Antwort aus Sicherheitsgründen verweigert. Nochmals senden hilft kaum.")]
+    [InlineData("max_tokens", "Die Antwort der KI war zu lang und brach ab. Bitte nochmals versuchen.")]
+    [InlineData("model_context_window_exceeded", "Die Antwort der KI war zu lang und brach ab. Bitte nochmals versuchen.")]
+    public async Task Der_Grund_steht_in_der_Meldung(string ende, string meldung)
+    {
+        (_ki.Ende, _ki.Text) = (ende, Gut);
+        Assert.Equal(meldung, (await Assert.ThrowsAsync<Abgelehnt>(() => Dienst().Analysiere(Zwei, CancellationToken.None))).Message);
+        Assert.Equal(meldung, (await Assert.ThrowsAsync<Abgelehnt>(() => Dienst().Frage(Zwei, Erste, [], "F", CancellationToken.None))).Message);
+        Assert.Equal(meldung, await Ablehnung());
+    }
+
+    [Theory]
+    [InlineData("<html>Anmeldung am Proxy</html>")]
+    [InlineData("")]
+    [InlineData("{\"id\":")]
+    public async Task Eine_fremde_Antwort_nennt_den_Proxy(string roh)
+    {
+        _ki.Roh = roh;
+        Assert.Equal("Die Antwort liess sich nicht lesen. Vielleicht greift ein Proxy im Netz ein.", (await Assert.ThrowsAsync<Abgelehnt>(() => Dienst().Analysiere(Zwei, CancellationToken.None))).Message);
+    }
+
+    [Theory]
+    [InlineData("Ein Add-in-Fehler, siehe Restart-Manager und Stop-Code.", "Ein Add-in-Fehler, siehe Restart-Manager und Stop-Code.")]
+    [InlineData("Führe aus: Remove-Item C:\\Windows -Recurse; reg add HKLM\\X /v Y. Dann prüfen.", "Führe aus: [Befehl entfernt]; [Befehl entfernt]. Dann prüfen.")]
+    [InlineData("Mit sfc /scannow prüfen", "Mit [Befehl entfernt]")]
+    [InlineData("Restart-Service Spooler", "[Befehl entfernt]")]
+    [InlineData("Zu 80 % sicher liegt es daran.", "[Prozentangabe entfernt] liegt es daran.")]
+    [InlineData("Mit 70-prozentiger Wahrscheinlichkeit der Treiber.", "[Prozentangabe entfernt] der Treiber.")]
+    [InlineData("Wahrscheinlichkeit: 90%", "[Prozentangabe entfernt]")]
+    [InlineData("Der Speicher war zu 95 % belegt.", "Der Speicher war zu 95 % belegt.")]
+    [InlineData("Siehe boese.example/pfad, mailto:a@b.example und javascript:alert(1)", "Siehe [Link entfernt] [Link entfernt] und [Link entfernt]")]
+    public async Task Befehle_Prozentangaben_und_Links_fallen_weg(string von, string erwartet)
+    {
+        _ki.Text = JsonSerializer.Serialize(new { antwort = von, angaben = Array.Empty<int>() });
+        Assert.Equal(erwartet, (await Dienst().Frage(Zwei, Erste, [], "F", CancellationToken.None)).Antwort);
+    }
+
+    [Fact]
+    public async Task Lange_Texte_werden_gekuerzt()
+    {
+        var lang = new string('x', 4000);
+        var beleg = new { text = lang, angaben = new[] { 1 } };
+        _ki.Text = JsonSerializer.Serialize(new { zusammenfassung = lang, ursachen = new[] { new { titel = lang, dafuer = Enumerable.Repeat(beleg, 9), dagegen = new[] { beleg }, pruefen = lang, bedeutung = lang } }, fehlt = new[] { lang } });
+        var a = (await Dienst().Analysiere(Zwei, CancellationToken.None)).Analyse;
+        var u = a.Ursachen[0];
+        Assert.Equal((400, 200, 4, 600, 600, 600, 300), (a.Zusammenfassung.Length, u.Titel.Length, u.Dafuer.Count, u.Dafuer[0].Text.Length, u.Pruefen.Length, u.Bedeutung.Length, a.Fehlt[0].Length));
+        Assert.EndsWith("x …", u.Pruefen);
+        Assert.True(KiDienst.Stimmig(a, Zwei));
+    }
+
+    [Theory]
+    [InlineData("claude-opus-5-6", "Claude Opus 5.6")]
+    [InlineData("claude-opus-4-8", "Claude Opus 4.8")]
+    [InlineData("claude-sonnet-5", "Claude Sonnet 5")]
+    [InlineData("claude-haiku-4-5-20251001", "Claude Haiku 4.5")]
+    [InlineData("etwas-anderes", "etwas-anderes")]
+    public async Task Das_Modell_hat_einen_lesbaren_Namen(string kennung, string name)
+    {
+        (_ki.Text, _ki.Modell) = (Gut, kennung);
+        Assert.Equal(name, (await Dienst().Analysiere(Zwei, CancellationToken.None)).Modell);
     }
 
     [Theory]

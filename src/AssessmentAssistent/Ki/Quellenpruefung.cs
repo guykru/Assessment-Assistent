@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 
 namespace AssessmentAssistent.Ki;
 
@@ -26,23 +27,51 @@ public static class Quellenpruefung
 
     internal static readonly HashSet<string> Rechtsformen = ["ag", "gmbh", "sa", "sarl", "kg", "klg", "ltd", "inc", "se", "genossenschaft", "stiftung", "verein"];
 
+    /// <summary>Wörter, die in vielen Namen stehen und niemanden verraten. In einer Frage kämen sie sonst dauernd vor.</summary>
+    private static readonly HashSet<string> Fuellwoerter = [.. "und oder der die das den des für von vom zum zur im am an bei de la le les du et di del della il the and of".Split(' ').SelectMany(Woerter)];
+    // Teile, die in fast jeder Domäne vorkommen
+    private static readonly HashSet<string> Domaenenteile = ["ad", "dc", "intra", "intranet", "intern", "internal", "corp", "local", "lokal", "lan", "net", "netz", "www", "domain", "dom", "test", "home", "mail"];
+
+    /// <summary>Die Wörter, an denen man den Kunden erkennt: aus seinem Namen und aus den Namen seiner Domänen.</summary>
+    internal static string[] Kennwoerter(string kunde, IEnumerable<string> domaenen)
+    {
+        string[] ohneForm = [.. Woerter(kunde).Where(w => !Rechtsformen.Contains(w))];
+        string[] name = ohneForm.All(Fuellwoerter.Contains) ? ohneForm : [.. ohneForm.Where(w => !Fuellwoerter.Contains(w))];
+        return [.. name, .. domaenen.SelectMany(d => d.Split('.', StringSplitOptions.RemoveEmptyEntries).SkipLast(1)).SelectMany(t => new[] { string.Concat(Woerter(t)) }.Concat(Woerter(t).Where(w => w.Length >= Kurz)))
+            .Where(w => w.Length > 1 && !Domaenenteile.Contains(w)).Distinct()];
+    }
+
+    internal const int Kurz = 4; // Ein kürzerer Name steckt zufällig in vielen Wörtern
+
     /// <param name="ausRegeln">Quellen aus den mitgelieferten Regeln, nie aus einer Akte: Die kann von anderen stammen.</param>
-    public static Quellenurteil Pruefe(string quelle, string kunde, IEnumerable<string> systeme, IReadOnlySet<string> ausRegeln)
+    public static Quellenurteil Pruefe(string quelle, string kunde, IEnumerable<string> systeme, IReadOnlySet<string> ausRegeln, IReadOnlyList<string>? domaenen = null)
     {
         if (quelle.Length > LaengsterName || quelle.Any(c => char.IsControl(c) || char.GetUnicodeCategory(c) == UnicodeCategory.Format)) return Quellenurteil.Gesperrt;
         var woerter = Woerter(quelle);
-        string[][] namen = [[.. Woerter(kunde).Where(w => !Rechtsformen.Contains(w))], .. systeme.Select(Woerter)];
-        if (namen.Any(Kommt)) return Quellenurteil.Gesperrt;
+        var zusammen = string.Concat(woerter);
+        string[][] vonSystemen = [.. systeme.SelectMany(s => new[] { s, s.Split('.')[0] }).Distinct().Select(Woerter)];
+        string[] ganzerKunde = [.. Woerter(kunde).Where(w => !Rechtsformen.Contains(w))], kennwoerter = Kennwoerter(kunde, domaenen ?? []);
+        if (new[] { ganzerKunde }.Concat(vonSystemen).Any(n => Kommt(string.Concat(n)))) return Quellenurteil.Gesperrt;
         if (Bekannte.Contains(quelle) || ausRegeln.Contains(quelle)) return Quellenurteil.Bekannt;
         // Bei einem eigenen Programm verrät schon ein einzelnes Wort des Namens den Kunden. Bei Windows wäre es Zufall, etwa «Print».
-        return namen.SelectMany(n => n).Any(w => w.Length >= 4 && Kommt([w])) ? Quellenurteil.Gesperrt : Quellenurteil.Bestaetigen;
+        // Ein kurzer Name zählt hier auch am Anfang eines Worts, etwa «ABCTool». Das ersetzt eher zu viel.
+        return kennwoerter.Concat(vonSystemen.SelectMany(n => n).Where(w => w.Length >= Kurz)).Any(Kommt)
+            || kennwoerter.Concat(vonSystemen.Select(n => string.Concat(n))).Append(string.Concat(ganzerKunde)).Any(n => n.Length is > 1 and < Kurz && woerter.Any(w => w.StartsWith(n, StringComparison.Ordinal)))
+            ? Quellenurteil.Gesperrt : Quellenurteil.Bestaetigen;
 
-        // Ein kurzer Name wie «IT» steckt zufällig in vielen Wörtern und zählt nur als eigenes Wort.
-        bool Kommt(IEnumerable<string> name) => string.Concat(name) is { Length: > 0 } n && (n.Length < 4 ? woerter.Contains(n) : string.Concat(woerter).Contains(n));
+        // Ein kurzer Name wie «IT» zählt bei bekannten Namen nur als eigenes Wort.
+        bool Kommt(string n) => n.Length > 0 && (n.Length < Kurz ? woerter.Contains(n) : zusammen.Contains(n, StringComparison.Ordinal));
     }
 
-    /// <summary>Kleingeschrieben, ohne Satzzeichen, Umlaute ausgeschrieben.</summary>
-    internal static string[] Woerter(string text) =>
-        [.. new string([.. text.ToLowerInvariant().Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("à", "a").Replace("é", "e").Replace("è", "e")
-            .Select(c => char.IsLetterOrDigit(c) ? c : ' ')]).Split(' ', StringSplitOptions.RemoveEmptyEntries)];
+    /// <summary>Kleingeschrieben, ohne Satzzeichen, Akzente und unsichtbare Zeichen. «Müller», «Mueller» und «Muller» sind dasselbe, «Weiß» und «Weiss» auch.</summary>
+    internal static string[] Woerter(string text)
+    {
+        var b = new StringBuilder();
+        foreach (var c in text.Normalize(NormalizationForm.FormKD).ToLowerInvariant())
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.Format) continue;
+            b.Append(c switch { 'ß' => "ss", 'æ' => "ae", 'œ' => "oe", 'ø' => "o", 'ł' => "l", 'đ' or 'ð' => "d", 'ı' => "i", _ => char.IsLetterOrDigit(c) ? c.ToString() : " " });
+        }
+        return b.Replace("ae", "a").Replace("oe", "o").Replace("ue", "u").ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
 }

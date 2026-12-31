@@ -12,6 +12,8 @@ public sealed class NachgestellteKi : HttpMessageHandler
     public string Text { get; set; } = """{"ursache":"Erfundene Ursache.","empfehlung":"Erfundene Empfehlung."}""";
     public string Ende { get; set; } = "end_turn";
     public string Modell { get; set; } = "claude-opus-5-6";
+    /// <summary>Statt einer Antwort des Dienstes, etwa die Anmeldeseite eines Proxys.</summary>
+    public string? Roh { get; set; }
     public bool KeinNetz { get; set; }
     public Func<Task>? BeimFragen { get; set; }
     public List<(Uri Adresse, string Kopf, string Inhalt)> Anfragen { get; } = [];
@@ -30,6 +32,6 @@ public sealed class NachgestellteKi : HttpMessageHandler
                 usage = new { input_tokens = 1, output_tokens = 1 },
             }
             : new { type = "error", error = new { type = "erfunden", message = "Meldung mit " + Schluessel } };
-        return new(Status) { Content = new StringContent(JsonSerializer.Serialize(antwort), Encoding.UTF8, "application/json") };
+        return new(Status) { Content = new StringContent(Roh ?? JsonSerializer.Serialize(antwort), Encoding.UTF8, "application/json") };
     }
 }

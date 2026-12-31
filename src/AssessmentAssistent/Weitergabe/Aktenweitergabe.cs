@@ -240,7 +240,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         _ = Ausgegeben(v);
 
         foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am") })
-            v.Lies($"SELECT {spalte} FROM {tabelle}", r => r.Zeit(0));
+            v.Lies($"SELECT {spalte} FROM {tabelle} WHERE {spalte} IS NOT NULL", r => r.Zeit(0));
         void Nur(string tabelle, string spalte, IEnumerable<string> erlaubt) => Verlange(!v.Lies($"SELECT DISTINCT {spalte} FROM {tabelle}", r => r.GetString(0)).Except(erlaubt).Any());
         Nur("import", "modus", SammlerZip.Modi);
         Verlange(!v.Lies("SELECT DISTINCT rolle FROM system WHERE rolle IS NOT NULL", r => r.GetString(0)).Except(SammlerZip.Rollen).Any());

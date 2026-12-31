@@ -16,7 +16,29 @@ public sealed record OffenesEreignis(string Quelle, int Id, string Stufe, int An
 /// <summary>Lässt nur eine Abfrage aufs Mal durch. So kostet ein Doppelklick nicht doppelt.</summary>
 public sealed class KiWarteschlange
 {
+    private readonly List<(string Datei, long Akte, string Regel)> _laufende = [];
+
     public SemaphoreSlim Einzeln { get; } = new(1, 1);
+
+    internal bool Laeuft((string, long, string) was)
+    {
+        lock (_laufende) return _laufende.Contains(was);
+    }
+
+    /// <summary>Gilt als laufend, bis das Ergebnis freigegeben ist, auch während es noch wartet.</summary>
+    internal IDisposable Merke((string, long, string) was)
+    {
+        lock (_laufende) _laufende.Add(was);
+        return new Eintrag(this, was);
+    }
+
+    private sealed class Eintrag(KiWarteschlange schlange, (string, long, string) was) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (schlange._laufende) schlange._laufende.Remove(was);
+        }
+    }
 }
 
 public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, KiWarteschlange schlange, [FromKeyedServices("ki")] ISchluesselablage ablage)
@@ -33,7 +55,7 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
     public void SetzeZustimmung(long akteId, bool erteilt) => db.Schreiben(v =>
     {
         if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen && erteilt) throw Abgeschlossen();
-        return v.Fuehre("UPDATE akte SET ki_erlaubt=$1 WHERE id=$2", erteilt ? 1 : 0, akteId);
+        return v.Fuehre("UPDATE akte SET ki_erlaubt=$1, ki_erlaubt_am=$2 WHERE id=$3", erteilt ? 1 : 0, erteilt ? DateTime.UtcNow.AlsText() : null, akteId);
     });
 
     /// <summary>Fragt den KI-Dienst, wenn es noch keinen Hinweis gibt.</summary>
@@ -92,13 +114,14 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         if (Bewertungen.Aktuelle(v, akteId) is not { } bewertung) return [];
         var systeme = Importe.Daten(v, akteId);
         string[] namen = [.. systeme.Select(s => s.System).Distinct()];
+        var domaenen = new Angabenquelle(akte.Name, systeme, satz, new Dictionary<string, string>()).Domaenen;
         var ausRegeln = satz.Ereignisquellen;
         // Massgebend sind die Regeln der gespeicherten Bewertung. So steht jedes Ereignis an genau einem Ort, auch wenn die App inzwischen neue Regeln hat.
         var bewertet = satz with { Regeln = [.. bewertung.Ergebnisse.Select(e => e.Regel)] };
         var hinweise = v.Lies(Spalten + " WHERE akte_id=$1", r => (Ereignis: (r.GetString(6).ToUpperInvariant(), r.GetInt32(7)),
             Hinweis: new KiHinweis(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.Zeit(4), r.GetInt64(5) == 1)), akteId).ToDictionary(h => h.Ereignis, h => h.Hinweis);
         return [.. Ereignisse.OhneGeprueft(bewertet, [.. systeme.Where(s => s.Modus == "Worker")]).Select(o => new OffenesEreignis(o.Quelle, o.Id, o.Stufe, o.Anzahl, o.Worker, o.Letzte,
-            Quellenpruefung.Pruefe(o.Quelle, akte.Name, namen, ausRegeln), hinweise.GetValueOrDefault((o.Quelle.ToUpperInvariant(), o.Id)), o.Muster))];
+            Quellenpruefung.Pruefe(o.Quelle, akte.Name, namen, ausRegeln, domaenen), hinweise.GetValueOrDefault((o.Quelle.ToUpperInvariant(), o.Id)), o.Muster))];
     }
 
     private void Aendern(long akteId, Func<SqliteConnection, int> arbeit) => db.Schreiben(v =>

@@ -389,6 +389,73 @@ public sealed class KiAnalysenTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Akte_waehrend_der_Anfrage_abgeschlossen()
+    {
+        await Zustimmung(true);
+        _app.Ki.BeimFragen = () => { Db.Schreiben(v => Akten.SqliteErweiterungen.Fuehre(v, "UPDATE akte SET stand='Abgeschlossen'")); return Task.CompletedTask; };
+        await Meldung("Die Akte wurde inzwischen abgeschlossen. Die Antwort der KI ist verworfen.", await Analysiere());
+        Assert.Equal("0", Wert("SELECT COUNT(*) FROM ki_analyse"));
+        Assert.Equal("beantwortet", Assert.Single(await Liste()).GetProperty("ergebnis").GetString());
+    }
+
+    /// <summary>Ein grosser Import kann länger dauern, als SQLite wartet. Die Antwort ist bezahlt.</summary>
+    [Fact]
+    public async Task Gesperrte_Datenbank_kostet_die_Antwort_nicht()
+    {
+        await Zustimmung(true);
+        Task sperre = Task.CompletedTask;
+        _app.Ki.BeimFragen = async () =>
+        {
+            var gesperrt = new TaskCompletionSource();
+            sperre = Task.Run(() => Db.Schreiben(v => { Akten.SqliteErweiterungen.Fuehre(v, "UPDATE akte SET stand=stand"); gesperrt.SetResult(); Thread.Sleep(6500); return 0; }));
+            await gesperrt.Task;
+        };
+        Assert.Equal(HttpStatusCode.NoContent, (await Analysiere()).StatusCode);
+        await sperre;
+        Assert.Equal("beantwortet", Assert.Single(await Liste()).GetProperty("ergebnis").GetString());
+        await Nr();
+    }
+
+    [Fact]
+    public async Task Eine_laufende_Anfrage_ist_sichtbar()
+    {
+        await Zustimmung(true);
+        async Task<bool> Laeuft() => (await _c.GetFromJsonAsync<JsonElement>($"{A}/ki-analysen/{Regel}")).GetProperty("laeuft").GetBoolean();
+        List<bool> waehrend = [];
+        _app.Ki.BeimFragen = async () => waehrend.Add(await Laeuft());
+        (await Analysiere()).EnsureSuccessStatusCode();
+        (await Frage("Warum?")).EnsureSuccessStatusCode();
+        _app.Ki.KeinNetz = true;
+        await Frage("Und jetzt?");
+        Assert.Equal([true, true, true], waehrend);
+        Assert.False(await Laeuft());
+    }
+
+    [Fact]
+    public async Task Die_Zustimmung_traegt_ein_Datum()
+    {
+        async Task<string?> Am(string feld) => (await _c.GetFromJsonAsync<JsonElement>(A)).GetProperty(feld).GetString();
+        await Zustimmung(true);
+        Assert.StartsWith(DateTime.UtcNow.ToString("yyyy-MM-dd"), await Am("kiAnalyseErlaubtAm"));
+        Assert.Null(await Am("kiErlaubtAm"));
+        await _c.PutAsJsonAsync($"{A}/ki-zustimmung", new { erteilt = true });
+        await Zustimmung(false);
+        Assert.Null(await Am("kiAnalyseErlaubtAm"));
+        Assert.NotNull(await Am("kiErlaubtAm"));
+    }
+
+    [Fact]
+    public async Task Programme_und_Domaene_der_Akte_gehen_in_einer_Nachfrage_nicht_mit()
+    {
+        var mehr = new ZipBauer().Beginn("2026-12-27T18:00:00").Modus("Verwaltungsserver").Bereich("MGMT-01", "ad", new { Domaene = "hzbau.net" })
+            .Bauen();
+        (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen=true", new ByteArrayContent(mehr))).EnsureSuccessStatusCode();
+        await Bereit();
+        (await Frage("Liegt es an dokuplus.dll oder an HZBAU?")).EnsureSuccessStatusCode();
+        Assert.Contains("Liegt es an Modul A oder an [entfernt]?", (await Liste())[0].GetProperty("inhalt").GetString());
+    }
+
+    [Fact]
     public async Task Kunde_waehrend_der_Anfrage_geloescht()
     {
         await Zustimmung(true);

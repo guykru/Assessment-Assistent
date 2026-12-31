@@ -6,7 +6,9 @@ CREATE TABLE IF NOT EXISTS akte(
   erstellt TEXT NOT NULL,
   daten_vom TEXT,
   ki_erlaubt INTEGER NOT NULL DEFAULT 0,  -- Der Kunde hat KI-Hinweisen zugestimmt
-  ki_analyse_erlaubt INTEGER NOT NULL DEFAULT 0);  -- Der Kunde hat der KI-Analyse zugestimmt, unabhängig von den Hinweisen
+  ki_analyse_erlaubt INTEGER NOT NULL DEFAULT 0,  -- Der Kunde hat der KI-Analyse zugestimmt, unabhängig von den Hinweisen
+  ki_erlaubt_am TEXT,                     -- Wann der Berater die Zustimmung bestätigt hat, leer bei älteren
+  ki_analyse_erlaubt_am TEXT);
 
 CREATE TABLE IF NOT EXISTS import(
   id INTEGER PRIMARY KEY AUTOINCREMENT,

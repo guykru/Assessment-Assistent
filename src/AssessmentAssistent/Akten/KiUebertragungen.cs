@@ -49,18 +49,27 @@ public sealed class KiUebertragungen(Datenbank db)
         try { antwort = await frage(); }
         catch
         {
-            db.Schreiben(v => v.Fuehre("UPDATE ki_uebertragung SET ergebnis=$1 WHERE id=$2", Gescheitert, nr));
+            await Geduldig(() => db.Schreiben(v => v.Fuehre("UPDATE ki_uebertragung SET ergebnis=$1 WHERE id=$2", Gescheitert, nr)));
             throw;
         }
-        var gespeichert = db.Schreiben(v =>
+        var hindernis = await Geduldig(() => db.Schreiben(v =>
         {
-            Aktenablage.Hole(v, akteId); // Der Kunde könnte inzwischen gelöscht sein
+            var akte = Aktenablage.Hole(v, akteId); // Der Kunde könnte inzwischen gelöscht sein
             v.Fuehre("UPDATE ki_uebertragung SET ergebnis=$1, modell=$2 WHERE id=$3", Beantwortet, modell(antwort), nr);
-            if (v.Lies("SELECT 1 FROM ki_uebertragung WHERE id=$1 AND inhalt IS NOT NULL", _ => 0, nr).Count == 0) return false;
+            if (v.Lies("SELECT 1 FROM ki_uebertragung WHERE id=$1 AND inhalt IS NOT NULL", _ => 0, nr).Count == 0) return "Der Import wurde inzwischen entfernt.";
+            if (akte.Stand == Aktenstand.Abgeschlossen) return "Die Akte wurde inzwischen abgeschlossen.";
             speichern(v, antwort);
-            return true;
-        });
-        if (!gespeichert) throw new Abgelehnt(409, "Der Import wurde inzwischen entfernt. Die Antwort der KI ist verworfen.");
+            return "";
+        }));
+        if (hindernis.Length > 0) throw new Abgelehnt(409, hindernis + " Die Antwort der KI ist verworfen.");
+    }
+
+    /// <summary>Ein grosser Import sperrt die Datei länger, als SQLite wartet. Die Antwort ist bezahlt, also wartet sie bis zu etwa einer Minute.</summary>
+    private static async Task<T> Geduldig<T>(Func<T> schreiben)
+    {
+        for (var versuch = 1; ; versuch++)
+            try { return schreiben(); }
+            catch (SqliteException e) when (e.SqliteErrorCode is 5 or 6 && versuch < 12) { await Task.Delay(250); }
     }
 
     /// <summary>Vor dem Entfernen eines Imports, danach fehlt der Bezug. Zeitpunkt und Funktion bleiben, sonst wäre die Liste nicht vollständig.</summary>

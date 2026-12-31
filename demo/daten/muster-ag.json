@@ -65,6 +65,7 @@
   "KiAnalyse": {
     "RegelId": "DEMO-EVT-001",
     "Analyse": {
+      "Zusammenfassung": "Am ehesten löst Add-in A die Abstürze aus. Die meisten Angaben sprechen dafür, bewiesen ist es nicht.",
       "Ursachen": [{
         "Titel": "Add-in A in Outlook",
         "Dafuer": [{ "Text": "23 von 26 Abstürzen nennen Modul A, und Modul A gehört zu Add-in A.", "Angaben": [3, 10] }, { "Text": "Add-in A kam am 14.12.2026 auf Worker 1 bis Worker 4, der erste Absturz folgte am Tag danach.", "Angaben": [2, 11] }],

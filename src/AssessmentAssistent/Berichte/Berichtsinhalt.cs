@@ -202,8 +202,8 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         Beleg[] Belege(IReadOnlyList<Beleg> belege) => [.. belege.Select(b => b with { Text = Sauber(b.Text) })];
         return a with
         {
-            Id = 0, Angaben = [], Namen = [], Fragen = [],
-            Analyse = new([.. a.Analyse.Ursachen.Select(u => new Ursache(Sauber(u.Titel), Belege(u.Dafuer), Belege(u.Dagegen), Sauber(u.Pruefen), Sauber(u.Bedeutung)))], [.. a.Analyse.Fehlt.Select(Sauber)]),
+            Id = 0, Angaben = [.. a.Angaben.Select(x => x with { Text = Sauber(x.Text) })], Namen = [], Fragen = [],
+            Analyse = new([.. a.Analyse.Ursachen.Select(u => new Ursache(Sauber(u.Titel), Belege(u.Dafuer), Belege(u.Dagegen), Sauber(u.Pruefen), Sauber(u.Bedeutung)))], [.. a.Analyse.Fehlt.Select(Sauber)], Sauber(a.Analyse.Zusammenfassung)),
         };
     }
 

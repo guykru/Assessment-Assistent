@@ -13,7 +13,8 @@ public sealed record Ursache(string Titel, IReadOnlyList<Beleg> Dafuer, IReadOnl
 
 /// <param name="Ursachen">Höchstens drei, die wahrscheinlichste zuerst. Leer, wenn die Angaben nicht reichen.</param>
 /// <param name="Fehlt">Welche Angaben weiterhelfen würden.</param>
-public sealed record Analyse(IReadOnlyList<Ursache> Ursachen, IReadOnlyList<string> Fehlt);
+/// <param name="Zusammenfassung">Das Ergebnis in einem Satz.</param>
+public sealed record Analyse(IReadOnlyList<Ursache> Ursachen, IReadOnlyList<string> Fehlt, string Zusammenfassung = "");
 
 public sealed record Fragerunde(string Frage, string Antwort, IReadOnlyList<int> Angaben);
 public sealed record Analyseantwort(Analyse Analyse, string Modell);

@@ -360,7 +360,7 @@ public sealed class PdfBerichtTests
         var text = string.Concat(Lies(Voll(Berichtsmuster.Befund(1) with { KiAnalyse = Berichtsmuster.Analyse }, Berichtsmuster.Befund(2)) with { Ki = [] }));
         foreach (var satz in Berichtsmuster.Analysesaetze) Enthaelt(satz, text);
         Fehlt("Nachfrage", text);
-        var (marke, erste, zweiter) = (text.IndexOf("KI-Vermutung", StringComparison.Ordinal), text.IndexOf(Dicht("1. Add-in"), StringComparison.Ordinal), text.LastIndexOf("Echtzeitschutz2", StringComparison.Ordinal));
+        var (marke, erste, zweiter) = (text.IndexOf("KI-Vermutung", StringComparison.Ordinal), text.IndexOf(Dicht("KI-Vermutung 1: Add-in"), StringComparison.Ordinal), text.LastIndexOf("Echtzeitschutz2", StringComparison.Ordinal));
         Assert.True(marke < erste && erste < zweiter);
         Fehlt("KI-Vermutung", string.Concat(Lies(Berichtsmuster.EineSeite(Berichtsmuster.Befund(1) with { KiAnalyse = Berichtsmuster.Analyse }))));
     }

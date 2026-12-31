@@ -191,6 +191,15 @@ public sealed class AngabenTests
         Assert.NotEqual(Bild("EVT-031", W(1).Am(Netlogon, 5719, ["08:00"])).Pruefsumme, Bild("EVT-031", W(2).Am(Netlogon, 5719, ["08:00"])).Pruefsumme);
     }
 
+    [Theory]
+    [InlineData("192.168.10.5", false)]
+    [InlineData("10.0.0.2", false)]
+    [InlineData("0041.79.555.12.34", false)]
+    [InlineData("10.0.20348.1", true)]
+    [InlineData("4.2.0", true)]
+    public void Eine_Adresse_ist_keine_Version(string version, bool bleibt) =>
+        Assert.Equal(bleibt, Text(Bild("EVT-001", W(1).Am(Absturz, 1000, ["08:00", "09:00", "10:00", "11:00"], "OUTLOOK.EXE", "ntdll.dll", "0xC0000005", version: version))).Contains(version, StringComparison.Ordinal));
+
     [Fact]
     public void Kein_Name_aus_der_Demo_Akte_steht_in_den_Angaben()
     {

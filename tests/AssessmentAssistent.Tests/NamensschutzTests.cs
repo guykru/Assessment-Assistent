@@ -107,6 +107,64 @@ public sealed class NamensschutzTests
         Assert.Single(erste.Zuordnung);
     }
 
+    [Theory]
+    [InlineData("Gebr. Weiß GmbH", "Weiss und WEISS melden", "[entfernt] und [entfernt] melden")]
+    [InlineData("Banque de Neuchâtel SA", "Neuchatel de la", "[entfernt] de la")]
+    [InlineData("Señor Ibañez SA", "Ibanez, Senor", "[entfernt], [entfernt]")]
+    [InlineData("Hölzli Bau AG", "Ho\u0308lzli, HOELZLI und Holzli", "[entfernt], [entfernt] und [entfernt]")]
+    [InlineData("Hölzli Bau AG", "Hö\u00adlz\u200bli meldet", "[entfernt] meldet")]
+    [InlineData("Müller und Söhne AG", "Absturz und Neustart", "Absturz und Neustart")]
+    [InlineData("ABC AG", "ABCTool auf abc", "[entfernt] auf [entfernt]")]
+    public void Der_Kunde_verschwindet_in_jeder_Schreibweise(string kunde, string frage, string erwartet) =>
+        Assert.Equal(erwartet, new Namensschutz(kunde, Systeme, Bekannte, new HashSet<string>()).Frage(frage));
+
+    [Theory]
+    [InlineData("Hölzli Bau AG", "HolzliFibu.exe")]
+    [InlineData("Gebr. Weiß GmbH", "WeissApp.exe")]
+    [InlineData("Crédit Hôpital SA", "HopitalApp.exe")]
+    [InlineData("ABC AG", "ABCTool.exe")]
+    [InlineData("ABC AG", "abcag.exe")]
+    [InlineData("Muster AG", "dc1sync.exe")]
+    [InlineData("Muster AG", "sqlbackup.exe")]
+    [InlineData("Muster AG", "appsrv01.exe")]
+    [InlineData("Muster AG", "hzbauagent.exe")]
+    public void Kurze_Namen_und_andere_Schreibweisen_sperren_die_Freigabe(string kunde, string programm)
+    {
+        var s = new Namensschutz(kunde, [new("DC1", false), new("SQL", false), new("APP-SRV-01.intra.firma.test", false)], Bekannte, new HashSet<string> { programm }, domaenen: ["ad.hzbau.net"]);
+        Assert.Equal("Programm A", s.Nimm(programm, Namensart.Programm));
+        Assert.False(s.Zuordnung.Single().Freigebbar);
+    }
+
+    [Theory]
+    [InlineData("Domäne hzbau.net, NetBIOS HZBAU", "Domäne [entfernt], NetBIOS [entfernt]")]
+    [InlineData("dc=hzbau,dc=net", "dc=[entfernt],dc=net")]
+    [InlineData("im AD von irgendwas.swiss oder firma.lokal", "im AD von [entfernt] oder [entfernt]")]
+    [InlineData("Stürzt z.B. OUTLOOK.EXE oder ntdll.dll wegen .NET oder ASP.NET ab?", "Stürzt z.B. OUTLOOK.EXE oder ntdll.dll wegen .NET oder ASP.NET ab?")]
+    [InlineData("C:/Users/hmeier/Dokumente fehlt", "[entfernt] fehlt")]
+    [InlineData("//fs/daten/hmeier fehlt", "[entfernt] fehlt")]
+    [InlineData(@"C:\Users\hmeier\Eigene Dateien\Offerte Meier.docx fehlt", "[entfernt] fehlt")]
+    [InlineData(@"Unter \\fs\Team Bern\Liste fehlt etwas", "Unter [entfernt] fehlt etwas")]
+    [InlineData("MUSTER/hmeier und hmeier@ und 010.001.002.003 und 00-1A-2B-3C-4D-5E", "[entfernt] und [entfernt] und [entfernt] und [entfernt]")]
+    [InlineData("Worker und/oder Server am 26.12.2026", "Worker und/oder Server am 26.12.2026")]
+    public void Domaenen_Pfade_und_Adressen_verschwinden(string frage, string erwartet) =>
+        Assert.Equal(erwartet, new Namensschutz("Muster AG", Systeme, Bekannte, new HashSet<string>(), domaenen: ["ad.hzbau.net"]).Frage(frage));
+
+    [Fact]
+    public void Unbekannte_Programme_der_Akte_verschwinden_aus_Fragen()
+    {
+        var s = new Namensschutz("Muster AG", Systeme, Bekannte, new HashSet<string> { "ScanFix.dll" }, programme: [new("DokuPlus.exe", Namensart.Programm), new("ScanFix.dll", Namensart.Modul), new("OUTLOOK.EXE", Namensart.Programm), new("update.exe", Namensart.Programm)]);
+        s.Nimm("ScanFix.dll", Namensart.Addin);
+        Assert.Equal("Programm A oder ScanFix.dll in Outlook, nach dem Update mit Programm B?", s.Frage("DokuPlus oder ScanFix.dll in Outlook, nach dem Update mit update.exe?"));
+    }
+
+    [Fact]
+    public void Freigegebene_Namen_bleiben_beim_Zuruecksetzen_ganz()
+    {
+        Ersatz[] namen = [new("FibuPlus.exe", "Programm A", Namensart.Programm, true, false), new("A-Trust Signer.exe", "Programm B", Namensart.Programm, true, true), new("SRV-CTX-01", "Worker 1", Namensart.Worker, false, false)];
+        Assert.Equal("Programm A-Trust Signer.exe und FibuPlus.exe auf SRV-CTX-01, nicht Worker 1-3",
+            Namensschutz.Zurueck("Programm A-Trust Signer.exe und Programm A auf Worker 1, nicht Worker 1-3", namen));
+    }
+
     [Fact]
     public void Die_Liste_ist_vollstaendig_belegt_und_ohne_Doppelte() => Assert.True(Bekannte.Count > 150);
 }

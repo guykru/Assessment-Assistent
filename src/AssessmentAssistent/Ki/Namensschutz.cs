@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace AssessmentAssistent.Ki;
@@ -9,18 +11,29 @@ public enum Namensart { Programm, Modul, Addin, Dienst, Richtlinie, Worker, Serv
 public sealed record Ersatz(string Name, string Ersatzname, Namensart Art, bool Freigebbar, bool Freigegeben);
 
 public sealed record Systemname(string Name, bool Worker);
+public sealed record Programmname(string Name, Namensart Art);
 
 /// <summary>Ersetzt Namen, bevor ein Text das Haus verlässt. Im Zweifel ersetzt sie zu viel. Reine Logik.</summary>
 /// <param name="bisher">Zuordnung einer früheren Übertragung derselben Analyse.</param>
-public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname> systeme, IReadOnlyDictionary<string, string> bekannte, IReadOnlySet<string> freigegeben, IReadOnlyList<Ersatz>? bisher = null)
+/// <param name="domaenen">Gelesene Domänen, etwa «firma.local».</param>
+/// <param name="programme">Alles aus der Akte, was in einer Frage vorkommen könnte.</param>
+public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname> systeme, IReadOnlyDictionary<string, string> bekannte, IReadOnlySet<string> freigegeben, IReadOnlyList<Ersatz>? bisher = null,
+    IReadOnlyList<string>? domaenen = null, IReadOnlyList<Programmname>? programme = null)
 {
     public const string Entfernt = "[entfernt]";
-    private const int Kurz = 4; // Ein kürzerer Name steckt zufällig in vielen Wörtern und zählt nur als ganzes Wort
+    private const int Kurz = Quellenpruefung.Kurz;
+    /// <summary>So heissen viele Dateien, und so steht es auch in einer gewöhnlichen Frage. Mit Endung wird trotzdem ersetzt.</summary>
+    private static readonly HashSet<string> Alltag = [.. "update updater setup agent client service server launcher installer helper host start print system dienst programm worker office windows".Split(' ').Select(Gleichen)];
+
+    /// <summary>Ihre Produkte verraten keinen Kunden, auch wenn sie nicht in der Liste stehen.</summary>
+    private static readonly string[] Hersteller = ["Microsoft ", "Citrix ", "Windows "];
 
     private static readonly StringComparer Egal = StringComparer.OrdinalIgnoreCase;
     private readonly List<Ersatz> _zuordnung = [.. bisher ?? []];
     private readonly HashSet<string> _bekannt = bekannte.Keys.ToHashSet(Egal), _frei = freigegeben.ToHashSet(Egal);
     private readonly string[] _systemnamen = [.. systeme.Select(s => s.Name)];
+    // Auch der Name eines Systems kann seine Domäne tragen
+    private readonly string[] _domaenen = [.. (domaenen ?? []).Concat(systeme.Where(s => s.Name.Contains('.')).Select(s => s.Name[(s.Name.IndexOf('.') + 1)..])).Distinct(Egal)];
 
     /// <summary>In der Reihenfolge des ersten Auftretens.</summary>
     public IReadOnlyList<Ersatz> Zuordnung => _zuordnung;
@@ -36,7 +49,7 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
         var da = _zuordnung.FirstOrDefault(e => Egal.Equals(e.Name, name) && (e.Art == Namensart.Richtlinie) == (art == Namensart.Richtlinie));
         if (da is null)
         {
-            var urteil = system || art == Namensart.Richtlinie ? Quellenurteil.Gesperrt : Quellenpruefung.Pruefe(name, kunde, _systemnamen, _bekannt);
+            var urteil = system || art == Namensart.Richtlinie ? Quellenurteil.Gesperrt : Urteil(name);
             if (urteil == Quellenurteil.Bekannt) return bekannte.TryGetValue(name, out var liste) ? liste : name;
             var frei = urteil == Quellenurteil.Bestaetigen;
             da = new(name, $"{Wort(art)} {(system ? $"{Anzahl(art) + 1}" : Buchstaben(Anzahl(art)))}", art, frei, frei && _frei.Contains(name));
@@ -45,9 +58,13 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
         return da.Freigegeben ? da.Name : da.Ersatzname;
     }
 
+    private Quellenurteil Urteil(string name) => Quellenpruefung.Pruefe(name, kunde, _systemnamen, _bekannt, _domaenen);
+
     /// <summary>Nimmt aus freiem Text alles heraus, was die App erkennt. Namen von Personen erkennt sie nicht, deshalb braucht es die Vorschau.</summary>
     public string Frage(string text)
     {
+        // Ein zerlegter Umlaut oder ein unsichtbares Zeichen würde einen Namen mitten durchschneiden
+        text = string.Concat(text.Normalize(NormalizationForm.FormC).Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.Format));
         List<(string Text, bool Fertig)> teile = [(text, false)];
         void Ersetze(Func<string, List<(string, bool)>> wie) => teile = [.. teile.SelectMany(t => t.Fertig ? [t] : wie(t.Text))];
         Ersetze(t => Entferne(Adressen(), t));
@@ -60,8 +77,11 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
     public static string Zurueck(string text, IReadOnlyList<Ersatz> zuordnung)
     {
         var namen = zuordnung.Where(e => !e.Freigegeben).ToDictionary(e => e.Ersatzname, e => e.Name);
-        return namen.Count == 0 ? text
-            : Regex.Replace(text, $@"(?<!\w)(?:{string.Join('|', namen.Keys.OrderByDescending(n => n.Length).Select(Regex.Escape))})(?!\w)", t => namen[t.Value], RegexOptions.CultureInvariant);
+        if (namen.Count == 0) return text;
+        // Ein freigegebener Name kann wie ein Ersatzname beginnen: «Programm A-Trust.exe» ist nicht «Programm A».
+        var frei = zuordnung.Where(e => e.Freigegeben).Select(e => $"(?:{Wort(e.Art)} )?{Regex.Escape(e.Name)}");
+        var muster = string.Join('|', frei.Concat(namen.Keys.Select(Regex.Escape)).OrderByDescending(n => n.Length));
+        return Regex.Replace(text, $@"(?<!\w)(?:{muster})(?!\w|[-–]\d)", t => namen.GetValueOrDefault(t.Value, t.Value), RegexOptions.CultureInvariant);
     }
 
     /// <summary>Ob eine gespeicherte Zuordnung von hier stammen kann. Akten kommen auch von anderen Geräten.</summary>
@@ -98,14 +118,17 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
     private List<(string, bool)> Namen(string text)
     {
         (string Wort, int Ab, int Bis)[] woerter = [.. Wortmuster().Matches(text).Select(m => (Gleichen(m.Value), m.Index, m.Index + m.Length))];
-        (string Name, Func<string> Ersatz, bool System)[] gesucht =
+        (string Name, Func<string> Ersatz, bool System, bool NurGanz)[] gesucht =
         [
-            .. systeme.SelectMany(s => new[] { s.Name, Rechnername(s.Name) }.Distinct().Select(n => (Gleichen(n), (Func<string>)(() => Nimm(s.Name, s.Worker ? Namensart.Worker : Namensart.Server)), true))),
+            .. systeme.SelectMany(s => new[] { s.Name, Rechnername(s.Name) }.Distinct().Select(n => (Gleichen(n), (Func<string>)(() => Nimm(s.Name, s.Worker ? Namensart.Worker : Namensart.Server)), true, false))),
             .. _zuordnung.Where(e => !e.Freigegeben && e.Art is not (Namensart.Worker or Namensart.Server)).ToArray()
-                .SelectMany(e => new[] { e.Name, Path.GetFileNameWithoutExtension(e.Name) }.Distinct().Select(n => (Gleichen(n), (Func<string>)(() => e.Ersatzname), false))),
+                .SelectMany(e => new[] { e.Name, Path.GetFileNameWithoutExtension(e.Name) }.Distinct().Select(n => (Gleichen(n), (Func<string>)(() => e.Ersatzname), false, false))),
+            .. (programme ?? []).Where(p => p.Name.Trim().Length > 1 && !_zuordnung.Any(e => Egal.Equals(e.Name, p.Name.Trim())) && Fremd(p.Name.Trim()))
+                .SelectMany(p => new[] { p.Name, Path.GetFileNameWithoutExtension(p.Name), Nachspann().Replace(p.Name, "") }.Select(Gleichen).Distinct().Where(n => n.Length >= Kurz && !Alltag.Contains(n))
+                    .Select(n => (n, (Func<string>)(() => Nimm(p.Name, p.Art)), false, true))),
         ];
         gesucht = [.. gesucht.Where(g => g.Name.Length > 0).OrderByDescending(g => g.Name.Length)];
-        string[] ausKunde = [.. Quellenpruefung.Woerter(kunde).Where(w => !Quellenpruefung.Rechtsformen.Contains(w)).Select(Gleichen).Where(w => w.Length > 0)];
+        var ausKunde = Quellenpruefung.Kennwoerter(kunde, _domaenen);
 
         List<(string, bool)> teile = [];
         var ab = 0;
@@ -113,7 +136,8 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
         {
             if (Finde(i) is not { } fund) continue;
             var ende = woerter[fund.Letztes].Bis;
-            if (fund.System) ende += Zusatz().Match(text, ende) is { Success: true } z ? z.Length : 0; // Der Name der Domäne geht nie mit
+            // Der Name der Domäne geht nie mit, und hinter «KUNDE/» steht ein Benutzer
+            ende += (fund.System ? Zusatz() : fund.Ersatz == Entfernt ? Benutzerteil() : null)?.Match(text, ende) is { Success: true } z ? z.Length : 0;
             teile.Add((text[ab..woerter[i].Ab], false));
             teile.Add((fund.Ersatz, true));
             ab = ende;
@@ -132,28 +156,47 @@ public sealed partial class Namensschutz(string kunde, IReadOnlyList<Systemname>
                 {
                     zusammen += woerter[j].Wort;
                     if (zusammen == g.Name) return (g.Ersatz(), j, g.System);
-                    if (g.Name.Length >= Kurz && zusammen.StartsWith(g.Name, StringComparison.Ordinal)) enthaelt ??= (Entfernt, j, g.System);
+                    if (!g.NurGanz && g.Name.Length >= Kurz && zusammen.StartsWith(g.Name, StringComparison.Ordinal)) enthaelt ??= (Entfernt, j, g.System);
                 }
-                if (g.Name.Length >= Kurz && woerter[i].Wort.Contains(g.Name, StringComparison.Ordinal)) enthaelt ??= (Entfernt, i, g.System);
+                if (!g.NurGanz && g.Name.Length >= Kurz && woerter[i].Wort.Contains(g.Name, StringComparison.Ordinal)) enthaelt ??= (Entfernt, i, g.System);
             }
-            return enthaelt ?? (ausKunde.Any(k => k.Length < Kurz ? woerter[i].Wort == k : woerter[i].Wort.Contains(k, StringComparison.Ordinal)) ? (Entfernt, i, false) : null);
+            return enthaelt ?? (ausKunde.Any(k => k.Length < Kurz - 1 ? woerter[i].Wort == k : k.Length < Kurz ? woerter[i].Wort.StartsWith(k, StringComparison.Ordinal) : woerter[i].Wort.Contains(k, StringComparison.Ordinal)) ? (Entfernt, i, false) : null);
         }
     }
 
-    /// <summary>«Müller», «Mueller» und «Muller» sind dasselbe.</summary>
-    private static string Gleichen(string text) => string.Concat(Quellenpruefung.Woerter(text)).Replace("ae", "a").Replace("oe", "o").Replace("ue", "u");
+    private bool Fremd(string name) => Urteil(name) switch { Quellenurteil.Bekannt => false, Quellenurteil.Gesperrt => true, _ => !Hersteller.Any(h => name.StartsWith(h, StringComparison.OrdinalIgnoreCase)) };
 
-    [GeneratedRegex(@"[\p{L}\p{N}]+")]
+    private static string Gleichen(string text) => string.Concat(Quellenpruefung.Woerter(text));
+
+    [GeneratedRegex(@"[\p{L}\p{M}\p{N}]+")]
     private static partial Regex Wortmuster();
+
+    /// <summary>Version und Zusatz eines installierten Programms: «Beispiel Viewer 7.2 (x64)» heisst in einer Frage «Beispiel Viewer».</summary>
+    [GeneratedRegex(@"(?:\s+(?:v?\d[\d.]*|\([^)]*\)|-\s.*))+\s*$")]
+    private static partial Regex Nachspann();
 
     [GeneratedRegex(@"\G(?:\.[\p{L}\p{N}-]+)+")]
     private static partial Regex Zusatz();
 
-    /// <summary>E-Mail, Link, Pfad oder «Domäne\Benutzer», IPv4, IPv6.</summary>
-    [GeneratedRegex(@"[^\s,;<>()]+@[^\s,;<>()]+|\b[a-z]{2,6}://\S+|[^\s,;()]*\\\S*|(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.]\d|\d)(?:/\d+)?|(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}(?<=::|(?:[0-9a-f]{1,4}:){4})(?:[0-9a-f]{0,4}:?)*(?:%\w+)?", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\G(?:[./][\p{L}\p{N}_-]+)+")]
+    private static partial Regex Benutzerteil();
+
+    /// <summary>
+    /// Link, Pfad auch mit Leerzeichen, E-Mail, «Domäne\Benutzer», IPv4, IPv6, MAC.
+    /// Ein Leerzeichen gehört zum Pfad, wenn danach noch ein Trennzeichen oder eine Dateiendung kommt.
+    /// </summary>
+    [GeneratedRegex("""
+        \b[a-z][a-z0-9+.-]{1,9}://\S+
+        |(?:\b[a-z]:[\\/]|\\\\|(?<![:\w])//)(?:[^\\/\s,;:()"«»]+(?:[ ][^\\/\s,;:()"«»]+){0,4}[\\/])*(?:[^\\/\s,;:()"«»]*\.\w{1,5}(?!\S)|[^\\/\s,;:()"«»]+(?:[ ][^\\/\s,;:()"«»]+){0,5}?\.\w{2,5}(?!\w)|[^\s,;()"«»]*)
+        |[^\s,;<>()]+@[^\s,;<>()]*
+        |[^\s,;()]*\\\S*
+        |(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|[01]?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d?\d)(?![\d.]\d|\d)(?:/\d+)?
+        |(?<![\w:-])(?:[0-9a-f]{2}[-:]){5}[0-9a-f]{2}(?![\w:-])
+        |(?<![\w:])(?:[0-9a-f]{0,4}:){2,7}(?<=::|(?:[0-9a-f]{1,4}:){4})(?:[0-9a-f]{0,4}:?)*(?:%\w+)?
+        """, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex Adressen();
 
-    /// <summary>Was wie der Name einer Domäne aussieht.</summary>
-    [GeneratedRegex(@"(?<![\w.-])(?:[\w-]+\.)+(?:local|lan|intern|internal|corp|home|test|example|ch|li|de|at|com|org|eu)(?![\w-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    /// <summary>Was wie der Name einer Domäne aussieht: «wort.wort», ausser bei Programmdateien und .NET.</summary>
+    [GeneratedRegex(@"(?<![\w.-])(?!(?:asp|ado|vb)\.net\b)(?:[\w-]+\.)+(?!(?:exe|dll|sys|msi|msix|ocx|cpl|drv|dmp|evtx|etl|log|ini|xml|config|admx|adml|ps1|cmd|bat)(?![\w-]))\p{L}[\w-]+(?![\w-]|\.\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Domaenen();
 }
