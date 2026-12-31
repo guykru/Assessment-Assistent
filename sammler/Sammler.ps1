@@ -414,6 +414,8 @@ function Get-Controllerliste {
         $eigener = "$(Get-Registrywert $wurzel 'ControllerRegistrarPort')"; if ($eigener -match '^\d{1,5}$' -and [int]$eigener -ge 1 -and [int]$eigener -le 65535) { $port = [int]$eigener }
         break
     }
+    # Mit WebSocket meldet sich der VDA laut Citrix nur noch über 443
+    if ("$(Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Services\CitrixBrokerAgent\WebSocket' 'Enabled')" -eq '1') { $port = 443 }
     @{ Namen = $namen; Port = $port }
 }
 

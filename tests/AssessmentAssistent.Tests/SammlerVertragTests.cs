@@ -94,7 +94,7 @@ public sealed class SammlerVertragTests
     {
         var zip = Lies("Zentral.zip");
         Assert.Equal(("Verwaltungsserver", 7), (zip.Modus, zip.Tage));
-        Assert.Equal([("CTX-W002", "Worker", 9), ("CTX-W003", "Worker", 9), ("FILES01", "Server", 5)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
+        Assert.Equal([("CTX-W002", "Worker", 10), ("CTX-W003", "Worker", 10), ("FILES01", "Server", 5)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
         Assert.Empty(zip.Systeme[1].Daten);
         Assert.Equal(["defender", "ereignis", "version", "zertifikate", "zustand"], zip.Systeme[2].Daten.Keys.Order());
     }

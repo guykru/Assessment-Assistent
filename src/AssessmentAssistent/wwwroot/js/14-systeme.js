@@ -3,12 +3,12 @@
 // Die Reiter «Systeme» und «Verwalten» einer Akte
 
 async function seiteSysteme(_, id) {
-  const [kopf, systeme, { stabilitaet }, umgebung, betrieb, programme] = await Promise.all([...['kopf', 'systeme', 'uebersicht'].map(teil => api(`akten/${id}/${teil}`)),
-    ...['umgebung', 'betrieb', 'programme'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
+  const [kopf, systeme, { stabilitaet }, umgebung, betrieb, programme, verbindungen] = await Promise.all([...['kopf', 'systeme', 'uebersicht'].map(teil => api(`akten/${id}/${teil}`)),
+    ...['umgebung', 'betrieb', 'programme', 'verbindungen'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
   const bewertet = kopf.offen !== null;
   const fehlt = (name, ziel, text) => h('section', { class: 'karte breit', 'aria-label': name }, h('h2', null, h('a', { href: `#/akte/${id}/${ziel}` }, name)), h('p', { class: 'leise meldung' }, text));
   const teil = (name, ziel, daten, da, karte, text) => daten === null ? ausgefallen(name) : da(daten) ? karte(daten, id) : fehlt(name, ziel, text);
-  return h('div', null, aktenkopf(kopf, 'systeme'), systemtabelle(systeme, id, bewertet), h('div', { class: 'spalten zwei' },
+  return h('div', null, aktenkopf(kopf, 'systeme'), systemtabelle(systeme, id, bewertet), verbindungen === null ? ausgefallen('Verbindungen der Worker') : verbindungskarte(verbindungen, id), h('div', { class: 'spalten zwei' },
     teil('Programme', 'programme', programme, p => p.luecken, programmkarte, bewertet ? 'Dafür die Akte neu bewerten.' : 'Dafür fehlt ein gelesener Worker.'),
     bewertet ? ereigniskarte(stabilitaet, id) : fehlt('Ereignisse', 'ereignisse', 'Dafür fehlt ein gelesener Worker.'),
     teil('Umgebung', 'umgebung', umgebung, u => u.worker > 0, umgebungskarte, 'Dafür fehlt ein gelesener Worker.'),

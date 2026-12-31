@@ -150,6 +150,6 @@ function schritteansicht(x) {
 
 function einstellungsansicht(x, b) {
   const vergleich = ['defender', 'fslogix', 'version'].includes(x.regel.bereich) && x.einzeln.length > 0;
-  return h('div', { class: 'ereignis' }, x.regel.bereich === 'zustand' ? zustandsansicht(x) : vergleich ? [herkunftskasten(x), wirkungstabelle(x.herkunft), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
+  return h('div', { class: 'ereignis' }, x.regel.bereich === 'zustand' ? zustandsansicht(x) : x.regel.bereich === 'verbindung' ? verbindungsansicht(x) : vergleich ? [herkunftskasten(x), wirkungstabelle(x.herkunft), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
     x.fortschritt ? eigeneMassnahme(x) : schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
 }

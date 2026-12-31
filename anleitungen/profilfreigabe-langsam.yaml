@@ -1,0 +1,55 @@
+id: profilfreigabe-langsam
+regeln: [VRB-005]
+einleitung: Die Grenze von 5 ms ist ein Erfahrungswert von fleXunite. Der Befund zeigt einen Moment, darum zuerst nachmessen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/fslogix/concepts-container-storage-options
+    stand_der_quelle: 2026-11-22
+  - adresse: https://learn.microsoft.com/en-us/fslogix/overview-prerequisites
+    stand_der_quelle: 2026-12-12
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: nachmessen
+    phase: ursache
+    titel: Zu einer anderen Zeit nachmessen
+    text: Auf einem betroffenen Worker in PowerShell ausführen, einmal am Morgen bei vielen Anmeldungen und einmal am Abend. Antwortet der Server nicht auf Ping, den Sammler nochmals starten.
+    eingaben:
+      - name: server
+        text: Name des Dateiservers
+    befehl: Test-NetConnection -ComputerName {server}
+    art: liest
+    erwartet: Bei «PingReplyDetails (RTT)» weniger als 5 ms.
+    folgen:
+      - wenn: Nur bei vielen Anmeldungen langsam
+        dann: Netz oder Dateiserver sind zu dieser Zeit ausgelastet
+      - wenn: Immer langsam
+        dann: Der Weg ist zu lang
+  - id: weg
+    phase: ursache
+    titel: Den Weg zur Freigabe ansehen
+    text: Klären, was zwischen Worker und Dateiserver liegt.
+    punkte:
+      - Stehen beide am selben Standort oder in derselben Region der Cloud?
+      - Geht die Verbindung über eine Firewall, ein VPN oder eine Leitung zwischen Standorten?
+      - Sind nur einzelne Worker langsam? Dann ihren Host und ihr Netz vergleichen.
+  - id: naeher
+    phase: beheben
+    titel: Worker und Profilspeicher zusammenbringen
+    text: Microsoft nennt die Nähe zwischen Worker und Speicher als wichtigsten Punkt.
+    punkte:
+      - Die Container auf einen Speicher am Standort der Worker legen, oder die Worker zum Speicher.
+      - Umwege über Firewall oder VPN entfernen, wenn beide am selben Standort stehen.
+      - Vor dem Umzug der Container eine Sicherung machen und mit einer Testgruppe beginnen.
+    risiko: Beim Umzug dürfen die Benutzer nicht angemeldet sein, sonst fehlen im neuen Container die letzten Änderungen.
+    rueckweg: Den früheren Speicherort wieder eintragen. Die alten Container bis dahin behalten.
+  - id: pruefen
+    phase: pruefen
+    titel: Nochmals messen
+    text: Auch die Dauer der Anmeldung mit früher vergleichen.
+    eingaben:
+      - name: server
+        text: Name des Dateiservers
+    befehl: Test-NetConnection -ComputerName {server}
+    art: liest
+    erwartet: Bei «PingReplyDetails (RTT)» weniger als 5 ms.

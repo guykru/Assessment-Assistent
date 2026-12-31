@@ -38,8 +38,11 @@ function zustandsansicht(x) {
   const eigene = x.zustand && (PLATZ.includes(pfad(x)) || pfad(x) === UHR) && (x.zustand.laufwerke.length || x.zustand.uhren.length);
   return [h('p', { class: 'leise' }, lesezeit(x.zustand)),
     eigene ? [h('h3', null, 'Gelesen'), h('p', { class: 'leise' }, 'Betroffen: ', betroffene(x)), zustandstabelle(x), technisch(x)] : x.einzeln.length ? vergleichstabelle(x) : gelesenes(x),
-    x.zustandBei?.length > 0 && [h('h3', null, 'Hängt vielleicht zusammen'), h('ul', { class: 'hinweise' }, x.zustandBei.map(v => h('li', { class: 'offen' }, befundverweis(v.regelId, v.titel), ' trat auf einem Teil dieser Systeme oder auf allen auf. Möglicherweise beteiligt, nicht bewiesen.')))]];
+    ereignisseDazu(x)];
 }
+
+/** Ereignisse, die auf denselben Systemen auftraten. */
+const ereignisseDazu = x => x.zustandBei?.length > 0 && [h('h3', null, 'Hängt vielleicht zusammen'), h('ul', { class: 'hinweise' }, x.zustandBei.map(v => h('li', { class: 'offen' }, befundverweis(v.regelId, v.titel), ' trat auf einem Teil dieser Systeme oder auf allen auf. Möglicherweise beteiligt, nicht bewiesen.')))];
 
 /** Bei Abstürzen und knappem Speicher: was an denselben Systemen auffiel, und ob es auch dort so ist, wo nichts geschah. */
 function zustandshinweis(x) {

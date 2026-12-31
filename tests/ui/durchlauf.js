@@ -978,6 +978,27 @@ async function durchlauf(page, app) {
   await bild('demo-akte');
   await reiter('Systeme');
   await page.getByRole('row').filter({ hasText: 'FILES01' }).first().waitFor();
+  // Verbindungen der Worker: Tabelle, was daran auffällt, zum Befund und zurück
+  const verbindungen = page.getByRole('region', { name: 'Verbindungen der Worker' }), wege = verbindungen.getByRole('table', { name: 'Verbindungen der Worker' }).getByRole('row');
+  await verbindungen.getByText('Gelesen am 26.12.2026 um 09:02, ein Moment und kein Verlauf. Mittlerer Wert aus drei Messungen').waitFor();
+  assert.equal(await wege.count(), 4);
+  assert.match(await wege.nth(1).innerText(), /^CTX-W004\s+✓ CTX-DDC01 1\sms\s+CTX-DDC02 nicht erreichbar\s+✓ DC01 1\sms\s+✓ ABLAGE\.EXAMPLE 1\sms$/);
+  assert.match(await wege.nth(2).innerText(), /^CTX-W005\s[^]*✓ DC09 24\sms\s+anderer Standort: Genf\s+! ABLAGE\.EXAMPLE 28\sms$/);
+  assert.match(await wege.nth(3).innerText(), /^CTX-W001 bis CTX-W003\s/);
+  assert.equal(await verbindungen.getByRole('listitem').count(), 3);
+  await verbindungen.scrollIntoViewIfNeeded();
+  await bild('demo-verbindungen');
+  await schmal('demo-verbindungen');
+  await verbindungen.getByRole('link', { name: 'Befund «Worker erreicht einen Delivery Controller nicht» ansehen' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Worker erreicht einen Delivery Controller nicht' }).waitFor();
+  assert.match(await page.getByRole('table', { name: 'Verbindungen', exact: true }).getByRole('row').nth(1).innerText(), /^CTX-W004\s+CTX-DDC02, Port 80\s+keiner$/);
+  await bild('demo-befund-verbindung');
+  await schmal('demo-befund-verbindung');
+  await page.getByRole('link', { name: 'VDA kann sich bei keinem Delivery Controller registrieren', exact: true }).click();
+  await page.locator('.verdacht').filter({ hasText: 'Beim Lesen fehlte eine Verbindung' }).getByText('Worker erreicht einen Delivery Controller nicht: CTX-W004.').waitFor();
+  await page.locator('.verdacht').getByRole('link', { name: 'Befund ansehen' }).first().click();
+  await page.getByRole('link', { name: 'Alle Verbindungen ansehen' }).click();
+  await page.getByRole('row').filter({ hasText: 'FILES01' }).first().waitFor();
   await bild('demo-systeme');
   await page.getByRole('region', { name: 'Umgebung' }).getByRole('link', { name: /^Support-Ende/ }).click();
   await seite('Umgebung');

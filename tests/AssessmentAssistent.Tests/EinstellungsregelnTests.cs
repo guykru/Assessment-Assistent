@@ -43,12 +43,12 @@ public sealed class EinstellungsregelnTests
 
     [Fact]
     public void Quellen_sind_Seiten_des_Herstellers() =>
-        Assert.All(Regeln, r => Assert.StartsWith("https://learn.microsoft.com/en-us/", r.Quelle));
+        Assert.All(Regeln, r => Assert.StartsWith(r.Id is "VRB-001" or "VRB-002" ? "https://docs.citrix.com/en-us/" : "https://learn.microsoft.com/en-us/", r.Quelle));
 
     [Fact]
     public void Jede_Regel_nennt_den_Aufwand()
     {
-        Assert.Equal(94, Regeln.Count());
+        Assert.Equal(100, Regeln.Count());
         Assert.All(Regeln, r => Assert.NotNull(r.Aufwand));
         Assert.All(Satz.Regeln.Where(r => r.Ereignis is not null), r => Assert.Null(r.Aufwand));
     }
@@ -441,7 +441,7 @@ public sealed class EinstellungsregelnTests
 
     [Fact]
     public void Eigener_Schwellenwert_ist_als_Erfahrungswert_ausgewiesen() =>
-        Assert.Equal(["DEF-018", "DEF-022", "FSL-018", "FSL-019", "SYS-002", "SYS-004", "SYS-005"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
+        Assert.Equal(["DEF-018", "DEF-022", "FSL-018", "FSL-019", "SYS-002", "SYS-004", "SYS-005", "VRB-005"], Regeln.Where(r => r.Erfahrungswert).Select(r => r.Id));
 
     /// <summary>Läuft ein anderer Virenschutz, sagt die Einstellung von Defender nichts über den Schutz.</summary>
     [Fact]

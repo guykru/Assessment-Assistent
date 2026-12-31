@@ -1,0 +1,22 @@
+id: VRB-003
+titel: Worker erreicht den Domänencontroller nicht auf allen Ports
+bereich: verbindung
+gilt_fuer: citrix-worker
+pfad: verbindung/Domaene/Zu
+vergleich: hoechstens
+sollwert: 0
+einzelheiten: verbindung/Domaene/Geschlossen
+nur_wenn:
+  pfad: verbindung/InDomaene
+  vergleich: gleich
+  sollwert: true
+anzeige:
+  name: Geschlossene Ports am Domänencontroller
+  werte: { '0': keiner }
+  soll: keiner
+schwere: hoch
+begruendung: Der Domänencontroller, den Windows gerade nutzt, hat auf einem nötigen Port nicht geantwortet. Port 88 braucht die Anmeldung, Port 389 lesen Gruppenrichtlinien, Port 3268 die Suche in der ganzen Gesamtstruktur.
+massnahme: Die Firewall zwischen Worker und Domänencontroller prüfen und die genannten Ports freigeben.
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/config-firewall-for-ad-domains-and-trusts
+stand_der_quelle: 2026-12-30

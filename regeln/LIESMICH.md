@@ -2,7 +2,7 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `zustand/` 5 Regeln zum Zustand der Systeme, `ad/` 15 Regeln zu Active Directory, `entra/` 19 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `zustand/` 5 Regeln zum Zustand der Systeme, `verbindung/` 6 Regeln zu den Verbindungen der Worker, `ad/` 15 Regeln zu Active Directory, `entra/` 19 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: FSL-004, FSL-005 und VER-001 (28.12.2026). Geändert und **bestätigt** (Guy, 31.12.2026): DEF-003, DEF-020, FSL-014 und FSL-015
 - 6 neue Regeln zu Defender, DEF-021 bis 026: **bestätigt** (Guy, 31.12.2026)
@@ -16,6 +16,7 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 19 neue Regeln mit Stand 0.19 (31.12.2026), DEF-027 bis 030, FSL-016 bis 019, ENT-017 bis 019, EVT-028, 029, 033, 034 und die Gegenstücke 128, 129, 133, 134: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**. EVT-026 und EVT-126 zählen neu auch Ntfs 98, ebenso **offen**
 - 5 neue Regeln mit Stand 0.20 (31.12.2026), SYS-001 bis 005: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
 - Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
+- 6 neue Regeln mit Stand 0.22 (31.12.2026), VRB-001 bis 006: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
 - Mit Stand 0.21 stehen Schritte, Prüfbefehl und Risiko nicht mehr in den Regeln, sondern in den Anleitungen, siehe `anleitungen/LIESMICH.md`. Grundlage sind die am 31.12.2026 bestätigten Schritte
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
@@ -45,6 +46,8 @@ Weitere Grenzen:
 - SYS-002, SYS-004 und SYS-005 nutzen Erfahrungswerte von fleXunite: 10 % frei, 60 Sekunden und 90 % Belegung. Microsoft nennt 10 bis 15 % für das Laufwerk von Windows, 5 Minuten für Kerberos und 90 % nur zusammen mit einem weiteren Messwert.
 - SYS-003 zählt Windows Update und Windows-Komponenten. Dateien, die beim nächsten Start umbenannt werden, zählt sie nicht: Virenschutz und Installationen melden das laufend.
 - SYS-005 gilt nur bei fester Grösse der Auslagerungsdatei. Eine von Windows verwaltete Datei wächst.
+- VRB-001 bis 006 lesen Zahlen, die die App aus dem Bereich `verbindung` rechnet, siehe `Regeln/Verbindungen.cs`. Ein nicht geprüftes Ziel ergibt «nicht prüfbar», nie einen Befund. Kennt das DNS einen Namen nicht, andere aber schon, gilt das Ziel als nicht erreichbar. ZIP von Sammlern vor 1.18 ergeben «nicht prüfbar».
+- VRB-005 nutzt einen Erfahrungswert von fleXunite: ab 5 ms bis zur Verbindung. Microsoft nennt die Nähe zum Speicher als wichtigsten Punkt, aber keine Zahl.
 - AD-003 und AD-005 folgen dem strengen Wortlaut von Microsoft. Fast jede Umgebung fällt hier auf.
 - AD-010: Dass jeder Benutzer ein Ticket anfordern kann, steht nicht auf der genannten Seite. Sie empfiehlt nur, den Dienstprinzipalnamen zu entfernen.
 - AD-012 zählt Dienstkonten mit, weil sie sich nicht sicher erkennen lassen. Das Verzeichnis führt die letzte Anmeldung verzögert nach, darum meldet der Sammler Konten erst nach 104 Tagen (90 und 14).
@@ -72,7 +75,7 @@ Weitere Grenzen:
 ```yaml
 id: FSL-001
 titel: Kurzer Titel der Regel
-bereich: fslogix            # fslogix | defender | version | zustand | ereignis | ad | entra
+bereich: fslogix            # fslogix | defender | version | zustand | verbindung | ereignis | ad | entra
 gilt_fuer: citrix-worker    # citrix-worker | server | verwaltungsserver | entra-id
 pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
 vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl | fehlt_muster | nur_muster | enthaelt_muster

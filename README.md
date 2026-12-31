@@ -97,6 +97,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.13 | Bezug zu Gruppenrichtlinien, nicht übernommene Einstellungen |
 | 1.16 | Zustand der Systeme: freier Platz, ausstehender Neustart, Uhrzeit, Auslagerungsdatei |
 | 1.17 | Vorab-Prüfung, auf welchen Systemen eine Gruppenrichtlinie wirkt |
+| 1.18 | Verbindungen der Worker zu Delivery Controllern, Domänencontroller und Profilfreigabe |
 
 ## Die App
 
@@ -125,7 +126,7 @@ Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers. Ab Sammler 1.17 steht dabei, auf welchen Systemen sie wirkt.
 
-Bisher gibt es 146 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
+Bisher gibt es 152 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 6 zu den Verbindungen der Worker, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
 
 ### Ereignisse
 

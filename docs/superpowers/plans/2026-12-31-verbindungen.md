@@ -1,6 +1,6 @@
 # Verbindungen aus Sicht der Worker, Paket 3: Umsetzungsplan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Jeder Worker misst, ob und wie schnell er Delivery Controller, Domänencontroller und Profilfreigabe erreicht. Die App zeigt, wer aus der Reihe fällt.
 
@@ -12,7 +12,7 @@
 
 **Freigabe:** Guy, 31.12.2026: «nimm bei entscheidungen immer deine empfehlung»
 
-**Lieferung:** Branch neu ab main nach dem Merge von Paket 2. Sammler 1.18, Regelstand 0.21, 152 Regeln
+**Lieferung:** Branch neu ab main nach dem Merge von Paket 2. Sammler 1.18, Regelstand 0.22, 152 Regeln
 
 ## Festlegungen über das Konzept hinaus
 
@@ -50,8 +50,8 @@
 
 **Interfaces, Produces:** `verbindung.json`: `{GelesenAm, Standort, Ziele: [{Art: Controller|Domaene|Profil, Name, Standort, Grund, Ports: [{Port, Erreichbar, Millisekunden}]}]}`. `Measure-Verbindung([string]$Ip, [int]$Port)` liefert ms oder `$null`
 
-- [ ] Tests zuerst: Ziele aus Registry und Richtlinie, Gruppen in Klammern, eigener Port, CCD vor VHD, Variable und lokaler Pfad, öffentliche Adresse, höchstens 10 Ziele, zweiter Versuch, globaler Katalog, ohne Domäne, CLM
-- [ ] `Read-Verbindung` und `Measure-Verbindung`, Leseliste mit Hinweis auf die Verbindungen, beide Sprachmodi grün, Commit
+- [x] Tests zuerst: Ziele aus Registry und Richtlinie, Gruppen in Klammern, eigener Port, CCD vor VHD, Variable und lokaler Pfad, öffentliche Adresse, höchstens 10 Ziele, zweiter Versuch, globaler Katalog, ohne Domäne, CLM
+- [x] `Read-Verbindung` und `Measure-Verbindung`, Leseliste mit Hinweis auf die Verbindungen, beide Sprachmodi grün, Commit
 
 ### Task 2: Regeln
 
@@ -59,16 +59,16 @@
 
 **Interfaces, Produces:** `verbindung/Controller/{Anzahl,Erreichbar,Zu,Namen}`, `verbindung/Domaene/{Zu,Namen,GleicherStandort}`, `verbindung/Profile/{Anzahl,Zu,Namen,Millisekunden}`
 
-- [ ] Tests zuerst: je Regel abweichend, erfüllt, nicht prüfbar; Fälle aus «Review Focus»
-- [ ] Umsetzen, Commit
+- [x] Tests zuerst: je Regel abweichend, erfüllt, nicht prüfbar; Fälle aus «Review Focus»
+- [x] Umsetzen, Commit
 
 ### Task 3: App zeigt die Verbindungen
 
 **Files:** `Auswertungen/Verbindungsbild.cs`, `Api/VerbindungApi.cs`, `wwwroot/js/15-verbindungen.js`, `14-systeme.js`, Demo, `tests/ui/durchlauf.js`
 
-- [ ] `GET /api/akten/{id}/verbindungen`, Tabelle im Reiter «Systeme» mit «Was daran auffällt», Verweis aus Befunden zur Registrierung des VDA
-- [ ] Demo Muster AG, Durchlauf, Bild ansehen, Commit
+- [x] `GET /api/akten/{id}/verbindungen`, Tabelle im Reiter «Systeme» mit «Was daran auffällt», Verweis aus Befunden zur Registrierung des VDA
+- [x] Demo Muster AG, Durchlauf, Bild ansehen, Commit
 
 ### Task 4: Abschluss
 
-- [ ] LIESMICH, README, `docs/ABNAHME.md`, alle Tests, ZIP 1.18, Pull Request
+- [x] LIESMICH, README, `docs/ABNAHME.md`, alle Tests, ZIP 1.18, Pull Request

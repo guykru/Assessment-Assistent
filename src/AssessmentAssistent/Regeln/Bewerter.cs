@@ -57,9 +57,13 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Zustandsbezug? Zustandsbezug { get; init; }
 
-    /// <summary>Nur bei Regeln zum Zustand: Ereignisse, die auf denselben Systemen auftraten.</summary>
+    /// <summary>Nur bei Regeln zum Zustand und zu Verbindungen: Ereignisse, die auf denselben Systemen auftraten.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Verweis>? ZustandBei { get; init; }
+
+    /// <summary>Nur bei Ereignissen: Verbindungen, die auf denselben Workern beim Lesen fehlten.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<Verbindungshinweis>? Verbindungsbezug { get; init; }
 
     /// <summary>Stürzt nur Outlook ab, sagt das schon der Titel.</summary>
     [JsonIgnore]
@@ -111,8 +115,8 @@ public static class Bewerter
 
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s))) : s).ToArray();
-        return Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))], geordnet);
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Verbindungen.Ergaenze(Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s)))) : s).ToArray();
+        return Verbindungsbezuege.Verbinde(Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))], geordnet));
     }
 
     private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, Regelsatz satz, Schwellen schwellen)

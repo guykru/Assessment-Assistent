@@ -116,6 +116,14 @@ eintraege:
   - pfad: zustand/GelesenAm
     grund: Zeitpunkt des Lesens, steht beim Befund
 
+  # Verbindungen der Worker: Die App rechnet daraus Anzahl und Dauer (Regeln/Verbindungen.cs)
+  - pfad: verbindung/Ziele*
+    regeln: [VRB-001, VRB-002, VRB-003, VRB-004, VRB-005, VRB-006]
+  - pfad: verbindung/Standort
+    regeln: [VRB-006]
+  - pfad: verbindung/GelesenAm
+    grund: Zeitpunkt des Lesens, steht bei der Tabelle
+
   # Ereignisse
   - ereignis: Windows Error Reporting/1001
     grund: Meldet denselben Absturz wie Application Error 1000 (EVT-001)

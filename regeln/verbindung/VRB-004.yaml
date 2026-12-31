@@ -1,0 +1,22 @@
+id: VRB-004
+titel: Worker erreicht die Profilfreigabe nicht
+bereich: verbindung
+gilt_fuer: citrix-worker
+pfad: verbindung/Profil/Zu
+vergleich: hoechstens
+sollwert: 0
+einzelheiten: verbindung/Profil/Geschlossen
+nur_wenn:
+  pfad: verbindung/Profil/Anzahl
+  vergleich: mindestens
+  sollwert: 1
+anzeige:
+  name: Nicht erreichbare Profilfreigaben
+  werte: { '0': keine }
+  soll: keine
+schwere: hoch
+begruendung: Der Server mit den FSLogix-Containern hat auf Port 445 nicht geantwortet. Ohne Container startet die Sitzung ohne das Profil des Benutzers oder gar nicht.
+massnahme: Dateiserver, Namensauflösung und Firewall zwischen Worker und Freigabe prüfen.
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/fslogix/concepts-container-storage-options
+stand_der_quelle: 2026-11-22

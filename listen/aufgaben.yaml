@@ -233,6 +233,13 @@ aufgaben:
     schritte:
       - Die grössten Verbraucher im Befund mit der Auslastung vergleichen.
       - Programm aktualisieren, Sitzungen besser verteilen oder Arbeitsspeicher erhöhen.
+  - id: profilfreigabe
+    titel: Weg zur Profilfreigabe prüfen
+    regeln: [VRB-004, VRB-005]
+    schritte:
+      - Auf einem betroffenen Worker prüfen, ob die genannte Freigabe jetzt erreichbar ist und wie schnell sie antwortet.
+      - Dateiserver, Namensauflösung und Firewall auf dem Weg dorthin prüfen.
+      - Danach neu lesen und die Dauer bis zur Verbindung vergleichen.
   - id: speicherplatz
     titel: Platz auf den Laufwerken schaffen
     regeln: [SYS-001, SYS-002]
@@ -266,7 +273,7 @@ aufgaben:
       - Das Dateisystem in einem Wartungsfenster prüfen und danach neu lesen.
   - id: domaene
     titel: Verbindung zur Domäne prüfen
-    regeln: [EVT-030, EVT-031, EVT-033, EVT-034, EVT-130, EVT-131, EVT-133, EVT-134, DEMO-EVT-007]
+    regeln: [EVT-030, EVT-031, EVT-033, EVT-034, EVT-130, EVT-131, EVT-133, EVT-134, VRB-003, VRB-006, DEMO-EVT-007]
     aufwand: mittel
     schritte:
       - Prüfen, ob die Fehler kurz nach dem Start auftreten.
@@ -287,7 +294,7 @@ aufgaben:
       - Die Einstellung in der genannten Richtlinie berichtigen oder entfernen.
   - id: vda
     titel: Registrierung der VDA prüfen
-    regeln: [EVT-050, EVT-051, DEMO-EVT-008]
+    regeln: [EVT-050, EVT-051, VRB-001, VRB-002, DEMO-EVT-008]
     aufwand: mittel
     schritte:
       - Prüfen, ob die Delivery Controller zu den genannten Zeiten erreichbar waren.

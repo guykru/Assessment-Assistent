@@ -370,6 +370,8 @@ $v = Verbindung @{ OhneKatalog = $true; Netz = @{ '10.0.0.5:88' = @($null, $null
 Pruefe 'Verbindung: nach zwei Versuchen nicht erreichbar, der andere Port zählt weiter' ($p[0].Erreichbar -eq $false -and $null -eq $p[0].Millisekunden -and $p[1].Erreichbar -and @($script:gemessen | Where-Object { $_ -eq '10.0.0.5:88' }).Count -eq 2 -and $v.Status -eq 'gelesen')
 $v = Verbindung @{ Registry = @{ $vdaweg = @{ ListOfDDCs = 'alt01' }; $vdapol = @{ ListOfDDCs = 'neu01'; ControllerRegistrarPort = 8080 } } }
 Pruefe 'Verbindung: Richtlinie geht vor, eigener Port' ((@(Ziele $v 'Controller' | ForEach-Object { "$($_.Name):$($_.Ports[0].Port)" }) -join ',') -eq 'NEU01:8080')
+$v = Verbindung @{ Registry = @{ $vdaweg = @{ ListOfDDCs = 'neu01'; ControllerRegistrarPort = 8080 }; 'HKLM:\SYSTEM\CurrentControlSet\Services\CitrixBrokerAgent\WebSocket' = @{ Enabled = 1 } } }
+Pruefe 'Verbindung: mit WebSocket zählt nur Port 443' ((@(Ziele $v 'Controller' | ForEach-Object { "$($_.Name):$($_.Ports[0].Port)" }) -join ',') -eq 'NEU01:443')
 $v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 1; VHDLocations = '\\alt01\x'; CCDLocations = 'type=smb,name="A",connectionString=\\neu01\x;type=smb,name="B",connectionString="\\neu02\x";type=azure,connectionString="AccountKey=GEHEIM"' }; $odfcweg = @{ Enabled = 1; VHDLocations = '\\office01\x;\\neu01\y' } } }
 Pruefe 'Verbindung: Cloud Cache geht vor, Office-Container dazu, jeder Server einmal' ((@(Ziele $v 'Profil' | ForEach-Object { $_.Name }) -join ',') -eq 'NEU01,NEU02,OFFICE01' -and $v.Text -notmatch 'GEHEIM')
 $v = Verbindung @{ Registry = @{ $fslweg = @{ Enabled = 0; VHDLocations = '\\files01\x' }; $odfcweg = @{ Enabled = 1; VHDLocations = 'D:\Profile;\\%SERVER%\x' } } }
