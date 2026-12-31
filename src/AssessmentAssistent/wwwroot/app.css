@@ -107,6 +107,16 @@ label.neben > input { width: auto; margin: 0; accent-color: var(--gruen); }
 .zeilen { list-style: none; margin-top: 8px; }
 .zeilen > li { padding: 10px 0; border-bottom: 1px solid var(--linie); }
 .zeilen .dehnen { flex-basis: 260px; }
+.zeilen .schwere { width: 90px; }
+.zeilen > li[hidden] { display: none; }
+.kistand { margin: 18px 0 22px; }
+.schritte { list-style: none; margin: 8px 0 0; padding: 0; }
+.schritte > li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 16px 0; }
+.schritte > li + li { border-top: 1px solid var(--linie); }
+.schritte .nummer { font-size: 20px; font-weight: 600; color: var(--text-leise); }
+.schritte .ja .nummer { color: var(--gruen); }
+.zustimmung > label.wahl { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--linie); }
+@media (max-width: 560px) { .schritte > li > .knopf { grid-column: 2; justify-self: start; } }
 .ki h4 { font-size: 15px; overflow-wrap: anywhere; }
 .ki details, .appsicht { margin-top: 10px; }
 .appsicht > summary + * { margin-top: 10px; }
@@ -257,6 +267,7 @@ a.zeile:hover { background: #191F13; }
 .liste .darin a { display: flex; gap: 12px; align-items: baseline; border: 0; padding: 5px 14px 5px 30px; font-size: 13px; }
 .nurform { font-size: 0; gap: 0; flex: none; }
 .technisch { margin-top: 4px; font-weight: 400; }
+.technisch code { overflow-wrap: anywhere; }
 .heute { color: var(--hoch); }
 .liste { list-style: none; padding: 0; overflow-y: auto; }
 .liste a { display: block; padding: 9px 14px; border-bottom: 1px solid #232A1C; text-decoration: none; }

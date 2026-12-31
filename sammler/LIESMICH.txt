@@ -117,7 +117,8 @@ Weitere Worker
   Leserecht auf die Ereignisprotokolle und die Firewallregel
   «Remote-Ereignisprotokollverwaltung».
   Der Sammler fragt zuerst DNS. Zeigt ein Name nicht nur auf private Adressen,
-  verbindet er sich nicht.
+  verbindet er sich nicht. Ausnahme: Bei Systemen der eigenen Domäne genügt eine
+  private IPv4-Adresse.
 
 Gruppenrichtlinien, nur auf Wunsch
   Der Sammler liest sie nur, wenn Sie den Punkt wählen. Die App von fleXunite nennt damit,

@@ -1,12 +1,13 @@
 // Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
-// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki läuft nur der Teil in ki-analyse.js.
+// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki laufen nur ki-einstieg.js und ki-analyse.js.
 const { chromium } = require('playwright');
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
-const { kiAnalyse, antwort: analyseantwort } = require('./ki-analyse');
+const { kiAnalyse, antwort: analyseantwort, worker: kiWorker } = require('./ki-analyse');
+const { kiEinstieg } = require('./ki-einstieg');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
@@ -240,7 +241,7 @@ async function durchlauf(page, app) {
   const zuerst = page.getByRole('region', { name: 'Was zuerst tun' });
   await zuerst.getByText(`Mit diesen 3 Aufgaben sind ${erledigt} von ${offene} Befunden erledigt.`).waitFor();
   assert.deepEqual([await zuerst.getByRole('listitem').count(), offene], [3, 4]);
-  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Überblick', 'Befunde 4', 'Systeme 2', 'Bericht', 'Verwalten']);
+  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Überblick', 'Befunde 4', 'Systeme 2', 'KI', 'Bericht', 'Verwalten']);
   await page.getByText('In Bewertung · 2 Worker · Daten vom 26.12.2026').waitFor();
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'Defender' }).getByRole('cell').allInnerTexts(), ['1', '1', '1', '–', '–']);
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'noch nicht gelesen' }).getByRole('rowheader').allInnerTexts(), ['Versionen', 'Programme', 'Active Directory', 'Entra ID']);
@@ -332,10 +333,39 @@ async function durchlauf(page, app) {
   await klick('Weiter bearbeiten');
   assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
   await seite('Befunde');
+  // «Zurück» fragt ebenso
+  await page.evaluate(() => history.back());
+  await text('Änderungen verwerfen?');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
+  // «Neu bewerten» zeichnet die Seite neu und fragt deshalb auch
   await menue('Übersicht').click();
   await klick('Verwerfen');
   await titel('Wo stehen die Kunden?');
   await page.goBack();
+  await befunde().first().waitFor();
+  const bewertungen = [], veralte = async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), veraltet: 'Erfunden veraltet.' } }); };
+  const zaehleBewertung = a => { if (a.url().endsWith('/bewerten')) bewertungen.push(a.url()); };
+  page.on('request', zaehleBewertung);
+  await page.route(/\/akten\/\d+\/befunde$/, veralte);
+  await page.reload();
+  await klick('Text bearbeiten');
+  await page.getByLabel('Titel').fill('Angefangener Titel');
+  await klick('Neu bewerten');
+  await text('Änderungen verwerfen?');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Titel').inputValue(), 'Angefangener Titel');
+  assert.equal(bewertungen.length, 0);
+  await klick('Neu bewerten');
+  await Promise.all([page.waitForResponse(a => a.url().endsWith('/bewerten') && a.ok()), klick('Verwerfen')]);
+  await page.getByLabel('Titel').waitFor({ state: 'detached' });
+  await klick('Text bearbeiten');
+  await Promise.all([page.waitForResponse(a => a.url().endsWith('/bewerten') && a.ok()), klick('Neu bewerten')]); // Ohne Änderung keine Frage
+  await page.getByLabel('Titel').waitFor({ state: 'detached' });
+  assert.equal(bewertungen.length, 2);
+  await page.unroute(/\/akten\/\d+\/befunde$/, veralte);
+  page.off('request', zaehleBewertung);
+  await page.reload();
   await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
   await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
   await klick('Text bearbeiten');
@@ -345,9 +375,33 @@ async function durchlauf(page, app) {
   await klick('Text bearbeiten');
   await page.getByLabel('Titel').fill('Eigener Titel & mehr');
   await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
+  // Weiter bearbeiten, speichern: Einmal «Zurück» führt auf die Seite davor, nicht auf dieselbe
+  await menue('Übersicht').click();
+  await klick('Weiter bearbeiten');
   await klick('Speichern');
   await page.getByRole('heading', { level: 2, name: 'Eigener Titel & mehr' }).waitFor();
   await liste.getByText('Eigener Titel & mehr').waitFor();
+  const hier = page.url();
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(u => location.href !== u, hier);
+  await page.evaluate(() => history.forward());
+  await page.waitForURL(hier);
+  await liste.getByText('Eigener Titel & mehr').waitFor();
+
+  // Mit der Tastatur: Der Fokus bleibt, wo man war
+  const fokus = () => page.evaluate(() => { const e = document.activeElement; return [e.tagName, e.getAttribute('aria-label') ?? '', e.getAttribute('aria-current') ?? ''].join('|'); });
+  await befunde().nth(1).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.liste a')[1]?.getAttribute('aria-current') === 'true');
+  assert.equal(await fokus(), 'A||true');
+  await page.getByLabel('Schwere').focus();
+  await page.getByLabel('Schwere').selectOption({ label: 'hoch' });
+  await page.waitForURL(/schwere=Hoch/);
+  await page.waitForFunction(() => document.querySelector('select[aria-label=Schwere]')?.value === 'Hoch');
+  await page.waitForTimeout(200);
+  assert.equal(await fokus(), 'SELECT|Schwere|');
+  await page.getByLabel('Schwere').selectOption({ label: 'alle' });
+  await page.waitForFunction(() => document.querySelectorAll('.liste a').length === 3);
 
   // Akzeptieren braucht eine Begründung
   await befunde().filter({ hasText: 'Erfundener Befund drei' }).click();
@@ -425,6 +479,7 @@ async function durchlauf(page, app) {
   assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
   await klick('Zustimmung bestätigen');
   await bild('ki-zustimmung');
+  await page.getByRole('checkbox', { name: 'Unbekannte Ereignisse erklären' }).check();
   await klick('Zustimmung liegt vor');
   await text('Der Kunde hat KI-Hinweisen zugestimmt.');
   await klick('KI-Hinweis holen', page.getByRole('row').filter({ hasText: 'Beispiel-Fachanwendung' }));
@@ -445,7 +500,9 @@ async function durchlauf(page, app) {
   await bild('ki-hinweis');
   await klick('Verwerfen');
   await page.getByText('KI-Vermutung, nicht geprüft').waitFor({ state: 'detached' });
-  await klick('Zustimmung widerrufen');
+  await klick('Zustimmung ändern');
+  await page.getByRole('checkbox', { name: 'Unbekannte Ereignisse erklären' }).uncheck();
+  await klick('Speichern');
   await text('KI-Hinweise sind für diesen Kunden ausgeschaltet.');
 
   // Startseite zeigt den Stand
@@ -968,6 +1025,7 @@ async function durchlauf(page, app) {
   await page.getByLabel('Begründung').fill('Erfunden.');
   await klick('Akzeptieren');
   await text('Bewusst akzeptiert: Erfunden.');
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'Nach dem Akzeptieren ist der Fokus noch auf der Seite');
   assert.equal(await defenderbefunde(), vorAkzeptieren - 1);
   await reiter('Befunde');
   await page.getByRole('link', { name: '1 bewusst akzeptiert' }).click();
@@ -999,11 +1057,35 @@ async function durchlauf(page, app) {
   for (const t of ['Nächste Schritte', 'Risiko der Änderung', 'Danach prüfen', 'Warum wichtig']) await befundkarte.getByRole('heading', { level: 3, name: t }).waitFor();
   await befundkarte.getByText('(Get-MpPreference).ExclusionPath').waitFor();
   await text('Sortiert nach Schwere, Aufwand und Anzahl Systeme');
+  // Eine eigene Massnahme steht vorne, die Schritte der Regel klappen auf
+  const eigene = async r => { const a = await r.fetch(), j = await a.json(); await r.fulfill({ response: a, json: { ...j, befunde: j.befunde.map(x => ({ ...x, massnahme: 'Erfundene eigene Massnahme.' })) } }); };
+  await page.route(/\/akten\/\d+\/befunde$/, eigene);
+  await page.reload();
+  await befundkarte.getByText('Erfundene eigene Massnahme.').waitFor();
+  const ausRegel = befundkarte.locator('details').filter({ hasText: 'Schritte aus der Regel' });
+  assert.equal(await ausRegel.evaluate(d => d.open), false);
+  await ausRegel.locator('summary').click();
+  await ausRegel.getByText('Auf CTX-W001 mit «gpresult /h» bestätigen, dass «Muster Worker Basis» wirkt.').waitFor();
+  await page.unroute(/\/akten\/\d+\/befunde$/, eigene);
+  await page.reload();
+  await befundkarte.getByText('Nicht überall gleich').waitFor();
   // Innerhalb derselben Schwere steht der kleinere Aufwand vorne
   const reihe = (await befunde().allInnerTexts()).map(t => [['hoch', 'mittel', 'tief'].findIndex(s => new RegExp(`\\b${s}\\b`).test(t.split('\n')[1] ?? '')), ['klein', 'mittel', 'gross'].indexOf(/Aufwand (\w+)/.exec(t)?.[1] ?? 'mittel')]);
   assert.deepEqual(reihe, [...reihe].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  const saetze = await page.evaluate(() => [...herkunftskasten({ regel: { bereich: 'defender', pruefung: { vergleich: 'Gleich' } },
+    herkunft: { orte: ['Richtlinie', 'Mdm', 'Lokal', 'Standard', 'Offen'].map(art => ({ art, systeme: ['CTX-W001'], eintraege: [] })), gruppenrichtlinien: [], richtlinienGelesen: true } }).querySelectorAll('li')].map(z => z.textContent.trim()));
+  assert.ok(saetze.length >= 5);
+  assert.deepEqual(saetze.filter(t => !/^[A-ZÄÖÜ]/.test(t)), [], 'Sätze zur Herkunft beginnen gross');
+  assert.match(await page.evaluate(() => ereigniskarte({ worker: 2, tageGewaehlt: 14, kuerzereWorker: 0, oben: [], ruhig: '', nichtPruefbar: 3, schwellen: { mindestensWorker: 3, mindestensAnzahl: 10 } }, 1).textContent), /3 Regeln zu Workern nicht prüfbar/);
   await bild('demo-befund-server');
   await schmal('demo-befund-server');
+  // Der lange Name aus der Registry bricht um
+  await page.getByLabel('Bereich').selectOption({ label: 'FSLogix' });
+  await befunde().first().waitFor();
+  await befundkarte.getByText('Technischer Name').click();
+  await page.setViewportSize({ width: 400, height: 800 });
+  assert.deepEqual(await page.evaluate(() => { const k = document.querySelector('.befund'); return [k.scrollWidth - k.clientWidth, Math.max(0, k.getBoundingClientRect().right - innerWidth)]; }), [0, 0], 'Befundkarte passt ins Fenster');
+  await schmal('demo-befund-technisch');
   await page.getByLabel('Bereich').selectOption({ label: 'Active Directory' });
   await befunde().filter({ hasText: 'Dienstprinzipalnamen' }).click();
   const namen = befundkarte.getByRole('table', { name: 'Betroffene Konten' });
@@ -1084,6 +1166,21 @@ async function durchlauf(page, app) {
     assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0], `Befund bei Breite ${breite}`);
   }
   await schmal('demo-befund-outlook');
+
+  // Der Reiter «KI» zeigt in der Demo alles, sendet aber nichts
+  const adresseBefund = page.url();
+  await reiter('KI');
+  await text('Im Demo-Modus sind Anfragen an die KI gesperrt. Die gezeigten Antworten sind erfunden.');
+  const kiBefunde = page.getByRole('region', { name: 'Befunde analysieren' });
+  assert.equal(await kiBefunde.getByRole('link', { name: 'Ansehen' }).count(), 1);
+  assert.equal(await kiBefunde.getByRole('listitem').count(), 4);
+  await kiBefunde.getByRole('button', { name: /^Alle \d+ Befunde anzeigen$/ }).click();
+  assert.equal(await kiBefunde.getByRole('listitem').count(), Number(/\d+/.exec(await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: /^KI/ }).innerText())[0]));
+  assert.deepEqual([await page.getByRole('link', { name: 'Analysieren' }).count(), await page.getByRole('button', { name: /^(Erklären|Zustimmung)/ }).count()], [0, 0]);
+  await bild('demo-ki');
+  await schmal('demo-ki');
+  await page.goto(adresseBefund);
+  await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
 
   // Übrige Ereignisse: Ursache aus dem Code, gemeinsame Ursache und genaue Schritte
   const zeige = async (name, datei) => {
@@ -1476,13 +1573,15 @@ async function durchlauf(page, app) {
       await page.waitForURL(URL + '/');
       await page.unrouteAll();
       kiAnfragen.length = 0;
-      await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, async n => {
+      const kiBild = async n => {
         if (!process.env.BILDER) return;
         const { width, height } = page.viewportSize();
         await page.setViewportSize({ width, height: 2000 }); // Die Analyse steht unter der Auswertung
         await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') });
         await page.setViewportSize({ width, height });
-      }, halte);
+      };
+      await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
+      await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
     }
     catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);

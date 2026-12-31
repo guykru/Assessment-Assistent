@@ -12,6 +12,6 @@ nur_wenn:
   sollwert: [Normal, Not running]
 schwere: hoch
 begruendung: Solange der Schutz fehlt, prüft Defender Dateien nicht oder nur teilweise.
-massnahme: Klären, ob ein anderer Virenschutz oder eine Richtlinie Defender abschaltet, sonst den Server neu starten und vollständig scannen.
+massnahme: Klären, ob ein anderer Virenschutz oder eine Richtlinie Defender abschaltet, sonst den Server im Wartungsfenster neu starten und danach vollständig scannen.
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-19

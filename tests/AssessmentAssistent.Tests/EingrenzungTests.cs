@@ -240,6 +240,15 @@ public sealed class EingrenzungTests
         Assert.Contains("Offen: Bei 2 von 2 Abstürzen steht der Code 0xE0434352 für einen Fehler in .NET. In Outlook lief also .NET-Code, etwa ein Add-in. Welches, bleibt offen.", Texte(bild.Offen));
     }
 
+    /// <summary>Der Sammler nennt höchstens die letzten 20 Zeitpunkte je Eintrag.</summary>
+    [Fact]
+    public void NET_Fehler_neben_vielen_Abstuerzen_nennt_die_letzten()
+    {
+        string[] zeiten = [.. Enumerable.Range(1, 20).Select(i => $"2026-12-{i:00}T08:00:00")];
+        Assert.Contains(Texte(Eingrenzen(W(1).Absturz(Windows, 140, zeitpunkte: zeiten).NetFehler(zeiten[..5]), W(2))!.Offen), t => t.StartsWith("Offen: Bei 5 von den letzten 20 Abstürzen meldete .NET", StringComparison.Ordinal));
+        Assert.Contains(Texte(Eingrenzen(W(1).Absturz(Windows, 12, zeitpunkte: zeiten[..12]).NetFehler(zeiten[..5]), W(2))!.Offen), t => t.StartsWith("Offen: Bei 5 von 12 Abstürzen meldete .NET", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Vergleich_braucht_immer_sieben_Tage()
     {

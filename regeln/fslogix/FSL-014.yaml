@@ -26,7 +26,7 @@ schritte:
   - 'ReAttachRetryCount auf 3 und ReAttachIntervalSeconds auf 15 stellen, per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
   - 'Bei häufigen Unterbrüchen Speicher und Netzwerk untersuchen. Die Einstellung behebt die Ursache nicht.'
 risiko: 'Dauert ein Unterbruch länger als 45 Sekunden, bricht FSLogix früher ab als heute.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC | Select-Object ReAttachRetryCount, ReAttachIntervalSeconds'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC, HKLM:\SOFTWARE\FSLogix\ODFC -ErrorAction SilentlyContinue | Select-Object PSPath, ReAttachRetryCount, ReAttachIntervalSeconds'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
 stand_der_quelle: 2026-11-09

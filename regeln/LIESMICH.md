@@ -10,7 +10,8 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - 24 Regeln zu Ereignissen von Workern: **offen**
-- 2 neue Regeln zu Einstellungen aus Gruppenrichtlinien, EVT-032 und EVT-132 (31.12.2026): **offen**
+- 2 neue Regeln zu Einstellungen aus Gruppenrichtlinien, EVT-032 und EVT-132: **bestätigt** (Guy, 31.12.2026)
+- Geändert mit Stand 0.18 und **bestätigt** (Guy, 31.12.2026): EVT-022 und EVT-122 zählen auch 7031, EVT-032 und EVT-132 auch 8192 und 8194 samt neuer Massnahme, EVT-143 nennt das Wartungsfenster, FSL-013 nimmt ohne gesetzten Wert «vhd» an
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
 - Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
 
@@ -25,9 +26,9 @@ Weitere Grenzen:
 - DEF-020 liest den Bereich `asr`. Ihn leitet die App aus den Kennungen und Stufen von Defender ab, siehe `Regeln/Schutzregeln.cs`. Erfüllt ist sie nur auf der Stufe «Blockiert». Laut Microsoft kennt sie Windows ab Version 1709 und Windows Server 2012 R2, aber nicht Windows Server 2016.
 - FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.
 - FSL-007 und FSL-013 bis 015 lesen zuerst `Policies\FSLogix\ODFC`, dann `FSLogix\ODFC`. Ob FSLogix den zweiten Ort auswertet, ist **offen**: Die Quelle nennt nur den ersten.
+- EVT-032 und EVT-132 zählen neben 4098 auch 8192 und 8194. Die Seite von Microsoft beschreibt alle drei als nicht übernommen. Richtlinie und Fehlercode liest der Sammler nur bei 4098. Mit einem Sammler vor 1.14 fehlen 8192 und 8194, die Regel ist dann ohne Treffer «nicht prüfbar».
 - FSL-010 gilt ab Build 17763. Die Quelle nennt Windows 10 und 11 nur mit mehreren Sitzungen, die Regel unterscheidet das nicht.
-- FSL-013 ergibt ohne gesetzten Wert «nicht prüfbar», weil die gelesene Seite keinen Standard für Office-Container nennt.
-- FSL-014 und FSL-015 nehmen ohne gesetzten Wert 60 und 12 an. Die gelesene Seite nennt diese Werte bei den Profilcontainern. Für Office-Container schreibt Microsoft nur, dass 3 die Versuche verringert (**offen**).
+- FSL-013, FSL-014 und FSL-015 nehmen ohne gesetzten Wert «vhd», 60 und 12 an. Die gelesene Seite nennt diese Werte bei den Profilcontainern. Für Office-Container schreibt Microsoft nur, dass 3 die Versuche verringert (**offen**).
 - VER-002 und VER-006 lassen LTSC-Ausgaben und Testversionen (Evaluation) aus und kennen kostenpflichtige Updates (ESU) nicht. Dass Windows 11 sich in der Registry «Windows 10» nennt, ist eine Annahme (**offen**, auf echtem System prüfen).
 - VER-003 bis 005 gelten nur für das Produkt O365ProPlusRetail.
 - VER-004 ergibt ohne gesetzten Wert «nicht prüfbar». Eine Richtlinie liest der Sammler dafür nicht.

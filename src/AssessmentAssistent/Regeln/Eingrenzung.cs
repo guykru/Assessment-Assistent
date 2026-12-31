@@ -122,10 +122,12 @@ public static class Eingrenzung
         if (gemeldet.Length > 0)
         {
             var arten = string.Join(", ", gemeldet.SelectMany(d => d.Fehler.Split(", ", StringSplitOptions.RemoveEmptyEntries)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Take(HoechstensModule));
-            yield return new(Hinweisart.Offen, $"{Von(Summe(gemeldet.Select(d => d.Anzahl)), mit.Sum(s => s.Abstuerze.Sum(a => a.Zeitpunkte.Length)))} meldete .NET innert 1 Minute einen Fehler{(arten.Length > 0 ? $" ({arten})" : "")}. {Folge}");
+            // Der Sammler nennt je Eintrag höchstens die letzten 20 Zeitpunkte
+            int bekannt = mit.Sum(s => s.Abstuerze.Sum(a => a.Zeitpunkte.Length)), n = Summe(gemeldet.Select(d => d.Anzahl));
+            yield return new(Hinweisart.Offen, $"{(bekannt > 1 && bekannt < Summe(mit.Select(s => s.Anzahl)) ? $"Bei {n} von den letzten {bekannt} Abstürzen" : Von(n, bekannt))} meldete .NET innert 1 Minute einen Fehler{(arten.Length > 0 ? $" ({arten})" : "")}. {Folge}");
         }
-        else if (Summe(mit.SelectMany(s => s.Abstuerze).Where(a => Egal.Equals(a.Code, DotnetCode)).Select(a => a.Anzahl)) is > 0 and var n)
-            yield return new(Hinweisart.Offen, $"{Von(n, Summe(mit.Select(s => s.Anzahl)))} steht der Code {DotnetCode} für einen Fehler in .NET. {Folge}");
+        else if (Summe(mit.SelectMany(s => s.Abstuerze).Where(a => Egal.Equals(a.Code, DotnetCode)).Select(a => a.Anzahl)) is > 0 and var mitCode)
+            yield return new(Hinweisart.Offen, $"{Von(mitCode, Summe(mit.Select(s => s.Anzahl)))} steht der Code {DotnetCode} für einen Fehler in .NET. {Folge}");
     }
 
     /// <summary>Was Outlook selbst zu seinen Add-ins sagt, oder dass es nichts sagt.</summary>

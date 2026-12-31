@@ -19,10 +19,11 @@ public sealed class AufgabenTests
     public void Jede_Regel_und_jedes_Produkt_gehoert_zu_genau_einer_Aufgabe()
     {
         var regeln = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln")).Regeln.Select(r => r.Id).ToArray();
+        var demo = RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "demo", "regeln")).Regeln.Select(r => r.Id).ToArray();
         var produkte = Produkte.Laden(Path.Combine(Start.Programm.Ordner, "listen")).Select(p => p.Id).ToArray();
-        Assert.All(regeln.Concat(produkte), id => Assert.NotNull(Aufgaben.Vorlage(id, Vorlagen)));
+        Assert.All(regeln.Concat(produkte).Concat(demo), id => Assert.NotNull(Aufgaben.Vorlage(id, Vorlagen)));
         // Umgekehrt nennt die Liste keine Kennung, die es nicht gibt
-        Assert.Empty(Vorlagen.SelectMany(v => v.Regeln).Where(r => !r.Contains('*')).Except(regeln).Except(produkte));
+        Assert.Empty(Vorlagen.SelectMany(v => v.Regeln).Where(r => !r.Contains('*')).Except(regeln).Except(produkte).Except(demo));
         Assert.Equal("windows-updates", Aufgaben.Vorlage("PRG-001", Vorlagen)!.Id);
         Assert.Equal("programme", Aufgaben.Vorlage("PRG-010", Vorlagen)!.Id);
     }
@@ -34,6 +35,32 @@ public sealed class AufgabenTests
         Assert.Equal(("programme", "Programme aktualisieren", Schwere.Hoch, 4), (a.Id, a.Titel, a.Schwere, a.Dringend));
         Assert.Equal(["PRG-010", "PRG-013", "PRG-014", "PRG-018", "PRG-008"], a.RegelIds);
         Assert.NotEmpty(a.Schritte);
+    }
+
+    [Fact]
+    public void Vorschlag_nimmt_je_Aufgabe_den_schwersten_Befund()
+    {
+        var a = Aus(Befund("PRG-008", Schwere.Tief), Befund("PRG-010", Schwere.Hoch), Befund("PRG-013", Schwere.Hoch), Befund("DEF-007", Schwere.Hoch, aufwand: Aufwand.Klein), Befund("AD-007", Schwere.Hoch, aufwand: Aufwand.Gross), Befund("DEF-002", Schwere.Mittel));
+        Assert.Equal(["PRG-010", "DEF-007", "AD-007"], Aufgaben.Vorschlag(a));
+    }
+
+    [Fact]
+    public void Vorschlag_fuellt_mit_weiteren_Befunden_auf()
+    {
+        Assert.Equal(["PRG-010", "PRG-013", "PRG-014"], Aufgaben.Vorschlag(Aus(Befund("PRG-014", Schwere.Hoch), Befund("PRG-010", Schwere.Hoch), Befund("PRG-013", Schwere.Hoch), Befund("PRG-018", Schwere.Hoch))));
+        Assert.Equal(["PRG-010", "DEF-007", "PRG-013"], Aufgaben.Vorschlag(Aus(Befund("PRG-010", Schwere.Hoch), Befund("PRG-013", Schwere.Hoch), Befund("DEF-007", Schwere.Hoch))));
+        Assert.Empty(Aufgaben.Vorschlag([]));
+    }
+
+    [Fact]
+    public void Nur_Server_bekommen_eigene_Schritte()
+    {
+        static Befund Server(string id) { var b = Befund(id, Schwere.Hoch); return b with { Ergebnis = b.Ergebnis with { Regel = b.Ergebnis.Regel with { GiltFuer = ["server"] } } }; }
+        foreach (var (worker, server) in new[] { ("EVT-041", "EVT-141"), ("EVT-025", "EVT-125") })
+        {
+            Assert.DoesNotContain(Assert.Single(Aus(Server(server))).Schritte, s => s.Contains("Image"));
+            Assert.Contains(Assert.Single(Aus(Server(server), Befund(worker, Schwere.Hoch))).Schritte, s => s.Contains("Image"));
+        }
     }
 
     [Fact]

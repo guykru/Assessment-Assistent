@@ -56,7 +56,10 @@ function einzelansicht(frage, status, kopf, b) {
 function veraltethinweis(b, akte) {
   if (!b.veraltet) return '';
   const meldung = h('div');
-  const neu = e => versuche(meldung, async () => { await api(`akten/${akte.id}/bewerten`, 'POST'); await zeige(); }, e.currentTarget);
+  const neu = e => {
+    const gedrueckt = e.currentTarget;
+    return mitRueckfrage(() => versuche(meldung, async () => { await api(`akten/${akte.id}/bewerten`, 'POST'); await zeige(); }, gedrueckt));
+  };
   return h('section', { class: 'karte breit veraltet', 'aria-label': 'Bewertung ist veraltet' }, h('div', { class: 'reihe' },
     h('p', { class: 'dehnen' }, h('b', { class: 'warnung' }, b.veraltet), akte.stand === 'Abgeschlossen' ? ' Die Akte ist abgeschlossen. Zum Neubewerten wieder öffnen.' : ' Befunde und Berichte zeigen noch den alten Stand.'),
     akte.stand !== 'Abgeschlossen' && knopf('Neu bewerten', neu)), meldung);

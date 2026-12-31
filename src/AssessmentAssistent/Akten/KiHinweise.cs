@@ -52,12 +52,6 @@ public sealed class KiHinweise(Datenbank db, Regelsatz satz, IKiDienst dienst, K
         return Offene(v, akteId);
     }
 
-    public void SetzeZustimmung(long akteId, bool erteilt) => db.Schreiben(v =>
-    {
-        if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen && erteilt) throw Abgeschlossen();
-        return v.Fuehre("UPDATE akte SET ki_erlaubt=$1, ki_erlaubt_am=$2 WHERE id=$3", erteilt ? 1 : 0, erteilt ? DateTime.UtcNow.AlsText() : null, akteId);
-    });
-
     /// <summary>Fragt den KI-Dienst, wenn es noch keinen Hinweis gibt.</summary>
     /// <param name="nameGeprueft">Der Berater hat bestätigt, dass der Name der Quelle den Kunden nicht verrät.</param>
     public async Task Hole(long akteId, EreignisId ereignis, bool nameGeprueft)

@@ -13,6 +13,7 @@ const SEITEN = [
   [/^\/akte\/(\d+)\/betrieb$/, seiteBetrieb],
   [/^\/akte\/(\d+)\/programme$/, seiteProgramme],
   [/^\/akte\/(\d+)\/systeme$/, seiteSysteme],
+  [/^\/akte\/(\d+)\/ki$/, seiteKi],
   [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
   [/^\/akte\/(\d+)\/verwalten$/, seiteVerwalten],
   [/^\/regeln$/, seiteRegeln],
@@ -41,6 +42,17 @@ function ort() {
 
 let lauf = 0, letzterPfad = null;
 
+/** Woran sich ein Element nach dem Neuzeichnen wiederfinden lässt */
+const merkmal = e => [e.tagName, e.id, e.name, e.getAttribute('href'), e.getAttribute('aria-label')].join('|');
+
+/** Beim Neuzeichnen verschwindet das Element mit dem Fokus. Er geht an dasselbe neue, sonst an den gewählten Eintrag der Liste oder die Überschrift. */
+function setzeFokus(inhalt, gesucht, titel) {
+  const gleiches = gesucht && [...inhalt.querySelectorAll('a, button, input, select, textarea')].find(e => merkmal(e) === gesucht && !e.disabled);
+  const ziel = gleiches || inhalt.querySelector('.liste [aria-current=true]') || titel;
+  if (ziel === titel) titel.tabIndex = -1;
+  ziel.focus({ preventScroll: true });
+}
+
 async function zeige() {
   const meiner = ++lauf;
   const { pfad, frage } = ort();
@@ -55,12 +67,14 @@ async function zeige() {
   }
   if (meiner !== lauf) return; // Inzwischen wurde eine andere Seite geöffnet
   const gescrollt = inhalt.querySelector('.liste')?.scrollTop;
+  const vorher = document.activeElement, mitFokus = inhalt.contains(vorher) && vorher.tagName !== 'BUTTON' && merkmal(vorher);
   inhalt.replaceChildren(seite);
   const titel = seite.querySelector('h1');
   document.title = `${titel.dataset.seite ? titel.dataset.seite + ' · ' : ''}${titel.textContent} · Assessment Assistent`;
   if (pfad === letzterPfad) {
     const liste = inhalt.querySelector('.liste');
     if (liste) liste.scrollTop = gescrollt ?? 0;
+    setzeFokus(inhalt, mitFokus, titel);
   } else if (letzterPfad !== null) {
     titel.tabIndex = -1;
     titel.focus();
@@ -83,13 +97,35 @@ function gehe(adresse) {
 /** Das Formular mit ungespeichertem Text, falls es eines gibt */
 const ungespeichert = () => [...document.querySelectorAll('form.bewahren')].find(f => [...f.elements].some(e => 'defaultValue' in e && e.value !== e.defaultValue));
 
-window.addEventListener('hashchange', e => {
+/** Fragt zuerst nach, wenn sonst ungespeicherter Text verloren ginge. */
+function mitRueckfrage(tun) {
   const formular = ungespeichert();
-  if (!formular) return zeige();
-  const ziel = location.hash;
-  history.replaceState(null, '', e.oldURL);
-  rueckfrage(formular.querySelector('.verlassen'), 'Änderungen verwerfen?', 'Der Text ist noch nicht gespeichert.', 'Verwerfen',
-    () => { formular.classList.remove('bewahren'); location.hash = ziel; }, 'gefahr', 'Weiter bearbeiten');
+  if (!formular) return tun();
+  rueckfrage(formular.querySelector('.verlassen'), 'Änderungen verwerfen?', 'Der Text ist noch nicht gespeichert.', 'Verwerfen', () => tun(formular), 'gefahr', 'Weiter bearbeiten');
+}
+
+// Jeder Eintrag im Verlauf trägt eine Nummer. So lässt sich ein Wechsel zurücknehmen, ohne dass eine Seite doppelt im Verlauf steht.
+let stelle = history.state?.stelle ?? 0, nachRueckkehr = null, adresse = location.href;
+history.replaceState({ stelle }, '');
+
+window.addEventListener('popstate', () => {
+  // Ein Klick auf die offene Seite ersetzt den Eintrag durch einen ohne Nummer
+  if (!history.state && location.href === adresse) history.replaceState({ stelle }, '');
+});
+window.addEventListener('hashchange', () => {
+  if (nachRueckkehr) {
+    const frage = nachRueckkehr;
+    nachRueckkehr = null;
+    return frage();
+  }
+  if (!history.state) history.replaceState({ stelle: stelle + 1 }, '');
+  const neue = history.state.stelle, weg = neue - stelle;
+  if (weg && ungespeichert()) {
+    nachRueckkehr = () => mitRueckfrage(formular => { formular?.classList.remove('bewahren'); history.go(weg); });
+    return history.go(-weg);
+  }
+  [stelle, adresse] = [neue, location.href];
+  zeige();
 });
 window.addEventListener('beforeunload', e => { if (ungespeichert()) e.preventDefault(); });
 // Antwortet die App nicht, meldet das die Seite selbst.

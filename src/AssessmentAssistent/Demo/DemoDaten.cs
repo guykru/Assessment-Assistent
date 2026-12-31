@@ -61,10 +61,10 @@ public static class DemoDaten
             foreach (var zip in kunde.Zips) importe.Importieren(id, SammlerZip.Lesen(Baue(zip)), ersetzen: false);
             if (akten.Hole(id).Stand == Aktenstand.ImportOffen) continue;
 
-            var ergebnisse = bewertungen.Bewerten(id, Regeln()).Ergebnisse;
+            bewertungen.Bewerten(id, Regeln());
             foreach (var (regelId, weil) in kunde.Akzeptiert ?? []) bearbeitungen.Akzeptieren(id, regelId, weil);
             if (kunde.VorschlagWaehlen)
-                bearbeitungen.Waehlen(id, [.. Bewerter.Vorschlag(ergebnisse, (kunde.Akzeptiert ?? []).Keys.ToHashSet()).Select(e => e.Regel.Id)]);
+                bearbeitungen.Waehlen(id, Aufgaben.Vorschlag(Aufgaben.Aus(bearbeitungen.Befunde(id), Regeln().Listen!.Aufgaben)));
             if (kunde.KiHinweise is { } hinweise)
                 demo.Schreiben(v =>
                 {
@@ -84,7 +84,7 @@ public static class DemoDaten
         var (dienst, ohneFreigabe) = (new Beispieldienst(b), new HashSet<string>());
         var bekannt = BekannteNamen.Lade(Path.Combine(Start.Programm.Ordner, "listen"), Regeln().Ereignisquellen);
         var ki = new KiAnalysen(demo, Regeln(), new(bekannt), dienst, new(), dienst) { FuelltDemo = true };
-        ki.SetzeZustimmung(id, true);
+        new KiZustimmungen(demo).Setze(id, new Aktenablage(demo).Hole(id).KiErlaubt, true);
         ki.Analysiere(id, b.RegelId, ohneFreigabe, ki.Vorschau(id, b.RegelId, ohneFreigabe).Pruefsumme, null).GetAwaiter().GetResult();
         var nr = ki.Hole(id, b.RegelId)!.Id;
         ki.Frage(id, nr, b.Frage, ki.Fragevorschau(id, nr, b.Frage).Pruefsumme).GetAwaiter().GetResult();

@@ -30,12 +30,12 @@ function ereigniskarte(s, id) {
     s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
       h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
       : h('p', { class: 'meldung' }, s.ruhig),
-    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} nicht prüfbar`)),
+    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} zu Workern nicht prüfbar`)),
     h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
 }
 
 async function seiteVerwalten(_, id) {
-  const [kopf, b, importe, uebertragungen, { demo }] = await Promise.all([...['kopf', 'befunde', 'importe', 'ki-uebertragungen'].map(teil => api(`akten/${id}/${teil}`)), api('zustand')]);
+  const [kopf, b, importe, { demo }] = await Promise.all([...['kopf', 'befunde', 'importe'].map(teil => api(`akten/${id}/${teil}`)), api('zustand')]);
   const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen', bewertet = kopf.offen !== null, neu = h('div'), loeschen = h('div');
   const neuBewerten = e => versuche(neu, async () => { await api(`akten/${id}/bewerten`, 'POST'); await zeige(); }, e.currentTarget);
   const frage = () => rueckfrage(loeschen, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
@@ -45,7 +45,7 @@ async function seiteVerwalten(_, id) {
     !offen && h('p', { class: 'karte breit' }, 'Die Akte ist abgeschlossen. Zum Ändern unter ', h('a', { href: `#/akte/${id}/bericht` }, 'Bericht'), ' wieder öffnen.'),
     importierteDaten(importe, akte, offen),
     bewertet && verwaltungskarte('Neu bewerten', offen ? `Wendet die neusten Regeln und Listen auf die importierten Daten an. ${stand}` : stand, offen && knopf('Neu bewerten', neuBewerten), neu),
-    karteKi(akte, demo), karteKiUebertragungen(uebertragungen),
+    verwaltungskarte('KI für diesen Kunden', KI_ZWECK.map(([feld, name]) => `${name}: ${akte[feld] ? 'Zustimmung erteilt' : 'Zustimmung fehlt'}`).join(' · '), verweis('Zum Reiter «KI»', `#/akte/${id}/ki`)),
     karteWeitergeben(akte, demo),
     verwaltungskarte('Kunde löschen', 'Löscht alle Daten, Befunde und Texte dieses Kunden endgültig.', knopf('Kunde löschen', frage), loeschen));
 }
