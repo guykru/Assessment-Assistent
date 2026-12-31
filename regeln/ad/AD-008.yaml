@@ -11,12 +11,6 @@ anzeige:
 schwere: hoch
 begruendung: 'Ohne Vorauthentifizierung ist die Anmeldung dieser Konten schlechter geschützt.'
 massnahme: '«Keine Kerberos-Präauthentifizierung erforderlich» in den Kontooptionen ausschalten. Bei alten Anwendungen vorher testen.'
-schritte:
-  - 'Pro Konto klären, ob eine alte Anwendung den Verzicht auf die Vorauthentifizierung verlangt.'
-  - 'In den Kontooptionen «Keine Kerberos-Präauthentifizierung erforderlich» ausschalten.'
-  - 'Danach das Kennwort des Kontos ändern, denn es kann bereits angegriffen worden sein.'
-risiko: 'Sehr alte Anwendungen oder Geräte können sich mit dem Konto nicht mehr anmelden.'
-pruefbefehl: 'Get-ADUser -LDAPFilter "(userAccountControl:1.2.840.113556.1.4.803:=4194304)"'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23

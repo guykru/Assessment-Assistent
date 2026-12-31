@@ -1,0 +1,51 @@
+id: ad-computerkontingent
+regeln: [AD-002]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/default-workstation-numbers-join-domain
+    stand_der_quelle: 2026-11-14
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-addomain?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-17
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adobject?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: wer
+    phase: vorbereiten
+    titel: Klären, wer Computer in die Domäne aufnimmt
+    text: Auch automatische Abläufe, zum Beispiel die Bereitstellung von Citrix-Workern oder die Verteilung von Windows.
+  - id: wert
+    phase: vorbereiten
+    titel: Den heutigen Wert notieren
+    befehl: Get-ADObject (Get-ADDomain).DistinguishedName -Properties ms-DS-MachineAccountQuota | Select-Object ms-DS-MachineAccountQuota
+    art: liest
+    erwartet: Eine Zahl, der Standard ist 10.
+  - id: recht
+    phase: beheben
+    titel: Diesen Konten das Recht gezielt geben
+    text: Wer auf einer Organisationseinheit Computerkonten erstellen und löschen darf, ist laut Microsoft vom Kontingent nicht betroffen.
+    punkte:
+      - Eine Gruppe für die Aufnahme von Computern anlegen und die Konten aufnehmen.
+      - In «Active Directory-Benutzer und -Computer» mit der rechten Maustaste auf die Organisationseinheit klicken und «Objektverwaltung zuweisen» wählen.
+      - Der Gruppe das Erstellen und Löschen von Computerobjekten erlauben, nur in dieser Organisationseinheit.
+    risiko: Gering. Das Recht gilt nur in dieser Organisationseinheit.
+    rueckweg: Der Gruppe das Recht auf der Organisationseinheit wieder entziehen.
+  - id: aendern
+    phase: beheben
+    titel: Das Kontingent auf 0 stellen
+    text: 'Im ADSI-Editor geht es auch von Hand: Eigenschaften der Domäne, Attribut «ms-DS-MachineAccountQuota».'
+    befehl: Set-ADDomain -Identity (Get-ADDomain).DNSRoot -Replace @{'ms-DS-MachineAccountQuota'=0}
+    art: aendert
+    risiko: Abläufe, die mit einem gewöhnlichen Konto Computer aufnehmen, scheitern danach.
+    rueckweg: Denselben Befehl mit dem notierten Wert ausführen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert prüfen
+    befehl: Get-ADObject (Get-ADDomain).DistinguishedName -Properties ms-DS-MachineAccountQuota | Select-Object ms-DS-MachineAccountQuota
+    art: liest
+    erwartet: '0.'
+  - id: aufnahme
+    phase: pruefen
+    titel: Mit einem berechtigten Konto einen Testcomputer aufnehmen
+    erwartet: Die Aufnahme klappt. Mit einem gewöhnlichen Konto scheitert sie.

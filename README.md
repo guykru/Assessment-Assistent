@@ -94,6 +94,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.11 | Datei und Ladezeit der Outlook-Add-ins mit Office auf Deutsch |
 | 1.12 | Herkunft der Werte von Defender und FSLogix |
 | 1.13 | Bezug zu Gruppenrichtlinien, nicht übernommene Einstellungen |
+| 1.16 | Zustand der Systeme: freier Platz, ausstehender Neustart, Uhrzeit, Auslagerungsdatei |
 
 ## Die App
 
@@ -122,7 +123,7 @@ Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers.
 
-Bisher gibt es 141 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
+Bisher gibt es 146 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
 
 ### Ereignisse
 
@@ -134,7 +135,7 @@ Zu Abstürzen, Neustarts, Diensten, VDA und Schadsoftware zeigt die App Zeitpunk
 
 ### Anleitungen
 
-Befunde zu Ereignissen, Defender, FSLogix und Versionen führen Schritt für Schritt zur Lösung: vorbereiten oder Ursache finden, beheben, prüfen, neu lesen. Bei Einstellungen wählt die App den Weg vor, über den der Wert kommt: Gruppenrichtlinie, Intune oder Image. Befehle lassen sich kopieren und sind als «liest nur» oder «ändert» gekennzeichnet. Die App führt keinen aus. Häkchen bleiben in der Akte, abgehakt heisst nicht behoben. Aufbau: [anleitungen/LIESMICH.md](anleitungen/LIESMICH.md)
+Jeder Befund führt Schritt für Schritt zur Lösung: vorbereiten oder Ursache finden, beheben, prüfen, neu lesen. Bei Einstellungen wählt die App den Weg vor, über den der Wert kommt: Gruppenrichtlinie, Intune oder Image. Befehle lassen sich kopieren und sind als «liest nur» oder «ändert» gekennzeichnet. Die App führt keinen aus. Häkchen bleiben in der Akte, abgehakt heisst nicht behoben. Aufbau: [anleitungen/LIESMICH.md](anleitungen/LIESMICH.md)
 
 Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist.
 

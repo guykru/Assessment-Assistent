@@ -106,6 +106,25 @@ public sealed class AngabenTests
         Assert.Contains(new Ersatz("DokuPlus", "Add-in A", Namensart.Addin, true, false), b.Namen);
     }
 
+    /// <summary>Der Zustand der Systeme ist nicht Teil der Zustimmung und geht deshalb nicht mit.</summary>
+    [Fact]
+    public void Zustand_geht_nicht_an_die_KI()
+    {
+        SystemDaten[] ohne = [W(1).Am(Absturz, 1000, ["08:00", "09:00"], "beispiel.exe", "beispiel.dll", "0xc0000005").Daten(), W(2).Daten()];
+        SystemDaten[] mit = [.. ohne.Select(s => s with
+        {
+            Bereiche = new Dictionary<string, Bereichsstand>(s.Bereiche) { ["zustand"] = new("gelesen", "", []) },
+            Daten = new Dictionary<string, JsonElement>(s.Daten) { ["zustand"] = JsonDocument.Parse("""{ "GelesenAm": "2026-12-26T18:00:00", "Systemlaufwerk": "C:", "Laufwerke": [{ "Buchstabe": "C:", "GroesseMB": 1000, "FreiMB": 30 }], "ArbeitsspeicherMB": 4096 }""").RootElement },
+        })];
+        string Aus(SystemDaten[] daten, bool hinweis)
+        {
+            var befund = Bewerter.Bewerte(Satz, daten, new(1, 1)).Single(e => e.Regel.Id == "EVT-001");
+            Assert.Equal(hinweis, befund.Zustandsbezug is not null);
+            return Text(Angaben.Bilde(befund, new(Kunde, daten, Satz, Bekannte), new HashSet<string>()));
+        }
+        Assert.Equal(Aus(ohne, false), Aus(mit, true));
+    }
+
     [Fact]
     public void Freigegebene_Namen_stehen_im_Klartext()
     {

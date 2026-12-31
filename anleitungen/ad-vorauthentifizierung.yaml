@@ -1,0 +1,43 @@
+id: ad-vorauthentifizierung
+regeln: [AD-008]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/set-adaccountcontrol?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: grund
+    phase: vorbereiten
+    titel: Klären, ob eine alte Anwendung den Verzicht auf die Vorauthentifizierung verlangt
+    text: Zum Beispiel ein altes Unix-System. Dann mit dem Hersteller eine Lösung suchen, bevor die Option fällt.
+  - id: aendern
+    phase: beheben
+    titel: Die Vorauthentifizierung wieder verlangen
+    text: 'Für jedes betroffene Konto einzeln. Von Hand: Eigenschaften des Kontos, Registerkarte «Konto», «Keine Kerberos-Präauthentifizierung erforderlich» ausschalten.'
+    befehl: Set-ADAccountControl -Identity {konto} -DoesNotRequirePreAuth $false
+    art: aendert
+    risiko: Sehr alte Anwendungen oder Geräte können sich mit dem Konto nicht mehr anmelden.
+    rueckweg: Denselben Befehl mit «$true» ausführen.
+  - id: kennwort
+    phase: beheben
+    titel: Das Kennwort des Kontos ändern
+    text: Es kann bereits angegriffen worden sein.
+    punkte:
+      - Bei einem Dienstkonto zuerst alle Dienste, Aufgaben und Programme zusammentragen, die es benutzen.
+      - Das neue Kennwort am Konto und überall dort im selben Wartungsfenster eintragen.
+    risiko: Vergessene Stellen melden sich weiter mit dem alten Kennwort an und können das Konto sperren.
+    rueckweg: keiner
+  - id: pruefen
+    phase: pruefen
+    titel: Prüfen, ob noch ein Konto die Option hat
+    befehl: Get-ADUser -LDAPFilter "(userAccountControl:1.2.840.113556.1.4.803:=4194304)" | Select-Object SamAccountName, Enabled
+    art: liest
+    erwartet: Keine Zeile.
+  - id: anmeldung
+    phase: pruefen
+    titel: Mit dem Konto anmelden oder seinen Dienst neu starten
+    erwartet: Die Anmeldung klappt.

@@ -1,0 +1,51 @@
+id: entra-anwendungen-rollen
+regeln: [ENT-016]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-engineering-systems
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-application-permissions
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/disable-user-sign-in-portal
+    stand_der_quelle: 2026-11-29
+  - adresse: https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user
+    stand_der_quelle: 2026-12-12
+schritte:
+  - id: zweck
+    phase: vorbereiten
+    titel: Pro Anwendung den Verantwortlichen suchen
+    text: Klären, was sie im Mandanten tut und wann sie läuft.
+  - id: rechte
+    phase: vorbereiten
+    titel: Die heutigen Berechtigungen ansehen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Cloud Application Administrator». Unter «Entra ID > Enterprise apps > All applications» die Anwendung öffnen und «Permissions» wählen.
+  - id: einzeln
+    phase: beheben
+    titel: Nur die nötigen einzelnen Berechtigungen erteilen und testen
+    text: Wird die Anwendung nicht mehr gebraucht, den Schritt nur abhaken.
+    risiko: Zu weit gefasste Berechtigungen sind so gefährlich wie die Rolle.
+    rueckweg: Unter «Permissions», Register «Admin consent», die Berechtigung mit «Revoke permission» entziehen.
+  - id: entziehen
+    phase: beheben
+    titel: Der Anwendung die Rolle entziehen
+    text: Erst nach dem Test. Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Privileged Role Administrator».
+    punkte:
+      - 'Mit Privileged Identity Management: «ID Governance > Privileged Identity Management > Microsoft Entra roles > Roles» öffnen, die Rolle wählen, die Zuweisung unter «Active roles» oder «Eligible roles» suchen und «Remove» wählen.'
+      - 'Ohne: «Entra ID > Roles & admins» öffnen, den Namen der Rolle anklicken und die Zuweisung entfernen.'
+    risiko: Automatische Abläufe wie Datensicherung oder Benutzerverwaltung können ausfallen.
+    rueckweg: Die Rolle am selben Ort mit «Add assignments» wieder zuweisen.
+  - id: sperren
+    phase: beheben
+    titel: Nicht mehr benutzte Anwendungen zuerst sperren und später entfernen
+    text: In den «Properties» der Anwendung «Enabled for users to sign-in?» auf «No» stellen. Laut Microsoft erhält sie dann keine Tokens mehr. Wird sie gebraucht, den Schritt nur abhaken.
+    risiko: Ein vergessener Ablauf fällt aus.
+    rueckweg: «Enabled for users to sign-in?» wieder auf «Yes» stellen.
+  - id: geheimnisse
+    phase: beheben
+    titel: Geheimnisse und Zertifikate erneuern, wenn unklar ist, wer sie kennt
+    risiko: Die Anwendung braucht das neue Geheimnis gleichzeitig.
+    rueckweg: keiner
+  - id: ablauf
+    phase: pruefen
+    titel: Den nächsten Lauf der Anwendung prüfen
+    erwartet: Er läuft ohne Fehler, und die Rolle nennt die Anwendung nicht mehr.

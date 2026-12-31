@@ -64,7 +64,7 @@ eintraege:
 
   # Windows, Office und Programme
   - pfad: version/Geraet/*
-    grund: Entscheidet nur, ob eine Ausnahme zu einem Ereignis gilt
+    grund: Entscheidet nur, ob eine Ausnahme zu einem Ereignis oder die Regel zur Uhrzeit (SYS-004) gilt
   - pfad: version/Windows/DisplayVersion
     grund: Name zur Build-Nummer. Die Regeln prüfen den Build
   - pfad: version/Office/Platform
@@ -97,6 +97,22 @@ eintraege:
     grund: Namen der Richtlinien, die einen Wert setzen. Stehen beim Befund
   - pfad: ereignis/*
     grund: Aufbau der Ereignisdaten. Jedes einzeln gelesene Ereignis steht in einer Regel oder unten
+
+  # Zustand der Systeme: Die App rechnet daraus Prozent und Sekunden (Regeln/Zustand.cs)
+  - pfad: zustand/Laufwerke*
+    regeln: [SYS-001, SYS-002]
+  - pfad: zustand/Systemlaufwerk
+    regeln: [SYS-001, SYS-002]
+  - pfad: zustand/Uhr/*
+    regeln: [SYS-004]
+  - pfad: zustand/Auslagerung*
+    regeln: [SYS-005]
+  - pfad: zustand/Neustart/Gruende
+    grund: Woher der ausstehende Neustart kommt. Ob einer aussteht, prüft SYS-003
+  - pfad: zustand/ArbeitsspeicherMB
+    grund: Ausstattung ohne Sollwert. Steht im Vergleich der Worker und beim Befund zu knappem Speicher
+  - pfad: zustand/GelesenAm
+    grund: Zeitpunkt des Lesens, steht beim Befund
 
   # Ereignisse
   - ereignis: Windows Error Reporting/1001

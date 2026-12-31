@@ -21,13 +21,6 @@ anzeige:
 schwere: mittel
 begruendung: Auf Windows Server muss der Netzwerkschutz zusätzlich erlaubt sein. Ohne AllowNetworkProtectionOnWinServer übergeht Defender die Einstellung laut Microsoft.
 massnahme: AllowNetworkProtectionOnWinServer per Richtlinie oder PowerShell auf «True» stellen und zuerst im Überwachungsmodus prüfen.
-schritte:
-  - 'Prüfen, ob Echtzeitschutz, Verhaltensüberwachung und Cloudschutz eingeschaltet sind.'
-  - 'Den Netzwerkschutz zuerst auf «Audit» stellen. Sonst sperrt er sofort, sobald er auf dem Server erlaubt ist.'
-  - 'AllowNetworkProtectionOnWinServer auf «True» stellen, zum Beispiel mit «Set-MpPreference -AllowNetworkProtectionOnWinServer $true».'
-  - 'Ereignisse einige Tage auswerten und erst danach auf «Block» wechseln.'
-risiko: 'Auf Servern mit viel UDP wie DNS, Domänencontrollern, Dateiservern, SQL und Exchange AllowDatagramProcessingOnWinServer auf «false» lassen, sonst leidet das Netzwerk.'
-pruefbefehl: 'Get-MpPreference | Select-Object EnableNetworkProtection, AllowNetworkProtectionOnWinServer, AllowNetworkProtectionDownLevel, AllowDatagramProcessingOnWinServer'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/enable-network-protection
 stand_der_quelle: 2026-12-16

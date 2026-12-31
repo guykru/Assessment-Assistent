@@ -1,11 +1,11 @@
 # Anleitungen
 
-Eine Datei je Anleitung, Endung `.yaml`, Name wie `id`. Sie führt vom Befund zur Lösung und gilt für eine oder mehrere Regeln, auch für Bewertungen von früher. Die App startet nicht, wenn eine Datei unvollständig oder falsch ist. Ein Test verlangt zu jeder Regel aus `ereignisse`, `defender`, `fslogix` und `version` genau eine Anleitung.
+Eine Datei je Anleitung, Endung `.yaml`, Name wie `id`. Sie führt vom Befund zur Lösung und gilt für eine oder mehrere Regeln, auch für Bewertungen von früher. Die App startet nicht, wenn eine Datei unvollständig oder falsch ist. Ein Test verlangt zu jeder Regel genau eine Anleitung.
 
 | Feld | Inhalt |
 |---|---|
 | `id` | Kleinbuchstaben, Zahlen, Bindestriche |
-| `regeln` | IDs der Regeln, zum Beispiel für Worker und für Server |
+| `regeln` | IDs der Regeln, zum Beispiel für Worker und für Server, oder ein Muster wie `"PRG-*"`. Die genaue ID geht vor |
 | `einleitung` | Ein bis zwei Sätze, freiwillig |
 | `hersteller` | Wer hilft, wenn nichts davon hilft |
 | `quellen` | Liste mit `adresse` (nur Herstellerseiten, siehe `Herstellerseite` in `Regel.cs`) und `stand_der_quelle`, dem Tag der gelesenen Fassung |
@@ -25,6 +25,6 @@ Ein Schritt braucht `id`, `phase` und `titel`. Freiwillig sind:
 | `nur_fuer` | `worker` oder `server` |
 
 - **Kennungen nicht ändern:** Daran hängen die Häkchen in den Akten
-- **Platzhalter:** `{system}`, `{dienst}`, `{programm}`, `{eintrag}` (gemeldete Ausschlüsse) und die Namen aus `eingaben`. Sie stehen allein, nie in Anführungszeichen. Die App setzt die Anführungszeichen selbst
+- **Platzhalter:** `{system}`, `{dienst}`, `{programm}`, `{eintrag}` (gemeldete Ausschlüsse), `{konto}` (nur Active Directory, nur Konten der eigenen Domäne) und die Namen aus `eingaben`. Sie stehen allein, nie in Anführungszeichen. Die App setzt die Anführungszeichen selbst
 - «Worker» wird bei Regeln für Server zu «Server»
 - Jeden Befehl und jede Aussage beim Hersteller nachlesen. Was dort nicht steht, fehlt oder heisst «Erfahrungswert fleXunite»

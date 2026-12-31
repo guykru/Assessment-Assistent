@@ -1,0 +1,46 @@
+id: ad-schema-admins
+regeln: [AD-004]
+einleitung: Alle Befehle brauchen das PowerShell-Modul für Active Directory, zum Beispiel auf einem Domänencontroller. Bei mehreren Domänen in der Domäne des Kontos arbeiten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/services-hub/microsoft-engage-center/health/remediation-steps-ad/remove-all-members-from-the-schema-admins-group-unless-you-are-actively-changing-the-schema
+    stand_der_quelle: 2026-11-18
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/remove-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/add-adgroupmember?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: aenderung
+    phase: vorbereiten
+    titel: Klären, ob gerade eine Änderung am Schema läuft
+    text: Zum Beispiel für Exchange. Dann bis zum Abschluss warten.
+  - id: mitglieder
+    phase: vorbereiten
+    titel: Die direkten Mitglieder ansehen
+    text: Der Befund nennt auch Konten, die nur über eine andere Gruppe dazugehören.
+    befehl: Get-ADGroupMember ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-518") -Server (Get-ADForest).RootDomain | Select-Object SamAccountName, objectClass
+    art: liest
+    folgen:
+      - wenn: Das Konto fehlt in der Liste
+        dann: Es gehört über eine der gezeigten Gruppen dazu. Dort entfernen oder die ganze Gruppe herausnehmen
+  - id: entfernen
+    phase: beheben
+    titel: Das Konto aus der Gruppe Schema-Admins entfernen
+    text: Für jedes betroffene Konto einzeln. Der Befehl fragt nach. Er sucht das Konto in der Stammdomäne der Gesamtstruktur. Konten aus einer anderen Domäne in «Active Directory-Benutzer und -Computer» entfernen.
+    befehl: Remove-ADGroupMember -Identity ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-518") -Members {konto} -Server (Get-ADForest).RootDomain
+    art: aendert
+    risiko: Gering. Installationen, die das Schema erweitern, brauchen die Mitgliedschaft vorübergehend.
+    rueckweg: Das Konto wieder in die Gruppe aufnehmen, in der es war, zum Beispiel mit «Add-ADGroupMember».
+  - id: pruefen
+    phase: pruefen
+    titel: Alle Mitglieder prüfen
+    text: Auch jene über andere Gruppen.
+    befehl: Get-ADGroupMember ((Get-ADDomain (Get-ADForest).RootDomain).DomainSID.Value + "-518") -Server (Get-ADForest).RootDomain -Recursive | Select-Object SamAccountName, objectClass
+    art: liest
+    erwartet: Keine Zeile.
+  - id: ablauf
+    phase: pruefen
+    titel: Den Ablauf für die nächste Änderung festhalten
+    text: Ein Konto nur für die Dauer der Änderung aufnehmen und danach wieder entfernen.

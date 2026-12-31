@@ -1,0 +1,69 @@
+id: windows-updates
+regeln: [PRG-001]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
+    stand_der_quelle: 2026-12-25
+  - adresse: https://learn.microsoft.com/en-us/windows-server/administration/server-core/server-core-servicing
+    stand_der_quelle: 2026-12-25
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-hotfix?view=powershell-5.1
+    stand_der_quelle: 2026-10-11
+schritte:
+  - id: ziel
+    phase: vorbereiten
+    titel: Im Befund nachsehen, welche Buildnummer die Lücken behebt
+    text: Sie steht dort unter «Behoben ab». Nennt der Befund mehrere, gehört zu jedem Zweig des Programms eine eigene.
+  - id: stand
+    phase: vorbereiten
+    titel: Build und letzte Updates ansehen
+    text: CurrentBuild und UBR ergeben zusammen den Build, zum Beispiel 20348 und 2849.
+    befehl: Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, CurrentBuild, UBR
+    art: liest
+  - id: letzte
+    phase: vorbereiten
+    titel: Nachsehen, wann das letzte Update installiert wurde
+    befehl: Get-HotFix | Sort-Object InstalledOn | Select-Object HotFixID, Description, InstalledOn
+    art: liest
+    folgen:
+      - wenn: Seit Monaten kein Update
+        dann: Den Updateweg prüfen, bevor weitere Systeme folgen
+  - id: weg
+    phase: vorbereiten
+    titel: Klären, woher die Updates kommen
+    text: Windows Update, WSUS, Configuration Manager, Intune oder das Image. Prüfen, ob das nötige Update dort freigegeben ist.
+  - id: installieren
+    phase: beheben
+    titel: Das neuste kumulative Update zuerst an einer Stelle installieren
+    text: 'Kumulativ heisst: Es enthält alle früheren. Bei Workern im Image, sonst auf einem einzelnen Server.'
+    punkte:
+      - Einen Prüfpunkt oder eine Sicherung anlegen.
+      - Das Update über den gewohnten Weg installieren und neu starten.
+      - Mit einer Testgruppe prüfen.
+    risiko: Der Neustart beendet Sitzungen und Dienste.
+    rueckweg: Bei Workern das vorherige Image nehmen. Auf Servern das Update laut Microsoft mit «Remove-WindowsPackage» entfernen oder die Sicherung wiederherstellen.
+  - id: verteilen
+    phase: beheben
+    titel: Auf alle betroffenen Systeme verteilen
+    text: Lücken, die laut CISA schon ausgenutzt werden, zuerst und ohne lange Testzeit schliessen.
+    punkte:
+      - 'Worker aus einem Image: das neue Image in Etappen verteilen.'
+      - 'Einzelne Server: im Wartungsfenster aktualisieren.'
+    risiko: Jedes System muss neu starten. Bei Servern die Reihenfolge mit den Anwendungen abstimmen.
+    rueckweg: Worker auf das vorherige Image zurückstellen. Bei Servern die Sicherung oder den Prüfpunkt wiederherstellen.
+  - id: updateweg
+    phase: beheben
+    titel: Dafür sorgen, dass künftige Updates von selbst kommen
+    text: 'Einen festen Termin für neue Images und für Server einplanen (Erfahrungswert fleXunite: jeden Monat).'
+    risiko: Automatische Updates auf Workern ändern nur das laufende System, nicht das Image. Dort immer das Image aktualisieren.
+    rueckweg: Den Updateweg wieder wie vorher einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Build auf einem System prüfen
+    text: Nach dem Neustart.
+    befehl: Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' | Select-Object ProductName, CurrentBuild, UBR
+    art: liest
+    erwartet: Mindestens der Build aus dem Befund.
+  - id: testen
+    phase: pruefen
+    titel: Die wichtigsten Anwendungen mit einem Benutzer prüfen
+    erwartet: Alles läuft wie vorher.

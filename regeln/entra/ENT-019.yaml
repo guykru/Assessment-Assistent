@@ -10,12 +10,6 @@ anzeige:
 schwere: mittel
 begruendung: 'Neben den neuen Richtlinien gelten noch die alten Einstellungen für mehrstufige Anmeldung und Kennwortrücksetzung. So bleiben Verfahren erlaubt, die niemand mehr prüft. Microsoft nannte den 30.09.2025 als Ende der alten Einstellungen.'
 massnahme: 'Die alten Einstellungen in die Richtlinie für Anmeldeverfahren übernehmen und die Umstellung abschliessen.'
-schritte:
-  - 'Festhalten, welche Verfahren die alten Einstellungen für mehrstufige Anmeldung und Kennwortrücksetzung erlauben.'
-  - 'Nur die gewünschten Verfahren unter «Entra ID > Authentication methods > Policies» einschalten und mit einer Testgruppe prüfen.'
-  - 'Die Verfahren in den alten Einstellungen ausschalten und die Umstellung auf «Migration Complete» stellen.'
-risiko: 'Wer nur ein Verfahren registriert hat, das danach fehlt, kann sich nicht mehr anmelden. Vorher auswerten, wer welches Verfahren nutzt.'
-pruefbefehl: 'Get-MgPolicyAuthenticationMethodPolicy | Select-Object PolicyMigrationState'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
 stand_der_quelle: 2026-11-16

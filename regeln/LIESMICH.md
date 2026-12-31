@@ -2,7 +2,7 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 19 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `zustand/` 5 Regeln zum Zustand der Systeme, `ad/` 15 Regeln zu Active Directory, `entra/` 19 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: FSL-004, FSL-005 und VER-001 (28.12.2026). Geändert und **bestätigt** (Guy, 31.12.2026): DEF-003, DEF-020, FSL-014 und FSL-015
 - 6 neue Regeln zu Defender, DEF-021 bis 026: **bestätigt** (Guy, 31.12.2026)
@@ -14,7 +14,9 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - Geändert mit Stand 0.18 und **bestätigt** (Guy, 31.12.2026): EVT-022 und EVT-122 zählen auch 7031, EVT-032 und EVT-132 auch 8192 und 8194 samt neuer Massnahme, EVT-143 nennt das Wartungsfenster, FSL-013 nimmt ohne gesetzten Wert «vhd» an
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
 - 19 neue Regeln mit Stand 0.19 (31.12.2026), DEF-027 bis 030, FSL-016 bis 019, ENT-017 bis 019, EVT-028, 029, 033, 034 und die Gegenstücke 128, 129, 133, 134: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**. EVT-026 und EVT-126 zählen neu auch Ntfs 98, ebenso **offen**
-- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
+- 5 neue Regeln mit Stand 0.20 (31.12.2026), SYS-001 bis 005: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
+- Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
+- Mit Stand 0.21 stehen Schritte, Prüfbefehl und Risiko nicht mehr in den Regeln, sondern in den Anleitungen, siehe `anleitungen/LIESMICH.md`. Grundlage sind die am 31.12.2026 bestätigten Schritte
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
@@ -39,6 +41,10 @@ Weitere Grenzen:
 - VER-003 bis 005 gelten nur für das Produkt O365ProPlusRetail.
 - VER-004 ergibt ohne gesetzten Wert «nicht prüfbar». Eine Richtlinie liest der Sammler dafür nicht.
 - VER-005 lässt Windows Server 2016 aus: Office bleibt dort auf Version 2602 und erhält Sicherheitsupdates.
+- SYS-001 bis 005 lesen Zahlen, die die App aus dem Bereich `zustand` rechnet, siehe `Regeln/Zustand.cs`. Freier Platz wird abgerundet, Belegung aufgerundet. Alle zeigen einen Moment, keinen Verlauf. ZIP von Sammlern vor 1.16 ergeben «nicht prüfbar».
+- SYS-002, SYS-004 und SYS-005 nutzen Erfahrungswerte von fleXunite: 10 % frei, 60 Sekunden und 90 % Belegung. Microsoft nennt 10 bis 15 % für das Laufwerk von Windows, 5 Minuten für Kerberos und 90 % nur zusammen mit einem weiteren Messwert.
+- SYS-003 zählt Windows Update und Windows-Komponenten. Dateien, die beim nächsten Start umbenannt werden, zählt sie nicht: Virenschutz und Installationen melden das laufend.
+- SYS-005 gilt nur bei fester Grösse der Auslagerungsdatei. Eine von Windows verwaltete Datei wächst.
 - AD-003 und AD-005 folgen dem strengen Wortlaut von Microsoft. Fast jede Umgebung fällt hier auf.
 - AD-010: Dass jeder Benutzer ein Ticket anfordern kann, steht nicht auf der genannten Seite. Sie empfiehlt nur, den Dienstprinzipalnamen zu entfernen.
 - AD-012 zählt Dienstkonten mit, weil sie sich nicht sicher erkennen lassen. Das Verzeichnis führt die letzte Anmeldung verzögert nach, darum meldet der Sammler Konten erst nach 104 Tagen (90 und 14).
@@ -66,7 +72,7 @@ Weitere Grenzen:
 ```yaml
 id: FSL-001
 titel: Kurzer Titel der Regel
-bereich: fslogix            # fslogix | defender | version | ereignis | ad | entra
+bereich: fslogix            # fslogix | defender | version | zustand | ereignis | ad | entra
 gilt_fuer: citrix-worker    # citrix-worker | server | verwaltungsserver | entra-id
 pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
 vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl | fehlt_muster | nur_muster | enthaelt_muster
@@ -79,9 +85,6 @@ stand_der_quelle: 2026-12-26
 
 # Wahlfrei
 einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
-schritte: [Erster Schritt., Zweiter Schritt.]   # 2 bis 4 Schritte, stehen im Befund statt der Massnahme. Berichte zeigen weiter die Massnahme
-pruefbefehl: (Get-MpPreference).ExclusionPath    # PowerShell, darf nur lesen
-risiko: Was die Änderung stören kann, in einem Satz
 aufwand: klein              # klein | mittel | gross, Erfahrungswert fleXunite. Ohne Angabe zählt mittel für die Reihenfolge
 anzeige:                    # Name der Einstellung und Worte für die gelesenen Werte. Der technische Name steht zum Aufklappen
   name: Cloudschutz         # neutral, ohne Behauptung: Er steht auch da, wenn die Regel erfüllt oder nicht prüfbar ist
@@ -100,6 +103,8 @@ nur_wenn:                   # sonst «nicht anwendbar»
   sollwert: PLATZHALTER
   standardwert: 0           # wahlfrei, wie oben. Bei Mustern geht auch «ausser»
 ```
+
+Jede neue Regel braucht eine Anleitung unter `anleitungen/`, siehe dort. `schritte`, `pruefbefehl` und `risiko` liest die App weiter, mitgelieferte Regeln nutzen sie nicht mehr: Beides steht in der Anleitung.
 
 Jede neue Regel braucht einen Eintrag in `listen/aufgaben.yaml`: Er sagt, mit welcher Aufgabe der Befund erledigt ist. Ein Test prüft das.
 

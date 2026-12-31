@@ -67,11 +67,6 @@ anzeige:
 schwere: mittel
 begruendung: Auf Workern mit vielen Benutzern bremst eine Prüfung alle Sitzungen. Microsoft empfiehlt für virtuelle Desktops höchstens 50 Prozent. Der Wert 0 schaltet die Begrenzung aus.
 massnahme: Richtlinie «Specify the maximum percentage of CPU utilization during a scan» auf 50 stellen.
-schritte:
-  - '«Specify the maximum percentage of CPU utilization during a scan» unter «Windows-Komponenten > Microsoft Defender Antivirus > Scan» auf 50 stellen.'
-  - 'Prüfen, wann die geplante Prüfung läuft, und sie ausserhalb der Arbeitszeit einplanen.'
-risiko: 'Geplante Prüfungen dauern länger.'
-pruefbefehl: 'Get-MpPreference | Select-Object ScanAvgCPULoadFactor, ScanScheduleDay, ScanScheduleTime'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02

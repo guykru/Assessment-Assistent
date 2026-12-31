@@ -58,13 +58,6 @@ anzeige:
 schwere: tief
 begruendung: Ohne Pfad gilt der Ausschluss laut Microsoft für jedes Programm mit diesem Namen, egal woher es startet, auch von Wechseldatenträgern. Schadsoftware muss nur gleich heissen.
 massnahme: Ausschluss mit dem vollen Pfad des Programms neu setzen und den Eintrag ohne Pfad entfernen. Programme von Windows und Office gar nicht ausschliessen.
-schritte:
-  - 'Auf einem System nachsehen, wo das Programm liegt, und klären, ob der Ausschluss noch nötig ist.'
-  - 'Den Eintrag dort ändern, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Process Exclusions».'
-  - 'Den Eintrag mit dem vollen Pfad neu setzen und den Eintrag ohne Pfad entfernen.'
-  - 'Mit der Fachanwendung prüfen, ob sie gleich schnell läuft.'
-risiko: 'Liegt das Programm auf einem System an einem anderen Ort, wirkt der Ausschluss dort nicht mehr. Vorher alle Orte sammeln.'
-pruefbefehl: '(Get-MpPreference).ExclusionProcess'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-exclusions-overview
 stand_der_quelle: 2026-12-29

@@ -28,12 +28,6 @@ anzeige:
 schwere: mittel
 begruendung: Schadsoftware kann sich über WMI-Ereignisse dauerhaft festsetzen, ohne eine Datei abzulegen. Die Regel verhindert das. Sie gehört zu den Standardregeln von Microsoft.
 massnahme: Regel «Block persistence through WMI event subscription» zuerst auf «Audit», danach auf «Block» stellen. Mit Configuration Manager vorher ausgiebig testen.
-schritte:
-  - 'Die Regel «Block persistence through WMI event subscription» zuerst auf «Audit» stellen, mit der Kennung e6db77e5-3df2-4cf1-b95a-636979351e5b.'
-  - 'Klären, ob die Systeme mit Configuration Manager verwaltet sind. Dessen Client nutzt WMI stark, Microsoft rät dort zu ausgiebigen Tests.'
-  - 'Einige Tage auswerten, welche Programme betroffen wären, danach auf «Block» stellen.'
-risiko: 'Verwaltung und Überwachung, die WMI nutzen, können gestört werden, besonders der Client von Configuration Manager.'
-pruefbefehl: 'Get-MpPreference | Select-Object AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
 stand_der_quelle: 2026-12-19

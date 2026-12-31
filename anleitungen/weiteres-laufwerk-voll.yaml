@@ -1,0 +1,45 @@
+id: weiteres-laufwerk-voll
+regeln: [SYS-002]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/how-to-determine-the-appropriate-page-file-size-for-64-bit-versions-of-windows
+    stand_der_quelle: 2026-12-22
+  - adresse: https://learn.microsoft.com/en-us/windows-server/storage/disk-management/extend-a-basic-volume
+    stand_der_quelle: 2026-10-27
+schritte:
+  - id: platz
+    phase: vorbereiten
+    titel: Den freien Platz ansehen
+    befehl: Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID, Size, FreeSpace
+    art: liest
+  - id: zweck
+    phase: vorbereiten
+    titel: Klären, wofür das Laufwerk da ist
+    text: Auslagerungsdatei, Protokolle, Zwischenspeicher oder der Schreibpuffer von Citrix Provisioning.
+  - id: puffer
+    phase: beheben
+    titel: Einen vollen Schreibpuffer mit einem Neustart leeren
+    text: Den Worker vorher in den Wartungsmodus setzen und warten, bis alle Sitzungen beendet sind. Ist es kein Schreibpuffer, den Schritt nur abhaken.
+    risiko: Der Neustart beendet die Sitzungen. Den Schreibpuffer nie von Hand löschen.
+    rueckweg: keiner
+  - id: bereinigen
+    phase: beheben
+    titel: Sonst nicht mehr gebrauchte Dateien entfernen
+    risiko: Gelöschte Dateien sind weg. Vorher klären, ob sie noch jemand braucht.
+    rueckweg: keiner
+  - id: vergroessern
+    phase: beheben
+    titel: Reicht das nicht, das Laufwerk vergrössern
+    text: Zuerst die virtuelle Festplatte im Hypervisor vergrössern. Reicht der Platz schon, den Schritt nur abhaken.
+    punkte:
+      - Die Datenträgerverwaltung öffnen.
+      - Mit der rechten Maustaste auf das Laufwerk klicken und «Volume erweitern» wählen. Der freie Bereich muss direkt dahinter liegen.
+    risiko: Eine vergrösserte Festplatte lässt sich kaum wieder verkleinern. Vorher eine Sicherung anlegen.
+    rueckweg: Die Sicherung wiederherstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den freien Platz nach einigen Tagen prüfen
+    text: An einem Tag mit üblicher Last.
+    befehl: Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID, Size, FreeSpace
+    art: liest
+    erwartet: Mindestens 10 Prozent frei (Erfahrungswert fleXunite).

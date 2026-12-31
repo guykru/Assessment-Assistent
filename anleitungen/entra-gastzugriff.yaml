@@ -1,0 +1,26 @@
+id: entra-gastzugriff
+regeln: [ENT-014]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/external-id/external-collaboration-settings-configure
+    stand_der_quelle: 2026-12-03
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions
+    stand_der_quelle: 2026-12-09
+schritte:
+  - id: teams
+    phase: vorbereiten
+    titel: Klären, ob Gäste in gemeinsamen Teams die Mitglieder sehen müssen
+    text: Ist das nötig, den Befund mit dieser Begründung akzeptieren.
+  - id: aendern
+    phase: beheben
+    titel: Die strengste Stufe wählen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «External Identity Provider Administrator».
+    punkte:
+      - «Entra ID > External Identities > External collaboration settings» öffnen.
+      - Unter «Guest user access» «Guest user access is restricted to properties and memberships of their own directory objects» wählen und speichern.
+    risiko: Gäste sehen die übrigen Mitglieder von Gruppen und Teams nicht mehr überall.
+    rueckweg: Am selben Ort die frühere Stufe wieder wählen.
+  - id: testgast
+    phase: pruefen
+    titel: Mit einem Testgast Teams und SharePoint prüfen
+    erwartet: Der Gast erreicht seine Teams und Dateien.

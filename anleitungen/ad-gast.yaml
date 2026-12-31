@@ -1,0 +1,37 @@
+id: ad-gast
+regeln: [AD-013]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/get-aduser?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/disable-adaccount?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/activedirectory/enable-adaccount?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: benutzung
+    phase: vorbereiten
+    titel: Klären, ob eine alte Freigabe oder ein Drucker das Konto Gast benutzt
+    text: Solche Geräte melden sich ohne eigenes Konto an.
+  - id: deaktivieren
+    phase: beheben
+    titel: Das Konto Gast deaktivieren
+    befehl: Disable-ADAccount -Identity ((Get-ADDomain).DomainSID.Value + "-501")
+    art: aendert
+    risiko: Freigaben oder Geräte, die ohne Anmeldung benutzt werden, sind danach nicht mehr erreichbar.
+    rueckweg: Das Konto mit «Enable-ADAccount» wieder einschalten.
+  - id: richtlinie
+    phase: pruefen
+    titel: Prüfen, ob eine Gruppenrichtlinie das Konto wieder einschaltet
+    text: Auf einem Domänencontroller. In der Datei unter den Sicherheitsoptionen nach dem Status des Gastkontos suchen.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+    erwartet: Keine Richtlinie schaltet das Konto ein.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Zustand am nächsten Tag prüfen
+    befehl: Get-ADUser -Identity ((Get-ADDomain).DomainSID.Value + "-501") | Select-Object SamAccountName, Enabled
+    art: liest
+    erwartet: Enabled «False».

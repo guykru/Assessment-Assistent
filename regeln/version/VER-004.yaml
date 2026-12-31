@@ -16,12 +16,6 @@ anzeige:
 schwere: mittel
 begruendung: Melden sich mehrere Benutzer mit eigenem Konto am selben Computer an, verlangt Microsoft diese Art der Aktivierung.
 massnahme: SharedComputerLicensing auf 1 stellen, am besten in der Konfiguration des Office Deployment Tool. Bei fest zugeteilten Desktops ist die Einstellung nicht nötig.
-schritte:
-  - 'Prüfen, ob die Lizenzen der Benutzer diese Aktivierung erlauben, zum Beispiel Microsoft 365 E3 oder Business Premium. Business Standard reicht laut Microsoft nicht.'
-  - 'SharedComputerLicensing im Image auf 1 stellen, mit dem Office Deployment Tool oder der Richtlinie «Use shared computer activation».'
-  - 'Das Image neu starten. War Office darin schon aktiviert, die Aktivierung vorher zurücksetzen.'
-risiko: 'Benutzer ohne passende Lizenz können Office danach nur eingeschränkt nutzen.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration | Select-Object SharedComputerLicensing'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/licensing-activation/overview-shared-computer-activation
 stand_der_quelle: 2026-12-03

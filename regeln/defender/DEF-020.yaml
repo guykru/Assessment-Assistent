@@ -24,13 +24,6 @@ anzeige:
 schwere: mittel
 begruendung: Die Regel verhindert, dass Programme bekannte verwundbare Treiber ablegen. Sie gehört zu den drei Standardregeln von Microsoft. Auf der Stufe «Audit» protokolliert sie nur, auf «Warn» kann der Benutzer die Sperre umgehen.
 massnahme: Regel «Block abuse of exploited vulnerable signed drivers» auf «Block» stellen. Zuerst auf «Audit» prüfen, ob ein benötigtes Programm betroffen ist. Windows Server 2012 R2 braucht dafür das neue Paket von Defender for Endpoint («modern unified solution»).
-schritte:
-  - 'Die Regel «Block abuse of exploited vulnerable signed drivers» zuerst auf «Audit» stellen, mit der Kennung 56a863a9-875e-4185-98a7-b882c64b5ce5.'
-  - 'Windows Server 2012 R2 braucht dafür das neue Paket von Defender for Endpoint («modern unified solution»). Fehlt es, zuerst installieren.'
-  - 'Einige Tage auswerten, ob ein benötigtes Programm einen betroffenen Treiber ablegt, zum Beispiel Werkzeuge für Hardware oder Monitoring.'
-  - 'Für solche Programme eine neuere Version suchen und die Regel danach auf «Block» stellen.'
-risiko: 'Installationen mit einem betroffenen Treiber scheitern. Schon vorhandene Treiber blockiert die Regel nicht.'
-pruefbefehl: 'Get-MpPreference | Select-Object AttackSurfaceReductionRules_Ids, AttackSurfaceReductionRules_Actions'
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/attack-surface-reduction-rules-reference
 stand_der_quelle: 2026-12-19

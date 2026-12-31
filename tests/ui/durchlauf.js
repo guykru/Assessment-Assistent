@@ -1099,6 +1099,12 @@ async function durchlauf(page, app) {
   await page.getByRole('heading', { level: 2, name: 'Konten in den Operatoren-Gruppen' }).waitFor();
   await page.goBack();
   await befundkarte.getByText('3 Konten betroffen').waitFor();
+  // Konten stehen im Befehl der Anleitung, mit Auswahl
+  const entfernen = befundkarte.getByRole('listitem', { name: 'Den Namen vom alten Konto entfernen' });
+  assert.match(await entfernen.getByLabel('Befehl', { exact: true }).innerText(), /^Set-ADUser -Identity 'a\.beispiel\.adm' -ServicePrincipalNames @\{Remove= <Dienstprinzipalname/);
+  await entfernen.getByRole('combobox').selectOption('svc-sql-muster');
+  await entfernen.getByLabel(/^Dienstprinzipalname/).fill('MSSQLSvc/muster:1433');
+  assert.equal(await entfernen.getByLabel('Befehl', { exact: true }).innerText(), "Set-ADUser -Identity 'svc-sql-muster' -ServicePrincipalNames @{Remove= 'MSSQLSvc/muster:1433' }");
   await bild('demo-befund-konten');
   await schmal('demo-befund-konten');
   await befunde().filter({ hasText: 'ohne Anmeldung seit 90 Tagen' }).click();
@@ -1266,6 +1272,39 @@ async function durchlauf(page, app) {
   await befunde().filter({ hasText: 'Outlook stürzt ab' }).click();
   await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
 
+  // Zustand der Systeme: vom Absturz zum vollen Laufwerk und zurück
+  const auffaellig = befundkarte.locator('.verdacht').filter({ hasText: 'Auffällig an CTX-W003 beim Lesen' });
+  if (!await auffaellig.isVisible()) await befundkarte.getByText('Auswertung der App').click();
+  await auffaellig.getByText('Laufwerk C hatte nur noch 2 % frei.').waitFor();
+  await auffaellig.getByText('Die Auslagerungsdatei war seit dem letzten Start bis 96 % belegt.').waitFor();
+  await auffaellig.getByText('Auf dem einzigen Worker ohne diesen Absturz ist beides unauffällig. Gelesen am 26.12.2026 um 09:02, ein Moment und kein Verlauf. Wie es im Moment des Absturzes war, ist nicht bekannt.').waitFor();
+  await auffaellig.scrollIntoViewIfNeeded();
+  await bild('demo-zustandshinweis');
+  await auffaellig.getByRole('link', { name: 'Befund ansehen' }).first().click();
+  await page.getByRole('heading', { level: 2, name: 'Laufwerk C ist fast voll' }).waitFor();
+  await befundkarte.getByText('Gelesen zwischen 26.12.2026 um 09:02 und 26.12.2026 um 09:31, je System ein Moment und kein Verlauf.').waitFor();
+  const platz = befundkarte.getByRole('table', { name: 'Zustand der Systeme' });
+  assert.match(await platz.getByRole('row').nth(1).innerText(), /^CTX-W003\s+Worker\s+2 %, 3,8 von 127 GB\s+mindestens 10 %$/);
+  const breitenpruefung = async datei => {
+    await bild(datei);
+    for (const breite of [560, 960]) {
+      await page.setViewportSize({ width: breite, height: 800 });
+      assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0], `${datei} bei Breite ${breite}`);
+    }
+    await schmal(datei);
+  };
+  await breitenpruefung('demo-befund-laufwerk');
+  await befunde().filter({ hasText: 'Uhrzeit weicht ab' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Uhrzeit weicht ab' }).waitFor();
+  await befundkarte.getByText('geht 73 Sekunden nach').waitFor();
+  await breitenpruefung('demo-befund-uhr');
+  await befunde().filter({ hasText: 'Neustart steht aus' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Neustart steht aus' }).waitFor();
+  await breitenpruefung('demo-befund-neustart-steht-aus');
+  await befunde().filter({ hasText: 'Laufwerk C ist fast voll' }).click();
+  await befundkarte.getByRole('link', { name: 'Outlook stürzt ab' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
+
   // Nachgestellte Antworten: was die Demo nicht enthält
   await page.route('**/ki-analysen/*', async r => r.fulfill({ json: { ...await (await r.fetch()).json(), analyse: null } })); // Sie klappte die Auswertung zu
   const nachgestellt = async (aendern, status) => {
@@ -1291,6 +1330,16 @@ async function durchlauf(page, app) {
   await befundkarte.getByText('Alle Zeitpunkte: 21.12. 11:30 · 18.12. 16:54 · 14.12. 08:15').first().waitFor();
   await bild('befund-bluescreen');
   await schmal('befund-bluescreen');
+
+  // Namen aus dem ZIP bleiben Text, auch beim Zustand
+  const wieHtml = '<img src=z onerror=alert(9)>';
+  await nachgestellt(x => ({ titel: 'Ein weiteres Laufwerk ist fast voll', codeart: null, status: 'Abweichend', sollWorte: 'mindestens 10 %', name: 'Freier Platz', zustandsbezug: null, zustandBei: [{ regelId: 'SYS-X', titel: wieHtml }],
+    regel: { ...x.regel, bereich: 'zustand', ereignis: null, erfahrungswert: true, schritte: ['Erfundener Schritt.'], pruefung: { pfade: ['zustand/Andere/FreiProzent'], vergleich: 'Mindestens', sollwerte: ['10'] } },
+    einzeln: [{ system: wieHtml, status: 'Abweichend', gelesen: '4', gelesenWorte: '4 %', grund: '' }, { system: 'CTX-W002', status: 'NichtPruefbar', gelesen: '', gelesenWorte: '', grund: `Laufwerk ${wieHtml} gesperrt` }],
+    zustand: { von: '2026-12-26T09:00:00', bis: '2026-12-26T09:00:00', uhren: [], laufwerke: [{ system: wieHtml, laufwerk: wieHtml, groesseMB: 102400, freiMB: 4100, freiProzent: 4 }] } }), 'Abweichend');
+  assert.equal(await befundkarte.getByText(wieHtml).count(), 4, 'System, Laufwerk, Grund und Verweis stehen als Text da');
+  assert.equal(await befundkarte.locator('img').count(), 0);
+  await breitenpruefung('befund-weiteres-laufwerk');
 
   const ruhig = { titel: 'Bluescreen', codeart: 'bluescreen', eingrenzung: null, auffaellig: [], vorkommen: null, gelesen: 'kein Ereignis', betroffen: 0 };
   await nachgestellt(x => ({ ...ruhig, status: 'Erfuellt', grund: '', einzeln: [{ system: 'CTX-W001', status: 'Erfuellt', gelesen: 'kein Ereignis', grund: '' }], lesestand: { protokolle: ['System'], systeme: [system('CTX-W001', 14)] } }), 'Erfuellt');
