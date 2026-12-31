@@ -13,6 +13,7 @@ const SEITEN = [
   [/^\/akte\/(\d+)\/betrieb$/, seiteBetrieb],
   [/^\/akte\/(\d+)\/programme$/, seiteProgramme],
   [/^\/akte\/(\d+)\/systeme$/, seiteSysteme],
+  [/^\/akte\/(\d+)\/ki$/, seiteKi],
   [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
   [/^\/akte\/(\d+)\/verwalten$/, seiteVerwalten],
   [/^\/regeln$/, seiteRegeln],

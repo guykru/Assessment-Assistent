@@ -1,12 +1,13 @@
 // Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
-// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki läuft nur der Teil in ki-analyse.js.
+// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki laufen nur ki-einstieg.js und ki-analyse.js.
 const { chromium } = require('playwright');
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
-const { kiAnalyse, antwort: analyseantwort } = require('./ki-analyse');
+const { kiAnalyse, antwort: analyseantwort, worker: kiWorker } = require('./ki-analyse');
+const { kiEinstieg } = require('./ki-einstieg');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
@@ -240,7 +241,7 @@ async function durchlauf(page, app) {
   const zuerst = page.getByRole('region', { name: 'Was zuerst tun' });
   await zuerst.getByText(`Mit diesen 3 Aufgaben sind ${erledigt} von ${offene} Befunden erledigt.`).waitFor();
   assert.deepEqual([await zuerst.getByRole('listitem').count(), offene], [3, 4]);
-  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Überblick', 'Befunde 4', 'Systeme 2', 'Bericht', 'Verwalten']);
+  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Überblick', 'Befunde 4', 'Systeme 2', 'KI', 'Bericht', 'Verwalten']);
   await page.getByText('In Bewertung · 2 Worker · Daten vom 26.12.2026').waitFor();
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'Defender' }).getByRole('cell').allInnerTexts(), ['1', '1', '1', '–', '–']);
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'noch nicht gelesen' }).getByRole('rowheader').allInnerTexts(), ['Versionen', 'Programme', 'Active Directory', 'Entra ID']);
@@ -478,6 +479,7 @@ async function durchlauf(page, app) {
   assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
   await klick('Zustimmung bestätigen');
   await bild('ki-zustimmung');
+  await page.getByRole('checkbox', { name: 'Unbekannte Ereignisse erklären' }).check();
   await klick('Zustimmung liegt vor');
   await text('Der Kunde hat KI-Hinweisen zugestimmt.');
   await klick('KI-Hinweis holen', page.getByRole('row').filter({ hasText: 'Beispiel-Fachanwendung' }));
@@ -498,7 +500,9 @@ async function durchlauf(page, app) {
   await bild('ki-hinweis');
   await klick('Verwerfen');
   await page.getByText('KI-Vermutung, nicht geprüft').waitFor({ state: 'detached' });
-  await klick('Zustimmung widerrufen');
+  await klick('Zustimmung ändern');
+  await page.getByRole('checkbox', { name: 'Unbekannte Ereignisse erklären' }).uncheck();
+  await klick('Speichern');
   await text('KI-Hinweise sind für diesen Kunden ausgeschaltet.');
 
   // Startseite zeigt den Stand
@@ -1163,6 +1167,21 @@ async function durchlauf(page, app) {
   }
   await schmal('demo-befund-outlook');
 
+  // Der Reiter «KI» zeigt in der Demo alles, sendet aber nichts
+  const adresseBefund = page.url();
+  await reiter('KI');
+  await text('Im Demo-Modus sind Anfragen an die KI gesperrt. Die gezeigten Antworten sind erfunden.');
+  const kiBefunde = page.getByRole('region', { name: 'Befunde analysieren' });
+  assert.equal(await kiBefunde.getByRole('link', { name: 'Ansehen' }).count(), 1);
+  assert.equal(await kiBefunde.getByRole('listitem').count(), 4);
+  await kiBefunde.getByRole('button', { name: /^Alle \d+ Befunde anzeigen$/ }).click();
+  assert.equal(await kiBefunde.getByRole('listitem').count(), Number(/\d+/.exec(await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: /^KI/ }).innerText())[0]));
+  assert.deepEqual([await page.getByRole('link', { name: 'Analysieren' }).count(), await page.getByRole('button', { name: /^(Erklären|Zustimmung)/ }).count()], [0, 0]);
+  await bild('demo-ki');
+  await schmal('demo-ki');
+  await page.goto(adresseBefund);
+  await page.getByRole('heading', { level: 2, name: 'Outlook stürzt ab' }).waitFor();
+
   // Übrige Ereignisse: Ursache aus dem Code, gemeinsame Ursache und genaue Schritte
   const zeige = async (name, datei) => {
     await befunde().filter({ has: page.getByText(name, { exact: true }) }).click();
@@ -1557,13 +1576,15 @@ async function durchlauf(page, app) {
       await page.waitForURL(URL + '/');
       await page.unrouteAll();
       kiAnfragen.length = 0;
-      await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, async n => {
+      const kiBild = async n => {
         if (!process.env.BILDER) return;
         const { width, height } = page.viewportSize();
         await page.setViewportSize({ width, height: 2000 }); // Die Analyse steht unter der Auswertung
         await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') });
         await page.setViewportSize({ width, height });
-      }, halte);
+      };
+      await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
+      await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
     }
     catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);

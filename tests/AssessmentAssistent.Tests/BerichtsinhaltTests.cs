@@ -269,7 +269,7 @@ public sealed class BerichtsinhaltTests : IDisposable
     private long Analyse(bool uebernommen)
     {
         var ki = new KiAnalysen(_test.Db, Satz, new(new Dictionary<string, string>()), new Quellbestand.ErfundeneKi(), new(), new SchluesselImSpeicher { Wert = NachgestellteKi.Schluessel });
-        ki.SetzeZustimmung(_id, true);
+        new KiZustimmungen(_test.Db).Setze(_id, false, true);
         ki.Analysiere(_id, "EVT-001", new HashSet<string>(), ki.Vorschau(_id, "EVT-001", new HashSet<string>()).Pruefsumme, null).GetAwaiter().GetResult();
         var nr = ki.Hole(_id, "EVT-001")!.Id;
         ki.Frage(_id, nr, "Warum?", ki.Fragevorschau(_id, nr, "Warum?").Pruefsumme).GetAwaiter().GetResult();

@@ -42,12 +42,6 @@ public sealed class KiAnalysen(Datenbank db, Regelsatz satz, Namensliste liste, 
     /// <summary>Nur für die erfundenen Beispiele der Demo, deren «Dienst» nichts überträgt.</summary>
     internal bool FuelltDemo { get; init; }
 
-    public void SetzeZustimmung(long akteId, bool erteilt) => db.Schreiben(v =>
-    {
-        if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen && erteilt) throw Abgeschlossen();
-        return v.Fuehre("UPDATE akte SET ki_analyse_erlaubt=$1, ki_analyse_erlaubt_am=$2 WHERE id=$3", erteilt ? 1 : 0, erteilt ? DateTime.UtcNow.AlsText() : null, akteId);
-    });
-
     /// <summary>Ob es zu diesem Befund etwas zu analysieren gibt.</summary>
     public bool Moeglich(long akteId, string regelId) => db.Lesen(v => Befund(v, akteId, regelId) is not null);
 
