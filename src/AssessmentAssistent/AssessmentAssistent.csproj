@@ -39,6 +39,8 @@
     <Content Include="..\..\regeln\**\*.yaml;..\..\regeln\STAND" LinkBase="regeln" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Geprüfte Angaben der Hersteller zu Support-Ende und Ballast. -->
     <Content Include="..\..\listen\*.yaml" LinkBase="listen" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Anleitungen zum Beheben, eine Datei je Anleitung. -->
+    <Content Include="..\..\anleitungen\*.yaml" LinkBase="anleitungen" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Erfundene Kunden und Beispielregeln, nur im Demo-Modus geladen. -->
     <Content Include="..\..\demo\**\*.yaml;..\..\demo\**\*.json;..\..\demo\**\STAND" LinkBase="demo" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Der Sammler für den Kunden, ohne seine Tests. -->

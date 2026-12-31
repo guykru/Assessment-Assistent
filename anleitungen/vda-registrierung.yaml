@@ -1,0 +1,142 @@
+id: vda-registrierung
+regeln: [EVT-050]
+einleitung: Die Ursache steht nicht fest. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Citrix
+quellen:
+  - adresse: https://support.citrix.com/external/article/CTX133769/vda-registration-failure-with-event-id-1.html
+    stand_der_quelle: 2026-12-17
+  - adresse: https://support.citrix.com/external/article/CTX136668/how-to-troubleshoot-virtual-delivery-age.html
+    stand_der_quelle: 2026-12-31
+  - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2411/manage-deployment/vda-registration
+    stand_der_quelle: 2026-12-22
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/test-computersecurechannel?view=powershell-5.1
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/ja-jp/windows-server/networking/windows-time-service/windows-time-service-tools-and-settings
+    stand_der_quelle: 2026-11-26
+schritte:
+  - id: dienst
+    phase: ursache
+    titel: Dienst «Citrix Desktop Service» ansehen
+    befehl: Get-Service -DisplayName 'Citrix Desktop Service'
+    art: liest
+    erwartet: "Status: Running"
+    folgen:
+      - wenn: Running
+        dann: weiter mit dem nächsten Schritt
+      - wenn: Anderer Status
+        dann: Dienst neu starten
+        weiter: dienst-neu-starten
+  - id: controller-liste
+    phase: ursache
+    titel: Eingetragene Delivery Controller ansehen
+    text: Kommen die Controller aus einer Citrix-Richtlinie, steht die Liste unter HKLM:\SOFTWARE\Policies\Citrix\VirtualDesktopAgent.
+    befehl: Get-ItemProperty -Path 'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent' -Name ListOfDDCs
+    art: liest
+    erwartet: Vollständige Namen aller Controller, durch Leerzeichen getrennt. Citrix empfiehlt Namen statt IP-Adressen.
+    folgen:
+      - wenn: Stimmt
+        dann: weiter mit dem nächsten Schritt
+      - wenn: Falsch, und in keiner Richtlinie richtig
+        dann: Controller berichtigen
+        weiter: controller-berichtigen
+  - id: controller-netz
+    phase: ursache
+    titel: Verbindung zum Controller prüfen
+    text: Den Port nennt die Konfiguration des Controllers. Mit WebSocket ist es laut Citrix 443.
+    eingaben:
+      - name: controller
+        text: Name des Controllers
+      - name: port
+        text: Port
+    befehl: Test-NetConnection -ComputerName {controller} -Port {port}
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "True"
+        dann: weiter mit dem nächsten Schritt
+      - wenn: "False"
+        dann: Namensauflösung und Firewall berichtigen
+        weiter: netz-berichtigen
+  - id: globaler-katalog
+    phase: ursache
+    titel: Verbindung zum globalen Katalog prüfen
+    text: Der VDA prüft die eingetragenen Controller über Port 3268 auf einem Domänencontroller.
+    eingaben:
+      - name: domaenencontroller
+        text: Name des Domänencontrollers
+    befehl: Test-NetConnection -ComputerName {domaenencontroller} -Port 3268
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: Namensauflösung und Firewall berichtigen
+        weiter: netz-berichtigen
+  - id: uhrzeit
+    phase: ursache
+    titel: Uhrzeit vergleichen
+    text: Den Befehl auch auf dem Controller ausführen. Erlaubt sind höchstens 5 Minuten Unterschied.
+    befehl: Get-Date
+    art: liest
+    folgen:
+      - wenn: Mehr als 5 Minuten
+        dann: Uhrzeit abgleichen
+        weiter: uhrzeit-abgleichen
+  - id: vertrauen
+    phase: ursache
+    titel: Vertrauensstellung zur Domäne prüfen
+    befehl: Test-ComputerSecureChannel
+    art: liest
+    erwartet: "True"
+    folgen:
+      - wenn: "False"
+        dann: Vertrauensstellung erneuern
+        weiter: vertrauen-erneuern
+  - id: dienst-neu-starten
+    phase: beheben
+    titel: Dienst «Citrix Desktop Service» neu starten
+    befehl: Restart-Service -DisplayName 'Citrix Desktop Service'
+    art: aendert
+    risiko: Der Worker ist kurz nicht registriert und nimmt solange keine neuen Sitzungen an.
+    rueckweg: Nicht nötig, der Dienst läuft danach wieder.
+  - id: controller-berichtigen
+    phase: beheben
+    titel: Controller berichtigen
+    text: Den bisherigen Wert vorher notieren.
+    punkte:
+      - In der Citrix-Richtlinie «Virtual Delivery Agent Settings», Einstellung «Controllers», die vollständigen Namen aller Controller eintragen. Citrix empfiehlt diesen Weg.
+      - Gibt es keine solche Richtlinie, den Wert «ListOfDDCs» im Image berichtigen und die Worker neu bereitstellen.
+      - Den Worker neu starten. Danach registriert er sich neu.
+    risiko: Mit einem falschen Namen registriert sich kein Worker mehr, für den die Richtlinie gilt.
+    rueckweg: Den notierten Wert wieder eintragen und den Worker neu starten.
+  - id: netz-berichtigen
+    phase: beheben
+    titel: Namensauflösung und Firewall berichtigen
+    punkte:
+      - Mit «Resolve-DnsName» und dem Namen des Ziels prüfen, ob die richtige Adresse kommt. Sonst den Eintrag im DNS berichtigen.
+      - Die Firewall zwischen Worker, Controller und Domänencontroller suchen, die den Port sperrt, und ihn freigeben. Für den globalen Katalog ist es Port 3268.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Die Freigabe wieder entfernen.
+  - id: uhrzeit-abgleichen
+    phase: beheben
+    titel: Uhrzeit abgleichen
+    befehl: w32tm /resync
+    art: aendert
+    risiko: Die Uhr springt. Programme, die mit der Zeit rechnen, können das bemerken.
+    rueckweg: keiner
+  - id: vertrauen-erneuern
+    phase: beheben
+    titel: Vertrauensstellung erneuern
+    text: Braucht ein Konto, das Computerkonten zurücksetzen darf. Bei nicht persistenten Workern gehört die Ursache ins Image oder in die Bereitstellung.
+    befehl: Test-ComputerSecureChannel -Repair -Credential (Get-Credential)
+    art: aendert
+    risiko: Gelingt es nicht, bleibt die Anmeldung mit Domänenkonten an diesem Worker gestört. Ein lokales Administratorkonto bereithalten.
+    rueckweg: keiner
+  - id: registrierung
+    phase: pruefen
+    titel: Registrierung prüfen
+    text: Der VDA versucht es laut Citrix etwa alle zwei Minuten erneut. Danach in Studio nachsehen und dasselbe auf den übrigen betroffenen Workern prüfen.
+    erwartet: Der Worker steht in Studio als registriert.
+    folgen:
+      - wenn: Noch nicht registriert
+        dann: Dienst neu starten
+        weiter: dienst-neu-starten

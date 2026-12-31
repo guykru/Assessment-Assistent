@@ -1,0 +1,73 @@
+id: bluescreen
+regeln: [EVT-021, EVT-121]
+einleitung: "Die Bedeutung des Stoppcodes steht in der Auswertung der App. Laut Microsoft steckt oft eine Neuerung dahinter: Treiber, Programm oder Update. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen."
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs
+    stand_der_quelle: 2026-12-23
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/event-id-41-restart
+    stand_der_quelle: 2026-12-30
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: stoppcode
+    phase: ursache
+    titel: Stoppcode und Zeitpunkt ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] and EventID=1001]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Bei allen Bluescreens derselbe Stoppcode, dazu der Pfad zum Speicherabbild.
+  - id: davor
+    phase: ursache
+    titel: Neue Treiber und Updates suchen
+    text: 7045 steht für einen neu installierten Dienst oder Treiber, 19 für ein installiertes Update.
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Service Control Manager' or @Name='Microsoft-Windows-WindowsUpdateClient'] and (EventID=19 or EventID=7045)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag kurz vor dem ersten Bluescreen.
+    folgen:
+      - wenn: Eintrag kurz davor
+        dann: Treiber oder Update zurücknehmen
+        weiter: treiber
+      - wenn: Nichts Neues
+        dann: Speicherabbild auswerten
+        weiter: abbild
+  - id: verbreitung
+    phase: ursache
+    titel: Verbreitung prüfen
+    text: Trifft es alle Worker, liegt es eher an Software. Trifft es einen, eher an seinem Host oder an der Hardware (Erfahrungswert fleXunite).
+  - id: treiber
+    phase: beheben
+    titel: Treiber oder Update zurücknehmen
+    punkte:
+      - Den verdächtigen Treiber entfernen oder auf die vorherige Version setzen, ebenso ein verdächtiges Update.
+      - Prüfen, ob die Bluescreens ausbleiben. Danach beim Hersteller nach einer berichtigten Version suchen.
+    risiko: Mit einem Sicherheitsupdate fällt auch dessen Schutz weg. Nur bis zur Klärung.
+    rueckweg: Treiber oder Update wieder installieren.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: abbild
+    phase: beheben
+    titel: Speicherabbild auswerten
+    text: Der Pfad steht im Ereignis, meist C:\Windows\MEMORY.DMP.
+    punkte:
+      - Das Speicherabbild auf ein geschütztes Laufwerk kopieren. Es enthält Daten aus dem Arbeitsspeicher.
+      - Mit WinDbg den verursachenden Treiber suchen oder einen Fall bei Microsoft eröffnen.
+    risiko: Wer das Speicherabbild erhält, sieht auch Daten der Benutzer.
+    rueckweg: Die Kopie nach der Auswertung löschen.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-WER-SystemErrorReporting'] and EventID=1001]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
+    folgen:
+      - wenn: Kommt wieder
+        dann: Speicherabbild auswerten
+        weiter: abbild

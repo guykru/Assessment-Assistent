@@ -148,4 +148,31 @@ CREATE TABLE IF NOT EXISTS ki_frage(
   modell TEXT NOT NULL,
   am TEXT NOT NULL);
 
-PRAGMA user_version = 10;
+-- Wie weit der Berater mit einer Anleitung ist. Hängt an der Regel und übersteht wie «bearbeitung» neue Bewertungen und Importe.
+CREATE TABLE IF NOT EXISTS behebung(
+  akte_id INTEGER NOT NULL REFERENCES akte(id) ON DELETE CASCADE,
+  regel_id TEXT NOT NULL,
+  begonnen TEXT NOT NULL,
+  PRIMARY KEY(akte_id, regel_id));
+
+CREATE TABLE IF NOT EXISTS behebung_schritt(
+  akte_id INTEGER NOT NULL,
+  regel_id TEXT NOT NULL,
+  schritt TEXT NOT NULL,                  -- Kennung aus der Anleitung
+  am TEXT NOT NULL,
+  PRIMARY KEY(akte_id, regel_id, schritt),
+  FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
+
+-- Was beim ersten Häkchen galt. Die Prüfsumme statt der Nummer des Imports: Ersetzt ein neues ZIP den Import, gibt es die Nummer nicht mehr.
+CREATE TABLE IF NOT EXISTS behebung_vorher(
+  akte_id INTEGER NOT NULL,
+  regel_id TEXT NOT NULL,
+  system TEXT NOT NULL,
+  rolle TEXT NOT NULL,
+  wert TEXT NOT NULL,                     -- bei Ereignissen und Konten nur die Anzahl
+  gelesen TEXT NOT NULL,
+  import_sha256 TEXT NOT NULL,
+  PRIMARY KEY(akte_id, regel_id, system, rolle),
+  FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
+
+PRAGMA user_version = 11;

@@ -1,4 +1,5 @@
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Anleitungen;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Import;
@@ -24,12 +25,13 @@ public static class BefundApi
         akte.MapDelete("/befunde/{regelId}/akzeptiert", (long id, string regelId, Bearbeitungen b) => Erledigt(() => b.AkzeptierenAufheben(id, regelId)));
         akte.MapPut("/auswahl", (long id, AuswahlEingabe e, Bearbeitungen b) => Erledigt(() => b.Waehlen(id, e.RegelIds ?? [])));
 
-        app.MapGet("/api/regeln", (Regelsatz satz, Listen listen, Einstellungen einstellungen) => new
+        app.MapGet("/api/regeln", (Regelsatz satz, Listen listen, Anleitungssatz anleitungen, Einstellungen einstellungen) => new
         {
             satz.Stand,
             Anzahl = satz.Regeln.Count,
             Veraltet = RegelLader.Veraltet(satz, DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage)
-                .Concat(listen.Veraltet(DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage)),
+                .Concat(listen.Veraltet(DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage))
+                .Concat(anleitungen.Veraltet(DateOnly.FromDateTime(DateTime.Now), einstellungen.Lesen().WarnfristTage)),
             einstellungen.Lesen().WarnfristTage,
             satz.Fehler,
             Regeln = satz.Regeln.Select(r => new
@@ -56,7 +58,7 @@ public static class BefundApi
     ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
-        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen, Regelsatz satz)
+        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen, Regelsatz satz, Anleitungssatz anleitungen, Behebungen behebungen)
     {
         var akte = akten.Hole(id);
         var daten = importe.Daten(id);
@@ -66,6 +68,7 @@ public static class BefundApi
         var heutige = satz.Regeln.ToDictionary(r => r.Id);
         var stand = alle.ToDictionary(b => b.Ergebnis.Regel.Id, b => b);
         var aufgaben = Aufgaben.Aus(alle, listen.Aufgaben);
+        var begonnen = behebungen.Alle(id);
         var konten = Kontenbefunde.Rechne([.. alle.Select(b => b.Ergebnis)]);
         return new
         {
@@ -96,6 +99,7 @@ public static class BefundApi
                         Ursache = Codeart(b.Ergebnis.Regel) is { } art ? Code(b.Ergebnis.Regel, art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),
                     Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, (art, code) => Code(b.Ergebnis.Regel, art, code), stand) : null,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
+                    Anleitungsbild.Zu(b, anleitungen, listen, stand, begonnen.GetValueOrDefault(b.Ergebnis.Regel.Id))?.Fortschritt,
                 }),
         };
     }

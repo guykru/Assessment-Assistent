@@ -1,0 +1,59 @@
+id: datentraeger-wiederholt
+regeln: [EVT-025, EVT-125]
+einleitung: Laut Microsoft ist der Speicher überlastet, Anfragen laufen in eine Zeitüberschreitung. Die Ursache liegt meist beim Speichersystem, nicht im Worker. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
+    stand_der_quelle: 2026-11-12
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Laufwerk und Zeitpunkte ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='disk'] and EventID=153]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Welcher Datenträger betroffen ist und zu welchen Zeiten.
+  - id: gleichzeitig
+    phase: ursache
+    titel: Mit anderen Systemen vergleichen
+    text: Trifft es mehrere Worker zur gleichen Zeit, liegt es am gemeinsamen Speicher. Nach Sicherungen, Virenscans und Updates zu dieser Zeit suchen (Erfahrungswert fleXunite).
+    folgen:
+      - wenn: Sicherung oder Scan zur gleichen Zeit
+        dann: Last verteilen
+        weiter: last
+  - id: leistung
+    phase: ursache
+    titel: Last auf dem Speicher messen
+    text: In der Leistungsüberwachung von Windows und beim Speichersystem ansehen, wie sich die Zugriffe verteilen.
+    folgen:
+      - wenn: Überlastet
+        dann: Last verteilen
+        weiter: last
+      - wenn: Nicht überlastet
+        dann: Drosselung und Pfade prüfen
+        weiter: pfade
+  - id: last
+    phase: beheben
+    titel: Last verteilen
+    punkte:
+      - Laufwerke mit viel Last auf mehrere Controller verteilen.
+      - Sicherungen und Scans zeitlich verschieben.
+    risiko: Beim Verschieben eines Laufwerks sind seine Daten kurz nicht erreichbar.
+    rueckweg: Die bisherige Verteilung wieder herstellen.
+  - id: pfade
+    phase: beheben
+    titel: Drosselung und Pfade prüfen
+    punkte:
+      - Eine Drosselung im Hypervisor prüfen, zum Beispiel VMware Storage I/O Control.
+      - Bei iSCSI Kabel und Netzwerkkarten prüfen. Der Verkehr zum Speicher braucht eigene Netzwerkkarten.
+      - Bei mehreren Pfaden (MPIO) prüfen, ob es genug sind und alle stimmen.
+      - Treiber und Firmware von Controller und Speicher aktualisieren.
+    risiko: Eine Änderung an Pfaden oder Firmware kann die Verbindung zum Speicher unterbrechen. Vorher sichern und ein Wartungsfenster nutzen.
+    rueckweg: Die bisherige Einstellung oder Version wieder herstellen.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='disk'] and EventID=153]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

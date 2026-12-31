@@ -1,0 +1,90 @@
+id: programm-absturz
+regeln: [EVT-001, EVT-101]
+einleitung: Das Ereignis nennt Programm, Modul und Fehlercode. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-crashing-behavior
+    stand_der_quelle: 2026-11-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Programm, Modul und Version im Ereignis ansehen
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Application Error'] and EventID=1000]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Bei allen Abstürzen dasselbe fehlerhafte Modul.
+    folgen:
+      - wenn: Modul eines anderen Herstellers
+        dann: Programm und Modul aktualisieren
+        weiter: aktualisieren
+      - wenn: ntdll.dll, kernel32.dll oder kernelbase.dll
+        dann: Diese Module sind laut Microsoft oft nur das Opfer. Weiter mit dem nächsten schritt
+  - id: versionen
+    phase: ursache
+    titel: Versionen vergleichen
+    text: Version des Programms und von Windows mit einem Worker vergleichen, auf dem das Programm nicht abstürzt.
+    erwartet: Überall dieselbe, neuste Version.
+    folgen:
+      - wenn: Verschieden oder veraltet
+        dann: Programm und Modul aktualisieren
+        weiter: aktualisieren
+  - id: virenschutz
+    phase: ursache
+    titel: Virenschutz prüfen
+    text: Microsoft empfiehlt die neuste Version des Virenschutzes und die Ausnahmen, die der Hersteller des Programms verlangt.
+    folgen:
+      - wenn: Veraltet, oder Ausnahmen fehlen
+        dann: Virenschutz berichtigen
+        weiter: virenschutz-berichtigen
+      - wenn: Stimmt
+        dann: Speicherabbild für den Hersteller erstellen
+        weiter: speicherabbild
+  - id: aktualisieren
+    phase: beheben
+    titel: Programm, Modul und Windows aktualisieren
+    punkte:
+      - Das Programm auf die neuste Version bringen, ebenso das genannte Modul, zum Beispiel ein Add-in.
+      - Die Updates von Windows installieren.
+    risiko: Eine neue Version kann sich mit anderen Programmen nicht vertragen. Zuerst auf einem einzelnen Worker testen.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: virenschutz-berichtigen
+    phase: beheben
+    titel: Virenschutz berichtigen
+    punkte:
+      - Den Virenschutz auf die neuste Version bringen.
+      - Nur Ausnahmen eintragen, die der Hersteller des Programms öffentlich nennt.
+    risiko: Jede Ausnahme ist eine Lücke im Schutz. So eng wie möglich fassen.
+    rueckweg: Die Ausnahme wieder entfernen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: speicherabbild
+    phase: beheben
+    titel: Speicherabbild für den Hersteller erstellen
+    text: Nur wenn das Programm trotz Aktualisierung weiter abstürzt.
+    punkte:
+      - In der Registry unter «HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps» einen Schlüssel mit dem Namen des Programms anlegen, zum Beispiel «beispiel.exe».
+      - "Darin eintragen: «DumpFolder» (REG_EXPAND_SZ) mit dem Zielordner, «DumpCount» (REG_DWORD) 10, «DumpType» (REG_DWORD) 2. Der Ordner muss bestehen."
+      - Bei einem Programm mit 32 Bit dasselbe unter «HKLM\SOFTWARE\Wow6432Node\Microsoft\Windows\Windows Error Reporting\LocalDumps».
+      - Den nächsten Absturz abwarten und das Speicherabbild dem Hersteller des Programms geben.
+    risiko: Ein Speicherabbild enthält Daten aus dem Programm und braucht viel Platz. Geschützt ablegen und nur dem Hersteller geben.
+    rueckweg: Den angelegten Schlüssel nach der Untersuchung löschen.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    text: Auf dem Worker mit der Änderung, danach auf den übrigen betroffenen.
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Application Error'] and EventID=1000]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
+    folgen:
+      - wenn: Stürzt weiter ab
+        dann: Speicherabbild für den Hersteller erstellen
+        weiter: speicherabbild

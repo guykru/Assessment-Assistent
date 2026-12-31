@@ -1,0 +1,33 @@
+id: demo-absturz
+regeln: [DEMO-EVT-001]
+einleitung: Erfundenes Beispiel. Die Prüfungen beginnen mit der schnellsten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://example.com/anleitung-absturz
+    stand_der_quelle: 2026-12-26
+schritte:
+  - id: version
+    phase: ursache
+    titel: Version des Programms ansehen
+    text: Mit einem Worker vergleichen, auf dem es nicht abstürzt.
+    befehl: Get-Process | Where-Object ProcessName -like 'outlook*' | Select-Object Path, FileVersion
+    art: liest
+    erwartet: Auf allen Workern dieselbe Version.
+    folgen:
+      - wenn: Dieselbe
+        dann: weiter mit dem nächsten Schritt
+      - wenn: Verschieden
+        dann: Programm aktualisieren
+        weiter: aktualisieren
+  - id: aktualisieren
+    phase: beheben
+    titel: Programm aktualisieren
+    punkte:
+      - Die neuste Version im Image installieren.
+      - Das Image auf einem Worker testen, danach verteilen.
+    risiko: Ein Add-in kann mit der neuen Version nicht mehr laufen.
+    rueckweg: Das vorherige Image wieder zuweisen.
+  - id: beobachten
+    phase: pruefen
+    titel: Einen Tag beobachten
+    erwartet: Kein neuer Absturz auf dem getesteten Worker.

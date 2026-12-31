@@ -1,0 +1,111 @@
+id: gpo-nicht-lesbar
+regeln: [EVT-030, EVT-130]
+einleitung: Laut Microsoft liegt es an der Namensauflösung oder am Netz, an der Verteilung der Dateien zwischen den Domänencontrollern oder am abgeschalteten DFS-Client. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance
+    stand_der_quelle: 2026-12-01
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/service-overview-and-network-port-requirements
+    stand_der_quelle: 2026-12-11
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Domänencontroller, Pfad und Fehlercode ansehen
+    text: Der Fehlercode steht in der Ereignisanzeige auf dem Register «Details».
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-GroupPolicy'] and EventID=1058]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Pfad zur Datei «gpt.ini» und der Name des Domänencontrollers.
+    folgen:
+      - wenn: Fehler 53
+        dann: Der Name lässt sich nicht auflösen, weiter mit dem nächsten Schritt
+      - wenn: Fehler 3
+        dann: Verteilung von SYSVOL prüfen
+        weiter: sysvol
+      - wenn: Fehler 5
+        dann: Leserecht berichtigen
+        weiter: leserecht
+  - id: name
+    phase: ursache
+    titel: Namensauflösung prüfen
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+    befehl: Resolve-DnsName -Name {controller}
+    art: liest
+    erwartet: Die richtige Adresse des Domänencontrollers.
+    folgen:
+      - wenn: Keine oder eine falsche Adresse
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: netz-pruefen
+    phase: ursache
+    titel: Verbindung zur Freigabe prüfen
+    text: Die Freigabe SYSVOL nutzt Port 445.
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+    befehl: Test-NetConnection -ComputerName {controller} -Port 445
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: datei
+    phase: ursache
+    titel: Datei «gpt.ini» öffnen
+    text: Mit dem Benutzer, den das Ereignis nennt. Steht dort «SYSTEM», gilt es für das Konto des Workers.
+    punkte:
+      - Den vollen Pfad aus dem Ereignis im Explorer öffnen.
+      - Dieselbe Datei auch auf einem anderen Domänencontroller öffnen.
+    erwartet: Die Datei öffnet sich auf jedem Domänencontroller.
+    folgen:
+      - wenn: Fehlt auf einem Domänencontroller
+        dann: Verteilung von SYSVOL prüfen
+        weiter: sysvol
+      - wenn: Zugriff verweigert
+        dann: Leserecht berichtigen
+        weiter: leserecht
+  - id: netz
+    phase: beheben
+    titel: DNS und Firewall berichtigen
+    punkte:
+      - Den Worker nur auf DNS-Server der Domäne zeigen lassen.
+      - Zwischen Worker und Domänencontroller Port 445 freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Die bisherigen DNS-Server wieder eintragen, die Freigabe entfernen.
+  - id: sysvol
+    phase: beheben
+    titel: Verteilung von SYSVOL prüfen
+    punkte:
+      - Auf dem Domänencontroller ohne die Datei die Ereignisse der DFS-Replikation ansehen und beheben.
+      - Gibt es die Richtlinie nirgends mehr, ihre Verknüpfung in der Gruppenrichtlinienverwaltung entfernen.
+    risiko: Eine entfernte Verknüpfung wirkt auf alle Systeme in der Organisationseinheit.
+    rueckweg: Die Richtlinie wieder verknüpfen.
+  - id: leserecht
+    phase: beheben
+    titel: Leserecht berichtigen
+    punkte:
+      - In der Gruppenrichtlinienverwaltung bei der Richtlinie unter «Delegierung» nachsehen. Das Computerkonto oder der Benutzer braucht «Lesen».
+      - Das Recht dort ergänzen, nicht direkt an den Dateien.
+    risiko: Wer lesen und übernehmen darf, erhält die Einstellungen. Nur «Lesen» vergeben, wenn die Richtlinie nicht gelten soll.
+    rueckweg: Das ergänzte Recht wieder entfernen.
+  - id: aktualisieren
+    phase: beheben
+    titel: Richtlinien neu anwenden
+    befehl: gpupdate /force
+    art: aendert
+    risiko: Windows wendet alle Richtlinien neu an. Einzelne verlangen eine Abmeldung oder einen Neustart.
+    rueckweg: Nicht nötig, Windows wendet Richtlinien ohnehin regelmässig an.
+  - id: beobachten
+    phase: pruefen
+    titel: Meldung bleibt aus
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-GroupPolicy'] and EventID=1058]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

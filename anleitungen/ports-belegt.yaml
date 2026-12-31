@@ -1,0 +1,58 @@
+id: ports-belegt
+regeln: [EVT-029, EVT-129]
+einleitung: Meist öffnet und schliesst ein Programm zu viele Verbindungen in kurzer Zeit. Die Suche gelingt am besten, während die Störung andauert. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/tcp-ip-port-exhaustion-troubleshooting
+    stand_der_quelle: 2026-11-29
+  - adresse: https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netstat
+    stand_der_quelle: 2026-11-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Zeitpunkte ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Tcpip'] and EventID=4227]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+  - id: verbindungen
+    phase: ursache
+    titel: Programm mit den meisten Verbindungen suchen
+    text: Die Ausgabe nennt zu jeder Verbindung das Programm und seine Nummer (PID). Sie kann einige Minuten dauern.
+    befehl: netstat -anob
+    art: liest
+    erwartet: Kein Programm sticht mit sehr vielen Verbindungen heraus.
+    folgen:
+      - wenn: Ein Programm hat weit mehr Verbindungen als die übrigen
+        dann: Dieses Programm berichtigen
+        weiter: programm
+  - id: programm
+    phase: beheben
+    titel: Das Programm berichtigen
+    punkte:
+      - Prüfen, ob es eine neuere Version gibt.
+      - Dem Hersteller Programm, Version, Zeitpunkte und Anzahl der Verbindungen melden.
+    risiko: Eine neue Version kann sich anders verhalten. Zuerst auf einem einzelnen Worker prüfen.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: neustart
+    phase: beheben
+    titel: Als Überbrückung den Worker neu starten
+    text: Ein Neustart gibt die Ports frei, behebt aber die Ursache nicht. Nur ohne angemeldete Benutzer.
+    risiko: Offene Sitzungen brechen ab, nicht gespeicherte Eingaben gehen verloren.
+    rueckweg: keiner
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Tcpip'] and EventID=4227]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

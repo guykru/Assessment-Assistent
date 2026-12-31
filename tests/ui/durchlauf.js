@@ -1,6 +1,6 @@
 // Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
-// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki laufen nur ki-einstieg.js und ki-analyse.js.
+// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki laufen nur ki-einstieg.js und ki-analyse.js, mit NUR=anleitung nur anleitung.js.
 const { chromium } = require('playwright');
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
@@ -8,6 +8,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 const { kiAnalyse, antwort: analyseantwort, worker: kiWorker } = require('./ki-analyse');
 const { kiEinstieg } = require('./ki-einstieg');
+const { anleitung } = require('./anleitung');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
@@ -1217,11 +1218,13 @@ async function durchlauf(page, app) {
   assert.doesNotMatch(await befundkarte.innerText(), /Worker|Image|Wartungsmodus|Citrix/);
 
   await zeige('Dienst startet nicht', 'demo-befund-dienst');
-  await befundkarte.getByText('Anmeldung des Dienstkontos fehlgeschlagen').waitFor();
-  await befundkarte.getByText('Der Dienst meldet sich beim Start zu spät').waitFor();
+  await befundkarte.getByText('Anmeldung des Dienstkontos fehlgeschlagen', { exact: true }).waitFor();
+  await befundkarte.getByText('Der Dienst meldet sich beim Start zu spät', { exact: true }).waitFor();
   await befundkarte.getByText('Fehler 1069 bei allen 8 Meldungen, auf 3 Workern.').waitFor();
   assert.equal(await befundkarte.getByText('Immer innert 5 Minuten nach einem Start des Workers').count(), 2);
   await befundkarte.getByText('Auf einem Worker in services.msc').waitFor();
+  await befundkarte.getByRole('heading', { name: 'Bekannte Ursache' }).waitFor();
+  assert.equal(await befundkarte.getByRole('heading', { name: 'Nächste Schritte' }).count(), 0); // Sie stehen in der Anleitung
 
   await zeige('Dienst unerwartet beendet', 'demo-befund-muster');
   await befundkarte.locator('.verdacht').getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
@@ -1250,7 +1253,7 @@ async function durchlauf(page, app) {
   const ablauf = befundkarte.getByRole('table', { name: 'Ablauf' });
   assert.match(await ablauf.innerText(), /03:10\s+Worker gestartet[\s\S]*Kein Netz zum Domänencontroller \(NETLOGON 5719\)[\s\S]*03:13\s+VDA kann sich/);
   await befundkarte.getByText('Danach neu lesen. Verschwinden beide Befunde, war es dieselbe Ursache.').waitFor();
-  await befundkarte.getByRole('link', { name: 'Befund «Kein Netz zum Domänencontroller» öffnen' }).click();
+  await befundkarte.getByRole('link', { name: 'Befund «Kein Netz zum Domänencontroller» öffnen' }).first().click();
   await page.getByRole('heading', { level: 2, name: 'Kein Netz zum Domänencontroller' }).waitFor();
 
   await zeige('Schadsoftware erkannt', 'demo-befund-schadsoftware');
@@ -1598,8 +1601,8 @@ async function durchlauf(page, app) {
   let app, browser;
   try {
     await new Promise(r => github.listen(5099, '127.0.0.1', r));
-    const nurKi = process.env.NUR === 'ki', kiDaten = path.join(tmp, 'ki');
-    if (!nurKi) app = await starte(daten, regeln);
+    const nur = process.env.NUR, kiDaten = path.join(tmp, 'ki');
+    if (!nur) app = await starte(daten, regeln);
     browser = await chromium.launch();
     const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'de-CH' })).newPage();
     page.setDefaultTimeout(5000);
@@ -1610,7 +1613,7 @@ async function durchlauf(page, app) {
     alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
     alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html') && r.url() !== 'file://' + path.join(kiDaten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
     try {
-      if (!nurKi) await durchlauf(page, app);
+      if (!nur) await durchlauf(page, app);
       await beende(app);
       // Eine KI-Analyse braucht Regeln zu Ereignissen: dieselbe App mit den mitgelieferten Regeln und leerem Bestand
       app = await starte(kiDaten, path.join(APP, '../../regeln'));
@@ -1626,8 +1629,9 @@ async function durchlauf(page, app) {
         await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') });
         await page.setViewportSize({ width, height });
       };
-      await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
-      await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
+      if (nur !== 'ki') await anleitung(page, URL, kiBild);
+      if (nur !== 'anleitung') await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
+      if (nur !== 'anleitung') await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
     }
     catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);

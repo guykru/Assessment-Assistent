@@ -1,0 +1,137 @@
+// Anleitung im Befund, mit den mitgelieferten Regeln und einem eigenen Bestand. Läuft als Teil von durchlauf.js,
+// allein mit NUR=anleitung node durchlauf.js. Alle Namen sind erfunden.
+const assert = require('assert/strict');
+const { sammlerZip, ereignisse } = require('./zip-erzeugen');
+
+const worker = Anzahl => {
+  const zeiten = Array.from({ length: Math.min(Anzahl, 3) }, (_, i) => `2026-12-26T0${7 - i}:12:00`);
+  return { ereignis: { ...ereignisse([]), Bis: '2026-12-26T18:00:00', Quellen: [{ Quelle: 'Citrix Desktop Service', Protokoll: 'Application', Ids: [1022], Gelesen: true, Grund: '' }],
+    Gruppen: Anzahl ? [{ Quelle: 'Citrix Desktop Service', Id: 1022, Stufe: 'Fehler', Programm: '', Modul: '', Code: '', Textklasse: '', Anzahl, AnzahlBenutzer: 0, Grund: '', Name: '', Datei: '', Einstufung: '', ProgrammVersion: '', ModulVersion: '', Erste: zeiten.at(-1), Letzte: zeiten[0], Zeitpunkte: zeiten }] : [] } };
+};
+
+exports.anleitung = async (page, URL, bild) => {
+  const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
+  const api = async (pfad, methode, data) => { const a = await page.request.fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
+  const { id } = await (await api('akten', 'POST', { name: 'Muster Garten AG' })).json();
+  const antwort = await page.request.post(`${URL}/api/akten/${id}/import`, { data: sammlerZip({ 'CTX-W001': worker(6), 'CTX-W002': worker(0), 'CTX-W003': worker(14) }), headers: { 'Content-Type': 'application/zip' } });
+  assert.ok(antwort.ok(), await antwort.text());
+
+  const befund = page.getByRole('region', { name: 'Befund', exact: true }), teil = befund.getByRole('region', { name: 'Anleitung', exact: true });
+  const feld = name => teil.getByRole('checkbox', { name, exact: true }), eintrag = page.getByRole('list', { name: 'Befunde' }).getByRole('link').filter({ hasText: 'EVT-050' });
+  const oeffne = async () => { await page.goto(`${URL}/#/akte/${id}/befunde?befund=EVT-050`); await page.reload(); await teil.getByRole('progressbar').waitFor(); };
+  const DIENST = 'Dienst «Citrix Desktop Service» ansehen', NEU_STARTEN = 'Dienst «Citrix Desktop Service» neu starten';
+
+  // Vor dem ersten Häkchen: Auswertung offen, keine doppelten Schritte
+  await oeffne();
+  await eintrag.getByText('nicht begonnen').waitFor();
+  assert.deepEqual(await teil.getByRole('heading', { level: 4 }).allInnerTexts(), ['Ursache finden', 'Beheben', 'Prüfen', 'Kontrolle', 'Hilft nichts davon?']);
+  assert.deepEqual([await befund.getByRole('heading', { name: 'Nächste Schritte' }).count(), await befund.getByRole('heading', { name: 'Massnahme' }).count(), await befund.getByText(/^Auswertung der App/).count()], [0, 0, 0]);
+  await befund.getByRole('heading', { name: 'Warum wichtig' }).waitFor();
+  await bild('anleitung-1');
+
+  // Zwei Schritte mit der Tastatur abhaken. Seite und Fokus bleiben, die Auswertung klappt zu.
+  await feld(DIENST).focus();
+  const lage = () => feld(DIENST).evaluate(e => Math.round(e.getBoundingClientRect().top));
+  const vorher = await lage();
+  await page.keyboard.press('Space');
+  await eintrag.getByText(/^1 von \d+ Schritten$/).waitFor();
+  await befund.locator('summary').filter({ hasText: /^Auswertung der App/ }).waitFor();
+  assert.ok(Math.abs(await lage() - vorher) <= 1, 'Der Schritt bleibt an seinem Platz');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'schritt-dienst');
+  await feld('Uhrzeit vergleichen').check();
+  await eintrag.getByText(/^2 von \d+ Schritten$/).waitFor();
+  await oeffne();
+  await eintrag.getByText(/^2 von \d+ Schritten$/).waitFor();
+  assert.deepEqual([await feld(DIENST).isChecked(), await feld('Uhrzeit vergleichen').isChecked(), await feld(NEU_STARTEN).isChecked()], [true, true, false]);
+
+  // Ein Ergebnis springt zum passenden Schritt, auch mit der Tastatur
+  await teil.getByRole('button', { name: 'Controller berichtigen' }).focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'schritt-controller-berichtigen');
+  assert.ok(await feld('Controller berichtigen').evaluate(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+
+  // Befehle: Kennzeichen, Eingabe, Zwischenablage
+  const zeile = name => teil.getByRole('listitem', { name, exact: true });
+  const netz = zeile('Verbindung zum Controller prüfen');
+  await netz.getByText('Dieser Befehl liest nur.').waitFor();
+  await zeile(NEU_STARTEN).getByText('Dieser Befehl ändert das System.').waitFor();
+  await zeile('Uhrzeit abgleichen').getByText('Lässt sich nicht rückgängig machen.').waitFor();
+  const kopieren = netz.getByRole('button', { name: /^Befehl kopieren/ });
+  assert.ok(await kopieren.isDisabled());
+  await netz.getByText('Zuerst das Feld ausfüllen.').waitFor();
+  await netz.getByLabel('Name des Controllers').fill('ctx-ddc1.muster.example');
+  await netz.getByLabel('Port').fill('443');
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: URL });
+  await kopieren.click();
+  await netz.getByText('Kopiert ✓').waitFor();
+  const BEFEHL = "Test-NetConnection -ComputerName 'ctx-ddc1.muster.example' -Port '443'";
+  assert.deepEqual([await page.evaluate(() => navigator.clipboard.readText()), await netz.getByLabel('Befehl', { exact: true }).innerText()], [BEFEHL, BEFEHL]);
+  await bild('anleitung-2');
+  await netz.getByLabel('Name des Controllers').fill("x'; Remove-Item");
+  await netz.getByText('Zuerst den Platzhalter von Hand ersetzen.').waitFor();
+  assert.ok(await kopieren.isDisabled());
+  assert.ok(!(await netz.getByLabel('Befehl', { exact: true }).innerText()).includes('Remove-Item'));
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('gesperrt')); });
+  await zeile(NEU_STARTEN).getByRole('button', { name: /^Befehl kopieren/ }).click();
+  await zeile(NEU_STARTEN).getByText(/^Der Browser sperrt die Zwischenablage\./).waitFor();
+  assert.equal(await page.evaluate(() => getSelection().toString()), "Restart-Service -DisplayName 'Citrix Desktop Service'");
+
+  // Angaben für den Hersteller
+  await klick('Angaben kopieren', teil);
+  const angaben = await teil.locator('pre').innerText();
+  assert.match(angaben, /ID 1022, Citrix Desktop Service[^]*CTX-W003: 14-mal, Zeitpunkte 26\.12\.2026, 07:12[^]*Schon erledigt:\n- Dienst «Citrix Desktop Service» ansehen\n- Uhrzeit vergleichen/);
+  await teil.getByText('Enthält Namen Ihrer Systeme. Vor dem Weitergeben prüfen.').waitFor();
+
+  // Nur sichere Werte kommen in einen Befehl
+  const setze = (wert, art = 'Liest') => page.evaluate(([w, a]) => { const e = befehlstext('Get-Service {dienst}', a, { dienst: w }); return [e.text, e.fehlt.length]; }, [wert, art]);
+  for (const w of ['Beispieldienst', '$(calc)', 'a`b', '{system}']) assert.deepEqual(await setze(w), [`Get-Service '${w}'`, 0]);
+  for (const w of ["a'b", 'a’b', 'a„b', 'a"b', 'a\nb', 'a\u202Eb', 'a\u2028b', '', ' ', 'x'.repeat(201)]) assert.deepEqual(await setze(w), ['Get-Service <Dienst>', 1], JSON.stringify(w));
+  assert.deepEqual([await setze('a*'), await setze('a*', 'Aendert'), await setze('a[1]', 'Aendert')], [["Get-Service 'a*'", 0], ['Get-Service <Dienst>', 1], ['Get-Service <Dienst>', 1]]);
+
+  // Gespeichert ist davon nichts
+  await oeffne();
+  assert.equal(await netz.getByLabel('Name des Controllers').inputValue(), '');
+
+  // Schmal ohne waagrechtes Scrollen
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0]);
+  await bild('anleitung-schmal');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // Scheitert das Speichern, springt das Häkchen zurück
+  await page.route('**/schritte/*', r => r.fulfill({ status: 409, json: { fehler: 'Erfundene Ablehnung.' } }));
+  await feld(NEU_STARTEN).click();
+  await zeile(NEU_STARTEN).getByText('Erfundene Ablehnung.').waitFor();
+  assert.equal(await feld(NEU_STARTEN).isChecked(), false);
+  await page.unroute('**/schritte/*');
+
+  // Beheben und Prüfen erledigt: Die Kontrolle ist noch offen, «behoben» steht nirgends
+  await feld(NEU_STARTEN).check();
+  await feld('Registrierung prüfen').check();
+  await eintrag.getByText('Kontrolle offen').waitFor();
+  await teil.getByRole('link', { name: 'ZIP importieren' }).waitFor();
+
+  // Text bearbeiten und abbrechen behält den Stand. Eine eigene Massnahme bleibt sichtbar.
+  await klick('Text bearbeiten', befund);
+  await klick('Abbrechen', befund);
+  await teil.getByRole('progressbar').waitFor();
+  assert.ok(await feld(NEU_STARTEN).isChecked());
+  await api(`akten/${id}/befunde/EVT-050`, 'PUT', { titel: '', begruendung: '', massnahme: 'Eigene Massnahme.' });
+  await oeffne();
+  await befund.getByText('Eigene Massnahme.').waitFor();
+
+  // Von vorne beginnen fragt nach
+  await klick('Von vorne beginnen', teil);
+  await klick('Abbrechen', teil);
+  assert.ok(await feld(DIENST).isChecked());
+  await klick('Von vorne beginnen', teil);
+  await klick('Häkchen löschen', teil);
+  await eintrag.getByText('nicht begonnen').waitFor();
+
+  // Abgeschlossen: lesbar, aber gesperrt
+  await api(`akten/${id}/auswahl`, 'PUT', { regelIds: ['EVT-050'] });
+  await api(`akten/${id}/abschluss`, 'PUT', { abgeschlossen: true });
+  await oeffne();
+  assert.ok(await feld(DIENST).isDisabled());
+  assert.deepEqual([await teil.getByRole('button', { name: 'Von vorne beginnen' }).count(), await teil.getByRole('link', { name: 'ZIP importieren' }).count()], [0, 0]);
+};

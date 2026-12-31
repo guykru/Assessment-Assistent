@@ -1,0 +1,52 @@
+id: demo-vda
+regeln: [DEMO-EVT-008]
+einleitung: Erfundenes Beispiel. Die Ursache steht nicht fest, die Prüfungen beginnen mit der schnellsten.
+hersteller: Citrix
+quellen:
+  - adresse: https://example.com/anleitung-vda
+    stand_der_quelle: 2026-12-26
+schritte:
+  - id: controller-netz
+    phase: ursache
+    titel: Verbindung zum Controller prüfen
+    eingaben:
+      - name: controller
+        text: Name des Controllers
+    befehl: Test-NetConnection -ComputerName {controller} -Port 80
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "True"
+        dann: weiter mit dem nächsten Schritt
+      - wenn: "False"
+        dann: Firewall berichtigen
+        weiter: firewall
+  - id: uhrzeit
+    phase: ursache
+    titel: Uhrzeit vergleichen
+    text: Erlaubt sind höchstens 5 Minuten Unterschied zum Controller.
+    befehl: w32tm /query /status
+    art: liest
+    folgen:
+      - wenn: Zu viel
+        dann: Uhrzeit abgleichen
+        weiter: uhrzeit-abgleichen
+  - id: firewall
+    phase: beheben
+    titel: Firewall berichtigen
+    punkte:
+      - Die Regel suchen, die den Port sperrt.
+      - Nur diesen Port zwischen Worker und Controller freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig.
+    rueckweg: Die Freigabe wieder entfernen.
+  - id: uhrzeit-abgleichen
+    phase: beheben
+    titel: Uhrzeit abgleichen
+    befehl: w32tm /resync
+    art: aendert
+    risiko: Die Uhr springt.
+    rueckweg: keiner
+  - id: registriert
+    phase: pruefen
+    titel: Registrierung prüfen
+    erwartet: Der Worker steht in Studio als registriert.
