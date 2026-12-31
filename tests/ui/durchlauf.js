@@ -1004,7 +1004,7 @@ async function durchlauf(page, app) {
   await akte('Test AG');
   await reiter('Befunde');
   await oeffneAufgabe('Defender-Einstellungen anpassen');
-  assert.match(await tabelleDerAufgabe.getByRole('row').filter({ hasText: 'Cloudschutz' }).first().innerText(), /^mittel\s+Cloudschutz\s+Technischer Name\s+aus.*\s+ein\s+ansehen$/);
+  assert.match(await tabelleDerAufgabe.getByRole('row').filter({ hasText: 'Cloudschutz' }).first().innerText(), /^mittel\s+Cloudschutz\s+Technischer Name\s+aus.*\s+ein\s+nicht begonnen\s+ansehen$/);
   await tabelleDerAufgabe.getByText('Technischer Name').first().click();
   await tabelleDerAufgabe.getByText('MAPSReporting', { exact: true }).waitFor();
   await tabelleDerAufgabe.getByText(/^gelesen 0.*, Soll 1 oder 2 · Regel DEF-002$/).waitFor();
