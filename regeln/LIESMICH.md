@@ -11,7 +11,7 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - 24 Regeln zu Ereignissen von Workern: **offen**
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang, Schwellen und Wortlaut **bestätigt** (Guy, 30.12.2026)
-- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **offen**
+- Schritte, Prüfbefehl, Risiko und Aufwand zu den 78 Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
 
 Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
