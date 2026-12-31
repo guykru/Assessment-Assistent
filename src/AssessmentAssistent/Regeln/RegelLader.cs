@@ -16,7 +16,7 @@ public static partial class RegelLader
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben", "protokoll"];
     private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft", "anzeige"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "stand_der_quelle"];
-    private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
+    private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert", "ausser"];
 
     private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
 
@@ -35,7 +35,7 @@ public static partial class RegelLader
     {
         ["gleich"] = Vergleich.Gleich, ["mindestens"] = Vergleich.Mindestens, ["hoechstens"] = Vergleich.Hoechstens,
         ["enthaelt"] = Vergleich.Enthaelt, ["fehlt"] = Vergleich.Fehlt, ["anzahl"] = Vergleich.Anzahl,
-        ["fehlt_muster"] = Vergleich.FehltMuster, ["nur_muster"] = Vergleich.NurMuster,
+        ["fehlt_muster"] = Vergleich.FehltMuster, ["nur_muster"] = Vergleich.NurMuster, ["enthaelt_muster"] = Vergleich.EnthaeltMuster,
     };
 
     private sealed class Ungueltig(string grund) : Exception(grund);

@@ -56,8 +56,8 @@ public static partial class Pruefer
     internal static (Status Status, string Grund)? Voraussetzung(IReadOnlyList<Bedingung> nurWenn, SystemDaten daten)
     {
         var alle = nurWenn.Select(b => Bewerte(b, b.Standardwert, daten)).ToArray();
-        // Trifft eine sicher nicht zu, spielt eine Lücke bei den anderen keine Rolle
-        if (alle.Any(v => v.Status == Status.Abweichend)) return (Status.NichtAnwendbar, "Voraussetzung trifft nicht zu");
+        // Trifft eine sicher nicht zu, spielt eine Lücke bei den anderen keine Rolle. Ohne FSLogix gilt auch keine Einstellung davon
+        if (alle.Any(v => v.Status == Status.Abweichend || v.Grund == FslogixFehlt)) return (Status.NichtAnwendbar, "Voraussetzung trifft nicht zu");
         var offen = alle.Where(v => v.Status == Status.NichtPruefbar).ToArray();
         return offen.Length == 0 ? null : (Status.NichtPruefbar, VoraussetzungOffen + offen[0].Grund);
     }
@@ -69,6 +69,7 @@ public static partial class Pruefer
         if (fund.Wert is { } unklar && Finde(unklar, ["Offen"]) is { ValueKind: JsonValueKind.String } offen) return (Status.NichtPruefbar, "", offen.GetString()!);
         if (fund.Wert is { } wert) return Vergleiche(b, wert, Anzeige(wert));
         if (b.Vergleich is Vergleich.Fehlt or Vergleich.FehltMuster or Vergleich.NurMuster) return (Status.Erfuellt, "nicht gesetzt", "");
+        if (b.Vergleich == Vergleich.EnthaeltMuster) return (Status.Abweichend, "nicht gesetzt", "");
         if (standard is null) return (Status.NichtPruefbar, "nicht gesetzt", NichtGesetzt);
         return Vergleiche(b, JsonSerializer.SerializeToElement(standard), $"nicht gesetzt, Standard {standard}");
     }
@@ -132,6 +133,7 @@ public static partial class Pruefer
         if (liste.Any(e => e.ValueKind is JsonValueKind.Object or JsonValueKind.Array)) return Unklar();
 
         if (b.Vergleich == Vergleich.Enthaelt) return Urteil(b.Sollwerte.All(s => liste.Any(e => Gleich(e, s))));
+        if (b.Vergleich == Vergleich.EnthaeltMuster) return Urteil(b.Sollwerte.All(s => liste.Any(e => Passt([s], Text(e)))));
         if (b.Vergleich == Vergleich.Fehlt && b.Sollwerte.Count == 0) return Urteil(false);
         if (b.Vergleich is Vergleich.Fehlt or Vergleich.FehltMuster or Vergleich.NurMuster)
         {
@@ -153,10 +155,10 @@ public static partial class Pruefer
     {
         return [.. liste.Where(e => b.Vergleich == Vergleich.Fehlt ? b.Sollwerte.Any(s => Gleich(e, s))
             : !Passt(b.Ausser ?? [], Text(e)) && Passt(b.Sollwerte, Text(e)) == (b.Vergleich == Vergleich.FehltMuster)).Select(Text)];
-
-        // Der umgekehrte Schrägstrich steht für sich selbst, nicht als Fluchtzeichen
-        static bool Passt(IReadOnlyList<string> muster, string text) => muster.Any(m => Auswertungen.Muster.Passt(m.Replace("\\", "\\\\"), text));
     }
+
+    /// <summary>Der umgekehrte Schrägstrich steht für sich selbst, nicht als Fluchtzeichen.</summary>
+    private static bool Passt(IReadOnlyList<string> muster, string text) => muster.Any(m => Auswertungen.Muster.Passt(m.Replace("\\", "\\\\"), text));
 
     private static bool Gleich(JsonElement wert, string soll)
     {

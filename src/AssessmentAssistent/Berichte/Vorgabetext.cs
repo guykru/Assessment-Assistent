@@ -15,6 +15,7 @@ public static class Vorgabetext
             Vergleich.Hoechstens => "höchstens " + oder,
             Vergleich.Enthaelt => "enthält " + string.Join(", ", b.Sollwerte),
             Vergleich.Fehlt when b.Sollwerte.Count == 0 => "nicht gesetzt",
+            Vergleich.EnthaeltMuster => "Eintrag wie " + string.Join(" und ", b.Sollwerte),
             Vergleich.NurMuster => "nur Einträge wie " + string.Join(", ", b.Sollwerte),
             Vergleich.Fehlt or Vergleich.FehltMuster => "ohne " + string.Join(", ", b.Sollwerte.Take(3)) + (b.Sollwerte.Count > 3 ? $" und {b.Sollwerte.Count - 3} weitere" : ""),
             Vergleich.Anzahl => "Anzahl " + oder,

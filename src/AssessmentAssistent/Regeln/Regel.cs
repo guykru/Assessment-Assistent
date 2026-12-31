@@ -8,8 +8,8 @@ public enum Schwere { Hoch, Mittel, Tief }
 
 public enum Aufwand { Klein, Mittel, Gross }
 
-/// <remarks>«FehltMuster»: Kein Eintrag passt auf ein Muster. «NurMuster»: Jeder Eintrag passt auf eines. Muster kennen * und ?.</remarks>
-public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl, FehltMuster, NurMuster }
+/// <remarks>«FehltMuster»: Kein Eintrag passt auf ein Muster. «NurMuster»: Jeder Eintrag passt auf eines. «EnthaeltMuster»: Zu jedem Muster gibt es einen Eintrag. Muster kennen * und ?.</remarks>
+public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl, FehltMuster, NurMuster, EnthaeltMuster }
 
 /// <summary>Was geprüft wird. Von mehreren Pfaden zählt der erste, der in den Daten vorhanden ist.</summary>
 public sealed record Bedingung(IReadOnlyList<string> Pfade, Vergleich Vergleich, IReadOnlyList<string> Sollwerte)

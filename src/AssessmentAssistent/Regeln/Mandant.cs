@@ -52,6 +52,7 @@ public static class Mandant
         public bool Mehrstufig => Verlangt.Contains("mfa", StringComparer.OrdinalIgnoreCase) || Staerke;
         public bool Sperrt => Verlangt.Contains("block", StringComparer.OrdinalIgnoreCase);
         public bool FuerGeraetecode => Texte("Verfahren").Contains("deviceCodeFlow", StringComparer.OrdinalIgnoreCase);
+        public bool FuerUebertragung => Texte("Verfahren").Contains("authenticationTransfer", StringComparer.OrdinalIgnoreCase);
         public bool AlleProgramme => Hat("all") || (Hat("browser") && Hat("mobileAppsAndDesktopClients"));
         public bool FuerEinzelneVerfahren => Texte("Verfahren").Length > 0;
 
@@ -116,6 +117,12 @@ public static class Mandant
         Setze("MfaAlle", r => r.Mehrstufig, MehrstufigFuerAlle);
         Setze("VeraltetGesperrt", SperrtVeraltete, VeralteteGesperrt);
         Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte.Concat(r.AlleProgramme ? [] : [NichtAlleProgramme]), gruppenErlaubt: true));
+        Setze("UebertragungGesperrt", r => r.Sperrt && r.FuerUebertragung, aktive => Sperre(aktive, r => r.Vorbehalte.Concat(r.AlleProgramme ? [] : [NichtAlleProgramme])));
+        ergebnis["Umstellung"] = grund is not null ? Offen(warum) : Text(e, "Umstellung").ToLowerInvariant() switch
+        {
+            "migrationcomplete" => "Abgeschlossen", "migrationinprogress" => "Läuft", "premigration" => "Nicht begonnen",
+            _ => Offen("Der Stand der Umstellung der Anmeldeverfahren war nicht lesbar"),
+        };
         ergebnis["SmsOderAnruf"] = SmsOderAnruf(e, grund is null, warum);
         Rechte(ergebnis, e, grund is null, warum);
 
@@ -127,6 +134,7 @@ public static class Mandant
                 {
                     "MfaAlle" => Eintrag("Ja", ["Sicherheitsstandards: Von gewöhnlichen Benutzern verlangt Microsoft die mehrstufige Anmeldung nur bei Bedarf"]),
                     "GeraetecodeGesperrt" => Eintrag(Offen("Die Sicherheitsstandards sperren den Gerätecode laut Microsoft sicher in Mandanten, die seit dem 01.07.2026 entstanden sind. Bei älteren ist es nicht eindeutig"), []),
+                    "UebertragungGesperrt" => Eintrag(Offen("Ob die Sicherheitsstandards die Übertragung der Anmeldung sperren, nennt Microsoft nicht"), []),
                     _ => Eintrag("Ja", []),
                 };
                 return;
@@ -274,6 +282,33 @@ public static class Mandant
         Setze("Synchronisiert", hohe, z => z.Synchronisiert, Eines);
         Setze("Gaeste", hohe, z => z.Gast, Eines);
         Setze("Anwendungen", hohe, _ => true, Eines, art: "Anwendung");
+
+        Dauerhafte();
+
+        // Notfallkonten brauchen die Rolle dauerhaft. Welche Konten dafür gedacht sind, weiss die App nicht: Bis zu zwei nur in der Cloud zählen nicht.
+        void Dauerhafte()
+        {
+            Zuweisung[] konten = [.. hohe.Where(z => z.Art == "Benutzer" && z.Abrufbar == false)];
+            var cloud = konten.Where(z => z.Rolle == GlobalerAdministrator).ToLookup(z => Und(z.Aktiv, !z.Synchronisiert, !z.Gast), z => z.Name);
+            string[] Verschieden(IEnumerable<string> namen) => [.. namen.Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)];
+            string[] notfall = Verschieden(cloud[true]), unklar = Verschieden(cloud[null]);
+            string[] uebrige = Verschieden(konten.Select(z => z.Name).Except(notfall.Concat(unklar), StringComparer.OrdinalIgnoreCase));
+            var zuviel = Math.Max(0, notfall.Length - GenugCloudAdmins);
+            var anzahl = uebrige.Length + zuviel;
+            // Ohne die abrufbaren Rollen ist offen, ob eine feste Zuweisung nur gerade abgerufen ist
+            var abrufbareFehlen = fehlt is null && Schalter(e, "AbrufbareGelesen") != true;
+            var gruppen = hohe.Where(z => z.Art == "Gruppe" && z.Abrufbar != true).Select(z => z.Name).Distinct().Count();
+            var ohneAngaben = unklar.Length + hohe.Where(z => z.Art is not ("Gruppe" or "Anwendung") && (z.Art != "Benutzer" || z.Abrufbar is null)).Select(z => z.Name).Distinct().Count();
+            List<string> luecken = [];
+            if (ohneAngaben > 0) luecken.Add($"{Zahl(ohneAngaben, "Konto", "Konten")} ohne lesbare Angaben");
+            if (gruppen > 0) luecken.Add($"Die Rolle hat auch {Zahl(gruppen, "Gruppe", "Gruppen")}. Ihre Mitglieder liest der Sammler nicht");
+            JsonNode wert = fehlt is not null ? Offen(fehlt)
+                : abrufbareFehlen ? Offen("Abrufbare Rollen (Privileged Identity Management) waren nicht lesbar")
+                : anzahl > 0 ? anzahl
+                : keiner ? Offen("Microsoft lieferte keinen globalen Administrator, das kann nicht stimmen")
+                : luecken.Count > 0 ? Offen($"0 gelesen. {string.Join(". ", luecken)}") : 0;
+            ergebnis["Dauerhaft"] = new JsonObject { ["Anzahl"] = wert, ["Namen"] = Liste(zuviel > 0 ? Verschieden(uebrige.Concat(notfall)) : uebrige) };
+        }
 
         void Setze(string feld, Zuweisung[] aus, Func<Zuweisung, bool?> zaehlt, int stehtFest, bool ohneAbrufbare = false, string art = "Benutzer")
         {
