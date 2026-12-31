@@ -6,13 +6,18 @@ namespace AssessmentAssistent.Regeln;
 
 public enum Schwere { Hoch, Mittel, Tief }
 
-public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl }
+/// <remarks>«FehltMuster»: Kein Eintrag passt auf ein Muster. «NurMuster»: Jeder Eintrag passt auf eines. Muster kennen * und ?.</remarks>
+public enum Vergleich { Gleich, Mindestens, Hoechstens, Enthaelt, Fehlt, Anzahl, FehltMuster, NurMuster }
 
 /// <summary>Was geprüft wird. Von mehreren Pfaden zählt der erste, der in den Daten vorhanden ist.</summary>
 public sealed record Bedingung(IReadOnlyList<string> Pfade, Vergleich Vergleich, IReadOnlyList<string> Sollwerte)
 {
     /// <summary>Nur bei «nur_wenn»: Wert, der laut Hersteller gilt, wenn die Einstellung nicht gesetzt ist.</summary>
     public string? Standardwert { get; init; }
+
+    /// <summary>Nur bei Mustern: Einträge, die der Vergleich übergeht, weil ein Hersteller sie empfiehlt oder eine andere Regel sie meldet.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Ausser { get; init; }
 }
 
 public sealed record EreignisId(string Quelle, int Id);

@@ -548,7 +548,7 @@ async function durchlauf(page, app) {
   await menue('Umgebung AG').click();
   await titel('Umgebung AG');
   await page.getByRole('link', { name: 'Betrieb', exact: true }).first().click();
-  await page.getByText('Dafür fehlt das ZIP «Verwaltungsserver».').waitFor();
+  await page.getByText('Dafür fehlt ein gelesener Verwaltungsserver.').waitFor();
   await menue('Umgebung AG').click();
   await page.getByRole('link', { name: 'ZIP importieren' }).last().click();
   await page.getByLabel('ZIP des Sammlers').setInputFiles(betriebszip);
@@ -658,6 +658,8 @@ async function durchlauf(page, app) {
   await menue('Programme AG').click();
   await titel('Programme AG');
   await programme.getByText('nicht geprüft').first().waitFor(); // Die Akte ändert sich nicht von selbst
+  await page.getByRole('region', { name: 'Bewertung ist veraltet' }).waitFor();
+  await bild('programme-veraltet');
   await klick('Neu bewerten');
   await programme.getByRole('link', { name: /^Bekannte Sicherheitslücken 7-Zip 1 Programm/ }).waitFor();
   await bild('programme-akte');
@@ -708,7 +710,7 @@ async function durchlauf(page, app) {
   await text('In «Betrieb AG» importiert: MGMT-01.');
   await menue('Betrieb AG').click();
   await titel('Betrieb AG');
-  await text('Noch nicht bewertet. Dafür fehlt das ZIP «Worker».');
+  await text('Noch nicht bewertet. Dafür fehlt ein gelesener Worker.');
   await betrieb.getByText('91 % in der Spitze').waitFor();
   await page.getByRole('link', { name: 'Betrieb', exact: true }).first().click();
   await titel('Betrieb');
@@ -1083,9 +1085,18 @@ async function durchlauf(page, app) {
   await band.waitFor();
   await text('Im Demo-Modus sind Updates gesperrt.');
   assert.equal(await page.getByRole('button', { name: 'Nach Updates suchen' }).count(), 0);
-  await klick('Demo-Daten zurücksetzen');
-  await klick('Zurücksetzen');
-  await titel('Wo stehen die Kunden?');
+  // Die alte Seite darf nicht mehr zeichnen: Ihre Anfragen gälten dem alten Bestand, und sie würde ein zweites Mal neu laden
+  const alteAnfragen = [], merke = a => { if (a.status() === 409) alteAnfragen.push(a.url()); };
+  page.on('response', merke);
+  for (let i = 0; i < 3; i++) {
+    await menue('Einstellungen').click();
+    await titel('Einstellungen');
+    await klick('Demo-Daten zurücksetzen');
+    await klick('Zurücksetzen');
+    await titel('Wo stehen die Kunden?');
+  }
+  page.off('response', merke);
+  assert.deepEqual(alteAnfragen, []);
   await inSpalte('In Bewertung', 'Muster AG');
   // Ein zweites Fenster bleibt auf einer erfundenen Akte stehen
   const altes = await page.context().newPage();
@@ -1219,9 +1230,9 @@ async function durchlauf(page, app) {
   await importzeile('CTX-W001').first().waitFor({ state: 'detached' });
   await text('Bereich'); // immer noch bewertet
   await klick('Import entfernen', importzeile('CTX-W002'));
-  await importe.getByText(/Danach fehlt das ZIP «Worker», der Kunde steht wieder auf «Import offen»\.$/).waitFor();
+  await importe.getByText(/Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen»\.$/).waitFor();
   await klick('Endgültig entfernen', importe);
-  await text('Noch nicht bewertet. Dafür fehlt das ZIP «Worker».');
+  await text('Noch nicht bewertet. Dafür fehlt ein gelesener Worker.');
   assert.equal(await importe.count(), 0);
 
   // Löschen mit Rückfrage
@@ -1261,7 +1272,7 @@ async function durchlauf(page, app) {
     alleFenster.on('console', m => { if (m.type() === 'error' && !/status of 4\d\d/.test(m.text()) || /Content Security Policy/.test(m.text())) fehler.push(m.text()); });
     alleFenster.on('request', r => { if (!/^(http:\/\/127\.0\.0\.1:5090\/|data:|blob:)/.test(r.url()) && r.url() !== 'file://' + path.join(daten, 'oeffnen.html')) fehler.push('Fremde Adresse: ' + r.url()); });
     try { await durchlauf(page, app); }
-    catch (e) { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
+    catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
     console.log('Durchlauf grün');
   } catch (e) {

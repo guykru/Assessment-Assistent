@@ -84,7 +84,7 @@ public sealed class PraesentationTests : IAsyncLifetime
     [Fact]
     public async Task Ohne_Auswahl_kommt_409_mit_Bitte_zuerst_Befunde_waehlen()
     {
-        await Abgelehnt("Zuerst das ZIP «Worker» importieren.");
+        await Abgelehnt("Zuerst ein ZIP mit mindestens einem Worker importieren.");
         await Worker();
         await Abgelehnt("Bitte zuerst Befunde wählen.");
     }
@@ -129,7 +129,7 @@ public sealed class PraesentationTests : IAsyncLifetime
         await Waehle("AD-010", "EVT-001");
         var text = await _c.GetStringAsync(Basis + "/praesentation");
         Assert.Contains("Titel AD-010", text);
-        Assert.Contains("OUTLOOK.EXE", text);
+        Assert.Contains("Outlook stürzt ab", text);
         Assert.All(["Test AG", "CTX-W001", "MGMT-01", "a.beispiel.adm", "beispiel-addin.dll", "muster.example"], w => Assert.DoesNotContain(w, text));
     }
 

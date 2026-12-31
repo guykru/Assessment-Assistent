@@ -239,10 +239,10 @@ Gleich 'Dateisystem: nur der Laufwerksbuchstabe' (Angaben 55) '||| ; ||C:|'
 Gleich 'Defender: Fund und Stufe' (Angaben 1116) '||Trojan:Win32/Beispiel.A|schwerwiegend'
 Gleich 'Defender: Aktion gelungen oder nur zugelassen' (Angaben 1117) '|Quarantäne|Trojan:Win32/Beispiel.A|schwerwiegend ; |Zulassen|PUA:Win32/Beispiel|niedrig'
 Gleich 'Defender: Aktion gescheitert, mit Code' (Angaben 1119) '0x80508022|Entfernen|Trojan:Win32/Beispiel.A|schwerwiegend'
-Gleich 'Defender: ein Pfad ist kein Fund' (Angaben 1118) '|andere||'
+Gleich 'Defender: ein Pfad ist kein Fund' (Angaben 1118) '|andere||schwerwiegend'
 Gleich 'Defender: Update' ((Angaben 2001) + ' ; ' + (Angaben 2003)) '0x80501004|Signaturen|| ; 0x80508007|Engine||'
 Gleich 'Defender: ausgefallene Funktion' (Angaben 3002) '0x80508020||On Access|'
-Gleich 'Defender: blockierte Einstellung, Ausschluss ohne Pfad' (Angaben 5013) '||Ausschluss| ; ||DisableRealtimeMonitoring|'
+Gleich 'Defender: blockierte Einstellung, Ausschluss und Ordner ohne Pfad' (Angaben 5013) '||| ; ||Ausschluss| ; ||DisableRealtimeMonitoring|'
 Pruefe 'Starts des Systems mit Zeitpunkt' (@(@(Gruppe 6005)[0].Zeitpunkte).Count -eq 1)
 Pruefe 'Weitere: ohne Ereignisse der festen Liste' (-not @($x.Weitere | Where-Object { $_.Id -in 1000, 63, 5719 }))
 Pruefe 'Ereignisse ohne Texte, Personen, Server und Dokumente' ($j -notmatch 'GEHEIM|erika|Lohnliste|S-1-5-21|Users')
@@ -250,6 +250,25 @@ Pruefe 'Zeitraum: gewählt und voll gelesen' ($x.TageGewaehlt -eq 14 -and $x.Pro
 $c = @($x.Quellen | Where-Object { $_.Quelle -eq 'Citrix Desktop Service' })
 Pruefe 'Unbekannter Anbieter: nicht gelesen statt null Ereignisse' ($c[0].Gelesen -eq $false -and $c[0].Grund -eq 'Quelle auf diesem System nicht vorhanden')
 Pruefe 'Quellen mit null Ereignissen gelten als gelesen' (@($x.Quellen | Where-Object { $_.Quelle -eq 'disk' })[0].Gelesen -eq $true)
+
+Set-Lage @{ Deutsch = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten; $j = Json $x
+function Addin([int]$Id, [string]$Programm) { @(Gruppe $Id $Programm | ForEach-Object { "$($_.Name)|$($_.Datei)|$($_.MaxMillisekunden)|$($_.Grund)" }) -join ' ; ' }
+Gleich 'Outlook 45 auf Deutsch: Datei und Ladezeit am Wert erkannt' (Addin 45 'Eins.Addin') 'Muster eins|eins.dll|1300|'
+Gleich 'Outlook 45: Datei aus einer Adresse, nichts vom nächsten Add-in' (Addin 45 'Vier.Addin') 'Muster zwei|zwei.vsto|0|'
+Gleich 'Outlook 45: ohne Datei bleibt sie leer' (Addin 45 'Drei.Addin') 'Muster drei||7|'
+Gleich 'Outlook 59 auf Deutsch' (Addin 59 'Eins.Addin') 'Muster eins|eins.dll|812|Absturz'
+Pruefe 'Add-ins auf Deutsch: kein Pfad im ZIP' ($j -notmatch 'GEHEIM|AppData|Speicherort')
+
+Set-Lage @{ TextFehlt = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten
+Pruefe 'Ereignis ohne darstellbaren Text zählt trotzdem' ($e.Status -eq 'gelesen' -and @(Gruppe 1000)[0].Anzahl -eq 3 -and @(Gruppe 6005).Count -eq 1)
+Set-Lage @{ EreignisKaputt = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten; $quelle = @($x.Quellen | Where-Object { $_.Quelle -eq 'Application Error' })[0]
+Pruefe 'Unverständliches Ereignis bricht das Lesen nicht ab' ($e.Status -eq 'teilweise' -and @(Gruppe 1000)[0].Anzahl -eq 2 -and $quelle.Gelesen -and $quelle.Grund -eq '1 von 3 Ereignissen nicht verständlich')
+Set-Lage @{ LesenBricht = $true }; $e = Read-Ereignis 14 ''; $quelle = @($e.Daten.Quellen | Where-Object { $_.Quelle -eq 'Application Error' })[0]
+Pruefe 'Bricht das Lesen einer Quelle ab, gilt sie nicht als gelesen' ($e.Status -eq 'teilweise' -and -not $quelle.Gelesen -and $quelle.Grund -match 'Zugriff verweigert')
+Pruefe 'Stufe eines Fundes: Name vor Nummer, andere Sprachen über die Nummer' ((Get-Fundstufe 'Severe' '4') -eq 'schwerwiegend' -and (Get-Fundstufe 'Grave' '5') -eq 'schwerwiegend' -and (Get-Fundstufe 'Alta' '4') -eq 'hoch' -and (Get-Fundstufe 'x' '0') -eq '')
+# In Zeitzonen ohne Umstellung, wie auf den Servern von GitHub, gibt es keine doppelte Stunde
+$soll = ''; if (([datetime]'2026-10-25T00:30:00Z').ToLocalTime().Hour -eq ([datetime]'2026-10-25T01:30:00Z').ToLocalTime().Hour) { $soll = '2026-10-25T02:00:00' }
+Pruefe 'Winterzeit: die doppelte Stunde' ((@(Get-DoppelteStunden ([datetime]'2026-10-20') ([datetime]'2026-10-30')) -join ',') -eq $soll -and @(Get-DoppelteStunden ([datetime]'2026-03-20') ([datetime]'2026-04-10')).Count -eq 0)
 
 Set-Lage @{ OhneFeldnamen = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten
 Pruefe 'Ohne Feldnamen: Angaben leer, keine Lücke' ($e.Status -eq 'gelesen' -and (Angaben 41) -eq '|||' -and @(Gruppe 41)[0].Anzahl -eq 3 -and @(Gruppe 1116).Count -eq 1)
@@ -262,6 +281,9 @@ Pruefe 'Kurzer Zeitraum mit Punkt, auch bei deutscher Ländereinstellung' ($x.Pr
 # Der Start liegt 30 Stunden zurück. Davor steht nur, was aus dem Abbild stammt.
 Set-Lage @{ LueckeVorStart = $true }; $x = (Read-Ereignis 14 '').Daten; $a = (Read-Anmeldung 14).Daten
 Pruefe 'Worker ohne dauerhafte Festplatte: gelesen nur seit dem letzten Start' ($x.Protokolle[0].TageGelesen -ge 1.2 -and $x.Protokolle[0].TageGelesen -le 1.3 -and $x.Protokolle[0].SeitStart -and $a.TageGelesen -le 1.3)
+Set-Lage @{ LueckeVorStart = $true; Abstuerze = 40 }; $x = (Read-Ereignis 14 '').Daten; $g = @(Gruppe 1000)[0]; $p = @{}; foreach ($n in $x.Protokolle) { $p[$n.Name] = $n.VorStart }
+Pruefe 'Ereignisse aus dem Abbild zählen nicht mit, stehen aber da' ($g.Anzahl -eq 30 -and $p['Application'] -eq 10 -and $p['System'] -eq 0)
+Set-Lage @{ LueckeVorStart = $true }
 $x = (Read-Ereignis 1 '').Daten
 Pruefe 'Lücke vor einem Start ausserhalb des Zeitraums zählt nicht' ($x.Protokolle[0].TageGelesen -eq 1 -and -not $x.Protokolle[0].SeitStart)
 Set-Lage @{ LueckeVorStart = $true; AeltesterTage = 1 }; $x = (Read-Ereignis 14 '').Daten
@@ -273,7 +295,7 @@ Pruefe 'Leeres Protokoll: lesbar, ohne Zeitraum, kein Fehler' ($e.Status -eq 'ge
 Set-Lage @{ LogFehlt = @('Microsoft-FSLogix-Apps/Operational') }; $e = Read-Ereignis 14 ''
 Pruefe 'FSLogix nicht installiert: Rest bleibt gelesen' ($e.Status -eq 'gelesen' -and @($e.Daten.Quellen | Where-Object { $_.Quelle -like '*FSLogix*' })[0].Grund -eq 'Protokoll nicht vorhanden')
 Set-Lage @{ Viele = $true }; $e = Read-Ereignis 14 ''
-Pruefe 'Grenze erreicht: teilweise, mit Grund' ($e.Status -eq 'teilweise' -and $e.Grund -match 'Abgeschnitten nach 5000 Einträgen')
+Pruefe "Grenze erreicht: teilweise, mit Grund ($($e.Grund))" ($e.Status -eq 'teilweise' -and $e.Grund -match 'Abgeschnitten nach 5000 Einträgen')
 Set-Lage @{ NichtErreichbar = @('CTX-W003') }; $e = Read-Ereignis 14 'CTX-W003'
 Pruefe 'Weiterer Worker nicht erreichbar: nicht gelesen, ohne Namen im Grund' ($e.Status -eq 'nicht gelesen' -and $e.Grund -match '^System nicht erreichbar' -and $e.Grund -notmatch 'CTX')
 $vorher = @(Get-Abfragen).Count; $e = Read-Ereignis 14 'CTX-W002'
@@ -287,6 +309,7 @@ Set-Lage; Set-Kultur 'en-US'
 function Rolle([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; Get-Rolle $Vermutung }
 Pruefe 'Rolle: Server ohne Citrix' ((Rolle @{} 'Server') -eq 'Server' -and (Rolle @{} '') -eq 'Server')
 Pruefe 'Rolle: Worker am Schlüssel von Citrix oder nach dem Delivery Controller' ((Rolle @{ Vda = $true } 'Server') -eq 'Worker' -and (Rolle @{} 'Worker') -eq 'Worker')
+Pruefe 'Rolle: Windows Server für eine Person ist ein Arbeitsplatz' ((Rolle @{ Vda = $true; Einzelplatz = $true } 'Worker') -eq 'Arbeitsplatz' -and (Rolle @{ Einzelplatz = $true } '') -eq 'Server')
 Pruefe 'Rolle: Windows-Client ist ein Arbeitsplatz, auch mit Citrix' ((Rolle @{ Vda = $true; Windows = 'Client', 'Enterprise' } 'Worker') -eq 'Arbeitsplatz')
 Pruefe 'Rolle: Windows mit mehreren Sitzungen ist kein Arbeitsplatz' ((Rolle @{ Vda = $true; Windows = 'Client', 'ServerRdsh' } '') -eq 'Worker')
 function Ziel([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; $t = Read-Ziel 14 $Vermutung; $r = ConvertFrom-Json $t; $r | Add-Member Text $t; $r }
@@ -702,6 +725,11 @@ foreach ($n in @('öffentlich', @('20.60.1.2')), @('keine', @()), @('gemischt', 
 }
 Set-Lage @{ Dns = @{ $azure = @('10.1.2.3') } }
 Pruefe 'Netz: Azure Files über einen privaten Endpunkt ist erlaubt' (-not (Angabe '' "\\$azure\profile"))
+$v6 = @(@(@('10.1.2.3', '2001:db8::1'), $true), @(@('20.60.1.2', 'fd12::1'), $false), @(@('fd12::1', '2001:db8::1'), $false), @(@('fd12::1'), $true), @(@(), $false))
+Pruefe 'Öffentliche IPv6-Adresse neben einer privaten IPv4-Adresse: erlaubt, sonst nicht' (@($v6 | Where-Object { (Test-NurPrivat $_[0]) -ne $_[1] }).Count -eq 0)
+$kopf = (Get-Content -LiteralPath $skript -Raw -Encoding UTF8) -replace '(?s)^.*?Set-StrictMode -Version 1', ''
+Pruefe 'Anderes System: Zwischendatei von PowerShell ist aus, bevor ein Befehl gesucht wird' ($kopf -match "(?s)^\s*\`$ErrorActionPreference = 'Stop'\s+\`$script:Version = '[\d.]+'\s+(#[^\n]*\s+)*if \(\`$Modus -eq 'Ziel'\) \{ \`$env:PSModuleAnalysisCachePath = 'NUL' \}")
+Set-Lage @{ Dns = @{ 'v6srv' = @('10.1.2.3', '2001:db8::1') } }; Pruefe 'Server mit öffentlicher IPv6-Adresse wird gelesen' ((Get-Netzfehler 'v6srv' 'Worker') -eq '' -and (Get-Zielhindernis 'v6srv') -eq '')
 Set-Lage @{ Dns = @{ 'profile' = @('20.60.1.2'); 'vda09' = @('20.60.1.2'); 'vda08' = @() } }
 Pruefe 'Netz: kurzer Name, der ins Internet zeigt, wird abgelehnt' ((Angabe '' '\\profile\x') -match '«profile»' -and (Angabe 'vda09' '') -match '«vda09»')
 function Worker([string]$N) { Get-Auftragsfehler @{ Modus = 'Worker'; Zielordner = $w.Ziel; Worker = @($N) } }
@@ -901,8 +929,8 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { "$zeile$(Get-Wahlzeile $true)$(Get-Ergebniszeile)" -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo'
-        'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'ereignis' = 'Read-Ereignis', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo'
+        'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
         foreach ($c in Find-Ast $q.Ast 'CommandAst') {

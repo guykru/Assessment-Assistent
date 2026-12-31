@@ -132,6 +132,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         Regelzeile Nenne(Befund b) => new(Sauber(b.Titel), b.Ergebnis.Regel.Id, Nummer(b.Ergebnis.Regel.Quelle), b.Ergebnis.Regel.GeprueftAm,
             Ereignisse.MengeUnterSchwelle(b.Ergebnis) is { } menge ? menge
             : b.Ergebnis.Status == Status.NichtPruefbar ? Sauber(b.Ergebnis.Grund)
+            : b.Ergebnis is { Status: Status.Erfuellt, Weggelassen.Count: > 0 } ? Sauber(b.Ergebnis.Gelesen)
             : b.Ergebnis is { Status: Status.Erfuellt, Einzelheiten: { Count: > 0 } ausnahmen } && Mandant.NenntAusnahmen(b.Ergebnis.Regel) ? Berichtstexte.Ausnahmen + Sauber(string.Join("; ", ausnahmen)) : "")
         { Erfahrungswert = b.Ergebnis.Regel.Erfahrungswert || Ereignisse.MengeUnterSchwelle(b.Ergebnis) is not null };
         Berichtsbefund Setze(Befund b)
@@ -187,7 +188,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             quellen, db.IstDemo) { Auswertungen = auswertungen.Count > 0 ? auswertungen : null, Listenhinweis = voll && programme?.Hinweis is { Length: > 0 } hinweis ? Sauber(hinweis) : null };
     });
 
-    internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst das ZIP «Worker» importieren.");
+    internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst ein ZIP mit mindestens einem Worker importieren.");
 
     /// <summary>Ein Vorschlag der App gehört nicht ungeprüft vor den Kunden.</summary>
     internal static void VerlangeAuswahl(IReadOnlyList<Befund> befunde, IReadOnlyCollection<string> auswahl)

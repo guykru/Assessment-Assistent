@@ -18,13 +18,10 @@ const ohneTreffer = x => x.status !== 'Abweichend';
 const zuWenig = e => e.grund.startsWith('zu wenig gelesen');
 const unterSchwelle = x => x.vorkommen?.length > 0 || x.gelesen.endsWith('unter der Schwelle');
 
-/** Stürzt nur Outlook ab, sagt das schon der Titel. Ein eigener Titel des Beraters bleibt. */
-const befundtitel = x => x.eingrenzung && x.status === 'Abweichend' && x.titel === x.regel.titel && x.auffaellig.every(a => gleich(a.programm, OUTLOOK)) ? 'Outlook stürzt ab' : x.titel;
-
 /** Rot, Orange und Blau nur für etwas, das vorkam. Sonst sieht ein ruhiges System aus wie ein krankes. */
 function stufe(x) {
   if (!x.regel.ereignis || x.status === 'Abweichend') return schwere(x.regel.schwere);
-  if (x.status === 'Erfuellt') return h('span', { class: 'gut' }, unterSchwelle(x) ? '✓ unter der Schwelle' : '✓ nicht aufgetreten');
+  if (x.status === 'Erfuellt') return h('span', { class: 'gut' }, unterSchwelle(x) ? '✓ unter der Schwelle' : x.weggelassen ? '✓ kein eigener Befund' : '✓ nicht aufgetreten');
   if (x.status === 'NichtPruefbar') return h('span', { class: 'warnung' }, x.einzeln.some(zuWenig) ? 'zu wenig gelesen' : 'nicht prüfbar');
   return h('span', { class: 'leise' }, 'nicht anwendbar');
 }
@@ -221,16 +218,18 @@ function haeufungsansicht(a, x) {
   const versionen = feld => [...new Set(eigene.map(v => v[feld]).filter(Boolean))].join(', ');
   const [programm, modul] = [versionen('programmVersion'), versionen('modulVersion')];
   const angaben = [a.programm && a.modul && `auffällig in Verbindung mit ${a.modul}`, !bluescreen && codes.size === 1 && `Code ${[...codes][0]}`, x.auffaellig.length > 1 && `${a.anzahl}-mal auf ${systeme(x, a.worker)}`].filter(Boolean);
+  const zeitpunkte = summe(eigene.map(v => v.zeitpunkte?.length ?? 0)), dotnet = summe(eigene.map(v => v.dotnet ?? 0)), fehler = [...new Set(eigene.flatMap(v => (v.dotnetfehler ?? '').split(', ')).filter(Boolean))];
   return [name && h('h3', null, name),
     angaben.length > 0 && h('p', { class: 'leise' }, angaben.join(' · ')),
     (programm || modul) && h('p', { class: 'leise' }, [programm && `Version ${programm}`, modul && `Modul ${modul}`].filter(Boolean).join(', ')),
+    dotnet > 0 && h('p', null, h('b', null, fehler.length ? `.NET-Fehler: ${fehler.join(', ')}. ` : '.NET-Fehler. '), `Bei ${dotnet} von ${anzahl(zeitpunkte, 'Absturz', 'Abstürzen')} meldete .NET innert 1 Minute einen Fehler desselben Programms (Erfahrungswert fleXunite).`),
     !ALTE_CODES.includes(x.codeart) && codeansicht(eigene, x), vorkommenstabelle(eigene, codes.size > 0 && (bluescreen ? 'Stoppcode' : codes.size > 1 && 'Code')), ursachen(eigene, x)];
 }
 
 function ereignisansicht(x, b) {
   if (ohneTreffer(x)) return ruhigeansicht(x);
   const outlook = x.eingrenzung && x.auffaellig.some(a => gleich(a.programm, OUTLOOK));
-  const rahmen = (...inhalt) => h('div', { class: 'ereignis' }, kopfzeile(x, x.vorkommen), einzelheitenFehlen(x), ...inhalt);
+  const rahmen = (...inhalt) => h('div', { class: 'ereignis' }, kopfzeile(x, x.vorkommen), einzelheitenFehlen(x), ...inhalt, weggelassenes(x));
   if (x.zusammenhang?.funde.length) return rahmen(fundansicht(x));
   if (x.codeart === 'neustart' && x.zusammenhang?.vorfaelle.length) return rahmen(neustartansicht(x));
   if (!outlook) return rahmen(gemeinsameUrsache(x), schritteZurUrsache(x), x.auffaellig.map(a => haeufungsansicht(a, x)));
@@ -238,20 +237,27 @@ function ereignisansicht(x, b) {
     x.auffaellig.filter(a => !outlook || !gleich(a.programm, OUTLOOK)).map(a => haeufungsansicht(a, x)));
 }
 
+/** Was die Regel nicht zählt, mit dem Grund. So stimmt «nicht aufgetreten» wörtlich. */
+function weggelassenes(x) {
+  return (x.weggelassen ?? []).map(w => w.quelle
+    ? [h('p', null, `${w.anzahl}-mal auf ${aufzaehlung(w.systeme, 5)}: laut Hersteller harmlos, zählt nicht als Befund.`), quellenzeile(w.quelle, w.stand)]
+    : h('p', null, `${w.anzahl}-mal auf ${aufzaehlung(w.systeme, 5)}: `, w.regelId ? ['steht beim Befund ', h('a', { href: `${location.hash.split('?')[0]}?${new URLSearchParams({ status: w.status ?? 'Abweichend', befund: w.regelId })}` }, `«${w.titel}»`), '.'] : 'steht bei einem anderen Befund.'));
+}
+
 function ruhigeansicht(x) {
   const lesestand = new Map((x.lesestand?.systeme ?? []).map(s => [s.system, s])), offen = x.einzeln.filter(e => e.status === 'NichtPruefbar');
   const anwendbar = x.einzeln.filter(e => e.status !== 'NichtAnwendbar');
-  const gefunden = unterSchwelle(x) ? 'Aufgetreten, aber unter der Schwelle' : 'Nichts gefunden';
+  const gefunden = unterSchwelle(x) ? 'Aufgetreten, aber unter der Schwelle' : x.weggelassen ? 'Aufgetreten, aber kein eigener Befund' : 'Nichts gefunden';
   const satz = x.status === 'NichtAnwendbar' ? x.grund || 'Auf keinem System anwendbar.' : !offen.length ? `${gefunden}.`
-    : `${gefunden}${unterSchwelle(x) ? '. ' : ', aber '}${anzahl(offen.length, 'System', 'Systeme')} ${offen.length === 1 ? 'lässt' : 'lassen'} keine Aussage zu.`;
-  const ergebnis = e => e.status === 'NichtPruefbar' ? [h('span', { class: 'warnung' }, zuWenig(e) ? 'zu wenig gelesen' : 'nicht prüfbar'), !zuWenig(e) && h('div', { class: 'leise klein' }, e.grund)]
-    : h('span', { class: 'gut' }, e.gelesen === 'kein Ereignis' ? '✓ nicht aufgetreten' : `✓ ${e.gelesen}, unter der Schwelle`);
+    : `${gefunden}${gefunden !== 'Nichts gefunden' ? '. ' : ', aber '}${anzahl(offen.length, 'System', 'Systeme')} ${offen.length === 1 ? 'lässt' : 'lassen'} keine Aussage zu.`;
+  const ergebnis = e => e.status === 'NichtPruefbar' ? [h('span', { class: 'warnung' }, zuWenig(e) ? 'zu wenig gelesen' : 'nicht prüfbar'), !zuWenig(e) && h('div', { class: 'leise klein' }, e.grund), e.gelesen && h('div', { class: 'leise klein' }, e.gelesen)]
+    : h('span', { class: 'gut' }, e.gelesen === 'kein Ereignis' ? '✓ nicht aufgetreten' : e.gelesen.endsWith('-mal') ? `✓ ${e.gelesen}, unter der Schwelle` : `✓ ${e.gelesen}`);
   // Offene zuerst: Dort ist etwas zu tun
   const zeilen = [...offen, ...anwendbar.filter(e => e.status !== 'NichtPruefbar')].map((e, i) => {
     const s = lesestand.get(e.system);
     return { versteckt: i >= ZEILEN_SOFORT, felder: [e.system, ergebnis(e), s ? `${s.tageGelesen < 1 ? 'weniger als 1' : Math.floor(s.tageGelesen)} von ${anzahl(s.tageGewaehlt, 'Tag', 'Tagen')}` : '–', uhrzeit(s?.aeltesterEintrag) || '–'] };
   });
-  return h('div', { class: 'ereignis' }, h('p', { class: 'satz' }, h('b', null, satz)),
+  return h('div', { class: 'ereignis' }, h('p', { class: 'satz' }, h('b', null, satz)), weggelassenes(x),
     x.eingrenzung && x.vorkommen ? outlookansicht(x) : '',
     x.vorkommen?.length > 0 && [vorkommenstabelle(x.vorkommen, x.vorkommen.some(v => v.code) && 'Code'), ursachen(x.vorkommen, x), einzelheitenFehlen(x), !ALTE_CODES.includes(x.codeart) && codeansicht(x.vorkommen, x), h('h3', null, 'Gelesene Systeme')],
     zeilen.length > 0 && ereignistabelle('Gelesene Systeme', ['System', 'Ergebnis', 'Gelesen', 'Ältester Eintrag'], zeilen), wasTun(offen, lesestand, x));

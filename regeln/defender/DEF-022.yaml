@@ -1,0 +1,35 @@
+id: DEF-022
+titel: Ausschluss in einem temporären Ordner
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: defender/Einstellungen/ExclusionPath
+vergleich: fehlt_muster
+sollwert:
+  - 'C:\Temp\??*'
+  - '%systemdrive%\Temp\??*'
+  - 'C:\Windows\Temp\??*'
+  - '%windir%\Temp\??*'
+  - '%systemroot%\Temp'
+  - '%systemroot%\Temp\*'
+  - 'C:\Users\*\AppData\Local\Temp'
+  - 'C:\Users\*\AppData\Local\Temp\*'
+  - 'C:\Users\*\AppData\LocalLow\Temp'
+  - 'C:\Users\*\AppData\LocalLow\Temp\*'
+# Microsoft empfiehlt diese Ausschlüsse für FSLogix: https://learn.microsoft.com/en-us/fslogix/overview-prerequisites (Stand 2026-12-12)
+ausser:
+  - '%windir%\TEMP\*\*.VHD'
+  - '%windir%\TEMP\*\*.VHDX'
+  - 'C:\Windows\TEMP\*\*.VHD'
+  - 'C:\Windows\TEMP\*\*.VHDX'
+  - 'C:\Users\*\AppData\Local\Temp\*.VHD'
+  - 'C:\Users\*\AppData\Local\Temp\*.VHDX'
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+schwere: mittel
+begruendung: In temporäre Ordner kann jeder Benutzer schreiben, auch Schadsoftware legt dort Dateien ab. Microsoft rät, diese Ordner nicht auszuschliessen. Dass die App auch einzelne Einträge darin meldet, ist ein Erfahrungswert fleXunite.
+massnahme: Ausschluss entfernen. Braucht ihn ein Programm, dessen Arbeitsordner verlegen oder nur das Programm selbst mit vollem Pfad ausschliessen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
+stand_der_quelle: 2026-12-20
+erfahrungswert: true

@@ -1,0 +1,26 @@
+id: DEF-026
+titel: Netzwerkschutz ist eingestellt, wirkt auf Windows Server 2016 oder älter aber nicht
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: defender/Einstellungen/AllowNetworkProtectionDownLevel
+vergleich: gleich
+sollwert: true
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+  - pfad: defender/Einstellungen/EnableNetworkProtection
+    vergleich: gleich
+    sollwert: ['1', '2']
+  - pfad: version/Windows/InstallationType
+    vergleich: gleich
+    sollwert: [Server, Server Core]
+  # Windows Server 2016 (Build 14393) und älter
+  - pfad: version/Windows/Build
+    vergleich: hoechstens
+    sollwert: 10.0.14393.99999
+schwere: mittel
+begruendung: Windows Server 2016 und 2012 R2 brauchen neben AllowNetworkProtectionOnWinServer eine weitere Freigabe. Ohne AllowNetworkProtectionDownLevel übergeht Defender die Einstellung laut Microsoft.
+massnahme: AllowNetworkProtectionDownLevel per Richtlinie oder PowerShell auf «True» stellen und zuerst im Überwachungsmodus prüfen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/enable-network-protection
+stand_der_quelle: 2026-12-16

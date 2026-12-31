@@ -80,6 +80,8 @@ finally { Remove-Item -LiteralPath $ordner -Recurse -Force }
 # 2c. Ein anderes System lesen, über WinRM auf diesem Rechner. Das Konto ist neu und hat kein Profil: So zeigt sich, ob der Lauf eines anlegt.
 $name = 'sammlertest'; $kennwort = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
 function Get-Profile { @(Get-ChildItem -LiteralPath (Split-Path $env:PUBLIC -Parent) -Force | ForEach-Object { $_.Name }) + @(Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList' | ForEach-Object { $_.PSChildName }) | Sort-Object }
+# PowerShell könnte im Profil «Default» eine Zwischendatei anlegen. Ein Vergleich der Ordner allein würde das nicht zeigen.
+function Get-Standardprofil { @(Get-ChildItem -LiteralPath (Join-Path (Split-Path $env:PUBLIC -Parent) 'Default\AppData\Local') -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName) $($_.Length) $($_.LastWriteTimeUtc.Ticks)" }) }
 function Get-Fernlaeufe { @(Get-Process -Name wsmprovhost -ErrorAction SilentlyContinue).Count }
 try {
     $null = Enable-PSRemoting -Force -SkipNetworkProfileCheck
@@ -88,7 +90,7 @@ try {
     $konto = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\$name", $kennwort)
     # Der Aufruf des Sammlers bleibt, wie er ist. Nur das Konto kommt dazu.
     function Invoke-Command { Microsoft.PowerShell.Core\Invoke-Command @args -Credential $konto }
-    $profile = Get-Profile; $laeufe = Get-Fernlaeufe
+    $standard = Get-Standardprofil; $profile = Get-Profile; $laeufe = Get-Fernlaeufe
     foreach ($vermutung in 'Server', 'Worker') {
         $auftrag = Start-Ziel 'localhost' $vermutung 1; $null = Wait-Job $auftrag -Timeout 300
         $e = $null; try { $antwort = @(Receive-Job $auftrag); $e = $antwort[0] | ConvertFrom-Json } catch { Write-Host "Fehler: $($_.FullyQualifiedErrorId) $($_.Exception.Message)" }
@@ -102,6 +104,8 @@ try {
     Pruefe "Auf dem Ziel läuft danach nichts mehr ($(Get-Fernlaeufe) statt $laeufe)" ((Get-Fernlaeufe) -le $laeufe)
     $neu = @(Compare-Object $profile (Get-Profile) | ForEach-Object { $_.InputObject })
     Pruefe "Auf dem Ziel entsteht kein Profil ($($neu -join ', '))" ($neu.Count -eq 0)
+    $neu = @(Compare-Object @($standard + 'x') @(@(Get-Standardprofil) + 'x') | ForEach-Object { $_.InputObject })
+    Pruefe "Im Profil «Default» bleibt keine Datei zurück ($($neu -join ', '))" ($neu.Count -eq 0)
     # Gegenprobe: Ohne die Einstellung des Sammlers entsteht eines. Sonst würde die Prüfung nichts belegen.
     $null = Invoke-Command -ComputerName localhost -ScriptBlock { 1 }
     Start-Sleep -Seconds 3

@@ -33,15 +33,16 @@ public static class BerichtApi
         });
     }
 
-    private static object Seite(long id, Berichtsliste berichte, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Bewertungen bewertungen, KiHinweise ki)
+    private static object Seite(long id, Berichtsliste berichte, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Bewertungen bewertungen, KiHinweise ki, Regelsatz satz)
     {
         var karte = uebersicht.Karte(id);
+        var bewertung = bewertungen.Aktuelle(id);
         var befunde = bearbeitungen.Befunde(id).ToDictionary(b => b.Ergebnis.Regel.Id);
         return new
         {
-            karte.Akte, karte.Zahlen, bewertungen.Aktuelle(id)?.Regelstand,
+            karte.Akte, karte.Zahlen, bewertung?.Regelstand, Veraltet = Bewertungen.Veraltet(bewertung, satz),
             Gewaehlt = bearbeitungen.Gewaehlt(id).Where(befunde.ContainsKey).Select(r => new { RegelId = r, befunde[r].Titel, befunde[r].Ergebnis.Regel.Schwere }),
-            NenntLuecken = befunde.Values.Any(b => b.Ergebnis is { Status: Status.Abweichend, Regel.Programm: not null }) || bewertungen.Programme(id)?.Offen.Count > 0,
+            NenntLuecken = befunde.Values.Any(b => b.Ergebnis is { Status: Status.Abweichend, Regel.Programm: not null }) || bewertung?.Programme?.Offen.Count > 0,
             Ki = ki.Offene(id).Count(o => o.Hinweis is { Uebernommen: true }),
             EineSeite = berichte.Stand(id, Berichtsart.EineSeite),
             Voll = berichte.Stand(id, Berichtsart.Voll),

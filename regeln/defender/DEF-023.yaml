@@ -1,0 +1,60 @@
+id: DEF-023
+titel: Programm ist ohne Pfad vom Virenschutz ausgenommen
+bereich: defender
+gilt_fuer: [citrix-worker, server]
+pfad: defender/Einstellungen/ExclusionProcess
+vergleich: nur_muster
+sollwert:
+  - '*\*'
+# Die ersten zwei empfiehlt Microsoft für FSLogix: https://learn.microsoft.com/en-us/fslogix/overview-prerequisites (Stand 2026-12-12). Die übrigen meldet DEF-005.
+ausser:
+  - 'frxsvc.exe'
+  - 'frxccds.exe'
+  - 'AcroRd32.exe'
+  - 'addinprocess.exe'
+  - 'addinprocess32.exe'
+  - 'addinutil.exe'
+  - 'bash.exe'
+  - 'bginfo.exe'
+  - 'bitsadmin.exe'
+  - 'cdb.exe'
+  - 'cmd.exe'
+  - 'cscript.exe'
+  - 'csi.exe'
+  - 'dbghost.exe'
+  - 'dbgsvc.exe'
+  - 'dnx.exe'
+  - 'dotnet.exe'
+  - 'excel.exe'
+  - 'fsi.exe'
+  - 'fsiAnyCpu.exe'
+  - 'iexplore.exe'
+  - 'java.exe'
+  - 'kd.exe'
+  - 'lxssmanager.dll'
+  - 'msbuild.exe'
+  - 'mshta.exe'
+  - 'ntkd.exe'
+  - 'ntsd.exe'
+  - 'outlook.exe'
+  - 'powerpnt.exe'
+  - 'powershell.exe'
+  - 'psexec.exe'
+  - 'rcsi.exe'
+  - 'schtasks.exe'
+  - 'svchost.exe'
+  - 'system.management.automation.dll'
+  - 'windbg.exe'
+  - 'winword.exe'
+  - 'wmic.exe'
+  - 'wscript.exe'
+  - 'wuauclt.exe'
+nur_wenn:
+  - pfad: defender/Zustand/AMRunningMode
+    vergleich: gleich
+    sollwert: Normal
+schwere: tief
+begruendung: Ohne Pfad gilt der Ausschluss laut Microsoft für jedes Programm mit diesem Namen, egal woher es startet, auch von Wechseldatenträgern. Schadsoftware muss nur gleich heissen.
+massnahme: Ausschluss mit dem vollen Pfad des Programms neu setzen und den Eintrag ohne Pfad entfernen. Programme von Windows und Office gar nicht ausschliessen.
+quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-exclusions-overview
+stand_der_quelle: 2026-12-29

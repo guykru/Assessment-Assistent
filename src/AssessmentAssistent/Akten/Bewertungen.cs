@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -31,7 +32,7 @@ public sealed class Bewertungen(Datenbank db)
     {
         if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und wird nicht neu bewertet.");
         var systeme = Importe.Daten(v, akteId);
-        if (!systeme.Any(s => s.Modus == "Worker")) throw new Abgelehnt(409, "Für die Bewertung fehlt noch das ZIP «Worker».");
+        if (!systeme.Any(s => s.Modus == "Worker")) throw new Abgelehnt(409, "Für die Bewertung fehlt noch ein gelesener Worker.");
 
         var (am, schwellen, grenzwerte) = (DateTime.UtcNow, Einstellungen.Lesen(v), Einstellungen.Grenzwerte(v));
         var ergebnisse = Bewerter.Bewerte(satz, systeme, schwellen);
@@ -41,7 +42,7 @@ public sealed class Bewertungen(Datenbank db)
             var (zuProgrammen, bild) = Programmpruefung.Pruefe(grundlage.Produkte, grundlage.Liste, grundlage.Pruefsumme, systeme, grenzwerte.LueckenTage);
             (ergebnisse, programme) = ([.. ergebnisse, .. zuProgrammen], bild);
         }
-        var summe = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { satz.Regeln, satz.Ausnahmen, satz.HoheRollen }, Format)));
+        var summe = Pruefsumme(satz);
         var id = v.Einfuegen("INSERT INTO bewertung(akte_id, am, regelstand, regeln_sha256, schwellen, grenzwerte, listen, programme) VALUES($1, $2, $3, $4, $5, $6, $7, $8)",
             akteId, am.AlsText(), satz.Stand, summe, JsonSerializer.Serialize(schwellen), JsonSerializer.Serialize(grenzwerte), satz.Listen is { } listen ? JsonSerializer.Serialize(listen) : null, programme is null ? null : JsonSerializer.Serialize(programme, Format));
         foreach (var e in ergebnisse)
@@ -50,6 +51,18 @@ public sealed class Bewertungen(Datenbank db)
         v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1 AND id<>$2", akteId, id);
         Bearbeitungen.Abgleichen(v, akteId);
         return new Bewertung(id, am, satz.Stand, summe, schwellen, grenzwerte, ergebnisse) { Listen = satz.Listen, Programme = programme };
+    }
+
+    private static string Pruefsumme(Regelsatz satz) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { satz.Regeln, satz.Ausnahmen, satz.HoheRollen }, Format)));
+
+    /// <summary>Ein Satz, wenn eine neue Bewertung andere Regeln oder eine neuere Sicherheitsliste nutzen würde. Sonst leer.</summary>
+    public static string? Veraltet(Bewertung? b, Regelsatz satz)
+    {
+        if (b is null) return null;
+        var teile = new List<string>();
+        if (b.RegelnSha256 != Pruefsumme(satz)) teile.Add("haben sich die Regeln geändert" + (b.Regelstand == satz.Stand ? "" : $" (Stand {b.Regelstand}, jetzt {satz.Stand})"));
+        if (satz.Programme?.Liste is { } liste && (b.Programme?.ListeVom is not { } vom || liste.Erstellt > vom)) teile.Add($"gibt es eine neuere Sicherheitsliste (vom {liste.Erstellt.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)})");
+        return teile.Count == 0 ? null : $"Seit dieser Bewertung {string.Join(" und ", teile)}.";
     }
 
     /// <summary>Die letzte Bewertung, geordnet nach Regel-ID.</summary>

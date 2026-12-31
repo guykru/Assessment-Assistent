@@ -55,6 +55,9 @@ public sealed class EreignisseTests
 
         public Worker Zeitraum(string protokoll, double? tage) { _tage[protokoll] = tage; return this; }
 
+        public Worker Beginnt(string protokoll, string zeit) { _beginn[protokoll] = zeit; return this; }
+        private readonly Dictionary<string, string> _beginn = [];
+
         public Worker Gelesen(int gewaehlt, double tage)
         {
             _gewaehlt = gewaehlt;
@@ -81,7 +84,7 @@ public sealed class EreignisseTests
                 ["ereignis"] = JsonSerializer.SerializeToElement(new
                 {
                     TageGewaehlt = _gewaehlt, LetzterStart = "2026-12-24T03:10:00",
-                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = true, Grund = "", AeltesterEintrag = p.Value is null ? null : _aeltester, TageGelesen = p.Value, SeitStart = _seitStart }),
+                    Protokolle = _tage.Select(p => new { Name = p.Key, Lesbar = true, Grund = "", AeltesterEintrag = p.Value is null ? null : _beginn.GetValueOrDefault(p.Key, _aeltester), TageGelesen = p.Value, SeitStart = _seitStart }),
                     Quellen = _quellen.Select(q => new { q.Quelle, q.Protokoll, q.Ids, q.Gelesen, q.Grund }),
                     Gruppen = _gruppen, Weitere = _weitere,
                 }),
@@ -348,6 +351,30 @@ public sealed class EreignisseTests
     {
         var e = Eines(Bei("NETLOGON", 5719, abEinem: true), W(1).Gruppe("NETLOGON", 5719, 5, code: code).Windows(build, art));
         Assert.Equal(harmlos ? Status.Erfuellt : Status.Abweichend, e.Status);
+        Assert.Equal(harmlos ? "5-mal auf 1 Worker, laut Hersteller harmlos" : "5-mal auf 1 Worker", e.Gelesen);
+        Assert.Equal(harmlos ? "https://example.com/b" : null, e.Weggelassen?.Single().Quelle);
+    }
+
+    [Fact]
+    public void Harmloses_bleibt_sichtbar_auch_wenn_zu_wenig_gelesen_ist()
+    {
+        var e = Eines(Bei("NETLOGON", 5719, abEinem: true), AbSieben, W(1).Gelesen(14, 2).Gruppe("NETLOGON", 5719, 3, code: "0xC00000E5").Windows("10.0.26100.4000"), W(2));
+        Assert.Equal((Status.NichtPruefbar, "3-mal auf 1 Worker, laut Hersteller harmlos"), (e.Status, e.Gelesen));
+        Assert.Equal(["3-mal, laut Hersteller harmlos", "kein Ereignis"], e.Einzeln.Select(x => x.Gelesen));
+        Assert.Null(Eines(Bei("NETLOGON", 5719), W(1)).Weggelassen);
+    }
+
+    /// <summary>Windows läuft oft schon Stunden, bis ein Worker mit seinem Abbild fertig ist: Dann beginnen alle Protokolle fast gleichzeitig, aber lange nach dem gemeldeten Start.</summary>
+    [Theory]
+    [InlineData("2026-12-24T06:00:00", "2026-12-24T06:08:00", true)]
+    [InlineData("2026-12-24T06:00:00", "2026-12-24T06:11:00", false)]
+    [InlineData("2026-12-20T06:00:00", "2026-12-20T06:01:00", false)] // vor dem Start
+    public void Fast_gleichzeitig_beginnende_Protokolle_beginnen_mit_dem_Neustart(string anwendung, string system, bool seitStart)
+    {
+        var s = W(1).Gelesen(14, 2).Beginnt("Application", anwendung).Beginnt("System", system).Beginnt("FSLogix", "2026-12-24T06:30:00").Daten();
+        Assert.Equal(seitStart, Assert.Single(Ereignisse.Zeitraeume([s])).SeitStart);
+        Assert.Equal(seitStart, Assert.Single(Ereignisse.Lesestand(Bei(Absturz, 1000), [s]).Systeme).SeitStart);
+        Assert.Equal(seitStart, Assert.Single(Ereignisse.Lesestand(Bei("Microsoft-FSLogix-Apps", 26), [s]).Systeme).SeitStart);
     }
 
     [Fact]
@@ -374,7 +401,7 @@ public sealed class EreignisseTests
     public void Liste_mit_einem_Eintrag_ohne_Klammern()
     {
         var daten = JsonDocument.Parse("""
-            { "TageGewaehlt": 14, "LetzterStart": null, "Protokolle": { "Name": "Application", "Lesbar": true, "AeltesterEintrag": null, "TageGelesen": 1.2, "SeitStart": true },
+            { "TageGewaehlt": 14, "LetzterStart": null, "Protokolle": { "Name": "Application", "Lesbar": true, "AeltesterEintrag": null, "TageGelesen": 1.2, "SeitStart": true, "VorStart": 3 },
               "Quellen": { "Quelle": "Application Error", "Protokoll": "Application", "Ids": 1000, "Gelesen": true, "Grund": "" },
               "Gruppen": { "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "x.exe", "Modul": "", "Code": "", "Textklasse": "", "Anzahl": 12 }, "Weitere": null }
             """).RootElement;
@@ -382,7 +409,7 @@ public sealed class EreignisseTests
         var e = Assert.Single(Bewerter.Bewerte(Satz(Regel(Bei(Absturz, 1000))), [s], new()));
         Assert.Equal((Status.Abweichend, "x.exe: 12-mal auf 1 Worker"), (e.Status, e.Gelesen));
         Assert.Equal([new(Absturz, 1000, Fehler, 12, 1)], Ereignisse.OhneGeprueft(Satz(), [s]));
-        Assert.Equal([new("CTX-W001", null, null, 1.2, 14, SeitStart: true)], Ereignisse.Zeitraeume([s]));
+        Assert.Equal([new("CTX-W001", null, null, 1.2, 14, SeitStart: true) { VorStart = 3 }], Ereignisse.Zeitraeume([s]));
     }
 
     [Fact]

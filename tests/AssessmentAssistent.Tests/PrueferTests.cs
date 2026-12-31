@@ -124,12 +124,17 @@ public sealed class PrueferTests
     {
         var e = Pruefer.Pruefe(RegelMit(v, ".vhdx") with { Standardwert = "" },
             Daten(Leer, Bereichsstand.Teilweise, "Administratorrechte fehlen", "Einstellungen/WERT"));
-        Assert.Equal((Status.NichtPruefbar, "Einstellung war nicht lesbar"), (e.Status, e.Grund));
+        Assert.Equal((Status.NichtPruefbar, "Einstellung war nicht lesbar. Administratorrechte fehlen"), (e.Status, e.Grund));
     }
 
     [Fact]
+    public void Von_mehreren_Gruenden_steht_nur_der_passende() =>
+        Assert.Equal("Einstellung war nicht lesbar. Zweiter Grund", Pruefer.Pruefe(RegelMit(Vergleich.Fehlt),
+            Daten("{}", Bereichsstand.Teilweise, "Erster Grund. Zweiter Grund", "Zustand", "Einstellungen/Wert")).Grund);
+
+    [Fact]
     public void Verborgener_uebergeordneter_Schluessel_gilt_auch_fuer_seine_Werte() =>
-        Assert.Equal("Einstellung war nicht lesbar", Pruefer.Pruefe(RegelMit(Vergleich.Fehlt),
+        Assert.Equal("Einstellung war nicht lesbar. Kein Zugriff", Pruefer.Pruefe(RegelMit(Vergleich.Fehlt),
             Daten("{}", Bereichsstand.Teilweise, "Kein Zugriff", "Einstellungen")).Grund);
 
     [Fact]

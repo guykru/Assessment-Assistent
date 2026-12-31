@@ -27,7 +27,7 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
             if (Text(json, "app") != Programm.Kennung) return Startlage.FremdesProgramm;
             if (Wahr(json, "imContainer")) return Startlage.Container;
             // Bis 0.1.4 gab es den Nachweis nicht. Eine solche App wird ersetzt, sonst stünden ihre Akten weiter jedem Benutzer offen.
-            if (Text(json, "nachweis") is not { } nachweis) return Startlage.AndereVersion;
+            if (Text(json, "nachweis") is not { } nachweis) return Startlage.OhneNachweis;
             if (!Zugang.Gleich(nachweis, _zugang.Nachweis(anfrage))) return Startlage.FremderBenutzer;
             return Text(json, "version") != Programm.Version ? Startlage.AndereVersion : Wahr(json, "temporaer") ? Startlage.Temporaer : Startlage.EigeneApp;
         }

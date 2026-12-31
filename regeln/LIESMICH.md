@@ -2,25 +2,30 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 42 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 41 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 42 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 47 Regeln zu Einstellungen und Versionen, `ad/` 15 Regeln zu Active Directory, `entra/` 16 Regeln zu Entra ID. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
-- 41 Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: DEF-020, FSL-004, FSL-005 und VER-001 (28.12.2026)
+- 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: DEF-020, FSL-004, FSL-005 und VER-001 (28.12.2026), dazu DEF-003, DEF-020, FSL-014 und FSL-015 (30.12.2026)
+- 6 neue Regeln zu Defender, DEF-021 bis 026 (30.12.2026): **offen**
 - 20 dieser Regeln gelten seit dem 29.12.2026 auch für gewöhnliche Server: DEF-001 bis 005, DEF-007 bis 020 und VER-001. Diese Ausweitung hat Guy am 29.12.2026 bestätigt. DEF-007 bis 013, 016, 017 und 019 stützen sich auf Empfehlungen von Microsoft für virtuelle Desktops
 - 15 Regeln zu Entra ID: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**. ENT-016 (28.12.2026) ist ganz **offen**
 - 15 Regeln zu Active Directory: Auswahl, Grenzwerte und Schwere **bestätigt** (26.12.2026), Wortlaut von Begründung und Massnahme **offen**
 - 24 Regeln zu Ereignissen von Workern: **offen**
 - 18 Regeln zu Ereignissen von gewöhnlichen Servern, EVT-101 bis 145 (30.12.2026): Gegenstücke der Regeln für Worker mit derselben Endziffer und derselben Quelle, Umfang und Schwellen bestätigt (Guy, 30.12.2026), Wortlaut **offen**
 
-Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge. Eine Schreibweise, die nicht in der Regel steht, erkennt die App nicht.
+Grenze bei Ausschlüssen: `fehlt` vergleicht ganze Einträge (DEF-003 bis 005). DEF-021 bis 024 nutzen Muster. Eine Schreibweise, die in keiner Regel steht, erkennt die App nicht.
 
 Weitere Grenzen:
 
 - DEF-018 nutzt 3 Tage als Erfahrungswert von fleXunite. Microsoft nennt keine Zahl.
-- DEF-020 liest den Bereich `asr`. Ihn leitet die App aus den Kennungen und Stufen von Defender ab, siehe `Regeln/Schutzregeln.cs`. Erfüllt ist sie nur auf der Stufe «Blockiert». Unter Build 17763 (Windows Server 2019) gilt sie nicht.
+- DEF-021 bis 024 übergehen die Ausschlüsse, die Microsoft für FSLogix empfiehlt. DEF-023 übergeht auch die Programme, die DEF-005 meldet.
+- DEF-022 meldet auch einzelne Dateien und Ordner in temporären Ordnern. Microsoft nennt nur die Ordner selbst, der Rest ist ein Erfahrungswert von fleXunite.
+- DEF-025 und DEF-026 gelten nur, wenn der Netzwerkschutz eingestellt ist. Ist er aus, meldet das DEF-012.
+- DEF-020 liest den Bereich `asr`. Ihn leitet die App aus den Kennungen und Stufen von Defender ab, siehe `Regeln/Schutzregeln.cs`. Erfüllt ist sie nur auf der Stufe «Blockiert». Laut Microsoft kennt sie Windows ab Version 1709 und Windows Server 2012 R2, aber nicht Windows Server 2016.
 - FSL-008 zählt nur Listen. Mehrere Orte in einem einzigen Text mit Strichpunkt erkennt sie nicht.
 - FSL-007 und FSL-013 bis 015 lesen zuerst `Policies\FSLogix\ODFC`, dann `FSLogix\ODFC`. Ob FSLogix den zweiten Ort auswertet, ist **offen**: Die Quelle nennt nur den ersten.
 - FSL-010 gilt ab Build 17763. Die Quelle nennt Windows 10 und 11 nur mit mehreren Sitzungen, die Regel unterscheidet das nicht.
-- FSL-013 bis 015 ergeben ohne gesetzten Wert «nicht prüfbar», weil die gelesene Seite keinen Standard für Office-Container nennt.
+- FSL-013 ergibt ohne gesetzten Wert «nicht prüfbar», weil die gelesene Seite keinen Standard für Office-Container nennt.
+- FSL-014 und FSL-015 nehmen ohne gesetzten Wert 60 und 12 an. Die gelesene Seite nennt diese Werte bei den Profilcontainern. Für Office-Container schreibt Microsoft nur, dass 3 die Versuche verringert (**offen**).
 - VER-002 und VER-006 lassen LTSC-Ausgaben und Testversionen (Evaluation) aus und kennen kostenpflichtige Updates (ESU) nicht. Dass Windows 11 sich in der Registry «Windows 10» nennt, ist eine Annahme (**offen**, auf echtem System prüfen).
 - VER-003 bis 005 gelten nur für das Produkt O365ProPlusRetail.
 - VER-004 ergibt ohne gesetzten Wert «nicht prüfbar». Eine Richtlinie liest der Sammler dafür nicht.
@@ -50,7 +55,7 @@ titel: Kurzer Titel der Regel
 bereich: fslogix            # fslogix | defender | version | ereignis | ad | entra
 gilt_fuer: citrix-worker    # citrix-worker | server | verwaltungsserver | entra-id
 pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
-vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl
+vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl | fehlt_muster | nur_muster
 sollwert: PLATZHALTER
 schwere: hoch               # hoch | mittel | tief
 begruendung: Warum das wichtig ist, in einem Satz
@@ -62,6 +67,7 @@ stand_der_quelle: 2026-12-26
 einzelheiten: ad/Konten/Spn/Namen   # Liste mit Namen zum Befund, im gleichen Bereich wie pfad
 standardwert: 0             # gilt laut Hersteller, wenn die Einstellung nicht gesetzt ist
 quelle_standard: https://PLATZHALTER   # Seite, die den Standardwert nennt, wenn es nicht die Quelle ist
+ausser: ['%TEMP%\*.VHDX']   # nur bei fehlt_muster und nur_muster: Einträge, die nicht zählen
 erfahrungswert: true        # Sollwert stammt von fleXunite, nicht vom Hersteller
 nur_wenn:                   # sonst «nicht anwendbar»
   pfad: version/Windows/EditionID
@@ -110,6 +116,7 @@ stand_der_quelle: 2026-12-26
 - `gilt_fuer: [citrix-worker, server]` gilt für beide. `server` meint gewöhnliche Server aus dem zentralen Lesen und geht nur bei `defender`, `version` und `ereignis`. Eine Ereignisregel gilt entweder für Worker oder für Server, nie für beide.
 - `ab: schwelle` heisst bei Workern «ab 3 Workern oder 10-mal», bei Servern «ab 10-mal auf demselben Server oder auf 3 Servern». Die Zahlen sind Erfahrungswerte von fleXunite und in den Einstellungen änderbar.
 - `pfad` und `sollwert` dürfen Listen sein. Von mehreren Pfaden zählt der erste vorhandene.
+- `fehlt_muster`: Kein Eintrag passt auf ein Muster. `nur_muster`: Jeder Eintrag passt auf eines. `*` steht für beliebigen Text, `?` für ein Zeichen, `\` für sich selbst.
 - `anzahl` erwartet `3`, `<=3` oder `>=3`. Werte mit `>` am Anfang in Anführungszeichen setzen.
 - Ohne `quelle` und `stand_der_quelle` wird eine Regel nicht geladen. Dasselbe gilt bei unbekannten Feldern und doppelten IDs.
 - Fehlt eine Einstellung und die Regel kennt keinen `standardwert`, lautet das Ergebnis «nicht prüfbar».

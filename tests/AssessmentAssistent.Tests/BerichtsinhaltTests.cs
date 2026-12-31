@@ -56,6 +56,28 @@ public sealed class BerichtsinhaltTests : IDisposable
 
     private Berichtsinhalt Sammle(Berichtsart art = Berichtsart.Voll) => new Berichtssammler(_test.Db, new KiHinweise(_test.Db, Satz, null!, new(), null!), Mitgeliefert).Sammle(_id, art);
 
+    /// <summary>«Trifft nicht zu» allein wäre falsch: Das Ereignis kam vor, zählt aber laut Hersteller nicht.</summary>
+    [Fact]
+    public void Weggelassene_Ereignisse_stehen_mit_dem_Grund_im_Bericht()
+    {
+        var satz = Satz with { Ausnahmen = [new("AUS-001", new("Application Error", 1000), null, null, null, "https://example.com/h", new(2026, 12, 26))] };
+        new Importe(_test.Db).Importieren(_id, SammlerZip.Lesen(new MemoryStream(new ZipBauer().Beginn("2026-12-26T09:00:00").Bereich("CTX-W001", "ereignis", Ereignisse).Bauen())), true, satz);
+        Assert.Equal("12-mal auf 1 Worker, laut Hersteller harmlos", Sammle().Bereiche.SelectMany(b => b.Erfuellt).Single(z => z.RegelId == "EVT-001").Grund);
+    }
+
+    /// <summary>Stürzt nur Outlook ab, sagen das App, Bericht und Präsentation gleich.</summary>
+    [Fact]
+    public void Abstuerze_von_Outlook_heissen_ueberall_so()
+    {
+        Bewerte();
+        Assert.Equal("Outlook stürzt ab", Befund("EVT-001").Titel);
+        Assert.Equal("Outlook stürzt ab", Sammle().Stabilitaet!.Oben[0].Text);
+        _b.Speichern(_id, "EVT-001", "Outlook stürzt ab", null, null);
+        Assert.False(_b.Befunde(_id).Single(b => b.Ergebnis.Regel.Id == "EVT-001").Bearbeitet);
+        _b.Speichern(_id, "EVT-001", "Eigener Titel", null, null);
+        Assert.Equal("Eigener Titel", Befund("EVT-001").Titel);
+    }
+
     private Berichtsbefund Befund(string id) => Sammle().Bereiche.SelectMany(b => b.Abweichungen).Single(b => b.RegelId == id);
 
     private void Hinweis(string quelle, int id, bool uebernommen)
@@ -702,7 +724,7 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Fact]
-    public void Ohne_Bewertung_gibt_es_keinen_Bericht() => Abgelehnt("Zuerst das ZIP «Worker» importieren.", () => Sammle());
+    public void Ohne_Bewertung_gibt_es_keinen_Bericht() => Abgelehnt("Zuerst ein ZIP mit mindestens einem Worker importieren.", () => Sammle());
 
     [Fact]
     public void Eine_Seite_braucht_gewaehlte_Befunde()
@@ -744,6 +766,8 @@ public sealed class BerichtsinhaltTests : IDisposable
     [InlineData(Vergleich.Hoechstens, "höchstens a oder b oder c oder d")]
     [InlineData(Vergleich.Enthaelt, "enthält a, b, c, d")]
     [InlineData(Vergleich.Fehlt, "ohne a, b, c und 1 weitere")]
+    [InlineData(Vergleich.FehltMuster, "ohne a, b, c und 1 weitere")]
+    [InlineData(Vergleich.NurMuster, "nur Einträge wie a, b, c, d")]
     [InlineData(Vergleich.Anzahl, "Anzahl a oder b oder c oder d")]
     public void Vorgabe_in_den_Worten_der_Oberflaeche(Vergleich vergleich, string erwartet) => Assert.Equal(erwartet, Vorgabetext.Aus(new(["x"], vergleich, ["a", "b", "c", "d"])));
 

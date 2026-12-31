@@ -62,11 +62,12 @@ public static class Zusammenhang
         bool Neustart(Regel r) => r.Ereignis!.Ereignisse.Contains(Kernel);
         bool Stopp(Regel r) => r.Ereignis!.Ereignisse.Contains(Bluescreen);
         var ausloeser = Paare.Where(p => b.Ereignisse.Contains(p.Befund)).SelectMany(p => p.Ausloeser).Select(e => satz.Regeln.FirstOrDefault(r => r.NurServer == regel.NurServer && r.Ereignis?.Ereignisse.Contains(e) == true)).OfType<Regel>()
-            .Select(r => (Regel: r, Punkte: Ereignisse.Punkte(r, satz.Ausnahmen, worker).ToLookup(p => p.System))).ToArray();
+            .Select(r => (Regel: r, Punkte: Ereignisse.Punkte(OhneNachbar(r), satz.Ausnahmen, worker).ToLookup(p => p.System))).ToArray();
 
         var vorfaelle = Neustart(regel) ? Neustarts(regel, satz, worker, ausloeser.FirstOrDefault(a => Stopp(a.Regel)).Punkte)
             : [.. vorkommen.SelectMany(v => v.Zeitpunkte.Select(t => new Vorfall(v.System, t, v.Grund, v.Code, [])))];
-        Ereignispunkt[] Kurz(Vorfall v, ILookup<string, Ereignispunkt> punkte) => [.. punkte[v.System].Where(p => p.Zeit <= v.Zeit && v.Zeit - p.Zeit <= Davor)];
+        var eindeutig = worker.ToDictionary(s => s.System, Ereignisse.Eindeutig);
+        Ereignispunkt[] Kurz(Vorfall v, ILookup<string, Ereignispunkt> punkte) => !eindeutig[v.System](v.Zeit) ? [] : [.. punkte[v.System].Where(p => eindeutig[v.System](p.Zeit) && p.Zeit <= v.Zeit && v.Zeit - p.Zeit <= Davor)];
         // Den Bluescreen meldet Windows erst nach dem Neustart. Er steht deshalb beim Vorfall selbst.
         bool Trifft(Vorfall v, Regel r, ILookup<string, Ereignispunkt> punkte) => Stopp(r) ? v.Grund == "Bluescreen" : Kurz(v, punkte).Length > 0;
         vorfaelle = [.. vorfaelle.Select(v => v with { Davor = [.. ausloeser.Where(a => !Stopp(a.Regel) && Trifft(v, a.Regel, a.Punkte)).Select(a => new Verweis(a.Regel.Id, a.Regel.Titel))] })
@@ -88,13 +89,16 @@ public static class Zusammenhang
     public static IReadOnlyList<Vorkommen>? MitStart(Ergebnis ergebnis, IReadOnlyList<SystemDaten> worker)
     {
         if (ergebnis.Vorkommen is not { } vorkommen || ergebnis.Regel.Ereignis!.Ereignisse.Contains(Kernel)) return ergebnis.Vorkommen;
-        var starts = Starts(worker);
+        var (starts, eindeutig) = (Starts(worker), worker.ToDictionary(s => s.System, Ereignisse.Eindeutig));
         // Der Dienst, der den Start meldet, läuft nicht als Erster
-        return [.. vorkommen.Select(v => v with { NachStart = v.Zeitpunkte.Count(z => starts[v.System].Any(t => z >= t.AddMinutes(-1) && z - t <= NachStart)) })];
+        return [.. vorkommen.Select(v => v with { NachStart = v.Zeitpunkte.Count(z => eindeutig[v.System](z) && starts[v.System].Any(t => z >= t.AddMinutes(-1) && z - t <= NachStart)) })];
     }
 
+    /// <summary>«Nicht neben» verhindert doppelte Befunde. Als Auslöser zählt das Ereignis gerade dann, wenn das andere folgt.</summary>
+    private static Regel OhneNachbar(Regel r) => r with { Ereignis = r.Ereignis! with { NichtNeben = null } };
+
     private static ILookup<string, DateTime> Starts(IReadOnlyList<SystemDaten> worker) =>
-        worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzterStart(s) is { } t ? [t] : []).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
+        worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzterStart(s) is { } t ? [t] : []).Where(Ereignisse.Eindeutig(s)).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
 
     /// <summary>Windows meldet einen Neustart als 41 und als 6008. Nur 41 sagt, wie es dazu kam.</summary>
     private static Vorfall[] Neustarts(Regel regel, Regelsatz satz, IReadOnlyList<SystemDaten> worker, ILookup<string, Ereignispunkt>? bluescreens)
@@ -115,8 +119,9 @@ public static class Zusammenhang
         {
             DateTime? Letzter(Func<Ereignispunkt, bool> welche) => g.Where(welche).Select(p => (DateTime?)p.Zeit).Max();
             var behoben = Letzter(p => p.Ereignis == Gelungen && Behoben.Contains(p.Grund));
-            var bereinigt = behoben is { } t && !(Letzter(p => p.Ereignis != Gelungen) > t);
-            var aktion = g.Where(p => p.Ereignis != Erkannt && (!bereinigt || Behoben.Contains(p.Grund))).OrderByDescending(p => p.Zeit).FirstOrDefault();
+            // In derselben Sekunde steht die Reihenfolge nicht fest: Eine gescheiterte Aktion zählt dann als offen
+            var bereinigt = behoben is { } t && !(Letzter(p => p.Ereignis == Erkannt) > t) && !(Letzter(p => Gescheitert.Contains(p.Ereignis)) >= t);
+            var aktion = g.Where(p => p.Ereignis != Erkannt && (!bereinigt || Behoben.Contains(p.Grund))).OrderByDescending(p => p.Zeit).ThenByDescending(p => p.Ereignis != Gelungen).FirstOrDefault();
             return (g.Key.System, g.Key.Name, Einstufung: g.Select(p => p.Einstufung).FirstOrDefault(e => e.Length > 0) ?? "", Zuletzt: Letzter(_ => true), Bereinigt: bereinigt, Aktion: aktion?.Grund ?? "", Gescheitert: !bereinigt && aktion is not null && aktion.Ereignis != Gelungen, Code: bereinigt ? "" : aktion?.Code ?? "");
         }).GroupBy(f => (f.Name, f.Einstufung, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code))
             .Select(g => new Fund(g.Key.Name, g.Key.Einstufung, [.. g.Select(f => f.System).Order(StringComparer.Ordinal)], g.Max(f => f.Zuletzt), g.Key.Bereinigt, g.Key.Aktion, g.Key.Gescheitert, g.Key.Code))

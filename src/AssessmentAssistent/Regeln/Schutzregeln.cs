@@ -30,7 +30,7 @@ public static class Schutzregeln
         if (Pruefer.BereichFehlt(Defender, s) is { } fehlt) return (Fehlt(fehlt), []);
         var stand = s.Bereiche[Defender];
         if (stand.NichtLesbar.Any(n => n.Equals("Einstellungen", StringComparison.OrdinalIgnoreCase) || n.Contains("AttackSurfaceReductionRules", StringComparison.OrdinalIgnoreCase)))
-            return (Fehlt("Einstellung war nicht lesbar"), []);
+            return (Fehlt(Pruefer.NichtLesbar(stand, ["Einstellungen", Kennungen])), []);
 
         string[] ids = Texte(s.Daten[Defender], Kennungen), stufen = Texte(s.Daten[Defender], Stufen);
         if (ids.Length != stufen.Length) return (Fehlt("Schutzregeln und Stufen passen nicht zusammen"), []);

@@ -82,9 +82,9 @@ public sealed class Uebersicht(Datenbank db)
         Status[] geprueft = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == Ereignisse.Bereich).Select(b => b.Ergebnis.Status)];
         Zeitraum[] kurz = [.. zeitraeume.Where(z => z.TageGelesen < z.TageGewaehlt)];
         return new(zeitraeume.Count, zeitraeume.Max(z => z.TageGewaehlt), kurz.Length, kurz.Min(z => z.TageGelesen),
-            [.. befunde.SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => (b.Ergebnis.Regel, b.Titel, a)))
+            [.. befunde.SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => (b.Ergebnis.Regel, b.Titel, NenntProgramm: b.Titel == b.Ergebnis.Titel && b.Titel != b.Ergebnis.Regel.Titel, a)))
                 .OrderBy(x => x.Regel.Schwere).ThenByDescending(x => x.a.Anzahl).ThenBy(x => x.Regel.Id, StringComparer.Ordinal).Take(3)
-                .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.Regel.Schwere, x.a.Modul, x.a.Anzahl, x.a.Worker))],
+                .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 && !x.NenntProgramm ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.Regel.Schwere, x.a.Modul, x.a.Anzahl, x.a.Worker))],
             schwellen, geprueft.Count(s => s == Status.NichtPruefbar), !geprueft.Any(s => s is Status.Erfuellt or Status.Abweichend));
     }
 

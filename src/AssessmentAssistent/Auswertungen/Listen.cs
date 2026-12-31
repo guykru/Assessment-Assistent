@@ -20,7 +20,6 @@ public sealed record Termin(string Id, string Produkt, string? WindowsBuild, boo
     public string Anzeige => Tag is null ? $"{Monate[Monat - 1]} {Jahr}" : $"{Tag:00}.{Monat:00}.{Jahr}";
 
     /// <summary>Weitere Namen desselben Produkts. Microsoft führt .NET unter vier Namen.</summary>
-    [JsonIgnore]
     public IReadOnlyList<string> Auch { get; init; } = [];
 
     public bool Passt(string programm) => Programm is { } m && Auch.Prepend(m).Any(x => Muster.Passt(x, programm));

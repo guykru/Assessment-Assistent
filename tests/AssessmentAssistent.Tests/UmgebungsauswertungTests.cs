@@ -109,6 +109,9 @@ public sealed class UmgebungsauswertungTests
             "Microsoft .NET 8.0.34 - Windows Server Hosting", "Microsoft .NET Runtime - 9.0.8 (x86)", "Microsoft .NET Runtime - 10.0.6 (x64)", "Microsoft .NET Framework 4.8 SDK" }.Select(n => Programm(n, "64.1"))))));
         Assert.Equal([(".NET 6", "12.11.2024", "W1"), (".NET 8", "10.11.2026", "W1"), (".NET 9", "10.11.2026", "W1")],
             b.Zeilen.Where(z => z.Produkt.StartsWith(".NET", StringComparison.Ordinal)).Select(z => (z.Produkt, z.Termin.Anzeige, Assert.Single(z.Worker))));
+        // Die Bewertung speichert die Listen: Die weiteren Namen dürfen dabei nicht verloren gehen
+        var gespeichert = System.Text.Json.JsonSerializer.Deserialize<Listen>(System.Text.Json.JsonSerializer.Serialize(Listen.Laden(SicherheitslisteTests.Listenordner)))!;
+        Assert.Contains(gespeichert.Termine, t => t.Passt("Microsoft Windows Desktop Runtime - 6.0.36 (x64)"));
     }
 
     [Fact]
