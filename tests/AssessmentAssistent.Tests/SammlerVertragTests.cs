@@ -132,7 +132,7 @@ public sealed class SammlerEchtTests
         var zip = SammlerZip.Lesen(s);
         Assert.Equal("Worker", zip.Modus);
         var bereiche = Assert.Single(zip.Systeme).Bereiche;
-        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate"], bereiche.Keys.Order());
-        Assert.All(["ballast", "defender", "ereignis", "teams-edge", "version", "zertifikate"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
+        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "version", "zertifikate", "zustand"], bereiche.Keys.Order());
+        Assert.All(["ballast", "defender", "ereignis", "teams-edge", "version", "zertifikate", "zustand"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
     }
 }
