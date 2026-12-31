@@ -10,7 +10,7 @@ public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTim
     public int VorStart { get; init; }
 }
 
-public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte = null);
+public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte = null, IReadOnlyList<Ereignismuster>? Muster = null);
 
 /// <summary>Welche Protokolle eine Regel braucht und wie weit sie zurückreichen. Ein Worker, auf dem keines gelesen ist, fehlt.</summary>
 public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme);
@@ -208,10 +208,18 @@ public static class Ereignisse
     public static IReadOnlyList<OhneRegel> OhneGeprueft(Regelsatz satz, IReadOnlyList<SystemDaten> worker)
     {
         var geregelt = satz.Regeln.Where(r => r.Ereignis is not null).ToLookup(r => r.NurServer, r => r.Ereignis!.Ereignisse);
+        var nachStart = Zusammenhang.NachStart(worker);
+        SystemDaten[] gelesen = [.. worker.Where(s => s.Daten.ContainsKey(Bereich))];
+        IReadOnlyList<Ereignismuster>? Muster(IEnumerable<Gruppe> gruppen) => Zeitmuster.OderNichts(Zeitmuster.Rechne([.. gruppen.GroupBy(g => g.System).Select(g =>
+        {
+            Gruppe[] alle = [.. g];
+            DateTime[] zeiten = [.. alle.SelectMany(x => x.Zeitpunkte)];
+            return new Musterquelle(g.Key, Summe(alle.Select(x => x.Anzahl)), alle.Length == 1 ? alle[0].Benutzer : 0, nachStart(g.Key, zeiten), zeiten);
+        })], gelesen, gelesen.All(s => s.Modus == "Server")));
         return [.. worker.SelectMany(s => Gruppen(s, "Gruppen").Concat(Gruppen(s, "Weitere"))
                 .Where(g => Stufen.Contains(g.Stufe) && !geregelt[s.Modus == "Server"].Any(r => r.Any(e => Gleich(e, g.Ereignis))) && !satz.Ausnahmen.Any(a => Trifft(a, g, s) == true)))
             .GroupBy(g => (Quelle: g.Ereignis.Quelle.ToUpperInvariant(), g.Ereignis.Id, g.Stufe))
-            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, Summe(g.Select(x => x.Anzahl)), g.Select(x => x.System).Distinct().Count(), g.Max(x => x.Letzte)))
+            .Select(g => new OhneRegel(Erster(g.Select(x => x.Ereignis.Quelle)), g.Key.Id, g.Key.Stufe, Summe(g.Select(x => x.Anzahl)), g.Select(x => x.System).Distinct().Count(), g.Max(x => x.Letzte), Muster(g)))
             .OrderByDescending(o => o.Anzahl).ThenBy(o => o.Quelle, StringComparer.Ordinal).ThenBy(o => o.Id).ThenBy(o => o.Stufe, StringComparer.Ordinal)];
     }
 

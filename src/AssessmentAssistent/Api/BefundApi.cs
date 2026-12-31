@@ -97,7 +97,7 @@ public static class BefundApi
     /// <param name="stand">Alle Befunde nach Regel: Ein Verweis nennt Titel und Ergebnis, auch wenn der Filter den Befund ausblendet.</param>
     private static object Zeige(Zusammenhangsbild z, Func<string, string, Codeeintrag?> ursache, Dictionary<string, Befund> stand) => new
     {
-        z.Ausloeser, z.EinzelheitenFehlen, z.Bluescreen,
+        z.Ausloeser, z.EinzelheitenFehlen, z.Bluescreen, z.Richtlinien,
         Vorfaelle = z.Vorfaelle.Select(v => new { v.System, v.Zeit, v.Grund, v.Code, v.Davor, Ursache = ursache(Codeeintrag.Neustart, v.Grund.Length > 0 ? v.Grund : "keine Angabe"), Stoppcode = ursache(Codeeintrag.Bluescreen, v.Code) }),
         Funde = z.Funde.Select(f => new { f.Name, f.Einstufung, f.Worker, f.Zuletzt, f.Bereinigt, f.Aktion, f.Gescheitert, f.Code, Ursache = ursache(Codeeintrag.Defender, f.Code) }),
         Verweise = z.Ausloeser.Select(a => a.RegelId).Concat(z.Vorfaelle.SelectMany(v => v.Davor).Select(d => d.RegelId)).Concat(z.Bluescreen is { } s ? [s.RegelId] : []).Distinct().Where(stand.ContainsKey)

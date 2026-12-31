@@ -43,7 +43,7 @@ public static class EreignisApi
         .SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => new
         {
             RegelId = b.Ergebnis.Regel.Id, b.Titel, b.Ergebnis.Regel.Schwere, b.Ergebnis.Regel.Ereignis!.AbEinem, b.Akzeptiert,
-            a.Programm, a.Modul, a.Anzahl, a.Worker,
+            a.Programm, a.Modul, a.Anzahl, a.Worker, Muster = a.Muster ?? [],
         }))
         .OrderBy(a => a.Schwere).ThenByDescending(a => a.Anzahl).ThenBy(a => a.RegelId, StringComparer.Ordinal);
 }
