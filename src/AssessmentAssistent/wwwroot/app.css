@@ -364,7 +364,8 @@ a.zeile:hover { background: #191F13; }
 .befehl { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
 .sortierung { margin-bottom: 8px; }
 .ev[aria-label='Vergleich der Systeme'] td:not([colspan]):not(:first-child) { min-width: 62px; }
-.ev[aria-label='Befunde der Aufgabe'] :is(th, td) { overflow-wrap: break-word; }
+.ev:is([aria-label='Befunde der Aufgabe'], [aria-label='Zustand der Systeme']) :is(th, td) { overflow-wrap: break-word; }
+.ev[aria-label='Zustand der Systeme'] .fuellstand { min-width: 48px; }
 .ev + table, .ereignis > div + table { margin-top: 14px; }
 .ereignis { container-type: inline-size; }
 @container (max-width: 430px) {
