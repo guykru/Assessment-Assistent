@@ -1,0 +1,251 @@
+# Aufgaben, zu denen die App Befunde zusammenfasst. Reihenfolge der Schritte und Aufwand: Erfahrungswert fleXunite.
+# Jede Regel und jedes Produkt gehört zu genau einer Aufgabe, ein Test prüft das. Eine genaue Kennung geht vor «PRG-*».
+# «wendung» steht im Fazit: «4 davon behebt …». «aufwand» gilt nur, wenn kein Befund einen eigenen nennt.
+aufgaben:
+  - id: programme
+    titel: Programme aktualisieren
+    wendung: ein Update der Programme
+    regeln: ["PRG-*", VER-005]
+    schritte:
+      - Klären, welche der Programme auf den Systemen noch nötig sind. Was niemand braucht, entfernen.
+      - Die übrigen Programme im Image oder auf einem System aktualisieren und mit einer Testgruppe prüfen.
+      - Den neuen Stand verteilen und die Systeme mit dem Sammler neu lesen.
+  - id: windows-updates
+    titel: Windows-Updates installieren
+    wendung: das neuste Windows-Update
+    regeln: [PRG-001]
+    schritte:
+      - Klären, wie die Systeme heute Windows-Updates erhalten und warum sie zurückliegen.
+      - Das neuste Update im Image oder auf einem System installieren und mit einer Testgruppe prüfen.
+      - Den neuen Stand verteilen und die Systeme mit dem Sammler neu lesen.
+  - id: windows-abloesen
+    titel: Windows ohne Support ablösen
+    wendung: die Ablösung alter Windows-Versionen
+    regeln: [VER-001, VER-002, VER-003, VER-006]
+    schritte:
+      - Betroffene Systeme und die Anwendungen darauf zusammenstellen.
+      - Neue Windows-Version festlegen und mit den Herstellern der Anwendungen abstimmen.
+      - Ein System neu aufbauen, mit einer Testgruppe prüfen, danach die übrigen ablösen.
+  - id: office-aktivierung
+    titel: Aktivierung für gemeinsam genutzte Computer einschalten
+    regeln: [VER-004]
+    schritte:
+      - Prüfen, ob die Lizenzen der Benutzer diese Aktivierung erlauben.
+      - Die Einstellung im Image setzen und die Anmeldung mit einem Testbenutzer prüfen.
+  - id: manipulationsschutz
+    titel: Manipulationsschutz einschalten
+    regeln: [DEF-007]
+    schritte:
+      - Klären, womit der Kunde Defender verwaltet.
+      - Den Manipulationsschutz dort einschalten und die Systeme neu lesen.
+  - id: virenschutz
+    titel: Virenschutz ganz einschalten
+    wendung: das Einschalten des ganzen Virenschutzes
+    regeln: [DEF-001, DEF-008, DEF-009, DEF-010, DEF-019, EVT-043, EVT-143]
+    aufwand: klein
+    schritte:
+      - Klären, wer Teile des Schutzes ausgeschaltet hat und warum.
+      - Die Teile an dem Ort einschalten, an dem sie ausgeschaltet wurden, zuerst auf einem System.
+      - Danach auf allen Systemen verteilen und neu lesen.
+  - id: ausschluesse
+    titel: Ausschlüsse im Virenschutz bereinigen
+    wendung: das Bereinigen der Ausschlüsse
+    regeln: [DEF-003, DEF-004, DEF-005, DEF-021, DEF-022, DEF-023, DEF-024]
+    schritte:
+      - Zu jedem Ausschluss klären, welche Anwendung ihn braucht. Ohne Antwort entfernen.
+      - Nötige Ausschlüsse so eng wie möglich fassen, mit vollem Pfad.
+      - Zuerst auf einem System prüfen, danach per Richtlinie verteilen.
+  - id: defender-einstellungen
+    titel: Defender-Einstellungen anpassen
+    wendung: das Anpassen der Defender-Einstellungen
+    regeln: [DEF-002, DEF-011, DEF-012, DEF-013, DEF-014, DEF-015, DEF-016, DEF-020, DEF-025, DEF-026]
+    schritte:
+      - Was es als Überwachungsmodus gibt, zuerst so einschalten und die Meldungen prüfen.
+      - Die übrigen Einstellungen auf einem System setzen und mit einer Testgruppe prüfen.
+      - Danach alle Einstellungen per Richtlinie verteilen und die Systeme neu lesen.
+  - id: defender-pruefungen
+    titel: Geplante Prüfungen entlasten
+    regeln: [DEF-006, DEF-017]
+    schritte:
+      - Festlegen, wann geplante Prüfungen laufen dürfen.
+      - Zufällige Startzeit und Grenze für den Prozessor per Richtlinie setzen und die Auslastung danach prüfen.
+  - id: signaturen
+    titel: Signaturen von Defender aktuell halten
+    regeln: [DEF-018, EVT-042, EVT-142]
+    aufwand: mittel
+    schritte:
+      - Klären, woher die Systeme ihre Signaturen beziehen.
+      - Den Weg auf einem betroffenen System von Hand prüfen und die Ursache beheben.
+      - Am nächsten Tag prüfen, ob die Signaturen aktuell bleiben.
+  - id: defender-aenderungen
+    titel: Blockierte Änderungen am Virenschutz klären
+    regeln: [EVT-044, EVT-144]
+    aufwand: klein
+    schritte:
+      - Im Befund nachsehen, welche Einstellung geändert werden sollte.
+      - Klären, ob eine Verwaltung oder ein Programm dahintersteht, und die Änderung dort abstellen.
+  - id: schadsoftware
+    titel: Schadsoftware bereinigen
+    wendung: das Bereinigen der Schadsoftware
+    regeln: [EVT-040, EVT-041, EVT-045, EVT-140, EVT-141, EVT-145]
+    aufwand: mittel
+    schritte:
+      - Zuerst die Funde behandeln, die nicht bereinigt sind.
+      - Betroffene Systeme vollständig prüfen und die Herkunft des Funds klären.
+      - Betroffene Worker aus einem sauberen Image neu starten und danach neu lesen.
+  - id: fslogix-format
+    titel: Container auf VHDX umstellen
+    regeln: [FSL-001, FSL-013]
+    schritte:
+      - Das Format für neue Container auf VHDX stellen.
+      - Bestehende Container an einer Testgruppe umwandeln, vorher sichern.
+  - id: fslogix-schutz
+    titel: Zugriff und Anmeldedaten bei FSLogix absichern
+    regeln: [FSL-003, FSL-009]
+    schritte:
+      - Klären, warum die Einstellungen gesetzt wurden.
+      - Rechte auf der Freigabe prüfen, danach die Einstellungen mit einer Testgruppe zurücknehmen.
+      - Nach dem Verteilen Anmeldung und Zugriff auf Microsoft 365 prüfen.
+  - id: fslogix-einstellungen
+    titel: FSLogix-Einstellungen anpassen
+    wendung: das Anpassen der FSLogix-Einstellungen
+    regeln: [FSL-002, FSL-004, FSL-005, FSL-006, FSL-007, FSL-008, FSL-010, FSL-011, FSL-012, FSL-014, FSL-015]
+    schritte:
+      - Klären, ob die Abweichungen gewollt sind.
+      - Die Einstellungen auf einem Worker anpassen und An- und Abmeldung mit einer Testgruppe prüfen.
+      - Danach alle Einstellungen gemeinsam verteilen und die Worker neu lesen.
+  - id: ad-krbtgt
+    titel: Kennwort von krbtgt erneuern
+    regeln: [AD-001]
+    schritte:
+      - Zuerst prüfen, ob die Replikation zwischen allen Domänencontrollern fehlerfrei läuft.
+      - Das Kennwort zweimal zurücksetzen, mit genügend Abstand dazwischen.
+  - id: ad-gruppen
+    titel: Gruppen mit hohen Rechten aufräumen
+    wendung: das Aufräumen der Gruppen mit hohen Rechten
+    regeln: [AD-003, AD-004, AD-005, AD-006]
+    schritte:
+      - Zu jedem Mitglied klären, wofür es die Rechte braucht.
+      - Nicht begründete Mitglieder entfernen, zuerst jene, die in mehreren Gruppen stehen.
+      - Für Ausnahmen Zuständigkeit und Ablaufdatum festhalten.
+  - id: ad-delegierung
+    titel: Delegierung einschränken
+    regeln: [AD-007]
+    schritte:
+      - Zu jedem Konto klären, welcher Dienst die Delegierung braucht.
+      - Auf eingeschränkte Delegierung umstellen und den Dienst danach prüfen.
+  - id: ad-konten
+    titel: Konten im Active Directory absichern
+    wendung: das Absichern der Konten im Active Directory
+    regeln: [AD-008, AD-009, AD-010, AD-011, AD-012, AD-013]
+    schritte:
+      - Mit Konten beginnen, die in mehreren Befunden stehen.
+      - Zu jedem Konto den Zweck klären. Nicht gebrauchte Konten deaktivieren.
+      - Die übrigen Konten einzeln anpassen und die Dienste danach prüfen.
+  - id: ad-richtlinien
+    titel: Kennwörter aus Gruppenrichtlinien entfernen
+    regeln: [AD-014]
+    schritte:
+      - Die Kennwörter der betroffenen Konten ändern.
+      - Die Einträge aus den genannten Gruppenrichtlinien entfernen.
+  - id: ad-vorgaben
+    titel: Vorgaben der Domäne verschärfen
+    regeln: [AD-002, AD-015]
+    schritte:
+      - Klären, wer heute Computer aufnimmt und welche Konten kurze Kennwörter brauchen.
+      - Die Vorgaben anpassen und die Benutzer vorher informieren.
+  - id: entra-anmeldung
+    titel: Anmeldung am Mandanten absichern
+    wendung: das Absichern der Anmeldung am Mandanten
+    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-015]
+    schritte:
+      - Notfallkonten festlegen und von den neuen Richtlinien ausnehmen.
+      - Richtlinien für bedingten Zugriff zuerst nur im Berichtsmodus einschalten und die Folgen prüfen.
+      - Danach mit den Administratoren beginnen, dann alle Benutzer einbeziehen.
+  - id: entra-administratoren
+    titel: Administratoren im Mandanten aufräumen
+    wendung: das Aufräumen der Administratoren im Mandanten
+    regeln: [ENT-006, ENT-007, ENT-008, ENT-009]
+    schritte:
+      - Zwei Notfallkonten nur in der Cloud anlegen und die Anmeldung prüfen.
+      - Zu jedem Konto mit hohen Rechten klären, ob eine kleinere Rolle genügt.
+      - Rechte von Gästen und synchronisierten Konten entfernen.
+  - id: entra-benutzer
+    titel: Rechte von Benutzern und Gästen einschränken
+    wendung: das Einschränken der Rechte von Benutzern und Gästen
+    regeln: [ENT-010, ENT-011, ENT-012, ENT-013, ENT-014]
+    schritte:
+      - Klären, wer diese Rechte heute nutzt und wer Anfragen künftig bearbeitet.
+      - Die Einstellungen im Mandanten anpassen und die Benutzer informieren.
+  - id: entra-anwendungen
+    titel: Rechte von Anwendungen prüfen
+    regeln: [ENT-016]
+    schritte:
+      - Zu jeder Anwendung Zweck und Zuständigkeit klären.
+      - Nicht gebrauchte Anwendungen zuerst deaktivieren, Rechte der übrigen verkleinern.
+  - id: abstuerze
+    titel: Abstürze von Programmen klären
+    regeln: [EVT-001, EVT-002, EVT-101, EVT-102]
+    aufwand: mittel
+    schritte:
+      - Mit dem Programm beginnen, das auf den meisten Systemen abstürzt.
+      - Version und beteiligtes Modul mit dem Hersteller abgleichen und aktualisieren.
+      - Nach zwei Wochen neu lesen und die Anzahl vergleichen.
+  - id: outlook
+    titel: Add-ins in Outlook prüfen
+    regeln: [EVT-003, EVT-004]
+    aufwand: klein
+    schritte:
+      - Klären, ob die genannten Add-ins noch gebraucht werden.
+      - Nötige Add-ins aktualisieren, die übrigen abschalten.
+  - id: profile
+    titel: Probleme mit Profilen klären
+    regeln: [EVT-011, EVT-012]
+    aufwand: mittel
+    schritte:
+      - Prüfen, ob dieselben Worker auch Fehler am Datenträger melden.
+      - Das Programm suchen, das das Profil festhält, und mit einem Testbenutzer prüfen.
+  - id: neustarts
+    titel: Unerwartete Neustarts klären
+    regeln: [EVT-020, EVT-021, EVT-120, EVT-121]
+    aufwand: mittel
+    schritte:
+      - Zeitpunkte mit Wartungen und Arbeiten am Hypervisor vergleichen.
+      - Bei einem Bluescreen den Code im Befund verfolgen.
+      - Treiber und Werkzeuge des Hypervisors aktualisieren und danach neu lesen.
+  - id: dienste
+    titel: Dienste prüfen
+    regeln: [EVT-022, EVT-023, EVT-027, EVT-122, EVT-123, EVT-127]
+    aufwand: klein
+    schritte:
+      - Klären, ob die genannten Dienste gebraucht werden.
+      - Nötige Dienste nach dem Code im Befund beheben, die übrigen abschalten.
+  - id: speicher
+    titel: Speicherbedarf prüfen
+    regeln: [EVT-024, EVT-124]
+    aufwand: mittel
+    schritte:
+      - Die grössten Verbraucher im Befund mit der Auslastung vergleichen.
+      - Programm aktualisieren, Sitzungen besser verteilen oder Arbeitsspeicher erhöhen.
+  - id: datentraeger
+    titel: Datenträger und Dateisystem prüfen
+    regeln: [EVT-025, EVT-026, EVT-125, EVT-126]
+    aufwand: mittel
+    schritte:
+      - Prüfen, ob eine aktuelle Sicherung vorhanden ist.
+      - Zustand von Speicher und Hypervisor zu den genannten Zeiten prüfen.
+      - Das Dateisystem in einem Wartungsfenster prüfen, Worker aus dem Image neu aufbauen.
+  - id: domaene
+    titel: Verbindung zur Domäne prüfen
+    regeln: [EVT-030, EVT-031, EVT-130, EVT-131]
+    aufwand: mittel
+    schritte:
+      - Prüfen, ob die Fehler kurz nach dem Start auftreten.
+      - Namensauflösung und Erreichbarkeit der Domänencontroller auf einem betroffenen System prüfen.
+  - id: vda
+    titel: Registrierung der VDA prüfen
+    regeln: [EVT-050, EVT-051]
+    aufwand: mittel
+    schritte:
+      - Prüfen, ob die Delivery Controller zu den genannten Zeiten erreichbar waren.
+      - Eingetragene Controller, Namensauflösung und Uhrzeit auf einem betroffenen Worker prüfen.
