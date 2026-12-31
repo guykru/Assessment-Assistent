@@ -1053,7 +1053,7 @@ async function durchlauf(page, app) {
   const wirkung = befundkarte.getByRole('table', { name: 'Gruppenrichtlinien' });
   assert.match(await wirkung.getByRole('row').nth(1).innerText(), /^Muster Worker Basis\s+CTX-W001 bis CTX-W005$/);
   assert.match(await wirkung.getByRole('row').nth(2).innerText(), /^Muster Worker Test\s+keinem betroffenen System$/);
-  await wirkung.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => { const t = [...document.querySelectorAll('table')].find(t => t.innerText.includes('Wirkt auf')); t?.scrollIntoView({ block: 'center' }); return !!t; });
   await bild('demo-richtlinie');
   assert.match(await systemvergleich.getByRole('row').nth(1).innerText(), /^CTX-W001 bis CTX-W005\s+Worker\s+C:\\Temp\s+Richtlinie$/);
   assert.match(await systemvergleich.getByRole('row').nth(2).innerText(), /^FILES01\s+Server\s+C:\\Temp\s+lokal$/);

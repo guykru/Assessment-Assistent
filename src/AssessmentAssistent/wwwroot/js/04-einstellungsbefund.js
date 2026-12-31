@@ -30,7 +30,7 @@ const gpoName = (namen, mehr, eine) => namen.length === 1 ? `Die Gruppenrichtlin
 function gruppenrichtlinien(k, auch) {
   if (!k.richtlinienGelesen) return [['keiner', `Gruppenrichtlinien sind nicht gelesen. Im Modus «Verwaltungsserver» lassen sie sich dazuwählen, dann stehen hier ihre Namen.${auch ? ` ${auch}` : ''}`]];
   if (!k.gruppenrichtlinien.length) return [['keiner', `Keine gelesene Gruppenrichtlinie setzt diese Einstellung.${k.lueckenhaft ? ' Einzelne Richtlinien waren nicht lesbar.' : ''}${auch ? ` ${auch}` : ''}`]];
-  if (k.wirkung) return [wirkungssatz(k), auch && ['keiner', auch]];
+  if (k.wirkung) return [wirkungssatz(k), auch && !wirksame(k).length && ['keiner', auch]];
   return [['', gpoName(k.gruppenrichtlinien, 'setzen diese Einstellung.', 'setzt diese Einstellung.')],
     ['keiner', `Ob sie auf diesen Systemen ${k.gruppenrichtlinien.length === 1 ? 'wirkt' : 'wirken'}, ist nicht gelesen.${auch ? ` ${auch}` : ''}`]];
 }
@@ -79,7 +79,7 @@ function herkunftskasten(x) {
       : nurAlt && !k.gruppenrichtlinien.length ? [] : gruppenrichtlinien(k, arten.includes('Richtlinie') && !office && AUCH_RICHTLINIE)),
     k.bleibtStehen && ['offen', 'Der Wert kann auch von einer früheren Richtlinie stammen. Laut Microsoft bleibt er stehen, wenn sie entfernt wird.']];
   const eindeutig = hinweise.filter(z => z && z[1] !== `${titel}.`);
-  return [kasten(offen ? 'Herkunft offen' : 'Woher der Wert kommt', titel, eindeutig, offen), wirkungstabelle(k)];
+  return kasten(offen ? 'Herkunft offen' : 'Woher der Wert kommt', titel, eindeutig, offen);
 }
 
 /** Systeme mit gleichem Ergebnis stehen in einer Zeile, die abweichenden zuoberst. */
@@ -140,6 +140,6 @@ function schritteansicht(x) {
 
 function einstellungsansicht(x, b) {
   const vergleich = ['defender', 'fslogix', 'version'].includes(x.regel.bereich) && x.einzeln.length > 0;
-  return h('div', { class: 'ereignis' }, x.regel.bereich === 'zustand' ? zustandsansicht(x) : vergleich ? [herkunftskasten(x), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
+  return h('div', { class: 'ereignis' }, x.regel.bereich === 'zustand' ? zustandsansicht(x) : vergleich ? [herkunftskasten(x), wirkungstabelle(x.herkunft), vergleichstabelle(x)] : [nenntKonten(x) && kontenansicht(x, b), gelesenes(x, b)],
     schritteansicht(x), h('h3', null, 'Warum wichtig'), h('p', null, x.begruendung));
 }
