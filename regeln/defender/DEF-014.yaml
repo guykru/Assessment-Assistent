@@ -14,5 +14,15 @@ nur_wenn:
 schwere: mittel
 begruendung: Ohne automatisches Senden sinkt der Schutz. Mit «Never send» funktioniert die Sperre neuer Schadsoftware beim ersten Auftreten nicht.
 massnahme: Richtlinie «Send file samples when further analysis is required» auf «Send safe samples» stellen. Datenschutz vorher mit dem Kunden klären.
+schritte:
+  - 'Mit dem Kunden klären, ob verdächtige Dateien an Microsoft gehen dürfen.'
+  - '«Send file samples when further analysis is required» unter «Windows-Komponenten > Microsoft Defender Antivirus > MAPS» auf «Enabled» und «Send safe samples» stellen.'
+  - 'Auf einem System den gelesenen Wert prüfen. Erwartet ist SubmitSamplesConsent 1 oder 3.'
+risiko: 'Verdächtige Dateien verlassen das Netz des Kunden. Ohne seine Zustimmung nicht umstellen.'
+pruefbefehl: 'Get-MpPreference | Select-Object SubmitSamplesConsent, MAPSReporting'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/configure-block-at-first-sight-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-13
+herkunft:
+  richtlinie: Spynet\SubmitSamplesConsent
+  mdm: SubmitSamplesConsent

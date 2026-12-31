@@ -12,5 +12,15 @@ nur_wenn:
 schwere: mittel
 begruendung: Potenziell unerwünschte Programme wie Werbesoftware werden im Zustand «aus» nicht erkannt und im Überwachungsmodus nur protokolliert. Microsoft empfiehlt für virtuelle Desktops «Block».
 massnahme: Zuerst im Überwachungsmodus prüfen, welche Programme betroffen sind, danach die Erkennung per Richtlinie auf «Block» stellen.
+schritte:
+  - 'Die Erkennung zuerst auf «Audit Mode» stellen und einige Tage sammeln, welche Programme auffallen.'
+  - 'Benötigte Programme prüfen und nur diese erlauben.'
+  - 'Danach «Configure detection for potentially unwanted applications» direkt unter «Windows-Komponenten > Microsoft Defender Antivirus» auf «Enabled» und «Block» stellen.'
+risiko: 'Programme, die der Kunde benutzt, können als unerwünscht gelten und blockiert werden.'
+pruefbefehl: 'Get-MpPreference | Select-Object PUAProtection'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: PUAProtection
+  mdm: PUAProtection

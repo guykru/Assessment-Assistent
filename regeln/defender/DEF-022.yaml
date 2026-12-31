@@ -30,6 +30,17 @@ nur_wenn:
 schwere: mittel
 begruendung: In temporäre Ordner kann jeder Benutzer schreiben, auch Schadsoftware legt dort Dateien ab. Microsoft rät, diese Ordner nicht auszuschliessen. Dass die App auch einzelne Einträge darin meldet, ist ein Erfahrungswert fleXunite.
 massnahme: Ausschluss entfernen. Braucht ihn ein Programm, dessen Arbeitsordner verlegen oder nur das Programm selbst mit vollem Pfad ausschliessen.
+schritte:
+  - 'Klären, welches Programm in den temporären Ordner schreibt und wer den Ausschluss verlangt hat.'
+  - 'Beim Hersteller nachsehen, ob sich der Arbeitsordner verlegen lässt oder ein Ausschluss des Programms mit vollem Pfad genügt.'
+  - 'Den Eintrag dort entfernen, wo er herkommt. Bei Gruppenrichtlinien steht er unter «Windows-Komponenten > Microsoft Defender Antivirus > Exclusions > Path Exclusions».'
+  - 'Danach den Ordner einmal vollständig prüfen lassen. Bisher blieb Schadsoftware dort unerkannt.'
+risiko: 'Das Programm kann langsamer werden. Zuerst auf einem System testen. Ausschlüsse von Microsoft für FSLogix bleiben bestehen.'
+pruefbefehl: '(Get-MpPreference).ExclusionPath'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/defender-endpoint-exclusions-common-mistakes
 stand_der_quelle: 2026-12-20
 erfahrungswert: true
+herkunft:
+  richtlinie: Exclusions\Paths
+  mdm: ExcludedPaths

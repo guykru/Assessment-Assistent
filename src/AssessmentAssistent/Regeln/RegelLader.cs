@@ -10,9 +10,10 @@ public static partial class RegelLader
 {
     private static readonly string[] Felder =
         ["id", "titel", "bereich", "gilt_fuer", "pfad", "vergleich", "sollwert", "schwere", "begruendung", "massnahme", "quelle",
-         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "ausser"];
+         "stand_der_quelle", "standardwert", "erfahrungswert", "nur_wenn", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
+    private static readonly string[] FelderHerkunft = ["richtlinie", "mdm"];
     private static readonly string[] FelderEreignis = ["ereignis", "ab", "zaehlweise", "nicht_neben"];
-    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser"];
+    private static readonly string[] NurEinstellung = ["pfad", "vergleich", "sollwert", "standardwert", "erfahrungswert", "einzelheiten", "quelle_standard", "ausser", "schritte", "pruefbefehl", "risiko", "aufwand", "herkunft"];
     private static readonly string[] FelderAusnahme = ["art", "id", "ereignis", "code", "textklasse", "nur_auf", "quelle", "stand_der_quelle"];
     private static readonly string[] FelderNurWenn = ["pfad", "vergleich", "sollwert", "standardwert"];
 
@@ -26,6 +27,7 @@ public static partial class RegelLader
     private static readonly Dictionary<string, Geraeteart> Geraete = new() { ["nur-entra"] = Geraeteart.NurEntra, ["server-2025"] = Geraeteart.Server2025 };
     private static readonly Dictionary<string, Schwere> Schweren =
         new() { ["hoch"] = Schwere.Hoch, ["mittel"] = Schwere.Mittel, ["tief"] = Schwere.Tief };
+    private static readonly Dictionary<string, Aufwand> Aufwaende = new() { ["klein"] = Aufwand.Klein, ["mittel"] = Aufwand.Mittel, ["gross"] = Aufwand.Gross };
     private static readonly Dictionary<string, Vergleich> Vergleiche = new()
     {
         ["gleich"] = Vergleich.Gleich, ["mindestens"] = Vergleich.Mindestens, ["hoechstens"] = Vergleich.Hoechstens,
@@ -112,7 +114,29 @@ public static partial class RegelLader
             pruefung, nurWenn, Text(f, "standardwert"), Wahl(f, "schwere", Schweren),
             Pflicht(f, "begruendung"), Pflicht(f, "massnahme"), quelle, geprueftAm,
             ereignis is not null || (f.ContainsKey("erfahrungswert") && Wahl(f, "erfahrungswert", JaNein)), ereignis,
-            pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])) { QuelleStandard = Text(f, "quelle_standard") }, null);
+            pruefung is null ? null : LiesEinzelheiten(f, pruefung.Pfade[0])) 
+        {
+            QuelleStandard = Text(f, "quelle_standard"), Schritte = Liste(f, "schritte") is { Count: > 0 } schritte ? schritte : null, Pruefbefehl = LiesPruefbefehl(f), Risiko = Text(f, "risiko"),
+            Aufwand = f.ContainsKey("aufwand") ? Wahl(f, "aufwand", Aufwaende) : null, Herkunft = LiesHerkunft(f, bereich),
+        }, null);
+    }
+
+    /// <summary>Der Berater kopiert den Befehl beim Kunden. Deshalb sind nur Befehle erlaubt, die lesen.</summary>
+    private static string? LiesPruefbefehl(Dictionary<string, YamlNode> f) => Text(f, "pruefbefehl") is not { } befehl ? null
+        : NurLesend().IsMatch(befehl) && !Aendernd().IsMatch(befehl) ? befehl : throw new Ungueltig("Feld pruefbefehl darf nur lesen");
+
+    [GeneratedRegex(@"^\(?(Get-|Search-ADAccount |gpresult |dsregcmd )")]
+    private static partial Regex NurLesend();
+
+    [GeneratedRegex(@"\b(Set|Remove|Add|New|Disable|Enable|Clear|Invoke|Start|Stop|Update|Out|Export|Reset|Restart|Unlock|Move|Rename)-|[;>&`]", RegexOptions.IgnoreCase)]
+    private static partial Regex Aendernd();
+
+    private static Richtliniennamen? LiesHerkunft(Dictionary<string, YamlNode> f, string bereich)
+    {
+        if (!f.TryGetValue("herkunft", out var knoten)) return null;
+        if (bereich != "defender") throw new Ungueltig("Feld herkunft passt nur zu bereich: defender");
+        var h = FelderVon(knoten as YamlMappingNode ?? throw new Ungueltig("herkunft braucht richtlinie"), FelderHerkunft, "herkunft.");
+        return Liste(h, "richtlinie") is { Count: > 0 } richtlinie ? new(richtlinie, Liste(h, "mdm")) : throw new Ungueltig("herkunft braucht richtlinie");
     }
 
     private static IReadOnlyList<string> LiesZiele(Dictionary<string, YamlNode> f, string bereich)

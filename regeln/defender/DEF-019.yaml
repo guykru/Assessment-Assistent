@@ -12,5 +12,14 @@ nur_wenn:
 schwere: mittel
 begruendung: Schadsoftware in Archiven wie ZIP oder CAB bleibt bei Prüfungen unerkannt. Microsoft empfiehlt, Archive auch auf virtuellen Desktops zu prüfen.
 massnahme: Richtlinie «Scan archive files» auf «Enabled» stellen.
+schritte:
+  - 'Die Einstellung dort ändern, wo sie herkommt. Bei Gruppenrichtlinien steht sie unter «Windows-Komponenten > Microsoft Defender Antivirus > Scan»: «Scan archive files» auf «Enabled» stellen.'
+  - 'Dauer der nächsten geplanten Prüfung mit der bisherigen vergleichen.'
+risiko: 'Geplante Prüfungen dauern länger, wenn viele Archive vorhanden sind.'
+pruefbefehl: 'Get-MpPreference | Select-Object DisableArchiveScanning'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: Scan\DisableArchiveScanning
+  mdm: AllowArchiveScanning

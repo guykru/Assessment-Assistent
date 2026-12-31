@@ -12,5 +12,13 @@ nur_wenn:
 schwere: tief
 begruendung: Ohne diese Einstellung beginnt eine geplante Prüfung mit den vorhandenen Signaturen. Microsoft empfiehlt für virtuelle Desktops, vorher nach neuen zu suchen.
 massnahme: Richtlinie «Check for the latest virus and spyware security intelligence before running a scheduled scan» auf «Enabled» stellen.
+schritte:
+  - '«Check for the latest virus and spyware security intelligence before running a scheduled scan» unter «Windows-Komponenten > Microsoft Defender Antivirus > Scan» auf «Enabled» stellen.'
+  - 'Prüfen, ob die Systeme ihre Quelle für Signaturen auch in der Nacht erreichen.'
+pruefbefehl: 'Get-MpPreference | Select-Object CheckForSignaturesBeforeRunningScan'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: Scan\CheckForSignaturesBeforeRunningScan
+  mdm: CheckForSignaturesBeforeRunningScan

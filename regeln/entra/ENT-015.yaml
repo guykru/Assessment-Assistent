@@ -8,5 +8,13 @@ sollwert: "Nein"
 schwere: mittel
 begruendung: 'Codes per SMS und Anruf lassen sich abfangen oder durch Täuschung erfragen.'
 massnahme: 'Beide Verfahren ausschalten, sobald alle Benutzer ein stärkeres nutzen, zum Beispiel Passkeys oder Microsoft Authenticator.'
+schritte:
+  - 'Unter «Entra ID > Authentication methods» auswerten, wer nur SMS oder Anruf registriert hat.'
+  - 'Diese Benutzer auf Microsoft Authenticator oder Passkeys umstellen.'
+  - 'SMS und «Voice call» unter «Authentication methods > Policies» ausschalten.'
+  - 'Ist die Umstellung auf die neuen Richtlinien nicht abgeschlossen, die Verfahren auch in den alten Einstellungen für mehrstufige Anmeldung und Kennwortrücksetzung ausschalten.'
+risiko: 'Wer nur SMS oder Anruf registriert hat, kann sich nicht mehr anmelden.'
+pruefbefehl: 'Get-MgPolicyAuthenticationMethodPolicy | Select-Object -ExpandProperty AuthenticationMethodConfigurations | Select-Object Id, State'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities#sms-and-voice-call-authentication-methods-are-disabled
 stand_der_quelle: 2026-11-16

@@ -17,5 +17,12 @@ nur_wenn:
 schwere: mittel
 begruendung: VHDX unterstützt grössere Container und ist laut Microsoft weniger anfällig für Beschädigungen.
 massnahme: VolumeType für Office-Container auf «VHDX» stellen. Bestehende Container bleiben im alten Format und müssen umgewandelt werden.
+schritte:
+  - 'VolumeType für Office-Container auf «VHDX» stellen, per Gruppenrichtlinie unter «Administrative Vorlagen > FSLogix».'
+  - 'Mit einem Testbenutzer ohne Container anmelden und prüfen, ob eine Datei mit der Endung VHDX entsteht.'
+  - 'Bestehende VHD-Dateien getrennt umwandeln, wenn die Benutzer abgemeldet sind.'
+risiko: 'Bestehende Container bleiben VHD. Die Umwandlung braucht zusätzlichen Platz am Speicherort.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC | Select-Object VolumeType'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
 stand_der_quelle: 2026-11-09

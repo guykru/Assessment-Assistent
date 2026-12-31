@@ -45,6 +45,10 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Zusammenhangsbild? Zusammenhang { get; init; }
 
+    /// <summary>Nur bei Abweichungen von Defender und FSLogix: woher der Wert kommt.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Herkunftsbild? Herkunft { get; init; }
+
     /// <summary>Stürzt nur Outlook ab, sagt das schon der Titel.</summary>
     [JsonIgnore]
     public string Titel => Eingrenzung is { } e && Status == Status.Abweichend && Auffaellig is { Count: > 0 } a && a.All(x => x.Programm.Equals(e.Programm, StringComparison.OrdinalIgnoreCase)) ? "Outlook stürzt ab" : Regel.Titel;
@@ -128,7 +132,7 @@ public static class Bewerter
             : Anzahl(Status.NichtPruefbar) > 0 ? Status.NichtPruefbar
             : Anzahl(Status.Erfuellt) > 0 ? Status.Erfuellt : Status.NichtAnwendbar;
         return new(regel, status, Werte(einzeln), Luecken(einzeln),
-            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln));
+            Anzahl(Status.Abweichend), Anzahl(Status.Abweichend) + Anzahl(Status.Erfuellt), einzeln, Einzelheiten: Einzelheiten(einzeln)) { Herkunft = Herkunft.Rechne(regel, einzeln, systeme) };
     }
 
     private const string Verzeichnis = "ad";

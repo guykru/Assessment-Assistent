@@ -9,5 +9,12 @@ einzelheiten: ad/Konten/OhneSicheresKennwort/Namen
 schwere: hoch
 begruendung: 'Solche Konten dürfen ein leeres Kennwort haben, oder ihr Kennwort lässt sich leicht entschlüsseln.'
 massnahme: 'Beide Merkmale am Konto entfernen und danach das Kennwort ändern.'
+schritte:
+  - 'Pro Konto klären, wer es benutzt und ob ein Programm das Merkmal verlangt.'
+  - 'Die Merkmale «Kennwort nicht erforderlich» und «Kennwort mit umkehrbarer Verschlüsselung speichern» am Konto entfernen.'
+  - 'Danach das Kennwort ändern. Erst dann verschwindet die umkehrbar gespeicherte Fassung.'
+risiko: 'Alte Verfahren wie CHAP oder Digest brauchen das umkehrbar gespeicherte Kennwort und funktionieren danach nicht mehr.'
+pruefbefehl: 'Get-ADUser -LDAPFilter "(|(userAccountControl:1.2.840.113556.1.4.803:=32)(userAccountControl:1.2.840.113556.1.4.803:=128))"'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23

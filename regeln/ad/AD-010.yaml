@@ -9,5 +9,13 @@ einzelheiten: ad/Konten/Spn/Namen
 schwere: hoch
 begruendung: 'Für ein Konto mit Dienstprinzipalnamen (SPN) kann jeder Benutzer der Domäne ein Ticket anfordern und daran das Kennwort zu erraten versuchen.'
 massnahme: 'Dienstprinzipalnamen entfernen oder den Dienst auf ein eigenes Konto ohne hohe Rechte umstellen.'
+schritte:
+  - 'Pro Konto nachsehen, zu welchem Dienst und Server der Dienstprinzipalname (SPN) gehört.'
+  - 'Läuft der Dienst noch, ihn auf ein eigenes Konto ohne hohe Rechte umstellen, am besten auf ein gruppenverwaltetes Dienstkonto (gMSA).'
+  - 'Läuft er nicht mehr, den Namen vom Konto entfernen.'
+  - 'Danach das Kennwort des Kontos ändern.'
+risiko: 'Fehlt der Name am neuen Konto, können sich Benutzer nicht mehr mit Kerberos am Dienst anmelden.'
+pruefbefehl: 'Get-ADUser -LDAPFilter "(servicePrincipalName=*)" -Properties ServicePrincipalName, AdminCount, PasswordLastSet'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/accounts
 stand_der_quelle: 2026-12-23

@@ -12,5 +12,15 @@ nur_wenn:
 schwere: hoch
 begruendung: Ist die Prüfung ausgeschaltet, bleiben Skripte beim Ausführen ungeprüft. Microsoft empfiehlt, sie einzuschalten.
 massnahme: DisableScriptScanning per Richtlinie auf «false» stellen. Bei Leistungsproblemen das einzelne Skript untersuchen, statt die Prüfung abzuschalten.
+schritte:
+  - 'Klären, ob ein bestimmtes Skript der Grund war, zum Beispiel ein langes Anmeldeskript.'
+  - 'DisableScriptScanning dort auf «false» stellen, wo der Wert herkommt. In Intune heisst die Einstellung «Allow Script Scanning».'
+  - 'Anmeldedauer vorher und nachher vergleichen. Bei Problemen das einzelne Skript verbessern, statt die Prüfung auszuschalten.'
+risiko: 'Lange Skripte bei der Anmeldung können etwas länger dauern.'
+pruefbefehl: 'Get-MpPreference | Select-Object DisableScriptScanning'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/microsoft-defender-antivirus-using-powershell
 stand_der_quelle: 2026-10-27
+herkunft:
+  richtlinie: Real-Time Protection\DisableScriptScanning
+  mdm: AllowScriptScanning

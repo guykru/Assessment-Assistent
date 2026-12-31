@@ -120,8 +120,8 @@ Weitere Worker
   verbindet er sich nicht.
 
 Gruppenrichtlinien, nur auf Wunsch
-  Der Sammler liest sie nur, wenn Sie den Punkt wählen. Die App von fleXunite bewertet sie
-  noch nicht. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt.
+  Der Sammler liest sie nur, wenn Sie den Punkt wählen. Die App von fleXunite nennt damit,
+  welche Richtlinie eine Einstellung von Defender oder FSLogix setzt. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt.
   Namen von Richtlinien und Gruppen bleiben.
 
 Ergebnis im Ordner des Sammlers
