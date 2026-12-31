@@ -11,6 +11,8 @@ public enum Startlage { Frei, EigeneApp, AndereVersion, OhneNachweis, FremdesPro
 public interface ISystemzugriff
 {
     Startlage Pruefe();
+    /// <summary>Wie «Pruefe», aber ohne den Port selbst zu belegen. Der eben gestartete Dienst fände ihn sonst besetzt und bräche ab.</summary>
+    Startlage PruefeDienst();
     void StarteDienst();
     void BeendeAndere();
     void WarteAufEnde();
@@ -39,7 +41,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
         if (lage == Startlage.Frei)
         {
             system.StarteDienst();
-            lage = WarteAuf(Startlage.EigeneApp);
+            lage = WarteAuf(Startlage.EigeneApp, system.PruefeDienst);
         }
         // Nur eine App, die sich ausgewiesen hat, öffnet sich von selbst. Ein fremdes Programm könnte die Startseite sonst vortäuschen.
         if (lage is Startlage.EigeneApp or Startlage.AndereVersion)
@@ -70,14 +72,14 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
         return 0;
     }
 
-    private Startlage Pruefe() => system.Pruefe() is var lage && lage == Startlage.Temporaer && temporaer ? Startlage.EigeneApp : lage;
+    private Startlage Pruefe(Func<Startlage>? pruefe = null) => (pruefe ?? system.Pruefe)() is var lage && lage == Startlage.Temporaer && temporaer ? Startlage.EigeneApp : lage;
 
-    private Startlage WarteAuf(Startlage gewuenscht)
+    private Startlage WarteAuf(Startlage gewuenscht, Func<Startlage>? pruefe = null)
     {
         var ende = DateTime.UtcNow + warten;
         while (true)
         {
-            var lage = Pruefe();
+            var lage = Pruefe(pruefe);
             if (lage == gewuenscht || File.Exists(_grund) || DateTime.UtcNow > ende) return lage;
             Thread.Sleep(20);
         }

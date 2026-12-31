@@ -14,10 +14,13 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
     // Kein Proxy: Die Anfrage bleibt auf dem Gerät.
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false }) { BaseAddress = new($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(3) };
 
-    public Startlage Pruefe()
+    // Zuerst belegen statt verbinden: Windows meldet einen freien Port erst nach etwa zwei Sekunden.
+    public Startlage Pruefe() => PortFrei() ? Startlage.Frei : Frage(Startlage.FremdesProgramm);
+
+    public Startlage PruefeDienst() => Frage(Startlage.Frei);
+
+    private Startlage Frage(Startlage ohneVerbindung)
     {
-        // Zuerst belegen statt verbinden: Windows meldet einen freien Port erst nach etwa zwei Sekunden.
-        if (PortFrei()) return Startlage.Frei;
         try
         {
             var anfrage = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
@@ -30,6 +33,10 @@ public sealed class Systemzugriff(string datenordner, int port = Programm.Port) 
             if (Text(json, "nachweis") is not { } nachweis) return Startlage.OhneNachweis;
             if (!Zugang.Gleich(nachweis, _zugang.Nachweis(anfrage))) return Startlage.FremderBenutzer;
             return Text(json, "version") != Programm.Version ? Startlage.AndereVersion : Wahr(json, "temporaer") ? Startlage.Temporaer : Startlage.EigeneApp;
+        }
+        catch (HttpRequestException e) when (e.HttpRequestError == HttpRequestError.ConnectionError)
+        {
+            return ohneVerbindung;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {

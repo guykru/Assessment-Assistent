@@ -19,7 +19,12 @@ public sealed class StarterTests : IDisposable
     {
         private int _naechste;
         public List<string> Ablauf { get; } = [];
-        public Startlage Pruefe() => lagen[Math.Min(_naechste++, lagen.Length - 1)];
+        public Startlage Pruefe()
+        {
+            if (Ablauf.Contains("dienst")) Ablauf.Add("Port beim Start des Dienstes belegt");
+            return PruefeDienst();
+        }
+        public Startlage PruefeDienst() => lagen[Math.Min(_naechste++, lagen.Length - 1)];
         public Action? BeimStart { get; init; }
         public void StarteDienst() { Ablauf.Add("dienst"); BeimStart?.Invoke(); }
         public void BeendeAndere() => Ablauf.Add("beenden");
@@ -242,6 +247,28 @@ public sealed class StarterTests : IDisposable
         using var stumm = new TcpListener(IPAddress.Loopback, 0);
         stumm.Start();
         Assert.Equal(Startlage.FremdesProgramm, new Systemzugriff(_ordner, ((IPEndPoint)stumm.LocalEndpoint).Port).Pruefe());
+    }
+
+    /// <summary>Sonst fände der eben gestartete Dienst den Port ab und zu vom Starter besetzt und bräche ab.</summary>
+    [Fact]
+    public void Warten_auf_den_Dienst_belegt_den_Port_nicht()
+    {
+        // Unterhalb der Ports, die das Betriebssystem selbst vergibt: Eine Verbindung dorthin trifft sonst selten sich selbst.
+        var nummer = Enumerable.Range(21000, 200).First(p => Belegt(p) is null);
+        var system = new Systemzugriff(_ordner, nummer);
+        Assert.Equal(Startlage.Frei, system.PruefeDienst());
+        using var ende = new CancellationTokenSource();
+        var warten = Task.Run(() => { while (!ende.IsCancellationRequested) system.PruefeDienst(); });
+        var fehler = Enumerable.Range(0, 2000).Select(_ => Belegt(nummer)).FirstOrDefault(e => e is not null);
+        ende.Cancel();
+        warten.Wait(TimeSpan.FromSeconds(10));
+        Assert.Null(fehler);
+
+        static SocketException? Belegt(int port)
+        {
+            try { using var l = new TcpListener(IPAddress.Loopback, port); l.Start(); return null; }
+            catch (SocketException e) { return e; }
+        }
     }
 
     [Fact]
