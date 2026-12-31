@@ -10,7 +10,7 @@ const KI_ERFAHRUNG = 'Die Zeitspannen in Minuten sind Erfahrungswerte fleXunite,
 /** An die KI geht nur «Erfahrungswert». Wessen Wert das ist, steht hier. */
 const erfahrungswerte = angaben => angaben.some(a => /höchstens \d+ Minuten/i.test(a.text)) && h('p', { class: 'leise klein meldung' }, KI_ERFAHRUNG);
 
-/** @param auswertung Was die App selbst zeigt. Gibt es eine Analyse, klappt es zu. */
+/** @param auswertung Was die App selbst zeigt, aus klappbar(). Gibt es eine Analyse, klappt es zu. */
 function kiAnalyse(akte, befund, auswertung) {
   const kasten = h('div'), offen = akte.stand !== 'Abgeschlossen', pfad = `akten/${akte.id}/ki-analysen`;
   const stand = () => api(`${pfad}/${encodeURIComponent(befund.regel.id)}`);
@@ -20,23 +20,6 @@ function kiAnalyse(akte, befund, auswertung) {
     if (vorschau && bereite) await bereite();
     else if (fokus) kasten.querySelector(fokus)?.focus();
   };
-  const huelle = h('div'), marke = document.createComment('');
-
-  /** Zugeklappt bleibt sichtbar, wie oft es auftrat und was die App selbst dazu sagt. */
-  function klappeZu() {
-    if (huelle.isConnected) return;
-    const kopf = auswertung.querySelector('.ereignis > p.leise'), fund = auswertung.querySelector('.verdacht');
-    kopf?.replaceWith(marke);
-    auswertung.replaceWith(huelle);
-    huelle.replaceChildren(kopf ?? '', h('details', { class: 'appsicht' }, h('summary', null, 'Auswertung der App', fund && `: ${fund.children[0].textContent}. ${fund.children[1].textContent}`), auswertung));
-  }
-
-  function klappeAuf() {
-    if (!huelle.isConnected) return;
-    if (marke.isConnected) marke.replaceWith(huelle.firstChild);
-    huelle.replaceWith(auswertung);
-  }
-
   /** Eine Anfrage aus einem anderen Fenster oder von vor dem Neuladen. */
   function warte(vorher) {
     setTimeout(async () => {
@@ -53,7 +36,7 @@ function kiAnalyse(akte, befund, auswertung) {
   function zeichne(stand, meldung) {
     const { analyse } = stand;
     if (!analyse && (!stand.moeglich || !offen)) { kasten.replaceChildren(); return; }
-    if (analyse) klappeZu(); else klappeAuf();
+    if (analyse) auswertung.zu('ki'); else auswertung.auf('ki');
     const ort = h('div', null, meldung && fehlertext(meldung)), darf = offen && !stand.laeuft && stand.erlaubt && stand.schluesselVorhanden && !stand.demo;
     const bereite = () => versuche(ort, async () => { ort.replaceChildren(await sendung([])); ort.querySelector('.rueckfrage').focus(); }, null);
     const inhalt = analyse ? ergebnis(stand, darf, ort, bereite) : [h('h3', null, 'KI-Analyse'), !stand.laeuft && einstieg(stand, bereite), ort];

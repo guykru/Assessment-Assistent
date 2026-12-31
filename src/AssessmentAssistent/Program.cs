@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using AssessmentAssistent;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Anleitungen;
 using AssessmentAssistent.Api;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Berichte;
@@ -66,6 +67,7 @@ var regelordner = builder.Configuration["Regelordner"] is { Length: > 0 } andere
 var listenordner = builder.Configuration["Listenordner"] is { Length: > 0 } andere ? andere : Path.Combine(Programm.Ordner, "listen");
 var listen = Listen.Laden(listenordner);
 var regeln = RegelLader.Laden(regelordner) with { HoheRollen = listen.Rollennamen, Listen = listen };
+var anleitungen = AnleitungLader.Laden(Path.Combine(Programm.Ordner, "anleitungen"));
 var produkte = Produkte.Laden(listenordner);
 var demo = new DemoModus(db, ordner);
 
@@ -93,10 +95,12 @@ Probe.Einrichten(builder.Services, builder.Configuration, Updatequelle.Eigene(um
 #endif
 builder.Services.AddScoped(_ => demo.Aktuell);
 builder.Services.AddScoped(s => s.GetRequiredService<Datenbank>().IstDemo ? DemoDaten.Regeln() : regeln with { Programme = s.GetRequiredService<Listenablage>().Grundlage });
+builder.Services.AddScoped(s => s.GetRequiredService<Datenbank>().IstDemo ? DemoDaten.Anleitungen() : anleitungen);
 builder.Services.AddTransient<Aktenablage>();
 builder.Services.AddTransient<Importe>();
 builder.Services.AddTransient<Bewertungen>();
 builder.Services.AddTransient<Bearbeitungen>();
+builder.Services.AddTransient<Behebungen>();
 builder.Services.AddTransient<Uebersicht>();
 builder.Services.AddTransient<Einstellungen>();
 builder.Services.AddTransient<KiHinweise>();
@@ -132,6 +136,7 @@ UebersichtApi.Einbinden(app);
 BerichtApi.Einbinden(app);
 ImportApi.Einbinden(app);
 BefundApi.Einbinden(app);
+AnleitungApi.Einbinden(app);
 EreignisApi.Einbinden(app);
 UmgebungApi.Einbinden(app);
 BetriebApi.Einbinden(app);

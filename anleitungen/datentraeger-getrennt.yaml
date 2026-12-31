@@ -1,0 +1,51 @@
+id: datentraeger-getrennt
+regeln: [EVT-028, EVT-128]
+einleitung: "Laut Microsoft hat meist etwas die Verbindung zum Datenträger gestört: das Speichernetz, der Bus oder der Datenträger selbst. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen."
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors
+    stand_der_quelle: 2026-11-12
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+  - adresse: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn798286(v=ws.11)
+    stand_der_quelle: 2026-11-22
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Datenträger und Zeitpunkte ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='disk'] and EventID=157]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Die Nummer des Datenträgers und die Zeiten.
+  - id: absicht
+    phase: ursache
+    titel: Mit Datensicherungen vergleichen
+    text: Bei der Datensicherung einer virtuellen Maschine auf Hyper-V wird ein Datenträger kurz getrennt. Diese Meldungen kann man laut Microsoft ignorieren. Die Seite gilt für Windows Server 2012 und 2012 R2.
+    folgen:
+      - wenn: Jedes Mal während einer solchen Sicherung
+        dann: Nichts zu beheben, nur weiter beobachten
+        weiter: beobachten
+      - wenn: Zu anderen Zeiten
+        dann: Weiter mit dem nächsten Schritt
+  - id: umfang
+    phase: ursache
+    titel: Mit anderen Systemen vergleichen
+    text: Trifft es mehrere Worker zur gleichen Zeit, liegt es eher am gemeinsamen Speicher als am einzelnen Datenträger (Erfahrungswert fleXunite).
+  - id: sichern
+    phase: beheben
+    titel: Wichtige Daten sichern
+    text: Vor jeder Änderung an Datenträgern, solange der Datenträger erreichbar ist.
+  - id: speicher
+    phase: beheben
+    titel: Speicher und Verbindungen prüfen
+    punkte:
+      - Beim Speichersystem nach Störungen zur gleichen Zeit suchen.
+      - Den Zustand der Datenträger prüfen und einen fehlerhaften ersetzen.
+      - Kabel, Anschlüsse und Netz zum Speicher auf Unterbrüche prüfen.
+    risiko: Arbeiten am Speicher können die Verbindung für alle angeschlossenen Systeme unterbrechen. Ein Wartungsfenster nutzen.
+    rueckweg: Die bisherigen Anschlüsse und Einstellungen wieder herstellen.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='disk'] and EventID=157]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

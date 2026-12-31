@@ -1,0 +1,98 @@
+id: kein-domaenencontroller
+regeln: [EVT-031, EVT-131]
+einleitung: Beim Start war das Netz noch nicht bereit, oder ein Domänencontroller ist nicht erreichbar. Klappt die Anmeldung an der Domäne, ist laut Microsoft das Ereignis 5719 allein harmlos. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/netlogon-event-id-5719-or-group-policy-event-1129
+    stand_der_quelle: 2026-11-25
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/service-overview-and-network-port-requirements
+    stand_der_quelle: 2026-12-11
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/dnsclient/resolve-dnsname?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection?view=windowsserver2025-ps
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: zeitpunkt
+    phase: ursache
+    titel: Zeitpunkte ansehen
+    text: 6005 steht für den Start von Windows.
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[(EventID=1129 or EventID=5719 or EventID=6005)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    folgen:
+      - wenn: Nur kurz nach dem Start
+        dann: Auf das Netz warten
+        weiter: warten
+      - wenn: Auch später
+        dann: Verbindung zum Domänencontroller prüfen
+        weiter: netz-pruefen
+  - id: name
+    phase: ursache
+    titel: Namensauflösung prüfen
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+    befehl: Resolve-DnsName -Name {controller}
+    art: liest
+    erwartet: Die richtige Adresse des Domänencontrollers.
+    folgen:
+      - wenn: Keine oder eine falsche Adresse
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: netz-pruefen
+    phase: ursache
+    titel: Verbindung zum Domänencontroller prüfen
+    text: Port 389 gehört zu LDAP.
+    eingaben:
+      - name: controller
+        text: Name des Domänencontrollers
+    befehl: Test-NetConnection -ComputerName {controller} -Port 389
+    art: liest
+    erwartet: "TcpTestSucceeded: True"
+    folgen:
+      - wenn: "False"
+        dann: DNS und Firewall berichtigen
+        weiter: netz
+  - id: warten
+    phase: beheben
+    titel: Auf das Netz warten
+    text: "In einer Gruppenrichtlinie: Computerkonfiguration, Administrative Vorlagen, System, Gruppenrichtlinie."
+    punkte:
+      - Die Einstellung «Wartezeit für Richtlinienverarbeitung beim Systemstart angeben» aktivieren. Microsoft nennt beim gleichwertigen Wert in der Registry 60 Sekunden.
+      - Den Worker neu starten.
+    risiko: Ist kein Netz da, dauert der Start bis zu dieser Zeit länger.
+    rueckweg: Die Einstellung wieder auf «Nicht konfiguriert» setzen.
+  - id: treiber
+    phase: beheben
+    titel: Netzwerkkarte und Switch prüfen
+    punkte:
+      - Den neusten Treiber der Netzwerkkarte installieren, bei virtuellen Maschinen die Gasttools des Hypervisors.
+      - Auf dem Switch für diese Anschlüsse PortFast einschalten.
+      - Prüfen, ob 802.1X oder ein langsamer DHCP-Server die Verbindung verzögert.
+    risiko: Beim Wechsel des Treibers bricht das Netz kurz ab. PortFast nur an Anschlüssen für Endgeräte.
+    rueckweg: Den vorherigen Treiber wieder installieren, PortFast wieder ausschalten.
+  - id: netz
+    phase: beheben
+    titel: DNS und Firewall berichtigen
+    punkte:
+      - Den Worker nur auf DNS-Server der Domäne zeigen lassen.
+      - Die Firewall zwischen Worker und Domänencontroller prüfen und die nötigen Ports freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur diese Systeme und Ports eintragen.
+    rueckweg: Die bisherigen DNS-Server wieder eintragen, die Freigabe entfernen.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: neustart-pruefen
+    phase: pruefen
+    titel: Nach einem Neustart prüfen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[(EventID=1129 or EventID=5719)]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

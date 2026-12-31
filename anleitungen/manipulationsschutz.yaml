@@ -1,0 +1,60 @@
+id: manipulationsschutz
+regeln: [EVT-044, EVT-144]
+einleitung: "Der Schutz hat gewirkt: Die Änderung kam nicht durch. Zu finden ist, was sie immer wieder versucht. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen."
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/troubleshoot-microsoft-defender-antivirus
+    stand_der_quelle: 2026-12-29
+  - adresse: https://learn.microsoft.com/en-us/defender-endpoint/tamper-protection-troubleshoot
+    stand_der_quelle: 2026-11-22
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Blockierte Einstellung ansehen
+    befehl: Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath "*[System[EventID=5013]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Name der Einstellung und der Wert, der gesetzt werden sollte.
+  - id: richtlinie
+    phase: ursache
+    titel: In den Richtlinien suchen
+    text: Mit eingeschaltetem Manipulationsschutz scheinen Änderungen per Gruppenrichtlinie zu gelingen, werden aber blockiert. Der Bericht landet im aktuellen Ordner.
+    befehl: gpresult /h richtlinien.html
+    art: liest
+    folgen:
+      - wenn: Einstellung steht in einer Gruppenrichtlinie
+        dann: Alte Einstellung entfernen
+        weiter: entfernen
+      - wenn: Steht nirgends
+        dann: Skripte, geplante Aufgaben und andere Verwaltungswerkzeuge prüfen
+  - id: unbekannt
+    phase: ursache
+    titel: Unbekannte Herkunft ernst nehmen
+    text: Findet sich keine eigene Stelle, kann auch Schadsoftware dahinterstecken. Dann den Worker vollständig scannen (Erfahrungswert fleXunite).
+    folgen:
+      - wenn: Keine eigene Stelle gefunden
+        dann: Vollständig scannen
+        weiter: scannen
+  - id: entfernen
+    phase: beheben
+    titel: Alte Einstellung entfernen
+    punkte:
+      - Die Einstellung in der gefundenen Richtlinie auf «Nicht konfiguriert» setzen oder aus dem Skript entfernen.
+      - "Soll sie gelten, sie dort setzen, wo der Manipulationsschutz verwaltet wird: Intune oder Configuration Manager."
+    risiko: Die Richtlinie kann auch Systeme ohne Manipulationsschutz betreffen. Dort fällt die Einstellung weg.
+    rueckweg: Die bisherige Einstellung wieder setzen.
+  - id: scannen
+    phase: beheben
+    titel: Vollständig scannen
+    text: Der Scan belastet das System. Am besten ohne angemeldete Benutzer starten.
+    befehl: Start-MpScan -ScanType FullScan
+    art: aendert
+    risiko: Das System ist während des Scans langsamer. Findet Defender etwas, behandelt es den Fund sofort.
+    rueckweg: Nicht nötig, der Scan ändert keine Einstellungen.
+  - id: beobachten
+    phase: pruefen
+    titel: Meldung bleibt aus
+    befehl: Get-WinEvent -LogName 'Microsoft-Windows-Windows Defender/Operational' -FilterXPath "*[System[EventID=5013]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

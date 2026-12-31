@@ -1,0 +1,87 @@
+id: speicher-knapp
+regeln: [EVT-024, EVT-124]
+einleitung: Der zugesagte Speicher (Arbeitsspeicher und Auslagerungsdatei zusammen) war fast aufgebraucht. Alle Befehle auf einem betroffenen Worker in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/troubleshoot-application-service-memory-leaks
+    stand_der_quelle: 2026-10-16
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file
+    stand_der_quelle: 2026-12-28
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Grösste Verbraucher ansehen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Die drei Programme mit dem höchsten Verbrauch.
+    folgen:
+      - wenn: Ein Programm braucht weit mehr als die anderen
+        dann: Programm aktualisieren
+        weiter: aktualisieren
+  - id: verlauf
+    phase: ursache
+    titel: Verbrauch über einige Stunden ansehen
+    text: Im Task-Manager unter «Details» die Spalte «Zugesicherte Grösse» einblenden. Die übliche Spalte «Arbeitsspeicher» zeigt es nicht.
+    erwartet: Der Wert sinkt wieder, wenn weniger zu tun ist.
+    folgen:
+      - wenn: Er steigt immer weiter
+        dann: "Das Programm gibt Speicher nicht frei: Programm aktualisieren"
+        weiter: aktualisieren
+      - wenn: Er schwankt, ist aber überall hoch
+        dann: Mehr Speicher bereitstellen
+        weiter: speicher
+  - id: grenze
+    phase: ursache
+    titel: Grenze ansehen
+    text: "Im Task-Manager unter «Leistung», «Arbeitsspeicher» steht «Committet»: belegt und höchstens möglich."
+    folgen:
+      - wenn: Auch bei üblicher Last fast erreicht
+        dann: Mehr Speicher bereitstellen
+        weiter: speicher
+  - id: sitzungen
+    phase: ursache
+    titel: Anzahl Sitzungen ansehen
+    text: Unter «Systeme», «Betrieb» in dieser App stehen Sitzungen und Auslastung je Worker, sofern gelesen.
+    nur_fuer: worker
+  - id: aktualisieren
+    phase: beheben
+    titel: Programm aktualisieren
+    punkte:
+      - Das Programm neu starten. Das schafft sofort Platz, behebt die Ursache aber nicht.
+      - Die neuste Version installieren oder dem Hersteller den steigenden Verbrauch melden.
+    risiko: Beim Neustart des Programms gehen nicht gespeicherte Eingaben verloren.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: speicher
+    phase: beheben
+    titel: Mehr Speicher bereitstellen
+    punkte:
+      - Die Auslagerungsdatei von Windows verwalten lassen. Sie wächst dann bei Bedarf, sofern das Laufwerk genug Platz hat.
+      - Reicht das nicht, der Maschine mehr Arbeitsspeicher geben.
+    risiko: Eine wachsende Auslagerungsdatei kann das Laufwerk füllen. Den freien Platz vorher prüfen.
+    rueckweg: Die bisherige Grösse wieder eintragen.
+  - id: verteilen
+    phase: beheben
+    titel: Weniger Sitzungen je Worker zulassen
+    punkte:
+      - In der Citrix-Richtlinie zur Lastverteilung die höchste Anzahl Sitzungen senken oder mehr Worker bereitstellen (Erfahrungswert fleXunite).
+    risiko: Sind alle Worker voll, können sich weitere Benutzer nicht anmelden.
+    rueckweg: Die bisherige Anzahl wieder eintragen.
+    nur_fuer: worker
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: beobachten
+    phase: pruefen
+    titel: An einem Tag mit üblicher Last prüfen
+    befehl: Get-WinEvent -LogName System -FilterXPath "*[System[Provider[@Name='Microsoft-Windows-Resource-Exhaustion-Detector'] and EventID=2004]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.

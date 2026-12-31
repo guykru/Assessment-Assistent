@@ -1,0 +1,72 @@
+id: outlook-addin
+regeln: [EVT-003]
+einleitung: Outlook nennt im Ereignis das Add-in und den Grund der Abschaltung. Den ersten Befehl auf einem betroffenen Worker in PowerShell ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/outlook/performance/add-ins-are-user-re-enabled-after-being-disabled
+    stand_der_quelle: 2026-12-25
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: ereignis
+    phase: ursache
+    titel: Add-in und Grund ansehen
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Outlook'] and EventID=59]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Name des Add-ins, «Disable Reason», gemessene Zeit und erlaubte Zeit.
+    folgen:
+      - wenn: Add-in bremst den Start, das Schliessen oder den Wechsel des Ordners
+        dann: Add-in aktualisieren
+        weiter: aktualisieren
+      - wenn: Add-in stürzte ab
+        dann: Add-in aktualisieren
+        weiter: aktualisieren
+      - wenn: Niemand braucht das Add-in
+        dann: Add-in entfernen
+        weiter: entfernen
+  - id: verbreitung
+    phase: ursache
+    titel: Verbreitung prüfen
+    text: In der Auswertung der App nachsehen, ob es alle Worker trifft oder nur einzelne. Trifft es alle, liegt es eher am Add-in. Trifft es einen, eher an dessen Last (Erfahrungswert fleXunite).
+  - id: aktualisieren
+    phase: beheben
+    titel: Add-in aktualisieren
+    punkte:
+      - Beim Hersteller des Add-ins die neuste Version holen und auf einem Worker testen.
+      - Den Hersteller fragen, falls es auch damit zu langsam ist. Die gemessene Zeit steht im Ereignis.
+    risiko: Eine neue Version kann sich mit Outlook nicht vertragen. Zuerst auf einem Worker testen.
+    rueckweg: Die vorherige Version wieder installieren.
+  - id: entfernen
+    phase: beheben
+    titel: Add-in entfernen
+    text: Nur wenn es niemand braucht.
+    punkte:
+      - Das zugehörige Programm deinstallieren.
+    risiko: Den Benutzern fehlt danach die Funktion.
+    rueckweg: Das Programm wieder installieren.
+  - id: image
+    phase: beheben
+    titel: Die Änderung ins Image übernehmen
+    text: Nötig, wenn die Worker aus einem Image kommen. Eine Änderung direkt auf dem Worker ist sonst nach dem Neustart weg.
+    punkte:
+      - Dieselbe Änderung im Image machen.
+      - Zuerst einen einzelnen Worker damit bereitstellen und prüfen, danach die übrigen.
+    risiko: Ein Fehler im Image trifft alle Worker.
+    rueckweg: Die vorherige Fassung des Images wieder zuweisen.
+    nur_fuer: worker
+  - id: ausnehmen
+    phase: beheben
+    titel: Add-in von der Abschaltung ausnehmen
+    text: Nur bewusst, wenn die Funktion wichtiger ist als die Zeit. Als betroffener Benutzer in Outlook.
+    punkte:
+      - Outlook starten und in der Meldung zum abgeschalteten Add-in die deaktivierten Add-ins anzeigen.
+      - «Dieses Add-in immer aktivieren» wählen.
+    risiko: Outlook startet oder schliesst weiterhin langsam. Nach Abstürzen nicht empfohlen (Erfahrungswert fleXunite).
+    rueckweg: In Outlook unter «Datei» die langsamen und deaktivierten COM-Add-ins öffnen, das Add-in deaktivieren und Outlook neu starten.
+  - id: beobachten
+    phase: pruefen
+    titel: Einige Tage beobachten
+    text: Als betroffener Benutzer prüfen, ob die Funktion wieder da ist.
+    befehl: Get-WinEvent -LogName Application -FilterXPath "*[System[Provider[@Name='Outlook'] and EventID=59]]" -MaxEvents 10 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Kein Eintrag, der jünger ist als die Änderung.
