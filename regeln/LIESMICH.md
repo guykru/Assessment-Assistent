@@ -61,7 +61,7 @@ Weitere Grenzen:
 - ENT-007 zählt nur dauerhafte Zuweisungen von Konten in der Cloud. Ist eine Rolle auch abrufbar, gilt sie nicht als dauerhaft. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.
 - ENT-017 zählt nur Konten, keine Gruppen und Anwendungen. Bei mehr als zwei globalen Administratoren nur in der Cloud zählt sie die überzähligen und nennt alle, weil offen ist, welche als Notfallkonten gedacht sind. Ohne lesbare abrufbare Rollen ist sie «nicht prüfbar». Ohne Lizenz Entra ID P2 lässt sich der Befund nur verkleinern.
 - ENT-018: Microsoft ist nicht einheitlich, eine Seite empfiehlt die Sperre, die andere nennt sie eine Wahl. Darum «tief». Mit aktiven Sicherheitsstandards ist sie «nicht prüfbar».
-- EVT-028 und 128: Laut Microsoft entsteht 157 auch bei Datensicherungen auf Hyper-V und ist dann harmlos. Darum gilt die Schwelle und «mittel».
+- EVT-028 und 128: Laut Microsoft entsteht 157 auch bei Datensicherungen auf Hyper-V und ist dann harmlos. Darum gilt die Schwelle und «mittel». Beleg: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn798286(v=ws.11), gelesene Fassung vom 22.11.2026.
 - EVT-029 und 129 zählen nur 4227. Zu 4231 nennt keine Seite des Herstellers die Quelle.
 - Citrix 1023 (Verbindung vom Delivery Controller abgelehnt) hat keine Regel: Keine gelesene Seite von Citrix nennt Quelle und Protokoll.
 - ENT-010 bis 014 vergleichen Bezeichnungen in Worten. Die App übersetzt die Werte von Microsoft (`Regeln/Mandant.cs`), unbekannte Werte ergeben «nicht prüfbar».
