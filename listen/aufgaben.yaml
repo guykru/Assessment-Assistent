@@ -242,6 +242,13 @@ aufgaben:
     schritte:
       - Prüfen, ob die Fehler kurz nach dem Start auftreten.
       - Namensauflösung und Erreichbarkeit der Domänencontroller auf einem betroffenen System prüfen.
+  - id: richtlinien-einstellungen
+    titel: Einstellungen aus Gruppenrichtlinien berichtigen
+    regeln: [EVT-032, EVT-132]
+    aufwand: mittel
+    schritte:
+      - Bereich, Richtlinie und Fehlercode im Befund ansehen.
+      - Die Einstellung in der genannten Richtlinie berichtigen oder entfernen.
   - id: vda
     titel: Registrierung der VDA prüfen
     regeln: [EVT-050, EVT-051]

@@ -62,7 +62,9 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
 
 /// <summary>Gleiches Programm und gleiches Modul über der Schwelle.</summary>
 /// <param name="Code">Der häufigste Fehlercode.</param>
-public sealed record Auffaelligkeit(string Programm, string Modul, string Code, int Anzahl, int Worker);
+/// <param name="Muster">Fehlt ohne Muster und bei Bewertungen von früher.</param>
+public sealed record Auffaelligkeit(string Programm, string Modul, string Code, int Anzahl, int Worker,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<Ereignismuster>? Muster = null);
 
 /// <summary>Gleiche Ereignisse auf einem System.</summary>
 /// <param name="Benutzer">Mindestens so viele Benutzer waren betroffen. 0, wenn das Ereignis keinen nennt.</param>
@@ -116,7 +118,9 @@ public static class Bewerter
         {
             var e = Ereignisse.Pruefe(regel, satz, passend, schwellen);
             if (regel.NurServer) e = e with { Einzeln = [.. e.Einzeln.Select(x => x with { Rolle = "Server" })] };
-            return e with { Vorkommen = Zusammenhang.MitStart(e, passend), Zusammenhang = Zusammenhang.Rechne(e, satz, passend) };
+            e = e with { Vorkommen = Zusammenhang.MitStart(e, passend) };
+            e = e with { Auffaellig = Zeitmuster.MitMuster(e, passend) };
+            return e with { Zusammenhang = Zusammenhang.Rechne(e, satz, passend) };
         }
         // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.
         if (passend.Any(s => s.Modus == "Worker" && !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];

@@ -1,0 +1,11 @@
+id: DEMO-EVT-016
+titel: Einstellung aus einer Gruppenrichtlinie nicht übernommen
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Group Policy Drive Maps/4098]
+ab: schwelle
+schwere: mittel
+begruendung: Die Einstellung fehlt bei den betroffenen Benutzern. (Beispiel, keine geprüfte Regel)
+massnahme: Richtlinie und Fehlercode im Befund ansehen und die Einstellung berichtigen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

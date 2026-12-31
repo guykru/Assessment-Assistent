@@ -1,0 +1,11 @@
+id: DEMO-EVT-015
+titel: Dienst unerwartet beendet
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Service Control Manager/7034]
+ab: schwelle
+schwere: hoch
+begruendung: Benutzer verlieren eine Funktion auf dem Worker. (Beispiel, keine geprüfte Regel)
+massnahme: Dienst und Hersteller prüfen.
+quelle: https://example.com/beispielregel
+stand_der_quelle: 2026-12-26

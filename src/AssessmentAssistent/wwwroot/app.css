@@ -305,6 +305,15 @@ a.zeile:hover { background: #191F13; }
 .hinweise li::before { content: "✓"; position: absolute; left: 4px; color: var(--gruen); font-weight: 700; }
 .hinweise li.offen::before { content: "?"; color: var(--mittel); }
 .hinweise li.keiner::before { content: "–"; color: var(--text-leise); }
+/* Zeitstrahl: eine Zeile je System */
+.strahl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 20px; align-items: center; margin: 8px 8px 8px 0; }
+.strahl svg { display: block; width: 100%; overflow: visible; }
+.strahl .achse { stroke: var(--linie); }
+.strahl .lauf { stroke: var(--text-leise); stroke-width: 2; }
+.strahl circle { fill: var(--mittel); stroke: var(--flaeche); stroke-width: 2; paint-order: stroke; }
+.strahl .stunden { display: flex; justify-content: space-between; margin: 0 -18px; }
+.legende i.lauf { width: 2px; height: 14px; background: var(--text-leise); }
+.legende i.punkt { width: 10px; height: 10px; border-radius: 50%; background: var(--mittel); }
 .folge { margin: 4px 0 6px 20px; }
 .folge li { padding: 2px 0; }
 .befehl { font-family: ui-monospace, Consolas, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
@@ -314,6 +323,8 @@ a.zeile:hover { background: #191F13; }
 .ev + table, .ereignis > div + table { margin-top: 14px; }
 .ereignis { container-type: inline-size; }
 @container (max-width: 430px) {
+  .strahl { grid-template-columns: minmax(0, 1fr); margin-left: 18px; margin-right: 18px; }
+  .strahl > span:empty { display: none; }
   .ev thead { display: none; }
   .ev, .ev tbody, .ev tr:not([hidden]) { display: block; }
   .ev tr { padding: 8px 0; border-bottom: 1px solid #232A1C; }

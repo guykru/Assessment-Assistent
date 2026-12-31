@@ -61,7 +61,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.12'
+$script:Version = '1.13'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -eq 'Ziel') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -449,8 +449,12 @@ $script:Protokolle = 'Application', 'System', $script:LogDefender, $script:LogFS
 $script:MaxProQuelle = 5000
 $script:MaxWeitere = 20000
 $script:MaxZeitpunkte = 20
+$script:MaxLaeufe = 250
 
 # Feste Liste. «Art» bestimmt, welche Felder übernommen werden. «Zahl» heisst: nur zählen.
+# Einstellungen aus Gruppenrichtlinien melden sich je Bereich unter einer eigenen Quelle. Namen laut Microsoft.
+$script:Einstellungsquellen = @('Environment', 'Local Users and Groups', 'Device Settings', 'Network Options', 'Drive Maps', 'Folders', 'Network Shares', 'Files', 'Data Sources', 'Ini Files', 'Services', 'Folder Options',
+    'Scheduled Tasks', 'Registry', 'Applications', 'Printers', 'Shortcuts', 'Internet Settings', 'Start Menu Settings', 'Regional Options', 'Power Options' | ForEach-Object { "Group Policy $_" })
 $script:Ereignisliste = @(
     @{ Quelle = 'Application Error'; Protokoll = 'Application'; Ids = @(1000); Art = 'Absturz' }
     @{ Quelle = 'Windows Error Reporting'; Protokoll = 'Application'; Ids = @(1001); Art = 'Zahl' }
@@ -459,6 +463,8 @@ $script:Ereignisliste = @(
     @{ Quelle = 'Outlook'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
     @{ Quelle = 'Microsoft Office 16'; Protokoll = 'Application'; Ids = @(63); Art = 'Zahl'; NurFehler = $true }
     @{ Quelle = 'Microsoft-Windows-User Profiles Service'; Protokoll = 'Application'; Ids = @(1511, 1530, 1542); Art = 'Profil' }
+    # Eine Abfrage für alle Bereiche: Windows erlaubt in einer Abfrage nicht beliebig viele Quellen, und 21 Abfragen dauern über das Netz lange
+    @{ Quelle = 'Group Policy Registry'; Quellen = $script:Einstellungsquellen; Protokoll = 'Application'; Ids = @(4098); Art = 'Einstellung' }
     @{ Quelle = 'Citrix Desktop Service'; Protokoll = 'Application'; Ids = @(1001, 1002, 1017, 1022); Art = 'Zahl' }
     @{ Quelle = 'Microsoft-Windows-Kernel-Power'; Protokoll = 'System'; Ids = @(41); Art = 'Neustart' }
     @{ Quelle = 'EventLog'; Protokoll = 'System'; Ids = @(6008); Art = 'Zahl' }
@@ -646,6 +652,13 @@ function Get-Zeilen($Ereignis, [string]$Art) {
             if ("$code" -match '^\d+$') { $z.Code = "$code" }
             if ($Ereignis.Id -eq 1058 -and $z.Code) { $z.Grund = 'Benutzer'; if ("$($Ereignis.UserId)" -eq 'S-1-5-18') { $z.Grund = 'Computer' } }
         }
+        'Einstellung' {
+            # Das zweite Feld ist der Name der Einstellung. Er kann ein Laufwerk, ein Pfad oder ein Konto sein und bleibt weg.
+            $z.Programm = "$($Ereignis.ProviderName)" -replace '^Group Policy ', ''
+            switch -Regex ("$(Get-Feld $Ereignis 0)") { '^comp' { $z.Grund = 'Computer' } '^(user|benutzer)' { $z.Grund = 'Benutzer' } }
+            if ("$(Get-Feld $Ereignis 2)" -match '^(.+?)\s*\{[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}$') { $z.Name = Get-Bereinigt $Matches[1] }
+            if ("$(Get-Feld $Ereignis 3)" -match '^0x([0-9a-fA-F]{8})\b') { $z.Code = '0x' + $Matches[1].ToUpper() }
+        }
         'Speicher' { $z.Name = @(foreach ($nr in 1..3) { Get-Dateiname (Get-Feldwert $Ereignis "Process_${nr}_Name") }) -ne '' -join ', ' }
         'Profil' {
             if ($Ereignis.Id -eq 1530) {
@@ -768,6 +781,22 @@ function Get-DoppelteStunden([datetime]$Von, [datetime]$Bis) {
     }
 }
 
+# Wann der Computer seine Richtlinien im Hintergrund aktualisiert hat. Davor lässt sich nichts vergleichen: «AeltesterEintrag».
+function Read-Richtlinienlaeufe([hashtable]$Ziel, [int]$Tage, $Seit) {
+    $l = [ordered]@{ Gelesen = $false; Grund = ''; AeltesterEintrag = $null; Zeitpunkte = @() }
+    $s = Get-Protokollstand $script:LogGpo $Ziel
+    if (-not $s.Lesbar) { $l.Grund = $s.Grund; return $l }
+    $zeiten = @{ Liste = @() }
+    $r = Read-Protokoll $Ziel $script:LogGpo "Provider[@Name='Microsoft-Windows-GroupPolicy'] and (EventID=4006)" $Tage $script:MaxLaeufe $Seit { param($e) $zeiten.Liste += $e.TimeCreated }
+    $abgeschnitten = $r.Grund -like 'Abgeschnitten*'
+    if ($r.Grund -and -not $abgeschnitten) { $l.Grund = $r.Grund; return $l }
+    $liste = @($zeiten.Liste | Sort-Object -Descending)
+    $ab = $s.Aeltester; if ($Seit -and $ab -lt $Seit) { $ab = $Seit }
+    if ($abgeschnitten -and $liste.Count) { $ab = $liste[-1] }
+    $l.Gelesen = $true; $l.AeltesterEintrag = Get-Einfach $ab; $l.Zeitpunkte = @($liste | ForEach-Object { Get-Einfach $_ })
+    $l
+}
+
 function Read-Ereignis([int]$Tage, [string]$Computer) {
     $ziel = @{}
     if ($Computer) {
@@ -798,22 +827,27 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
 
     foreach ($q in $script:Ereignisliste) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
-        $eintrag = [ordered]@{ Quelle = $q.Quelle; Protokoll = $q.Protokoll; Ids = $q.Ids; Gelesen = $true; Grund = '' }
-        $quellen += $eintrag
-        if (-not $staende[$q.Protokoll].Lesbar) { $eintrag.Gelesen = $false; $eintrag.Grund = $staende[$q.Protokoll].Grund; continue }
-        Send-Fortschritt "Liest «$($q.Quelle)»"
+        $namen = @($q.Quelle); $anzeige = $q.Quelle; $fremd = @{ Anzahl = 0 }
+        if ($q.Quellen) { $namen = $q.Quellen; $anzeige = 'Einstellungen aus Gruppenrichtlinien' }
+        $eintraege = @(foreach ($n in $namen) { [ordered]@{ Quelle = $n; Protokoll = $q.Protokoll; Ids = $q.Ids; Gelesen = $true; Grund = '' } })
+        $quellen += $eintraege
+        if (-not $staende[$q.Protokoll].Lesbar) { foreach ($eintrag in $eintraege) { $eintrag.Gelesen = $false; $eintrag.Grund = $staende[$q.Protokoll].Grund }; continue }
+        Send-Fortschritt "Liest «$anzeige»"
 
         $bedingung = "Provider[@Name='$($q.Quelle)'] and (" + (@($q.Ids | ForEach-Object { "EventID=$_" }) -join ' or ') + ')'
+        if ($q.Quellen) { $bedingung = '(' + (@($q.Ids | ForEach-Object { "EventID=$_" }) -join ' or ') + ')' }
         if ($q.NurFehler) { $bedingung += ' and Level=2' }
         $r = Read-Protokoll $ziel $q.Protokoll $bedingung $Tage $script:MaxProQuelle $seit {
             param($e)
+            $quelle = $q.Quelle
+            if ($q.Quellen) { $quelle = "$($e.ProviderName)"; if ($q.Quellen -notcontains $quelle) { $fremd.Anzahl++; return } }
             $stufe = Get-Stufe $e.Level
             foreach ($z in @(Get-Zeilen $e $q.Art)) {
-                $k = ($q.Quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse, $z.ProgrammVersion, $z.ModulVersion, $z.Datei, $z.Grund, $z.Einstufung) -join '|'
+                $k = ($quelle, $e.Id, $stufe, $z.Programm, $z.Modul, $z.Code, $z.Textklasse, $z.ProgrammVersion, $z.ModulVersion, $z.Datei, $z.Grund, $z.Einstufung) -join '|'
                 # Der Name eines Add-ins hängt schon am Programm
                 if ($q.Art -ne 'Addin') { $k += "|$($z.Name)" }
                 if (-not $gruppen[$k]) {
-                    $gruppen[$k] = [ordered]@{ Quelle = $q.Quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
+                    $gruppen[$k] = [ordered]@{ Quelle = $quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
                         Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated
                         ProgrammVersion = $z.ProgrammVersion; ModulVersion = $z.ModulVersion; Name = $z.Name; Datei = $z.Datei; Grund = $z.Grund; Einstufung = $z.Einstufung; Zeitpunkte = @() }
                     $benutzer[$k] = @{}
@@ -830,20 +864,20 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
                 if ("$($e.UserId)" -match '^S-1-(5-21|12-1)-') { $benutzer[$k]["$($e.UserId)"] = 1; $g.AnzahlBenutzer = $benutzer[$k].Count }
             }
         }
-        $anzahl += $r.Anzahl; $vorher[$q.Protokoll] += $r.Vorher
+        $anzahl += $r.Anzahl - $fremd.Anzahl; $vorher[$q.Protokoll] += $r.Vorher
         if ($r.Leer) {
             # Null Ereignisse zählen nur, wenn es die Quelle auf diesem System gibt
             try { $null = Get-WinEvent @ziel -ListProvider $q.Quelle }
-            catch { $eintrag.Gelesen = $false; $eintrag.Grund = 'Quelle auf diesem System nicht vorhanden' }
+            catch { foreach ($eintrag in $eintraege) { $eintrag.Gelesen = $false; $eintrag.Grund = 'Quelle auf diesem System nicht vorhanden' } }
         }
         elseif ($r.Grund) {
-            $eintrag.Gelesen = $r.Grund -match '^Abgeschnitten|nicht verständlich$'; $eintrag.Grund = $r.Grund
-            $luecken += "$($q.Quelle): $($r.Grund)"
+            foreach ($eintrag in $eintraege) { $eintrag.Gelesen = $r.Grund -match '^Abgeschnitten|nicht verständlich$'; $eintrag.Grund = $r.Grund }
+            $luecken += "${anzeige}: $($r.Grund)"
         }
     }
 
-    # Alle übrigen Warnungen und Fehler: nur Quelle, ID, Stufe, Anzahl, erster und letzter Zeitpunkt
-    $fest = @{}; foreach ($q in $script:Ereignisliste) { foreach ($id in $q.Ids) { $fest["$($q.Quelle)|$id"] = 1 } }
+    # Alle übrigen Warnungen und Fehler: nur Quelle, ID, Stufe, Anzahl und Zeitpunkte
+    $fest = @{}; foreach ($q in $quellen) { foreach ($id in $q.Ids) { $fest["$($q.Quelle)|$id"] = 1 } }
     foreach ($s in $staende.Values) {
         if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
         if (-not $s.Lesbar) { continue }
@@ -852,10 +886,13 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             param($e)
             if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
             $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
-            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated } }
+            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated; Zeitpunkte = @() } }
             $w = $weitere[$k]; $w.Anzahl++
             if ($e.TimeCreated -lt $w.Erste) { $w.Erste = $e.TimeCreated }
             if ($e.TimeCreated -gt $w.Letzte) { $w.Letzte = $e.TimeCreated }
+            if ($w.Zeitpunkte.Count -lt $script:MaxZeitpunkte -or $e.TimeCreated -gt $w.Zeitpunkte[-1]) {
+                $w.Zeitpunkte = @($w.Zeitpunkte + @($e.TimeCreated) | Sort-Object -Descending | Select-Object -First $script:MaxZeitpunkte)
+            }
         }
         if ($r.Grund) { $s.Grund = "Weitere Warnungen und Fehler: $($r.Grund)"; $luecken += "$($s.Name): $($r.Grund)" }
     }
@@ -865,11 +902,11 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage $seit; SeitStart = [bool]($seit -and $s.Aeltester -and $s.Aeltester -lt $seit); VorStart = [int]$vorher[$s.Name] }
         })
     foreach ($g in @($gruppen.Values) + @($weitere.Values)) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
-    foreach ($g in $gruppen.Values) { $g.Zeitpunkte = @($g.Zeitpunkte | ForEach-Object { Get-Einfach $_ }) }
+    foreach ($g in @($gruppen.Values) + @($weitere.Values)) { $g.Zeitpunkte = @($g.Zeitpunkte | ForEach-Object { Get-Einfach $_ }) }
     # Dateien liegen auf dem gelesenen System. Von einem weiteren Worker kommen nur die Ereignisse.
     $addins = @(); if (-not $Computer) { $addins = @(Get-Addindateien @($pfade.Keys | Sort-Object)) }
     $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach $start; DoppelteStunden = @(Get-DoppelteStunden $von $jetzt)
-        Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Addins = $addins; Weitere = @($weitere.Values) }
+        Protokolle = $protokolle; Quellen = $quellen; Gruppen = @($gruppen.Values); Richtlinienlaeufe = Read-Richtlinienlaeufe $ziel $Tage $seit; Addins = $addins; Weitere = @($weitere.Values) }
     $e = New-Ergebnis $daten $anzahl @() ($luecken -join '. ')
     $e.Heisst = $heisst
     $e
@@ -2306,7 +2343,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'teams-edge'; Titel = 'Teams und Edge'; Laufend = 'Teams und Edge werden gelesen'; Beschreibung = 'Version von Teams und zwei Richtlinien von Edge'; Quellen = 'Get-AppxPackage', 'HKLM\SOFTWARE\Policies\Microsoft\Edge' }
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
     @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016', 'Get-CimInstance' }
-    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Neustarts, Dienste und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Defender: Name des Funds, Aktion und Fehlercode, ohne Datei. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkt'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
+    @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Neustarts, Dienste und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Defender: Name des Funds, Aktion und Fehlercode, ohne Datei. Gruppenrichtlinien: Zeitpunkte der Aktualisierung und Name der Richtlinie, deren Einstellung nicht übernommen wurde. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkte'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 
 function Get-Anzahltext([int]$Anzahl, [string]$Eins, [string]$Viele) {

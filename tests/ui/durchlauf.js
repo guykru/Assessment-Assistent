@@ -1035,6 +1035,11 @@ async function durchlauf(page, app) {
   await server.getByText('Ab 10-mal auf demselben Server oder auf 3 Servern, Erfahrungswert fleXunite. Schwere Ereignisse schon ab dem ersten Mal.').waitFor();
   assert.match(await server.getByRole('row').filter({ hasText: 'Unerwarteter Neustart auf Servern' }).innerText(), /4\s+2$/);
   assert.match(await server.getByRole('table', { name: 'Server ohne geprüfte Regel' }).innerText(), /Microsoft-Windows-PrintService\s+372\s+Fehler\s+6\s+1/);
+  // Muster in den Zeitpunkten: beobachtet, nicht bewiesen
+  assert.match(await page.getByRole('row').filter({ hasText: 'Beispieldienst Scan' }).innerText(), /Meist kurz nach der Aktualisierung der Richtlinien, alle rund 100 Minuten\s+60\s+3$/);
+  assert.match(await page.getByRole('row').filter({ hasText: 'Einstellung aus einer Gruppenrichtlinie' }).innerText(), /Laufwerke \(Drive Maps\)[\s\S]*Jeder betroffene Benutzer genau einmal je Worker, vermutlich bei der Anmeldung\s+38\s+4$/);
+  assert.match(await page.getByRole('row').filter({ hasText: 'DistributedCOM' }).innerText(), /Alle rund 100 Minuten, auf allen Workern ähnlich oft, vermutlich im Abbild oder in einer Richtlinie/);
+  assert.equal(await page.getByText('Muster in den Zeitpunkten: Erfahrungswert fleXunite.').count(), 2);
   await bild('demo-ereignisse');
   await schmal('demo-ereignisse');
   await page.getByRole('link', { name: 'Outlook hat ein Add-in abgeschaltet' }).click();
@@ -1104,6 +1109,27 @@ async function durchlauf(page, app) {
   await befundkarte.getByText('Fehler 1069 bei allen 8 Meldungen, auf 3 Workern.').waitFor();
   assert.equal(await befundkarte.getByText('Immer innert 5 Minuten nach einem Start des Workers').count(), 2);
   await befundkarte.getByText('Auf einem Worker in services.msc').waitFor();
+
+  await zeige('Dienst unerwartet beendet', 'demo-befund-muster');
+  await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
+  await befundkarte.getByText('Aktualisierung der Gruppenrichtlinien', { exact: true }).waitFor();
+  await befundkarte.getByText('Muster: alle rund 100 Minuten.').waitFor();
+  await befundkarte.getByText('57 von 60 Meldungen kamen innert 2 Minuten nach einer Aktualisierung (Erfahrungswert fleXunite).').waitFor();
+  await befundkarte.getByRole('heading', { level: 3, name: '25.12.2026, 21:00 bis 26.12.2026, 09:00' }).waitFor();
+  assert.equal(await befundkarte.locator('.strahl svg').count(), 3);
+  assert.ok(await befundkarte.locator('.strahl svg').first().locator('circle').count() >= 6);
+  await befundkarte.getByText('Als Tabelle anzeigen').click();
+  assert.match(await befundkarte.getByRole('table', { name: 'Zeitpunkte im Vergleich' }).getByRole('row').filter({ hasText: 'CTX-W001' }).innerText(), /26\.12\.\s08:44[\s\S]*26\.12\.\s08:45/);
+  await befundkarte.getByText('welche Richtlinie den Dienst «Beispieldienst Scan» einstellt').waitFor();
+  assert.equal(await befundkarte.getByRole('heading', { name: 'Nächste Schritte' }).count(), 1);
+  assert.equal(await befundkarte.getByRole('link', { name: /group-policy-processing/ }).count(), 1);
+
+  await zeige('Einstellung aus einer Gruppenrichtlinie nicht übernommen', 'demo-befund-einstellung');
+  await befundkarte.getByRole('heading', { level: 3, name: 'Laufwerke (Drive Maps)' }).waitFor();
+  await befundkarte.getByText('Zugriff verweigert', { exact: true }).waitFor();
+  await befundkarte.getByText('Richtlinie: Muster Laufwerke, 38-mal auf 4 Workern.').waitFor();
+  await befundkarte.getByText('Muster: jeder betroffene Benutzer genau einmal je Worker, vermutlich bei der Anmeldung (Erfahrungswert fleXunite).').waitFor();
+  await befundkarte.getByText('Namen von Benutzern, Laufwerken und Pfaden liest der Sammler absichtlich nicht.').waitFor();
 
   await zeige('VDA kann sich bei keinem Delivery Controller registrieren', 'demo-befund-vda');
   await befundkarte.getByText('Bei 8 von 9 Meldungen kam das bis 10 Minuten davor auf demselben Worker vor.').waitFor();

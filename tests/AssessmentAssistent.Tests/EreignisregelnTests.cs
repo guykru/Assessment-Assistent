@@ -16,7 +16,7 @@ public sealed partial class EreignisregelnTests
     public void Alle_Dateien_laden()
     {
         Assert.Empty(Satz.Fehler);
-        Assert.Equal((42, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
+        Assert.Equal((44, 2), (Regeln.Count(), Satz.Ausnahmen.Count));
     }
 
     [Fact]
@@ -35,8 +35,26 @@ public sealed partial class EreignisregelnTests
         var gelesen = Zeile().Matches(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "sammler", "Sammler.ps1")))
             .SelectMany(m => m.Groups[2].Value.Split(',').Select(id => new EreignisId(m.Groups[1].Value, int.Parse(id)))).ToHashSet();
         Assert.True(gelesen.Count > 40);
+        // Die Einstellungen aus Gruppenrichtlinien stehen als eine Zeile mit vielen Quellen da
+        gelesen.UnionWith(Einstellungsquellen().Select(q => new EreignisId(q, 4098)));
         var gebraucht = Regeln.SelectMany(r => r.Ereignis!.NichtNeben is { } n ? r.Ereignis.Ereignisse.Append(n) : r.Ereignis.Ereignisse).Concat(Satz.Ausnahmen.Select(a => a.Ereignis));
         Assert.All(gebraucht, e => Assert.Contains(e, gelesen));
+    }
+
+    private static string[] Einstellungsquellen()
+    {
+        var skript = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "sammler", "Sammler.ps1"));
+        return [.. Regex.Matches(Regex.Match(skript, @"\$script:Einstellungsquellen = @\(([^)]+)\| ForEach-Object").Groups[1].Value, "'([^']+)'").Select(m => $"Group Policy {m.Groups[1].Value}")];
+    }
+
+    /// <summary>Fehlt eine Quelle in der Regel, stünden ihre Meldungen weiter unter «Ohne geprüfte Regel».</summary>
+    [Theory]
+    [InlineData("EVT-032")]
+    [InlineData("EVT-132")]
+    public void Einstellungen_aus_Gruppenrichtlinien_alle_21_Bereiche(string id)
+    {
+        Assert.Equal(21, Einstellungsquellen().Length);
+        Assert.Equal(Einstellungsquellen().Order(), Satz.Regeln.Single(r => r.Id == id).Ereignis!.Ereignisse.Where(e => e.Id == 4098).Select(e => e.Quelle).Order());
     }
 
     [Fact]

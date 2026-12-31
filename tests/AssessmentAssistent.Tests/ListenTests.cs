@@ -109,6 +109,10 @@ public sealed class ListenTests : IDisposable
     [InlineData("dienst", "0x1069", null)]
     [InlineData("dienst", "99999", null)]
     [InlineData("richtlinie", "5", "ERROR_ACCESS_DENIED")]
+    [InlineData("einstellung", "0x80070002", "ERROR_FILE_NOT_FOUND")]
+    [InlineData("einstellung", "0x80070003", "ERROR_PATH_NOT_FOUND")]
+    [InlineData("einstellung", "0x80070005", "ERROR_ACCESS_DENIED")]
+    [InlineData("einstellung", "0x80070035", "ERROR_BAD_NETPATH")]
     [InlineData("netzanmeldung", "0xC000005E", "STATUS_NO_LOGON_SERVERS")]
     [InlineData("defender", "0x80508022", "ERR_MP_REBOOT_REQUIRED")]
     [InlineData("neustart", "Einschaltknopf", "PowerButtonTimestamp")]
@@ -133,7 +137,7 @@ public sealed class ListenTests : IDisposable
     public void Neue_Codes_nennen_Titel_und_Schritte()
     {
         var neue = Mitgeliefert().Codes.Where(c => c.Art is not (Codeeintrag.Bluescreen or Codeeintrag.Absturz)).ToArray();
-        Assert.Equal(["defender", "dienst", "netzanmeldung", "neustart", "richtlinie"], neue.Select(c => c.Art).Distinct().Order());
+        Assert.Equal(["defender", "dienst", "einstellung", "netzanmeldung", "neustart", "richtlinie"], neue.Select(c => c.Art).Distinct().Order());
         Assert.All(neue, c => { Assert.NotEmpty(c.Titel); Assert.NotEmpty(c.Schritte); Assert.All(c.Schritte, s => Assert.EndsWith(".", s)); });
         Assert.Equal("Anmeldung des Dienstkontos fehlgeschlagen", Mitgeliefert().Code("dienst", "1069")!.Titel);
     }
@@ -227,7 +231,7 @@ public sealed class ListenTests : IDisposable
         var l = Mitgeliefert();
         Assert.All(l.Termine, t => Assert.Contains(new Uri(t.Quelle).Host, new[] { "learn.microsoft.com", "support.citrix.com", "www.citrix.com" }));
         Assert.Equal("learn.microsoft.com", new Uri(l.Ballast.Quelle).Host);
-        Assert.Equal(42, l.Codes.Count);
+        Assert.Equal(46, l.Codes.Count);
         Assert.All(l.Codes, c => Assert.Equal("learn.microsoft.com", new Uri(c.Quelle).Host));
         Assert.Equal((31, 29), (l.Ballast.Dienste.Distinct().Count(), l.Ballast.Aufgaben.Distinct().Count()));
     }

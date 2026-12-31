@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Tests;
@@ -38,6 +39,21 @@ public sealed class ServerereignisseTests
         Assert.Equal("outlook.exe: 11-mal auf 1 Worker", Befund("EVT-001", alle).Gelesen);
         Assert.Equal(("SRV-APP01", "Server"), Assert.Single(Befund("EVT-101", alle).Einzeln.Select(e => (e.System, e.Rolle))));
         Assert.Null(Befund("EVT-101", alle).Eingrenzung);
+    }
+
+    [Fact]
+    public void Nicht_uebernommene_Einstellungen_je_Bereich()
+    {
+        const string Laufwerke = "Group Policy Drive Maps";
+        SystemDaten[] alle = [.. new[] { "CTX-W001", "CTX-W002", "CTX-W003" }.Select(n => Worker(n, new Gruppe(Laufwerke, 4098, 4, "Drive Maps", "Benutzer", "0x80070005")))];
+        Assert.Equal((Status.Abweichend, "Drive Maps: 12-mal auf 3 Workern"), (Befund("EVT-032", alle).Status, Befund("EVT-032", alle).Gelesen));
+        Assert.Equal(Status.NichtAnwendbar, Befund("EVT-132", alle).Status);
+        Assert.Empty(Ereignisse.OhneGeprueft(Satz, alle));
+        // Ein Sammler vor 1.13 nennt die Quellen nicht
+        var alt = Worker("CTX-W001");
+        var ohne = JsonNode.Parse(alt.Daten["ereignis"].GetRawText())!;
+        ohne["Quellen"] = new JsonArray();
+        Assert.Equal(Status.NichtPruefbar, Befund("EVT-032", alt with { Daten = new Dictionary<string, JsonElement> { ["ereignis"] = JsonSerializer.SerializeToElement(ohne) } }).Status);
     }
 
     /// <summary>Server sind verschieden: Je 5-mal auf zwei Servern ist noch keine Häufung.</summary>
@@ -109,11 +125,11 @@ public sealed class ServerereignisseTests
 
     /// <summary>Jede Regel für Server hat dieselbe Quelle und dieselben Ereignisse wie ihr Gegenstück und spricht nicht von Workern.</summary>
     [Fact]
-    public void Achtzehn_Gegenstuecke()
+    public void Neunzehn_Gegenstuecke()
     {
         var regeln = Satz.Regeln.ToDictionary(r => r.Id);
         Regel[] server = [.. Satz.Regeln.Where(r => r.Ereignis is not null && r.GiltFuer is ["server"])];
-        Assert.Equal(18, server.Length);
+        Assert.Equal(19, server.Length);
         Assert.All(server, r =>
         {
             var w = regeln[$"EVT-0{r.Id[^2..]}"];

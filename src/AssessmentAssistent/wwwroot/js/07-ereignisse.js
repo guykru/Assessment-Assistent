@@ -20,9 +20,12 @@ function serverabschnitt({ server: s, schwellen }, id) {
   return h('div', { role: 'region', 'aria-label': 'Ereignisse von Servern' }, h('h2', { class: 'abschnitt' }, 'Server'), alt, zeitraeume(s.zeitraeume, 'Server'),
     auffaellige({ auffaellig: s.auffaellig, schwellen, stabilitaet: { ruhig, offen } }, id, 'Server', serverschwelle),
     s.ohneRegel.length > 0 && h('section', { class: 'karte breit', 'aria-label': 'Server ohne geprüfte Regel' }, h('h2', null, 'Ohne geprüfte Regel'),
-      h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.'),
-      ereignistabelle('Server ohne geprüfte Regel', ['Quelle', 'ID', 'Stufe', 'Anzahl', 'Server', 'Zuletzt'], s.ohneRegel.map((o, i) => ({ versteckt: i >= ZEILEN_SOFORT, felder: [o.quelle, o.id, o.stufe, o.anzahl, o.worker, uhrzeit(o.letzte) || '–'] })))));
+      h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.', musterhinweis(s.ohneRegel)),
+      ereignistabelle('Server ohne geprüfte Regel', ['Quelle', 'ID', 'Stufe', 'Anzahl', 'Server', 'Zuletzt'], s.ohneRegel.map((o, i) => ({ versteckt: i >= ZEILEN_SOFORT, felder: [[o.quelle, musterzeile(o)], o.id, o.stufe, o.anzahl, o.worker, uhrzeit(o.letzte) || '–'] })))));
 }
+
+const musterzeile = e => mustertext(e.muster) && h('div', { class: 'leise klein' }, mustertext(e.muster));
+const musterhinweis = liste => liste.some(e => mustertext(e.muster)) && ` ${MUSTERWERT}`;
 
 function zeitraeume(liste, wort) {
   const kuerzer = liste.filter(z => z.tageGelesen !== null && z.tageGelesen < z.tageGewaehlt).length;
@@ -40,14 +43,15 @@ function zeitraeume(liste, wort) {
 
 function auffaellige({ auffaellig, schwellen, stabilitaet }, id, wort = 'Worker', schwelle = schwellentext) {
   const zeile = a => {
-    const name = a.modul && a.programm ? `${a.titel}: ${a.programm}` : a.titel;
-    const zusatz = [a.modul ? `auffällig in Verbindung mit ${a.modul}` : a.programm, a.akzeptiert && 'bewusst akzeptiert'].filter(Boolean).join(' · ');
+    const programm = a.codeart === 'einstellung' ? einstellungsbereich(a.programm) : a.programm, name = a.modul && a.programm ? `${a.titel}: ${a.programm}` : a.titel;
+    const zusatz = [a.modul ? `auffällig in Verbindung mit ${a.modul}` : programm, a.akzeptiert && 'bewusst akzeptiert'].filter(Boolean).join(' · ');
     return h('tr', null, h('td', null, schwere(a.schwere)),
-      h('td', null, h('a', { href: `#/akte/${id}/befunde?befund=${encodeURIComponent(a.regelId)}` }, name), zusatz && h('div', { class: 'leise klein' }, zusatz)),
+      h('td', null, h('a', { href: `#/akte/${id}/befunde?befund=${encodeURIComponent(a.regelId)}` }, name), zusatz && h('div', { class: 'leise klein' }, zusatz), musterzeile(a)),
       zahlfeld(a.anzahl), zahlfeld(a.worker));
   };
   return h('section', { class: 'karte breit' }, h('h2', null, 'Auffällig'),
     h('p', { class: 'leise klein' }, `${schwelle(schwellen)}, Erfahrungswert fleXunite${auffaellig.some(a => a.abEinem) ? '. Schwere Ereignisse schon ab dem ersten Mal.' : ''}`),
+    musterhinweis(auffaellig) && h('p', { class: 'leise klein' }, MUSTERWERT),
     auffaellig.length ? h('table', { class: 'meldung' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Schwere'), h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf(wort))),
       h('tbody', null, auffaellig.map(zeile))) : h('p', { class: 'meldung' }, stabilitaet.ruhig),
     auffaellig.length > 0 && stabilitaet.offen && h('p', { class: 'meldung' }, stabilitaet.offen));
@@ -66,10 +70,10 @@ function ohneRegel({ ohneRegel: liste, ki }, akte) {
       : !bereit || !erste ? ''
       : o.urteil === 'Gesperrt' ? h('span', { class: 'leise klein' }, 'Name könnte den Kunden verraten')
       : knopf('KI-Hinweis holen', () => zeigeDarunter(uebertragung(o, akte, () => zeigeDarunter(null))));
-    return [h('tr', null, h('td', null, o.quelle), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', null, uhrzeit(o.letzte) || '–'), h('td', { class: 'zahl' }, rechts)), darunter];
+    return [h('tr', null, h('td', null, o.quelle, musterzeile(o)), zahlfeld(o.id), h('td', null, o.stufe), zahlfeld(o.anzahl), zahlfeld(o.worker), h('td', null, uhrzeit(o.letzte) || '–'), h('td', { class: 'zahl' }, rechts)), darunter];
   });
   return h('section', { class: 'karte breit', 'aria-label': 'Ohne geprüfte Regel' }, h('h2', null, 'Ohne geprüfte Regel'),
-    h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.'),
+    h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.', musterhinweis(liste)),
     liste.length ? [offen && zustimmung(ki, akte), h('table', { class: 'meldung' },
       h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Quelle'), zahlkopf('ID'), h('th', { scope: 'col' }, 'Stufe'), zahlkopf('Anzahl'), zahlkopf('Worker'), h('th', { scope: 'col' }, 'Zuletzt'), h('td'))),
       h('tbody', null, zeilen))] : h('p', { class: 'meldung' }, 'Keine'));

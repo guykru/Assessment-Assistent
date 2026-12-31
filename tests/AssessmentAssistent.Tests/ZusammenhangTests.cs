@@ -14,6 +14,7 @@ public sealed class ZusammenhangTests
         private readonly List<object> _gruppen = [];
         private string? _start;
         private string[] _doppelt = [];
+        private object? _laeufe;
         private static string[] Zeiten(string[] uhrzeiten) => [.. uhrzeiten.Select(u => $"2026-12-26T{(u.Length == 5 ? u + ":00" : u)}")];
 
         public Worker Am(string quelle, int id, string[] um, string programm = "", string code = "", string grund = "", string fund = "", string einstufung = "", int? anzahl = null)
@@ -29,12 +30,15 @@ public sealed class ZusammenhangTests
 
         public Worker Doppelt(string stunde) { _doppelt = [$"2026-12-26T{stunde}:00:00"]; return this; }
 
+        /// <summary>Aktualisierungen der Richtlinien, neuste zuerst.</summary>
+        public Worker Aktualisiert(params string[] um) { _laeufe = new { Gelesen = true, Grund = "", AeltesterEintrag = "2026-12-26T00:00:00", Zeitpunkte = Zeiten(um).Reverse() }; return this; }
+
         public SystemDaten Daten()
         {
             var ids = Satz.Regeln.Where(r => r.Ereignis is not null).SelectMany(r => r.Ereignis!.Ereignisse).Distinct();
             var ereignis = JsonSerializer.SerializeToElement(new
             {
-                TageGewaehlt = 14, LetzterStart = _start, DoppelteStunden = _doppelt, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-01T08:00:00", TageGelesen = 14 } },
+                TageGewaehlt = 14, LetzterStart = _start, DoppelteStunden = _doppelt, Richtlinienlaeufe = _laeufe, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-01T08:00:00", TageGelesen = 14 } },
                 Quellen = ids.Select(e => new { e.Quelle, Protokoll = "System", Ids = new[] { e.Id }, Gelesen = true, Grund = "" }), Gruppen = _gruppen, Weitere = Array.Empty<object>(),
             });
             return new(name, "Worker", new Dictionary<string, Bereichsstand> { ["ereignis"] = new("gelesen", "", []) }, new Dictionary<string, JsonElement> { ["ereignis"] = ereignis });
@@ -53,6 +57,43 @@ public sealed class ZusammenhangTests
         Assert.Equal(("EVT-031", "Kein Netz zum Domänencontroller", 2, 3, "CTX-W002"), (a.RegelId, a.Titel, a.Treffer, a.Bekannt, a.System));
         Assert.Equal([("08:55", "NETLOGON 5719", false), ("09:00", "", true)], a.Ablauf.Select(s => ($"{s.Zeit:HH:mm}", s.Ereignis, s.Selbst)));
         Assert.Equal([1, 1, 0], bild.Vorfaelle.Select(v => v.Davor.Count)); // neuste zuerst
+    }
+
+    private static readonly string[] Laeufe = ["05:10", "06:50", "08:25", "10:05", "11:50", "13:30", "15:05"];
+    private static readonly string[] Danach = ["06:51", "08:26", "10:06", "11:51", "13:31", "15:06"];
+
+    [Fact]
+    public void Dienst_endet_kurz_nach_der_Aktualisierung_der_Richtlinien()
+    {
+        var e = Ergebnis("EVT-022", W(1).Aktualisiert(Laeufe).Am(Dienste, 7034, Danach, "Beispieldienst"), W(2).Aktualisiert(Laeufe).Am(Dienste, 7034, [.. Danach[..4], "14:40"], "Beispieldienst"), W(3).Am(Dienste, 7034, ["09:00"], "Anderer Dienst"));
+        Assert.Equal([Musterart.Richtlinien, Musterart.Abstand], Assert.Single(e.Auffaellig!).Muster!.Select(m => m.Art));
+        var b = e.Zusammenhang!.Richtlinien!;
+        Assert.Equal(("Beispieldienst", 10, 11, 100), (Assert.Single(b.Programme), b.Treffer, b.Vergleichbar, b.Minuten));
+        Assert.Equal(("04:00", "16:00"), ($"{b.Von:HH:mm}", $"{b.Bis:HH:mm}"));
+        Assert.Equal([("CTX-W001", 7, 6), ("CTX-W002", 7, 5)], b.Systeme.Select(s => (s.System, s.Laeufe.Count, s.Ereignisse.Count)));
+        Assert.True(b.Systeme[0].Laeufe[0] < b.Systeme[0].Laeufe[1]); // älteste zuerst, wie im Zeitstrahl
+    }
+
+    /// <summary>Richtlinien stellen Dienste ein, aber keine Abstürze. Dort bleibt es bei der Beobachtung.</summary>
+    [Fact]
+    public void Absturz_kurz_nach_der_Aktualisierung_ist_nur_ein_Muster()
+    {
+        var e = Ergebnis("EVT-002", W(1).Aktualisiert(Laeufe).Am("Application Error", 1000, Danach, "beispiel.exe", anzahl: 12));
+        if (e.Auffaellig is not { Count: > 0 }) e = Ergebnis("EVT-001", W(1).Aktualisiert(Laeufe).Am("Application Error", 1000, Danach, "OUTLOOK.EXE", anzahl: 12));
+        Assert.Contains(Musterart.Richtlinien, Assert.Single(e.Auffaellig!).Muster!.Select(m => m.Art));
+        Assert.Null(e.Zusammenhang?.Richtlinien);
+    }
+
+    [Fact]
+    public void Hoechstens_fuenf_Systeme_im_Zeitstrahl() =>
+        Assert.Equal(5, Ergebnis("EVT-022", [.. Enumerable.Range(1, 7).Select(i => W(i).Aktualisiert(Laeufe).Am(Dienste, 7034, Danach, "Beispieldienst"))]).Zusammenhang!.Richtlinien!.Systeme.Count);
+
+    [Fact]
+    public void Bewertung_von_frueher_ohne_Muster_laesst_sich_lesen()
+    {
+        var optionen = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        Assert.Null(JsonSerializer.Deserialize<Auffaelligkeit>("{\"programm\":\"a\",\"modul\":\"\",\"code\":\"\",\"anzahl\":3,\"worker\":1}", optionen)!.Muster);
+        Assert.Null(JsonSerializer.Deserialize<Zusammenhangsbild>("{\"ausloeser\":[],\"vorfaelle\":[],\"funde\":[],\"einzelheitenFehlen\":false}", optionen)!.Richtlinien);
     }
 
     [Fact]
