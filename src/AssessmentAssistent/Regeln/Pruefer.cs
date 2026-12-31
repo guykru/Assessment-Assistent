@@ -127,16 +127,11 @@ public static partial class Pruefer
         if (liste.Any(e => e.ValueKind is JsonValueKind.Object or JsonValueKind.Array)) return Unklar();
 
         if (b.Vergleich == Vergleich.Enthaelt) return Urteil(b.Sollwerte.All(s => liste.Any(e => Gleich(e, s))));
-        if (b.Vergleich == Vergleich.Fehlt && b.Sollwerte.Count > 0)
+        if (b.Vergleich == Vergleich.Fehlt && b.Sollwerte.Count == 0) return Urteil(false);
+        if (b.Vergleich is Vergleich.Fehlt or Vergleich.FehltMuster or Vergleich.NurMuster)
         {
-            var treffer = liste.Where(e => b.Sollwerte.Any(s => Gleich(e, s))).Select(Text).ToArray();
+            var treffer = Unerwuenscht(b, liste);
             return treffer.Length == 0 ? Urteil(true) : (Status.Abweichend, string.Join(", ", treffer), "");
-        }
-        if (b.Vergleich == Vergleich.Fehlt) return Urteil(false);
-        if (b.Vergleich is Vergleich.FehltMuster or Vergleich.NurMuster)
-        {
-            var fremd = liste.Select(Text).Where(e => !Passt(b.Ausser ?? [], e) && Passt(b.Sollwerte, e) == (b.Vergleich == Vergleich.FehltMuster)).ToArray();
-            return fremd.Length == 0 ? Urteil(true) : (Status.Abweichend, string.Join(", ", fremd), "");
         }
 
         if (liste.Length != 1) return Unklar();
@@ -144,10 +139,18 @@ public static partial class Pruefer
         if (Ordnung(liste[0], b.Sollwerte[0]) is not { } ordnung) return Unklar();
         return Urteil(b.Vergleich == Vergleich.Mindestens ? ordnung >= 0 : ordnung <= 0);
 
-        // Der umgekehrte Schrägstrich steht für sich selbst, nicht als Fluchtzeichen
-        static bool Passt(IReadOnlyList<string> muster, string text) => muster.Any(m => Auswertungen.Muster.Passt(m.Replace("\\", "\\\\"), text));
         (Status, string, string) Urteil(bool erfuellt) => (erfuellt ? Status.Erfuellt : Status.Abweichend, gelesen, "");
         (Status, string, string) Unklar() => (Status.NichtPruefbar, gelesen, "Wert ist nicht vergleichbar");
+    }
+
+    /// <summary>Welche Einträge einer Liste die Regel beanstandet.</summary>
+    internal static string[] Unerwuenscht(Bedingung b, IEnumerable<JsonElement> liste)
+    {
+        return [.. liste.Where(e => b.Vergleich == Vergleich.Fehlt ? b.Sollwerte.Any(s => Gleich(e, s))
+            : !Passt(b.Ausser ?? [], Text(e)) && Passt(b.Sollwerte, Text(e)) == (b.Vergleich == Vergleich.FehltMuster)).Select(Text)];
+
+        // Der umgekehrte Schrägstrich steht für sich selbst, nicht als Fluchtzeichen
+        static bool Passt(IReadOnlyList<string> muster, string text) => muster.Any(m => Auswertungen.Muster.Passt(m.Replace("\\", "\\\\"), text));
     }
 
     private static bool Gleich(JsonElement wert, string soll)

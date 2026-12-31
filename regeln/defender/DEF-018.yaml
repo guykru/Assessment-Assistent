@@ -13,5 +13,12 @@ nur_wenn:
 schwere: hoch
 begruendung: Microsoft veröffentlicht in der Regel alle drei bis vier Stunden neue Signaturen. Die Grenze von 3 Tagen ist ein Erfahrungswert von fleXunite.
 massnahme: Updateweg der Signaturen prüfen. Bei Workern aus einem Image auch das Alter des Images und eine gemeinsame Ablage für Signaturen prüfen.
+schritte:
+  - 'Auf einem betroffenen System nachsehen, aus welcher Quelle es Signaturen bezieht und ob es sie erreicht.'
+  - 'Bei Workern aus einem Image das Alter des Images prüfen. Nach jedem Neustart beginnt der Worker wieder mit den Signaturen von dort.'
+  - 'Für Worker eine gemeinsame Ablage für Signaturen einrichten: «Define security intelligence location for VDI clients» unter «Windows-Komponenten > Microsoft Defender Antivirus > Security Intelligence Updates».'
+  - 'Das Paket für die Ablage täglich holen lassen, laut Microsoft höchstens alle vier Stunden.'
+pruefbefehl: 'Get-MpComputerStatus | Select-Object AntivirusSignatureLastUpdated, AntivirusSignatureAge'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02

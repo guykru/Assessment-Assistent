@@ -12,5 +12,15 @@ nur_wenn:
 schwere: tief
 begruendung: Auf der Stufe «High» blockiert Defender unbekannte Dateien strenger. Microsoft empfiehlt sie für virtuelle Desktops, nennt aber auch mehr Fehlalarme als mögliche Folge.
 massnahme: Stufe «High» zuerst auf einzelnen Systemen testen, danach per Richtlinie «Select cloud protection level» verteilen.
+schritte:
+  - 'Auf einzelnen Systemen «Select cloud protection level» unter «Windows-Komponenten > Microsoft Defender Antivirus > MpEngine» auf «High» stellen.'
+  - 'Einige Tage mit den Fachanwendungen arbeiten und auf falsch blockierte Dateien achten.'
+  - 'Danach auf alle Systeme verteilen.'
+risiko: 'Eigene oder seltene Programme können fälschlich blockiert werden.'
+pruefbefehl: 'Get-MpPreference | Select-Object CloudBlockLevel'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/deployment-vdi-microsoft-defender-antivirus
 stand_der_quelle: 2026-12-02
+herkunft:
+  richtlinie: MpEngine\MpCloudBlockLevel
+  mdm: CloudBlockLevel

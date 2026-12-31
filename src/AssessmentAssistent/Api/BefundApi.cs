@@ -64,6 +64,7 @@ public static class BefundApi
         Codeeintrag? Code(Regel r, string art, string code) => listen.Code(art, code) is { } c ? r.NurServer ? c.FuerServer() : c : null;
         var (alle, bewertung) = (bearbeitungen.Befunde(id), bewertungen.Aktuelle(id));
         var stand = alle.ToDictionary(b => b.Ergebnis.Regel.Id, b => b);
+        var konten = Kontenbefunde.Rechne([.. alle.Select(b => b.Ergebnis)]);
         return new
         {
             akte.DatenVom,
@@ -83,6 +84,7 @@ public static class BefundApi
                 {
                     b.Ergebnis.Regel, b.Ergebnis.Status, b.Ergebnis.Gelesen, b.Ergebnis.Grund, b.Ergebnis.Betroffen, b.Ergebnis.Geprueft, b.Ergebnis.Einzeln, b.Ergebnis.Auffaellig, b.Ergebnis.Weggelassen,
                     b.Ergebnis.Einzelheiten, b.Ergebnis.EinzelheitenGesamt, b.Ergebnis.Luecken, b.Ergebnis.LueckenGesamt, b.Ergebnis.LueckenAusgenutzt, b.Ergebnis.BehobenAb,
+                    b.Ergebnis.Herkunft, WeitereBefunde = konten.GetValueOrDefault(b.Ergebnis.Regel.Id),
                     FuerServer = b.Ergebnis.Regel.NurServer, b.Ergebnis.Eingrenzung, Codeart = Codeart(b.Ergebnis.Regel), Lesestand = b.Ergebnis.Regel.Ereignis is { } ereignis ? Ereignisse.Lesestand(ereignis, b.Ergebnis.Regel.NurServer ? server : worker) : null,
                     Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart, v.Dotnet, v.Dotnetfehler,
                         Ursache = Codeart(b.Ergebnis.Regel) is { } art ? Code(b.Ergebnis.Regel, art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),

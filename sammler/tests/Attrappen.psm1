@@ -109,7 +109,7 @@ $script:lage = @{}
 function Set-Lage([hashtable]$Neu) {
     $script:lage = @{ Admin = $true; DefenderAus = $false; ZustandAus = $false; FslogixFehlt = $false; FslogixGesperrt = $false; EntraUnlesbar = $false; OrdnerVerborgen = $false; OfficeFehlt = $false
         Gesperrt = @(); LogFehlt = @(); LeeresLog = @(); AeltesterTage = 40; LueckeVorStart = $false; Viele = $false; NichtErreichbar = @()
-        Antworten = @(); ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false }
+        Antworten = @(); ModulFehlt = $false; GpoGesperrt = $false; Verwaist = 0; SysvolGesperrt = $false; RichtlinieGesperrt = $false; OhneRichtlinie = $false }
     if ($Neu) { foreach ($k in $Neu.Keys) { $script:lage[$k] = $Neu[$k] } }
 }
 Set-Lage
@@ -165,11 +165,16 @@ $script:registry = @{
     'HKLM:\SOFTWARE\FSLogix\Profiles\ObjectSpecific\S-1-5-21-1-2-3-1105' = @{ Enabled = 0 }
     'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo' = $null
     'HKLM:\SOFTWARE\Citrix\VirtualDesktopAgent' = $null
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender' = @{ PUAProtection = 1 }
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Real-Time Protection' = @{ DisableBehaviorMonitoring = 1 }
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions' = $null
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Exclusions\Paths' = @{ 'C:\Users\erika.muster\Werkzeug' = 0; 'C:\Beispiel' = 0 }
+    'HKLM:\SOFTWARE\Policies\Microsoft\Windows Defender\Policy Manager' = @{ AllowCloudProtection = 1; ExcludedExtensions = 'lib|obj'; AttackSurfaceReductionRules = '56A863A9-875E-4185-98A7-B882C64B5CE5=1|GEHEIM=1' }
     'HKLM:\SOFTWARE\Policies\Microsoft\Edge' = @{ StartupBoostEnabled = 0; HomepageLocation = 'https://GEHEIM.example' }
     'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' = @{ Erstes = '"C:\Program Files\GEHEIM Ordner\erstes.exe" /konto GEHEIM' }
     'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' = @{ Zweites = 'C:\GEHEIM Ordner\zweites.exe -p GEHEIM' }
 }
-function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
+function Get-Sichtbar { @($script:registry.Keys | Where-Object { -not ($script:lage.FslogixFehlt -and $_ -like '*FSLogix*') -and -not ($script:lage.OfficeFehlt -and $_ -like '*Office*') -and -not ($script:lage.OhneRichtlinie -and $_ -like '*Policies\Microsoft\Windows Defender*') -and ($script:lage.ZweiProgramme -or $_ -notlike '*\Uninstall\C') -and ($script:lage.Vda -or $_ -notlike '*VirtualDesktopAgent') } | Sort-Object) }
 function New-Schluessel([string]$Pfad) { New-Objekt @{ PSPath = $Pfad; Name = $Pfad -replace '^HKLM:', 'HKEY_LOCAL_MACHINE' } }
 function Test-Path { [CmdletBinding()] param($Path, $LiteralPath, [Alias('Type')]$PathType)
     if ("$Path$LiteralPath" -like 'HKLM:*') { return (Get-Sichtbar) -contains "$Path$LiteralPath" }
@@ -232,6 +237,7 @@ function Get-ChildItem { [CmdletBinding()] param($Path, $LiteralPath, [switch]$R
         return New-Zertifikat 'CN="Beispiel, selbst"' 'CN="Beispiel, selbst"' 900 @()
     }
     if ($p -notlike 'HKLM:*') { return Microsoft.PowerShell.Management\Get-ChildItem @PSBoundParameters }
+    if ($p -like '*Policies\Microsoft\Windows Defender' -and $script:lage.RichtlinieGesperrt) { $PSCmdlet.WriteError((New-Fehler 'x' 'PermissionDenied' ([Security.SecurityException]::new('gesperrt')))); return }
     if ($p -like '*JoinInfo' -and $script:lage.EntraUnlesbar) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([Security.SecurityException]::new('gesperrt')))) }
     foreach ($k in Get-Sichtbar) {
         if (-not $k.StartsWith("$p\")) { continue }
@@ -507,7 +513,15 @@ function Import-Module { [CmdletBinding()] param($Name, $MinimumVersion, [switch
 function Get-GPO { [CmdletBinding()] param([switch]$All) 1..3 | ForEach-Object { New-Objekt @{ Id = "$_$('0' * 7)-0000-0000-0000-000000000000"; DisplayName = "GPO $_" } } }
 function Get-GPOReport { [CmdletBinding()] param($Guid, $ReportType)
     if ($script:lage.GpoGesperrt -and $Guid -like '2*') { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GPO 2 gesperrt')))) }
-    "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/></GPO>" }
+    "<?xml version=`"1.0`" encoding=`"utf-16`"?><GPO xmlns=`"urn:a`"><Name>Härtung $Guid</Name><Properties cpassword=`"GEHEIMPW`" userName=`"hans.beispiel`"/>$(if ($Guid -like '3*') { '<Registry name="a"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="LockedRetryCount" type="REG_DWORD" value="0000000C"/></Registry><Registry name="b" disabled="1"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Aus" value="1"/></Registry><Registry name="c"><Properties action="D" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\FSLogix\Profiles" name="Geloescht"/></Registry><Registry name="d"><Properties action="U" hive="HKEY_LOCAL_MACHINE" key="SOFTWARE\Beispiel" name="Fremd" value="1"/></Registry>' })</GPO>" }
+# Richtlinie 1 setzt Werte zu Defender. Ohne passenden Schlüssel meldet Windows einen Fehler.
+function Get-GPRegistryValue { [CmdletBinding()] param($Guid, $Key)
+    if ($script:lage.GpoWerteGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+    $d = 'HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender'; $k = $Key -replace '^HKLM', 'HKEY_LOCAL_MACHINE'
+    $werte = @{ $d = @('PUAProtection'); "$d\Exclusions\Paths" = @('C:\Users\erika.muster\Werkzeug'); "$d\Spynet" = @('SpynetReporting', '-SubmitSamplesConsent') }
+    if ($Guid -notlike '1*' -or -not @($werte.Keys | Where-Object { "$_\" -like "$k\*" })) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'UnableToRetrievePolicyRegistryItem' 'InvalidArgument' ([ArgumentException]::new('GEHEIM')))) }
+    foreach ($n in $werte[$k]) { New-Objekt @{ FullKeyPath = $k; HasValue = $true; ValueName = $n.TrimStart('-'); PolicyState = $(if ($n -like '-*') { 'Delete' } else { 'Set' }); Value = 'GEHEIM' } }
+    $werte.Keys | Where-Object { $_ -like "$k\*" } | ForEach-Object { "$k\" + ($_.Substring($k.Length + 1) -replace '\\.*$', '') } | Sort-Object -Unique | ForEach-Object { New-Objekt @{ FullKeyPath = $_; Hive = 'LocalMachine' } } }
 
 # --- Citrix Monitor Service ---
 class Webfehler : Exception { $Response; $Status; Webfehler([int]$Code, [string]$Status) : base('GEHEIM Meldung des Servers') { $this.Status = $Status; if ($Code) { $this.Response = [pscustomobject]@{ StatusCode = $Code } } } }

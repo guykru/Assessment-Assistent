@@ -98,6 +98,23 @@ public sealed class RegelLaderTests : IDisposable
     public void Unbrauchbares_nur_wenn(string zeile) { Schreibe(Gueltig + "\n" + zeile + "\n"); ErwarteFehler("nur_wenn braucht pfad, vergleich und sollwert"); }
 
     [Fact]
+    public void Schritte_Pruefbefehl_Risiko_und_Aufwand()
+    {
+        Schreibe(Gueltig + "\nschritte: [Zuerst, Danach]\npruefbefehl: Get-MpPreference | Select-Object PUAProtection\nrisiko: Klein\naufwand: mittel\n");
+        var r = Assert.Single(RegelLader.Laden(_ordner).Regeln);
+        Assert.Equal(["Zuerst", "Danach"], r.Schritte!);
+        Assert.Equal(("Get-MpPreference | Select-Object PUAProtection", "Klein", Aufwand.Mittel), (r.Pruefbefehl, r.Risiko, r.Aufwand));
+    }
+
+    [Theory]
+    [InlineData("aufwand: riesig", "Unbekannter Wert für aufwand: riesig")]
+    [InlineData("pruefbefehl: Set-MpPreference -PUAProtection 1", "Feld pruefbefehl darf nur lesen")]
+    [InlineData("pruefbefehl: Get-ADUser x | Remove-ADUser", "Feld pruefbefehl darf nur lesen")]
+    [InlineData("pruefbefehl: Get-Item x; reg delete y", "Feld pruefbefehl darf nur lesen")]
+    [InlineData("herkunft: {richtlinie: X}", "Feld herkunft passt nur zu bereich: defender")]
+    public void Unbrauchbare_neue_Felder(string zeile, string grund) { Schreibe(Gueltig + "\n" + zeile + "\n"); ErwarteFehler(grund); }
+
+    [Fact]
     public void Ohne_Quelle_wird_nicht_geladen() { Schreibe(Ohne("quelle")); ErwarteFehler("Quelle fehlt"); }
 
     [Fact]

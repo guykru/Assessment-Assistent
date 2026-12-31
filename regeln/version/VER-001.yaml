@@ -12,5 +12,13 @@ nur_wenn:
 schwere: hoch
 begruendung: Der erweiterte Support für Windows Server 2016 läuft bis 12. Januar 2027. Danach gibt es Sicherheitsupdates nur noch kostenpflichtig. Ältere Versionen sind ohne Support.
 massnahme: Ablösung der betroffenen Systeme planen, am besten direkt auf Windows Server 2025. Für die Zeit bis zur Ablösung kostenpflichtige Updates (ESU) prüfen.
+schritte:
+  - 'Pro System festhalten, welche Rollen und Anwendungen darauf laufen und wer sie verantwortet.'
+  - 'Mit den Herstellern der Anwendungen klären, ob Windows Server 2025 unterstützt ist.'
+  - 'Neue Systeme parallel aufbauen und die Anwendungen umziehen, statt alte Systeme direkt zu aktualisieren.'
+  - 'Für Systeme, die nicht rechtzeitig fertig werden, kostenpflichtige Updates (ESU) prüfen.'
+risiko: 'Alte Anwendungen laufen möglicherweise nicht auf der neuen Version. Früh testen.'
+pruefbefehl: 'Get-CimInstance Win32_OperatingSystem | Select-Object Caption, BuildNumber'
+aufwand: gross
 quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info
 stand_der_quelle: 2026-12-25

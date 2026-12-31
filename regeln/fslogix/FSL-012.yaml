@@ -14,5 +14,12 @@ nur_wenn:
 schwere: mittel
 begruendung: Passt die Sektorgrösse nicht, kann das laut Microsoft zu einem Bluescreen führen. Die Einstellung ist nur für Fälle des Supports gedacht.
 massnahme: Klären, ob der Support von Microsoft den Wert verlangt hat. Wenn nicht, den Wert entfernen und testen.
+schritte:
+  - 'Klären, ob der Support von Microsoft den Wert verlangt hat.'
+  - 'Sektorgrösse des Profilspeichers beim Hersteller des Speichers nachfragen.'
+  - 'Gibt es keinen Auftrag, VHDXSectorSize entfernen und auf einem Worker mit einem neuen Container testen.'
+risiko: 'Passt die Sektorgrösse nicht, droht laut Microsoft ein Bluescreen. Nicht in der Arbeitszeit umstellen.'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object VHDXSectorSize'
+aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
 stand_der_quelle: 2026-12-14

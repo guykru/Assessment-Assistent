@@ -8,5 +8,12 @@ sollwert: Jede Anwendung
 schwere: mittel
 begruendung: 'Bösartige Anwendungen verleiten Benutzer dazu, ihnen Zugriff auf Daten der Firma zu geben.'
 massnahme: 'Zustimmung durch Benutzer nur für geprüfte Herausgeber und ausgewählte Rechte erlauben. Bereits erteilte Zustimmungen getrennt prüfen, sie bleiben bestehen.'
+schritte:
+  - 'Unter «Enterprise apps > Consent and permissions > User consent settings» die Zustimmung auf geprüfte Herausgeber und ausgewählte Rechte beschränken.'
+  - 'Festlegen, welche Rechte als unkritisch gelten, und einen Ablauf für Anfragen an Administratoren einrichten.'
+  - 'Bereits erteilte Zustimmungen durchsehen und unbekannte Anwendungen entfernen. Die Umstellung ändert sie nicht.'
+risiko: 'Benutzer müssen für neue Anwendungen öfter eine Freigabe anfragen.'
+pruefbefehl: '(Get-MgPolicyAuthorizationPolicy).DefaultUserRolePermissions | Select-Object PermissionGrantPoliciesAssigned'
+aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/configure-user-consent
 stand_der_quelle: 2026-12-19
