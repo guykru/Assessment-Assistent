@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
@@ -11,7 +13,17 @@ namespace AssessmentAssistent.Akten;
 public sealed record Vorher(string System, string Rolle, string Wert, DateTime Gelesen);
 
 /// <param name="Erledigt">Kennungen der abgehakten Schritte. Manche gibt es in der heutigen Anleitung vielleicht nicht mehr.</param>
-public sealed record Behebung(DateTime Begonnen, IReadOnlyDictionary<string, DateTime> Erledigt, IReadOnlyList<Vorher> Vorher);
+public sealed record Behebung(DateTime Begonnen, IReadOnlyDictionary<string, DateTime> Erledigt, IReadOnlyList<Vorher> Vorher)
+{
+    /// <summary>Das letzte Häkchen bei einem Schritt, der etwas ändert. Ohne gibt es keine Kontrolle.</summary>
+    public DateTime? Behebend { get; init; }
+
+    /// <summary>Wann die App zum ersten Mal sah, dass der Fehler weg ist.</summary>
+    public DateTime? Behoben { get; init; }
+
+    /// <summary>Was die Regel beim ersten Häkchen verlangte.</summary>
+    public string? RegelSha256 { get; init; }
+}
 
 /// <summary>Häkchen zu den Anleitungen. Ein Häkchen heisst erledigt, nie behoben.</summary>
 public sealed partial class Behebungen(Datenbank db)
@@ -19,17 +31,22 @@ public sealed partial class Behebungen(Datenbank db)
     public Behebung? Hole(long akteId, string regelId) => Alle(akteId).GetValueOrDefault(regelId);
 
     /// <summary>Nach Regel-ID.</summary>
-    public IReadOnlyDictionary<string, Behebung> Alle(long akteId) => db.Lesen(v =>
+    public IReadOnlyDictionary<string, Behebung> Alle(long akteId) => db.Lesen(v => Alle(v, akteId));
+
+    internal static IReadOnlyDictionary<string, Behebung> Alle(SqliteConnection v, long akteId)
     {
-        var schritte = v.Lies("SELECT regel_id, schritt, am FROM behebung_schritt WHERE akte_id=$1", r => (Regel: r.GetString(0), Schritt: r.GetString(1), Am: r.Zeit(2)), akteId).ToLookup(s => s.Regel);
+        var schritte = v.Lies("SELECT regel_id, schritt, am, behebt FROM behebung_schritt WHERE akte_id=$1", r => (Regel: r.GetString(0), Schritt: r.GetString(1), Am: r.Zeit(2), Behebt: r.GetInt64(3) == 1), akteId).ToLookup(s => s.Regel);
         var vorher = v.Lies("SELECT regel_id, system, rolle, wert, gelesen FROM behebung_vorher WHERE akte_id=$1 ORDER BY system, rolle",
             r => (Regel: r.GetString(0), Vorher: new Vorher(r.GetString(1), r.GetString(2), r.GetString(3), r.Zeit(4))), akteId).ToLookup(x => x.Regel, x => x.Vorher);
-        return (IReadOnlyDictionary<string, Behebung>)v.Lies("SELECT regel_id, begonnen FROM behebung WHERE akte_id=$1", r => (Regel: r.GetString(0), Begonnen: r.Zeit(1)), akteId)
-            .ToDictionary(b => b.Regel, b => new Behebung(b.Begonnen, schritte[b.Regel].OrderBy(s => s.Schritt, StringComparer.Ordinal).ToDictionary(s => s.Schritt, s => s.Am), [.. vorher[b.Regel]]));
-    });
+        return (IReadOnlyDictionary<string, Behebung>)v.Lies("SELECT regel_id, begonnen, behoben, regel_sha256 FROM behebung WHERE akte_id=$1",
+                r => (Regel: r.GetString(0), Begonnen: r.Zeit(1), Behoben: r.IsDBNull(2) ? (DateTime?)null : r.Zeit(2), Sha256: r.IsDBNull(3) ? null : r.GetString(3)), akteId)
+            .ToDictionary(b => b.Regel, b => new Behebung(b.Begonnen, schritte[b.Regel].OrderBy(s => s.Schritt, StringComparer.Ordinal).ToDictionary(s => s.Schritt, s => s.Am), [.. vorher[b.Regel]])
+            { Behebend = schritte[b.Regel].Where(s => s.Behebt).Max(s => (DateTime?)s.Am), Behoben = b.Behoben, RegelSha256 = b.Sha256 });
+    }
 
     /// <summary>Das erste Häkchen merkt sich auch, was heute auf den betroffenen Systemen gilt.</summary>
-    public void Setze(long akteId, string regelId, string schritt, bool erledigt) => Aendern(akteId, v =>
+    /// <param name="behebt">Der Schritt ändert etwas. Die Kontrolle zählt ab dem letzten solchen Häkchen.</param>
+    public void Setze(long akteId, string regelId, string schritt, bool erledigt, bool behebt = false) => Aendern(akteId, v =>
     {
         if (!IstSchritt(schritt)) throw new Abgelehnt(404, "Diesen Schritt gibt es nicht.");
         var ergebnis = Bearbeitungen.Befunde(v, akteId).FirstOrDefault(b => b.Ergebnis.Regel.Id == regelId)?.Ergebnis ?? throw new Abgelehnt(404, "Diesen Befund gibt es nicht.");
@@ -40,16 +57,34 @@ public sealed partial class Behebungen(Datenbank db)
             return;
         }
         var jetzt = DateTime.UtcNow.AlsText();
-        if (v.Fuehre("INSERT INTO behebung(akte_id, regel_id, begonnen) VALUES($1, $2, $3) ON CONFLICT DO NOTHING", akteId, regelId, jetzt) > 0) Merke(v, akteId, ergebnis);
-        v.Fuehre("INSERT INTO behebung_schritt(akte_id, regel_id, schritt, am) VALUES($1, $2, $3, $4) ON CONFLICT DO NOTHING", akteId, regelId, schritt, jetzt);
+        if (v.Fuehre("INSERT INTO behebung(akte_id, regel_id, begonnen, regel_sha256) VALUES($1, $2, $3, $4) ON CONFLICT DO NOTHING", akteId, regelId, jetzt, Pruefsumme(ergebnis.Regel)) > 0) Merke(v, akteId, ergebnis);
+        var neu = v.Fuehre("INSERT INTO behebung_schritt(akte_id, regel_id, schritt, am, behebt) VALUES($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING", akteId, regelId, schritt, jetzt, behebt ? 1 : 0) > 0;
+        // Wer noch einmal etwas ändert, beginnt eine neue Runde
+        if (neu && behebt) v.Fuehre("UPDATE behebung SET behoben=NULL WHERE akte_id=$1 AND regel_id=$2", akteId, regelId);
     });
 
     /// <summary>Von vorne beginnen: Das nächste Häkchen merkt sich den Stand neu.</summary>
     public void Neu(long akteId, string regelId) => Aendern(akteId, v => v.Fuehre("DELETE FROM behebung WHERE akte_id=$1 AND regel_id=$2", akteId, regelId));
 
     /// <summary>Nur beim Entfernen von Hand: Der Import gehörte vielleicht zu einem anderen Kunden. Ersetzt ihn ein neues ZIP, bleiben die Werte für den Vergleich.</summary>
-    internal static void VergissWerte(SqliteConnection v, long akteId, long importId) =>
+    internal static void VergissWerte(SqliteConnection v, long akteId, long importId)
+    {
         v.Fuehre("DELETE FROM behebung_vorher WHERE akte_id=$1 AND import_sha256=(SELECT sha256 FROM import WHERE id=$2)", akteId, importId);
+        // «Behoben» kann auf diesem Import beruhen. Die nächste Bewertung entscheidet neu
+        v.Fuehre("UPDATE behebung SET behoben=NULL WHERE akte_id=$1", akteId);
+    }
+
+    /// <summary>Nach jeder Bewertung: Ist ein Fehler weg, merkt sich die App das. Nur so erkennt sie, dass er wiederkommt.</summary>
+    internal static void MerkeBehoben(SqliteConnection v, long akteId, IReadOnlyList<Ergebnis> ergebnisse, IReadOnlyList<SystemDaten> systeme, IReadOnlyList<Ausnahme> ausnahmen, Schwellen schwellen, DateTime am)
+    {
+        var nachRegel = ergebnisse.ToDictionary(e => e.Regel.Id);
+        foreach (var (regelId, behebung) in Alle(v, akteId).Where(b => b.Value.Behoben is null))
+            if (Kontrolle.Rechne(behebung, nachRegel.GetValueOrDefault(regelId), systeme, ausnahmen, schwellen, TimeZoneInfo.Local) is { Weg: true })
+                v.Fuehre("UPDATE behebung SET behoben=$3 WHERE akte_id=$1 AND regel_id=$2", akteId, regelId, am.AlsText());
+    }
+
+    /// <summary>Nur was über das Ergebnis entscheidet. Ein besserer Text ändert die Regel nicht.</summary>
+    internal static string Pruefsumme(Regel r) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { r.Pruefung, r.NurWenn, r.Standardwert, r.Ereignis, r.Programm }, Bewertungen.Format)));
 
     internal static bool IstSchritt(string schritt) => Schrittform().IsMatch(schritt);
 
@@ -82,7 +117,7 @@ public sealed partial class Behebungen(Datenbank db)
 
     private static string Ziel(string giltFuer) => giltFuer switch { Bewerter.Worker => "Worker", Bewerter.Server => "Server", "entra-id" => "EntraId", _ => "Verwaltungsserver" };
 
-    private static string Wert(Ergebnis ergebnis, Einzelergebnis e)
+    internal static string Wert(Ergebnis ergebnis, Einzelergebnis e)
     {
         if (ergebnis.Regel.Ereignis is not null) return Zahl(ergebnis.Vorkommen?.Where(x => x.System == e.System).Sum(x => x.Anzahl) ?? 0);
         // Einzelheiten sind oft Namen von Konten. Kein Name steht an einer zweiten Stelle.

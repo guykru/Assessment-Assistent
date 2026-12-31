@@ -112,12 +112,13 @@ async function seiteAkte(_, id) {
   const [kopf, { karte, bereiche, fazit, aufgaben }, b] = await Promise.all(['kopf', 'uebersicht', 'befunde'].map(teil => api(`akten/${id}/${teil}`)));
   const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen';
   if (!fazit) return h('div', null, aktenkopf(kopf, 'ueberblick'), h('div', { class: 'karte schmal' }, h('p', null, OHNE_WORKER), offen && h('div', { class: 'reihe meldung' }, verweis('ZIP importieren', `#/import?akte=${id}`, 'haupt'))));
-  return h('div', null, aktenkopf(kopf, 'ueberblick'), fazitkarte(fazit, kopf.offen, id), veraltethinweis(b, akte), aufgabenvorschau(aufgaben, b, kopf.offen, id), bereichstabelle(bereiche, karte.zahlen, id));
+  return h('div', null, aktenkopf(kopf, 'ueberblick'), fazitkarte(fazit, kopf.offen, id, behobene(b).length), veraltethinweis(b, akte), aufgabenvorschau(aufgaben, b, kopf.offen, id), bereichstabelle(bereiche, karte.zahlen, id));
 }
 
-function fazitkarte({ satz, fehlt, dringend }, offen, id) {
+function fazitkarte({ satz, fehlt, dringend }, offen, id, behoben) {
   return h('section', { class: `karte breit fazit ${dringend ? 'hoch' : offen ? 'mittel' : fehlt ? '' : 'ruhig'}`, 'aria-label': 'Fazit' }, h('p', { class: 'satz' }, satz),
-    fehlt && h('p', null, fehlt, ' ', h('a', { href: befundadresse(id, { status: 'NichtPruefbar' }) }, 'Was dafür nötig ist')));
+    fehlt && h('p', null, fehlt, ' ', h('a', { href: befundadresse(id, { status: 'NichtPruefbar' }) }, 'Was dafür nötig ist')),
+    behoben > 0 && h('p', null, h('span', { class: 'gut' }, `✓ ${anzahl(behoben, 'Befund', 'Befunde')} behoben.`), ' ', h('a', { href: `#/akte/${id}/befunde` }, 'Ansehen')));
 }
 
 const AUFGABEN_VORNE = 3, WORUM_VORNE = 4;

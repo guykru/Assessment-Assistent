@@ -47,8 +47,8 @@ function einzelansicht(frage, status, kopf, b) {
       system && verweis(`Nur offene auf ${system} ✕`, '#' + adresse({ system: '' })), akzeptiert && verweis('Nur bewusst akzeptierte ✕', '#' + adresse({ akzeptiert: '' }))),
     h('div', { class: 'zweispaltig' },
       sichtbar.length ? h('div', { class: 'spalte1' }, h('p', { class: 'leise klein sortierung' }, 'Sortiert nach Schwere, Aufwand und Anzahl Systeme'),
-        h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b))))
-        : h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')),
+        h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, sichtbar.map(x => zeile(x, x === aktiv, adresse, b))), status === 'Abweichend' && behobenenliste(b, akte))
+        : h('div', { class: 'spalte1' }, h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')), status === 'Abweichend' && behobenenliste(b, akte)),
       aktiv ? befund(aktiv, akte, b) : h('div', { class: 'karte' })));
 }
 
@@ -146,6 +146,7 @@ function befund(x, akte, b) {
     kasten.replaceChildren(
       h('div', { class: 'reihe' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich} · ${STATUS[x.status].toLowerCase()}${x.regel.aufwand ? ` · Aufwand ${AUFWAND[x.regel.aufwand]}` : ''}`)),
       h('h2', null, x.titel),
+      kontrollkasten(x, akte),
       auswertung,
       x.fortschritt ? anleitungsansicht(akte, x, klappe) : '',
       x.regel.ereignis ? kiAnalyse(akte, x, klappe) : '',

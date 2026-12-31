@@ -100,7 +100,19 @@ public static class BefundApi
                     Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, (art, code) => Code(b.Ergebnis.Regel, art, code), stand) : null,
                     b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
                     Anleitungsbild.Zu(b, anleitungen, listen, stand, begonnen.GetValueOrDefault(b.Ergebnis.Regel.Id))?.Fortschritt,
+                    Kontrolle = bewertung is null ? null : Zeige(Kontrolle.Rechne(begonnen.GetValueOrDefault(b.Ergebnis.Regel.Id), b.Ergebnis, daten, satz.Ausnahmen, bewertung.Schwellen, TimeZoneInfo.Local), b.Ergebnis.Regel),
                 }),
+        };
+    }
+
+    private static object? Zeige(Kontrolle? k, Regel r)
+    {
+        // Von Konten ist nur die Anzahl gemerkt, von Ereignissen, wie oft sie vorkamen
+        string Wert(string w) => w.Length == 0 ? "" : r.Ereignis is not null ? w + "-mal" : r.Einzelheiten is not null ? w : Worte.Gelesen(r, w);
+        return k is null ? null : new
+        {
+            k.Stand, k.Weg, k.Behebend, k.Gelesen, k.RegelGeaendert, k.Tage, k.Noetig,
+            Systeme = k.Systeme.Select(z => new { z.System, z.Rolle, z.Stand, z.Grund, Vorher = Wert(z.Vorher), z.VorherGelesen, Nachher = Wert(z.Nachher), z.NachherGelesen }),
         };
     }
 

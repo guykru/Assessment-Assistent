@@ -3,9 +3,10 @@
 const assert = require('assert/strict');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 
-const worker = Anzahl => {
-  const zeiten = Array.from({ length: Math.min(Anzahl, 3) }, (_, i) => `2026-12-26T0${7 - i}:12:00`);
-  return { ereignis: { ...ereignisse([]), Bis: '2026-12-26T18:00:00', Quellen: [{ Quelle: 'Citrix Desktop Service', Protokoll: 'Application', Ids: [1022], Gelesen: true, Grund: '' }],
+/** @param tag Tag der Ereignisse */
+const worker = (Anzahl, tag = '2026-12-26') => {
+  const zeiten = Array.from({ length: Math.min(Anzahl, 3) }, (_, i) => `${tag}T0${7 - i}:12:00`);
+  return { ereignis: { ...ereignisse([]), Bis: '2026-12-26T18:00:00', Quellen: [{ Quelle: 'Citrix Desktop Service', Protokoll: 'Application', Ids: [1001, 1017, 1022], Gelesen: true, Grund: '' }],
     Gruppen: Anzahl ? [{ Quelle: 'Citrix Desktop Service', Id: 1022, Stufe: 'Fehler', Programm: '', Modul: '', Code: '', Textklasse: '', Anzahl, AnzahlBenutzer: 0, Grund: '', Name: '', Datei: '', Einstufung: '', ProgrammVersion: '', ModulVersion: '', Erste: zeiten.at(-1), Letzte: zeiten[0], Zeitpunkte: zeiten }] : [] } };
 };
 
@@ -134,4 +135,48 @@ exports.anleitung = async (page, URL, bild) => {
   await oeffne();
   assert.ok(await feld(DIENST).isDisabled());
   assert.deepEqual([await teil.getByRole('button', { name: 'Von vorne beginnen' }).count(), await teil.getByRole('link', { name: 'ZIP importieren' }).count()], [0, 0]);
+
+  // Kontrolle: Nach dem Beheben neu lesen. Ohne neues ZIP sagt die App nichts, danach vergleicht sie.
+  const zweite = (await (await api('akten', 'POST', { name: 'Muster Hof AG' })).json()).id;
+  const inTagen = n => new Date(Date.now() + n * 86400000).toLocaleDateString('sv');
+  const importiere = async (systeme, beginn) => { const a = await page.request.post(`${URL}/api/akten/${zweite}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const kontrolle = befund.getByRole('region', { name: 'Kontrolle', exact: true });
+  const zeige = async status => { await page.goto(`${URL}/#/akte/${zweite}/befunde?status=${status}&befund=EVT-050`); await page.reload(); };
+  await importiere({ 'CTX-W001': worker(6), 'CTX-W002': worker(5), 'CTX-W003': worker(14) }, '2026-12-26T09:00:00');
+  await zeige('Abweichend');
+  await feld(NEU_STARTEN).check();
+  await feld('Registrierung prüfen').check();
+  await eintrag.getByText('Kontrolle offen').waitFor();
+  assert.equal(await kontrolle.count(), 0);
+
+  await importiere({ 'CTX-W001': worker(0), 'CTX-W002': worker(5), 'CTX-W003': worker(14, inTagen(3)) }, `${inTagen(9)}T09:00:00`);
+  await zeige('Abweichend');
+  await kontrolle.getByText(/^Auch nach dem \d\d\.\d\d\.\d{4} aufgetreten: CTX-W003\.$/).waitFor();
+  await eintrag.getByText('tritt weiter auf').waitFor();
+  const zelle = name => kontrolle.getByRole('row').filter({ hasText: name }).innerText();
+  assert.match(await zelle('CTX-W003'), /14-mal[^]*mindestens 3-mal[^]*tritt weiter auf/);
+  assert.match(await zelle('CTX-W002'), /5-mal[^]*0-mal[^]*nicht mehr aufgetreten/);
+  await bild('kontrolle-tritt-weiter-auf');
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0]);
+  await bild('kontrolle-schmal');
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await importiere({ 'CTX-W001': worker(0), 'CTX-W002': worker(0), 'CTX-W003': worker(1, inTagen(12)) }, `${inTagen(20)}T09:00:00`);
+  await zeige('Erfuellt');
+  await kontrolle.getByText(/ nicht mehr auffällig, nur noch vereinzelt aufgetreten\.$/).waitFor();
+  await page.goto(`${URL}/#/akte/${zweite}/befunde`);
+  await page.getByText('Behoben (1)', { exact: true }).click();
+  await page.getByRole('list', { name: 'Behobene Befunde' }).getByText('✓ nicht mehr auffällig').waitFor();
+  await bild('kontrolle-behoben');
+  await page.goto(`${URL}/#/akte/${zweite}`);
+  await page.getByText('✓ 1 Befund behoben.').waitFor();
+
+  // Kommt er zurück, heisst er so. Ein neuer Schritt zum Beheben beginnt eine neue Runde.
+  await importiere({ 'CTX-W003': worker(14, inTagen(22)) }, `${inTagen(25)}T09:00:00`);
+  await zeige('Abweichend');
+  await kontrolle.getByText('Der Fehler war weg und ist wieder da: CTX-W003.').waitFor();
+  await feld('Uhrzeit abgleichen').check();
+  await kontrolle.waitFor({ state: 'detached' });
+  await eintrag.getByText('Kontrolle offen').waitFor();
 };
