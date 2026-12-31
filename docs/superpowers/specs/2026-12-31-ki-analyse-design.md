@@ -92,13 +92,13 @@ Höchstens 10 Nachfragen pro Analyse. Jede überträgt die Angaben, die bisherig
 
 ## Zustimmung und Datenschutz
 
-- Ausgeschaltet, bis der Berater unter «Verwalten» bestätigt, dass der Kunde der KI-Analyse zugestimmt hat. Er kann das jederzeit widerrufen. Gespeicherte Analysen bleiben, neue Übertragungen sind gesperrt. Das Datum der Zustimmung ist gespeichert und sichtbar.
+- Ausgeschaltet, bis der Berater im Reiter «KI» oder im Befund (bis zum Konzept vom 31.12.2026 zum Reiter «KI»: unter «Verwalten») bestätigt, dass der Kunde der KI-Analyse zugestimmt hat. Er kann das jederzeit widerrufen. Gespeicherte Analysen bleiben, neue Übertragungen sind gesperrt. Das Datum der Zustimmung ist gespeichert und sichtbar.
 - Der Text zur Zustimmung nennt, was übertragen wird und wo es liegt. Laut Anthropic, gelesen am 31.12.2026:
   - Claude Opus 5.6 verlangt, dass Anfragen und Antworten 30 Tage gespeichert werden, bei Verdacht auf Missbrauch bis zu 2 Jahre
   - Gespeichert wird in den USA, einen anderen Ort gibt es nicht. Gerechnet wird ohne Angabe weltweit
   - Für das Training braucht es eine ausdrückliche Erlaubnis
 - **Folge für heute:** Für KI-Hinweise nutzt die App dasselbe Modell. Ihr Text zur Zustimmung bekommt denselben Satz.
-- «An die KI übertragen» unter «Verwalten» zeigt jede Übertragung mit Zeitpunkt und genauem Inhalt, auch gescheiterte. Aufgezeichnet wird ab dieser Version. Frühere KI-Hinweise stehen dort nur, wenn sie noch gespeichert sind.
+- «Was bisher übertragen wurde» im Reiter «KI» zeigt jede Übertragung mit Zeitpunkt und genauem Inhalt, auch gescheiterte. Aufgezeichnet wird ab dieser Version. Frühere KI-Hinweise stehen dort nur, wenn sie noch gespeichert sind.
 - Wird eine Analyse gelöscht, bleibt der Eintrag in dieser Liste. Mit dem Kunden wird alles gelöscht.
 
 ## Speichern, Berichte, Weitergabe

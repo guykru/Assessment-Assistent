@@ -41,7 +41,8 @@ public sealed record Systemzeile(string Name, string Rolle, string Betriebssyste
 
 /// <summary>Was über jeder Seite einer Akte steht.</summary>
 /// <param name="Offen">Abweichungen ohne die bewusst akzeptierten.</param>
-public sealed record Aktenkopf(Akte Akte, int Systeme, int Worker, int? Offen);
+/// <param name="Ki">Offene Abweichungen, die sich mit der KI analysieren lassen.</param>
+public sealed record Aktenkopf(Akte Akte, int Systeme, int Worker, int? Offen, int Ki);
 
 
 public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, string Modul, int Anzahl, int Worker);
@@ -84,9 +85,10 @@ public sealed class Uebersicht(Datenbank db)
 
     public Aktenkopf Kopf(long akteId) => db.Lesen(v =>
     {
-        var bewertet = Bewertungen.Aktuelle(v, akteId) is not null;
+        var befunde = Bewertungen.Aktuelle(v, akteId) is null ? null : Bearbeitungen.Befunde(v, akteId);
         var gelesen = Systeme([], Importe.Daten(v, akteId), false).Where(s => s.Grund.Length == 0).ToArray();
-        return new Aktenkopf(Aktenablage.Hole(v, akteId), gelesen.Length, gelesen.Count(s => s.Rolle.Split(", ").Contains("Worker")), bewertet ? Bearbeitungen.Befunde(v, akteId).Count(b => b.Offen) : null);
+        return new Aktenkopf(Aktenablage.Hole(v, akteId), gelesen.Length, gelesen.Count(s => s.Rolle.Split(", ").Contains("Worker")), befunde?.Count(b => b.Offen),
+            befunde?.Count(KiEinstieg.Zaehlt) ?? 0);
     });
 
     internal static IReadOnlyList<Systemzeile> Systeme(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, bool bewertet)

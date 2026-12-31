@@ -82,14 +82,11 @@ function ohneRegel({ ohneRegel: liste, ki }, akte) {
 /** Ob KI-Hinweise zu diesem Kunden möglich sind, und was dafür fehlt. */
 function zustimmung(ki, akte) {
   if (ki.demo) return h('p', { class: 'meldung' }, 'Im Demo-Modus sind KI-Hinweise gesperrt. Der gezeigte Hinweis ist ein erfundenes Beispiel.');
-  if (!ki.schluesselVorhanden) return h('p', { class: 'meldung' }, 'Für KI-Hinweise fehlt der Schlüssel. ', h('a', { href: '#/einstellungen' }, 'In den Einstellungen eintragen'));
+  if (!ki.schluesselVorhanden) return h('p', { class: 'meldung' }, 'Für KI-Hinweise fehlt der Schlüssel. ', h('a', { href: `#/akte/${akte.id}/ki` }, 'Schlüssel eintragen'));
   const ort = h('div');
-  const setze = erteilt => async () => { await api(`akten/${akte.id}/ki-zustimmung`, 'PUT', { erteilt }); await zeige(); };
-  const frage = () => rueckfrage(ort, `Hat ${akte.name} zugestimmt?`,
-    `Auf Klick gehen Quelle und ID eines Ereignisses an Anthropic. Keine Meldungstexte und keine Namen von Servern, Benutzern oder Kunden. ${KI_SPEICHERT}`,
-    'Zustimmung liegt vor', setze(true), 'haupt');
+  const frage = () => { ort.replaceChildren(zustimmungskasten(akte, zeige, () => ort.replaceChildren())); ort.querySelector('input').focus(); };
   return h('div', null, h('div', { class: 'reihe meldung' }, ki.erlaubt
-    ? [h('span', null, 'Der Kunde hat KI-Hinweisen zugestimmt.'), knopf('Zustimmung widerrufen', e => versuche(ort, setze(false), e.currentTarget))]
+    ? [h('span', null, 'Der Kunde hat KI-Hinweisen zugestimmt.'), knopf('Zustimmung ändern', frage)]
     : [h('span', null, 'KI-Hinweise sind für diesen Kunden ausgeschaltet.'), knopf('Zustimmung bestätigen', frage)]), ort);
 }
 
@@ -150,17 +147,13 @@ function bereichSchwellen(s) {
 
 /** Teil der Einstellungen */
 function bereichKi(stand, demo) {
-  const ort = h('div'), feld = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false' });
+  const ort = h('div');
   const tue = arbeit => e => versuche(ort, async () => { await arbeit(); await zeige(); }, e.currentTarget);
   const schluessel = demo ? h('p', { class: 'meldung' }, 'Im Demo-Modus sind KI-Hinweise gesperrt.')
     : stand.schluesselVorhanden ? stand.schluesselAenderbar && h('div', { class: 'reihe meldung' }, knopf('Schlüssel entfernen', tue(() => api('ki/schluessel', 'DELETE'))))
-    : !stand.schluesselAenderbar ? h('p', { class: 'meldung' }, 'Der Container bekommt den Schlüssel aus einer Datei. Die Anleitung steht in LIESMICH.md bei docker-compose.yml.')
-    : h('div', null, h('label', null, 'Schlüssel von Anthropic', feld),
-      h('p', { class: 'leise klein' }, 'Wird verschlüsselt auf diesem Gerät abgelegt und danach nicht mehr angezeigt. ',
-        h('a', { href: 'https://platform.claude.com/settings/keys', target: '_blank', rel: 'noopener noreferrer' }, 'Schlüssel erstellen')),
-      h('div', { class: 'reihe meldung' }, knopf('Speichern', tue(() => api('ki/schluessel', 'PUT', { schluessel: feld.value })), 'haupt')));
+    : schluesseleingabe(stand.schluesselAenderbar);
   return h('section', { class: 'karte schmal', 'aria-label': 'KI-Hinweise' },
     h('div', { class: 'reihe' }, h('h2', null, 'KI-Hinweise'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, stand.schluesselVorhanden ? 'Schlüssel gespeichert' : 'Ausgeschaltet')),
-    h('p', { class: 'meldung' }, 'Übertragen werden nur Quelle und ID eines Ereignisses, nur auf Klick und nur bei Akten, in denen Sie die Zustimmung des Kunden bestätigt haben.'),
+    h('p', { class: 'meldung' }, 'Einmal eintragen, gilt für alle Kunden. Danach liegt alles zur KI im Reiter «KI» der Kundenakte. Übertragen wird nur auf Klick und nur mit bestätigter Zustimmung des Kunden.'),
     h('p', { class: 'leise klein' }, 'Dienst: Anthropic, Claude Opus 5.6 · rund 3 US-Cent pro Hinweis (eigene Schätzung)'), schluessel, ort);
 }
