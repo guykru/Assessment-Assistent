@@ -1,6 +1,6 @@
 # Regelwerk optimieren und erweitern
 
-Stand: 31.12.2026. Freigabe durch Guy: **offen**. Grundlage: main 3d02986 oder neuer, Regeln 0.18, Sammler 1.14.
+Stand: 31.12.2026. Freigabe durch Guy: **bestätigt** (Karte, 31.12.2026), Bau mit Opus 5.6. Änderungen seither stehen im [Plan](../plans/2026-12-31-regelwerk-erweitern.md). Grundlage: main 3d02986 oder neuer, Regeln 0.18, Sammler 1.14.
 
 ## Ziel
 
