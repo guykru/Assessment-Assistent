@@ -41,7 +41,7 @@ public sealed record Rolle(string Id, string Name);
 /// <param name="Schritte">Erfahrungswert fleXunite, sonst stünde dort die Massnahme der Regel.</param>
 public sealed record Codeeintrag(string Art, string Code, string Name, string Text, string Quelle, DateOnly GeprueftAm, string Titel, IReadOnlyList<string> Schritte)
 {
-    public const string Bluescreen = "bluescreen", Absturz = "absturz", Neustart = "neustart", Dienst = "dienst", Richtlinie = "richtlinie", Netzanmeldung = "netzanmeldung", Defender = "defender";
+    public const string Bluescreen = "bluescreen", Absturz = "absturz", Neustart = "neustart", Dienst = "dienst", Richtlinie = "richtlinie", Einstellung = "einstellung", Netzanmeldung = "netzanmeldung", Defender = "defender";
     internal static readonly string[] Neustartarten = ["Bluescreen", "Einschaltknopf", "keine Angabe"];
 
     /// <summary>Eigene Schritte für gewöhnliche Server, wo die üblichen vom Image oder vom Wartungsmodus sprechen.</summary>
@@ -120,7 +120,7 @@ public sealed partial record Listen(IReadOnlyList<Termin> Termine, IReadOnlyList
             {
                 var art = Pflicht(f, "art");
                 var alt = art is Codeeintrag.Bluescreen or Codeeintrag.Absturz;
-                if (!alt && art is not (Codeeintrag.Neustart or Codeeintrag.Dienst or Codeeintrag.Richtlinie or Codeeintrag.Netzanmeldung or Codeeintrag.Defender)) throw new InvalidDataException($"Unbekannte Art: {art}");
+                if (!alt && art is not (Codeeintrag.Neustart or Codeeintrag.Dienst or Codeeintrag.Richtlinie or Codeeintrag.Einstellung or Codeeintrag.Netzanmeldung or Codeeintrag.Defender)) throw new InvalidDataException($"Unbekannte Art: {art}");
                 if (Schluessel(art, code) is null) throw new InvalidDataException(art switch
                 {
                     Codeeintrag.Neustart => "Code ist keine Angabe zu einem Neustart",

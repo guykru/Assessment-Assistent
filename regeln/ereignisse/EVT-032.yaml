@@ -1,0 +1,11 @@
+id: EVT-032
+titel: Einstellung aus einer Gruppenrichtlinie nicht übernommen
+bereich: ereignis
+gilt_fuer: citrix-worker
+ereignis: [Group Policy Environment/4098, Group Policy Local Users and Groups/4098, Group Policy Device Settings/4098, Group Policy Network Options/4098, Group Policy Drive Maps/4098, Group Policy Folders/4098, Group Policy Network Shares/4098, Group Policy Files/4098, Group Policy Data Sources/4098, Group Policy Ini Files/4098, Group Policy Services/4098, Group Policy Folder Options/4098, Group Policy Scheduled Tasks/4098, Group Policy Registry/4098, Group Policy Applications/4098, Group Policy Printers/4098, Group Policy Shortcuts/4098, Group Policy Internet Settings/4098, Group Policy Start Menu Settings/4098, Group Policy Regional Options/4098, Group Policy Power Options/4098]
+ab: schwelle
+schwere: mittel
+begruendung: Windows konnte eine Einstellung aus einer Gruppenrichtlinie nicht übernehmen. Sie fehlt auf dem Worker oder bei den betroffenen Benutzern.
+massnahme: Richtlinie und Fehlercode im Befund ansehen und die Einstellung in dieser Richtlinie berichtigen oder entfernen.
+quelle: https://learn.microsoft.com/en-us/troubleshoot/windows-server/group-policy/information-group-policy-preferences-events
+stand_der_quelle: 2026-02-12
