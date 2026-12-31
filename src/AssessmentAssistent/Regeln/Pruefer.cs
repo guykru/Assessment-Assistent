@@ -24,6 +24,8 @@ public static partial class Pruefer
     /// <summary>So schreibt es der Sammler, siehe «Read-FSLogix» in sammler/Sammler.ps1.</summary>
     internal const string FslogixFehlt = "FSLogix nicht installiert";
 
+    internal const string VoraussetzungOffen = "Voraussetzung nicht prüfbar: ", EinstellungNichtLesbar = "Einstellung war nicht lesbar";
+
     /// <summary>Was unter den Pfaden einer Bedingung steht. Mit Grund: Es ist keine Aussage möglich.</summary>
     private readonly record struct Fund(JsonElement? Wert, string? Grund);
 
@@ -57,7 +59,7 @@ public static partial class Pruefer
         // Trifft eine sicher nicht zu, spielt eine Lücke bei den anderen keine Rolle
         if (alle.Any(v => v.Status == Status.Abweichend)) return (Status.NichtAnwendbar, "Voraussetzung trifft nicht zu");
         var offen = alle.Where(v => v.Status == Status.NichtPruefbar).ToArray();
-        return offen.Length == 0 ? null : (Status.NichtPruefbar, "Voraussetzung nicht prüfbar: " + offen[0].Grund);
+        return offen.Length == 0 ? null : (Status.NichtPruefbar, VoraussetzungOffen + offen[0].Grund);
     }
 
     private static (Status Status, string Gelesen, string Grund) Bewerte(Bedingung b, string? standard, SystemDaten daten)
@@ -100,7 +102,7 @@ public static partial class Pruefer
     /// <summary>Der Sammler nennt den Grund je Bereich. Gehört zu jeder Einstellung genau ein Satz, steht nur der passende da.</summary>
     internal static string NichtLesbar(Bereichsstand stand, string[] schritte)
     {
-        const string kurz = "Einstellung war nicht lesbar";
+        const string kurz = EinstellungNichtLesbar;
         if (stand.Grund.Length == 0) return kurz;
         var saetze = stand.Grund.Split(". ");
         var nr = stand.NichtLesbar.ToList().FindIndex(n => BeginntMit(schritte, n.Split('/')));

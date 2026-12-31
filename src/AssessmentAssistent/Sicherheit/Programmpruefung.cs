@@ -85,16 +85,18 @@ public static partial class Programmpruefung
     /// <summary>So viele Systeme nimmt die Prüfung auf.</summary>
     public static (int Worker, int Server) Anzahl(IReadOnlyList<SystemDaten> systeme) => (systeme.Count(s => Zaehlt(s) && s.Modus == "Worker"), systeme.Count(s => s.Modus == "Server"));
 
+    internal const string ListeFehlt = "Keine Sicherheitsliste geladen";
+
     private static Befund Pruefe(Produkt p, bool geladen, Produktstand? stand, SystemDaten s, int frist)
     {
         var teil = p.Art switch { Produkt.Windows => "Windows", Produkt.Office => "Office", Produkt.Teams => "Teams", _ => "Programme" };
         var bereich = p.Art == Produkt.Teams ? "teams-edge" : "version";
         if (Umgebungsbild.Grund(s, bereich, [teil]) is { } fehlt) return Ohne(Status.NichtPruefbar, fehlt, []);
         // Auch eine leere Liste ist eine Aussage, eine fehlende nicht
-        if (p.Art == Produkt.Programm && s.Bereich("version").Feld("Programme") is null) return Ohne(Status.NichtPruefbar, "Mit diesem Sammler nicht gelesen", []);
+        if (p.Art == Produkt.Programm && s.Bereich("version").Feld("Programme") is null) return Ohne(Status.NichtPruefbar, Umgebungsbild.AlterSammler, []);
         Installation[] installationen = [.. Finde(p, s)];
         if (installationen.Length == 0) return Ohne(Status.NichtAnwendbar, "Nicht installiert", []);
-        if (!geladen) return Ohne(Status.NichtPruefbar, "Keine Sicherheitsliste geladen", installationen);
+        if (!geladen) return Ohne(Status.NichtPruefbar, ListeFehlt, installationen);
         if (stand is null) return Ohne(Status.NichtPruefbar, "Die Sicherheitsliste nennt dieses Produkt nicht", installationen);
         if (!DateOnly.TryParseExact(s.Beginn.Length >= 10 ? s.Beginn[..10] : "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lesetag))
             return Ohne(Status.NichtPruefbar, "Tag des Lesens ist nicht bekannt", installationen);

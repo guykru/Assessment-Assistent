@@ -76,6 +76,7 @@ public static class BefundApi
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
                 g => Enum.GetValues<Status>().ToDictionary(s => s, s => g.Count(b => b.Ergebnis.Status == s))),
             Aufgaben = Aufgaben.Aus(alle, listen.Aufgaben),
+            Gruende = Gruende.Aus(alle, daten),
             Auswahl = bearbeitungen.Gewaehlt(id),
             Vorschlag = Bewerter.Vorschlag(alle.Select(b => b.Ergebnis), alle.Where(b => b.Akzeptiert).Select(b => b.Ergebnis.Regel.Id).ToHashSet())
                 .Select(e => e.Regel.Id),
