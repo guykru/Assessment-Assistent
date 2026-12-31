@@ -7,6 +7,8 @@ quellen:
     stand_der_quelle: 2026-11-12
   - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
     stand_der_quelle: 2026-12-24
+  - adresse: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/dn798286(v=ws.11)
+    stand_der_quelle: 2026-11-22
 schritte:
   - id: ereignis
     phase: ursache
@@ -16,11 +18,11 @@ schritte:
     erwartet: Die Nummer des Datenträgers und die Zeiten.
   - id: absicht
     phase: ursache
-    titel: Mit Sicherungen und Arbeiten vergleichen
-    text: Datensicherungen und Wartungsarbeiten können Datenträger für kurze Zeit anhängen und wieder trennen (Erfahrungswert fleXunite).
+    titel: Mit Datensicherungen vergleichen
+    text: Bei der Datensicherung einer virtuellen Maschine auf Hyper-V wird ein Datenträger kurz getrennt. Diese Meldungen kann man laut Microsoft ignorieren. Die Seite gilt für Windows Server 2012 und 2012 R2.
     folgen:
-      - wenn: Jedes Mal zur Zeit einer Sicherung oder Arbeit
-        dann: Beim Hersteller der Sicherung nachfragen, ob das so vorgesehen ist. Sonst ist nichts zu beheben
+      - wenn: Jedes Mal während einer solchen Sicherung
+        dann: Nichts zu beheben, nur weiter beobachten
         weiter: beobachten
       - wenn: Zu anderen Zeiten
         dann: Weiter mit dem nächsten Schritt
