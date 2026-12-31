@@ -56,7 +56,7 @@ public sealed class Importe(Datenbank db)
 
     /// <summary>Importe von früher nennen keine Rolle.</summary>
     internal static readonly string[] Folge = ["Worker", "Server", "Verwaltungsserver", "EntraId"];
-    private const string Rolle = "COALESCE(s.rolle, i.modus)";
+    internal const string Rolle = "COALESCE(s.rolle, i.modus)";
 
     /// <summary>In der Reihenfolge, in der sie importiert wurden.</summary>
     public IReadOnlyList<Importzeile> Alle(long akteId) => db.Lesen(v =>
@@ -92,6 +92,7 @@ public sealed class Importe(Datenbank db)
         db.Schreiben(v =>
         {
             var akte = Pruefe(v, akteId, nr);
+            KiUebertragungen.Vergiss(v, akteId, nr);
             v.Fuehre("DELETE FROM import WHERE id=$1", nr);
             // Jede frühere Bewertung nennt Namen und Werte der entfernten Systeme.
             v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1", akteId);

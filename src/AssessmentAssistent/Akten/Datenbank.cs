@@ -8,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    internal const int Schemastand = 9;
+    internal const int Schemastand = 10;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -50,7 +50,9 @@ public sealed class Datenbank(string datei)
             DROP TABLE system;
             ALTER TABLE system_neu RENAME TO system;
             """);
+        if (stand is >= 1 and <= 9) v.Fuehre("ALTER TABLE akte ADD COLUMN ki_analyse_erlaubt INTEGER NOT NULL DEFAULT 0; ALTER TABLE akte ADD COLUMN ki_erlaubt_am TEXT; ALTER TABLE akte ADD COLUMN ki_analyse_erlaubt_am TEXT;");
         v.Fuehre(schema.ReadToEnd());
+        if (stand is >= 1 and <= 9) KiUebertragungen.UebernimmHinweise(v);
         t.Commit();
     }
 

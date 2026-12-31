@@ -1,5 +1,6 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Demo;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Start;
 
@@ -9,6 +10,11 @@ public sealed record SchluesselEingabe(string? Schluessel);
 public sealed record ZustimmungEingabe(bool Erteilt);
 public sealed record HinweisEingabe(string? Quelle, int Id, bool NameGeprueft);
 public sealed record UebernahmeEingabe(bool Uebernommen);
+public sealed record AnalyseEingabe(string? RegelId, string[]? Freigegeben, string? Pruefsumme, long? Ersetzt)
+{
+    public IReadOnlySet<string> Frei => (Freigegeben ?? []).OfType<string>().ToHashSet();
+}
+public sealed record FrageEingabe(string? Text, string? Pruefsumme);
 
 public static class KiApi
 {
@@ -19,6 +25,24 @@ public static class KiApi
         akte.MapPost("/ki-hinweise", async (long id, HinweisEingabe e, KiHinweise ki) => { await ki.Hole(id, new EreignisId(e.Quelle ?? "", e.Id), e.NameGeprueft); return Results.NoContent(); });
         akte.MapPut("/ki-hinweise/{nr:long}", (long id, long nr, UebernahmeEingabe e, KiHinweise ki) => { ki.Uebernehmen(id, nr, e.Uebernommen); return Results.NoContent(); });
         akte.MapDelete("/ki-hinweise/{nr:long}", (long id, long nr, KiHinweise ki) => { ki.Verwerfen(id, nr); return Results.NoContent(); });
+
+        akte.MapPut("/ki-analyse-zustimmung", (long id, ZustimmungEingabe e, KiAnalysen ki) => { ki.SetzeZustimmung(id, e.Erteilt); return Results.NoContent(); });
+        akte.MapPost("/ki-analysen/vorschau", (long id, AnalyseEingabe e, KiAnalysen ki) =>
+        {
+            var bild = ki.Vorschau(id, e.RegelId ?? "", e.Frei);
+            return new { bild.Angaben, bild.Namen, bild.Pruefsumme, Text = KiDienst.Uebertragungstext(bild.Angaben) };
+        });
+        akte.MapPost("/ki-analysen", async (long id, AnalyseEingabe e, KiAnalysen ki) => { await ki.Analysiere(id, e.RegelId ?? "", e.Frei, e.Pruefsumme ?? "", e.Ersetzt); return Results.NoContent(); });
+        akte.MapGet("/ki-analysen/{regelId}", (long id, string regelId, KiAnalysen ki, Aktenablage akten, Datenbank db, [FromKeyedServices("ki")] ISchluesselablage ablage) => new
+        {
+            Moeglich = ki.Moeglich(id, regelId), Erlaubt = akten.Hole(id).KiAnalyseErlaubt, SchluesselVorhanden = ablage.Vorhanden, Demo = db.IstDemo, Laeuft = ki.Laeuft(id, regelId),
+            KiAnalysen.HoechstensFragen, KiAnalysen.LaengsteFrage, Analyse = ki.Hole(id, regelId),
+        });
+        akte.MapPut("/ki-analysen/{nr:long}", (long id, long nr, UebernahmeEingabe e, KiAnalysen ki) => { ki.Uebernehmen(id, nr, e.Uebernommen); return Results.NoContent(); });
+        akte.MapDelete("/ki-analysen/{nr:long}", (long id, long nr, KiAnalysen ki) => { ki.Verwerfen(id, nr); return Results.NoContent(); });
+        akte.MapPost("/ki-analysen/{nr:long}/fragen/vorschau", (long id, long nr, FrageEingabe e, KiAnalysen ki) => ki.Fragevorschau(id, nr, e.Text ?? ""));
+        akte.MapPost("/ki-analysen/{nr:long}/fragen", async (long id, long nr, FrageEingabe e, KiAnalysen ki) => { await ki.Frage(id, nr, e.Text ?? "", e.Pruefsumme ?? ""); return Results.NoContent(); });
+        akte.MapGet("/ki-uebertragungen", (long id, KiUebertragungen ki) => ki.Alle(id));
 
         app.MapGet("/api/ki", ([FromKeyedServices("ki")] ISchluesselablage ablage) => new { SchluesselVorhanden = ablage.Vorhanden, SchluesselAenderbar = ablage.Aenderbar });
         app.MapPut("/api/ki/schluessel", (SchluesselEingabe e, [FromKeyedServices("ki")] ISchluesselablage ablage, DemoModus demo) =>

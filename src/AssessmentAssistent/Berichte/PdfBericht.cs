@@ -389,6 +389,27 @@ public static class PdfBericht
             p.Format.Borders.DistanceFromBottom = 9;
         }
         t.Rows[0].KeepWith = t.Rows.Count - 1;
+        if (b.KiAnalyse is not { } analyse) return;
+        var absaetze = Berichtstexte.KiAnalyse(analyse);
+        foreach (var (absatz, n) in absaetze.Select((a, n) => (a, n)))
+        {
+            // Nur die Kennzeichnung und ein Titel brauchen ihren nächsten Absatz. Alles zusammenzuhalten, ginge bei langen Antworten nicht.
+            var p = Balken(s, letzter: n == absaetze.Count - 1, mitNaechstem: n == 0 || absatz.Text.Length == 0);
+            if (n == 0) p.Format.SpaceBefore = 8;
+            if (absatz.Fett.Length > 0) p.Schreibe(absatz.Fett, Nutzbreite - 14, Normal, fett: true);
+            if (absatz.Text.Length > 0) p.Schreibe(absatz.Text, Nutzbreite - 14, n == 0 ? Klein : Normal, farbe: n == 0 ? Leise : null);
+        }
+    }
+
+    /// <summary>Ein Absatz mit Balken am Rand: So sieht im Bericht aus, was von der KI stammt.</summary>
+    private static Paragraph Balken(Section s, bool letzter, bool mitNaechstem)
+    {
+        var p = s.Absatz(0, letzter ? 10 : 0);
+        p.Format.LeftIndent = 12;
+        p.Format.Borders.Left = new Border { Width = 2.4, Color = Grau };
+        p.Format.Borders.DistanceFromLeft = 10;
+        p.Format.KeepWithNext = mitNaechstem;
+        return p;
     }
 
     private static Paragraph Ganz(Table t)
@@ -461,15 +482,7 @@ public static class PdfBericht
         Zwischentitel(s, "Ereignisse ohne geprüfte Regel");
         foreach (var k in i.Ki)
         {
-            Paragraph Absatz(bool letzter = false)
-            {
-                var p = s.Absatz(0, letzter ? 10 : 0);
-                p.Format.LeftIndent = 12;
-                p.Format.Borders.Left = new Border { Width = 2.4, Color = Grau };
-                p.Format.Borders.DistanceFromLeft = 10;
-                p.Format.KeepWithNext = !letzter;
-                return p;
-            }
+            Paragraph Absatz(bool letzter = false) => Balken(s, letzter, mitNaechstem: !letzter);
             var kopf = Absatz();
             kopf.Schreibe(Berichtstexte.Kopf(k), Nutzbreite - 14, Normal, fett: true);
             kopf.Schreibe(Berichtstexte.Menge(k), Nutzbreite - 14, Normal);

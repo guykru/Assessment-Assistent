@@ -1,13 +1,43 @@
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
+using System.Text.RegularExpressions;
 
 namespace AssessmentAssistent.Berichte;
 
 /// <summary>Sätze, die PDF und Word gleich sagen.</summary>
-public static class Berichtstexte
+public static partial class Berichtstexte
 {
+    [GeneratedRegex(@"höchstens \d+ Minuten", RegexOptions.IgnoreCase)]
+    private static partial Regex Zeitspanne();
+
     internal const string Programme = "Programme";
-    public const string KiHinweis = "KI-Vermutung, nicht geprüft · zählt in keiner Übersicht mit";
+    private const string KiMarke = "KI-Vermutung, nicht geprüft", KiZaehltNicht = " · zählt in keiner Übersicht mit";
+    public const string KiHinweis = KiMarke + KiZaehltNicht;
+
+    /// <summary>Die Absätze einer übernommenen Analyse. Zuoberst steht, dass sie eine Vermutung ist.</summary>
+    public static IReadOnlyList<(string Fett, string Text)> KiAnalyse(Analysebild a)
+    {
+        static string Satz(IReadOnlyList<Beleg> belege) => string.Join(" ", belege.Select(b => $"{b.Text} ({(b.Angaben.Count == 0 ? "ohne Beleg in den Angaben" : $"Angabe {Aufzaehlung(b.Angaben)}")})"));
+        var absaetze = new List<(string, string)> { (KiMarke, $"{KiZaehltNicht} · {a.Modell} · {Datum(a.Am.ToLocalTime())}") };
+        if (a.Veraltet) absaetze.Add(("", $"Beruht auf Daten vom {Datum(a.DatenVom)}. Seither kamen andere Daten dazu."));
+        if (a.Analyse.Zusammenfassung.Length > 0) absaetze.Add(("", a.Analyse.Zusammenfassung));
+        if (a.Analyse.Ursachen.Count == 0) absaetze.Add(("", "Die KI nennt keine Ursache, die sich mit den Angaben belegen lässt."));
+        foreach (var (u, nr) in a.Analyse.Ursachen.Select((u, i) => (u, i + 1)))
+        {
+            absaetze.Add(($"KI-Vermutung {nr}: {u.Titel}", ""));
+            if (u.Dafuer.Count > 0) absaetze.Add(("Dafür: ", Satz(u.Dafuer)));
+            if (u.Dagegen.Count > 0) absaetze.Add(("Dagegen: ", Satz(u.Dagegen)));
+            absaetze.Add(("Prüfen: ", $"{u.Pruefen} {u.Bedeutung}"));
+        }
+        if (a.Analyse.Fehlt.Count > 0) absaetze.Add(("Was der KI fehlt: ", string.Join(" ", a.Analyse.Fehlt)));
+        var genannt = a.Analyse.Ursachen.SelectMany(u => u.Dafuer.Concat(u.Dagegen)).SelectMany(b => b.Angaben).ToHashSet();
+        absaetze.AddRange(a.Angaben.Where(x => genannt.Contains(x.Nr)).Select(x => ($"Angabe {x.Nr}: ", x.Text)));
+        if (a.Angaben.Any(x => genannt.Contains(x.Nr) && Zeitspanne().IsMatch(x.Text))) absaetze.Add(("", "Die Zeitspannen in Minuten sind Erfahrungswerte fleXunite, ebenso die Grenze von mindestens zwei Treffern."));
+        return absaetze;
+
+        static string Aufzaehlung(IReadOnlyList<int> n) => n.Count == 1 ? $"{n[0]}" : $"{string.Join(", ", n.SkipLast(1))} und {n[^1]}";
+    }
 
     public const string UmgebungTitel = "Umgebung und Betrieb", UmgebungSatz = "Auswertungen der gelesenen Daten. Sie zählen in keiner Übersicht mit.", Luecke = "Lücke: ";
 

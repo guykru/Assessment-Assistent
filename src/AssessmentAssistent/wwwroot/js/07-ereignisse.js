@@ -86,7 +86,7 @@ function zustimmung(ki, akte) {
   const ort = h('div');
   const setze = erteilt => async () => { await api(`akten/${akte.id}/ki-zustimmung`, 'PUT', { erteilt }); await zeige(); };
   const frage = () => rueckfrage(ort, `Hat ${akte.name} zugestimmt?`,
-    'Auf Klick gehen Quelle und ID eines Ereignisses an Anthropic. Keine Meldungstexte und keine Namen von Servern, Benutzern oder Kunden. Anthropic bewahrt Anfragen in der Regel 30 Tage auf und verarbeitet sie auch in den USA.',
+    `Auf Klick gehen Quelle und ID eines Ereignisses an Anthropic. Keine Meldungstexte und keine Namen von Servern, Benutzern oder Kunden. ${KI_SPEICHERT}`,
     'Zustimmung liegt vor', setze(true), 'haupt');
   return h('div', null, h('div', { class: 'reihe meldung' }, ki.erlaubt
     ? [h('span', null, 'Der Kunde hat KI-Hinweisen zugestimmt.'), knopf('Zustimmung widerrufen', e => versuche(ort, setze(false), e.currentTarget))]

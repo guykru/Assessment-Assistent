@@ -266,6 +266,55 @@ public sealed class BerichtsinhaltTests : IDisposable
         Assert.Equal(new KiAbsatz("Application Hang", 1002, 11, 1, "Ursache Application Hang", "Empfehlung"), Assert.Single(Sammle().Ki));
     }
 
+    private long Analyse(bool uebernommen)
+    {
+        var ki = new KiAnalysen(_test.Db, Satz, new(new Dictionary<string, string>()), new Quellbestand.ErfundeneKi(), new(), new SchluesselImSpeicher { Wert = NachgestellteKi.Schluessel });
+        ki.SetzeZustimmung(_id, true);
+        ki.Analysiere(_id, "EVT-001", new HashSet<string>(), ki.Vorschau(_id, "EVT-001", new HashSet<string>()).Pruefsumme, null).GetAwaiter().GetResult();
+        var nr = ki.Hole(_id, "EVT-001")!.Id;
+        ki.Frage(_id, nr, "Warum?", ki.Fragevorschau(_id, nr, "Warum?").Pruefsumme).GetAwaiter().GetResult();
+        ki.Uebernehmen(_id, nr, uebernommen);
+        return nr;
+    }
+
+    [Fact]
+    public void Nur_eine_uebernommene_KiAnalyse_steht_beim_Befund_und_nur_im_vollen_Bericht()
+    {
+        Bewerte();
+        var nr = Analyse(uebernommen: false);
+        Assert.Null(Befund("EVT-001").KiAnalyse);
+        _test.Fuehre($"UPDATE ki_analyse SET uebernommen=1 WHERE id={nr}");
+        var a = Befund("EVT-001").KiAnalyse!;
+        Assert.Equal("Erfunden auf CTX-W001", a.Analyse.Ursachen[0].Titel);
+        Assert.Empty(a.Fragen);
+        Assert.Null(Befund("DEF-001").KiAnalyse);
+        _b.Waehlen(_id, ["EVT-001"]);
+        Assert.All([.. Sammle().Gewaehlt, .. Sammle(Berichtsart.EineSeite).Gewaehlt], b => Assert.Null(b.KiAnalyse));
+        Assert.DoesNotContain("Erfunden auf", JsonSerializer.Serialize<object>(new Praesentationssammler(_test.Db).Sammle(_id)));
+    }
+
+    /// <summary>Nachfragen stehen nicht im Bericht, also macht eine weitere ihn nicht veraltet.</summary>
+    [Fact]
+    public void Eine_Nachfrage_macht_den_Bericht_nicht_veraltet()
+    {
+        Bewerte();
+        var ohne = Sammle().Pruefsumme();
+        var nr = Analyse(uebernommen: true);
+        var mit = Sammle().Pruefsumme();
+        Assert.NotEqual(ohne, mit);
+        _test.Fuehre($"DELETE FROM ki_frage WHERE ki_analyse_id={nr}");
+        Assert.Equal(mit, Sammle().Pruefsumme());
+    }
+
+    [Fact]
+    public void KiAnalyse_fehlt_wenn_der_Befund_nicht_mehr_abweicht()
+    {
+        Bewerte();
+        Analyse(uebernommen: true);
+        Bewerte(satz: Satz with { Regeln = [.. Satz.Regeln.Where(r => r.Id != "EVT-001")] });
+        Assert.DoesNotContain(Sammle().Bereiche.SelectMany(b => b.Abweichungen), b => b.KiAnalyse is not null);
+    }
+
     [Fact]
     public void KiHinweis_zu_inzwischen_geprueftem_Ereignis_fehlt()
     {
@@ -782,4 +831,13 @@ public sealed class BerichtsinhaltTests : IDisposable
 
     [Fact]
     public void Vorgabe_ohne_Sollwert() => Assert.Equal("nicht gesetzt", Vorgabetext.Aus(new(["x"], Vergleich.Fehlt, [])));
+
+    [Theory]
+    [InlineData("Höchstens 10 Minuten davor trat 2-mal auf Worker 1 auf: Beispiel.", true)]
+    [InlineData("Protokolle: 14 Tage auf Worker 1.", false)]
+    public void Zeitspannen_der_App_sind_im_Bericht_als_Erfahrungswert_ausgewiesen(string angabe, bool genannt)
+    {
+        var a = Berichtsmuster.Analyse with { Angaben = [new(1, angabe)] };
+        Assert.Equal(genannt, Berichtstexte.KiAnalyse(a).Any(x => x.Text.Contains("Erfahrungswerte fleXunite", StringComparison.Ordinal)));
+    }
 }
