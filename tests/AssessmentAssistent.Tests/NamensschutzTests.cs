@@ -167,4 +167,11 @@ public sealed class NamensschutzTests
 
     [Fact]
     public void Die_Liste_ist_vollstaendig_belegt_und_ohne_Doppelte() => Assert.True(Bekannte.Count > 150);
+
+    [Theory]
+    [InlineData("Liegt es am Beispiel Viewer?", "Liegt es am Programm A?")]
+    [InlineData("Liegt es an Microsoft Edge?", "Liegt es an Microsoft Edge?")]
+    public void Installierte_Programme_heissen_in_einer_Frage_kuerzer(string frage, string erwartet) =>
+        Assert.Equal(erwartet, new Namensschutz("Muster Treuhand AG", [], new Dictionary<string, string>(), new HashSet<string>(), null, null,
+            [new("Beispiel Viewer 7.2 (x64)", Namensart.Programm), new("Microsoft Edge", Namensart.Programm)]).Frage(frage));
 }

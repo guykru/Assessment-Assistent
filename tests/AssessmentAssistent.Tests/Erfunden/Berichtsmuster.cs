@@ -21,7 +21,7 @@ public static class Berichtsmuster
 
     /// <summary>Was PDF und Word zu dieser Analyse sagen müssen.</summary>
     public static readonly string[] Analysesaetze = ["KI-Vermutung, nicht geprüft", "Claude Opus 5.6 · 27.12.2026", "Beruht auf Daten vom 25.12.2026", "Am ehesten das Add-in.", "KI-Vermutung 1: Add-in BEISPIEL.DLL in Outlook (erfunden)", "Dafür: Jeder Absturz nennt das Add-in. (Angabe 1 und 3)",
-        "Dagegen: Auf CTX-W002 lief es ohne Absturz. (ohne Beleg in den Angaben)", "Prüfen: Das Add-in auf CTX-W001 abschalten. Bleibt es ruhig, liegt es am Add-in.", "KI-Vermutung 2: Beschädigte Installation (erfunden)", "Was der KI fehlt: Ein Speicherabbild.", "Genannte Angaben: 1. Erste Angabe. 3. Dritte Angabe."];
+        "Dagegen: Auf CTX-W002 lief es ohne Absturz. (ohne Beleg in den Angaben)", "Prüfen: Das Add-in auf CTX-W001 abschalten. Bleibt es ruhig, liegt es am Add-in.", "KI-Vermutung 2: Beschädigte Installation (erfunden)", "Was der KI fehlt: Ein Speicherabbild.", "Angabe 1: Erste Angabe.", "Angabe 3: Dritte Angabe."];
 
     public static Berichtsinhalt EineSeite(params Berichtsbefund[] befunde) => new(Berichtsart.EineSeite, "Muster AG", new(2026, 12, 26, 9, 0, 0), "0.3", new(2026, 12, 26, 10, 0, 0, DateTimeKind.Utc), new(),
         new(befunde.Length, 0, 0, 2, 7, 0), befunde, Bereiche([], [], []), null, [], Quellen, false);

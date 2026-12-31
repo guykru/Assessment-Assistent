@@ -831,4 +831,13 @@ public sealed class BerichtsinhaltTests : IDisposable
 
     [Fact]
     public void Vorgabe_ohne_Sollwert() => Assert.Equal("nicht gesetzt", Vorgabetext.Aus(new(["x"], Vergleich.Fehlt, [])));
+
+    [Theory]
+    [InlineData("Höchstens 10 Minuten davor trat 2-mal auf Worker 1 auf: Beispiel.", true)]
+    [InlineData("Protokolle: 14 Tage auf Worker 1.", false)]
+    public void Zeitspannen_der_App_sind_im_Bericht_als_Erfahrungswert_ausgewiesen(string angabe, bool genannt)
+    {
+        var a = Berichtsmuster.Analyse with { Angaben = [new(1, angabe)] };
+        Assert.Equal(genannt, Berichtstexte.KiAnalyse(a).Any(x => x.Text.Contains("Erfahrungswerte fleXunite", StringComparison.Ordinal)));
+    }
 }

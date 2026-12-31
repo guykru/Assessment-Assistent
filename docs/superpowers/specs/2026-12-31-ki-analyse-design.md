@@ -1,6 +1,6 @@
 # KI-Analyse zu Ereignissen
 
-Stand: 31.12.2026. Freigegeben von Guy, 31.12.2026. Plan: `docs/superpowers/plans/2026-12-31-ki-analyse.md`.
+Stand: 31.12.2026. Freigegeben von Guy, 31.12.2026. Nach der unabhängigen Prüfung ergänzt (22 von 23 Funden, von Guy bestätigt, 31.12.2026). Plan: `docs/superpowers/plans/2026-12-31-ki-analyse.md`.
 
 ## Ziel
 
@@ -74,23 +74,25 @@ Nie dabei: Namen von Kunde, Benutzern, Servern und Domäne, IP-Adressen, Pfade, 
 - Die Zuordnung bleibt auf dem Gerät. In der Antwort setzt die App die echten Namen wieder ein.
 - Der Dienst bildet die Sätze beim Senden selbst neu. Die Oberfläche schickt nur, welche Namen freigegeben sind, dazu eine Prüfsumme der Vorschau. Passt sie nicht, wird nichts übertragen und die Vorschau erscheint neu.
 
-**Nachfragen** sind freier Text, höchstens 1000 Zeichen. Bekannte Namen aus der Akte ersetzt die App, Wörter aus dem Kundennamen werden zu «[entfernt]». Andere Namen, zum Beispiel von Personen, erkennt sie nicht sicher. Deshalb zeigt sie die Vorschau und sendet erst, wenn der Berater das Häkchen setzt.
+**Nachfragen** sind freier Text, höchstens 1000 Zeichen. Alle Namen aus der Akte ersetzt die App, auch unbekannte Programme, die im Befund nicht vorkommen. Die Domäne und Wörter aus dem Kundennamen werden zu «[entfernt]». Andere Namen, zum Beispiel von Personen, erkennt sie nicht sicher. Deshalb zeigt sie die Vorschau und sendet erst, wenn der Berater das Häkchen setzt.
 
 ## Antwort
 
+- Zuoberst ein Satz als Zusammenfassung.
 - Höchstens 3 Ursachen, die wahrscheinlichste zuerst. Keine Prozentzahlen, sie täuschen eine Genauigkeit vor.
 - Jede Ursache hat Dafür, Dagegen, Prüfen und was das Ergebnis bedeutet. «Dafür» und «Dagegen» nennen die Nummern der Angaben. Ein Klick zeigt die Angabe.
 - Nennt die KI eine Nummer, die es nicht gibt, lässt die App sie weg. Bleibt keine übrig, steht dort «ohne Beleg in den Angaben».
-- Schritte zum Prüfen dürfen nichts dauerhaft ändern. Ein Add-in auf einem Worker abzuschalten ist erlaubt, wenn der Schritt sagt, wo. Fertige Befehle und Links gibt die KI nicht aus.
+- Schritte zum Prüfen dürfen nichts dauerhaft ändern. Ein Add-in auf einem Worker abzuschalten ist erlaubt, wenn der Schritt sagt, wo. Fertige Befehle und Links gibt die KI nicht aus. Hält sie sich nicht daran, entfernt die App sie, ebenso Angaben zur Sicherheit in Prozent. Zu lange Texte kürzt sie.
 - Reichen die Angaben nicht, sagt die KI das und nennt, was fehlt.
 - Immer sichtbar: «KI-Vermutung, nicht geprüft», Modell und Zeitpunkt.
-- Unbrauchbar, abgelehnt oder abgeschnitten: Die App zeigt den Grund und speichert keine Analyse.
+- Unbrauchbar, abgelehnt oder abgeschnitten: Die App zeigt den Grund und speichert keine Analyse. Das gilt auch, wenn die Akte während der Anfrage abgeschlossen wurde.
+- Läuft eine Anfrage noch, steht das beim Befund, auch nach dem Neuladen.
 
 Höchstens 10 Nachfragen pro Analyse. Jede überträgt die Angaben, die bisherigen Antworten und Fragen erneut, mit Ersatznamen.
 
 ## Zustimmung und Datenschutz
 
-- Ausgeschaltet, bis der Berater unter «Verwalten» bestätigt, dass der Kunde der KI-Analyse zugestimmt hat. Er kann das jederzeit widerrufen. Gespeicherte Analysen bleiben, neue Übertragungen sind gesperrt.
+- Ausgeschaltet, bis der Berater unter «Verwalten» bestätigt, dass der Kunde der KI-Analyse zugestimmt hat. Er kann das jederzeit widerrufen. Gespeicherte Analysen bleiben, neue Übertragungen sind gesperrt. Das Datum der Zustimmung ist gespeichert und sichtbar.
 - Der Text zur Zustimmung nennt, was übertragen wird und wo es liegt. Laut Anthropic, gelesen am 31.12.2026:
   - Claude Opus 5.6 verlangt, dass Anfragen und Antworten 30 Tage gespeichert werden, bei Verdacht auf Missbrauch bis zu 2 Jahre
   - Gespeichert wird in den USA, einen anderen Ort gibt es nicht. Gerechnet wird ohne Angabe weltweit
@@ -103,7 +105,7 @@ Höchstens 10 Nachfragen pro Analyse. Jede überträgt die Angaben, die bisherig
 
 - Eine Analyse pro Befund. «Neu analysieren» ersetzt sie nach einer Rückfrage samt Nachfragen.
 - Nach einem neuen Import bleibt sie stehen, mit dem Hinweis «Beruht auf Daten vom …». Wird ein Import entfernt, auf dem sie beruht, wird sie gelöscht. Das gilt auch für den Inhalt in der Liste der Übertragungen, Zeitpunkt und Funktion bleiben.
-- In den vollen Bericht kommt sie erst mit «In den Bericht übernehmen», beim Befund und als KI-Vermutung gekennzeichnet, ohne Nachfragen. In «Eine Seite» und in der Präsentation erscheint sie nie.
+- In den vollen Bericht kommt sie erst mit «In den Bericht übernehmen», beim Befund und als KI-Vermutung gekennzeichnet, mit den genannten Angaben, ohne Nachfragen. Weicht der Befund nicht mehr ab, fehlt sie dort, und die App weist darauf hin. In «Eine Seite» und in der Präsentation erscheint sie nie.
 - In einer abgeschlossenen Akte ist sie sichtbar, aber nicht änderbar.
 - Beim Weitergeben einer Akte gehen Analysen, Zuordnung der Namen und Liste mit. Die Datei ist verschlüsselt. Der Schlüssel für den KI-Dienst geht nie mit.
 - Der Demo-Modus zeigt ein erfundenes Beispiel, Senden ist gesperrt.

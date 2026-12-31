@@ -1,12 +1,16 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Ki;
 using AssessmentAssistent.Regeln;
+using System.Text.RegularExpressions;
 
 namespace AssessmentAssistent.Berichte;
 
 /// <summary>Sätze, die PDF und Word gleich sagen.</summary>
-public static class Berichtstexte
+public static partial class Berichtstexte
 {
+    [GeneratedRegex(@"höchstens \d+ Minuten", RegexOptions.IgnoreCase)]
+    private static partial Regex Zeitspanne();
+
     internal const string Programme = "Programme";
     private const string KiMarke = "KI-Vermutung, nicht geprüft", KiZaehltNicht = " · zählt in keiner Übersicht mit";
     public const string KiHinweis = KiMarke + KiZaehltNicht;
@@ -28,7 +32,8 @@ public static class Berichtstexte
         }
         if (a.Analyse.Fehlt.Count > 0) absaetze.Add(("Was der KI fehlt: ", string.Join(" ", a.Analyse.Fehlt)));
         var genannt = a.Analyse.Ursachen.SelectMany(u => u.Dafuer.Concat(u.Dagegen)).SelectMany(b => b.Angaben).ToHashSet();
-        if (a.Angaben.Where(x => genannt.Contains(x.Nr)).ToArray() is { Length: > 0 } belege) absaetze.Add(("Genannte Angaben: ", string.Join(" ", belege.Select(x => $"{x.Nr}. {x.Text}"))));
+        absaetze.AddRange(a.Angaben.Where(x => genannt.Contains(x.Nr)).Select(x => ($"Angabe {x.Nr}: ", x.Text)));
+        if (a.Angaben.Any(x => genannt.Contains(x.Nr) && Zeitspanne().IsMatch(x.Text))) absaetze.Add(("", "Die Zeitspannen in Minuten sind Erfahrungswerte fleXunite, ebenso die Grenze von mindestens zwei Treffern."));
         return absaetze;
 
         static string Aufzaehlung(IReadOnlyList<int> n) => n.Count == 1 ? $"{n[0]}" : $"{string.Join(", ", n.SkipLast(1))} und {n[^1]}";

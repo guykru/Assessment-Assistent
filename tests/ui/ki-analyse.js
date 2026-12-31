@@ -14,13 +14,13 @@ const worker = anzahl => ({
 });
 const zip = beginn => sammlerZip({ 'CTX-W001': worker(12), 'CTX-W002': worker(6), 'CTX-W003': worker(0) }, { beginn });
 
-const ANALYSE = { ursachen: [
+const ANALYSE = { zusammenfassung: 'Am ehesten Modul A.', ursachen: [
   { titel: 'Modul A in Outlook', dafuer: [{ text: 'Jeder Absturz auf Worker 1 nennt Modul A.', angaben: [3, 4] }], dagegen: [{ text: 'Die Ursache kann davor liegen.', angaben: [99] }],
     pruefen: 'Das Add-in auf Worker 1 abschalten.', bedeutung: 'Bleibt es ruhig, liegt es an Modul A.' },
   { titel: '<img src=k onerror=alert(9)>', dafuer: [], dagegen: [], pruefen: 'Office auf Worker 2 reparieren.', bedeutung: 'Dann war die Installation beschädigt.' }], fehlt: ['Ein Speicherabbild von Worker 1.'] };
 exports.antwort = inhalt => /"antwort"/.test(JSON.stringify(JSON.parse(inhalt).output_config)) ? { antwort: 'Ja, zuerst Worker 1 <img src=k2 onerror=alert(10)>.', angaben: [3] } : ANALYSE;
 
-exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild) => {
+exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
   const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
   const api = async (pfad, methode, data) => { const a = await page.request.fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
@@ -51,7 +51,7 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild) => {
   await fuerKunde.getByText('Anthropic speichert Anfragen und Antworten 30 Tage in den USA, bei Verdacht auf Missbrauch bis zu 2 Jahre. Gerechnet wird weltweit. Für das Training braucht es eine ausdrückliche Erlaubnis.').first().waitFor();
   await bild('ki-analyse-zustimmung');
   await klick('Zustimmung liegt vor');
-  await zeile('Zeitpunkte und Versionen').getByText('Zustimmung erteilt').waitFor();
+  await zeile('Zeitpunkte und Versionen').getByText(/^Zustimmung erteilt am \d\d\.\d\d\.\d{4}, \d\d:\d\d$/).waitFor();
   await zeile('Quelle und ID').getByText('Zustimmung fehlt').waitFor(); // Jede Zustimmung gilt für sich
   await page.getByRole('region', { name: 'An die KI übertragen' }).getByText('Bisher nichts.').waitFor();
   await schmal('ki-analyse-verwalten');
@@ -68,17 +68,21 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild) => {
   await klick('KI-Analyse vorbereiten', ki);
   const sendung = ki.getByRole('group', { name: 'Übertragung an die KI' }), senden = sendung.getByRole('button', { name: 'Übertragen', exact: true });
   const angaben = sendung.getByRole('list', { name: 'Angaben' });
+  const fokus = () => page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.dataset.name ?? document.activeElement.className);
   await angaben.getByText('Modul Modul A').waitFor();
+  assert.equal(await fokus(), 'Übertragung an die KI');
   assert.ok(!/CTX|dokuplus|Treuhand/i.test(await angaben.innerText()));
   assert.ok(await senden.isDisabled());
   await sendung.getByLabel('Die Angaben verraten den Kunden nicht').check();
   assert.ok(await senden.isEnabled());
   await sendung.getByRole('row').filter({ hasText: 'dokuplus.dll' }).getByRole('checkbox').check();
   await angaben.getByText('Modul dokuplus.dll').waitFor();
+  await page.waitForFunction(() => document.activeElement.dataset.name === 'dokuplus.dll');
   assert.ok(await senden.isDisabled(), 'Eine neue Vorschau braucht ein neues Häkchen');
   await sendung.getByRole('row').filter({ hasText: 'dokuplus.dll' }).getByRole('checkbox').uncheck();
   await angaben.getByText('Modul Modul A').waitFor();
-  assert.match(await sendung.getByRole('row').filter({ hasText: 'CTX-W001' }).innerText(), /nicht möglich/);
+  assert.match(await sendung.getByRole('row').filter({ hasText: 'CTX-W001' }).innerText(), /Namen von Servern gehen nie mit[^]*nicht möglich/);
+  assert.match(await sendung.getByRole('row').filter({ hasText: 'dokuplus.dll' }).innerText(), /Unbekanntes Programm\. Der Name könnte den Kunden verraten\./);
   await sendung.getByText('Den ganzen Text ansehen').click();
   await sendung.locator('pre').getByText('Feste Anweisung der App').waitFor();
   await sendung.getByText('Den ganzen Text ansehen').click();
@@ -94,14 +98,26 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild) => {
   assert.equal(kiAnfragen.length, 0);
   assert.ok(await senden.isDisabled());
   await angaben.getByText(/auf 3 von 4 Workern/).waitFor();
+  // Während die KI antwortet: Auch nach dem Neuladen steht da, dass eine Anfrage läuft
+  halte.an();
   await sendung.getByLabel('Die Angaben verraten den Kunden nicht').check();
   await senden.click();
+  await ki.getByText(/^Die KI antwortet gleich/).waitFor();
+  assert.equal(await sendung.getByRole('checkbox', { disabled: false }).count(), 0);
+  await befund();
+  await ki.getByText(/^Die KI antwortet noch auf eine frühere Anfrage/).waitFor();
+  assert.equal(await ki.getByRole('button').count(), 0);
+  halte.los();
 
   // Ergebnis mit echten Namen
   await ki.getByText('KI-Vermutung, nicht geprüft').waitFor();
   assert.equal(kiAnfragen.length, 1);
   assert.ok(!/CTX|dokuplus|Muster|Treuhand/i.test(kiAnfragen[0]));
   assert.match(await ki.innerText(), /Claude Opus 5\.6 · \d\d\.\d\d\.\d{4}, \d\d:\d\d/);
+  await ki.getByText('Am ehesten dokuplus.dll.').waitFor();
+  const sicht = page.getByRole('region', { name: 'Befund', exact: true });
+  await sicht.getByText(/^\d+-mal auf 3 von 4 Workern · zuletzt/).waitFor(); // Bleibt sichtbar, obwohl der Rest zugeklappt ist
+  await sicht.locator('summary').filter({ hasText: /^Auswertung der App: ./ }).waitFor();
   await ki.getByRole('heading', { name: 'dokuplus.dll in Outlook' }).waitFor();
   await ki.getByText('Das Add-in auf CTX-W004 abschalten.').waitFor();
   await ki.getByText('ohne Beleg in den Angaben').first().waitFor();
@@ -130,6 +146,7 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild) => {
   await klick('Übertragen', nachfrage);
   await ki.getByText('Ja, zuerst CTX-W004 <img src=k2 onerror=alert(10)>.').waitFor();
   await ki.getByText('Betrifft es auch CTX-W002 bei [entfernt]? Danke').waitFor();
+  await page.waitForFunction(() => document.activeElement.classList.contains('letzte'));
   assert.equal(kiAnfragen.length, 2);
   assert.ok(!/CTX|dokuplus|Muster|Treuhand/i.test(kiAnfragen[1]));
   assert.equal(await ki.getByLabel('Nachfragen').inputValue(), '');
@@ -189,7 +206,16 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild) => {
   // Löschen
   await api(`akten/${id}/abschluss`, 'PUT', { abgeschlossen: false });
   await befund();
+  await klick('In den Bericht übernehmen', ki);
+  await ki.getByRole('button', { name: 'Für den Bericht vorgemerkt ✓' }).waitFor();
+  // Weicht der Befund nicht mehr ab, kommt auch eine vorgemerkte Analyse nicht in den Bericht
+  const ruhig = sammlerZip({ 'CTX-W001': worker(0), 'CTX-W002': worker(0), 'CTX-W003': worker(0), 'CTX-W004': worker(0) }, { beginn: '2026-12-28T18:00:00' });
+  assert.ok((await page.request.post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: ruhig, headers: { 'Content-Type': 'application/zip' } })).ok());
+  const { status } = (await (await api(`akten/${id}/befunde`, 'GET')).json()).befunde.find(b => b.regel.id === 'EVT-001');
+  assert.notEqual(status, 'Abweichend');
+  await page.goto(`${URL}/#/akte/${id}/befunde?status=${status}&befund=EVT-001`);
+  await ki.getByText('Der Befund weicht nicht mehr ab. Die Analyse kommt deshalb nicht in den Bericht.').waitFor();
   await klick('Analyse löschen', ki);
   await klick('Löschen', ki);
-  await ki.getByRole('link', { name: 'Zustimmung bestätigen' }).waitFor();
+  await ki.waitFor({ state: 'detached' });
 };

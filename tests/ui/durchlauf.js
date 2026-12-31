@@ -70,6 +70,8 @@ let listenalter = null;
 const GITHUB = 'http://127.0.0.1:5099/';
 let gebremst = false;
 const KI_SCHLUESSEL = 'sk-ant-ERFUNDEN-1234567890-1234', kiAnfragen = [];
+let kiFrei = Promise.resolve(); // Hält die Antwort der KI zurück
+const halte = { an: () => { kiFrei = new Promise(los => { halte.los = los; }); } };
 const github = http.createServer((anfrage, antwort) => {
   if (anfrage.url === '/sicherheitsliste.json') {
     if (listenalter === null) { antwort.writeHead(404).end(); return; }
@@ -79,8 +81,9 @@ const github = http.createServer((anfrage, antwort) => {
   }
   if (anfrage.url.startsWith('/v1/messages')) {
     let inhalt = '';
-    anfrage.on('data', d => { inhalt += d; }).on('end', () => {
+    anfrage.on('data', d => { inhalt += d; }).on('end', async () => {
       kiAnfragen.push(inhalt);
+      await kiFrei;
       antwort.setHeader('Content-Type', 'application/json');
       antwort.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', stop_sequence: null,
         content: [{ type: 'text', text: JSON.stringify(inhalt.includes('empfehlung') ? { ursache: 'Erfunden <img src=z onerror=alert(3)>', empfehlung: 'Erfundene Empfehlung.' } : analyseantwort(inhalt)) }], usage: { input_tokens: 1, output_tokens: 1 } }));
@@ -1066,8 +1069,8 @@ async function durchlauf(page, app) {
   assert.deepEqual([await analyse.getByRole('button', { name: 'Neu analysieren' }).count(), await analyse.getByLabel('Nachfragen').count()], [0, 0]);
   await bild('demo-ki-analyse');
   await befundkarte.getByText('Auswertung der App').click();
-  await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
-  await befundkarte.getByText('Add-in «Beispiel Archiv»').waitFor();
+  await befundkarte.locator('.verdacht').getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
+  await befundkarte.locator('.verdacht').getByText('Add-in «Beispiel Archiv»').waitFor();
   await befundkarte.getByText('26-mal auf 4 von 5 Workern · zuletzt 26.12.2026, 08:51 · erstmals 15.12.2026, 10:12').waitFor();
   await befundkarte.getByText('3 von 26 Abstürzen nennen ntdll.dll.').waitFor();
   assert.equal(await befundkarte.locator('.hinweise li.offen').filter({ hasText: 'Ein Unterschied: Windows' }).count(), 1, 'Eine andere Erklärung stützt den Verdacht nicht');
@@ -1095,7 +1098,7 @@ async function durchlauf(page, app) {
   };
   await zeige('Unerwarteter Neustart', 'demo-befund-neustart');
   await befundkarte.getByText('4-mal auf 2 von 5 Workern · zuletzt 23.12.2026, 14:05 · erstmals 17.12.2026, 09:40').waitFor();
-  await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
+  await befundkarte.locator('.verdacht').getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
   await befundkarte.getByText('Bluescreen bei 2 von 4 Neustarts').waitFor();
   await befundkarte.getByText(/^CTX-W004: 2-mal Bluescreen 0x0000009F\. DRIVER_POWER_STATE_FAILURE\./).waitFor();
   const neustarts = befundkarte.getByRole('table', { name: 'Zeitpunkte' });
@@ -1124,7 +1127,7 @@ async function durchlauf(page, app) {
   await befundkarte.getByText('Auf einem Worker in services.msc').waitFor();
 
   await zeige('Dienst unerwartet beendet', 'demo-befund-muster');
-  await befundkarte.getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
+  await befundkarte.locator('.verdacht').getByText('Wahrscheinlich beteiligt, nicht bewiesen').waitFor();
   await befundkarte.getByText('Aktualisierung der Gruppenrichtlinien', { exact: true }).waitFor();
   await befundkarte.getByText('Muster: alle rund 100 Minuten.').waitFor();
   await befundkarte.getByText('57 von 60 Meldungen kamen innert 2 Minuten nach einer Aktualisierung (Erfahrungswert fleXunite).').waitFor();
@@ -1479,7 +1482,7 @@ async function durchlauf(page, app) {
         await page.setViewportSize({ width, height: 2000 }); // Die Analyse steht unter der Auswertung
         await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') });
         await page.setViewportSize({ width, height });
-      });
+      }, halte);
     }
     catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
