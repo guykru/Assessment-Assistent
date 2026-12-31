@@ -70,7 +70,7 @@ function Get-FremdeTypen($Quelltext, $Liste) {
 # Die Stellen mit Netzzugriff stehen wörtlich fest: nur GET, zum Delivery Controller ohne Umleitung. Vom Modul Microsoft Graph sind nur vier Befehle erlaubt
 function Get-FremdeAnfragen($Quelltext) {
     $fest = 'Invoke-WebRequest -Uri "$Basis$Abfrage" -Method Get -UseBasicParsing -UseDefaultCredentials -MaximumRedirection 0 -TimeoutSec 60 @direkt'
-    $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList ''Ziel'', $Tage, $Vermutung -SessionOption $option -AsJob'
+    $ziel = 'Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList $Art, $Tage, $Vermutung -SessionOption $option -AsJob'
     $option = 'New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer'
     $mg = @{ 'Connect-MgGraph -ContextScope Process -NoWelcome' = 'Connect-Mandant'; 'Get-MgContext' = 'Connect-Mandant'; 'Disconnect-MgGraph' = 'Disconnect-Mandant'
         'Invoke-MgGraphRequest -Method GET -Uri $adresse -OutputType Hashtable' = 'Get-Graph' }

@@ -4,7 +4,7 @@ using AssessmentAssistent.Akten;
 namespace AssessmentAssistent.Regeln;
 
 /// <summary>Warum sich eine Regel nicht prüfen liess. Bei Gleichstand gilt diese Reihenfolge.</summary>
-public enum Grundart { EntraFehlt, VerzeichnisFehlt, WorkerFehlt, Rechte, RechteZiel, Zustimmung, NichtErreichbar, Abgebrochen, AlterSammler, ProtokollSeitStart, ProtokollKurz, ListeFehlt, FslogixFehlt, NichtGesetzt, Weitere }
+public enum Grundart { EntraFehlt, VerzeichnisFehlt, WorkerFehlt, Rechte, RechteZiel, Zustimmung, WinrmZu, KeineAntwort, AnmeldungZiel, NichtErreichbar, Abgebrochen, AlterSammler, ProtokollSeitStart, ProtokollKurz, ListeFehlt, FslogixFehlt, NichtGesetzt, Weitere }
 
 /// <summary>Wohin der Knopf führt.</summary>
 public enum Grundziel { Import, Anleitung, Sicherheitsliste, Keines }
@@ -37,7 +37,11 @@ public static partial class Gruende
             // Von einem anderen System aus gelesen: Rechte auf dem eigenen Gerät helfen dort nicht
             "Zugriff verweigert, Administratorrechte auf diesem System fehlen" => Grundart.RechteZiel,
             "Name nicht gefunden" => Grundart.NichtErreichbar,
-            _ when Beginnt("Antwortet nicht: ") || Beginnt("Anmeldung nicht möglich: ") || Beginnt("Verbindung nicht möglich oder abgebrochen") => Grundart.NichtErreichbar,
+            _ when Beginnt("WinRM antwortet nicht: ") => Grundart.WinrmZu,
+            _ when Beginnt("System antwortet gar nicht: ") => Grundart.KeineAntwort,
+            _ when Beginnt("Anmeldung nicht möglich: ") => Grundart.AnmeldungZiel,
+            // «Antwortet nicht» schreiben Sammler bis 1.16
+            _ when Beginnt("Antwortet nicht: ") || Beginnt("Verbindung nicht möglich oder abgebrochen") => Grundart.NichtErreichbar,
             _ when Zeitgrenze().IsMatch(text) => Grundart.Abgebrochen,
             Auswertungen.Umgebungsbild.AlterSammler or "Bereich zustand wurde nicht gelesen" => Grundart.AlterSammler,
             Sicherheit.Programmpruefung.ListeFehlt => Grundart.ListeFehlt,
@@ -89,6 +93,9 @@ public static partial class Gruende
             Grundart.Rechte => ("Administratorrechte fehlten", "Den Sammler mit «Als Administrator ausführen» starten und das ZIP importieren. Verbirgt eine Richtlinie die Werte, bleibt der Punkt offen.", Grundziel.Import),
             Grundart.RechteZiel => ("Rechte auf anderen Systemen fehlten", "Den Sammler mit einem Konto starten, das auf diesen Systemen Administrator ist, oder ihn dort direkt starten. Danach das ZIP importieren.", Grundziel.Import),
             Grundart.Zustimmung => ("Die Zustimmung im Mandanten fehlt", $"Der Administrator des Kunden stimmt zu: {Fazit.Aufzaehlung([.. texte.SelectMany(t => Zustimmung().Matches(t)).Select(m => $"«{m.Groups[1].Value}»").Distinct().Order(StringComparer.Ordinal)])}. Danach neu lesen und das ZIP importieren.", Grundziel.Import),
+            Grundart.WinrmZu => ("WinRM antwortet nicht", "Das System ist eingeschaltet, Port 5985 ist aber zu. Die Firewall öffnen lassen oder den Sammler dort direkt starten. Danach das ZIP importieren.", Grundziel.Import),
+            Grundart.KeineAntwort => ("System antwortet gar nicht", "Es ist ausgeschaltet, oder die Firewall sperrt alles. Zuerst nachsehen, ob es läuft, dann neu lesen und das ZIP importieren.", Grundziel.Import),
+            Grundart.AnmeldungZiel => ("Anmeldung nicht möglich", "Das System gehört nicht zur Domäne, seine Uhr weicht stark ab, oder Kerberos kennt den Namen nicht. Den Sammler dort direkt starten und das ZIP importieren.", Grundziel.Import),
             Grundart.NichtErreichbar => ("System war nicht erreichbar", "Name, Netz, Firewall und WinRM prüfen oder den Sammler auf dem System direkt starten. Danach das ZIP importieren.", Grundziel.Import),
             Grundart.Abgebrochen => ("Das Lesen wurde abgebrochen", "Den Sammler noch einmal bis zum Ende laufen lassen und das ZIP importieren. Dauert ein anderes System zu lange, den Sammler dort direkt starten.", Grundziel.Import),
             Grundart.AlterSammler => ("Mit einem älteren Sammler gelesen", "Mit dem aktuellen Sammler neu lesen und das ZIP importieren.", Grundziel.Import),

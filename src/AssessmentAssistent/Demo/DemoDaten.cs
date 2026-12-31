@@ -101,7 +101,7 @@ public static class DemoDaten
         var bereiche = new List<object>();
         var dateien = new Dictionary<string, string>
         {
-            ["sammler.json"] = JsonSerializer.Serialize(new { Format = zip.Rolle is null ? 1 : 2, Version = zip.Bereiche.ContainsKey(Zustand.Bereich) ? "1.16" : zip.Modus == "EntraId" ? "1.15" : "1.12", zip.Modus, zip.Beginn, Ende = zip.Beginn, Administrator = true, Tage = 14 }),
+            ["sammler.json"] = JsonSerializer.Serialize(new { Format = zip.Rolle is null ? 1 : 2, Version = zip.Bereiche.ContainsKey(Zustand.Bereich) ? "1.17" : zip.Modus == "EntraId" ? "1.15" : "1.12", zip.Modus, zip.Beginn, Ende = zip.Beginn, Administrator = true, Tage = 14 }),
         };
         foreach (var system in zip.Systeme)
             foreach (var (name, b) in zip.Bereiche)

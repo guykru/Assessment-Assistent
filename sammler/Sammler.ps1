@@ -2117,9 +2117,9 @@ function Read-Ziel([int]$Tage, [string]$Vermutung) {
 $script:Serverbereiche = 'defender', 'version', 'zustand', 'zertifikate', 'ereignis'
 
 # Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
-function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage, [string]$Modus = 'Ziel') {
+function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage, [ValidateSet('Ziel', 'Vorab')][string]$Art = 'Ziel') {
     $option = New-PSSessionOption -NoMachineProfile -OpenTimeout 30000 -CancelTimeout 10000 -ProxyAccessType NoProxyServer
-    Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList $Modus, $Tage, $Vermutung -SessionOption $option -AsJob
+    Invoke-Command -ComputerName $Name -FilePath $script:Skript -ArgumentList $Art, $Tage, $Vermutung -SessionOption $option -AsJob
 }
 function Stop-Ziel($Job, [switch]$Laeuft) { try { if ($Laeuft) { Stop-Job -Job $Job } } catch { $null = $_ }; try { Remove-Job -Job $Job -Force } catch { $null = $_ } }
 function Receive-Ziel($Job) { @(Receive-Job -Job $Job) }
@@ -3428,10 +3428,10 @@ function Clear-Offene {
     $offen = @($script:Vorab | Where-Object { $_.Offen }); $weg = @($offen | Where-Object { $_.Feld -eq 'Systeme' } | ForEach-Object { $_.Name })
     $script:Vorab = @($script:Vorab | Where-Object { -not $_.Offen })
     $script:Auftrag.Systeme = @($script:Auftrag.Systeme | Where-Object { $weg -notcontains (Get-Systemname $_.Name) })
-    foreach ($f in @($offen | ForEach-Object { $_.Feld })) {
-        if ($f -in 'Controller', 'Freigabe') { (Get-Teil $f).Text = '' }
-        if ($f -in 'Dieser', 'Verzeichnis', 'Richtlinien') { (Get-Teil $f).IsChecked = $false }
-    }
+    $felder = @($offen | ForEach-Object { $_.Feld })
+    foreach ($t in 'Controller', 'Freigabe') { if ($felder -contains $t) { (Get-Teil $t).Text = '' } }
+    foreach ($t in 'Dieser', 'Verzeichnis', 'Richtlinien') { if ($felder -contains $t) { (Get-Teil $t).IsChecked = $false } }
+    Update-Angaben
     if (-not $script:Vorab.Count) { Close-Vorab; (Get-Teil 'Meldung').Text = 'Alles ist abgewählt. Bitte wählen Sie mindestens einen Bereich.'; return }
     # Die Änderungen haben die Leseliste neu gezeichnet, darum die ganze Ansicht nochmals
     Show-Vorabansicht $true; (Get-Teil 'Zielhinweis').Text = $script:Vorabhinweis; Show-Vorabergebnis $false

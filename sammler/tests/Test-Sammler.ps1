@@ -781,7 +781,7 @@ Pruefe 'Öffentliche IPv6-Adresse neben einer privaten IPv4-Adresse: in der eige
 Set-Lage @{ Dns = @{ 'files.fremd-beispiel.test' = @('10.0.0.5', '2001:db8::5'); 'files2.fremd-beispiel.test' = @('10.0.0.5'); 'fs01' = @('10.0.0.5', '2001:db8::5') } }
 Pruefe 'Freigabe ausserhalb der eigenen Domäne: jede Adresse muss privat sein' ((Get-Netzfehler 'files.fremd-beispiel.test' 'Freigabe') -match 'zeigt ins Internet' -and (Get-Netzfehler 'files2.fremd-beispiel.test' 'Freigabe') -eq '' -and (Get-Netzfehler 'fs01' 'Freigabe') -eq '')
 $kopf = (Get-Content -LiteralPath $skript -Raw -Encoding UTF8) -replace '(?s)^.*?Set-StrictMode -Version 1', ''
-Pruefe 'Anderes System: Zwischendatei von PowerShell ist aus, bevor ein Befehl gesucht wird' ($kopf -match "(?s)^\s*\`$ErrorActionPreference = 'Stop'\s+\`$script:Version = '[\d.]+'\s+(#[^\n]*\s+)*if \(\`$Modus -eq 'Ziel'\) \{ \`$env:PSModuleAnalysisCachePath = 'NUL' \}")
+Pruefe 'Anderes System: Zwischendatei von PowerShell ist aus, bevor ein Befehl gesucht wird' ($kopf -match "(?s)^\s*\`$ErrorActionPreference = 'Stop'\s+\`$script:Version = '[\d.]+'\s+(#[^\n]*\s+)*if \(\`$Modus -in 'Ziel', 'Vorab'\) \{ \`$env:PSModuleAnalysisCachePath = 'NUL' \}")
 Set-Lage @{ Dns = @{ 'v6srv' = @('10.1.2.3', '2001:db8::1') } }; Pruefe 'Server mit öffentlicher IPv6-Adresse wird gelesen' ((Get-Netzfehler 'v6srv' 'Worker') -eq '' -and (Get-Zielhindernis 'v6srv') -eq '')
 Set-Lage @{ Dns = @{ 'profile' = @('20.60.1.2'); 'vda09' = @('20.60.1.2'); 'vda08' = @() } }
 Pruefe 'Netz: kurzer Name, der ins Internet zeigt, wird abgelehnt' ((Angabe '' '\\profile\x') -match '«profile»' -and (Angabe 'vda09' '') -match '«vda09»')
@@ -813,7 +813,7 @@ $z = Zentral @{ Ziele = @{ 'CTX-W002' = @{ Vda = $true }; 'CTX-W003' = @{ Fehler
 Pruefe 'Zentral: ein ZIP mit Format 2 und Rolle in jeder Zeile' ($z.Dateien.Count -eq 2 -and $z.Kopf.Format -eq 2 -and $z.Kopf.Modus -eq 'Verwaltungsserver' -and $z.Kopf.Tage -eq 7 -and @($z.Tabelle | Where-Object { $_.Rolle -notin 'Worker', 'Server' }).Count -eq 0)
 Pruefe 'Zentral: Worker mit neun, Server mit fünf Bereichen und Dateien' (@(Zeilen $z 'CTX-W002').Count -eq 9 -and @(Zeilen $z 'FILES01').Count -eq 5 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002') -File).Count -eq 9 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/FILES01') -File).Count -eq 5)
 $w3 = @(Zeilen $z 'CTX-W003')
-Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 9 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu' }).Count -eq 9)
+Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 9 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles' }).Count -eq 9)
 Pruefe 'Zentral: gewählte Tage gelten auf den Zielen' ((Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
 Pruefe 'Zentral: Testbericht nennt Rolle und Nummer, keine Namen' ($z.Text -match '(?m)^\[gelesen\] ereignis, Worker 1: ' -and $z.Text -match '(?m)^\[gelesen\] defender, Server 2: ' -and $z.Text -match 'Application: 7 Tage' -and $z.Text -notmatch "CTX-|FILES|$geheim")
 Pruefe 'Zentral: ZIP ohne Personen und Schlüssel' ($z.Alles -notmatch $geheim)
@@ -850,9 +850,13 @@ Pruefe 'Dieser Server: steht in beiden Rollen im ZIP' (((@($z.Bereiche | ForEach
 if ($ZipOrdner) { Copy-Item -LiteralPath $z.Zip -Destination (Join-Path $ZipOrdner 'Dieser.zip') }
 $k = Lauf 'Verwaltungsserver' @{} @(); $kopf = Get-Content -LiteralPath (Join-Path $k.Aus 'sammler.json') -Raw -Encoding UTF8; $tab = Get-Content -LiteralPath (Join-Path $k.Aus 'bereiche.json') -Raw -Encoding UTF8
 Pruefe 'Ohne andere Systeme bleibt das ZIP bei Format 1, ohne Rolle' (($kopf | ConvertFrom-Json).Format -eq 1 -and $tab -notmatch 'Rolle' -and ((($kopf | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) -join ',') -eq 'Format,Version,Modus,Beginn,Ende,Administrator,Tage')
-$gruende = @(@('NetworkPathNotFound', 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu'), @('CannotConnect', 'Antwortet nicht: ausgeschaltet, oder die Firewall lässt WinRM nicht zu'), @('AccessDenied', 'Zugriff verweigert, Administratorrechte auf diesem System fehlen'), @('ComputerNotFound', 'Name nicht gefunden'),
+$gruende = @(@('NetworkPathNotFound', 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles'), @('CannotConnect', 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles'), @('AccessDenied', 'Zugriff verweigert, Administratorrechte auf diesem System fehlen'), @('ComputerNotFound', 'Name nicht gefunden'),
     @('ServerNotTrusted', 'Anmeldung nicht möglich: Das System gehört nicht zur Domäne, oder Kerberos kennt diesen Namen nicht'))
 foreach ($g in $gruende) { $z = Zentral @{ Ziele = @{ 'FILES01' = @{ Fehler = "$($g[0]),PSSessionStateBroken" } } } (Sys 'FILES01'); Pruefe "Zentral: Grund bei $($g[0])" (@(Zeilen $z 'FILES01')[0].Grund -eq $g[1] -and $z.Alles -notmatch 'GEHEIM') }
+$null = Get-Pings; $z = Zentral @{ Ping = @('FILES01'); Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,PSSessionStateBroken' } } } (Sys 'FILES01')
+Pruefe 'Zentral: antwortet das System auf einen Ping, ist nur WinRM zu' (@(Zeilen $z 'FILES01')[0].Grund -eq 'WinRM antwortet nicht: Das System ist eingeschaltet, Port 5985 ist aber zu' -and (@(Get-Pings) -join ',') -eq 'FILES01')
+$z = Zentral @{ Dns = @{ 'boese.geheim.test' = @('8.8.8.8') } } (Sys 'boese.geheim.test')
+Pruefe 'Zentral: kein Ping an eine Adresse im Internet' (@(Get-Pings).Count -eq 0 -and @($z.Jobs.Liste).Count -eq 0)
 $z = Zentral @{ Ziele = @{ 'FILES01' = @{ Fehler = 'Neuer Fehler GEHEIM' } } } (Sys 'FILES01')
 Pruefe "Zentral: unbekannter Fehler ohne Meldungstext ($(@(Zeilen $z 'FILES01')[0].Grund))" (@(Zeilen $z 'FILES01')[0].Grund -match '^Verbindung nicht möglich oder abgebrochen' -and $z.Alles -notmatch 'GEHEIM')
 $alt = $script:MaxZielminuten; $script:MaxZielminuten = 0
@@ -926,6 +930,46 @@ $a = Auftrag 'Worker'; $a.Zielordner = 'Z:\gibtsnicht'; Set-Lage @{ Antworten = 
 Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus: falscher Zielordner wird gemeldet' ($t -match 'Zielordner existiert nicht')
 Pruefe 'Liste weiterer Worker auch als ein Text mit Komma' ((@(Get-Workerliste @('CTX-W002,CTX-W003', ' CTX-W004 ')) -join '|') -eq 'CTX-W002|CTX-W003|CTX-W004' -and @(Get-Workerliste @()).Count -eq 0)
+
+# --- Vorab prüfen ---
+function Vorab([hashtable]$Lage, $Systeme, [hashtable]$Mehr) {
+    Set-Lage $Lage; $null = Get-Auftraege; $null = Get-Pings
+    $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Systeme = @($Systeme | Where-Object { $_ }); foreach ($k in @($Mehr.Keys)) { $a[$k] = $Mehr[$k] }
+    $script:Vorab = @(Get-Vorabliste $a); $fertig = Read-Vorab $a { $false }
+    @{ Fertig = $fertig; Zeilen = $script:Vorab; Jobs = @((Get-Auftraege).Liste); Dateien = Dateien $a; Auftrag = $a }
+}
+function Stand($V, [string]$Name) { $z = @($V.Zeilen | Where-Object { $_.Name -eq $Name })[0]; "$($z.Stand)|$($z.Detail)" }
+$viele = @((Sys 'CTX-W002' 'Worker'), (Sys 'FILES01'), (Sys 'WINRM01'), (Sys 'RECHT01'), (Sys 'ENG01'), (Sys 'PC-HANS'), (Sys 'boese.geheim.test'))
+$ziele = @{ 'CTX-W002' = @{ Vda = $true }; 'FILES01' = @{ Fehler = 'CannotConnect,x' }; 'WINRM01' = @{ Fehler = 'CannotConnect,x' }; 'RECHT01' = @{ Fehler = 'AccessDenied,x' }; 'ENG01' = @{ Antwort = '{"Rolle":"Server","Administrator":true,"Sprachmodus":"ConstrainedLanguage"}' }; 'PC-HANS' = @{ Windows = 'Client', 'Enterprise' } }
+$vorher = @(Get-Abfragen).Count
+$v = Vorab @{ Ping = @('WINRM01'); Dns = @{ 'boese.geheim.test' = @('8.8.8.8') }; Ziele = $ziele } $viele @{}
+Pruefe "Vorab: Worker bereit, eingeschränkt nur im eingeschränkten Sprachmodus ($(Stand $v 'CTX-W002'))" ((Stand $v 'CTX-W002') -like 'Bereit|*')
+Pruefe 'Vorab: System antwortet gar nicht' ((Stand $v 'FILES01') -like 'Geht nicht|Antwortet gar nicht.*')
+Pruefe 'Vorab: nur WinRM zu' ((Stand $v 'WINRM01') -eq 'Geht nicht|Eingeschaltet, aber WinRM antwortet nicht. Port 5985 in der Firewall öffnen lassen.')
+Pruefe 'Vorab: Rechte fehlen' ((Stand $v 'RECHT01') -eq 'Geht nicht|Ihr Konto ist dort nicht Administrator.')
+Pruefe 'Vorab: eingeschränkter Sprachmodus dort wird genannt' ((Stand $v 'ENG01') -like 'Bereit|PowerShell läuft dort eingeschränkt*')
+Pruefe 'Vorab: persönlicher Arbeitsplatz ist kein offener Punkt' ((Stand $v 'PC-HANS') -like 'Übersprungen|*')
+Pruefe 'Vorab: keine Verbindung und kein Ping ins Internet' ((Stand $v 'BOESE') -match 'Internet' -and @($v.Jobs | Where-Object { $_.Name -like 'boese*' }).Count -eq 0 -and @(Get-Pings) -notcontains 'boese.geheim.test')
+Pruefe 'Vorab: schreibt nichts, liest keine Bereiche, räumt Aufträge weg' ($v.Fertig -and $v.Dateien -eq 0 -and @(Get-Abfragen).Count -eq $vorher -and @($v.Jobs | Where-Object { -not $_.Entfernt }).Count -eq 0 -and @($v.Jobs | Where-Object { $_.Angaben[0] -ne 'Vorab' }).Count -eq 0)
+Pruefe 'Vorab: Titel zählt offene Punkte' ((Get-Vorabtitel) -eq 'Vorab geprüft: 4 Punkte sind offen')
+$alt = $script:MaxVorabsekunden; $script:MaxVorabsekunden = 0; $v = Vorab @{ Ping = @('FILES01'); Ziele = @{ 'FILES01' = @{ Haengt = $true } } } (Sys 'FILES01') @{}; $script:MaxVorabsekunden = $alt
+Pruefe 'Vorab: nach der Zeitgrenze gestoppt' ((Stand $v 'FILES01') -like 'Geht nicht|Eingeschaltet, aber keine Antwort innert*' -and $v.Jobs[0].Gestoppt -and $v.Jobs[0].Entfernt)
+$a = Auftrag 'Verwaltungsserver'; $a.Systeme = @(Sys 'FILES01'); Set-Lage @{ Ziele = @{ 'FILES01' = @{ Haengt = $true } } }; $null = Get-Auftraege; $script:Vorab = @(Get-Vorabliste $a)
+$fertig = Read-Vorab $a { @($script:Vorab | Where-Object { $_.Job }).Count -gt 0 }; $j = @((Get-Auftraege).Liste)
+Pruefe 'Vorab: Abbruch lässt keinen Auftrag zurück' ($fertig -eq $false -and $j.Count -eq 1 -and $j[0].Gestoppt -and $j[0].Entfernt -and (Dateien $a) -eq 0)
+$script:Abbruch = $false
+$mehr = @{ Dieser = $true; Containerfreigabe = '\\files01\fslogix$'; Gruppenrichtlinien = $true }
+$v = Vorab @{} @() $mehr
+Pruefe 'Vorab: eigener Server, Freigabe und Modul bereit' ((@($v.Zeilen | ForEach-Object { "$($_.Feld) $($_.Stand)" }) -join ',') -eq 'Dieser Bereit,Freigabe Bereit,Richtlinien Bereit')
+$v = Vorab @{ Admin = $false; FreigabeGesperrt = $true; ModulFehlt = $true } @() $mehr
+Pruefe 'Vorab: Rechte, Leserecht und Modul fehlen' ((@($v.Zeilen | ForEach-Object { "$($_.Feld) $($_.Stand)" }) -join ',') -eq 'Dieser Teilweise,Freigabe Teilweise,Richtlinien Geht nicht')
+$v = Vorab @{} @() @{ ActiveDirectory = $true }
+Pruefe "Vorab: Active Directory ($(Stand $v 'Active Directory'))" ((Stand $v 'Active Directory') -match '^(Bereit|Geht nicht)\|')
+$a = Auftrag 'Verwaltungsserver'; $a.DeliveryController = 'ddc01'; $a.Containerfreigabe = '\\files01\fslogix$'; $a.ActiveDirectory = $false; $a.Vorab = $true; $a.Systeme = @(Sys 'FILES01'); Set-Lage @{ Citrix = @{}; Antworten = @('n', 'j', 'n'); Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' } } }
+$null = Get-Ausgabe; Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: Vorab-Prüfung mit Ergebnis, danach die Rückfrage' ($t -match '\[Geht nicht\] FILES01, Antwortet gar nicht' -and $t -match 'Vorab geprüft: ' -and $t -match 'Es wurde nichts gelesen' -and (Dateien $a) -eq 0)
+$a.Vorab = $false; Set-Lage @{ Antworten = @('n', 'n') }; Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: nennt den Schalter' ($t -match '-VorabPruefen' -and $t -notmatch '\[Geht nicht\]')
 
 # --- Hinweis, wenn das System kein Worker ist ---
 $satz = 'CTX-W001 ist vermutlich kein Citrix-Worker. Der Virtual Delivery Agent ist nicht installiert. Um Worker von hier aus zu lesen, wählen Sie «Verwaltungsserver» und dort die Systeme.'
@@ -1105,6 +1149,23 @@ else {
     Pruefe 'Fenster: gelesene Systeme lassen sich anzeigen' ($script:Ergebniszeilen[-1].Name -eq 'CTX-W002')
     $script:lage = $null; Set-Lage @{ AdServer = $true }; Klick 'Nochmals'
     Pruefe 'Fenster: «nochmals lesen» liest nur, was fehlte, in ein zweites ZIP' ((Dateien $a) -eq 4 -and (Teil 'Titel').Text -eq 'Fertig.' -and (Teil 'Untertitel').Text -eq '1 von 1 System gelesen. Das ZIP enthält alles, was lesbar war.' -and (Teil 'Nochmals').Visibility -eq 'Collapsed')
+
+    # Vorab prüfen
+    $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Containerfreigabe = '\\files01\fslogix$'; $a.Systeme = @(Get-Handsysteme 'FILES01, CTX-W002, APP01'); Set-Lage @{ Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' }; 'APP01' = @{} } }
+    Show-Fenster $a
+    Pruefe 'Vorab: Knopf nur beim Verwaltungsserver, gesperrt ohne Häkchen' ((Teil 'VorabPruefen').Visibility -eq 'Visible' -and (Teil 'VorabPruefen').IsEnabled -eq $false)
+    (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; Klick 'VorabPruefen'
+    Pruefe "Vorab: Offenes zuerst, Bereites in einer Zeile ($((@($script:Ergebniszeilen | ForEach-Object { $_.Name }) -join '|')))" ((Teil 'Titel').Text -eq 'Vorab geprüft: 1 Punkt ist offen' -and (@($script:Ergebniszeilen | ForEach-Object { $_.Name }) -join '|') -eq 'FILES01|2 Server|\\files01\fslogix$' -and (Teil 'Starten').Content -eq 'Trotzdem lesen' -and (Teil 'Vorabknoepfe').Visibility -eq 'Visible' -and (Teil 'Zurueck').Visibility -eq 'Visible' -and (Dateien $a) -eq 0)
+    $k = $script:Ergebniszeilen[1].Zeile.FindName('Anzeigen'); & $k.Handler['Click'] $k
+    Pruefe 'Vorab: bereite Systeme lassen sich anzeigen' ($script:Ergebniszeilen.Count -eq 4)
+    Set-Lage @{}; $null = Get-Auftraege; Klick 'OffenePruefen'
+    Pruefe 'Vorab: nochmals prüfen fragt nur Offenes, danach alles bereit' (@((Get-Auftraege).Liste).Count -eq 1 -and (Teil 'Titel').Text -eq 'Vorab geprüft: alles bereit' -and (Teil 'Starten').Content -eq 'Lesen starten' -and (Teil 'Vorabknoepfe').Visibility -eq 'Collapsed')
+    Klick 'Zurueck'
+    Pruefe 'Vorab: Zurück zeigt die Leseliste und verlangt das Häkchen' ((Teil 'Auswahl').Visibility -eq 'Visible' -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Zurueck').Visibility -eq 'Collapsed' -and (Teil 'ZielkopfStand').Text -eq 'Stand' -and (Teil 'Liste').Children.Count -eq 2)
+    Set-Lage @{ FreigabeGesperrt = $true; Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' } } }; Klick 'VorabPruefen'; Klick 'OffeneAbwaehlen'
+    Pruefe 'Vorab: Offene abwählen nimmt System und Freigabe aus dem Auftrag' ($a.Systeme.Count -eq 2 -and -not (Teil 'Freigabe').Text -and (Teil 'Titel').Text -eq 'Vorab geprüft: alles bereit')
+    Klick 'Freigabe' 'TextChanged'; Klick 'Starten'
+    Pruefe 'Vorab: danach lässt sich lesen' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -like 'Fertig*' -and (Teil 'Vorabknoepfe').Visibility -eq 'Collapsed' -and (Teil 'Zurueck').Visibility -eq 'Collapsed')
 
     $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Systeme = @(Get-Handsysteme 'FILES01'); Set-Lage @{ Admin = $false }
     Show-Fenster $a; Klick 'Starten'

@@ -111,6 +111,8 @@ eintraege:
     grund: Woher der ausstehende Neustart kommt. Ob einer aussteht, prüft SYS-003
   - pfad: zustand/ArbeitsspeicherMB
     grund: Ausstattung ohne Sollwert. Steht im Vergleich der Worker und beim Befund zu knappem Speicher
+  - pfad: zustand/Richtlinien
+    grund: Kennung der angewendeten Gruppenrichtlinien. Steht bei Befunden zu Defender und FSLogix unter «Wirkt auf»
   - pfad: zustand/GelesenAm
     grund: Zeitpunkt des Lesens, steht beim Befund
 

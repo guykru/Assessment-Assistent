@@ -86,6 +86,32 @@ public sealed class HerkunftTests
         Assert.Equal(["Ausschlüsse"], Befund("DEF-003", Worker("W1", new { ExclusionPath = @"C:\Temp" }), Gpo(("Ausschlüsse", [Ort + @"Exclusions\Paths"]))).Herkunft!.Gruppenrichtlinien);
     }
 
+    private const string Basis = "10000000-0000-0000-0000-000000000000", Probe = "20000000-0000-0000-0000-000000000000";
+    private static SystemDaten GpoMitId(params (string Id, string Name)[] richtlinien) =>
+        System("SRV-V01", "Verwaltungsserver", ("gpo", new { Richtlinien = richtlinien.Select(r => new { r.Id, r.Name, Werte = new[] { Ort + @"Real-Time Protection\DisableBehaviorMonitoring" } }), Lueckenhaft = false }));
+    private static SystemDaten Mit(string name, object? richtlinien) => System(name, "Worker",
+        ("defender", new { Zustand = new { AMRunningMode = "Normal" }, Einstellungen = OhneVerhalten, Herkunft = new { Richtlinie = Array.Empty<string>(), Mdm = Array.Empty<string>() } }), ("zustand", new { Richtlinien = richtlinien }));
+    private static string Wirkung(Ergebnis e) => e.Herkunft!.Wirkung is not { } w ? "keine Angabe" : string.Join(" | ", w.Select(r => $"{r.Name}: {string.Join(",", r.Systeme)}; {string.Join(",", r.Unbekannt)}"));
+
+    [Fact]
+    public void Wirkung_nach_Kennung()
+    {
+        var gpo = GpoMitId((Probe, "Worker"), (Basis, "Worker"));
+        Assert.Equal("Worker: W1,W2;  | Worker: ; ", Wirkung(Befund("DEF-008", Mit("W1", new[] { Basis.ToUpperInvariant() }), Mit("W2", Basis), gpo)));
+        // Ein System ohne Angabe ist nie «wirkt nicht»
+        Assert.Equal("Basis: W1; W2", Wirkung(Befund("DEF-008", Mit("W1", new[] { Basis }), Mit("W2", null), GpoMitId((Basis, "Basis")))));
+    }
+
+    [Fact]
+    public void Ohne_Angaben_bleibt_die_Wirkung_offen()
+    {
+        var gpo = GpoMitId((Basis, "Basis"));
+        Assert.Equal("keine Angabe", Wirkung(Befund("DEF-008", Worker("W1", OhneVerhalten), gpo)));
+        Assert.Equal("keine Angabe", Wirkung(Befund("DEF-008", Mit("W1", null), gpo)));
+        Assert.Equal("keine Angabe", Wirkung(Befund("DEF-008", Mit("W1", new[] { Basis }), Gpo(("Alt", [Ort + @"Real-Time Protection\DisableBehaviorMonitoring"])))));
+        Assert.Equal("keine Angabe", Wirkung(Befund("DEF-008", Mit("W1", new[] { Basis }))));
+    }
+
     [Fact]
     public void Fslogix_ist_offen_oder_Standard()
     {

@@ -111,6 +111,15 @@ Ohne Fenster
   Sammler-starten.cmd -Textmodus -Modus EntraId
   Mit -OhneActiveDirectory bleibt Active Directory ungelesen, mit -Gruppenrichtlinien
   werden auch die Gruppenrichtlinien gelesen.
+  Mit -VorabPruefen prüft der Sammler zuerst, was erreichbar ist.
+
+Vorab prüfen, freiwillig
+  Im Modus «Verwaltungsserver» zeigt «Vorab prüfen», welche Systeme antworten, wo Ihr Konto
+  nicht Administrator ist und ob Delivery Controller, Freigabe, Active Directory und
+  Gruppenrichtlinien erreichbar sind. Die Prüfung liest keine Einstellungen und schreibt
+  keine Datei. Auf den Systemen entstehen Einträge wie bei jeder Anmeldung. Protokolliert
+  Windows dort Skripte, steht auch der Text des Sammlers darin.
+  Antwortet ein System nicht, schickt ihm der Sammler einen Ping, auch beim Lesen.
 
 Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort
@@ -122,8 +131,12 @@ Weitere Worker
 
 Gruppenrichtlinien, nur auf Wunsch
   Der Sammler liest sie nur, wenn Sie den Punkt wählen. Die App von fleXunite nennt damit,
-  welche Richtlinie eine Einstellung von Defender oder FSLogix setzt. Bekannte Kennwort- und Namensfelder und Ordner in Pfaden werden entfernt.
-  Namen von Richtlinien und Gruppen bleiben.
+  welche Richtlinie eine Einstellung von Defender oder FSLogix setzt. Ins ZIP kommen nur
+  Name und Kennung dieser Richtlinien und welche Werte sie setzen, nie der volle Bericht.
+
+Angewendete Gruppenrichtlinien, immer
+  Jedes gelesene System in einer Domäne nennt die Kennungen der Richtlinien, die Windows
+  auf den Computer angewendet hat. Namen stehen dort nicht.
 
 Gruppenrichtlinien in den Ereignissen, immer
   Der Sammler liest, wann ein System seine Richtlinien aktualisiert hat. Konnte Windows eine

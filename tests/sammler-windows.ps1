@@ -209,13 +209,26 @@ try {
     Save-Bild '12-dieser-server' 900 930
     (Get-Teil 'Dieser').IsChecked = $false
 
+    # Vorab-Prüfung: Ping echt, Ergebnis nachgestellt
+    Pruefe 'Vorab: Ping an diesen Rechner und an einen Namen ohne System' ((Test-Antwort 'localhost') -and -not (Test-Antwort 'gibt-es-nicht.muster.invalid'))
+    $lauf = ${function:Read-Vorab}
+    function Read-Vorab([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
+        $o = @($script:Vorab | Where-Object { $_.Feld -eq 'Systeme' })
+        foreach ($x in $script:Vorab) { Set-Vorab $x 'Bereit' '' }
+        Set-Vorab $o[0] 'Geht nicht' (Get-Vorabrat $script:WinrmZu); Set-Vorab $o[1] 'Geht nicht' (Get-Vorabrat 'Zugriff verweigert'); $null = & $Fortschritt; $true
+    }
+    (Get-Teil 'Geprueft').IsChecked = $true; Klick (Get-Teil 'VorabPruefen')
+    Pruefe "Vorab: Ergebnis mit echtem WPF: $((Get-Teil 'Titel').Text) $((Get-Teil 'Meldung').Text)" ((Get-Teil 'Titel').Text -eq 'Vorab geprüft: 2 Punkte sind offen' -and (Get-Teil 'Starten').Content -eq 'Trotzdem lesen')
+    Save-Bild '13-vorab-pruefung' 900 780
+    Klick (Get-Teil 'Zurueck'); Set-Item -Path function:Read-Vorab -Value $lauf
+
     # Der Lauf selbst ist nachgestellt: zuerst ein Stand unterwegs, dann das Ergebnis
     function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
         $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}; $script:Rest = ''; $script:Arbeitsplaetze = 0; $script:Unbekannte = 0
         $script:Ziele = @(foreach ($s in $Auftrag.Systeme) { @{ Name = $s.Name; Adresse = $s.Adresse; Rolle = $s.Rolle; Vermutung = $s.Rolle; Bestaetigt = $true; Stand = 'Wartet'; Detail = ''; Seit = Get-Date; Fertig = $false; Fehlt = $false } })
         $z = $script:Ziele
         foreach ($i in 0..2) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = '8 von 8 Bereichen'; $z[$i].Fertig = $true }
-        $z[3].Stand = 'Nicht gelesen'; $z[3].Detail = Get-Zielgrund 'CannotConnect,PSSessionStateBroken'; $z[3].Fertig = $true; $z[3].Fehlt = $true
+        $z[3].Stand = 'Nicht gelesen'; $z[3].Detail = $script:WinrmZu; $z[3].Fertig = $true; $z[3].Fehlt = $true
         foreach ($i in 4..7) { $z[$i].Stand = 'Liest'; $z[$i].Seit = (Get-Date).AddSeconds(-(75, 65, 25, 12)[$i - 4]) }
         $script:Bereich = 'ziele'; Send-Fortschritt 'Liest'; Save-Bild '9-waehrend-des-lesens'
         foreach ($i in 4..7) { $z[$i].Stand = 'Gelesen'; $z[$i].Detail = $(if ($i -lt 6) { '8 von 8 Bereichen' } else { '4 von 4 Bereichen' }); $z[$i].Fertig = $true }

@@ -17,7 +17,7 @@ public sealed record ZipInhalt(string Sha256, string Modus, DateTime Beginn, int
 /// </summary>
 public static class SammlerZip
 {
-    /// <summary>Entpackt, in Bytes. Das grösste, was der Sammler schreibt, sind Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
+    /// <summary>Entpackt, in Bytes. Das grösste, was Sammler bis 1.16 schrieben, waren Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
     public const int GroessteDatei = 64_000_000;
 
     private const int Format = 3;
