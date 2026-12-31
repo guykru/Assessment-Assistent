@@ -1049,12 +1049,16 @@ async function durchlauf(page, app) {
   assert.match(await befundkarte.innerText(), /Betroffen: 5 Worker.*, 1 Server \(FILES01\) von 7 geprüften Systemen/);
   // Herkunft: auf den Workern eine Richtlinie, auf dem Server von Hand
   await befundkarte.getByText('Nicht überall gleich').waitFor();
-  await befundkarte.getByText('Die Gruppenrichtlinie «Muster Worker Basis» setzt diese Einstellung.').waitFor();
-  await befundkarte.getByText(/Ob sie auf diesen Systemen wirkt, ist nicht gelesen\./).waitFor();
+  await befundkarte.getByText('Ändern Sie «Muster Worker Basis». Windows hat sie auf 5 betroffenen Systemen angewendet.').waitFor();
+  const wirkung = befundkarte.getByRole('table', { name: 'Gruppenrichtlinien' });
+  assert.match(await wirkung.getByRole('row').nth(1).innerText(), /^Muster Worker Basis\s+CTX-W001 bis CTX-W005$/);
+  assert.match(await wirkung.getByRole('row').nth(2).innerText(), /^Muster Worker Test\s+keinem betroffenen System$/);
+  await wirkung.scrollIntoViewIfNeeded();
+  await bild('demo-richtlinie');
   assert.match(await systemvergleich.getByRole('row').nth(1).innerText(), /^CTX-W001 bis CTX-W005\s+Worker\s+C:\\Temp\s+Richtlinie$/);
   assert.match(await systemvergleich.getByRole('row').nth(2).innerText(), /^FILES01\s+Server\s+C:\\Temp\s+lokal$/);
   assert.match(await systemvergleich.getByRole('row').nth(3).innerText(), /^PRINT01\s+Server\s+leer/, 'Abweichende Systeme stehen oben');
-  await befundkarte.getByText('Auf CTX-W001 mit «gpresult /h» bestätigen, dass «Muster Worker Basis» wirkt.').waitFor();
+  await befundkarte.getByText('Die Gruppenrichtlinie «Muster Worker Basis» anpassen, nicht den einzelnen Wert auf dem System.').waitFor();
   for (const t of ['Nächste Schritte', 'Risiko der Änderung', 'Danach prüfen', 'Warum wichtig']) await befundkarte.getByRole('heading', { level: 3, name: t }).waitFor();
   await befundkarte.getByText('(Get-MpPreference).ExclusionPath').waitFor();
   await text('Sortiert nach Schwere, Aufwand und Anzahl Systeme');
@@ -1066,7 +1070,7 @@ async function durchlauf(page, app) {
   const ausRegel = befundkarte.locator('details').filter({ hasText: 'Schritte aus der Regel' });
   assert.equal(await ausRegel.evaluate(d => d.open), false);
   await ausRegel.locator('summary').click();
-  await ausRegel.getByText('Auf CTX-W001 mit «gpresult /h» bestätigen, dass «Muster Worker Basis» wirkt.').waitFor();
+  await ausRegel.getByText('Die Gruppenrichtlinie «Muster Worker Basis» anpassen, nicht den einzelnen Wert auf dem System.').waitFor();
   await page.unroute(/\/akten\/\d+\/befunde$/, eigene);
   await page.reload();
   await befundkarte.getByText('Nicht überall gleich').waitFor();

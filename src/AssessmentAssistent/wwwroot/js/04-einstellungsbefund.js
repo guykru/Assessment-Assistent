@@ -74,7 +74,8 @@ function herkunftskasten(x) {
   const nichtAngekommen = arten.every(a => a === 'Standard' || a === 'Lokal') && k.gruppenrichtlinien.length > 0;
   const hinweise = [...k.orte.map(o => satz[o.art](o)),
     arten.includes('Richtlinie') && arten.includes('Mdm') && ['keiner', 'Setzen beide denselben Wert, hat die Gruppenrichtlinie laut Microsoft Vorrang vor Intune.'],
-    ...(nichtAngekommen && !wirksame(k).length ? [['offen', `${gpoName(k.gruppenrichtlinien, 'setzen diese Einstellung, sind', 'setzt diese Einstellung, ist')} auf diesen Systemen aber nicht angekommen.`]]
+    ...(nichtAngekommen && wirksame(k).length ? [['offen', `${gpoName(wirksame(k).map(w => w.name), 'sind', 'ist')} laut Windows angewendet, der Wert stammt aber nicht daraus. Mit «gpresult /h» nachsehen.`]]
+      : nichtAngekommen ? [['offen', `${gpoName(k.gruppenrichtlinien, 'setzen diese Einstellung, sind', 'setzt diese Einstellung, ist')} auf diesen Systemen aber nicht angekommen.`]]
       : nurAlt && !k.gruppenrichtlinien.length ? [] : gruppenrichtlinien(k, arten.includes('Richtlinie') && !office && AUCH_RICHTLINIE)),
     k.bleibtStehen && ['offen', 'Der Wert kann auch von einer früheren Richtlinie stammen. Laut Microsoft bleibt er stehen, wenn sie entfernt wird.']];
   const eindeutig = hinweise.filter(z => z && z[1] !== `${titel}.`);
@@ -121,7 +122,7 @@ function kontenansicht(x, b) {
 function ersterSchritt(x) {
   const k = x.herkunft, ort = k?.orte.find(o => ['Richtlinie', 'Offen'].includes(o.art));
   const da = k ? wirksame(k) : [];
-  if (da.length === 1) return [`Die Gruppenrichtlinie «${da[0].name}» anpassen, nicht den einzelnen Wert auf dem System.`];
+  if (ort && da.length === 1) return [`Die Gruppenrichtlinie «${da[0].name}» anpassen, nicht den einzelnen Wert auf dem System.`];
   if (k?.wirkung && !da.length && !k.wirkung[0].unbekannt.length) return false;
   return ort && k.gruppenrichtlinien.length > 0 && [`Auf ${ort.systeme[0]} mit «gpresult /h» bestätigen, dass ${guillemets(k.gruppenrichtlinien)} ${k.gruppenrichtlinien.length === 1 ? 'wirkt' : 'wirken'}.`];
 }
