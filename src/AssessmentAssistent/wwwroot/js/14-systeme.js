@@ -30,7 +30,7 @@ function ereigniskarte(s, id) {
     s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
       h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
       : h('p', { class: 'meldung' }, s.ruhig),
-    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} nicht prüfbar`)),
+    s.nichtPruefbar > 0 && h('p', { class: 'klein' }, h('a', { href: befundadresse(id, { bereich: 'ereignis', status: 'NichtPruefbar' }) }, `${anzahl(s.nichtPruefbar, 'Regel', 'Regeln')} zu Workern nicht prüfbar`)),
     h('p', { class: 'leise klein meldung' }, `${schwellentext(s.schwellen)}, Erfahrungswert fleXunite`));
 }
 

@@ -200,7 +200,7 @@ public sealed class BearbeitungenTests : IDisposable
             var alle = await c.GetFromJsonAsync<JsonElement>(basis + "/befunde");
             Assert.Equal("Eigener Titel", alle.GetProperty("befunde")[0].GetProperty("titel").GetString());
             Assert.Equal(["DEF-003"], alle.GetProperty("auswahl").EnumerateArray().Select(e => e.GetString()));
-            Assert.Equal(["DEF-001", "DEF-003", "DEF-004"], alle.GetProperty("vorschlag").EnumerateArray().Select(e => e.GetString()));
+            Assert.Equal(["DEF-003", "DEF-001", "DEF-004"], alle.GetProperty("vorschlag").EnumerateArray().Select(e => e.GetString()));
             var akzeptiert = await c.GetFromJsonAsync<JsonElement>(basis + "/befunde?akzeptiert=true");
             Assert.Equal("DEF-002", Assert.Single(akzeptiert.GetProperty("befunde").EnumerateArray()).GetProperty("regel").GetProperty("id").GetString());
             Assert.Equal(3, (await c.GetFromJsonAsync<JsonElement>(basis + "/befunde?bereich=defender&akzeptiert=false")).GetProperty("befunde").GetArrayLength());

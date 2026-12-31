@@ -61,10 +61,10 @@ public static class DemoDaten
             foreach (var zip in kunde.Zips) importe.Importieren(id, SammlerZip.Lesen(Baue(zip)), ersetzen: false);
             if (akten.Hole(id).Stand == Aktenstand.ImportOffen) continue;
 
-            var ergebnisse = bewertungen.Bewerten(id, Regeln()).Ergebnisse;
+            bewertungen.Bewerten(id, Regeln());
             foreach (var (regelId, weil) in kunde.Akzeptiert ?? []) bearbeitungen.Akzeptieren(id, regelId, weil);
             if (kunde.VorschlagWaehlen)
-                bearbeitungen.Waehlen(id, [.. Bewerter.Vorschlag(ergebnisse, (kunde.Akzeptiert ?? []).Keys.ToHashSet()).Select(e => e.Regel.Id)]);
+                bearbeitungen.Waehlen(id, Aufgaben.Vorschlag(Aufgaben.Aus(bearbeitungen.Befunde(id), Regeln().Listen!.Aufgaben)));
             if (kunde.KiHinweise is { } hinweise)
                 demo.Schreiben(v =>
                 {

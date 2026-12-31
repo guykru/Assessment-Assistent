@@ -15,7 +15,7 @@ public sealed class ZusammenhangTests
         private string? _start;
         private string[] _doppelt = [];
         private object? _laeufe;
-        private static string[] Zeiten(string[] uhrzeiten) => [.. uhrzeiten.Select(u => $"2026-12-26T{(u.Length == 5 ? u + ":00" : u)}")];
+        private static string[] Zeiten(string[] uhrzeiten) => [.. uhrzeiten.Select(u => u.Contains('T') ? u : $"2026-12-26T{(u.Length == 5 ? u + ":00" : u)}")];
 
         public Worker Am(string quelle, int id, string[] um, string programm = "", string code = "", string grund = "", string fund = "", string einstufung = "", int? anzahl = null)
         {
@@ -31,7 +31,7 @@ public sealed class ZusammenhangTests
         public Worker Doppelt(string stunde) { _doppelt = [$"2026-12-26T{stunde}:00:00"]; return this; }
 
         /// <summary>Aktualisierungen der Richtlinien, neuste zuerst.</summary>
-        public Worker Aktualisiert(params string[] um) { _laeufe = new { Gelesen = true, Grund = "", AeltesterEintrag = "2026-12-26T00:00:00", Zeitpunkte = Zeiten(um).Reverse() }; return this; }
+        public Worker Aktualisiert(params string[] um) { _laeufe = new { Gelesen = true, Grund = "", AeltesterEintrag = um[0].Contains('T') ? um[0] : "2026-12-26T00:00:00", Zeitpunkte = Zeiten(um).Reverse() }; return this; }
 
         public SystemDaten Daten()
         {
@@ -82,6 +82,30 @@ public sealed class ZusammenhangTests
         if (e.Auffaellig is not { Count: > 0 }) e = Ergebnis("EVT-001", W(1).Aktualisiert(Laeufe).Am("Application Error", 1000, Danach, "OUTLOOK.EXE", anzahl: 12));
         Assert.Contains(Musterart.Richtlinien, Assert.Single(e.Auffaellig!).Muster!.Select(m => m.Art));
         Assert.Null(e.Zusammenhang?.Richtlinien);
+    }
+
+    /// <summary>Ein ZIP mit unsinnigen Zeiten darf den Import nicht abbrechen.</summary>
+    [Theory]
+    [InlineData("9999-12-31T")]
+    [InlineData("0001-01-01T")]
+    public void Zeiten_am_Rand_des_Kalenders(string tag)
+    {
+        string[] laeufe = [.. new[] { "00:00:00", "08:00:00", "16:00:00", "23:30:00" }.Select(z => tag + z)];
+        if (tag[0] == '0') laeufe = [.. laeufe[..1], "0001-01-01T00:31:00", "0001-01-01T01:02:00"];
+        var danach = laeufe.Select(z => z[..^2] + "20").ToArray();
+        Assert.NotNull(Ergebnis("EVT-022", W(1).Aktualisiert(laeufe).Am(Dienste, 7034, danach, "Beispieldienst", anzahl: 12)).Zusammenhang!.Richtlinien);
+    }
+
+    /// <summary>«alle rund 90 Minuten» gilt nur, wenn es für jeden genannten Dienst stimmt.</summary>
+    [Fact]
+    public void Abstand_nur_wenn_alle_Dienste_denselben_haben()
+    {
+        string[] gross = [.. new[] { "2026-12-26T00:00", "2026-12-26T10:00", "2026-12-26T20:00", "2026-12-27T06:00", "2026-12-27T16:00", "2026-12-28T02:00" }.Select(z => z + ":00")];
+        string[] klein = [.. Enumerable.Range(0, 7).Select(i => new DateTime(2026, 12, 29, 5, 0, 0).AddMinutes(90 * i).ToString("s"))];
+        string[] laeufe = [.. gross, .. klein];
+        int Minuten(string[] zweiter) => Ergebnis("EVT-022", W(1).Aktualisiert(laeufe).Am(Dienste, 7034, klein, "Dienst A", anzahl: 12).Am(Dienste, 7034, zweiter, "Dienst B", anzahl: 11)).Zusammenhang!.Richtlinien!.Minuten;
+        Assert.Equal(90, Minuten(klein));
+        Assert.Equal(0, Minuten(gross));
     }
 
     [Fact]

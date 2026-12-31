@@ -2,10 +2,11 @@ id: EVT-022
 titel: Dienst unerwartet beendet
 bereich: ereignis
 gilt_fuer: citrix-worker
-ereignis: Service Control Manager/7034
+# 7031 meldet denselben Ausfall, wenn Windows danach eine Massnahme ausführt: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-R2-and-2008/cc756337(v=ws.10)
+ereignis: [Service Control Manager/7031, Service Control Manager/7034]
 ab: schwelle
 schwere: hoch
-begruendung: Der Dienst fehlt, und Windows hat keine Massnahme ausgeführt.
+begruendung: Der Dienst fiel aus. Windows startet ihn nur neu, wenn das in seinen Eigenschaften so eingestellt ist.
 massnahme: Den Dienst untersuchen und in seinen Eigenschaften unter «Wiederherstellung» festlegen, was bei einem Fehler geschieht.
 quelle: https://learn.microsoft.com/en-us/previous-versions/windows/it-pro/windows-server-2008-r2-and-2008/dd349369(v=ws.10)
 stand_der_quelle: 2026-12-07

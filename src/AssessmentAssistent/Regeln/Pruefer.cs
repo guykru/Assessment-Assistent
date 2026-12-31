@@ -24,7 +24,7 @@ public static partial class Pruefer
     /// <summary>So schreibt es der Sammler, siehe «Read-FSLogix» in sammler/Sammler.ps1.</summary>
     internal const string FslogixFehlt = "FSLogix nicht installiert";
 
-    internal const string VoraussetzungOffen = "Voraussetzung nicht prüfbar: ", EinstellungNichtLesbar = "Einstellung war nicht lesbar";
+    internal const string VoraussetzungOffen = "Voraussetzung nicht prüfbar: ", EinstellungNichtLesbar = "Einstellung war nicht lesbar", NichtGesetzt = "Einstellung ist nicht gesetzt";
 
     /// <summary>Was unter den Pfaden einer Bedingung steht. Mit Grund: Es ist keine Aussage möglich.</summary>
     private readonly record struct Fund(JsonElement? Wert, string? Grund);
@@ -69,7 +69,7 @@ public static partial class Pruefer
         if (fund.Wert is { } unklar && Finde(unklar, ["Offen"]) is { ValueKind: JsonValueKind.String } offen) return (Status.NichtPruefbar, "", offen.GetString()!);
         if (fund.Wert is { } wert) return Vergleiche(b, wert, Anzeige(wert));
         if (b.Vergleich is Vergleich.Fehlt or Vergleich.FehltMuster or Vergleich.NurMuster) return (Status.Erfuellt, "nicht gesetzt", "");
-        if (standard is null) return (Status.NichtPruefbar, "nicht gesetzt", "Einstellung ist nicht gesetzt");
+        if (standard is null) return (Status.NichtPruefbar, "nicht gesetzt", NichtGesetzt);
         return Vergleiche(b, JsonSerializer.SerializeToElement(standard), $"nicht gesetzt, Standard {standard}");
     }
 

@@ -129,7 +129,7 @@ Pruefe 'Defender: Stufen der ASR-Regeln als Zahlen' ((Json $d.Daten) -match '"At
 Pruefe 'Defender: gelesen, ohne ComputerID und Benutzernamen' ($d.Status -eq 'gelesen' -and $d.Anzahl -eq 7 -and (Json $d.Daten) -notmatch 'GEHEIM|erika|CimClass')
 Pruefe 'Defender: Ausschluss bleibt Liste' ((Json $d.Daten) -match '"ExclusionPath":\["C:\\\\Users\\\\\[Benutzer\]')
 $h = $d.Daten.Herkunft
-Pruefe 'Herkunft: Namen aus Richtlinie und Intune, ohne Werte' ((Json $h.Richtlinie) -eq '["PUAProtection","Exclusions\\Paths","Real-Time Protection\\DisableBehaviorMonitoring"]' -and @($h.Mdm) -contains 'AllowCloudProtection' -and @($h.Mdm) -contains 'AttackSurfaceReductionRules\56A863A9-875E-4185-98A7-B882C64B5CE5' -and (Json $h) -notmatch 'GEHEIM|erika')
+Pruefe 'Herkunft: Namen aus Richtlinie und Intune, ohne Werte' ((Json $h.Richtlinie) -eq '["PUAProtection","Exclusions\\Paths","Real-Time Protection\\DisableBehaviorMonitoring","Windows Defender Exploit Guard\\Controlled Folder Access\\ProtectedFolders"]' -and @($h.Mdm) -contains 'AllowCloudProtection' -and @($h.Mdm) -contains 'AttackSurfaceReductionRules\56A863A9-875E-4185-98A7-B882C64B5CE5' -and (Json $h) -notmatch 'GEHEIM|erika')
 Pruefe 'Herkunft: Ausschlüsse heissen wie unter Einstellungen' ((Json $h.AusschluesseRichtlinie) -match '^\["C:\\\\Beispiel","C:\\\\Users\\\\\[Benutzer\]' -and @($h.AusschluesseRichtlinie) -contains $d.Daten.Einstellungen.ExclusionPath[0] -and (Json $h.AusschluesseMdm) -eq '["lib","obj"]')
 Set-Lage @{ OhneRichtlinie = $true }; $h = (Read-Defender).Daten.Herkunft
 Pruefe 'Herkunft: ohne Richtlinie leere Listen' ((Json $h) -eq '{"Richtlinie":[],"Mdm":[],"AusschluesseRichtlinie":[],"AusschluesseMdm":[]}')
@@ -142,6 +142,8 @@ Set-Lage @{ OrdnerVerborgen = $true }; $d = Read-Defender
 Pruefe 'Defender: ein anderes verborgenes Feld ist keine Lücke bei den Ausschlüssen' ($d.Status -eq 'gelesen' -and -not $d.Grund -and (@($d.NichtLesbar) -join ',') -eq 'Einstellungen/ControlledFolderAccessDefaultProtectedFolders' -and (Json $d.Daten) -match 'ExclusionPath' -and (Json $d.Daten) -notmatch 'N/A')
 Set-Lage @{ ZustandAus = $true }; $d = Read-Defender
 Pruefe 'Defender: nur der Zustand fehlt' ($d.Status -eq 'teilweise' -and @($d.NichtLesbar) -contains 'Zustand' -and $d.Daten.Einstellungen)
+Set-Lage @{ ZustandAus = $true; Admin = $false }; $d = Read-Defender; $s = $d.Grund -split '\. '
+Pruefe 'Defender: Gründe stehen in der Reihenfolge der fehlenden Teile' ((@($d.NichtLesbar) -join ',') -eq 'Einstellungen/ExclusionPath,Zustand' -and $s.Count -eq 2 -and $s[0] -like 'Ausschlüsse fehlen*')
 Set-Lage @{ DefenderAus = $true }; $d = Read-Defender
 Pruefe 'Defender aus: nicht gelesen' ($d.Status -eq 'nicht gelesen' -and $d.Grund -match 'Defender-Dienst' -and -not $d.Daten)
 
@@ -254,6 +256,8 @@ function Einstellung([string]$Quelle) { @($x.Gruppen | Where-Object { $_.Quelle 
 Gleich 'Einstellung aus Richtlinie: Bereich, Code, Art und Richtlinie, nie die Einstellung' (Einstellung 'Group Policy Drive Maps') '4098|Warnung|Drive Maps|0x80070005|Benutzer|Muster Laufwerke|1'
 Gleich 'Einstellung aus Richtlinie: unbekannter Code bleibt leer' (Einstellung 'Group Policy Files') '4098|Warnung|Files||Computer|Muster Dateien|0'
 Gleich 'Einstellung aus Richtlinie: ohne Kennung kein Name' (Einstellung 'Group Policy Printers') '4098|Warnung|Printers|0x800706BA|Benutzer||0'
+Gleich 'Einstellung aus Richtlinie: 8192 und 8194 zählen nur mit dem Bereich' (((Einstellung 'Group Policy Shortcuts') -split ' ; ' | Sort-Object) -join ' ; ') '8192|Warnung|Shortcuts||||0 ; 8194|Warnung|Shortcuts||||1'
+Pruefe 'Ereignis 8194 einer anderen Quelle ist keine Richtlinie' (@($x.Weitere | Where-Object { $_.Id -eq 8194 -and $_.Quelle -eq 'VSS' }).Count -eq 1 -and @($x.Gruppen | Where-Object { $_.Quelle -eq 'VSS' }).Count -eq 0)
 Pruefe 'Einstellungen aus Richtlinien: 21 Quellen gelesen, eine fremde Quelle zählt unter «Weitere»' (@($x.Quellen | Where-Object { $_.Quelle -like 'Group Policy *' -and $_.Gelesen -and $_.Ids -contains 4098 }).Count -eq 21 -and
     @($x.Weitere | Where-Object { $_.Id -eq 4098 }).Count -eq 1 -and @($x.Weitere | Where-Object { $_.Id -eq 4098 })[0].Quelle -eq 'Fremde Quelle')
 $l = $x.Richtlinienlaeufe
@@ -304,6 +308,13 @@ Set-Lage @{ LueckeVorStart = $true }; $x = (Read-Ereignis 14 '').Daten; $a = (Re
 Pruefe 'Worker ohne dauerhafte Festplatte: gelesen nur seit dem letzten Start' ($x.Protokolle[0].TageGelesen -ge 1.2 -and $x.Protokolle[0].TageGelesen -le 1.3 -and $x.Protokolle[0].SeitStart -and $a.TageGelesen -le 1.3)
 Set-Lage @{ LueckeVorStart = $true; Abstuerze = 40 }; $x = (Read-Ereignis 14 '').Daten; $g = @(Gruppe 1000)[0]; $p = @{}; foreach ($n in $x.Protokolle) { $p[$n.Name] = $n.VorStart }
 Pruefe 'Ereignisse aus dem Abbild zählen nicht mit, stehen aber da' ($g.Anzahl -eq 30 -and $p['Application'] -eq 10 -and $p['System'] -eq 0)
+function Luecke($Vorher, $Jetzt) { Set-Lage @{ LueckeVorStart = $true; Abstuerze = 40; NameVorher = $Vorher; NameJetzt = $Jetzt }; $x = (Read-Ereignis 14 '').Daten; "$(@(Gruppe 1000)[0].Anzahl) $($x.Protokolle[0].SeitStart) $($x.Protokolle[0].VorStart) $((Read-Anmeldung 14).Daten.TageGelesen -gt 2)" }
+Pruefe 'System war nur ausgeschaltet: gleicher Name, alles zählt' ((Luecke 'CTX-W001' 'CTX-W001') -eq '40 False 0 True')
+Pruefe 'Gleicher Name in anderer Schreibweise, mit und ohne Domäne' ((Luecke 'CTX-W001' 'ctx-w001.firma.test') -eq '40 False 0 True')
+Pruefe 'Abbild: anderer Name, zählt erst ab dem Start' ((Luecke 'CTX-MASTER' 'CTX-W001') -eq '30 True 10 False')
+Pruefe 'Name nicht lesbar: zählt erst ab dem Start' ((Luecke $null 'CTX-W001') -eq '30 True 10 False' -and (Luecke 'CTX-W001' $null) -eq '30 True 10 False')
+Set-Lage @{ LueckeVorStart = $true; AlteWarnungen = 7 }; $x = (Read-Ereignis 14 '').Daten
+Pruefe 'Vor dem Start zählen auch weitere Warnungen und Fehler' (@($x.Protokolle | Where-Object { $_.Name -eq 'System' })[0].VorStart -eq 7 -and @($x.Weitere | Where-Object { $_.Quelle -eq 'Schannel' }).Count -eq 0)
 Set-Lage @{ LueckeVorStart = $true }
 $x = (Read-Ereignis 1 '').Daten
 Pruefe 'Lücke vor einem Start ausserhalb des Zeitraums zählt nicht' ($x.Protokolle[0].TageGelesen -eq 1 -and -not $x.Protokolle[0].SeitStart)
@@ -363,7 +374,7 @@ $g = Gpo @{}
 $xml = [xml](Get-Content -LiteralPath $g.Dateien[0].FullName -Raw -Encoding UTF8)
 Pruefe 'GPO: eine gültige XML-Datei pro Richtlinie, in UTF-8 und bereinigt' ($g.Status -eq 'gelesen' -and $g.Anzahl -eq 3 -and $g.Dateien.Count -eq 3 -and $xml.GPO.Name -like 'Härtung*' -and $xml.GPO.Properties.cpassword -eq '[entfernt]')
 $r = Json $g.Daten
-Pruefe 'GPO: Werte zu Defender und FSLogix, nur Namen' ($r -eq '{"Richtlinien":[{"Name":"GPO 1","Werte":["SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\PUAProtection","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet\\SpynetReporting"]},{"Name":"GPO 3","Werte":["SOFTWARE\\FSLogix\\Profiles\\LockedRetryCount"]}]}')
+Pruefe 'GPO: Werte zu Defender und FSLogix, nur Namen' ($r -eq '{"Richtlinien":[{"Name":"GPO 1","Werte":["SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\PUAProtection","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet\\SpynetReporting","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\ASR\\ASROnlyExclusions","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Controlled Folder Access\\AllowedApplications"]},{"Name":"GPO 3","Werte":["SOFTWARE\\FSLogix\\Profiles\\LockedRetryCount","SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Windows Defender Exploit Guard\\Controlled Folder Access\\ProtectedFolders"]}]}')
 $h = Gpo @{ GpoWerteGesperrt = $true }
 Pruefe 'GPO: Werte nicht lesbar ist eine Lücke, die Berichte bleiben' (-not $h.Daten -and @($h.NichtLesbar) -contains 'Richtlinien' -and $h.Dateien.Count -eq 3 -and $h.Status -eq 'teilweise' -and $h.Grund -match 'Einstellungen zu Defender und FSLogix')
 $g = Gpo @{ GpoGesperrt = $true }
@@ -751,7 +762,9 @@ foreach ($n in @('öffentlich', @('20.60.1.2')), @('keine', @()), @('gemischt', 
 Set-Lage @{ Dns = @{ $azure = @('10.1.2.3') } }
 Pruefe 'Netz: Azure Files über einen privaten Endpunkt ist erlaubt' (-not (Angabe '' "\\$azure\profile"))
 $v6 = @(@(@('10.1.2.3', '2001:db8::1'), $true), @(@('20.60.1.2', 'fd12::1'), $false), @(@('fd12::1', '2001:db8::1'), $false), @(@('fd12::1'), $true), @(@(), $false))
-Pruefe 'Öffentliche IPv6-Adresse neben einer privaten IPv4-Adresse: erlaubt, sonst nicht' (@($v6 | Where-Object { (Test-NurPrivat $_[0]) -ne $_[1] }).Count -eq 0)
+Pruefe 'Öffentliche IPv6-Adresse neben einer privaten IPv4-Adresse: in der eigenen Domäne erlaubt, sonst nicht' (@($v6 | Where-Object { (Test-NurPrivat $_[0] $true) -ne $_[1] }).Count -eq 0 -and -not (Test-NurPrivat $v6[0][0] $false) -and (Test-NurPrivat @('10.1.2.3') $false))
+Set-Lage @{ Dns = @{ 'files.fremd-beispiel.test' = @('10.0.0.5', '2001:db8::5'); 'files2.fremd-beispiel.test' = @('10.0.0.5'); 'fs01' = @('10.0.0.5', '2001:db8::5') } }
+Pruefe 'Freigabe ausserhalb der eigenen Domäne: jede Adresse muss privat sein' ((Get-Netzfehler 'files.fremd-beispiel.test' 'Freigabe') -match 'zeigt ins Internet' -and (Get-Netzfehler 'files2.fremd-beispiel.test' 'Freigabe') -eq '' -and (Get-Netzfehler 'fs01' 'Freigabe') -eq '')
 $kopf = (Get-Content -LiteralPath $skript -Raw -Encoding UTF8) -replace '(?s)^.*?Set-StrictMode -Version 1', ''
 Pruefe 'Anderes System: Zwischendatei von PowerShell ist aus, bevor ein Befehl gesucht wird' ($kopf -match "(?s)^\s*\`$ErrorActionPreference = 'Stop'\s+\`$script:Version = '[\d.]+'\s+(#[^\n]*\s+)*if \(\`$Modus -eq 'Ziel'\) \{ \`$env:PSModuleAnalysisCachePath = 'NUL' \}")
 Set-Lage @{ Dns = @{ 'v6srv' = @('10.1.2.3', '2001:db8::1') } }; Pruefe 'Server mit öffentlicher IPv6-Adresse wird gelesen' ((Get-Netzfehler 'v6srv' 'Worker') -eq '' -and (Get-Zielhindernis 'v6srv') -eq '')

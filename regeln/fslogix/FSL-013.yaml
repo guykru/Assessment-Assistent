@@ -7,6 +7,8 @@ pfad:
   - fslogix/HKLM\SOFTWARE\FSLogix\ODFC/VolumeType
 vergleich: gleich
 sollwert: vhdx
+standardwert: vhd
+quelle_standard: https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings
 nur_wenn:
   pfad:
     - fslogix/HKLM\SOFTWARE\Policies\FSLogix\ODFC/Enabled
@@ -25,7 +27,7 @@ schritte:
   - 'Mit einem Testbenutzer ohne Container anmelden und prüfen, ob eine Datei mit der Endung VHDX entsteht.'
   - 'Bestehende VHD-Dateien getrennt umwandeln, wenn die Benutzer abgemeldet sind.'
 risiko: 'Bestehende Container bleiben VHD. Die Umwandlung braucht zusätzlichen Platz am Speicherort.'
-pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC | Select-Object VolumeType'
+pruefbefehl: 'Get-ItemProperty HKLM:\SOFTWARE\Policies\FSLogix\ODFC, HKLM:\SOFTWARE\FSLogix\ODFC -ErrorAction SilentlyContinue | Select-Object PSPath, VolumeType'
 aufwand: klein
 quelle: https://learn.microsoft.com/en-us/fslogix/how-to-configure-odfc-containers
 stand_der_quelle: 2026-11-09

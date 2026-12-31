@@ -1,11 +1,12 @@
 # Aufgaben, zu denen die App Befunde zusammenfasst. Reihenfolge der Schritte und Aufwand: Erfahrungswert fleXunite.
 # Jede Regel und jedes Produkt gehört zu genau einer Aufgabe, ein Test prüft das. Eine genaue Kennung geht vor «PRG-*».
+# «schritte_server» gilt statt «schritte», wenn nur gewöhnliche Server betroffen sind. DEMO-… sind Regeln des Demo-Modus.
 # «wendung» steht im Fazit: «4 davon behebt …». «aufwand» gilt nur, wenn kein Befund einen eigenen nennt.
 aufgaben:
   - id: programme
     titel: Programme aktualisieren
     wendung: ein Update der Programme
-    regeln: ["PRG-*", VER-005]
+    regeln: ["PRG-*", VER-005, DEMO-VER-001, DEMO-VER-002, DEMO-VER-003]
     schritte:
       - Klären, welche der Programme auf den Systemen noch nötig sind. Was niemand braucht, entfernen.
       - Die übrigen Programme im Image oder auf einem System aktualisieren und mit einer Testgruppe prüfen.
@@ -87,12 +88,16 @@ aufgaben:
   - id: schadsoftware
     titel: Schadsoftware bereinigen
     wendung: das Bereinigen der Schadsoftware
-    regeln: [EVT-040, EVT-041, EVT-045, EVT-140, EVT-141, EVT-145]
+    regeln: [EVT-040, EVT-041, EVT-045, EVT-140, EVT-141, EVT-145, DEMO-EVT-009, DEMO-EVT-011]
     aufwand: mittel
     schritte:
       - Zuerst die Funde behandeln, die nicht bereinigt sind.
       - Betroffene Systeme vollständig prüfen und die Herkunft des Funds klären.
       - Betroffene Worker aus einem sauberen Image neu starten und danach neu lesen.
+    schritte_server:
+      - Zuerst die Funde behandeln, die nicht bereinigt sind.
+      - Betroffene Systeme vollständig prüfen und die Herkunft des Funds klären.
+      - Lässt sich der Fund nicht sicher bereinigen, den Server aus einer sauberen Sicherung wiederherstellen und danach neu lesen.
   - id: fslogix-format
     titel: Container auf VHDX umstellen
     regeln: [FSL-001, FSL-013]
@@ -185,7 +190,7 @@ aufgaben:
       - Nicht gebrauchte Anwendungen zuerst deaktivieren, Rechte der übrigen verkleinern.
   - id: abstuerze
     titel: Abstürze von Programmen klären
-    regeln: [EVT-001, EVT-002, EVT-101, EVT-102]
+    regeln: [EVT-001, EVT-002, EVT-101, EVT-102, DEMO-EVT-001]
     aufwand: mittel
     schritte:
       - Mit dem Programm beginnen, das auf den meisten Systemen abstürzt.
@@ -193,21 +198,21 @@ aufgaben:
       - Nach zwei Wochen neu lesen und die Anzahl vergleichen.
   - id: outlook
     titel: Add-ins in Outlook prüfen
-    regeln: [EVT-003, EVT-004]
+    regeln: [EVT-003, EVT-004, DEMO-EVT-002]
     aufwand: klein
     schritte:
       - Klären, ob die genannten Add-ins noch gebraucht werden.
       - Nötige Add-ins aktualisieren, die übrigen abschalten.
   - id: profile
     titel: Probleme mit Profilen klären
-    regeln: [EVT-011, EVT-012]
+    regeln: [EVT-011, EVT-012, DEMO-EVT-003]
     aufwand: mittel
     schritte:
       - Prüfen, ob dieselben Worker auch Fehler am Datenträger melden.
       - Das Programm suchen, das das Profil festhält, und mit einem Testbenutzer prüfen.
   - id: neustarts
     titel: Unerwartete Neustarts klären
-    regeln: [EVT-020, EVT-021, EVT-120, EVT-121]
+    regeln: [EVT-020, EVT-021, EVT-120, EVT-121, DEMO-EVT-004, DEMO-EVT-005, DEMO-EVT-012, DEMO-EVT-013]
     aufwand: mittel
     schritte:
       - Zeitpunkte mit Wartungen und Arbeiten am Hypervisor vergleichen.
@@ -215,14 +220,15 @@ aufgaben:
       - Treiber und Werkzeuge des Hypervisors aktualisieren und danach neu lesen.
   - id: dienste
     titel: Dienste prüfen
-    regeln: [EVT-022, EVT-023, EVT-027, EVT-122, EVT-123, EVT-127]
+    regeln: [EVT-022, EVT-023, EVT-027, EVT-122, EVT-123, EVT-127, DEMO-EVT-006, DEMO-EVT-015]
     aufwand: klein
     schritte:
+      - Im Befund die mögliche Ursache ansehen. Stoppt eine Gruppenrichtlinie den Dienst, zuerst diese berichtigen.
       - Klären, ob die genannten Dienste gebraucht werden.
       - Nötige Dienste nach dem Code im Befund beheben, die übrigen abschalten.
   - id: speicher
     titel: Speicherbedarf prüfen
-    regeln: [EVT-024, EVT-124]
+    regeln: [EVT-024, EVT-124, DEMO-EVT-010, DEMO-EVT-014]
     aufwand: mittel
     schritte:
       - Die grössten Verbraucher im Befund mit der Auslastung vergleichen.
@@ -235,23 +241,27 @@ aufgaben:
       - Prüfen, ob eine aktuelle Sicherung vorhanden ist.
       - Zustand von Speicher und Hypervisor zu den genannten Zeiten prüfen.
       - Das Dateisystem in einem Wartungsfenster prüfen, Worker aus dem Image neu aufbauen.
+    schritte_server:
+      - Prüfen, ob eine aktuelle Sicherung vorhanden ist.
+      - Zustand von Speicher und Hypervisor zu den genannten Zeiten prüfen.
+      - Das Dateisystem in einem Wartungsfenster prüfen und danach neu lesen.
   - id: domaene
     titel: Verbindung zur Domäne prüfen
-    regeln: [EVT-030, EVT-031, EVT-130, EVT-131]
+    regeln: [EVT-030, EVT-031, EVT-130, EVT-131, DEMO-EVT-007]
     aufwand: mittel
     schritte:
       - Prüfen, ob die Fehler kurz nach dem Start auftreten.
       - Namensauflösung und Erreichbarkeit der Domänencontroller auf einem betroffenen System prüfen.
   - id: richtlinien-einstellungen
     titel: Einstellungen aus Gruppenrichtlinien berichtigen
-    regeln: [EVT-032, EVT-132]
+    regeln: [EVT-032, EVT-132, DEMO-EVT-016]
     aufwand: mittel
     schritte:
       - Bereich, Richtlinie und Fehlercode im Befund ansehen.
       - Die Einstellung in der genannten Richtlinie berichtigen oder entfernen.
   - id: vda
     titel: Registrierung der VDA prüfen
-    regeln: [EVT-050, EVT-051]
+    regeln: [EVT-050, EVT-051, DEMO-EVT-008]
     aufwand: mittel
     schritte:
       - Prüfen, ob die Delivery Controller zu den genannten Zeiten erreichbar waren.

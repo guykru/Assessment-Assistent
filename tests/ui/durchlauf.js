@@ -333,10 +333,39 @@ async function durchlauf(page, app) {
   await klick('Weiter bearbeiten');
   assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
   await seite('Befunde');
+  // «Zurück» fragt ebenso
+  await page.evaluate(() => history.back());
+  await text('Änderungen verwerfen?');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
+  // «Neu bewerten» zeichnet die Seite neu und fragt deshalb auch
   await menue('Übersicht').click();
   await klick('Verwerfen');
   await titel('Wo stehen die Kunden?');
   await page.goBack();
+  await befunde().first().waitFor();
+  const bewertungen = [], veralte = async r => { const a = await r.fetch(); await r.fulfill({ response: a, json: { ...await a.json(), veraltet: 'Erfunden veraltet.' } }); };
+  const zaehleBewertung = a => { if (a.url().endsWith('/bewerten')) bewertungen.push(a.url()); };
+  page.on('request', zaehleBewertung);
+  await page.route(/\/akten\/\d+\/befunde$/, veralte);
+  await page.reload();
+  await klick('Text bearbeiten');
+  await page.getByLabel('Titel').fill('Angefangener Titel');
+  await klick('Neu bewerten');
+  await text('Änderungen verwerfen?');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Titel').inputValue(), 'Angefangener Titel');
+  assert.equal(bewertungen.length, 0);
+  await klick('Neu bewerten');
+  await Promise.all([page.waitForResponse(a => a.url().endsWith('/bewerten') && a.ok()), klick('Verwerfen')]);
+  await page.getByLabel('Titel').waitFor({ state: 'detached' });
+  await klick('Text bearbeiten');
+  await Promise.all([page.waitForResponse(a => a.url().endsWith('/bewerten') && a.ok()), klick('Neu bewerten')]); // Ohne Änderung keine Frage
+  await page.getByLabel('Titel').waitFor({ state: 'detached' });
+  assert.equal(bewertungen.length, 2);
+  await page.unroute(/\/akten\/\d+\/befunde$/, veralte);
+  page.off('request', zaehleBewertung);
+  await page.reload();
   await befunde().filter({ hasText: 'Erfundener Befund eins' }).click();
   await page.getByRole('heading', { level: 2, name: 'Erfundener Befund eins' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
   await klick('Text bearbeiten');
@@ -346,9 +375,33 @@ async function durchlauf(page, app) {
   await klick('Text bearbeiten');
   await page.getByLabel('Titel').fill('Eigener Titel & mehr');
   await page.getByLabel('Massnahme').fill('Eigene Massnahme.');
+  // Weiter bearbeiten, speichern: Einmal «Zurück» führt auf die Seite davor, nicht auf dieselbe
+  await menue('Übersicht').click();
+  await klick('Weiter bearbeiten');
   await klick('Speichern');
   await page.getByRole('heading', { level: 2, name: 'Eigener Titel & mehr' }).waitFor();
   await liste.getByText('Eigener Titel & mehr').waitFor();
+  const hier = page.url();
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(u => location.href !== u, hier);
+  await page.evaluate(() => history.forward());
+  await page.waitForURL(hier);
+  await liste.getByText('Eigener Titel & mehr').waitFor();
+
+  // Mit der Tastatur: Der Fokus bleibt, wo man war
+  const fokus = () => page.evaluate(() => { const e = document.activeElement; return [e.tagName, e.getAttribute('aria-label') ?? '', e.getAttribute('aria-current') ?? ''].join('|'); });
+  await befunde().nth(1).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelectorAll('.liste a')[1]?.getAttribute('aria-current') === 'true');
+  assert.equal(await fokus(), 'A||true');
+  await page.getByLabel('Schwere').focus();
+  await page.getByLabel('Schwere').selectOption({ label: 'hoch' });
+  await page.waitForURL(/schwere=Hoch/);
+  await page.waitForFunction(() => document.querySelector('select[aria-label=Schwere]')?.value === 'Hoch');
+  await page.waitForTimeout(200);
+  assert.equal(await fokus(), 'SELECT|Schwere|');
+  await page.getByLabel('Schwere').selectOption({ label: 'alle' });
+  await page.waitForFunction(() => document.querySelectorAll('.liste a').length === 3);
 
   // Akzeptieren braucht eine Begründung
   await befunde().filter({ hasText: 'Erfundener Befund drei' }).click();
@@ -972,6 +1025,7 @@ async function durchlauf(page, app) {
   await page.getByLabel('Begründung').fill('Erfunden.');
   await klick('Akzeptieren');
   await text('Bewusst akzeptiert: Erfunden.');
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'Nach dem Akzeptieren ist der Fokus noch auf der Seite');
   assert.equal(await defenderbefunde(), vorAkzeptieren - 1);
   await reiter('Befunde');
   await page.getByRole('link', { name: '1 bewusst akzeptiert' }).click();
@@ -1003,11 +1057,35 @@ async function durchlauf(page, app) {
   for (const t of ['Nächste Schritte', 'Risiko der Änderung', 'Danach prüfen', 'Warum wichtig']) await befundkarte.getByRole('heading', { level: 3, name: t }).waitFor();
   await befundkarte.getByText('(Get-MpPreference).ExclusionPath').waitFor();
   await text('Sortiert nach Schwere, Aufwand und Anzahl Systeme');
+  // Eine eigene Massnahme steht vorne, die Schritte der Regel klappen auf
+  const eigene = async r => { const a = await r.fetch(), j = await a.json(); await r.fulfill({ response: a, json: { ...j, befunde: j.befunde.map(x => ({ ...x, massnahme: 'Erfundene eigene Massnahme.' })) } }); };
+  await page.route(/\/akten\/\d+\/befunde$/, eigene);
+  await page.reload();
+  await befundkarte.getByText('Erfundene eigene Massnahme.').waitFor();
+  const ausRegel = befundkarte.locator('details').filter({ hasText: 'Schritte aus der Regel' });
+  assert.equal(await ausRegel.evaluate(d => d.open), false);
+  await ausRegel.locator('summary').click();
+  await ausRegel.getByText('Auf CTX-W001 mit «gpresult /h» bestätigen, dass «Muster Worker Basis» wirkt.').waitFor();
+  await page.unroute(/\/akten\/\d+\/befunde$/, eigene);
+  await page.reload();
+  await befundkarte.getByText('Nicht überall gleich').waitFor();
   // Innerhalb derselben Schwere steht der kleinere Aufwand vorne
   const reihe = (await befunde().allInnerTexts()).map(t => [['hoch', 'mittel', 'tief'].findIndex(s => new RegExp(`\\b${s}\\b`).test(t.split('\n')[1] ?? '')), ['klein', 'mittel', 'gross'].indexOf(/Aufwand (\w+)/.exec(t)?.[1] ?? 'mittel')]);
   assert.deepEqual(reihe, [...reihe].sort((a, b) => a[0] - b[0] || a[1] - b[1]));
+  const saetze = await page.evaluate(() => [...herkunftskasten({ regel: { bereich: 'defender', pruefung: { vergleich: 'Gleich' } },
+    herkunft: { orte: ['Richtlinie', 'Mdm', 'Lokal', 'Standard', 'Offen'].map(art => ({ art, systeme: ['CTX-W001'], eintraege: [] })), gruppenrichtlinien: [], richtlinienGelesen: true } }).querySelectorAll('li')].map(z => z.textContent.trim()));
+  assert.ok(saetze.length >= 5);
+  assert.deepEqual(saetze.filter(t => !/^[A-ZÄÖÜ]/.test(t)), [], 'Sätze zur Herkunft beginnen gross');
+  assert.match(await page.evaluate(() => ereigniskarte({ worker: 2, tageGewaehlt: 14, kuerzereWorker: 0, oben: [], ruhig: '', nichtPruefbar: 3, schwellen: { mindestensWorker: 3, mindestensAnzahl: 10 } }, 1).textContent), /3 Regeln zu Workern nicht prüfbar/);
   await bild('demo-befund-server');
   await schmal('demo-befund-server');
+  // Der lange Name aus der Registry bricht um
+  await page.getByLabel('Bereich').selectOption({ label: 'FSLogix' });
+  await befunde().first().waitFor();
+  await befundkarte.getByText('Technischer Name').click();
+  await page.setViewportSize({ width: 400, height: 800 });
+  assert.deepEqual(await page.evaluate(() => { const k = document.querySelector('.befund'); return [k.scrollWidth - k.clientWidth, Math.max(0, k.getBoundingClientRect().right - innerWidth)]; }), [0, 0], 'Befundkarte passt ins Fenster');
+  await schmal('demo-befund-technisch');
   await page.getByLabel('Bereich').selectOption({ label: 'Active Directory' });
   await befunde().filter({ hasText: 'Dienstprinzipalnamen' }).click();
   const namen = befundkarte.getByRole('table', { name: 'Betroffene Konten' });

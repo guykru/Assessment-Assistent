@@ -42,11 +42,11 @@ const AUCH_RICHTLINIE = 'Möglich sind auch Configuration Manager oder Defender 
 function herkunftskasten(x) {
   const k = x.herkunft;
   if (!k) return '';
-  const arten = k.orte.map(o => o.art), office = x.regel.bereich === 'fslogix', ausschluss = IST_AUSSCHLUSS(x.regel.pruefung), wo = o => aufzaehlung(namensreihen(o.systeme), 5), was = o => o.eintraege.length ? `${aufzaehlung(o.eintraege, 5)}: ` : '';
+  const arten = k.orte.map(o => o.art), office = x.regel.bereich === 'fslogix', ausschluss = IST_AUSSCHLUSS(x.regel.pruefung), wo = o => aufzaehlung(namensreihen(o.systeme), 5), auf = o => o.eintraege.length ? `${aufzaehlung(o.eintraege, 5)}: auf ${wo(o)}` : `Auf ${wo(o)}`;
   const satz = {
-    Richtlinie: o => ['', office ? `${wo(o)}: Der Wert steht am Ort für Richtlinien. Dort landet er auch, wenn ihn jemand nach Anleitung von Microsoft von Hand setzt.` : `${was(o)}auf ${wo(o)} per Richtlinie gesetzt.`],
-    Mdm: o => ['', `${was(o)}auf ${wo(o)} über Intune gesetzt. Möglich ist auch Configuration Manager mit Anbindung an Intune.`],
-    Lokal: o => ['', `${was(o)}auf ${wo(o)} setzt weder eine Richtlinie noch Intune den Wert. Er ist lokal eingestellt, zum Beispiel im Image oder mit PowerShell${ausschluss ? '' : ', oder Standard von Windows'}.`],
+    Richtlinie: o => ['', office ? `${wo(o)}: Der Wert steht am Ort für Richtlinien. Dort landet er auch, wenn ihn jemand nach Anleitung von Microsoft von Hand setzt.` : `${auf(o)} per Richtlinie gesetzt.`],
+    Mdm: o => ['', `${auf(o)} über Intune gesetzt. Möglich ist auch Configuration Manager mit Anbindung an Intune.`],
+    Lokal: o => ['', `${auf(o)} setzt weder eine Richtlinie noch Intune den Wert. Er ist lokal eingestellt, zum Beispiel im Image oder mit PowerShell${ausschluss ? '' : ', oder Standard von Windows'}.`],
     Standard: o => ['', `Auf ${wo(o)} ist nichts eingestellt. Es gilt der Standard des Herstellers.`],
     Offen: o => ['offen', office ? `${wo(o)}: Gruppenrichtlinie, Image und Handarbeit schreiben an denselben Ort. Woher der Wert kommt, ist dort nicht zu erkennen.` : `Auf ${wo(o)} ist keine Richtlinie gefunden. Wie diese Einstellung bei Intune heisst, ist nicht belegt.`],
     NichtGelesen: o => ['offen', `${wo(o)}: Dieser Stand sagt nicht, ob eine Richtlinie den Wert setzt. Mit Sammler 1.12 oder neuer neu lesen.`],
@@ -113,8 +113,8 @@ function schritteansicht(x) {
   const r = x.regel;
   if (!r.schritte?.length) return [h('h3', null, 'Massnahme'), h('p', null, x.massnahme)];
   const schritte = [...(ersterSchritt(x) || []), ...r.schritte];
-  return [h('h3', null, x.status === 'Abweichend' ? 'Nächste Schritte' : 'Falls es abweicht'), eigenerText(x) && h('p', null, x.massnahme), schrittliste(schritte),
-    h('p', { class: 'leise klein' }, `Was gilt: ${r.programm ? 'Hersteller' : r.erfahrungswert ? 'Microsoft, Grenze fleXunite' : 'Microsoft'}. Reihenfolge und Aufwand: Erfahrungswert fleXunite`),
+  const ausRegel = [schrittliste(schritte), h('p', { class: 'leise klein' }, `Was gilt: ${r.programm ? 'Hersteller' : r.erfahrungswert ? 'Microsoft, Grenze fleXunite' : 'Microsoft'}. Reihenfolge und Aufwand: Erfahrungswert fleXunite`)];
+  return [h('h3', null, x.status === 'Abweichend' ? 'Nächste Schritte' : 'Falls es abweicht'), eigenerText(x) ? [h('p', null, x.massnahme), h('details', null, h('summary', null, 'Schritte aus der Regel'), ausRegel)] : ausRegel,
     r.risiko && [h('h3', null, 'Risiko der Änderung'), h('p', null, r.risiko)],
     r.pruefbefehl && [h('h3', null, 'Danach prüfen'), h('p', null, h('code', { class: 'befehl' }, r.pruefbefehl)), h('p', { class: 'leise klein' }, 'Der Befehl liest nur.')]];
 }

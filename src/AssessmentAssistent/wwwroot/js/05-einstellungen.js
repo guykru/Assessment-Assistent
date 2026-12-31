@@ -82,7 +82,7 @@ async function seiteEinstellungen(frage) {
   const [demo, updates, sammler, schwellen, grenzwerte, ki, liste] = await Promise.all([api('demo'), api('updates'), api('sammler'), api('einstellungen/schwellen'), api('einstellungen/grenzwerte'), api('ki'), api('sicherheitsliste')]);
   const ort = h('div');
   // Nach dem Umschalten gibt es die offene Akte nicht mehr, deshalb immer zurück zur Startseite.
-  const schalte = was => async () => { await api('demo/' + was, 'POST'); history.replaceState(null, '', '#/'); location.reload(); };
+  const schalte = was => async () => { await api('demo/' + was, 'POST'); history.replaceState(history.state, '', '#/'); location.reload(); };
   const beenden = () => rueckfrage(ort, 'Demo-Modus beenden?', 'Alles, was in der Demo erfasst wurde, wird gelöscht.', 'Beenden', schalte('aus'), 'hell');
   const zurueck = () => rueckfrage(ort, 'Demo-Daten zurücksetzen?', 'Alles, was in der Demo erfasst wurde, wird durch den Anfangsstand ersetzt.', 'Zurücksetzen', schalte('zurueck'), 'hell');
   if (demo.aktiv && frage.has('beenden')) beenden();
