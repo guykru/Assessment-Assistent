@@ -84,11 +84,44 @@ Pruefe 'Zeitplan: Entfernen löscht Aufgabe und Datei, die ZIP bleiben' (-not $f
 
 # --- Datei von Hand verändert ---
 $null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; $gut = Get-Content -LiteralPath (Plan-Datei $o) -Raw
-$falsch = @(foreach ($w in @('"Format":  1', '"Format":  2'), @('"Tage":  7', '"Tage":  31'), @('"Tage":  7', '"Tage":  7, "Befehl":  "calc"'), @('ctx-w002.geheim.test', 'x;calc'), @('"Rolle":  "Server"', '"Rolle":  "Ziel"'), @('"DeliveryController":  ""', '"DeliveryController":  "x & calc"'), @('"ActiveDirectory":  true', '"ActiveDirectory":  "ja"'), @('{', 'x')) {
-        $muster = [regex]::Escape($w[0]) -replace ':\\ \\ ', ':\s*'; $text = $gut -replace $muster, $w[1]
-        if ($text -eq $gut) { "$($w[0]) kommt nicht vor" }; Set-Content -LiteralPath (Plan-Datei $o) -Value $text -Encoding UTF8
-        $p = Read-Zeitplan $o; if (-not $p.Fehler -or $p.Auftrag) { $w[1] } })
+$falsch = @(foreach ($paar in @('"Format":  1', '"Format":  2'), @('"Tage":  7', '"Tage":  31'), @('"Tage":  7', '"Tage":  7, "Befehl":  "calc"'), @('ctx-w002.geheim.test', 'x;calc'), @('"Rolle":  "Server"', '"Rolle":  "Ziel"'), @('"DeliveryController":  ""', '"DeliveryController":  "x & calc"'), @('"ActiveDirectory":  true', '"ActiveDirectory":  "ja"'), @('{', 'x')) {
+        $muster = [regex]::Escape($paar[0]) -replace ':\\ \\ ', ':\s*'; $text = $gut -replace $muster, $paar[1]
+        if ($text -eq $gut) { "$($paar[0]) kommt nicht vor" }; Set-Content -LiteralPath (Plan-Datei $o) -Value $text -Encoding UTF8
+        $p = Read-Zeitplan $o; if (-not $p.Fehler -or $p.Auftrag) { $paar[1] } })
 Pruefe "Zeitplan: eine veränderte Datei gilt ganz als ungültig ($($falsch -join ' | '))" ($falsch.Count -eq 0)
 Pruefe 'Zeitplan: ohne Datei gibt es keinen Plan' ($null -eq (Read-Zeitplan (New-Testordner)))
+
+# --- Lauf ohne Rückfrage ---
+function Plan-Lauf([string]$Ordner, [hashtable]$Lage) { if (-not $Lage) { $Lage = @{} }; $Lage.Antworten = @(); Set-Lage $Lage; $null = Get-Ausgabe; $c = @(Start-Geplant $Ordner)
+    @{ Code = $c[-1]; Anzahl = $c.Count; Zip = @(Get-ChildItem -LiteralPath $Ordner -Filter '*.zip').Count; Alle = @(Get-ChildItem -LiteralPath $Ordner).Count; Plan = Read-Zeitplan $Ordner; Text = Get-Ausgabe } }
+Set-Lage; $o = Plan-Ordner; $null = Save-Zeitplan (Plan-Auftrag @{ ActiveDirectory = $false }) @('Mo') '20:00' '' $o; $vorher = Get-Date
+Set-Content -LiteralPath (Join-Path $o 'kontrolle.json') -Value '{"Format":1,"Erstellt":"2026-12-31","Modus":"Verwaltungsserver","Tage":21,"Systeme":[{"Name":"ANDERS01","Rolle":"Worker","Bereiche":["defender"]}]}'
+$null = Get-Auftraege; $l = Plan-Lauf $o @{ Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' } } }; $jobs = @((Get-Auftraege).Liste | ForEach-Object { $_.Kurz })
+Pruefe "Zeitplan: Lauf schreibt ZIP und Testbericht ohne Frage ($($l.Code), $($l.Zip), $($l.Alle), $($l.Text))" ($l.Code -eq 0 -and $l.Anzahl -eq 1 -and $l.Zip -eq 1 -and $l.Alle -eq 5 -and -not $l.Text)
+Pruefe "Zeitplan: kontrolle.json zählt nicht ($($jobs -join ','))" ($jobs -contains 'CTX-W002' -and $jobs -notcontains 'ANDERS01')
+Pruefe "Zeitplan: Ergebnis steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^1 von 2 Systemen gelesen\. Nicht gelesen: 1\.' -and $l.Plan.Letzter.Beginn -ge $vorher.AddSeconds(-1) -and $l.Plan.Auftrag.Systeme.Count -eq 2)
+$l = Plan-Lauf $o @{ Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' }; 'CTX-W002' = @{ Fehler = 'CannotConnect,x' } } }
+Pruefe "Zeitplan: kein einziges System gelesen ist kein Erfolg ($($l.Code), $($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and -not $l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^0 von 2')
+$text = Get-Content -LiteralPath (Plan-Datei $o) -Raw; Set-Content -LiteralPath (Plan-Datei $o) -Value ($text -replace '"Format":\s*1', '"Format": 9') -Encoding UTF8; $n = @(Get-ChildItem -LiteralPath $o -Filter '*.zip').Count
+$l = Plan-Lauf $o; Pruefe 'Zeitplan: ungültige Datei, kein Lauf' ($l.Code -eq 1 -and $l.Zip -eq $n)
+$leer = Plan-Ordner; $l = Plan-Lauf $leer; Pruefe 'Zeitplan: ohne Datei kein Lauf und keine neue Datei' ($l.Code -eq 1 -and $l.Alle -eq 1)
+Set-Lage; $null = Save-Zeitplan (Plan-Auftrag @{ ActiveDirectory = $false; DeliveryController = 'ddc01' }) @('Mo') '20:00' '' $o; $l = Plan-Lauf $o @{ Dns = @{ 'ddc01' = @('8.8.8.8') } }
+Pruefe "Zeitplan: geht der Auftrag nicht mehr, steht der Grund in der Datei ($($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and $l.Plan.Letzter.Text -and -not $l.Plan.Letzter.Erfolg)
+Set-Lage; $null = Save-Zeitplan (Plan-Auftrag @{ ActiveDirectory = $false }) @('Mo') '20:00' '' $o; $lesen = ${function:Start-Lesen}
+function Start-Lesen { Remove-Zeitplandatei $o; @{ Abgebrochen = $false; Zip = 'x'; Hinweis = ''; Bereiche = @() } }; $script:Ziele = @(); $l = Plan-Lauf $o
+Pruefe 'Zeitplan: während des Laufs entfernt, die Datei kommt nicht wieder' (-not (Test-Path -LiteralPath (Plan-Datei $o)))
+$null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; function Start-Lesen { throw 'GEHEIM' }; $l = Plan-Lauf $o
+Pruefe "Zeitplan: ein Abbruch mit Fehler steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and $l.Plan.Letzter.Text -and $l.Plan.Letzter.Text -notmatch 'GEHEIM')
+Set-Item -Path function:Start-Lesen -Value $lesen
+
+# --- Letzter Lauf ---
+$b = [datetime]'2027-01-11T20:00:00'
+function Letzter([hashtable]$Anders) { $z = @{ Laeuft = $false; LetzterStart = $b; Code = 0; Plan = @{ Fehler = ''; Letzter = @{ Beginn = $b.AddSeconds(9); Erfolg = $true; Text = '8 von 9 Systemen gelesen.' } } }; foreach ($k in $Anders.Keys) { $z[$k] = $Anders[$k] }; Get-Letzterlauf $z }
+$l = Letzter @{}; Pruefe "Zeitplan: letzter Lauf gut ($($l.Titel))" ($l.Art -eq 'gut' -and $l.Titel -eq 'Montag, 11.01.2027, 20:00' -and $l.Text -match '8 von 9')
+Pruefe 'Zeitplan: läuft, noch nie gelaufen' ((Letzter @{ Laeuft = $true }).Art -eq 'laeuft' -and (Letzter @{ LetzterStart = $null; Code = 267011; Plan = @{ Fehler = ''; Letzter = $null } }).Art -eq 'nie')
+$l = Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943785 }
+Pruefe "Zeitplan: gescheiterter Start zeigt nicht den alten Erfolg ($($l.Text))" ($l.Art -eq 'schlecht' -and $l.Titel -match '^Dienstag, 12' -and $l.Text -match 'Stapelverarbeitungsauftrag')
+Pruefe 'Zeitplan: Anmeldung verweigert, unbekannter Code' ((Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943726 }).Text -match 'Anmeldung' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 1 }).Text -match 'Code 0x1\b')
+Pruefe 'Zeitplan: Code mit Fehler trotz passendem Beginn, zum Beispiel beim Neustart abgebrochen' ((Letzter @{ Code = 267014 }).Art -eq 'schlecht')
 
 Set-Item -Path function:Get-Laufwerksfehler -Value $laufwerk; Set-Lage

@@ -39,6 +39,8 @@
     Im Textmodus vor dem Lesen prüfen, was erreichbar ist, nur im Modus Verwaltungsserver. Danach fragt der Sammler, ob er lesen soll.
 .PARAMETER OhneAuftrag
     Einen Auftrag für die Kontrolle nach dem Beheben (kontrolle.json neben dem Skript) nicht verwenden.
+.PARAMETER Geplant
+    Nur für die geplante Aufgabe: liest ohne Fenster und ohne Rückfrage, was in zeitplan.json neben dem Skript steht.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -64,6 +66,7 @@ param(
     [switch]$Gruppenrichtlinien,
     [switch]$VorabPruefen,
     [switch]$OhneAuftrag,
+    [switch]$Geplant,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
@@ -3233,6 +3236,58 @@ function Remove-Zeitplan([string]$Ordner) {
     ''
 }
 
+# «8 von 9 Systemen gelesen. Nicht gelesen: 1. …»
+function Get-Laufergebnis([hashtable]$Auftrag, $Paket) {
+    if ($Paket.Abgebrochen) { return @{ Erfolg = $false; Text = "$($Paket.Meldung)" } }
+    $r = @{ Erfolg = $true; Text = (Get-Abschluss $Auftrag $Paket.Bereiche).Satz }
+    if (Test-Zentral $Auftrag) {
+        $alle = @($script:Ziele | Where-Object { $_.Stand -ne 'Übersprungen' }); $n = @($alle | Where-Object { $_.Stand -in 'Gelesen', 'Teilweise gelesen' }).Count
+        $r.Text = "$n von $(Get-Systemtext $alle.Count) gelesen."; if ($n -lt $alle.Count) { $r.Text += " Nicht gelesen: $($alle.Count - $n). Die Gründe stehen im Testbericht." }
+        if ($alle.Count -and -not $n) { $r.Erfolg = $false }
+    }
+    if ($Paket.Hinweis) { $r.Text += " $($Paket.Hinweis.Trim())" }
+    $r
+}
+
+# Lauf der geplanten Aufgabe: kein Fenster, keine Frage, keine Kontrolle. Liefert den Code für die Aufgabenplanung, 0 heisst Daten gelesen und ZIP geschrieben.
+function Start-Geplant([string]$Ordner) {
+    $plan = Read-Zeitplan $Ordner; if (-not $plan -or $plan.Fehler) { return 1 }
+    $beginn = Get-Date
+    try {
+        $fehler = Get-Auftragsfehler $plan.Auftrag
+        if ($fehler) { $e = @{ Erfolg = $false; Text = $fehler } } else { $e = Get-Laufergebnis $plan.Auftrag (Start-Lesen $plan.Auftrag $null) }
+    }
+    catch { $e = @{ Erfolg = $false; Text = "Das Lesen ist abgebrochen: $(Get-Grund $_)." } }
+    # Während des Laufs kann jemand den Zeitplan geändert oder entfernt haben. Dann gilt das Neue.
+    try {
+        $plan = Read-Zeitplan $Ordner
+        if ($plan -and -not $plan.Fehler) { Write-Zeitplan $Ordner (ConvertTo-Zeitplan $plan.Auftrag $plan.Konto @{ Beginn = $beginn; Erfolg = $e.Erfolg; Text = $e.Text }) }
+    }
+    catch { return 1 }
+    if ($e.Erfolg) { 0 } else { 1 }
+}
+
+function Get-Tagname([datetime]$Zeit) { ($script:Wochentage | Where-Object { $_.Englisch -eq "$($Zeit.DayOfWeek)" }).Lang }
+function Get-Zeittext([datetime]$Zeit) { "$(Get-Tagname $Zeit), $($Zeit.ToString('dd\.MM\.yyyy, HH\:mm'))" }
+
+# Startet die Aufgabe gar nicht, steht in der Datei noch das alte Ergebnis. Darum zählt zuerst, was Windows meldet.
+function Get-Letzterlauf([hashtable]$Zeitplan) {
+    if ($Zeitplan.Laeuft) { return @{ Art = 'laeuft'; Titel = 'Läuft gerade'; Text = 'Das Ergebnis steht hier, sobald der Lauf fertig ist.' } }
+    $l = $Zeitplan.Plan.Letzter; $start = $Zeitplan.LetzterStart
+    if (-not $l -and -not $start) { return @{ Art = 'nie'; Titel = 'Noch keiner'; Text = 'Ob die Rechte des Kontos reichen, zeigt «Jetzt einmal laufen lassen».' } }
+    # 0 und 1 meldet der Sammler selbst, 267011 heisst noch nie gelaufen
+    if ($l -and $Zeitplan.Code -in 0, 1, 267009, 267011 -and (-not $start -or ($start - $l.Beginn).TotalSeconds -le 120)) { return @{ Art = $(if ($l.Erfolg) { 'gut' } else { 'schlecht' }); Titel = Get-Zeittext $l.Beginn; Text = $l.Text } }
+    if (-not $start) { $start = $l.Beginn }
+    $text = switch ($Zeitplan.Code) {
+        2147943785 { 'Dem Konto fehlt auf diesem Server das Recht «Anmelden als Stapelverarbeitungsauftrag».' }
+        2147943726 { 'Windows hat die Anmeldung des Kontos verweigert. Darf dieser Server das Dienstkonto verwenden?' }
+        267014 { 'Der Lauf wurde abgebrochen, zum Beispiel durch einen Neustart.' }
+        4294770688 { 'Das Skript des Sammlers liegt nicht mehr im Ordner.' }
+        default { if ($Zeitplan.Plan.Fehler) { $Zeitplan.Plan.Fehler } else { "Der Lauf endete ohne Ergebnis (Code 0x$($Zeitplan.Code.ToString('X'))). Darf das Konto im Ordner des Sammlers schreiben, und lässt die Execution Policy das Skript zu?" } }
+    }
+    @{ Art = 'schlecht'; Titel = Get-Zeittext $start; Text = $text }
+}
+
 # =====================================================================
 # Textmodus
 # =====================================================================
@@ -4273,6 +4328,7 @@ $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($Modus -eq 'Ziel') { Read-Ziel $Tage $Vermutung $Bereiche }
 elseif ($Modus -eq 'Vorab') { Read-Vorabziel $Vermutung }
+elseif ($Geplant) { exit (Start-Geplant $PSScriptRoot) }
 elseif ($MyInvocation.InvocationName -ne '.') {
     if (-not $Modus -and ($Systeme -or $SystemeSuchen -or $DieserServer)) { $Modus = 'Verwaltungsserver' }
     $auftrag = @{ Modus = $Modus; Systeme = @(Get-Handsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Dieser = [bool]$DieserServer; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
