@@ -8,7 +8,7 @@ namespace AssessmentAssistent.Akten;
 public sealed class Datenbank(string datei)
 {
     /// <summary>Gleich wie «user_version» in Schema.sql.</summary>
-    internal const int Schemastand = 15;
+    internal const int Schemastand = 16;
 
     /// <summary>Heisst wie eine fertige Sicherung: Bricht die App mitten im Sichern ab, verschwindet auch dieser Rest beim Löschen.</summary>
     internal const string HalbeSicherung = "sicherung-neu.db";
@@ -57,6 +57,8 @@ public sealed class Datenbank(string datei)
         if (stand is >= 1 and <= 13) v.Fuehre("ALTER TABLE bereich ADD COLUMN import_id INTEGER REFERENCES import(id) ON DELETE CASCADE; ALTER TABLE bereich ADD COLUMN versuch_id INTEGER REFERENCES import(id) ON DELETE SET NULL; ALTER TABLE bereich ADD COLUMN versuch_grund TEXT;");
         v.Fuehre(schema.ReadToEnd());
         if (stand is >= 1 and <= 9) KiUebertragungen.UebernimmHinweise(v);
+        // Die Applikationen der vorhandenen Akten. Eine weitergegebene Akte bringt keine eigene Liste mit
+        if (stand is >= 1 and <= 15 && !Zwischendatei) Applikationen.Abgleichen(v, nachholen: true);
         t.Commit();
     }
 

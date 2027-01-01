@@ -13,6 +13,12 @@
     "Anders": {
       "VDA-102": { "defender": { "Zustand": { "AMRunningMode": "Normal", "RealTimeProtectionEnabled": false, "IsTamperProtected": true, "AntivirusSignatureAge": 0 } }, "ereignis": { "Gruppen": [{ "Quelle": "Application Error", "Id": 1000, "Stufe": "Fehler", "Programm": "OUTLOOK.EXE", "Modul": "beispiel-addin.dll", "Code": "0xC0000005", "Textklasse": "", "Anzahl": 2 }], "Weitere": [{ "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016, "Protokoll": "System", "Stufe": "Warnung", "Anzahl": 37 }] } }
     }
+  }, {
+    "Modus": "Verwaltungsserver", "Rolle": "Server", "Beginn": "2026-12-11T10:30:00", "Systeme": ["FILES-T1"],
+    "Bereiche": {
+      "defender": { "Daten": { "Zustand": { "AMRunningMode": "Normal", "RealTimeProtectionEnabled": true, "IsTamperProtected": true, "AntivirusSignatureAge": 0 }, "Einstellungen": { "LowThreatDefaultAction": 0, "ModerateThreatDefaultAction": 0, "HighThreatDefaultAction": 0, "SevereThreatDefaultAction": 0, "MAPSReporting": 0, "ExclusionPath": [], "ExclusionExtension": [], "ExclusionProcess": [], "RandomizeScheduleTaskTimes": true, "DisableBehaviorMonitoring": false, "DisableIOAVProtection": false, "DisableScriptScanning": false, "PUAProtection": 0, "EnableNetworkProtection": 2, "AllowNetworkProtectionOnWinServer": true, "CloudBlockLevel": 2, "SubmitSamplesConsent": 1, "DisableBlockAtFirstSeen": false, "CheckForSignaturesBeforeRunningScan": true, "ScanAvgCPULoadFactor": 50, "DisableArchiveScanning": false, "AttackSurfaceReductionRules_Ids": ["56a863a9-875e-4185-98a7-b882c64b5ce5"], "AttackSurfaceReductionRules_Actions": [1] } } },
+      "version": { "Daten": { "Windows": { "ProductName": "Windows Server 2022 Standard", "DisplayVersion": "21H2", "Build": "10.0.20348.2849", "InstallationType": "Server" }, "Office": {}, "Updates": [], "Programme": [{ "Name": "Beispiel Browser", "Version": "142.0.10", "Hersteller": "Beispiel", "Bit32": false }, { "Name": "Beispiel Auftragsmappe 2.4", "Version": "2.4", "Hersteller": "Beispiel Software AG", "Bit32": false }] } }
+    }
   }],
   "KiHinweise": [{
     "Quelle": "Microsoft-Windows-DistributedCOM", "Id": 10016,

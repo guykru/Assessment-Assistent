@@ -35,13 +35,21 @@ public sealed class SicherheitslisteTests
     [InlineData("\"fassungen\":[", "\"fassungen\":[null,")]
     [InlineData("\"offen\":[],", "")]
     [InlineData("CVE-0000-0001", "CVE-1 <b>")]
-    [InlineData("PRG-009", "PRG-999")]
+    [InlineData("PRG-009", "PRG-999")] // Kein einziges bekanntes Produkt
     [InlineData("2026-12-30T04:37:00Z", "2026-12-30T04:37:00")]
     [InlineData("{\"format\"", "[{\"format\"")]
     public void Fremdes_und_Kaputtes_wird_abgelehnt(string alt, string neu)
     {
         Assert.Contains(alt, Gueltig);
         Assert.Throws<InvalidDataException>(() => Lies(Gueltig.Replace(alt, neu)));
+    }
+
+    /// <summary>So kann die Liste wachsen, ohne dass jede App zuerst ein Update braucht.</summary>
+    [Fact]
+    public void Unbekanntes_Produkt_wird_uebersprungen()
+    {
+        var (vorher, jetzt) = (Lies(Gueltig), Lies(Gueltig.Replace("\"produkte\":[", "\"produkte\":[{\"id\":\"PRG-999\",\"luecken\":[],\"offen\":[],\"neuste\":[]},")));
+        Assert.Equal(vorher.Produkte.Select(p => p.Id), jetzt.Produkte.Select(p => p.Id));
     }
 
     [Fact]

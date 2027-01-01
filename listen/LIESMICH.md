@@ -30,6 +30,8 @@ Angaben der Hersteller, die keine Regel sind. Die App liefert sie mit und starte
 
 ## Programme und Lücken
 
+Nennt eine geladene Sicherheitsliste Produkte, die diese App noch nicht kennt, überspringt sie die App. Kennt sie keines davon, lehnt sie die Liste ab.
+
 `programme.yaml`, je Produkt:
 
 - `art`: `programm` (Name in der Liste der Programme), `windows`, `office` oder `teams`

@@ -105,7 +105,7 @@ async function seiteImport(frage) {
         neue.length > 0 && h('p', null, `In «${e.kunde}» importiert: ${aufzaehlung(neue)}.`) || '',
         e.ersetzt.length > 0 && h('p', null, `In «${e.kunde}» ersetzt: ${aufzaehlung(e.ersetzt)}.`) || '',
         !kontrolle && e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
-        kontrolliert,
+        neueApplikationen(e.neueApplikationen) || '', kontrolliert,
         h('div', { class: 'reihe meldung' }, stand.offen !== null && verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt'), verweis('Akte öffnen', `#/akte/${akte}`)));
       if (ersetzen || trotzdem) kasten.querySelector('a.knopf').focus();
       await zeichneRahmen();

@@ -44,13 +44,16 @@ public sealed partial record Sicherheitsliste(int Format, DateTime Erstellt, str
         if (liste.Produkte.Any(p => p is null) || liste.Produkte.GroupBy(p => p.Id).Any(g => g.Count() > 1)) throw new InvalidDataException("Die Liste nennt ein Produkt doppelt oder leer.");
         foreach (var p in liste.Produkte)
         {
-            var produkt = produkte.FirstOrDefault(x => x.Id == p.Id) ?? throw new InvalidDataException("Die Liste nennt ein Produkt, das diese Version der App nicht kennt. Bitte aktualisieren Sie die App.");
+            if (produkte.FirstOrDefault(x => x.Id == p.Id) is not { } produkt) continue;
             if (p.Luecken.Any(l => l is null || !Kennung().IsMatch(l.Cve) || !produkt.IstQuelle(l.Quelle) || l.Fassungen.Count == 0 || l.Cvss is < 0 or > 10
                     || l.Fassungen.Any(f => f is null || !Kurz(f.BehobenAb) || !Kurz(f.Nur) || !Kurz(f.Unsicher)))
                 || p.Offen.Any(o => o is null || !Kennung().IsMatch(o.Cve)) || p.Neuste.Any(n => n is null || !Kurz(n.Nur)))
                 throw new InvalidDataException($"Die Liste ist bei {produkt.Name} nicht vollständig oder verweist auf eine fremde Seite.");
         }
-        return liste;
+        // Eine neuere Liste kann mehr Produkte nennen, als diese Version der App kennt. Kennt sie gar keines, ist es die falsche Liste
+        Produktstand[] bekannte = [.. liste.Produkte.Where(p => produkte.Any(x => x.Id == p.Id))];
+        if (bekannte.Length == 0) throw new InvalidDataException("Die Liste nennt kein Produkt, das diese Version der App kennt.");
+        return liste with { Produkte = bekannte };
     }
 
     internal static bool IstKennung(string cve) => Kennung().IsMatch(cve);

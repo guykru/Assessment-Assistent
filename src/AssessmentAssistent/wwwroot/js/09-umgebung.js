@@ -23,14 +23,15 @@ async function seiteUmgebung(_, id) {
 }
 
 /** Rahmen jeder Auswertung: Titel, Häkchen für den Bericht und was fehlt. Der Titel ist Ziel der Zeilen in der Kundenakte. */
+/** @param name Steht die Karte für mehrere Teile des Berichts, eine Liste ihrer Namen */
 function auswertungskarte(akte, name, titel, { imBericht, luecken, inhalt }, zeichne) {
-  const ort = h('div');
+  const ort = h('div'), teile = [name].flat();
   const haken = h('input', { type: 'checkbox', checked: imBericht, disabled: akte.stand === 'Abgeschlossen', change: () => versuche(ort, async () => {
-    try { await api(`akten/${akte.id}/auswertungen/${name}/bericht`, 'PUT', { imBericht: haken.checked }); }
+    try { for (const teil of teile) await api(`akten/${akte.id}/auswertungen/${teil}/bericht`, 'PUT', { imBericht: haken.checked }); }
     catch (e) { haken.checked = !haken.checked; throw e; }
   }, haken) });
   return h('section', { class: 'karte breit auswertung', 'aria-label': titel },
-    h('div', { class: 'reihe' }, h('h2', { id: 'karte-' + name, tabindex: -1 }, titel), h('span', { class: 'dehnen' }), h('label', { class: 'neben leise klein' }, haken, 'Im vollen Bericht')),
+    h('div', { class: 'reihe' }, h('h2', { id: 'karte-' + teile[0], tabindex: -1 }, titel), h('span', { class: 'dehnen' }), h('label', { class: 'neben leise klein' }, haken, 'Im vollen Bericht')),
     ort, luecken.length > 0 && h('div', { class: 'meldung' }, luecken.map(l => h('p', { class: inhalt ? 'leise klein' : '' }, l + '.'))), inhalt && zeichne(inhalt));
 }
 

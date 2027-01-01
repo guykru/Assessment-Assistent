@@ -48,7 +48,11 @@ public static partial class Programmpruefung
 
     private sealed record Treffer(Luecke Luecke, Fassung Fassung, Installation Installation, bool Faellig);
 
-    private sealed record Befund(SystemDaten System, Einzelergebnis Einzel, IReadOnlyList<Installation> Installationen, IReadOnlyList<Treffer> Treffer, IReadOnlyList<string> SeitDemLesen, DateOnly Lesetag);
+    private sealed record Befund(SystemDaten System, Einzelergebnis Einzel, IReadOnlyList<Installation> Installationen, IReadOnlyList<Treffer> Treffer, IReadOnlyList<string> SeitDemLesen, DateOnly Lesetag)
+    {
+        /// <summary>Der Tag, für den die Aussage gilt. Sonst der Tag des Lesens.</summary>
+        public DateOnly Stichtag { get; init; } = Lesetag;
+    }
 
     public static (IReadOnlyList<Ergebnis> Ergebnisse, Programmbild Bild) Pruefe(IReadOnlyList<Produkt> produkte, Sicherheitsliste? liste, string? pruefsumme, IReadOnlyList<SystemDaten> systeme, int fristTage)
     {
@@ -80,14 +84,37 @@ public static partial class Programmpruefung
             Einmal(false), liste is null ? [] : nichtPruefbar, neuer, seitDemLesen.Count, fristTage, Einmal(true).Length));
     }
 
-    private static bool Zaehlt(SystemDaten s) => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s));
+    internal static bool Zaehlt(SystemDaten s) => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s));
+
+    /// <summary>Auch eine leere Liste ist gelesen.</summary>
+    internal static bool Gelesen(SystemDaten s) => Umgebungsbild.Grund(s, "version", ["Programme"]) is null && s.Bereich("version").Feld("Programme") is not null;
 
     /// <summary>So viele Systeme nimmt die Prüfung auf.</summary>
     public static (int Worker, int Server) Anzahl(IReadOnlyList<SystemDaten> systeme) => (systeme.Count(s => Zaehlt(s) && s.Modus == "Worker"), systeme.Count(s => s.Modus == "Server"));
 
     internal const string ListeFehlt = "Keine Sicherheitsliste geladen";
 
-    private static Befund Pruefe(Produkt p, bool geladen, Produktstand? stand, SystemDaten s, int frist)
+    /// <summary>
+    /// Dieselbe Prüfung für heute: Auch Lücken, die erst nach dem Lesen bekannt wurden, zählen. Der Kunde kann seither aktualisiert haben,
+    /// deshalb entsteht daraus eine Warnung und kein Befund.
+    /// </summary>
+    public static (IReadOnlyList<(Programmzeile Zeile, int SeitDemLesen)> Warnungen, IReadOnlySet<string> NichtPruefbar) Warne(IReadOnlyList<Produkt> produkte, Sicherheitsliste liste, IReadOnlyList<SystemDaten> systeme, int fristTage, DateOnly stichtag)
+    {
+        SystemDaten[] passend = [.. systeme.Where(Zaehlt).OrderBy(s => s.System, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal)];
+        var (warnungen, nichtPruefbar) = (new List<(Programmzeile Zeile, int SeitDemLesen)>(), new HashSet<string>());
+        foreach (var p in produkte.Where(p => p.Weg != Produkt.NurHinweis))
+        {
+            var stand = liste.Produkte.FirstOrDefault(x => x.Id == p.Id);
+            Befund[] befunde = [.. passend.Select(s => Pruefe(p, true, stand, s, fristTage, stichtag))];
+            var ergebnis = Fasse(p, stand, befunde, fristTage);
+            if (ergebnis.Status == Status.NichtPruefbar) nichtPruefbar.Add(p.Id);
+            if (Zeile(p, befunde, ergebnis) is { } zeile)
+                warnungen.Add((zeile, befunde.Where(b => zeile.Worker.Concat(zeile.Server).Contains(b.System.System)).SelectMany(b => b.Treffer.Where(t => t.Luecke.Veroeffentlicht > b.Lesetag)).Select(t => t.Luecke.Cve).Distinct().Count()));
+        }
+        return ([.. warnungen.OrderBy(w => w.Zeile.Schwere is null).ThenBy(w => w.Zeile.Schwere).ThenByDescending(w => w.Zeile.Luecken).ThenBy(w => w.Zeile.Id, StringComparer.Ordinal)], nichtPruefbar);
+    }
+
+    private static Befund Pruefe(Produkt p, bool geladen, Produktstand? stand, SystemDaten s, int frist, DateOnly? stichtag = null)
     {
         var teil = p.Art switch { Produkt.Windows => "Windows", Produkt.Office => "Office", Produkt.Teams => "Teams", _ => "Programme" };
         var bereich = p.Art == Produkt.Teams ? "teams-edge" : "version";
@@ -101,15 +128,16 @@ public static partial class Programmpruefung
         if (!DateOnly.TryParseExact(s.BeginnVon(bereich) is { Length: >= 10 } beginn ? beginn[..10] : "", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lesetag))
             return Ohne(Status.NichtPruefbar, "Tag des Lesens ist nicht bekannt", installationen);
 
+        var gilt = stichtag > lesetag ? stichtag.Value : lesetag;
         var alle = (from l in stand.Luecken
                     from i in installationen
                     where i.Version is not null
                     let f = p.Art == Produkt.Windows ? Windowsfassung(stand, l, i) : Programmfassung(l, i)
                     where f is not null
-                    select new Treffer(l, f, i, f.Unsicher is null && (l.Ausgenutzt || lesetag.DayNumber - l.Veroeffentlicht.DayNumber >= frist))).ToArray();
-        string[] danach = [.. alle.Where(t => t.Luecke.Veroeffentlicht > lesetag).Select(t => t.Luecke.Cve).Distinct()];
-        Treffer[] bekannt = [.. alle.Where(t => t.Luecke.Veroeffentlicht <= lesetag)], sicher = [.. bekannt.Where(t => t.Fassung.Unsicher is null)];
-        var offen = stand.Offen.Count(o => o.Veroeffentlicht <= lesetag);
+                    select new Treffer(l, f, i, f.Unsicher is null && (l.Ausgenutzt || gilt.DayNumber - l.Veroeffentlicht.DayNumber >= frist))).ToArray();
+        string[] danach = [.. alle.Where(t => t.Luecke.Veroeffentlicht > gilt).Select(t => t.Luecke.Cve).Distinct()];
+        Treffer[] bekannt = [.. alle.Where(t => t.Luecke.Veroeffentlicht <= gilt)], sicher = [.. bekannt.Where(t => t.Fassung.Unsicher is null)];
+        var offen = stand.Offen.Count(o => o.Veroeffentlicht <= gilt);
         var meldungen = offen == 1 ? "1 Meldung des Herstellers ist noch nicht ausgewertet" : $"{offen} Meldungen des Herstellers sind noch nicht ausgewertet";
         // Mehrere Fassungen nebeneinander: Es zählt die älteste betroffene, sonst die älteste.
         var gelesen = sicher.Select(t => t.Installation).Concat(sicher.Length > 0 ? [] : installationen).OrderBy(i => i.Version is not null).ThenBy(i => i.Version).First().Text;
@@ -121,7 +149,7 @@ public static partial class Programmpruefung
             : p.NurBekannteZweige && installationen.Where(i => !Zweige(stand).Contains(i.Version!.Beginn(2))).MinBy(i => i.Version) is { } ohneAngabe ? (Status.NichtPruefbar, $"Zweig {ohneAngabe.Version!.Beginn(2)} steht nicht in der Sicherheitsliste")
             : offen > 0 ? (Status.NichtPruefbar, meldungen)
             : (Status.Erfuellt, sicher.Select(t => t.Luecke.Cve).Distinct().Count() switch { 0 => "", 1 => "1 Lücke, Korrektur noch in der Frist", var n => $"{n} Lücken, Korrektur noch in der Frist" });
-        return new(s, new(s.System, status, gelesen, grund), installationen, sicher, danach, lesetag);
+        return new(s, new(s.System, status, gelesen, grund), installationen, sicher, danach, lesetag) { Stichtag = gilt };
 
         Befund Ohne(Status status, string grund, Installation[] gefunden) => new(s, new(s.System, status, gefunden.Length > 0 ? gefunden[0].Text : "", grund), gefunden, [], [], default);
     }
@@ -218,7 +246,7 @@ public static partial class Programmpruefung
         Treffer[] treffer = [.. offen.SelectMany(b => b.Treffer)];
         if (treffer.Length == 0) return null;
         return new(p.Id, p.Name, Bewerter.Werte([.. offen.Select(b => b.Einzel)]), Ziel(treffer), treffer.Select(t => t.Luecke.Cve).Distinct().Count(), treffer.Where(t => t.Luecke.Ausgenutzt).Select(t => t.Luecke.Cve).Distinct().Count(),
-            offen.Max(b => b.Lesetag.DayNumber - b.Treffer.Min(t => t.Luecke.Veroeffentlicht.DayNumber)), Namen(offen, "Worker"), Namen(offen, "Server"), e.Status == Status.Abweichend ? e.Regel.Schwere : null);
+            offen.Max(b => b.Stichtag.DayNumber - b.Treffer.Min(t => t.Luecke.Veroeffentlicht.DayNumber)), Namen(offen, "Worker"), Namen(offen, "Server"), e.Status == Status.Abweichend ? e.Regel.Schwere : null);
     }
 
     private static string[] Namen(IEnumerable<Befund> befunde, string modus) => [.. befunde.Where(b => b.System.Modus == modus).Select(b => b.System.System)];
@@ -230,6 +258,11 @@ public static partial class Programmpruefung
                 && !x.Befund.Treffer.Any(t => t.Installation.Text == x.Text && t.Fassung.Bereich.Bis.CompareTo(x.Neuste) > 0)).GroupBy(x => (x.Text, Neuste: x.Neuste!.ToString())).OrderBy(g => g.First().Version)
             .Select(g => new Versionszeile(p.Name, g.Key.Text, g.Key.Neuste, [.. Namen(g.Select(x => x.Befund), "Worker").Distinct()], [.. Namen(g.Select(x => x.Befund), "Server").Distinct()]));
 
+    internal static string[] Version(Produkt p, string name, string version) => [p.VersionAusName && VersionImNamen().Match(name) is { Success: true } m ? m.Value : version];
+
+    /// <summary>Gelesene Versionen eines Produkts, wie sie der Sammler nennt.</summary>
+    internal static string[] Versionen(Produkt p, SystemDaten s) => [.. Finde(p, s).Select(i => i.Text)];
+
     private static IEnumerable<Installation> Finde(Produkt p, SystemDaten s)
     {
         var version = s.Bereich("version");
@@ -238,7 +271,7 @@ public static partial class Programmpruefung
             Produkt.Windows => [version.Feld("Windows").Feld("Build").Text()],
             Produkt.Office => version.Feld("Office").Feld("ProductReleaseIds").Texte().Any(i => i.Contains("O365", StringComparison.OrdinalIgnoreCase)) ? [version.Feld("Office").Feld("VersionToReport").Text()] : [],
             Produkt.Teams => s.Bereich("teams-edge").Feld("Teams").Texte(),
-            _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).Select(x => p.VersionAusName && VersionImNamen().Match(x.Name) is { Success: true } m ? m.Value : x.Version),
+            _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).SelectMany(x => Version(p, x.Name, x.Version)),
         };
         return texte.Select(t => t.Trim()).Distinct().Select(t => new Installation(t, Produktversion.Lies(t), version.Feld("Windows").Feld("InstallationType").Text()));
     }
@@ -247,13 +280,13 @@ public static partial class Programmpruefung
     private static partial Regex VersionImNamen();
 
     [GeneratedRegex(@"\(KB\d+\)", RegexOptions.IgnoreCase)]
-    private static partial Regex Kbnummer();
+    internal static partial Regex Kbnummer();
 
-    private static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Heisst(p, name, hersteller);
+    internal static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Heisst(p, name, hersteller);
 
-    private static bool Heisst(Produkt p, string name, string hersteller) => p.Hersteller is { } h && Muster.Passt(h, hersteller)
+    internal static bool Heisst(Produkt p, string name, string hersteller) => p.Hersteller is { } h && Muster.Passt(h, hersteller)
         && p.Erkennen.Any(m => Muster.Passt(m, name)) && !p.Ausser.Any(m => Muster.Passt(m, name));
 
-    private static IEnumerable<(string Name, string Version, string Hersteller)> Programmliste(SystemDaten s) =>
+    internal static IEnumerable<(string Name, string Version, string Hersteller)> Programmliste(SystemDaten s) =>
         s.Bereich("version").Feld("Programme").Liste().Select(e => (e.Text("Name").Trim(), e.Text("Version").Trim(), e.Text("Hersteller").Trim()));
 }
