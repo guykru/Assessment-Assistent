@@ -34,14 +34,18 @@ public sealed partial class Vergleiche(Datenbank db)
             .Select(a => new Vergleichsakte(a.Id, a.Name, a.DatenVom!.Value, GleicherKunde(akte.Name, a.Name))).OrderByDescending(a => a.Vorgeschlagen).ThenByDescending(a => a.DatenVom)];
     }
 
-    /// <summary>Namen sind in der App eindeutig. Ein zweites Assessment heisst deshalb «Muster AG 2027» oder «Muster AG Nachkontrolle».</summary>
+    /// <summary>Namen sind in der App eindeutig. Ein zweites Assessment heisst deshalb «Muster AG 2027» oder «Muster AG Nachkontrolle».
+    /// Nur Jahr und Datum zählen nicht: «Standort 1» und «Standort 2» sind zwei Kunden.</summary>
     internal static bool GleicherKunde(string a, string b)
     {
-        string[] Woerter(string name) => [.. Wort().Matches(name.ToUpperInvariant()).Select(m => m.Value).Where(w => !w.Any(char.IsDigit))];
+        string[] Woerter(string name) => [.. Wort().Matches(Datum().Replace(name.ToUpperInvariant(), " ")).Select(m => m.Value)];
         var (kurz, lang) = (Woerter(a), Woerter(b));
         if (kurz.Length > lang.Length) (kurz, lang) = (lang, kurz);
         return kurz.Length > 0 && (kurz.Length == lang.Length || kurz.Length > 1) && lang.Take(kurz.Length).SequenceEqual(kurz);
     }
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:(?:19|20)\d{2}(?:[./-]\d{1,2}){1,2}|(?:\d{1,2}[./-]){0,2}(?:19|20)\d{2})(?![\p{L}\p{N}])")]
+    private static partial Regex Datum();
 
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex Wort();

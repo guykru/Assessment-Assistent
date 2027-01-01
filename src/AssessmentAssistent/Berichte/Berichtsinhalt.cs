@@ -187,7 +187,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             var (stichtag, grenzwerte) = (DateOnly.FromDateTime(bewertung.Am.ToLocalTime()), bewertung.Grenzwerte ?? Einstellungen.Grenzwerte(v));
             var benutzt = bewertung.Listen ?? listen;
             auswertungen = [.. Auswertungskapitel.Umgebung(Umgebungsbild.Berechne(systeme, benutzt, grenzwerte, stichtag), benutzt, grenzwerte, stichtag, abgewaehlt, Nummer),
-                .. Auswertungskapitel.Betrieb(Betriebsbild.Berechne(systeme, grenzwerte), grenzwerte, abgewaehlt, Nummer)];
+                .. Auswertungskapitel.Betrieb(Betriebsbild.Berechne(systeme, grenzwerte), grenzwerte, abgewaehlt, Nummer, befunde.Any(b => b.Ergebnis.Regel.Bereich == Verbindungsfehler.Bereich))];
         }
 
         return new Berichtsinhalt(art, Sauber(akte.Name), akte.DatenVom!.Value, bewertung.Regelstand, bewertung.Am, bewertung.Schwellen, Zahlen.Aus(befunde), gewaehlt, bereiche, stabilitaet,

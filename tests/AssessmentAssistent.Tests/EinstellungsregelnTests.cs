@@ -430,7 +430,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Standardwert_hat_eine_eigene_Quelle()
     {
-        Assert.Equal(["FSL-004", "FSL-005", "FSL-013", "FSL-014", "FSL-015"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
+        Assert.Equal(["ABS-012", "FSL-004", "FSL-005", "FSL-013", "FSL-014", "FSL-015"], Regeln.Where(r => r.QuelleStandard is not null).Select(r => r.Id));
         Assert.All(Regeln.Where(r => r.QuelleStandard is not null), r => Assert.True(Herstellerseite.Ist(r.QuelleStandard!)));
     }
 

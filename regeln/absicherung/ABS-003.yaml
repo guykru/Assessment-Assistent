@@ -10,8 +10,8 @@ anzeige:
   werte: { 'True': ja, 'False': nein }
   soll: ja
 schwere: mittel
-begruendung: 'Das System nimmt auch Antworten eines Dateiservers an, der nicht signiert. Ein Angreifer im Netz kann sich dann als Dateiserver ausgeben oder Daten verändern.'
+begruendung: 'Das System nimmt auch Antworten eines Dateiservers an, der nicht signiert. Ein Angreifer im Netz kann sich dann als Dateiserver ausgeben oder Daten verändern. Microsoft verlangt die Signatur in den Vorgaben für Windows Server 2025.'
 massnahme: 'Die Signatur für ausgehende Verbindungen per Gruppenrichtlinie verlangen. Vorher prüfen, ob alle Dateiserver und Speichersysteme signieren.'
 aufwand: mittel
-quelle: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing-overview
-stand_der_quelle: 2026-12-18
+quelle: https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows-server-2025
+stand_der_quelle: 2026-12-16

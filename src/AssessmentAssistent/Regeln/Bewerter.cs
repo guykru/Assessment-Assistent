@@ -65,6 +65,10 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<Verbindungshinweis>? Verbindungsbezug { get; init; }
 
+    /// <summary>Prüfsumme über die Ausnahmen oder die Liste der Rollen, mit denen die Regel rechnete. Leer, wenn keine davon sie betrifft, und bei Bewertungen von früher.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Beiwerk { get; init; }
+
     /// <summary>Stürzt nur Outlook ab, sagt das schon der Titel.</summary>
     [JsonIgnore]
     public string Titel => Eingrenzung is { } e && Status == Status.Abweichend && Auffaellig is { Count: > 0 } a && a.All(x => x.Programm.Equals(e.Programm, StringComparison.OrdinalIgnoreCase)) ? "Outlook stürzt ab" : Regel.Titel;
@@ -116,7 +120,15 @@ public static class Bewerter
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
         var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus == "Verwaltungsserver" ? Verbindungsfehler.Ergaenze(s) : s.Modus is "Worker" or "Server" ? Absicherung.Ergaenze(Verbindungen.Ergaenze(Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s))))) : s).ToArray();
-        return Verbindungsbezuege.Verbinde(Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))], geordnet));
+        return Verbindungsbezuege.Verbinde(Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen) with { Beiwerk = Beiwerk(r, satz) })], geordnet));
+    }
+
+    /// <summary>Was ausserhalb der Regel über ihr Ergebnis mitentscheidet. Ohne Quelle und Datum, sie ändern nichts am Ergebnis.</summary>
+    private static string? Beiwerk(Regel r, Regelsatz satz)
+    {
+        object[] teile = r.Ereignis is { } e ? [.. satz.Ausnahmen.Where(a => e.Ereignisse.Contains(a.Ereignis)).Select(a => new { a.Ereignis, a.Code, a.Textklasse, a.NurAuf })]
+            : Mandant.NutztRollen(r) ? [.. satz.HoheRollen.Keys.Order(StringComparer.Ordinal)] : [];
+        return teile.Length == 0 ? null : Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(teile)));
     }
 
     private static Ergebnis FasseZusammen(Regel regel, SystemDaten[] systeme, Regelsatz satz, Schwellen schwellen)

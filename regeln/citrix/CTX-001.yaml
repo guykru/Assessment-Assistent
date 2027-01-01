@@ -9,6 +9,7 @@ einzelheiten: citrix/Fehler/Ursachen
 erfahrungswert: true
 anzeige:
   name: Anteil gescheiterter Verbindungen der letzten 30 Tage
+  einheit: ['%', '%']
   soll: höchstens 5 %
 schwere: mittel
 begruendung: 'Wer keine Sitzung erhält, kann nicht arbeiten und meldet sich beim Support oder versucht es mehrmals. Citrix nennt zu jeder gescheiterten Verbindung eine Ursache, aber keinen Grenzwert. Die 5 % sind ein Erfahrungswert fleXunite. Abbrüche durch Benutzer zählen nicht mit.'

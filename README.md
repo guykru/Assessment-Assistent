@@ -67,9 +67,9 @@ Alle Angaben und Voraussetzungen stehen in [sammler/LIESMICH.txt](sammler/LIESMI
 
 | Modus | Wo | Was er liest | Nötig ist |
 |---|---|---|---|
-| Citrix-Worker | Auf einem Worker | Defender, FSLogix, Versionen und Programme, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Dauer der Gruppenrichtlinien, Verbindungen, Ereignisse der letzten 1 bis 30 Tage | Für einzelne Werte Administratorrechte |
+| Citrix-Worker | Auf einem Worker | Defender, FSLogix, Versionen und Programme, Zustand, Absicherung, Zertifikate, Teams und Edge, Dienste und Autostart, Dauer der Gruppenrichtlinien, Verbindungen, Ereignisse der letzten 1 bis 30 Tage | Für einzelne Werte Administratorrechte |
 | Verwaltungsserver | Auf einem Server mit der Gruppenrichtlinienverwaltung | Je nach Wahl: andere Server und Worker, Active Directory, Gruppenrichtlinien, Citrix (Anmeldedauer, Auslastung, gescheiterte Verbindungen), Zahlen zu FSLogix-Containern | Leserolle in Citrix, Leserecht auf die Freigabe der Container. Für andere Systeme WinRM und Administratorrechte dort |
-| Entra ID | Auf einem Gerät mit Internet | Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte und Administratoren | Modul `Microsoft.Graph.Authentication`, Rolle «Globaler Leser», einmalige Zustimmung |
+| Entra ID | Auf einem Gerät mit Internet | Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte und Administratoren. Freiwillig: Geheimnisse und Zertifikate von Anwendungen | Modul `Microsoft.Graph.Authentication`, Rolle «Globaler Leser», einmalige Zustimmung |
 
 - **Zentral lesen:** Der Verwaltungsserver liest bis zu 500 andere Systeme in einem Lauf. Er schlägt sie aus Active Directory und vom Delivery Controller vor, gewählt ist zuerst nichts. Fehlende Systeme lassen sich einzeln nachholen
 - **Vorab prüfen:** Zeigt vor dem Lesen, welche Systeme antworten und wo ein Recht fehlt. Schreibt keine Datei
@@ -127,6 +127,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.21 | Liest den Citrix Monitor Service über HTTP, wenn der Controller ihn über HTTPS nicht anbietet. Schreibt kein ZIP, wenn kein System gelesen ist |
 | 1.22 | Absicherung von Windows: SMB, NTLM, Firewall, LAPS, dazu LDAP und Druckdienst auf Domänencontrollern. In Entra ID die Stärke der Anmeldung und, mit einem freiwilligen Recht, Geheimnisse und Zertifikate von Anwendungen |
 | 1.23 | Gescheiterte Citrix-Verbindungen der letzten 30 Tage je Bereitstellungsgruppe und Ursache, ohne Benutzer |
+| 1.24 | Ein verweigerter Zugriff gilt auch beim direkten Start am Prompt als Lücke. Angaben von Citrix, die er nicht versteht, fehlen nicht mehr still |
 
 ## Die App
 

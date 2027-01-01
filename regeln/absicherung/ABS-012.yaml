@@ -6,6 +6,7 @@ pfad: absicherung/LmStufe
 vergleich: mindestens
 sollwert: 5
 standardwert: 3
+quelle_standard: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/network-security-lan-manager-authentication-level
 nur_wenn:
   pfad: absicherung/Domaenencontroller
   vergleich: gleich
@@ -15,8 +16,8 @@ anzeige:
   werte: { '0': LM und NTLM, '1': 'LM und NTLM, NTLMv2 bei Bedarf', '2': nur NTLM, '3': nur NTLMv2, '4': 'nur NTLMv2, LM abgelehnt', '5': 'nur NTLMv2, LM und NTLM abgelehnt' }
   soll: 'nur NTLMv2, LM und NTLM abgelehnt'
 schwere: mittel
-begruendung: 'Unter Stufe 5 nimmt der Domänencontroller noch Anmeldungen nach LM oder der ersten Fassung von NTLM an, auch wenn die übrigen Systeme nur NTLMv2 senden.'
-massnahme: 'Geräte mit alter NTLM-Anmeldung suchen und umstellen, danach die Stufe auf den Domänencontrollern auf 5 stellen.'
+begruendung: 'Unter Stufe 5 nimmt der Domänencontroller noch Anmeldungen nach LM oder der ersten Fassung von NTLM an, auch wenn die übrigen Systeme nur NTLMv2 senden. Microsoft nennt Stufe 5 in den Vorgaben für Windows Server 2025.'
+massnahme: 'Geräte mit alter NTLM-Anmeldung auf allen Servern suchen und umstellen, danach die Stufe auf den Domänencontrollern auf 5 stellen.'
 aufwand: mittel
-quelle: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/network-security-lan-manager-authentication-level
-stand_der_quelle: 2026-12-31
+quelle: https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows-server-2025
+stand_der_quelle: 2026-12-16

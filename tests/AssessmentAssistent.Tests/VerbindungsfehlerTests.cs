@@ -130,4 +130,40 @@ public sealed class VerbindungsfehlerTests
     }
 
     private static Auswertungsteil? Bericht(SystemDaten s) => Auswertungskapitel.Betrieb(Betriebsbild.Berechne([s], new()), new(), new HashSet<string>(), _ => 1).SingleOrDefault(t => t.Titel == "Fehlgeschlagene Verbindungen");
+
+    [Fact]
+    public void Eine_Annahme_endet_wenn_mehr_Verbindungen_scheitern()
+    {
+        static SystemDaten Mit(int zeit, int platz) => Citrix("5000", [Gruppe("Büro", "5000", Fehler(3, zeit), Fehler(100, platz))]);
+        Assert.All(new[] { 1, 2 }, nr =>
+        {
+            var gemerkt = Annahme.Aus(Regel(nr, Mit(300, 120)));
+            Assert.Null(Annahme.Bruch(gemerkt, Regel(nr, Mit(300, 120))));
+            Assert.Null(Annahme.Bruch(gemerkt, Regel(nr, Mit(290, 100))));
+            Assert.NotNull(Annahme.Bruch(gemerkt, Regel(nr, Mit(3000, 2500))));
+        });
+    }
+
+    [Fact]
+    public void Bei_zwei_Werten_zaehlt_der_schlechtere_und_eine_Messung_darf_schwanken()
+    {
+        static Ergebnis E(Regel r, params string[] werte) => new(r, Status.Abweichend, "", "", 1, 1, [.. werte.Select(w => new Einzelergebnis("W1", Status.Abweichend, w, ""))], Einzelheiten: ["X"]);
+        var (ctx, vrb) = (Satz.Regeln.Single(r => r.Id == "CTX-001"), Satz.Regeln.Single(r => r.Id == "VRB-005"));
+        Assert.Null(Annahme.Bruch(Annahme.Aus(E(ctx, "6.5", "10.1")), E(ctx, "6", "7")));
+        Assert.NotNull(Annahme.Bruch(Annahme.Aus(E(ctx, "6.5", "10.1")), E(ctx, "6", "10.2")));
+        Assert.Null(Annahme.Bruch(Annahme.Aus(E(vrb, "7")), E(vrb, "14")));
+        Assert.NotNull(Annahme.Bruch(Annahme.Aus(E(vrb, "7")), E(vrb, "15")));
+    }
+
+    [Fact]
+    public void Der_Anteil_steht_mit_Komma_und_Prozent() =>
+        Assert.Equal("6,3 %", Worte.Gelesen(Regel(1, Citrix("1000", [Gruppe("Büro", "1000", Fehler(4, 67))]))));
+
+    [Fact]
+    public void Eine_Bewertung_ohne_die_Regeln_bekommt_keinen_neuen_Abschnitt()
+    {
+        var s = Citrix("1000", [Gruppe("Büro", "1000", Fehler(4, 67))]);
+        Assert.NotNull(Bericht(s));
+        Assert.DoesNotContain(Auswertungskapitel.Betrieb(Betriebsbild.Berechne([s], new()), new(), new HashSet<string>(), _ => 1, mitFehlschlaegen: false), t => t.Titel == "Fehlgeschlagene Verbindungen");
+    }
 }

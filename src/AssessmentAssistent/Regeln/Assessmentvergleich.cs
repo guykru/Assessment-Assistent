@@ -19,7 +19,7 @@ public sealed record Vergleichsbild(IReadOnlyList<Vergleichszeile> Zeilen, int E
 /// <summary>Vergleicht zwei gespeicherte Bewertungen. Reine Logik. Im Zweifel «nicht vergleichbar»: Ein falsches «behoben» wäre schlimmer als eine Lücke.</summary>
 public static class Assessmentvergleich
 {
-    private const string AnderePruefung = "Die Regel prüft heute anders als damals";
+    private const string AnderePruefung = "Die Regel prüft heute anders als damals", BeiwerkUnklar = "Es ist nicht für beide Bewertungen festgehalten, welche Ausnahmen oder Rollen galten";
 
     public static Vergleichsbild Aus(IReadOnlyList<Befund> damals, Schwellen damalsSchwellen, IReadOnlyList<Befund> heute, Schwellen heuteSchwellen)
     {
@@ -55,9 +55,11 @@ public static class Assessmentvergleich
         if (Offen(alt) is { } damals) return Nicht("Damals " + damals);
         if (Offen(neu) is { } heute) return Nicht("Heute " + heute);
 
-        var anders = Pruefweise(alt.Regel) != Pruefweise(neu.Regel) || andereSchwellen && neu.Regel.Ereignis is { AbEinem: false };
+        var anders = Pruefweise(alt.Regel) != Pruefweise(neu.Regel) || alt.Beiwerk is { } a && neu.Beiwerk is { } n && a != n || andereSchwellen && neu.Regel.Ereignis is { AbEinem: false };
         if (alt.Status == neu.Status) return (Vergleichsstand.Unveraendert, "", anders ? AnderePruefung : "");
         if (anders) return Nicht(AnderePruefung);
+        // Bewertungen bis App 0.1.24 halten das nicht fest. Auch eine neue Ausnahme kann den Befund aufgelöst haben
+        if (alt.Beiwerk is null != neu.Beiwerk is null) return Nicht(BeiwerkUnklar);
         var (stand, betroffen, andere) = neu.Status == Status.Abweichend ? (Vergleichsstand.Neu, neu, alt) : (Vergleichsstand.Behoben, alt, neu);
         if (OhneSystem(neu.Regel)) return (stand, "", "");
 
@@ -67,13 +69,10 @@ public static class Assessmentvergleich
         var fehlen = systeme.Count(s => !gelesen.Contains(s));
         var neuer = stand == Vergleichsstand.Neu;
         if (fehlen == systeme.Length) return Nicht(neuer ? "Keines der heute betroffenen Systeme war damals gelesen" : "Keines der damals betroffenen Systeme ist heute gelesen");
-        return (stand, "", fehlen == 0 ? "" : (neuer, fehlen) switch
-        {
-            (true, 1) => "Ein heute betroffenes System war damals nicht gelesen",
-            (true, _) => $"{fehlen} heute betroffene Systeme waren damals nicht gelesen",
-            (false, 1) => "Ein damals betroffenes System ist heute nicht gelesen",
-            _ => $"{fehlen} damals betroffene Systeme sind heute nicht gelesen",
-        });
+        if (fehlen == 0) return (stand, "", "");
+        // Ein ausgeschalteter Worker kann noch immer abweichen: «Behoben» gilt erst, wenn jedes damals betroffene System heute erfüllt
+        if (!neuer) return Nicht(fehlen == 1 ? "Ein damals betroffenes System ist heute nicht gelesen" : $"{fehlen} damals betroffene Systeme sind heute nicht gelesen");
+        return (stand, "", fehlen == 1 ? "Ein heute betroffenes System war damals nicht gelesen" : $"{fehlen} heute betroffene Systeme waren damals nicht gelesen");
     }
 
     private static string? Offen(Ergebnis e) => e.Status switch { Status.NichtPruefbar => "nicht prüfbar", Status.NichtAnwendbar => "nicht anwendbar", _ => null };

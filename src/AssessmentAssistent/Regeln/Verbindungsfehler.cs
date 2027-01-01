@@ -29,7 +29,7 @@ public static class Verbindungsfehler
     private const string Gruppe = "Maschinen der Gruppe: eingeschaltet, registriert, nicht im Wartungsmodus", Vda = "Registrierung des VDA beim Delivery Controller", Netz = "Netzwerk und Firewall zwischen Endgerät und VDA", Lizenz = "Lizenzserver erreichbar, genug Lizenzen frei";
     private const int KeinFehler = 1, Abbruch = 26, Hoechstens = 10_000_000;
 
-    /// <summary>Codes des Monitor Service in einfachen Worten. Gleicher Text wird zusammengezählt.</summary>
+    /// <summary>Codes des Monitor Service in einfachen Worten, 26 bis 30 laut developer-docs.citrix.com, «Monitor Service enums». Gleicher Text wird zusammengezählt.</summary>
     private static readonly Dictionary<int, (string Name, string Pruefen)> Texte = new()
     {
         [0] = ("Ursache unbekannt", ""), [7] = ("Ursache unbekannt", ""),

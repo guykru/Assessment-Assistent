@@ -31,6 +31,6 @@ public static class Worte
     private static string Wert(Anzeige? a, string roh)
     {
         if (a?.Werte?.FirstOrDefault(w => w.Key.Equals(roh, StringComparison.OrdinalIgnoreCase)).Value is { } wort) return wort;
-        return a?.Einheit is [var eins, var viele] && long.TryParse(roh, NumberStyles.None, CultureInfo.InvariantCulture, out var zahl) ? $"{roh} {(zahl == 1 ? eins : viele)}" : roh;
+        return a?.Einheit is [var eins, var viele] && decimal.TryParse(roh, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var zahl) ? $"{roh.Replace('.', ',')} {(zahl == 1 ? eins : viele)}" : roh;
     }
 }

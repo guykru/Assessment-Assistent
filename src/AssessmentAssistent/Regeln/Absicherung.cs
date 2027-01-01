@@ -13,6 +13,8 @@ public static class Absicherung
     public const string Bereich = "absicherung";
     internal const string StandardUnklar = "Kein Eintrag vorhanden. Ab Windows Server 2025 gilt je nach Entstehung des Domänencontrollers ein anderer Standard";
 
+    internal const string NichtInEntra = "LAPS soll das Kennwort in Entra ID ablegen, das System ist dort aber nicht bekannt";
+
     private static readonly Dictionary<string, string> Profile = new(StringComparer.OrdinalIgnoreCase) { ["Domain"] = "Domäne", ["Private"] = "Privat", ["Public"] = "Öffentlich" };
     /// <summary>Erster Build von Windows Server 2025.</summary>
     private static readonly Version Server2025 = new(10, 0, 26100);
@@ -31,6 +33,8 @@ public static class Absicherung
             ["Anzahl"] = firewall is { ValueKind: JsonValueKind.Object } ? aus.Length : Offen(Warum(stand, "Firewall")),
             ["Profile"] = new JsonArray([.. aus.Select(p => JsonValue.Create(p))]),
         };
+        // Ohne Konto in Entra ID kann Windows LAPS das Kennwort dort nicht ablegen: Die Richtlinie ist da, wirkt aber nicht sicher
+        if (gelesen.Text("Laps") == "Entra ID" && Schalter(s.Bereich("version").Feld("Geraet").Feld("InEntra")) == false) daten["Laps"] = Offen(NichtInEntra);
         if (gelesen.Feld("Ldap") is { ValueKind: JsonValueKind.Object } ldap)
         {
             bool? ab2025 = Version.TryParse(s.Bereich("version").Feld("Windows").Feld("Build").Text(), out var build) ? build >= Server2025 : null;

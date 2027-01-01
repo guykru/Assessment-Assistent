@@ -10,6 +10,8 @@ quellen:
     stand_der_quelle: 2026-11-14
   - adresse: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-management-policy-settings
     stand_der_quelle: 2026-12-12
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/windows-laps-troubleshooting-guidance
+    stand_der_quelle: 2026-11-25
 schritte:
   - id: andere
     phase: vorbereiten
@@ -19,7 +21,7 @@ schritte:
     phase: vorbereiten
     titel: Festlegen, wo die Kennwörter liegen sollen
     punkte:
-      - 'Active Directory: für Server in der Domäne. Verschlüsselt nur mit der Funktionsebene 2016 oder höher, sonst schützen allein die Rechte im Verzeichnis.'
+      - 'Active Directory: für Server in der Domäne. Verschlüsselt nur mit der Funktionsebene 2016 oder höher, sonst schützen allein die Rechte im Verzeichnis, und die Verschlüsselung muss in der Gruppenrichtlinie ausgeschaltet sein.'
       - 'Entra ID: nur für Geräte, die dort bekannt sind. Zuerst in den Geräteeinstellungen von Entra ID die Lösung für lokale Administratorkennwörter einschalten.'
       - Server mit Windows Server 2016 unterstützen Windows LAPS nicht. Sie gehören auf die Liste der Ablösungen.
   - id: schema
@@ -61,6 +63,7 @@ schritte:
       - Auf dem Verwaltungsserver «gpmc.msc» öffnen und eine eigene Gruppenrichtlinie für die Server anlegen, zuerst nur für wenige.
       - «Computerkonfiguration > Richtlinien > Administrative Vorlagen > System > LAPS» öffnen. Fehlt der Eintrag und nutzt der Kunde einen zentralen Speicher für Vorlagen, die Vorlagen von Windows LAPS dorthin kopieren.
       - Das Ziel der Sicherung auf Active Directory oder auf Microsoft Entra ID stellen (BackupDirectory 2 oder 1). Ohne diese Angabe sichert Windows LAPS nichts.
+      - Liegt die Funktionsebene der Domäne unter 2016, zusätzlich «Kennwortverschlüsselung aktivieren» ausschalten, englisch «Enable password encryption». Sonst sichert Windows LAPS nichts und meldet das Ereignis 10006.
       - Länge, Alter und Zusammensetzung des Kennworts festlegen und den Namen des Kontos eintragen, falls es nicht das eingebaute Administratorkonto ist.
     risiko: Windows ersetzt das heutige lokale Kennwort. Es gilt danach nicht mehr, auch nicht in Notfallunterlagen.
     rueckweg: Die Verknüpfung der Gruppenrichtlinie entfernen. Das alte Kennwort kommt nicht zurück, es am System neu setzen.

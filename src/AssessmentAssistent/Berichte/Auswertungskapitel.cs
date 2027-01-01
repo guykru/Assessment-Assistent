@@ -81,7 +81,7 @@ public static class Auswertungskapitel
     }
 
     /// <summary>Im Bericht nur Tabellen, die Kurven bleiben in der App.</summary>
-    public static IReadOnlyList<Auswertungsteil> Betrieb(Betriebsbild bild, Grenzwerte grenzwerte, IReadOnlySet<string> abgewaehlt, Func<string, int> nummer)
+    public static IReadOnlyList<Auswertungsteil> Betrieb(Betriebsbild bild, Grenzwerte grenzwerte, IReadOnlySet<string> abgewaehlt, Func<string, int> nummer, bool mitFehlschlaegen = true)
     {
         if (!bild.Vorhanden) return [];
         var teile = new List<Auswertungsteil>();
@@ -100,8 +100,8 @@ public static class Auswertungskapitel
             (a.NurGruppenrichtlinien ? "" : $"Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer. {Quelle(Auswertungen.Betrieb.QuellePhasen)} ")
                 + $"{(a.Auffaellig ? "Auffällig: Der Median liegt auf oder über der Schwelle. " : "")}Auffällig ab {grenzwerte.AnmeldungSekunden} s, Erfahrungswert fleXunite."));
 
-        // Nur mit Zahlen: Sonst stünde in Berichten von früher ein neuer Abschnitt, und sie gälten als geändert. Die Lücke nennt das Kapitel «Citrix»
-        if (bild.Fehlschlaege.Inhalt is not null) Teil(Berichtswahl.Fehlschlaege, "Fehlgeschlagene Verbindungen", bild.Fehlschlaege, f => new(
+        // Nur mit Zahlen und wenn die Bewertung die Regeln dazu kennt: Sonst stünde in Berichten von früher ein neuer Abschnitt, und sie gälten als geändert. Die Lücke nennt das Kapitel «Citrix»
+        if (mitFehlschlaegen && bild.Fehlschlaege.Inhalt is not null) Teil(Berichtswahl.Fehlschlaege, "Fehlgeschlagene Verbindungen", bild.Fehlschlaege, f => new(
             (f.Gesamt is { } gesamt ? $"{Tausend(f.Gescheitert)} von {Tausend(gesamt)} Verbindungen gescheitert{(f.AnteilProzent is { } anteil ? $", {Dezimal(anteil)} %" : "")}" : $"{Tausend(f.Gescheitert)} Verbindungen gescheitert, der Anteil fehlt")
                 + $"{Zeitraum(f.Von, f.Bis)}.{(f.Gruppen.Count > 0 ? $" Betroffen: {Kette([.. f.Gruppen.Select(g => $"{g.Name} ({Tausend(g.Gescheitert)}{(g.AnteilProzent is { } p ? $", {Dezimal(p)} %" : "")})")], HoechstensWerte)}." : "")}",
             ["Ursache", "Anzahl", "Zuletzt", "Zuerst prüfen"],
