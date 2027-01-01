@@ -161,8 +161,8 @@ Vorab prüfen, freiwillig
 Nach Zeitplan lesen, nur auf Wunsch
   Im Modus «Verwaltungsserver» führt «Zeitplan: einrichten» zu Wochentagen, Uhrzeit und
   Konto. Ab Werk ist der Zeitplan aus. Eingeschaltet liest der Sammler die gewählten Systeme
-  zu diesen Zeiten von selbst, ohne Fenster und ohne Rückfrage, und legt jedes Mal ein ZIP
-  in seinen Ordner. War der Server dann ausgeschaltet, entfällt der Lauf.
+  zu diesen Zeiten von selbst, ohne Rückfrage, und legt jedes Mal ein ZIP in seinen Ordner.
+  War der Server dann ausgeschaltet, entfällt der Lauf.
   Dafür legt der Sammler die Aufgabe «fleXunite Sammler» in der Aufgabenplanung von Windows
   und die Datei «zeitplan.json» in seinem Ordner an. Starten Sie ihn dazu als Administrator.
 
@@ -188,7 +188,8 @@ Nach Zeitplan lesen, nur auf Wunsch
        Stapelverarbeitungsauftrag». Auf den gelesenen Systemen, in Citrix und auf der
        Freigabe der Container braucht es dieselben Rechte wie eine Person, siehe oben.
      - Mein Konto: läuft nur, solange Sie am Server angemeldet sind. Eine getrennte
-       Sitzung genügt. Gut zum Ausprobieren.
+       Sitzung genügt. Während des Laufs ist ein leeres Fenster offen. Wer es schliesst,
+       bricht den Lauf ab. Gut zum Ausprobieren.
 
   3. «Jetzt einmal laufen lassen» zeigt, ob die Rechte reichen. «Vorab prüfen» läuft mit
      Ihrem eigenen Konto und sagt über das Dienstkonto nichts aus.
@@ -199,8 +200,12 @@ Nach Zeitplan lesen, nur auf Wunsch
   Eine Aufgabe mit Dienstkonto lässt sich in der Aufgabenplanung nicht bearbeiten. Ändern und
   entfernen Sie sie im Fenster des Sammlers. Ohne den Sammler geht es als Administrator so:
        schtasks /Delete /TN "fleXunite Sammler" /F
-  Löschen Sie danach «zeitplan.json». Legen Sie eine neue Version des Sammlers in denselben
-  Ordner, gilt der Zeitplan weiter. In einem anderen Ordner wählen Sie «Zeitplan ändern».
+  Löschen Sie danach «zeitplan.json». Entfernen beendet einen begonnenen Lauf nicht sicher.
+  Kopieren Sie eine neue Version des Sammlers in denselben Ordner, gilt der Zeitplan weiter.
+  Kopieren, nicht verschieben: Verschobene Dateien behalten die Rechte des alten Ordners.
+  Ist der Ordner nicht mehr geschützt, liest der geplante Lauf nichts, und das Fenster nennt
+  den Grund. Dann hilft die Zeile mit «/reset» von oben.
+  In einem anderen Ordner wählen Sie «Zeitplan ändern».
 
 Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort

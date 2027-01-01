@@ -15,13 +15,16 @@ public sealed class Berichtswahl(Datenbank db)
     internal static IReadOnlySet<string> Abgewaehlt(SqliteConnection v, long akteId) =>
         v.Lies("SELECT auswertung FROM nicht_im_bericht WHERE akte_id=$1", r => r.GetString(0), akteId).ToHashSet();
 
+    /// <param name="auswertung">Mehrere mit Komma getrennt. Sie ändern sich zusammen oder gar nicht.</param>
     public void Setze(long akteId, string auswertung, bool imBericht)
     {
-        if (!Namen.Contains(auswertung)) throw new Abgelehnt(404, "Diese Auswertung gibt es nicht.");
+        var namen = auswertung.Split(',');
+        if (!namen.All(Namen.Contains)) throw new Abgelehnt(404, "Diese Auswertung gibt es nicht.");
         db.Schreiben(v =>
         {
             if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und lässt sich nicht mehr ändern.");
-            return v.Fuehre(imBericht ? "DELETE FROM nicht_im_bericht WHERE akte_id=$1 AND auswertung=$2" : "INSERT OR IGNORE INTO nicht_im_bericht(akte_id, auswertung) VALUES($1, $2)", akteId, auswertung);
+            foreach (var name in namen) v.Fuehre(imBericht ? "DELETE FROM nicht_im_bericht WHERE akte_id=$1 AND auswertung=$2" : "INSERT OR IGNORE INTO nicht_im_bericht(akte_id, auswertung) VALUES($1, $2)", akteId, name);
+            return true;
         });
     }
 }

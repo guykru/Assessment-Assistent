@@ -35,7 +35,8 @@ public sealed class Importe(Datenbank db)
 {
     /// <summary>Übernimmt ein ZIP ganz oder gar nicht. Von jedem System gilt nur der zuletzt importierte Stand, als Verwaltungsserver und als Worker oder Server getrennt.</summary>
     /// <param name="satz">Bewertet im selben Schritt neu: Scheitert das, bleibt auch der alte Stand der Daten.</param>
-    public Importergebnis Importieren(long akteId, ZipInhalt zip, bool ersetzen, Regelsatz? satz = null) => db.Schreiben(v =>
+    /// <param name="auchAelter">Ersetzt auch einen neueren Stand. Zwischen Frage und Antwort kann ein anderes ZIP dazugekommen sein, darum gilt das nur ausdrücklich.</param>
+    public Importergebnis Importieren(long akteId, ZipInhalt zip, bool ersetzen, Regelsatz? satz = null, bool auchAelter = true) => db.Schreiben(v =>
     {
         var akte = Aktenablage.Hole(v, akteId);
         if (akte.Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen. Es lässt sich nichts mehr importieren.");
@@ -50,7 +51,7 @@ public sealed class Importe(Datenbank db)
         var neuster = alte.Select(a => v.Lies("SELECT MAX(COALESCE(n.beginn, i.beginn)) FROM system s JOIN import i ON i.id=s.import_id LEFT JOIN bereich b ON b.system_id=s.id LEFT JOIN import n ON n.id=b.import_id WHERE s.id=$1", r => r.Zeit(0), a.Id).Single())
             .DefaultIfEmpty(DateTime.MinValue).Max();
         var aelter = neuster > zip.Beginn;
-        if (alte.Count > 0 && !ersetzen) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt, aelter ? $"Das ZIP vom {Tag(zip.Beginn)} ist älter als der Stand vom {Tag(neuster)} in der Akte." : null);
+        if (alte.Count > 0 && (!ersetzen || (aelter && !auchAelter))) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt, aelter ? $"Das ZIP vom {Tag(zip.Beginn)} ist älter als der Stand vom {Tag(neuster)} in der Akte." : null);
         foreach (var (id, _, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
         Aufraeumen(v, akteId);
 
@@ -63,7 +64,7 @@ public sealed class Importe(Datenbank db)
         if (!Bewertbar(v, akteId)) { if (alte.Count > 0) OhneBewertung(v, akteId); }
         else if (satz is not null) Bewertungen.Bewerten(v, akteId, satz);
         return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
-            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v) };
+            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v, satz?.Programme?.Produkte) };
     });
 
     /// <summary>Wer gerade auf dem Verwaltungsserver gelesen hat, soll nicht hören, dass der Verwaltungsserver fehlt.</summary>
@@ -147,7 +148,7 @@ public sealed class Importe(Datenbank db)
 
         var modi = FuehreNach(v, akte);
         if (satz is not null && Bewertbar(v, akte.Id)) Bewertungen.Bewerten(v, akte.Id, satz);
-        return new(zip.Modus, 0, [], Fehlende(modi, zip), akte.Name, [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)]) { Bereiche = ersetzt, NichtGelesen = [.. gescheitert.Distinct()], NeueApplikationen = Applikationen.Abgleichen(v) };
+        return new(zip.Modus, 0, [], Fehlende(modi, zip), akte.Name, [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)]) { Bereiche = ersetzt, NichtGelesen = [.. gescheitert.Distinct()], NeueApplikationen = Applikationen.Abgleichen(v, satz?.Programme?.Produkte) };
 
         (long Id, string Name, string Art)? Zu(SystemDaten s) => alte.Where(a => a.Name.Equals(s.System, StringComparison.OrdinalIgnoreCase) && a.Art == Art(s.Modus)).Select(a => ((long, string, string)?)a).FirstOrDefault();
     }

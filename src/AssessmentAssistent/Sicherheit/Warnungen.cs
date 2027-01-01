@@ -6,8 +6,9 @@ namespace AssessmentAssistent.Sicherheit;
 
 /// <param name="SeitDemLesen">So viele der Lücken wurden erst nach dem Lesen bekannt.</param>
 /// <param name="Schwere">Leer, solange alle Korrekturen noch in der Frist sind.</param>
+/// <param name="Ungeprueft">Systeme, auf denen dieselbe Applikation nicht prüfbar ist.</param>
 /// <param name="ImBefund">Die letzte Bewertung der Akte nennt das Produkt schon als Abweichung.</param>
-public sealed record Warnung(string ProduktId, string Name, string Gelesen, string BehobenAb, int Luecken, int Ausgenutzt, int SeitDemLesen, IReadOnlyList<string> Worker, IReadOnlyList<string> Server, Schwere? Schwere, bool ImBefund);
+public sealed record Warnung(string ProduktId, string Name, string Gelesen, string BehobenAb, int Luecken, int Ausgenutzt, int SeitDemLesen, IReadOnlyList<string> Worker, IReadOnlyList<string> Server, IReadOnlyList<string> Ungeprueft, Schwere? Schwere, bool ImBefund);
 
 /// <param name="NichtPruefbar">Applikationen ohne Aussage.</param>
 /// <param name="NichtGelesen">Systeme, deren Programme der Sammler nicht lesen konnte.</param>
@@ -20,8 +21,11 @@ public sealed record Bekannte(string Name, string Hersteller, bool Geprueft, str
 
 public enum Aussage { Luecken, Keine, NichtPruefbar }
 
+/// <param name="Teilweise">Warum sie auf einzelnen Systemen nicht prüfbar ist, obwohl es für andere eine Aussage gibt.</param>
+/// <param name="LautNeuerListe">So viele Lücken ergäbe eine neue Bewertung mit der geladenen Liste, wenn es mehr sind als jetzt.</param>
+/// <param name="Neuer">Je gelesene Version die neuere, falls es eine gibt.</param>
 public sealed record Aktenapplikation(string Name, string Hersteller, IReadOnlyList<string> Versionen, IReadOnlyList<string> Worker, IReadOnlyList<string> Server, Aussage Aussage, string? Grund,
-    int Luecken, IReadOnlyList<string> BetroffeneWorker, IReadOnlyList<string> BetroffeneServer, int SeitDemLesen, string? BehobenAb, string? Neuste);
+    int Luecken, IReadOnlyList<string> BetroffeneWorker, IReadOnlyList<string> BetroffeneServer, int SeitDemLesen, string? BehobenAb, string? Teilweise, int LautNeuerListe, IReadOnlyList<Versionszeile> Neuer);
 
 /// <summary>Vergleicht auf dem Gerät die bekannten Applikationen aller Kunden mit der Sicherheitsliste. Gespeichert wird davon nichts.</summary>
 public sealed class Warnungen(Datenbank db, Bewertungen bewertungen, Einstellungen einstellungen)
@@ -61,7 +65,7 @@ public sealed class Warnungen(Datenbank db, Bewertungen bewertungen, Einstellung
         var (gefunden, ohneAussage) = grund is null ? Programmpruefung.Warne(g.Produkte, g.Liste!, systeme, frist, Heute) : ([], new HashSet<string>());
         HashSet<string> schon = gefunden.Count == 0 ? [] : [.. (bewertungen.Programme(akte.Id)?.Offen ?? []).Where(z => z.Schwere is not null).Select(z => z.Id)];
         return new(akte.Id, akte.Name, akte.DatenVom, worker, server, applikationen.Count, applikationen.Count(a => Grund(g, a.ProduktId) is not null || (ohneAussage.Contains(a.ProduktId!) && !gefunden.Any(w => w.Zeile.Id == a.ProduktId))), nichtGelesen,
-            [.. gefunden.Select(w => new Warnung(w.Zeile.Id, w.Zeile.Name, w.Zeile.Gelesen, w.Zeile.BehobenAb, w.Zeile.Luecken, w.Zeile.Ausgenutzt, w.SeitDemLesen, w.Zeile.Worker, w.Zeile.Server, w.Zeile.Schwere, schon.Contains(w.Zeile.Id)))], grund);
+            [.. gefunden.Select(w => new Warnung(w.Zeile.Id, w.Zeile.Name, w.Zeile.Gelesen, w.Zeile.BehobenAb, w.Zeile.Luecken, w.Zeile.Ausgenutzt, w.SeitDemLesen, w.Zeile.Worker, w.Zeile.Server, w.Ungeprueft, w.Zeile.Schwere, schon.Contains(w.Zeile.Id)))], grund);
     }
 
     /// <summary>Alle Applikationen auf diesem Gerät, auch aus abgeschlossenen Akten. Kundennamen kommen nicht vor.</summary>
@@ -86,16 +90,23 @@ public sealed class Warnungen(Datenbank db, Bewertungen bewertungen, Einstellung
         if (bewertungen.Aktuelle(id) is not { Programme: { } bild } bewertung) return [];
         var ergebnisse = bewertung.Ergebnisse.Where(e => e.Regel.Bereich == Programmpruefung.Bereich).ToDictionary(e => e.Regel.Id);
         var heute = g.Liste is { } liste && akte.Stand != Aktenstand.Abgeschlossen ? Programmpruefung.Warne(g.Produkte, liste, systeme, einstellungen.Grenzwerte().LueckenTage, Heute).Warnungen.ToDictionary(w => w.Zeile.Id) : [];
+        // Eine neuere Liste kennt vielleicht Lücken, die schon am Lesetag bekannt waren. Ohne Hinweis stünde hier eine falsche Entwarnung
+        var frist = einstellungen.Grenzwerte().LueckenTage;
+        var neu = g.Liste is not null && akte.Stand != Aktenstand.Abgeschlossen && (bild.Pruefsumme != g.Pruefsumme || bild.Frist != frist)
+            ? Programmpruefung.Pruefe(g.Produkte, g.Liste, g.Pruefsumme, systeme, frist).Bild.Offen.ToDictionary(z => z.Id, z => z.Luecken) : [];
         return [.. Applikationsliste.Aus(systeme, g.Produkte).Select(a =>
         {
             var produkt = g.Produkte.FirstOrDefault(p => p.Id == a.ProduktId);
             var (offen, ergebnis) = (bild.Offen.FirstOrDefault(z => z.Id == a.ProduktId), a.ProduktId is null ? null : ergebnisse.GetValueOrDefault(a.ProduktId));
             string? grund = bild.ListeVom is null ? "es war keine Sicherheitsliste geladen" : produkt is null ? NichtInDerListe : produkt.Weg == Produkt.NurHinweis ? produkt.Hinweis
-                : ergebnis is null ? "seit dieser Bewertung neu in der App" : ergebnis.Status is Status.NichtPruefbar or Status.NichtAnwendbar ? ergebnis.Grund : null;
+                : ergebnis is null ? "seit dieser Bewertung neu in der App" : ergebnis.Status == Status.NichtAnwendbar ? "die genaue Version ist nicht gelesen" : ergebnis.Status == Status.NichtPruefbar ? ergebnis.Grund : null;
             var (aussage, danach) = (offen is not null ? Aussage.Luecken : grund is null ? Aussage.Keine : Aussage.NichtPruefbar, a.ProduktId is null ? default : heute.GetValueOrDefault(a.ProduktId));
-            string[] neuere = [.. bild.Neuer.Where(n => produkt is not null && n.Name == produkt.Name).Select(n => n.Neuste).Distinct()];
+            var teilweise = aussage == Aussage.NichtPruefbar ? "" : string.Join("; ", (ergebnis?.Einzeln ?? []).Where(e => e.Status is Status.NichtPruefbar or Status.NichtAnwendbar && a.Worker.Concat(a.Server).Contains(e.System))
+                .GroupBy(e => e.Status == Status.NichtAnwendbar ? "die genaue Version ist nicht gelesen" : e.Grund).Select(x => $"{string.Join(", ", x.Select(e => e.System).Distinct())}: {x.Key}"));
+            var laut = a.ProduktId is null ? 0 : neu.GetValueOrDefault(a.ProduktId);
             return new Aktenapplikation(a.Name, a.Hersteller, a.Versionen, a.Worker, a.Server, aussage, aussage == Aussage.NichtPruefbar ? grund : null, offen?.Luecken ?? 0, offen?.Worker ?? [], offen?.Server ?? [],
-                danach.SeitDemLesen, danach.SeitDemLesen > 0 ? danach.Zeile.BehobenAb : null, neuere is [var eine] ? eine : null);
+                danach.SeitDemLesen, danach.SeitDemLesen > 0 ? danach.Zeile.BehobenAb : null, teilweise.Length > 0 ? teilweise : null,
+                laut > (offen?.Luecken ?? 0) ? laut : 0, [.. bild.Neuer.Where(n => produkt is not null && n.Name == produkt.Name)]);
         })];
     }
 

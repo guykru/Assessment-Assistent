@@ -53,7 +53,7 @@ Mockups: `docs/mockups/sammler-gui/15-zeitplan-einstieg.png`, `16-zeitplan-einri
 | `kontrolle.json` | Gilt nie für geplante Läufe | Annahme |
 | Textmodus | Kein Einrichten. Der Befehl zum Entfernen steht in der Kurzanleitung | Annahme |
 
-`zeitplan.json` enthält Systeme, Delivery Controller, Freigabe, gewählte Bereiche, Tage und das Ergebnis des letzten Laufs. Bis zu 500 Systeme wären für eine Befehlszeile unsicher. Der Sammler prüft die Datei so streng wie `kontrolle.json` und führt daraus nichts aus.
+`zeitplan.json` enthält Systeme, Delivery Controller, Freigabe, gewählte Bereiche, Tage das Ergebnis des letzten Laufs und die Kennung (SID) der Person, die ihn eingerichtet hat. Bis zu 500 Systeme wären für eine Befehlszeile unsicher. Der Sammler prüft die Datei so streng wie `kontrolle.json` und führt daraus nichts aus.
 
 ## 6. Konto
 
@@ -76,7 +76,7 @@ Ob diese Rechte reichen, zeigt «Jetzt einmal laufen lassen». «Vorab prüfen»
 
 ## 7. Schutz des Kunden
 
-- **Ordner des Sammlers.** Die Aufgabe startet das Skript jeden Abend mit hohen Rechten. Könnte ein gewöhnlicher Benutzer die Datei ändern, liefe sein Code mit diesen Rechten auf allen Systemen. Der Sammler prüft darum die Rechte auf Ordner und Dateien. Können andere als Administratoren, SYSTEM, das gewählte Konto oder die einrichtende Person etwas ändern, schaltet er den Zeitplan nicht ein und nennt den Grund. Ein Ordner wie `C:\Temp\Sammler` genügt in der Regel nicht
+- **Ordner des Sammlers.** Die Aufgabe startet das Skript jeden Abend mit hohen Rechten. Könnte ein gewöhnlicher Benutzer die Datei ändern, liefe sein Code mit diesen Rechten auf allen Systemen. Der Sammler prüft darum die Rechte auf Ordner und Dateien. Können andere als Administratoren, SYSTEM, das gewählte Konto oder die einrichtende Person etwas ändern, schaltet er den Zeitplan nicht ein und nennt den Grund. Seit Sammler 1.26 prüft er das auch vor jedem geplanten Lauf und beim Öffnen des Fensters. Das deckt nachträglich gelockerte Rechte auf, ist aber keine harte Grenze: Wer das Skript schon ersetzt hat, umgeht auch diese Prüfung. Ein Ordner wie `C:\Temp\Sammler` genügt in der Regel nicht
 - **Ablage der ZIP.** Sie enthalten Kontonamen und Schwachstellen. Können gewöhnliche Benutzer den Ordner lesen, warnt das Fenster. Die Kurzanleitung nennt den Befehl für einen geschützten Ordner. Rechte ändert der Sammler nie selbst
 - **Alte ZIP.** Der Sammler löscht keine. Das Fenster zeigt Anzahl, Grösse und ältestes Datum
 - **Spuren.** Jeder Lauf erzeugt Anmeldungen auf allen Systemen. Das Sicherheitsteam muss die Regelmässigkeit kennen

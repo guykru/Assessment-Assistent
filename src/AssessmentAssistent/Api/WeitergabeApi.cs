@@ -1,3 +1,4 @@
+using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Weitergabe;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,7 @@ public static class WeitergabeApi
         });
 
         // Ein Formular, damit das Passwort nicht in der Adresse steht.
-        app.MapPost("/api/akten/einlesen", async (bool? ersetzen, HttpRequest anfrage, Aktenweitergabe weitergabe) =>
+        app.MapPost("/api/akten/einlesen", async (bool? ersetzen, HttpRequest anfrage, Aktenweitergabe weitergabe, Regelsatz satz) =>
         {
             if (!anfrage.HasFormContentType) throw new Abgelehnt(400, "Bitte eine Datei wählen.");
             IFormCollection formular;
@@ -29,7 +30,7 @@ public static class WeitergabeApi
             if (formular["passwort"].ToString() is not { Length: > 0 } passwort) throw new Abgelehnt(400, "Bitte das Passwort eingeben.");
 
             using var strom = datei.OpenReadStream();
-            var (neu, schon) = weitergabe.Einlesen(strom, passwort, ersetzen == true);
+            var (neu, schon) = weitergabe.Einlesen(strom, passwort, ersetzen == true, satz.Programme?.Produkte);
             return schon is null ? Results.Ok(neu) : Results.Json(new { fehler = "Diesen Kunden gibt es schon.", vorhanden = schon }, statusCode: StatusCodes.Status409Conflict);
         }).WithMetadata(new RequestSizeLimitAttribute(GroessteDatei));
     }

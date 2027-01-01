@@ -38,6 +38,10 @@ Set-Lage @{ Rechte = @{ $oben = "$nur(A;;LC;;;AU)(A;OICIIO;SDGXGWGR;;;AU)(A;OICI
 Set-Lage @{ Rechte = @{ $oben = "$nur(A;;0x1301bf;;;BU)" } }; $schlecht = Get-Ordnerschutz $o @($eigene)
 Pruefe 'Zeitplan: Im Ordner darüber darf man anlegen, aber nicht umbenennen' (-not $gut.Fehler -and -not $gut.Warnung -and $schlecht.Fehler -match 'darüber')
 
+$wurzel = $o; while (Split-Path $wurzel -Parent) { $wurzel = Split-Path $wurzel -Parent }; Set-Lage @{ Rechte = @{ $wurzel = "$nur(A;;0x1301bf;;;AU)" } }; $gut = Get-Ordnerschutz $o @($eigene)
+Set-Lage @{ Rechte = @{ $wurzel = "$nur(A;;FA;;;AU)" } }; $schlecht = Get-Ordnerschutz $o @($eigene)
+Pruefe 'Zeitplan: Die Wurzel des Laufwerks kann niemand löschen oder umbenennen, «Ändern» stört dort nicht' (-not $gut.Fehler -and $schlecht.Fehler -match 'anderen Ordner')
+
 # --- Einschalten ---
 Set-Lage; $o = Plan-Ordner; $null = Get-Aufgabenrufe
 Pruefe 'Zeitplan: ohne Aufgabe ist er aus' ((Get-Zeitplan $o).Stand -eq 'aus')
@@ -74,6 +78,12 @@ $fremd = New-Objekt @{ State = 'Ready'; Actions = @(New-Objekt @{ Execute = 'C:\
 Set-Lage @{ Aufgabe = $fremd }; $f = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; $g = Remove-Zeitplan $o
 Pruefe 'Zeitplan: eine fremde Aufgabe mit demselben Namen bleibt unberührt' ((Get-Zeitplan $o).Stand -eq 'fremd' -and $f -match 'nicht vom Sammler' -and $g -match 'nicht vom Sammler' -and @(Get-Aufgabenrufe).Count -eq 0)
 
+# --- Datei sicher schreiben ---
+Set-Lage; $o = Plan-Ordner; $null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; $vorher = Get-Content -LiteralPath (Plan-Datei $o) -Raw
+function Set-Content { param($LiteralPath, $Value, $Encoding) Microsoft.PowerShell.Management\Set-Content -LiteralPath $LiteralPath -Value "$Value".Substring(0, 20) -Encoding $Encoding; throw 'Datenträger voll' }
+$f = ''; try { Write-Zeitplan $o ($vorher + ' ') } catch { $f = 'Fehler' }; Remove-Item function:Set-Content
+Pruefe 'Zeitplan: voller Datenträger, die Auswahl bleibt ganz' ($f -and (Get-Content -LiteralPath (Plan-Datei $o) -Raw) -eq $vorher -and @(Get-ChildItem -LiteralPath $o).Count -eq 2)
+
 # --- Umziehen und entfernen ---
 Set-Lage; $alt = Plan-Ordner; $neu = Plan-Ordner; $null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $alt
 Pruefe 'Zeitplan: Ein Sammler in einem anderen Ordner erkennt den Zeitplan' ((Get-Zeitplan $neu).Stand -eq 'an' -and (Get-Zeitplan $neu).Ordner -eq $alt -and (Get-Zeitplan $neu).Plan.Auftrag.Systeme.Count -eq 2)
@@ -102,6 +112,9 @@ Pruefe "Zeitplan: kontrolle.json zählt nicht ($($jobs -join ','))" ($jobs -cont
 Pruefe "Zeitplan: Ergebnis steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^1 von 2 Systemen gelesen\. Nicht gelesen: 1\.' -and $l.Plan.Letzter.Beginn -ge $vorher.AddSeconds(-1) -and $l.Plan.Auftrag.Systeme.Count -eq 2)
 $l = Plan-Lauf $o @{ Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' }; 'CTX-W002' = @{ Fehler = 'CannotConnect,x' } } }
 Pruefe "Zeitplan: kein einziges System gelesen ist kein Erfolg ($($l.Code), $($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and -not $l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^0 von 2')
+$n = @(Get-ChildItem -LiteralPath $o -Filter '*.zip').Count; $null = Get-Auftraege; $l = Plan-Lauf $o @{ Rechte = @{ (Join-Path $o 'Sammler.ps1') = "$nur(A;;0x1301bf;;;BU)" } }
+Pruefe "Zeitplan: Ordner nicht mehr geschützt, kein Lauf, Grund in der Datei ($($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and $l.Zip -eq $n -and $l.Plan.Letzter.Text -match 'nicht mehr geschützt' -and $l.Plan.Letzter.Text -match 'Benutzer' -and $l.Plan.Eingerichtet -eq $eigene)
+$l = Plan-Lauf $o @{ Rechte = @{ (Split-Path $o -Parent) = '' } }; Pruefe 'Zeitplan: Kann das Dienstkonto die Rechte weiter oben nicht lesen, läuft er trotzdem' ($l.Code -eq 0)
 $text = Get-Content -LiteralPath (Plan-Datei $o) -Raw; Set-Content -LiteralPath (Plan-Datei $o) -Value ($text -replace '"Format":\s*1', '"Format": 9') -Encoding UTF8; $n = @(Get-ChildItem -LiteralPath $o -Filter '*.zip').Count
 $l = Plan-Lauf $o; Pruefe 'Zeitplan: ungültige Datei, kein Lauf' ($l.Code -eq 1 -and $l.Zip -eq $n)
 $leer = Plan-Ordner; $l = Plan-Lauf $leer; Pruefe 'Zeitplan: ohne Datei kein Lauf und keine neue Datei' ($l.Code -eq 1 -and $l.Alle -eq 1)
@@ -114,6 +127,14 @@ $null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; function Start-Lesen
 Pruefe "Zeitplan: ein Abbruch mit Fehler steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and $l.Plan.Letzter.Text -and $l.Plan.Letzter.Text -notmatch 'GEHEIM')
 Set-Item -Path function:Start-Lesen -Value $lesen
 
+$ohne = Plan-Auftrag @{ Systeme = @(); DeliveryController = 'ddc01' }
+function Teilpaket([string]$Citrix, [string]$Ad) { @{ Abgebrochen = $false; Zip = 'x'; Hinweis = ''; Bereiche = @(@{ Bereich = 'citrix'; System = 'x'; Status = $Citrix; Grund = 'Keine Rechte'; Anzahl = 1 }, @{ Bereich = 'ad'; System = 'x'; Status = $Ad; Grund = 'Kein Zugriff'; Anzahl = 1 }) } }
+$e = Get-Laufergebnis $ohne (Teilpaket 'nicht gelesen' 'nicht gelesen'); Pruefe "Zeitplan: ohne Systeme und kein Bereich gelesen ist kein Erfolg ($($e.Text))" (-not $e.Erfolg -and $e.Text -match 'Ohne Ergebnis: .*Citrix' -and $e.Text -match 'Active Directory')
+$e = Get-Laufergebnis $ohne (Teilpaket 'nicht gelesen' 'gelesen'); Pruefe "Zeitplan: ein Bereich fehlt, Erfolg mit Lücke ($($e.Text))" ($e.Erfolg -and $e.Text -match 'Ohne Ergebnis: .*Citrix' -and $e.Text -match 'Keine Rechte')
+$e = Get-Laufergebnis $ohne (Teilpaket 'gelesen' 'gelesen'); Pruefe "Zeitplan: alles gelesen ($($e.Text))" ($e.Erfolg -and $e.Text -notmatch 'Ohne Ergebnis')
+$script:Ziele = @(@{ Name = 'FILES01'; Stand = 'Gelesen'; Detail = '' }); $e = Get-Laufergebnis (Plan-Auftrag @{ DeliveryController = 'ddc01' }) (Teilpaket 'nicht gelesen' 'gelesen'); $script:Ziele = @()
+Pruefe "Zeitplan: Systeme gelesen, Citrix nicht, steht im Text ($($e.Text))" ($e.Erfolg -and $e.Text -match '^1 von 1 System' -and $e.Text -match 'Ohne Ergebnis: .*Citrix')
+
 # --- Letzter Lauf ---
 $b = [datetime]'2027-01-11T20:00:00'
 function Letzter([hashtable]$Anders) { $z = @{ Laeuft = $false; LetzterStart = $b; Code = 0; Plan = @{ Fehler = ''; Letzter = @{ Beginn = $b.AddSeconds(9); Erfolg = $true; Text = '8 von 9 Systemen gelesen.' } } }; foreach ($k in $Anders.Keys) { $z[$k] = $Anders[$k] }; Get-Letzterlauf $z }
@@ -122,6 +143,8 @@ Pruefe 'Zeitplan: läuft, noch nie gelaufen' ((Letzter @{ Laeuft = $true }).Art 
 $l = Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943785 }
 Pruefe "Zeitplan: gescheiterter Start zeigt nicht den alten Erfolg ($($l.Text))" ($l.Art -eq 'schlecht' -and $l.Titel -match '^Dienstag, 12' -and $l.Text -match 'Stapelverarbeitungsauftrag')
 Pruefe 'Zeitplan: Anmeldung verweigert, unbekannter Code' ((Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943726 }).Text -match 'Anmeldung' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 1 }).Text -match 'Code 0x1\b')
+Pruefe 'Zeitplan: Mein Konto war nicht angemeldet, Fenster geschlossen' ((Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943645 }).Text -match 'nicht angemeldet' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147946720 }).Text -match 'nicht angemeldet' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147946720; Konto = 'MUSTER\x$' }).Text -notmatch 'nicht angemeldet' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 3221225786 }).Text -match 'geschlossen')
+Pruefe 'Zeitplan: Lauf mit Lücken ist erkennbar' ((Letzter @{ Plan = @{ Fehler = ''; Letzter = @{ Beginn = $b.AddSeconds(9); Erfolg = $true; Text = '8 von 9 Systemen gelesen. Nicht gelesen: 1.' } } }).Luecken -and -not (Letzter @{}).Luecken)
 Pruefe 'Zeitplan: Code mit Fehler trotz passendem Beginn, zum Beispiel beim Neustart abgebrochen' ((Letzter @{ Code = 267014 }).Art -eq 'schlecht')
 
 Set-Item -Path function:Get-Laufwerksfehler -Value $laufwerk; Set-Lage

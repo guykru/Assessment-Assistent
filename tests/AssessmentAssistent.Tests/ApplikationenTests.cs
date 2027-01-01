@@ -50,6 +50,53 @@ public sealed class ApplikationenTests : IDisposable
         Assert.All(new Applikationen(_test.Db).BekanntSeit().Values, t => Assert.InRange(t.DayNumber, DateOnly.FromDateTime(DateTime.Now).DayNumber - 1, DateOnly.FromDateTime(DateTime.Now).DayNumber));
     }
 
+    /// <summary>Die Seite zeigt beide Schreibweisen als eine Zeile, also ist auch nur eine neu.</summary>
+    [Fact]
+    public void Andere_Schreibweise_eines_bekannten_Produkts_ist_nicht_neu()
+    {
+        var satz = Satz with { Programme = new([new("PRG-001", "Beispiel Browser", "programm", ["Beispiel Browser*"], [], "Beispiel", "automatisch", null, null, ["example.com"], [])], null, null) };
+        var a = _akten.Anlegen("Muster AG").Id;
+        Assert.Equal(["Beispiel Browser", "Windows"], _importe.Importieren(a, Zip("CTX-W001", "2026-12-01T09:00:00", "Beispiel Browser", "Beispiel Browser ESR"), false, satz).NeueApplikationen);
+        Assert.Equal(["Beispiel Packer"], _importe.Importieren(a, Zip("CTX-W002", "2026-12-02T09:00:00", "Beispiel Browser Plus", "Beispiel Packer"), false, satz).NeueApplikationen);
+    }
+
+    [Fact]
+    public void Beschaedigte_Daten_verhindern_den_Start_nicht()
+    {
+        var a = _akten.Anlegen("Muster AG").Id;
+        Importiere(a, "2026-12-01T09:00:00", "Beispiel Packer");
+        _importe.Importieren(a, Zip("CTX-W002", "2026-12-01T09:00:00", "Beispiel Kaputt"), false);
+        using (var v = _test.Db.Oeffnen())
+            foreach (var (id, inhalt) in v.Lies("SELECT id, inhalt FROM rohdatei WHERE pfad LIKE '%version%'", r => (r.GetInt64(0), (byte[])r.GetValue(1))))
+                v.Fuehre("UPDATE rohdatei SET inhalt=$2 WHERE id=$1", id, Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(inhalt).Replace("Beispiel Kaputt", "Beispiel \\ud800")));
+        _test.Fuehre("DROP TABLE applikation; PRAGMA user_version = 15");
+        _test.Db.Anlegen();
+        Assert.Contains("Beispiel Packer", Namen());
+    }
+
+    /// <summary>Zwei Fragen stehen offen, die neuere ist schon beantwortet: Die ältere darf sie nicht still überschreiben.</summary>
+    [Fact]
+    public void Inzwischen_aelteres_Zip_fragt_nochmals()
+    {
+        var a = _akten.Anlegen("Muster AG").Id;
+        Importiere(a, "2026-12-29T20:00:00", "Beispiel Packer");
+        var alt = Zip("CTX-W001", "2026-12-08T20:00:00", "Beispiel Alt");
+        Assert.NotNull(Assert.Throws<Abgelehnt>(() => _importe.Importieren(a, alt, true, null, auchAelter: false)).Aelter);
+        Assert.Equal(["Beispiel Packer", "Windows"], Namen());
+        _importe.Importieren(a, alt, true, null, auchAelter: true);
+        Assert.Contains("Beispiel Alt", Namen());
+    }
+
+    [Fact]
+    public void Haekchen_fuer_zwei_Teile_aendert_beide_oder_keinen()
+    {
+        var (a, wahl) = (_akten.Anlegen("Muster AG").Id, new Berichtswahl(_test.Db));
+        Assert.Throws<Abgelehnt>(() => wahl.Setze(a, "nicht-geprueft,gibt-es-nicht", false));
+        Assert.Empty(wahl.Abgewaehlt(a));
+        wahl.Setze(a, "nicht-geprueft,neuere-version", false);
+        Assert.Equal(["neuere-version", "nicht-geprueft"], wahl.Abgewaehlt(a).Order());
+    }
+
     /// <summary>Steht hier mehr, liesse sich eine Applikation einem Kunden zuordnen.</summary>
     [Fact]
     public void Datenbank_nennt_keinen_Kunden()
@@ -117,7 +164,7 @@ public sealed class ApplikationenTests : IDisposable
             Assert.Empty(Namen(new Datenbank(offen) { Zwischendatei = true, Journal = "delete" }));
             Assert.DoesNotContain("Nur bei Demo", Encoding.UTF8.GetString(File.ReadAllBytes(offen)));
             datei.Position = 0;
-            new Aktenweitergabe(ziel.Db).Einlesen(datei, Quellbestand.Passwort, false);
+            Assert.Equal(["Beispiel Packer", "Windows"], new Aktenweitergabe(ziel.Db).Einlesen(datei, Quellbestand.Passwort, false).Neu!.NeueApplikationen);
         }
         Assert.Equal(["Beispiel Packer", "Windows"], Namen(ziel.Db));
     }

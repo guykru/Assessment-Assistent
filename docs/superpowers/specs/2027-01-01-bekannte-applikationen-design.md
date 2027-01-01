@@ -58,7 +58,7 @@ Mockups: `docs/mockups/app/applikationen-1-warnungen.png` bis `applikationen-4-n
 
 **Seite «Bekannte Applikationen», Warnungen.** Je Kunde eine Karte, darin je Applikation eine Zeile: installiert, behoben ab, Lücken, Systeme, Schwere. Verglichen wird mit der aktuellen Liste, auch wenn die Akte noch nicht neu bewertet ist. Lücken, die erst nach dem Lesen bekannt wurden, zählen hier mit und sind so bezeichnet: Der Kunde kann inzwischen aktualisiert haben. Abgeschlossene Akten fehlen. Kunden ohne Warnung stehen darunter mit der Zahl ihrer nicht prüfbaren Applikationen.
 
-**Seite «Bekannte Applikationen», alle.** Filter, Suche, Ergebnis der Prüfbarkeit mit Grund, bekannt seit, Anzahl Kunden. Die Anzahl rechnet die App beim Öffnen aus den Akten, sie speichert sie nicht. «neu» steht 7 Tage lang.
+**Seite «Bekannte Applikationen», alle.** Filter, Suche, Ergebnis der Prüfbarkeit mit Grund, bekannt seit, Anzahl Akten. Die Anzahl rechnet die App beim Öffnen aus den Akten, sie speichert sie nicht. «neu» steht 7 Tage lang.
 
 **Akte, Seite «Programme».** «Nicht geprüft» und «Neuere Version vorhanden» gehen in einer Karte «Alle Applikationen dieses Kunden» auf, je Applikation eine Zeile. Die Karte «Bekannte Sicherheitslücken» und die Befunde bleiben. Ihr Stand ist wie bisher die letzte Bewertung.
 

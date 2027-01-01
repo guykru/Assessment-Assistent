@@ -75,7 +75,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.25'
+$script:Version = '1.26'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -3096,11 +3096,16 @@ function Get-Werdarf([string]$Wer) {
 }
 
 # Die Aufgabe läuft mit hohen Rechten auf allen gewählten Systemen. Wer Skript oder Ordner ändern kann, hätte diese Rechte auch.
+# Offen heisst: Es ist belegt, dass andere etwas ändern können. Sonst liess es sich vielleicht nur nicht lesen.
 function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
-    $r = @{ Fehler = Get-Laufwerksfehler $Ordner; Warnung = '' }; if ($r.Fehler) { return $r }
+    $r = @{ Fehler = Get-Laufwerksfehler $Ordner; Warnung = ''; Offen = $false }; if ($r.Fehler) { return $r }
     $orte = @($Ordner, (Join-Path $Ordner 'Sammler.ps1'), (Join-Path $Ordner $script:Plandatei) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { @{ Pfad = $_; Maske = $script:Schreibmaske; Oben = $false } })
     $oben = Split-Path $Ordner -Parent
-    while ($oben) { $orte += @{ Pfad = $oben; Maske = $script:Darueber; Oben = $true }; $oben = Split-Path $oben -Parent }
+    while ($oben) {
+        # Die Wurzel eines Laufwerks lässt sich weder löschen noch umbenennen, das Recht dazu stört dort nicht
+        $weiter = Split-Path $oben -Parent; $maske = $script:Darueber; if (-not $weiter) { $maske = $maske -band -bnot 0x10000 }
+        $orte += @{ Pfad = $oben; Maske = $maske; Oben = $true }; $oben = $weiter
+    }
     $leser = @()
     foreach ($o in $orte) {
         $wo = 'Den Ordner des Sammlers'; if ($o.Oben) { $wo = "Den Ordner darüber ($($o.Pfad))" }
@@ -3112,7 +3117,7 @@ function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
         if (-not $zugriffe.Count) { $r.Fehler = 'Die Rechte am Ordner des Sammlers sind nicht lesbar. Ohne sie lässt sich nicht sagen, ob er geschützt ist.'; return $r }
         foreach ($z in $zugriffe) {
             if ((Test-Verwalter $z.Wer $Erlaubt) -or ($o.Oben -and $z.Erbt)) { continue }
-            if ($z.Maske -band $o.Maske) { $r.Fehler = "$wo dürfen nicht nur Administratoren ändern, sondern auch: $(Get-Werdarf $z.Wer). Die Kurzanleitung nennt den Befehl für einen geschützten Ordner."; return $r }
+            if ($z.Maske -band $o.Maske) { $r.Fehler = "$wo dürfen nicht nur Administratoren ändern, sondern auch: $(Get-Werdarf $z.Wer). $(if ($o.Oben) { 'Bitte den Sammler in einen anderen Ordner legen, zum Beispiel direkt auf C:.' } else { 'Die Kurzanleitung nennt den Befehl für einen geschützten Ordner.' })"; $r.Offen = $true; return $r }
             if (-not $o.Oben -and $z.Maske -band 1 -and $z.Wer -notmatch '^(AC|S-1-15-2-\d+)\z') { $leser += Get-Werdarf $z.Wer }
         }
     }
@@ -3120,18 +3125,23 @@ function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
     $r
 }
 
-function Write-Zeitplan([string]$Ordner, [string]$Text) { Set-Content -LiteralPath (Join-Path $Ordner $script:Plandatei) -Value $Text -Encoding UTF8 }
+# Zuerst daneben, dann darüber: Ist der Datenträger voll, bleibt die alte Auswahl ganz. Kopiert statt verschoben, damit der Besitzer der Datei gleich bleibt.
+function Write-Zeitplan([string]$Ordner, [string]$Text) {
+    $pfad = Join-Path $Ordner $script:Plandatei; $neu = "$pfad.neu"
+    try { Set-Content -LiteralPath $neu -Value $Text -Encoding UTF8; Copy-Item -LiteralPath $neu -Destination $pfad -Force }
+    finally { if (Test-Path -LiteralPath $neu) { Remove-Item -LiteralPath $neu } }
+}
 function Remove-Zeitplandatei([string]$Ordner) { $p = Join-Path $Ordner $script:Plandatei; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p } }
 
 # Was der geplante Lauf liest. Ausgeführt wird daraus nichts, und im Zweifel gilt die Datei ganz als ungültig.
 function Read-Zeitplan([string]$Ordner) {
     $pfad = Join-Path $Ordner $script:Plandatei
     if (-not (Test-Path -LiteralPath $pfad)) { return }
-    $falsch = @{ Fehler = "Die Datei «$script:Plandatei» ist ungültig. Bitte den Zeitplan neu einrichten."; Auftrag = $null; Konto = ''; Letzter = $null }
+    $falsch = @{ Fehler = "Die Datei «$script:Plandatei» ist ungültig. Bitte den Zeitplan neu einrichten."; Auftrag = $null; Konto = ''; Letzter = $null; Eingerichtet = '' }
     if ((Get-Item -LiteralPath $pfad).Length -gt 1MB) { return $falsch }
     try { $p = ConvertFrom-Json (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8) } catch { return $falsch }
-    if ("$($p.Format)" -ne '1' -or (Test-Fremdfeld $p 'Format', 'Konto', 'Tage', 'Systeme', 'DieserServer', 'DeliveryController', 'Containerfreigabe', 'ActiveDirectory', 'Gruppenrichtlinien', 'Letzter')) { return $falsch }
-    if ("$($p.Tage)" -notmatch '^([1-9]|[12]\d|30)\z' -or "$($p.Konto)" -match '[\r\n]') { return $falsch }
+    if ("$($p.Format)" -ne '1' -or (Test-Fremdfeld $p 'Format', 'Konto', 'Tage', 'Systeme', 'DieserServer', 'DeliveryController', 'Containerfreigabe', 'ActiveDirectory', 'Gruppenrichtlinien', 'Letzter', 'Eingerichtet')) { return $falsch }
+    if ("$($p.Tage)" -notmatch '^([1-9]|[12]\d|30)\z' -or "$($p.Konto)" -match '[\r\n]' -or "$($p.Eingerichtet)" -notmatch '^(S-1-[0-9-]{1,180})?\z') { return $falsch }
     foreach ($b in 'DieserServer', 'ActiveDirectory', 'Gruppenrichtlinien') { if ($p.$b -isnot [bool]) { return $falsch } }
     if ("$($p.DeliveryController)" -notmatch '^([A-Za-z0-9][A-Za-z0-9.-]{0,253})?\z' -or "$($p.Containerfreigabe)" -notmatch '^(\\\\[^/:*?"<>|\r\n]+)?\z' -or @($p.Systeme | Where-Object { $_ }).Count -gt $script:MaxSysteme) { return $falsch }
     $a = @{ Modus = 'Verwaltungsserver'; Tage = [int]"$($p.Tage)"; Worker = @(); Systeme = @(); Dieser = $p.DieserServer; DeliveryController = "$($p.DeliveryController)"; Containerfreigabe = "$($p.Containerfreigabe)"
@@ -3146,13 +3156,15 @@ function Read-Zeitplan([string]$Ordner) {
         # PowerShell 7 macht aus dem Text schon beim Lesen ein Datum
         try { $l = @{ Beginn = [datetime]$p.Letzter.Beginn; Erfolg = $p.Letzter.Erfolg; Text = "$($p.Letzter.Text)" } } catch { return $falsch }
     }
-    @{ Fehler = ''; Auftrag = $a; Konto = "$($p.Konto)"; Letzter = $l }
+    @{ Fehler = ''; Auftrag = $a; Konto = "$($p.Konto)"; Letzter = $l; Eingerichtet = "$($p.Eingerichtet)" }
 }
 
-function ConvertTo-Zeitplan([hashtable]$Auftrag, [string]$Konto, $Letzter) {
+# Eingerichtet: die SID der Person, die den Zeitplan eingeschaltet hat. Sie darf den Ordner ändern.
+function ConvertTo-Zeitplan([hashtable]$Auftrag, [string]$Konto, $Letzter, [string]$Eingerichtet) {
     $d = [ordered]@{ Format = 1; Konto = $Konto; Tage = $Auftrag.Tage; DieserServer = [bool]$Auftrag.Dieser; DeliveryController = "$($Auftrag.DeliveryController)"; Containerfreigabe = "$($Auftrag.Containerfreigabe)"
         ActiveDirectory = $Auftrag.ActiveDirectory -ne $false; Gruppenrichtlinien = [bool]$Auftrag.Gruppenrichtlinien
         Systeme = @(foreach ($s in $Auftrag.Systeme) { [ordered]@{ Name = $(if ($s.Adresse) { $s.Adresse } else { $s.Name }); Rolle = $s.Rolle; Bestaetigt = [bool]$s.Bestaetigt } }) }
+    if ($Eingerichtet) { $d.Eingerichtet = $Eingerichtet }
     if ($Letzter) { $d.Letzter = [ordered]@{ Beginn = $Letzter.Beginn.ToString('yyyy-MM-ddTHH:mm:ss'); Erfolg = $Letzter.Erfolg; Text = $Letzter.Text } }
     ConvertTo-Json -InputObject $d -Depth 4
 }
@@ -3220,7 +3232,7 @@ function Save-Zeitplan([hashtable]$Auftrag, [string[]]$Tage, [string]$Uhrzeit, [
     try {
         if (Test-Path -LiteralPath $pfad) { $vorher = (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8).TrimEnd() }
         $letzter = $null; if ($alt.Stand -eq 'an') { $letzter = $alt.Plan.Letzter }
-        Write-Zeitplan $Ordner (ConvertTo-Zeitplan $Auftrag $Konto $letzter)
+        Write-Zeitplan $Ordner (ConvertTo-Zeitplan $Auftrag $Konto $letzter (Get-EigeneSid))
         Set-Aufgabe $Tage $Uhrzeit $Konto $Ordner
     }
     catch {
@@ -3242,13 +3254,29 @@ function Remove-Zeitplan([string]$Ordner) {
     ''
 }
 
+# Rechte ändern sich auch nach dem Einschalten, zum Beispiel wenn jemand eine neue Version aus einem offenen Ordner hierher verschiebt
+function Get-Plangefahr([hashtable]$Zeitplan) {
+    if ($Zeitplan.Stand -ne 'an' -or $Zeitplan.Plan.Fehler) { return '' }
+    if ($Zeitplan.Keys -notcontains 'Gefahr') {
+        $wer = @(Get-EigeneSid) + @($Zeitplan.Plan.Eingerichtet | Where-Object { $_ }); $sid = 'x'; $Zeitplan.Gefahr = ''
+        if ($Zeitplan.Konto) { $sid = Get-Kontosid $Zeitplan.Konto; $wer += $sid }
+        # Antwortet die Domäne nicht, liesse sich das Dienstkonto nicht von einem fremden unterscheiden
+        if ($sid) { $Zeitplan.Gefahr = (Get-Ordnerschutz $Zeitplan.Ordner $wer).Fehler }
+    }
+    $Zeitplan.Gefahr
+}
+
 # «8 von 9 Systemen gelesen. Nicht gelesen: 1. …»
 function Get-Laufergebnis([hashtable]$Auftrag, $Paket) {
     if ($Paket.Abgebrochen) { return @{ Erfolg = $false; Text = "$($Paket.Meldung)" } }
-    $r = @{ Erfolg = $true; Text = (Get-Abschluss $Auftrag $Paket.Bereiche).Satz }
+    $bereiche = @(Get-Leseliste $Auftrag.Modus $Auftrag | Where-Object { -not $_.Ziel }); $fehlt = @($bereiche | Where-Object { (Get-Zusammenfassung $Paket.Bereiche $_.Bereich).Status -eq 'Nicht gelesen' } | ForEach-Object { $_.Titel })
+    $ohne = ''; if ($fehlt.Count) { $ohne = "Ohne Ergebnis: $($fehlt -join ', ')." }
+    $r = @{ Erfolg = $fehlt.Count -lt $bereiche.Count; Text = "$ohne $((Get-Abschluss $Auftrag $Paket.Bereiche).Satz)".Trim() }
     if (Test-Zentral $Auftrag) {
+        $r.Erfolg = $true
         $alle = @($script:Ziele | Where-Object { $_.Stand -ne 'Übersprungen' }); $n = @($alle | Where-Object { $_.Stand -in 'Gelesen', 'Teilweise gelesen' }).Count
         $r.Text = "$n von $(Get-Systemtext $alle.Count) gelesen."; if ($n -lt $alle.Count) { $r.Text += " Nicht gelesen: $($alle.Count - $n). Die Gründe stehen im Testbericht." }
+        if ($ohne) { $r.Text += " $ohne" }
         if ($alle.Count -and -not $n) { $r.Erfolg = $false }
     }
     if ($Paket.Hinweis) { $r.Text += " $($Paket.Hinweis.Trim())" }
@@ -3260,14 +3288,15 @@ function Start-Geplant([string]$Ordner) {
     $plan = Read-Zeitplan $Ordner; if (-not $plan -or $plan.Fehler) { return 1 }
     $beginn = Get-Date
     try {
-        $fehler = Get-Auftragsfehler $plan.Auftrag
+        $fehler = ''; if ($plan.Eingerichtet) { $s = Get-Ordnerschutz $Ordner @((Get-EigeneSid), $plan.Eingerichtet); if ($s.Offen) { $fehler = "Nichts gelesen, weil der Ordner nicht mehr geschützt ist. $($s.Fehler)" } }
+        if (-not $fehler) { $fehler = Get-Auftragsfehler $plan.Auftrag }
         if ($fehler) { $e = @{ Erfolg = $false; Text = $fehler } } else { $e = Get-Laufergebnis $plan.Auftrag (Start-Lesen $plan.Auftrag $null) }
     }
     catch { $e = @{ Erfolg = $false; Text = "Das Lesen ist abgebrochen: $(Get-Grund $_)." } }
     # Während des Laufs kann jemand den Zeitplan geändert oder entfernt haben. Dann gilt das Neue.
     try {
         $plan = Read-Zeitplan $Ordner
-        if ($plan -and -not $plan.Fehler) { Write-Zeitplan $Ordner (ConvertTo-Zeitplan $plan.Auftrag $plan.Konto @{ Beginn = $beginn; Erfolg = $e.Erfolg; Text = $e.Text }) }
+        if ($plan -and -not $plan.Fehler) { Write-Zeitplan $Ordner (ConvertTo-Zeitplan $plan.Auftrag $plan.Konto @{ Beginn = $beginn; Erfolg = $e.Erfolg; Text = $e.Text } $plan.Eingerichtet) }
     }
     catch { return 1 }
     if ($e.Erfolg) { 0 } else { 1 }
@@ -3282,9 +3311,11 @@ function Get-Letzterlauf([hashtable]$Zeitplan) {
     $l = $Zeitplan.Plan.Letzter; $start = $Zeitplan.LetzterStart
     if (-not $l -and -not $start) { return @{ Art = 'nie'; Titel = 'Noch keiner'; Text = 'Ob die Rechte des Kontos reichen, zeigt «Jetzt einmal laufen lassen».' } }
     # 0 und 1 meldet der Sammler selbst, 267011 heisst noch nie gelaufen
-    if ($l -and $Zeitplan.Code -in 0, 1, 267009, 267011 -and (-not $start -or ($start - $l.Beginn).TotalSeconds -le 120)) { return @{ Art = $(if ($l.Erfolg) { 'gut' } else { 'schlecht' }); Titel = Get-Zeittext $l.Beginn; Text = $l.Text } }
+    if ($l -and $Zeitplan.Code -in 0, 1, 267009, 267011 -and (-not $start -or ($start - $l.Beginn).TotalSeconds -le 120)) { return @{ Art = $(if ($l.Erfolg) { 'gut' } else { 'schlecht' }); Titel = Get-Zeittext $l.Beginn; Text = $l.Text; Luecken = $l.Erfolg -and $l.Text -match 'Nicht gelesen:|Ohne Ergebnis:' } }
     if (-not $start) { $start = $l.Beginn }
     $text = switch ($Zeitplan.Code) {
+        { -not $Zeitplan.Konto -and $_ -in 2147943645, 2147946720 } { 'Das Konto war zur gewählten Zeit auf diesem Server nicht angemeldet.'; break }
+        3221225786 { 'Der Lauf wurde abgebrochen, weil jemand sein Fenster geschlossen hat.' }
         2147943785 { 'Dem Konto fehlt auf diesem Server das Recht «Anmelden als Stapelverarbeitungsauftrag».' }
         2147943726 { 'Windows hat die Anmeldung des Kontos verweigert. Darf dieser Server das Dienstkonto verwenden?' }
         267014 { 'Der Lauf wurde abgebrochen, zum Beispiel durch einen Neustart.' }
@@ -3940,8 +3971,17 @@ function Initialize-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
     $script:Vorschlaege = $null; (Get-Teil 'Dieser').Content = "$env:COMPUTERNAME mitlesen"
     # Ohne Angaben gestartet, und hier läuft ein Zeitplan: Seine Auswahl steht im Fenster
-    $plan = $null; if (-not $Auftrag.Modus -and -not $Auftrag.Kontrolle) { $plan = Read-Zeitplan (Get-Sammlerordner) }
-    if ($plan -and $plan.Auftrag) { $Auftrag = @{} + $plan.Auftrag + @{ Hinderung = $Auftrag.Hinderung }; $Auftrag.Zielordner = $script:Auftrag.Zielordner }
+    $plan = $null; $script:Planauswahl = $false; if (-not $Auftrag.Kontrolle) { $plan = Read-Zeitplan (Get-Sammlerordner) }
+    if ($plan -and $plan.Auftrag) {
+        # Ohne Aufgabe ist die Datei nur ein Rest. Ohne Administratorrechte bleibt das offen.
+        $script:Zeitplan = Get-Zeitplan (Get-Sammlerordner)
+        if ($script:Zeitplan.Stand -ne 'unbekannt' -and ($script:Zeitplan.Stand -ne 'an' -or $script:Zeitplan.Ordner -ne (Get-Sammlerordner))) { $plan = $null }
+    }
+    # Der Neustart als Administrator nennt nur Namen. Was der Zeitplan über sie weiss, gilt weiter.
+    if ($plan -and $plan.Auftrag -and $Auftrag.Modus -eq 'Verwaltungsserver') {
+        $Auftrag.Systeme = @(foreach ($s in $Auftrag.Systeme) { $name = Get-Systemname $s.Name; $b = @($plan.Auftrag.Systeme | Where-Object { $_.Name -eq $name }); if ($b.Count) { $b[0] } else { $s } })
+    }
+    if ($plan -and $plan.Auftrag -and -not $Auftrag.Modus) { $script:Planauswahl = $true; $Auftrag = @{} + $plan.Auftrag + @{ Hinderung = $Auftrag.Hinderung }; $Auftrag.Zielordner = $script:Auftrag.Zielordner }
     Set-Angaben $Auftrag
 
     (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
@@ -4022,8 +4062,9 @@ function Show-Planzeile {
     $z = $script:Zeitplan; $stand = 'aus'; $link = 'einrichten'; $hinweis = 'Liest diese Auswahl regelmässig von selbst'; $farbe = '#9AA58D'
     if ($z.Stand -eq 'an') {
         $stand = Get-Plantext; $link = 'ansehen'; $l = Get-Letzterlauf $z
-        $hinweis = switch ($l.Art) { 'gut' { "Letzter Lauf: $($l.Titel)" } 'laeuft' { 'Läuft gerade' } 'nie' { 'Noch kein Lauf' } default { 'Der letzte Lauf ist gescheitert' } }
-        if ($l.Art -eq 'schlecht') { $farbe = '#FFBA4A' }
+        $hinweis = switch ($l.Art) { 'gut' { "Letzter Lauf$(if ($l.Luecken) { ' mit Lücken' }): $($l.Titel)" } 'laeuft' { 'Läuft gerade' } 'nie' { 'Noch kein Lauf' } default { 'Der letzte Lauf ist gescheitert' } }
+        if ($l.Art -eq 'schlecht' -or $l.Luecken) { $farbe = '#FFBA4A' }
+        if (Get-Plangefahr $z) { $hinweis = 'Der Ordner des Sammlers ist nicht mehr geschützt'; $farbe = '#FFBA4A' }
         if ($z.Gesperrt) { $hinweis = 'In der Aufgabenplanung deaktiviert'; $farbe = '#FFBA4A' }
     }
     elseif ($z.Stand -eq 'fremd') { $stand = 'nicht möglich'; $link = ''; $hinweis = $script:Fremdaufgabe; $farbe = '#FFBA4A' }
@@ -4081,16 +4122,16 @@ function Show-Planauswahl {
 }
 
 # Übernimmt die Auswahl des Zeitplans in die Felder der Startseite
-function Use-Planauswahl { $a = @{} + $script:Zeitplan.Plan.Auftrag; $a.Zielordner = $script:Auftrag.Zielordner; Set-Angaben $a }
+function Use-Planauswahl { $script:Planauswahl = $true; $a = @{} + $script:Zeitplan.Plan.Auftrag; $a.Zielordner = $script:Auftrag.Zielordner; Set-Angaben $a }
 
 function Show-Planwahl {
     $z = $script:Zeitplan; $tage = 'Mo', 'Di', 'Mi', 'Do', 'Fr'; $zeit = '20:00'; $mein = $false; $konto = "$env:USERDOMAIN\"
     if ($z.Stand -eq 'an') { if ($z.Tage.Count) { $tage = $z.Tage; $zeit = $z.Uhrzeit }; if (-not $z.Plan.Fehler) { $mein = -not $z.Konto }; if ($z.Konto) { $konto = $z.Konto } }
     foreach ($t in $script:Wochentage) { (Get-Teil "Plan$($t.Kurz)").IsChecked = $tage -contains $t.Kurz }
     (Get-Teil 'PlanUhrzeit').Text = $zeit; (Get-Teil 'PlanKonto').Text = $konto; (Get-Teil 'PlanDienst').IsChecked = -not $mein; (Get-Teil 'PlanMein').IsChecked = $mein
-    (Get-Teil 'PlanUhr').Text = "Zeit von $env:COMPUTERNAME"; (Get-Teil 'PlanMeinText').Text = "Läuft nur, solange Sie auf $env:COMPUTERNAME angemeldet sind. Gut zum Ausprobieren."
+    (Get-Teil 'PlanUhr').Text = "Zeit von $env:COMPUTERNAME"; (Get-Teil 'PlanMeinText').Text = "Läuft nur, solange $env:USERDOMAIN\$env:USERNAME auf $env:COMPUTERNAME angemeldet ist. Dabei ist ein leeres Fenster offen, bitte nicht schliessen. Gut zum Ausprobieren."
     (Get-Teil 'PlanOrdner').Text = Get-Sammlerordner; (Get-Teil 'PlanDarf').IsChecked = $false; (Get-Teil 'PlanEin').IsEnabled = $false
-    (Get-Teil 'Titel').Text = $(if ($z.Stand -eq 'an') { 'Zeitplan ändern' } else { 'Zeitplan einrichten' }); (Get-Teil 'Untertitel').Text = "Windows startet den Sammler zu diesen Zeiten auf $env:COMPUTERNAME, ohne Fenster und ohne Rückfrage."
+    (Get-Teil 'Titel').Text = $(if ($z.Stand -eq 'an') { 'Zeitplan ändern' } else { 'Zeitplan einrichten' }); (Get-Teil 'Untertitel').Text = "Windows startet den Sammler zu diesen Zeiten auf $env:COMPUTERNAME, ohne Rückfrage."
     Show-Planzahl; Show-Planauswahl; Show-Planschutz; Show-Planseite 'einrichten'
 }
 
@@ -4098,7 +4139,7 @@ function Save-Plan {
     $zeit = "$((Get-Teil 'PlanUhrzeit').Text)".Trim() -replace '^(\d{1,2})[.:](\d\d)$', '$1:$2' -replace '^(\d):', '0$1:'
     $fehler = Save-Zeitplan $script:Auftrag @(Get-Gewaehltetage) $zeit (Get-Plankonto) (Get-Sammlerordner)
     if ($fehler) { (Get-Teil 'Meldung').Text = $fehler; return }
-    $script:Zeitplan = $null; Show-Planstand
+    $script:Zeitplan = $null; $script:Planauswahl = $true; Show-Planstand
 }
 
 function Show-Planstand {
@@ -4111,32 +4152,37 @@ function Show-Planstand {
     elseif ($z.Naechster) { $text += ", nächster Lauf am $((Get-Zeittext $z.Naechster) -replace ', \d\d:\d\d$', '')." } else { $text += '.' }
     (Get-Teil 'Untertitel').Text = $text
     (Get-Teil 'PlanLetzter').Text = $l.Titel; (Get-Teil 'PlanLetzterText').Text = $l.Text
-    (Get-Teil 'PlanErfolg').Text = switch ($l.Art) { 'gut' { "$([char]0x2713) ZIP geschrieben" } 'schlecht' { 'gescheitert' } default { '' } }; (Get-Teil 'PlanErfolg').Foreground = $(if ($l.Art -eq 'gut') { '#92D93F' } else { '#FFBA4A' })
+    (Get-Teil 'PlanErfolg').Text = switch ($l.Art) { 'gut' { "$([char]0x2713) ZIP geschrieben$(if ($l.Luecken) { ', mit Lücken' })" } 'schlecht' { 'gescheitert' } default { '' } }; (Get-Teil 'PlanErfolg').Foreground = $(if ($l.Art -eq 'gut' -and -not $l.Luecken) { '#92D93F' } else { '#FFBA4A' })
     (Get-Teil 'PlanGelesen').Text = $(if ($z.Plan.Auftrag) { Get-Auswahltext $z.Plan.Auftrag } else { $z.Plan.Fehler })
     (Get-Teil 'PlanKontotext').Text = $(if ($z.Konto) { $z.Konto } else { "$($z.Benutzer), nur solange dieses Konto angemeldet ist" })
     (Get-Teil 'PlanAblage').Text = $z.Ordner; (Get-Teil 'PlanZip').Text = Get-Ablagetext $z.Ordner
     (Get-Teil 'PlanJetzt').Content = $(if ($z.Laeuft) { 'Stand aktualisieren' } else { 'Jetzt einmal laufen lassen' })
     $notiz = "«Entfernen» löscht die Aufgabe und «$script:Plandatei». Die ZIP bleiben liegen."
     if ($z.Ordner -ne (Get-Sammlerordner)) { $notiz = "Die Aufgabe startet den Sammler in $($z.Ordner), nicht diesen hier. «Zeitplan ändern» stellt sie auf diesen Ordner um.`n$notiz" }
-    (Get-Teil 'PlanNotiz').Text = $notiz; Show-Planseite 'aktiv'
+    $farbe = '#C6CEBB'; $rest = ''; if (-not $z.Laeuft) { $rest = Get-Resthinweis $z.Ordner }; $gefahr = Get-Plangefahr $z
+    if ($rest) { $notiz = "$($rest -replace 'Im Zielordner', 'In der Ablage')`n$notiz"; $farbe = '#FFBA4A' }
+    if ($gefahr) { $notiz = "Der Ordner ist nicht mehr geschützt, geplante Läufe lesen darum vielleicht nichts mehr. $gefahr`n$notiz"; $farbe = '#FFBA4A' }
+    (Get-Teil 'PlanNotiz').Text = $notiz; (Get-Teil 'PlanNotiz').Foreground = $farbe; Show-Planseite 'aktiv'
 }
 
 function Invoke-Planlauf {
-    $fehler = ''; if (-not $script:Zeitplan.Laeuft) { try { Start-Aufgabe } catch { $fehler = "Der Lauf liess sich nicht starten: $(Get-Grund $_)." } }
+    # «Stand aktualisieren» startet nie. Und inzwischen kann jemand die Aufgabe ersetzt haben.
+    $fehler = ''; if (-not $script:Zeitplan.Laeuft -and (Get-Zeitplan (Get-Sammlerordner)).Stand -eq 'an') { try { Start-Aufgabe } catch { $fehler = "Der Lauf liess sich nicht starten: $(Get-Grund $_)." } }
     Show-Planstand; (Get-Teil 'Meldung').Text = $fehler
 }
 
 function Edit-Plan {
-    # Ohne gewählte Systeme im Fenster wäre der neue Zeitplan leer, ohne dass es jemand wollte
-    $alt = $script:Zeitplan.Plan.Auftrag; if ($alt -and -not (Test-Zentral $script:Auftrag)) { Use-Planauswahl }
+    # Ist im Fenster noch nichts gewählt, wäre der neue Zeitplan leer, ohne dass es jemand wollte. Kam die Auswahl schon aus dem Zeitplan, gilt, was seither geändert ist.
+    Update-Angaben; $a = $script:Auftrag; $leer = -not (Test-Zentral $a) -and -not $a.DeliveryController -and -not $a.Containerfreigabe -and -not $a.Gruppenrichtlinien
+    if ($script:Zeitplan.Plan.Auftrag -and $leer -and -not $script:Planauswahl) { Use-Planauswahl }
     if (-not (Test-Fensterauftrag)) { $grund = (Get-Teil 'Meldung').Text; Close-Plan; (Get-Teil 'Meldung').Text = $grund; return }
     Show-Planwahl
 }
 
 function Remove-Plan {
-    $fehler = Remove-Zeitplan (Get-Sammlerordner); $script:Zeitplan = $null
+    $lief = (Get-Zeitplan (Get-Sammlerordner)).Laeuft; $fehler = Remove-Zeitplan (Get-Sammlerordner); $script:Zeitplan = $null
     if ($fehler) { $script:Zeitplan = Get-Zeitplan (Get-Sammlerordner); if ($script:Zeitplan.Stand -eq 'an') { Show-Planstand } else { Close-Plan }; (Get-Teil 'Meldung').Text = $fehler; return }
-    Close-Plan; (Get-Teil 'Meldung').Text = 'Der Zeitplan ist entfernt. Die ZIP bleiben liegen.'
+    Close-Plan; (Get-Teil 'Meldung').Text = "Der Zeitplan ist entfernt. Die ZIP bleiben liegen.$(if ($lief) { ' Der begonnene Lauf liest vielleicht noch fertig und legt dann noch ein ZIP ab.' })"
 }
 
 # --- Server und Worker auswählen ---

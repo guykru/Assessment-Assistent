@@ -90,11 +90,11 @@ async function seiteImport(frage) {
     for (const f of datei.files) await sende(kunde.value, f, ergebnisse.appendChild(h('div', { class: 'karte meldung' })));
   }
 
-  async function sende(akte, f, kasten, ersetzen = false, trotzdem = false) {
+  async function sende(akte, f, kasten, ersetzen = false, trotzdem = false, auchAelter = false) {
     const kopf = h('b', null, f.name);
     kasten.replaceChildren(kopf, h('p', { class: 'leise' }, 'Wird gelesen …'));
     try {
-      const e = await api(`akten/${akte}/import?ersetzen=${ersetzen}&trotzdem=${trotzdem}`, 'POST', f);
+      const e = await api(`akten/${akte}/import?ersetzen=${ersetzen}&aelter=${auchAelter}&trotzdem=${trotzdem}`, 'POST', f);
       leer.replaceChildren();
       const [stand, kontrolliert] = await nachDemImport(akte, e.bereiche !== null);
       // «Ersetzt» nennt manchmal auch Bereiche, die danach fehlen: «CTX-W001 (danach ohne fslogix)»
@@ -115,13 +115,14 @@ async function seiteImport(frage) {
       if (fehler.antwort?.rueckfrage) {
         const ort = h('div');
         kasten.replaceChildren(kopf, ort);
-        rueckfrage(ort, 'Trotzdem importieren?', fehler.message, 'Trotzdem importieren', () => sende(akte, f, kasten, ersetzen, true), 'gefahr', 'Abbrechen', nicht);
+        rueckfrage(ort, 'Trotzdem importieren?', fehler.message, 'Trotzdem importieren', () => sende(akte, f, kasten, ersetzen, true, auchAelter), 'gefahr', 'Abbrechen', nicht);
         return;
       }
       if (!doppelt) { kasten.replaceChildren(kopf, fehlertext(fehler.message)); return; }
       const frageOrt = h('div');
       kasten.replaceChildren(kopf, frageOrt);
-      const tun = () => sende(akte, f, kasten, true, trotzdem), schon = `Schon in der Akte: ${doppelt.join(', ')}`;
+      // Ist inzwischen ein neueres ZIP importiert, fragt die App nach dem Klick nochmals
+      const tun = () => sende(akte, f, kasten, true, trotzdem, Boolean(aelter)), schon = `Schon in der Akte: ${doppelt.join(', ')}`;
       if (aelter) rueckfrage(frageOrt, 'Durch einen älteren Stand ersetzen?', `${aelter} Die neueren Werte gehen verloren. ${schon}`, 'Trotzdem ersetzen', tun, 'gefahr', 'Abbrechen', nicht);
       else rueckfrage(frageOrt, 'Durch den neuen Stand ersetzen?', schon, 'Ersetzen', tun, 'haupt', 'Abbrechen', nicht);
     }

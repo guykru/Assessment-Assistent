@@ -12,7 +12,8 @@
     NurIn           = @{
         'New-Item'         = @('New-Arbeitsordner')
         'Set-Content'      = @('Write-Datei', 'Write-Paket', 'Write-Zeitplan')
-        'Remove-Item'      = @('Remove-Arbeitsordner', 'Remove-Zeitplandatei')
+        'Remove-Item'      = @('Remove-Arbeitsordner', 'Remove-Zeitplandatei', 'Write-Zeitplan')
+        'Copy-Item'        = @('Write-Zeitplan')
         'Start-Process'    = @('Start-AlsAdministrator', 'Open-Zielordner')
         'Compress-Archive' = @('Write-Paket')
         # Zeitplan: nur die eigene Aufgabe, nur auf Klick (Entscheid von Guy, 01.01.2027)

@@ -28,6 +28,8 @@ public sealed class ApplikationslisteTests
     [InlineData("Beispiel 7", "70.1", "Beispiel 7")]
     [InlineData("Beispiel Tool (Server)", "1.0", "Beispiel Tool (Server)")]
     [InlineData("4.1.0", "4.1.0", "4.1.0")]
+    [InlineData("Beispiel Sprache 3.11.4 (64-bit)", "3.11.4150.0", "Beispiel Sprache")]
+    [InlineData("Beispiel Runtime - 8.0.11 (x64)", "64.44.23253", "Beispiel Runtime")]
     [InlineData("(x64)", "", "(x64)")]
     public void Kurzname_laesst_nur_Version_und_Bauart_weg(string name, string version, string kurz) => Assert.Equal(kurz, Applikationsliste.Kurzname(name, version));
 

@@ -92,6 +92,7 @@ td > .rueckfrage { margin: 4px 0 8px; }
 .auswertung h2:focus { outline: none; }
 label.neben > input { width: auto; margin: 0; accent-color: var(--gruen); }
 @media (min-width: 900px) { .auswertung th, .auswertung td { overflow-wrap: break-word; } }
+.umbruch { overflow-wrap: anywhere; }
 /* Betrieb. Beide Linienfarben sind auf Farbenblindheit geprüft. */
 .auswertung { --linie-hoch: #5C9C1E; --linie-mitte: #6E9BEA; }
 .kennzahl { font-size: 30px; font-weight: 600; letter-spacing: -.01em; }
