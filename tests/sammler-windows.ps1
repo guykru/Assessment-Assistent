@@ -268,10 +268,12 @@ try {
     function Save-Zeitplan($Auftrag, $Tage, $Uhrzeit, $Konto) {
         $script:Probe = @{ Stand = 'an'; Ordner = 'D:\fleXunite-Sammler'; Tage = $Tage; Uhrzeit = $Uhrzeit; Konto = $Konto; Benutzer = ''; Laeuft = $false; Gesperrt = $false; Code = 0; Naechster = [datetime]'2027-01-12T20:00:00'; LetzterStart = [datetime]'2027-01-11T20:00:00'
             Plan = @{ Fehler = ''; Auftrag = @{} + $Auftrag; Konto = $Konto; Letzter = @{ Beginn = [datetime]'2027-01-11T20:00:08'; Erfolg = $true; Text = '8 von 9 Systemen gelesen. Nicht gelesen: 1. Die Gründe stehen im Testbericht.' } } }; '' }
-    $script:Zeitplan = $null; Set-Modus 'Verwaltungsserver'; Save-Bild '15-zeitplan-einstieg' 900 900
+    $script:Zeitplan = $null; Set-Modus 'Verwaltungsserver'; Save-Bild '15-zeitplan-einstieg' 900 900; Save-Bild '15-normal'
+    Pruefe "Zeitplan mit echtem WPF: Auf der Startseite bleibt in normaler Grösse Platz für die Liste ($([int](Get-Teil 'Inhalt').ViewportHeight) von $([int](Get-Teil 'Inhalt').ExtentHeight))" ((Get-Teil 'Inhalt').ViewportHeight -ge 120)
     Klick (Get-Teil 'PlanOeffnen'); (Get-Teil 'PlanKonto').Text = 'MUSTER\svc-sammler$'; (Get-Teil 'PlanKonto').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.UIElement]::LostFocusEvent)); (Get-Teil 'PlanDarf').IsChecked = $true
     Pruefe "Zeitplan mit echtem WPF: einrichten, $((Get-Teil 'PlanAnzahl').Text), $((Get-Teil 'PlanAuswahl').Text)" ((Get-Teil 'Titel').Text -eq 'Zeitplan einrichten' -and (Get-Teil 'PlanAnzahl').Text -eq '5-mal pro Woche' -and (Get-Teil 'PlanEin').IsEnabled -and (Get-Teil 'PlanSchutz').Text -match '^Geschützt')
-    Save-Bild '16-zeitplan-einrichten' 900 830; Save-Bild '16-normal'; Save-Bild '16-klein' 780 560
+    Save-Bild '16-zeitplan-einrichten' 900 830; Save-Bild '16-klein' 780 560; Save-Bild '16-normal'
+    Pruefe "Zeitplan mit echtem WPF: Seite zum Einrichten in normaler Grösse ($([int](Get-Teil 'PlanInhalt').ViewportHeight) von $([int](Get-Teil 'PlanInhalt').ExtentHeight) sichtbar)" ((Get-Teil 'PlanInhalt').ViewportHeight -ge 400 -and (Get-Teil 'PlanMo').ActualWidth -ge 44 -and (Get-Teil 'PlanKonto').ActualWidth -ge 200 -and (Get-Teil 'PlanSchutz').ActualHeight -gt 10)
     Klick (Get-Teil 'PlanEin')
     Pruefe "Zeitplan mit echtem WPF: Übersicht, $((Get-Teil 'Untertitel').Text) $((Get-Teil 'Meldung').Text)" ((Get-Teil 'Titel').Text -eq 'Zeitplan ist eingeschaltet' -and (Get-Teil 'PlanAktiv').Visibility -eq 'Visible')
     Save-Bild '17-zeitplan-aktiv' 900 660
