@@ -26,6 +26,12 @@ public static class BerichtApi
             ctx.Response.Headers.CacheControl = "no-store";
             return Results.File(datei, typ, name);
         });
+        akte.MapPost("/massnahmenplan", (long id, HttpContext ctx, Plansammler sammler) =>
+        {
+            var plan = sammler.Sammle(id);
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.File(ExcelPlan.Erstelle(plan), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", plan.Dateiname);
+        });
         akte.MapPut("/abschluss", (long id, AbschlussEingabe e, Bearbeitungen b) =>
         {
             b.Abschliessen(id, e.Abgeschlossen);

@@ -20,7 +20,7 @@ function befundfilter(frage, b) {
 async function seiteBefunde(frage, id) {
   const [kopf, b] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/befunde`)]), { akte } = kopf;
   if (b.regelstand === null) return h('div', null, aktenkopf(kopf, 'befunde'), ohneBewertung(kopf));
-  const knoepfe = h('div', { class: 'teil' }), felder = h('div', { class: 'teil' }), inhalt = h('div', { class: 'teil' });
+  const knoepfe = h('div', { class: 'teil' }), felder = h('div', { class: 'teil' }), inhalt = h('div', { class: 'teil' }), plan = h('div', { class: 'teil' }), meldung = h('div');
   const adresse = (f, neu) => `/akte/${id}/befunde?${new URLSearchParams(Object.entries({ status: f.status, bereich: f.bereich, schwere: f.schwere, system: f.system, suche: f.suche.trim(), ansicht: f.einzeln ? 'einzeln' : 'aufgaben', ...neu }).filter(([, w]) => w))}`;
 
   // Die Suche bleibt stehen, der Rest zeichnet sich beim Tippen neu
@@ -44,14 +44,18 @@ async function seiteBefunde(frage, id) {
     knoepfe.replaceChildren(statusknoepfe(f.status, s => imFilter.filter(x => ergebnis(x) === s).length, s => '#' + ziel({ status: s })), h('span', { class: 'dehnen' }),
       umschalter(f, '#' + ziel({ ansicht: 'aufgaben', aufgabe: aufgabe?.id }), '#' + ziel({ ansicht: 'einzeln' })) ?? '');
     felder.replaceChildren(...filterfelder(f, ziel, b));
+    plan.replaceChildren(f.status === 'Abweichend' && !f.einzeln && b.aufgaben.length > 0 ? planknopf(id, meldung) : '');
     inhalt.replaceChildren(f.einzeln ? einzelansicht(f, ziel, gezeigt, aktiv, akte, b) : f.status === 'Abweichend' ? aufgabenansicht(f, ziel, b, akte) : gruendeansicht(f, b, akte));
     seite.classList.toggle('befundseite', f.einzeln || f.status === 'Abweichend');
   }
 
-  const seite = h('div', null, aktenkopf(kopf, 'befunde'), veraltethinweis(b, akte), h('div', { class: 'reihe filter' }, knoepfe), h('div', { class: 'reihe filter' }, suche, felder), inhalt);
+  const seite = h('div', null, aktenkopf(kopf, 'befunde'), veraltethinweis(b, akte), h('div', { class: 'reihe filter' }, knoepfe), h('div', { class: 'reihe filter' }, suche, felder, h('span', { class: 'dehnen' }), plan), meldung, inhalt);
   zeichne(frage);
   return seite;
 }
+
+/** Alle Aufgaben als Excel, mit Feldern für Verantwortliche und Termine. Der Filter gilt dafür nicht. */
+const planknopf = (id, ort) => knopf('Massnahmenplan (Excel)', e => versuche(ort, async () => { await ladeDatei(`akten/${id}/massnahmenplan`); melde('Der Massnahmenplan liegt bei den Downloads.'); }, e.currentTarget));
 
 /** Akzeptiertes und nicht Gelesenes gibt es nicht in jeder Akte */
 const statusknoepfe = (status, zahl, ziel) => h('div', { class: 'reihe filter', role: 'group', 'aria-label': 'Ergebnis' }, Object.entries(ERGEBNIS).map(([s, text]) => [s, text, zahl(s)])

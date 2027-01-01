@@ -62,6 +62,7 @@ Eine Version erscheint erst, wenn beide Listen erledigt sind und Guy sie freigib
 | [ ] | Zweiter Benutzer am selben Gerät | Mit einem zweiten Konto anmelden, während die App läuft, und `http://127.0.0.1:5090` öffnen. Es erscheint die Frage nach dem Zugangscode, keine Akte. Über das Symbol der App erscheint stattdessen der Hinweis auf den anderen Benutzer | Guy | |
 | [ ] | Update von einer Version zur nächsten | Mit zwei freigegebenen Versionen: «Nach Updates suchen», «Jetzt aktualisieren», die Akten sind noch da | Guy | |
 | [ ] | Berichte in Microsoft Word | «Eine Seite» und «Voller Bericht» öffnen, Umbrüche und Wasserzeichen der Demo ansehen. Bisher nur mit LibreOffice und dem Prüfer von Open XML geprüft | Guy | |
+| [ ] | Massnahmenplan in Microsoft Excel | Datei öffnen: Zeilen sind hoch genug, Filter, Auswahlliste bei «Stand» und Datum bei «Termin» funktionieren, der Druck passt auf die Breite. Bisher nur mit LibreOffice und dem Prüfer von Open XML geprüft | Guy | |
 | [ ] | Präsentation am Beamer und in Teams | Nur das Fenster der Präsentation teilen | Guy | |
 | [ ] | Erster echter KI-Hinweis | Schlüssel von Anthropic im Reiter «KI» eintragen, dort zustimmen, ein Ereignis aus erfundenen Daten übertragen | Guy | |
 | [ ] | KI-Analyse an fünf erfundenen Fällen | Add-in, Speicher, Treiber, Netz beim Start, ohne erkennbare Ursache. Erwartet: in vier Fällen steht die Ursache unter den ersten zwei, im fünften sagt die KI, dass die Angaben nicht reichen. Kosten notieren. Bisher nur mit nachgestellter KI geprüft | Guy | |

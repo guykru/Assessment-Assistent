@@ -1044,6 +1044,16 @@ async function durchlauf(page, app) {
   await page.getByRole('heading', { level: 2, name: 'Das Konto Gast ist aktiv' }).waitFor();
   await menue('Muster AG').click();
   await akte('Muster AG');
+  // Massnahmenplan: nur bei den Aufgaben, als Excel bei den Downloads
+  await reiter('Befunde');
+  const [plan] = await Promise.all([page.waitForEvent('download'), klick('Massnahmenplan (Excel)')]);
+  assert.equal(plan.suggestedFilename(), 'DEMO Muster AG - Massnahmenplan - 2026-12-26.xlsx');
+  assert.equal(fs.readFileSync(await plan.path()).subarray(0, 2).toString(), 'PK');
+  await text('Der Massnahmenplan liegt bei den Downloads.');
+  await page.getByRole('group', { name: 'Ansicht' }).getByRole('link', { name: 'Einzeln' }).click();
+  await page.getByRole('button', { name: 'Massnahmenplan (Excel)' }).waitFor({ state: 'detached' });
+  await menue('Muster AG').click();
+  await akte('Muster AG');
   await reiter('Systeme');
   await page.getByRole('row').filter({ hasText: 'FILES01' }).first().waitFor();
   // Verbindungen der Worker: Tabelle, was daran auffällt, zum Befund und zurück
