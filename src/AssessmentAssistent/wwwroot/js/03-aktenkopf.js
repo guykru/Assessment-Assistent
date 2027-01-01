@@ -39,7 +39,7 @@ function naechsterSchritt({ akte, naechster, nochZuWaehlen, berichtVom }) {
   return {
     Importieren: [akte.datenVom ? 'Noch kein Worker oder Server gelesen' : 'Noch keine Daten', 'ZIP importieren', `#/import?akte=${akte.id}`],
     Bewerten: ['Importiert, noch nicht bewertet', 'Bewerten', `#/akte/${akte.id}`],
-    BefundeWaehlen: [`${anzahl(nochZuWaehlen, 'Befund', 'Befunde')} fürs Gespräch wählen`, 'Befunde wählen', seite],
+    BefundeWaehlen: [`Noch ${anzahl(nochZuWaehlen, 'Befund', 'Befunde')} fürs Gespräch wählen`, 'Befunde wählen', seite],
     BerichtErstellen: ['Bericht noch nicht erstellt', 'Bericht erstellen', seite],
     BerichtErneuern: [`Seit dem ${bericht} hat sich etwas geändert`, 'Bericht erneuern', seite],
     Abschliessen: [bericht || 'Bericht erstellt', 'Akte abschliessen', seite],

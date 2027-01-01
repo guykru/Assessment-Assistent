@@ -243,15 +243,15 @@ public static class PdfBericht
     {
         Ueberschrift(s, "Übersicht", neueSeite: false);
         Text(s, $"{Berichtstexte.Stand(i)} · {Berichtstexte.Kurz(i.Zahlen)}", leise: true);
-        double[] breiten = [0.26, 0.1, 0.1, 0.1, 0.14, 0.1, 0.2];
-        var t = Tabelle(s, breiten, "Bereich", "Hoch", "Mittel", "Tief", "Nicht prüfbar", "Erfüllt", "Gelesen");
+        double[] breiten = [0.2, 0.08, 0.08, 0.08, 0.12, 0.14, 0.1, 0.2];
+        var t = Tabelle(s, breiten, "Bereich", "Hoch", "Mittel", "Tief", "Akzeptiert", "Nicht prüfbar", "Erfüllt", "Gelesen");
         foreach (var b in i.Bereiche)
         {
             var z = t.Zeile();
             Zelle(z, 0, b.Name, breiten[0], fett: true);
-            int?[] zahlen = [b.Zahlen?.Hoch, b.Zahlen?.Mittel, b.Zahlen?.Tief, b.Zahlen?.NichtPruefbar, b.Zahlen?.Erfuellt];
+            int?[] zahlen = b.Zahlen is { AllesOffen: true } ? new int?[6] : [b.Zahlen?.Hoch, b.Zahlen?.Mittel, b.Zahlen?.Tief, b.Zahlen?.Akzeptiert, b.Zahlen?.NichtPruefbar, b.Zahlen?.Erfuellt];
             for (var n = 0; n < zahlen.Length; n++) Zelle(z, n + 1, zahlen[n]?.ToString() ?? "–", breiten[n + 1], farbe: zahlen[n] is null or 0 ? Leise : null);
-            Zelle(z, 6, b.Umfang, breiten[6]);
+            Zelle(z, 7, b.Umfang, breiten[7]);
         }
         if (i.Gewaehlt.Count > 0)
         {

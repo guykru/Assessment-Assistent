@@ -10,16 +10,17 @@ function aufgabenansicht(f, ziel, b, akte) {
   const aufgaben = b.aufgaben.filter(a => befundeZu(a, b).some(f.passt));
   if (b.aufgaben.length && !aufgaben.length) return h('p', { class: 'karte schmal' }, 'Keine Aufgabe mit diesem Filter.');
   if (!b.aufgaben.length) return h('div', { class: 'karte schmal' }, h('p', null, b.befunde.some(x => ['Erfuellt', 'Abweichend'].includes(x.status)) ? 'Keine offenen Abweichungen.' : 'Es liess sich nichts prüfen.'), behobenenliste(b, akte));
-  const aktiv = aufgaben.find(a => a.id === f.aufgabe) ?? aufgaben[0], eigene = befundeZu(aktiv, b);
+  const aktiv = aufgaben.find(a => a.id === f.aufgabe) ?? aufgaben[0], passende = a => befundeZu(a, b).filter(f.passt), eigene = passende(aktiv);
+  const menge = a => passende(a).length < a.regelIds.length ? `${passende(a).length} von ${a.regelIds.length} Befunden` : anzahl(a.regelIds.length, 'Befund', 'Befunde');
   const eintrag = a => h('li', null, h('a', { href: '#' + ziel({ aufgabe: a.id }), 'aria-current': a === aktiv && 'true' }, h('div', { class: 'titel' }, a.titel),
-    h('div', { class: 'angaben' }, schwere(a.schwere), h('span', { class: 'leise' }, anzahl(a.regelIds.length, 'Befund', 'Befunde')), h('span', { class: 'leise' }, aufwandtext(a)))),
+    h('div', { class: 'angaben' }, schwere(a.schwere), h('span', { class: 'leise' }, menge(a)), h('span', { class: 'leise' }, aufwandtext(a)))),
   a === aktiv && eigene.length > 1 && h('ul', { class: 'darin', 'aria-label': `Befunde zu ${a.titel}` }, eigene.map(x => h('li', null, h('a', { href: '#' + ziel({ ansicht: 'einzeln', befund: x.regel.id }) }, stufenzeichen(x.regel.schwere), h('span', null, x.titel))))));
   return h('div', { class: 'zweispaltig' }, h('div', { class: 'spalte1' }, gespraechszeile(akte, b), h('ul', { class: 'karte liste', 'aria-label': 'Aufgaben' }, aufgaben.map(eintrag)), behobenenliste(b, akte)),
-    eigene.length === 1 ? befund(eigene[0], akte, b) : aufgabenkarte(aktiv, eigene, akte.id));
+    eigene.length === 1 ? befund(eigene[0], akte, b) : aufgabenkarte(aktiv, eigene, akte.id, menge(aktiv)));
 }
 
-function aufgabenkarte(a, eigene, id) {
-  return h('section', { class: 'karte befund', 'aria-label': 'Aufgabe' }, h('div', { class: 'reihe' }, schwere(a.schwere), h('span', { class: 'leise' }, `${anzahl(eigene.length, 'Befund', 'Befunde')} · ${aufwandtext(a)}`)), h('h2', null, a.titel),
+function aufgabenkarte(a, eigene, id, menge) {
+  return h('section', { class: 'karte befund', 'aria-label': 'Aufgabe' }, h('div', { class: 'reihe' }, schwere(a.schwere), h('span', { class: 'leise' }, `${menge} · ${aufwandtext(a)}`)), h('h2', null, a.titel),
     h('div', { class: 'ereignis' }, h('h3', null, 'Diese Befunde sind danach erledigt'), aufgabentabelle(eigene, id), h('h3', null, 'Nächste Schritte'), schrittliste(a.schritte),
       h('p', { class: 'leise klein' }, 'Reihenfolge und Aufwand: Erfahrungswert fleXunite')));
 }

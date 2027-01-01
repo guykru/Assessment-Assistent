@@ -85,6 +85,7 @@ async function seiteImport(frage) {
       kunde.value = neu.id;
       zeigeName();
       leer.replaceChildren(h('p', { class: 'leise meldung' }, `«${neu.name}» ist angelegt, aber noch leer.`));
+      await zeichneRahmen();
     }
     for (const f of datei.files) await sende(kunde.value, f, ergebnisse.appendChild(h('div', { class: 'karte meldung' })));
   }
@@ -106,6 +107,7 @@ async function seiteImport(frage) {
         !kontrolle && e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
         kontrolliert,
         h('div', { class: 'reihe meldung' }, stand.offen !== null && verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt'), verweis('Akte öffnen', `#/akte/${akte}`)));
+      if (ersetzen || trotzdem) kasten.querySelector('a.knopf').focus();
       await zeichneRahmen();
     } catch (fehler) {
       const doppelt = fehler.antwort?.ersetzt, aelter = fehler.antwort?.aelter;
@@ -165,7 +167,7 @@ function schrittkarte(karte, wartend, b) {
   const [text, knopftext, ziel] = naechsterSchritt(karte), { akte } = karte, zu = akte.stand === 'Abgeschlossen', warten = wartend.reduce((n, a) => n + a.befunde, 0);
   if (zu || b.veraltet) return '';
   return h('section', { class: 'karte breit schritt', 'aria-label': 'Nächster Schritt' },
-    karte.naechster !== 'AkteOeffnen' && h('div', { class: 'reihe' }, h('p', { class: 'dehnen' }, h('span', { class: 'leise' }, 'Nächster Schritt: '), h('b', null, text)), verweis(knopftext, ziel, 'haupt')),
+    karte.naechster !== 'AkteOeffnen' && h('div', { class: 'reihe' }, h('p', { class: 'dehnen' }, h('span', { class: 'leise' }, 'Nächster Schritt: '), h('b', null, knopftext), h('br'), h('span', { class: 'leise klein' }, text)), verweis(knopftext, ziel, 'haupt')),
     warten > 0 && h('details', null, h('summary', null, `${anzahl(warten, 'Befund wartet', 'Befunde warten')} nach dem Beheben auf ein neues Lesen`), auftragskasten(akte).ort));
 }
 

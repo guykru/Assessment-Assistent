@@ -123,6 +123,7 @@ async function versuche(ort, tun, gedrueckt) {
 /** Meldet kurz, was geschehen ist, auch wenn sich die Seite danach neu zeichnet. */
 function melde(...inhalt) {
   const ort = document.getElementById('nachricht'), text = h('p', null, inhalt);
+  ort.style.top = `${document.getElementById('band').offsetHeight + 14}px`; // Das Band der Demo bleibt bedienbar
   ort.replaceChildren(text);
   setTimeout(() => text.remove(), 8000);
 }
@@ -136,7 +137,7 @@ function rueckfrage(ort, frage, text, ja, tun, art = 'gefahr', nein = 'Abbrechen
   const vorher = document.activeElement;
   const meldung = h('div');
   const kasten = h('div', { class: 'rueckfrage', role: 'group', 'aria-label': frage }, h('b', null, frage), h('p', null, text),
-    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf(nein, () => { kasten.remove(); if (vorher?.isConnected) vorher.focus(); danach?.(); })), meldung);
+    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf(nein, () => { kasten.remove(); danach?.(); const ziel = vorher?.isConnected && vorher !== document.body ? vorher : document.querySelector('h1'); if (ziel.tagName === 'H1') ziel.tabIndex = -1; ziel.focus(); })), meldung);
   ort.replaceChildren(kasten);
   // Wer bei etwas Endgültigem nur die Eingabetaste drückt, bricht ab.
   kasten.querySelectorAll('button')[art === 'gefahr' ? 1 : 0].focus();

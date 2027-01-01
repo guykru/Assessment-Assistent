@@ -52,7 +52,7 @@ public sealed class UebersichtTests : IDisposable
     {
         Bewerte(new { R1 = 0, R2 = 0 });
         new Bearbeitungen(_test.Db).Akzeptieren(_id, "DEF-002", "Grund");
-        Assert.Equal(new Zahlen(1, 0, 0, 1, 0, 1), Assert.Single(_u.Karten()).Zahlen);
+        Assert.Equal(new Zahlen(1, 0, 0, 1, 0, 1), Assert.Single(_u.Karten()).Zahlen! with { AkzeptiertHoch = 0, AkzeptiertMittel = 0, AkzeptiertTief = 0 });
     }
 
     [Fact]

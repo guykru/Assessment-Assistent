@@ -25,7 +25,7 @@ async function zeichneRahmen(pfad = ort().pfad) {
   const [akten, zustand, sammler] = await Promise.all([api('akten'), api('zustand'), api('sammler')]);
   document.getElementById('band').replaceChildren(...(zustand.demo ? [h('b', null, 'DEMO'),
     h('span', null, 'Demo-Modus: Alle Namen, Firmen und Zahlen sind erfunden. Ihre echten Akten sind unberührt.'),
-    h('span', { class: 'dehnen' }), h('a', { href: '#/einstellungen?beenden' }, 'Demo-Modus beenden')] : []));
+    h('span', { class: 'dehnen' }), h('a', { href: '#/einstellungen?beenden', click: e => { if (location.hash === '#/einstellungen?beenden') { e.preventDefault(); zeige(); } } }, 'Demo-Modus beenden')] : []));
   // Abgeschlossene stehen auf der Übersicht
   const offen = a => (pfad + '/').startsWith(`/akte/${a.id}/`), gezeigt = akten.filter(a => a.stand !== 'Abgeschlossen' || offen(a));
   const eintrag = (text, ziel, aktiv = pfad === ziel, art) => h('a', { href: '#' + ziel, class: art, 'aria-current': aktiv && 'page' }, text);
@@ -70,11 +70,12 @@ const scrollorte = inhalt => ({ seite: inhalt, fenster: document.scrollingElemen
 const scrollstellen = new Map();
 let gezeigteStelle = null;
 
-/** Beim Neuzeichnen verschwindet das Element mit dem Fokus. Er geht an dasselbe neue, sonst an den gewählten Eintrag der Liste oder die Überschrift. */
-function setzeFokus(inhalt, gesucht, titel) {
+/** Beim Neuzeichnen verschwindet das Element mit dem Fokus. Er geht an dasselbe neue, sonst an den gewählten Eintrag der Liste, in dieselbe Karte oder an die Überschrift. */
+function setzeFokus(inhalt, gesucht, karte, titel) {
   const gleiches = gesucht && [...inhalt.querySelectorAll('a, button, input, select, textarea')].find(e => merkmal(e) === gesucht && !e.disabled);
   if (gleiches?.type === 'search') gleiches.setSelectionRange(gleiches.value.length, gleiches.value.length);
-  const ziel = gleiches || inhalt.querySelector('.liste [aria-current=true]') || titel;
+  const ziel = gleiches || inhalt.querySelector('.liste [aria-current=true]')
+    || (karte && [...inhalt.querySelectorAll('section[aria-label]')].find(s => s.getAttribute('aria-label') === karte)?.querySelector('a, button:not(:disabled), input, select, textarea')) || titel;
   if (ziel === titel) titel.tabIndex = -1;
   ziel.focus({ preventScroll: true });
 }
@@ -94,12 +95,12 @@ async function zeige() {
   if (meiner !== lauf) return; // Inzwischen wurde eine andere Seite geöffnet
   if (gezeigteStelle !== null) scrollstellen.set(gezeigteStelle, Object.fromEntries(Object.entries(scrollorte(inhalt)).map(([name, e]) => [name, e?.scrollTop ?? 0])));
   const listeVorher = inhalt.querySelector('.liste')?.scrollTop ?? 0, befundVorher = inhalt.querySelector('.befund')?.dataset.befund;
-  const vorher = document.activeElement, mitFokus = inhalt.contains(vorher) && merkmal(vorher);
+  const vorher = document.activeElement, mitFokus = inhalt.contains(vorher) && merkmal(vorher), karteVorher = mitFokus && vorher.closest('section[aria-label]')?.getAttribute('aria-label');
   inhalt.replaceChildren(seite);
   const titel = seite.querySelector('h1');
   document.title = `${titel.dataset.seite ? titel.dataset.seite + ' · ' : ''}${titel.textContent} · Assessment Assistent`;
   if (pfad === letzterPfad) {
-    setzeFokus(inhalt, mitFokus, titel);
+    setzeFokus(inhalt, mitFokus, karteVorher, titel);
   } else if (letzterPfad !== null) {
     titel.tabIndex = -1;
     titel.focus();
@@ -113,7 +114,7 @@ async function zeige() {
     if (frage.has('befund') && orte.befund?.dataset.befund !== befundVorher && orte.befund && getComputedStyle(orte.befund.parentElement).gridTemplateColumns.split(' ').length === 1) orte.befund.scrollIntoView();
   } else orte.seite.scrollTop = orte.fenster.scrollTop = 0;
   const gewaehlt = orte.liste?.querySelector('[aria-current=true]');
-  if (gewaehlt && !gemerkt) {
+  if (gewaehlt && (!gemerkt || andererBefund)) {
     const [a, l] = [gewaehlt.getBoundingClientRect(), orte.liste.getBoundingClientRect()];
     if (a.top < l.top || a.bottom > l.bottom) orte.liste.scrollTop += a.top - l.top - l.height / 3;
   }
@@ -151,7 +152,7 @@ const ungespeichert = () => [...document.querySelectorAll('form.bewahren')].find
 function mitRueckfrage(tun) {
   const formular = ungespeichert();
   if (!formular) return tun();
-  rueckfrage(formular.querySelector('.verlassen'), 'Änderungen verwerfen?', 'Der Text ist noch nicht gespeichert.', 'Verwerfen', () => tun(formular), 'gefahr', 'Weiter bearbeiten');
+  rueckfrage(formular.querySelector('.verlassen'), 'Änderungen verwerfen?', 'Die Änderung ist noch nicht gespeichert.', 'Verwerfen', () => tun(formular), 'gefahr', 'Weiter bearbeiten');
 }
 
 // Jeder Eintrag im Verlauf trägt eine Nummer. So lässt sich ein Wechsel zurücknehmen, ohne dass eine Seite doppelt im Verlauf steht.

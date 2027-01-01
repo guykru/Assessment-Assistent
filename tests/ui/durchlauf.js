@@ -224,7 +224,7 @@ async function durchlauf(page, app) {
   await menue('Übersicht').click();
   await inSpalte('Import offen', boese);
   await inSpalte('In Bewertung', 'Muster AG');
-  await karte('Muster AG').getByText('3 Befunde fürs Gespräch wählen').waitFor();
+  await karte('Muster AG').getByText('Noch 3 Befunde fürs Gespräch wählen').waitFor();
   await schmal('start');
   await karte('Muster AG').getByRole('link', { name: 'tief 1' }).click();
   await seite('Befunde');
@@ -399,6 +399,13 @@ async function durchlauf(page, app) {
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelectorAll('.liste a')[1]?.getAttribute('aria-current') === 'true');
   assert.equal(await fokus(), 'A||true');
+  // Von dort führt ein Schritt zum Befund, Pfeile wandern durch die Liste
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  assert.equal(await fokus(), 'SECTION|Befund|');
+  await befunde().first().focus();
+  await page.keyboard.press('ArrowDown');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.liste a')].indexOf(document.activeElement)), 1);
   await page.getByLabel('Schwere').focus();
   await page.getByLabel('Schwere').selectOption({ label: 'hoch' });
   await page.waitForURL(/schwere=Hoch/);
@@ -419,6 +426,8 @@ async function durchlauf(page, app) {
   await page.waitForFunction(() => document.querySelectorAll('.liste a').length === 3);
 
   // Akzeptieren braucht eine Begründung
+  const nachbarn = await befunde().evaluateAll(a => a.map(e => ({ text: e.textContent, id: new URLSearchParams(e.getAttribute('href').split('?')[1]).get('befund') })));
+  const stelleVorher = nachbarn.findIndex(n => n.text.includes('Erfundener Befund drei')), erwartet = (nachbarn[stelleVorher + 1] ?? nachbarn[stelleVorher - 1]).id;
   await befunde().filter({ hasText: 'Erfundener Befund drei' }).click();
   await page.getByRole('heading', { level: 2, name: 'Erfundener Befund drei' }).waitFor(); // Sonst trifft der Klick noch den vorherigen Befund
   await klick('Bewusst akzeptieren');
@@ -429,6 +438,9 @@ async function durchlauf(page, app) {
   await klick('Akzeptieren');
   // Akzeptiert ist nicht mehr offen. Die Meldung führt noch hin.
   await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link', { name: 'Akzeptiert 1' }).waitFor();
+  // Weiter geht es beim nächsten der Liste, und die Adresse nennt ihn
+  await page.waitForFunction(() => new URLSearchParams(location.hash.split('?')[1]).get('befund') === document.querySelector('.befund').dataset.befund);
+  assert.equal(await page.locator('.befund').getAttribute('data-befund'), erwartet);
   await page.locator('#nachricht').getByRole('link', { name: 'Erfundener Befund drei' }).click();
   await text('Bewusst akzeptiert: Anderswo geregelt.');
   await bild('akzeptiert');
@@ -1056,6 +1068,15 @@ async function durchlauf(page, app) {
   await page.getByRole('region', { name: 'Aufgabe', exact: true }).getByRole('heading', { name: 'Nächste Schritte' }).waitFor();
   await bild('demo-aufgabe-worte');
   await schmal('demo-aufgabe-worte');
+  // Ein Filter wirkt auch auf den Inhalt der Aufgabe
+  const ungefiltert = page.url();
+  await page.goto(`${URL}/#/akte/4/befunde?status=Abweichend&schwere=Tief&ansicht=aufgaben`);
+  await page.getByRole('heading', { level: 2, name: 'FSLogix-Einstellungen anpassen' }).waitFor();
+  await page.getByRole('region', { name: 'Aufgabe', exact: true }).getByText('2 von 4 Befunden').waitFor();
+  assert.equal(await tabelleDerAufgabe.locator('tbody').getByRole('row').count(), 2);
+  await page.goto(ungefiltert);
+  await page.getByRole('link', { name: 'Filter zurücksetzen' }).waitFor({ state: 'detached' });
+  await page.getByRole('heading', { level: 2, name: 'Defender-Einstellungen anpassen' }).waitFor();
   // «ansehen» führt zum Befund mit allen Knöpfen, der Umschalter zurück zur selben Aufgabe
   await tabelleDerAufgabe.getByRole('link', { name: /ansehen$/ }).first().click();
   await page.getByRole('button', { name: 'Bewusst akzeptieren' }).waitFor();
@@ -1465,7 +1486,13 @@ async function durchlauf(page, app) {
   await reiter('Verwalten');
   await page.getByRole('textbox', { name: 'Name des Kunden' }).fill('Muster AG');
   await klick('Umbenennen');
-  await page.locator('#nachricht').getByText(/^Umbenannt\./).waitFor();
+  await text('Der Name ist unverändert.');
+  for (const name of ['Muster Neu AG', 'Muster AG']) {
+    await page.getByRole('textbox', { name: 'Name des Kunden' }).fill(name);
+    await klick('Umbenennen');
+    await menue(name).waitFor();
+    await page.locator('#nachricht').getByText(/^Umbenannt\./).waitFor();
+  }
   await menue('Muster AG').click();
   await akte('Muster AG');
   await reiter('Verwalten');
@@ -1515,6 +1542,11 @@ async function durchlauf(page, app) {
   await page.getByRole('link', { name: 'Demo-Modus beenden' }).click();
   await page.getByText('Alles, was in der Demo erfasst wurde, wird gelöscht.').waitFor();
   await bild('demo-beenden');
+  // Nach dem Abbrechen fragt derselbe Link wieder
+  await klick('Abbrechen');
+  assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY');
+  await page.getByRole('link', { name: 'Demo-Modus beenden' }).click();
+  await page.getByText('Alles, was in der Demo erfasst wurde, wird gelöscht.').waitFor();
   await klick('Beenden');
   await titel('Wo stehen die Kunden?');
   await band.waitFor({ state: 'detached' });

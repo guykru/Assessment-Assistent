@@ -293,4 +293,39 @@ public sealed class BedienungTests : IDisposable
         Assert.Equal(400, Assert.Throws<Abgelehnt>(() => e.SpeichereGrenzwerte(new(AnmeldungSekunden: 3601))).Status);
         e.Speichern(new(1000, 10000));
     }
+
+    [Fact]
+    public void Eine_andere_Zaehlung_macht_keinen_Bericht_alt()
+    {
+        var heute = new Zahlen(1, 2, 0, 3, 4, 1, 5) { AkzeptiertHoch = 1 };
+        Assert.Equal(new Zahlen(2, 2, 0, 8, 4, 1), heute.Frueher());
+        Assert.DoesNotContain("AkzeptiertHoch", System.Text.Json.JsonSerializer.Serialize(heute));
+    }
+
+    [Theory]
+    [InlineData(50, 100, true)]
+    [InlineData(40, 60, true)]
+    [InlineData(100, 50, false)]
+    [InlineData(100, 100, false)]
+    [InlineData(90, 100, false)]
+    public void Auch_ein_einzelnes_schlechteres_System_beendet_die_Annahme(int eins, int zwei, bool gilt)
+    {
+        var regel = Regel("DEF-001", "defender", "R1", Vergleich.Hoechstens, "30");
+        Ergebnis Mit(params int[] werte) => new Ergebnis(regel, Status.Abweichend, "", "", werte.Length, werte.Length, [.. werte.Select((w, n) => new Einzelergebnis($"CTX-W00{n}", Status.Abweichend, $"{w}", ""))]);
+        Assert.Equal(gilt, Annahme.Bruch(Annahme.Aus(Mit(50, 100)), Mit(eins, zwei)) is null);
+        Assert.NotNull(Annahme.Bruch("{abc}", Mit(50)));
+        Assert.NotNull(Annahme.Bruch("{}", Mit(50)));
+    }
+
+    [Fact]
+    public void Annahme_wandert_nicht_auf_ein_anderes_System()
+    {
+        var r = Regel("DEF-001", "defender", "R1");
+        Lies("CTX-W001", new { R1 = 0 }, "01", r);
+        Lies("CTX-W002", new { R1 = 1 }, "02", r);
+        _b.Akzeptieren(_id, "DEF-001", "Grund");
+        Lies("CTX-W001", new { R1 = 1 }, "03", r);
+        Lies("CTX-W002", new { R1 = 0 }, "04", r);
+        Assert.Equal((false, "Seit der Annahme ist ein anderes System betroffen"), (Befund().Akzeptiert, Befund().Hinweis));
+    }
 }

@@ -14,11 +14,24 @@ public enum Schritt { Importieren, Bewerten, BefundeWaehlen, BerichtErstellen, B
 /// <param name="NichtGelesen">Kein System lieferte, was die Regel braucht. Bei 0 fehlt das Feld: So behalten ältere Berichte ihre Prüfsumme.</param>
 public sealed record Zahlen(int Hoch, int Mittel, int Tief, int NichtPruefbar, int Erfuellt, int Akzeptiert, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int NichtGelesen = 0)
 {
+    /// <summary>Akzeptierte je Schwere, nur für <see cref="Frueher"/>.</summary>
+    [JsonIgnore] public int AkzeptiertHoch { get; init; }
+    [JsonIgnore] public int AkzeptiertMittel { get; init; }
+    [JsonIgnore] public int AkzeptiertTief { get; init; }
+
+    /// <summary>Nichts davon ist gelesen. Nullen sähen dann aus wie ein gutes Ergebnis.</summary>
+    [JsonIgnore] public bool AllesOffen => NichtGelesen > 0 && Hoch + Mittel + Tief + NichtPruefbar + Erfuellt + Akzeptiert == 0;
+
+    /// <summary>Dieselben Befunde, gezählt wie bis App 0.1.22. Daran hängt die Prüfsumme: Eine andere Zählung allein macht keinen Bericht alt.</summary>
+    internal Zahlen Frueher() => new(Hoch + AkzeptiertHoch, Mittel + AkzeptiertMittel, Tief + AkzeptiertTief, NichtPruefbar + NichtGelesen, Erfuellt, Akzeptiert);
+
     public static Zahlen Aus(IReadOnlyCollection<Befund> befunde)
     {
         int Abweichend(Schwere s) => befunde.Count(b => b.Offen && b.Ergebnis.Regel.Schwere == s);
+        int Akzeptiert(Schwere s) => befunde.Count(b => b.Akzeptiert && b.Ergebnis.Regel.Schwere == s);
         return new(Abweichend(Schwere.Hoch), Abweichend(Schwere.Mittel), Abweichend(Schwere.Tief), befunde.Count(b => b is { Ergebnis.Status: Status.NichtPruefbar, NichtGelesen: false }),
-            befunde.Count(b => b.Ergebnis.Status == Status.Erfuellt), befunde.Count(b => b.Akzeptiert), befunde.Count(b => b.NichtGelesen));
+            befunde.Count(b => b.Ergebnis.Status == Status.Erfuellt), befunde.Count(b => b.Akzeptiert), befunde.Count(b => b.NichtGelesen))
+            { AkzeptiertHoch = Akzeptiert(Schwere.Hoch), AkzeptiertMittel = Akzeptiert(Schwere.Mittel), AkzeptiertTief = Akzeptiert(Schwere.Tief) };
     }
 }
 

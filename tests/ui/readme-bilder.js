@@ -60,7 +60,7 @@ const URL = 'http://127.0.0.1:5090';
     await anleitung.getByRole('progressbar').waitFor();
     const offen = anleitung.locator('input[type=checkbox]:enabled:not(:checked):not(#schritt-kontrolle)'), gesamt = await offen.count();
     for (let i = gesamt; i > 0; i--) { await offen.first().click(); await page.waitForFunction(n => document.querySelectorAll('.anleitung input[type=checkbox]:enabled:not(:checked):not(#schritt-kontrolle)').length < n, i); }
-    const auftrag = anleitung.getByRole('link', { name: 'Sammler mit Auftrag herunterladen' });
+    const auftrag = anleitung.getByRole('button', { name: 'Sammler mit Auftrag herunterladen' });
     await auftrag.waitFor();
     await anleitung.getByRole('heading', { name: 'Kontrolle', exact: true }).evaluate(e => e.scrollIntoView({ block: 'start' }));
     await bild('app-kontrolle');

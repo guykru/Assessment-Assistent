@@ -36,7 +36,10 @@ async function seiteBefunde(frage, id) {
 
   function zeichne(gefragt) {
     const f = befundfilter(gefragt, b), ziel = neu => adresse(f, neu), imFilter = b.befunde.filter(f.passt);
-    const gezeigt = imFilter.filter(x => ergebnis(x) === f.status).sort(nachWirkung), aktiv = f.einzeln && (gezeigt.find(x => x.regel.id === f.befund) ?? gezeigt[0]);
+    const gezeigt = imFilter.filter(x => ergebnis(x) === f.status).sort(nachWirkung), gesucht = b.befunde.find(x => x.regel.id === f.befund);
+    // Ist der gesuchte nicht mehr in der Liste, etwa nach dem Akzeptieren, geht es mit dem nächsten weiter
+    const aktiv = f.einzeln && (gezeigt.includes(gesucht) ? gesucht : (gesucht && (gezeigt.find(x => nachWirkung(gesucht, x) < 0) ?? gezeigt.at(-1))) || gezeigt[0]);
+    if (aktiv && gesucht && aktiv !== gesucht && ort().pfad === `/akte/${id}/befunde` && ort().frage.get('befund') === f.befund) ersetzeAdresse(ziel({ befund: aktiv.regel.id }));
     const aufgabe = aktiv && f.status === 'Abweichend' && b.aufgaben.find(a => a.regelIds.includes(aktiv.regel.id));
     knoepfe.replaceChildren(statusknoepfe(f.status, s => imFilter.filter(x => ergebnis(x) === s).length, s => '#' + ziel({ status: s })), h('span', { class: 'dehnen' }),
       umschalter(f, '#' + ziel({ ansicht: 'aufgaben', aufgabe: aufgabe?.id }), '#' + ziel({ ansicht: 'einzeln' })) ?? '');
@@ -73,12 +76,20 @@ function gespraechszeile(akte, b) {
     h('a', { href: `#/akte/${akte.id}/bericht` }, n ? 'Zum Bericht' : 'Vorschlag ansehen'));
 }
 
+/** In einer langen Liste führt Tab zu langsam zum Ziel: Pfeile wandern durch die Liste, «Zum Befund» führt hinaus. */
+function mitPfeilen(e) {
+  const weg = { ArrowDown: 1, ArrowUp: -1 }[e.key], eintraege = [...e.currentTarget.querySelectorAll('a')], ziel = weg && eintraege[eintraege.indexOf(document.activeElement) + weg];
+  if (!ziel) return;
+  e.preventDefault();
+  ziel.focus();
+}
+
 function einzelansicht(f, ziel, gezeigt, aktiv, akte, b) {
   const offene = f.status === 'Abweichend';
   return h('div', { class: 'zweispaltig' }, h('div', { class: 'spalte1' },
     offene && gespraechszeile(akte, b), f.status === 'Erfuellt' && gezeigt.length > 0 && h('p', { class: 'leise klein sortierung' }, 'Die Titel nennen das Problem. Bei «Erfüllt» trifft es nicht zu.'),
-    gezeigt.length ? [h('ul', { class: 'karte liste', 'aria-label': 'Befunde' }, gezeigt.map(x => zeile(x, x === aktiv, ziel, b))), h('p', { class: 'leise klein meldung' }, 'Sortiert nach Schwere, Aufwand und Anzahl Systeme')]
-      : h('div', { class: 'karte' }, h('p', { class: 'leise' }, 'Keine Befunde mit diesem Filter.')),
+    gezeigt.length ? [h('ul', { class: 'karte liste', 'aria-label': 'Befunde', keydown: mitPfeilen }, gezeigt.map(x => zeile(x, x === aktiv, ziel, b))), h('p', { class: 'leise klein meldung' }, 'Sortiert nach Schwere, Aufwand und Anzahl Systeme')]
+      : h('div', { class: 'karte' }, h('p', { class: 'leise' }, f.bereich || f.schwere || f.system || f.suche ? 'Keine Befunde mit diesem Filter.' : 'Keine Befunde.')),
     offene && behobenenliste(b, akte)), aktiv ? befund(aktiv, akte, b) : h('div', { class: 'karte' }));
 }
 
@@ -100,7 +111,8 @@ function zeile(x, aktiv, ziel, b) {
   const zusatz = platz ? `Gespräch ${platz} ✓` : x.hinweis ? 'Annahme gilt nicht mehr' : !b.auswahl.length && b.vorschlag.includes(x.regel.id) && ergebnis(x) === 'Abweichend' ? 'Vorschlag fürs Gespräch' : '';
   return h('li', null, h('a', { href: '#' + ziel({ befund: x.regel.id }), 'aria-current': aktiv && 'true' },
     h('div', { class: 'titel' }, x.titel),
-    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), x.regel.aufwand && h('span', { class: 'leise' }, `Aufwand ${AUFWAND[x.regel.aufwand]}`), fortschrittsfeld(x), zusatz && h('span', null, zusatz))));
+    h('div', { class: 'angaben' }, stufe(x), h('span', { class: 'leise' }, `${x.regel.id} · ${BEREICH[x.regel.bereich] ?? x.regel.bereich}`), x.regel.aufwand && h('span', { class: 'leise' }, `Aufwand ${AUFWAND[x.regel.aufwand]}`), fortschrittsfeld(x), zusatz && h('span', null, zusatz))),
+  aktiv && knopf('Zum Befund', () => document.querySelector('.befund').focus(), 'zumbefund'));
 }
 
 function vorgabe({ vergleich, sollwerte }) {
@@ -160,7 +172,7 @@ const waehlknopf = (platz, waehle) => h('button', { type: 'button', id: 'waehlen
 
 function befund(x, akte, b) {
   const pfad = `akten/${akte.id}/befunde/${encodeURIComponent(x.regel.id)}`;
-  const kasten = h('section', { class: 'karte befund', 'aria-label': 'Befund', 'data-befund': x.regel.id });
+  const kasten = h('section', { class: 'karte befund', 'aria-label': 'Befund', tabindex: '-1', 'data-befund': x.regel.id });
   const meldung = h('div');
   const speichere = (tun, gedrueckt, ...danach) => versuche(meldung, async () => { await tun(); await zeige(); melde(danach); }, gedrueckt);
   const bearbeitbar = akte.stand !== 'Abgeschlossen';

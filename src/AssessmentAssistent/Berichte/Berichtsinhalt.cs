@@ -94,7 +94,7 @@ public sealed record Berichtsinhalt(Berichtsart Art, string Kunde, DateTime Date
     public string Pruefsumme()
     {
         static Schwellen OhneWarnfrist(Schwellen s) => s with { WarnfristTage = new Schwellen().WarnfristTage };
-        var inhalt = Sichtbar() with { BewertetAm = default, Schwellen = OhneWarnfrist(Schwellen), Stabilitaet = Stabilitaet is { } s ? s with { Schwellen = OhneWarnfrist(s.Schwellen) } : null };
+        var inhalt = Sichtbar() with { Zahlen = Zahlen.Frueher(), Bereiche = [.. Bereiche.Select(b => b with { Zahlen = b.Zahlen?.Frueher() })], BewertetAm = default, Schwellen = OhneWarnfrist(Schwellen), Stabilitaet = Stabilitaet is { } s ? s with { Schwellen = OhneWarnfrist(s.Schwellen) } : null };
         return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(inhalt)));
     }
 

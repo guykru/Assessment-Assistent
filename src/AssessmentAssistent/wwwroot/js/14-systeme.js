@@ -39,7 +39,7 @@ async function seiteVerwalten(_, id) {
   const { akte } = kopf, offen = akte.stand !== 'Abgeschlossen', bewertet = kopf.offen !== null, neu = h('div'), loeschen = h('div');
   const neuBewerten = e => versuche(neu, async () => { await api(`akten/${id}/bewerten`, 'POST'); await zeige(); melde('Neu bewertet.'); }, e.currentTarget);
   const frage = () => rueckfrage(loeschen, `${akte.name} löschen?`, 'Alle Daten, Befunde und Texte dieses Kunden werden endgültig gelöscht.', 'Endgültig löschen',
-    async () => { await api(`akten/${id}`, 'DELETE'); gehe('/'); });
+    async () => { await api(`akten/${id}`, 'DELETE'); gehe('/'); melde(`«${akte.name}» ist gelöscht.`); });
   const stand = `Bewertet mit Regelstand ${b.regelstand}${b.listeVom ? ` und der Sicherheitsliste vom ${tag(b.listeVom)}` : ''}.`;
   return h('div', null, aktenkopf(kopf, 'verwalten'),
     !offen && h('p', { class: 'karte breit' }, 'Die Akte ist abgeschlossen. Zum Ändern unter ', h('a', { href: `#/akte/${id}/bericht` }, 'Bericht'), ' wieder öffnen.'),
@@ -55,7 +55,9 @@ function karteName(akte, offen) {
   return offen && h('section', { class: 'karte breit', 'aria-label': 'Name des Kunden' }, h('h2', null, 'Name des Kunden'),
     h('form', { class: 'reihe meldung bewahren', novalidate: true, submit: e => {
       e.preventDefault();
-      versuche(ort, async () => { await api(`akten/${akte.id}`, 'PUT', { name: feld.value }); feld.defaultValue = feld.value; await zeige(); melde('Umbenannt. Schon erstellte Berichte tragen noch den alten Namen.'); }, speichern);
+      versuche(ort, async () => {
+        if (feld.value.trim() === akte.name) throw new Error('Der Name ist unverändert.');
+        await api(`akten/${akte.id}`, 'PUT', { name: feld.value }); feld.defaultValue = feld.value; await zeige(); melde('Umbenannt. Schon erstellte Berichte tragen noch den alten Namen.'); }, speichern);
     } }, h('label', { class: 'name' }, h('span', { class: 'nurvorlesen' }, 'Name des Kunden'), feld), speichern, h('div', { class: 'verlassen' })), ort);
 }
 
