@@ -149,6 +149,18 @@ public sealed class StarterTests : IDisposable
         Assert.DoesNotContain("dienst", system.Ablauf);
     }
 
+    /// <summary>Nach einem Update beendet sich die alte App, während der neue Starter sie fragt. Die Verbindung bricht dann ab.</summary>
+    [Fact]
+    public void App_die_sich_gerade_beendet_gilt_nicht_als_fremd()
+    {
+        var system = new Nachgestellt(Startlage.FremdesProgramm, Startlage.Frei, Startlage.EigeneApp);
+        Assert.Equal(0, Starte(system));
+        Assert.Equal(["dienst", Oeffnen], system.Ablauf);
+        system = new Nachgestellt(Startlage.FremdesProgramm, Startlage.AndereVersion, Startlage.Frei, Startlage.EigeneApp);
+        Assert.Equal(0, Starte(system));
+        Assert.Equal(["beenden", "dienst", Oeffnen], system.Ablauf);
+    }
+
     [Fact]
     public void Dienst_kommt_nicht_hoch()
     {
@@ -161,6 +173,15 @@ public sealed class StarterTests : IDisposable
     public void Beenden_wartet_bis_der_Port_frei_ist()
     {
         var system = new Nachgestellt(Startlage.EigeneApp, Startlage.EigeneApp, Startlage.Frei);
+        Assert.Equal(0, Beende(system));
+        Assert.Equal(["beenden", "warten"], system.Ablauf);
+    }
+
+    /// <summary>Sonst ersetzte das Setup von Windows Dateien, die noch in Gebrauch sind.</summary>
+    [Fact]
+    public void Beenden_wartet_auch_wenn_die_App_schon_am_Enden_ist()
+    {
+        var system = new Nachgestellt(Startlage.FremdesProgramm, Startlage.EigeneApp, Startlage.Frei);
         Assert.Equal(0, Beende(system));
         Assert.Equal(["beenden", "warten"], system.Ablauf);
     }
