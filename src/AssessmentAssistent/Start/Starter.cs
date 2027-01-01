@@ -25,12 +25,13 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
 {
     /// <summary>Hier hinein schreibt der Dienst, warum er nicht startet, wenn der Berater etwas dagegen tun kann.</summary>
     public const string Grunddatei = "start-grund.txt";
+    private static readonly TimeSpan Nachfragen = TimeSpan.FromSeconds(5);
     private readonly string _grund = Path.Combine(datenordner, Grunddatei);
 
     public int Ausfuehren()
     {
         File.Delete(_grund);
-        var lage = Pruefe();
+        var lage = ErsteLage();
         if (lage is Startlage.AndereVersion or Startlage.OhneNachweis or Startlage.Temporaer)
         {
             // Zum Beispiel nach dem Ersetzen der App auf dem Mac, während die alte noch läuft.
@@ -65,7 +66,7 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
     /// <summary>Gibt 0 zurück, sobald keine eigene App mehr läuft.</summary>
     public int Beenden()
     {
-        if (system.Pruefe() is Startlage.Frei or Startlage.FremdesProgramm or Startlage.FremderBenutzer or Startlage.Container) return 0;
+        if (ErsteLage() is Startlage.Frei or Startlage.FremdesProgramm or Startlage.FremderBenutzer or Startlage.Container) return 0;
         system.BeendeAndere();
         if (WarteAuf(Startlage.Frei) != Startlage.Frei) return 1;
         system.WarteAufEnde();
@@ -73,6 +74,21 @@ public sealed class Starter(ISystemzugriff system, string datenordner, TimeSpan 
     }
 
     private Startlage Pruefe(Func<Startlage>? pruefe = null) => (pruefe ?? system.Pruefe)() is var lage && lage == Startlage.Temporaer && temporaer ? Startlage.EigeneApp : lage;
+
+    /// <summary>
+    /// Beendet sich die App gerade, bricht die Verbindung ab und sie sieht aus wie ein fremdes Programm. So nach jedem Update auf dem Mac,
+    /// dort startet die neue App, während die alte endet. Erst wenn es dabei bleibt, ist es ein fremdes.
+    /// </summary>
+    private Startlage ErsteLage()
+    {
+        var ende = DateTime.UtcNow + (warten < Nachfragen ? warten : Nachfragen);
+        while (true)
+        {
+            var lage = Pruefe();
+            if (lage != Startlage.FremdesProgramm || DateTime.UtcNow > ende) return lage;
+            Thread.Sleep(20);
+        }
+    }
 
     private Startlage WarteAuf(Startlage gewuenscht, Func<Startlage>? pruefe = null)
     {

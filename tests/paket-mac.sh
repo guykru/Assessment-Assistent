@@ -27,7 +27,7 @@ anmelden() { command curl -fsS -c "$ort/cookies" -o "$ort/angemeldet.html" --dat
 sende() { curl -fsS -X "$1" -H 'Content-Type: application/json' -d "${3:-}" "$url/api/$2"; }
 warte_auf() { # <Version>
   for _ in $(seq 60); do curl -fsS $url/api/zustand 2>/dev/null | grep -q "\"version\":\"$1\"" && return; sleep 1; done
-  echo "Version $1 antwortet nicht"; cat "$HOME/Library/Application Support/AssessmentAssistent/app.log" || true; exit 1
+  echo "Version $1 antwortet nicht"; tail -n +1 "$HOME/Library/Application Support/AssessmentAssistent/"{start-fehler.html,app.log} || true; exit 1
 }
 
 "$app/Contents/MacOS/AssessmentAssistent"
