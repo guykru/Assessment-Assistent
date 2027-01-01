@@ -32,6 +32,8 @@ Konzept: `docs/superpowers/specs/2026-12-26-assessment-assistent-design.md`. Fre
 ## Feste Regeln
 
 - Der Sammler liest nur. Er ändert und installiert nichts und überträgt keine gesammelten Daten.
+  Einzige Ausnahme: Auf Klick legt er auf dem Verwaltungsserver seine eigene geplante Aufgabe an, ändert, startet oder entfernt sie
+  (samt `zeitplan.json` in seinem Ordner, Entscheid von Guy, 01.01.2027).
   Einzige Verbindung ins Internet: lesende Abfragen an Microsoft im Modus «Entra ID».
 - Der Vergleich ist reine Logik ohne KI.
 - Jede Regel braucht eine öffentliche Herstellerquelle und das Datum «Stand der Quelle» (`stand_der_quelle`): der Tag, von dem die

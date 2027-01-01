@@ -2,7 +2,9 @@
 .SYNOPSIS
     Assessment Assistent, Sammler. Liest nur.
 .DESCRIPTION
-    Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten.
+    Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten. Einzige Ausnahme:
+    Auf Klick im Fenster legt er auf dem Verwaltungsserver seine eigene geplante Aufgabe an, ändert,
+    startet oder entfernt sie. Ihre Auswahl steht in zeitplan.json neben dem Skript.
     Ins Internet geht er nur im Modus «Entra ID», mit lesenden Abfragen an Microsoft nach
     Ihrer Anmeldung. Betriebsdaten von Citrix fragt er im internen Netz beim Delivery
     Controller ab, nur lesend. Er schreibt nur in den Zielordner:
@@ -73,7 +75,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.24'
+$script:Version = '1.25'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -4002,7 +4004,7 @@ function Test-GleicheAuswahl([hashtable]$Eine, [hashtable]$Andere) {
 function Get-Ablagetext([string]$Ordner) {
     try { $zip = @(Get-ChildItem -LiteralPath $Ordner -Filter '*.zip' -ErrorAction Stop | Where-Object { $_.Name -match '_\d{4}-\d\d-\d\d(_\d{6}(_\d+)?)?\.zip\z' }) } catch { return 'Die Ablage ist nicht lesbar.' }
     if (-not $zip.Count) { return 'Noch keine ZIP.' }
-    $mb = ($zip | Measure-Object -Property Length -Sum).Sum / 1MB; $mb = $(if ($mb -lt 1) { 'weniger als 1' } else { $mb.ToString('0') })
+    $mb = 0; foreach ($d in $zip) { $mb += $d.Length / 1MB }; $mb = $(if ($mb -lt 1) { 'weniger als 1' } else { $mb.ToString('0') })
     $alt = @($zip | ForEach-Object { if ($_.Name -match '_(\d{4})-(\d\d)-(\d\d)(_\d{6}(_\d+)?)?\.zip\z') { "$($Matches[1])$($Matches[2])$($Matches[3])" } } | Sort-Object)[0]
     "$($zip.Count) ZIP, zusammen $mb MB. Das älteste ist vom $($alt -replace '(\d{4})(\d\d)(\d\d)', '$3.$2.$1')."
 }
