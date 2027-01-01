@@ -152,7 +152,7 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
     }
     if ($ClassName -eq 'Win32_OptionalFeature') {
         if ($Filter -ne "Name='SMB1Protocol' OR Name='SMB1Protocol-Server'") { throw 'falsche Abfrage' }
-        $script:smb1fragen++; $teile = @(New-Objekt @{ Name = 'SMB1Protocol'; InstallState = [uint32]$(if ($script:lage.Smb1Teil) { 1 } else { 2 }) })
+        $script:smb1fragen++; if ($script:lage.Smb1TeilLeer) { return }; $teile = @(New-Objekt @{ Name = 'SMB1Protocol'; InstallState = [uint32]$(if ($script:lage.Smb1Teil) { 1 } else { 2 }) })
         if ($null -ne $script:lage.Smb1Server) { $teile += New-Objekt @{ Name = 'SMB1Protocol-Server'; InstallState = [uint32]$(if ($script:lage.Smb1Server) { 1 } else { 2 }) } }; return $teile
     }
     if ($ClassName -eq 'Win32_Service' -and $Filter) {

@@ -17,6 +17,9 @@ public sealed record Annahme(IReadOnlyDictionary<string, string> Systeme, IReadO
     /// <summary>Erst mehr als doppelt so viele Systeme zählen bei Ereignissen als neu. Erfahrungswert fleXunite.</summary>
     private const int FaktorEreignis = 2;
 
+    /// <summary>Die Dauer einer Verbindung schwankt von Messung zu Messung. Erst mehr als das Doppelte zählt als schlechter. Erfahrungswert fleXunite.</summary>
+    private const int FaktorMessung = 2;
+
     private const string Wert = "Der Wert hat sich seit der Annahme geändert", Mehr = "Seit der Annahme sind mehr Systeme betroffen", Anderes = "Seit der Annahme ist ein anderes System betroffen";
 
     public static string Aus(Ergebnis e) => JsonSerializer.Serialize(Von(e));
@@ -27,9 +30,17 @@ public sealed record Annahme(IReadOnlyDictionary<string, string> Systeme, IReadO
         var namen = ereignis ? (e.Auffaellig ?? []).Select(a => $"{a.Programm}|{a.Modul}".ToUpperInvariant()) : e.Einzelheiten ?? [];
         var ohneWert = ereignis || e.Einzelheiten is { Count: > 0 } && e.Regel.Pruefung?.Vergleich is not (Vergleich.Hoechstens or Vergleich.Mindestens);
         var systeme = e.Einzeln.Where(x => x.Status == Status.Abweichend).GroupBy(x => e.Regel.Bereich is "ad" or "entra" or Verbindungsfehler.Bereich ? "" : Kurz(x.System.ToUpperInvariant()));
-        return new(systeme.OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => ohneWert ? "" : string.Join('|', g.Select(x => x.Gelesen).Distinct().Order(StringComparer.Ordinal))),
+        return new(systeme.OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => ohneWert ? "" : Schlechtester(e.Regel, [.. g.Select(x => x.Gelesen).Distinct().Order(StringComparer.Ordinal)])),
             [.. namen.Select(Kurz).Distinct().Order(StringComparer.Ordinal)], ereignis ? 0 : e.EinzelheitenGesamt, e.BehobenAb);
     }
+
+    /// <summary>Lesen zwei Verwaltungsserver dasselbe, zählt bei einer Grenze der schlechtere Wert.</summary>
+    private static string Schlechtester(Regel regel, string[] werte) => werte.Length > 1 && werte.All(w => Zahl(w) is not null) ? regel.Pruefung?.Vergleich switch
+    {
+        Vergleich.Hoechstens => werte.MaxBy(Zahl)!,
+        Vergleich.Mindestens => werte.MinBy(Zahl)!,
+        _ => string.Join('|', werte),
+    } : string.Join('|', werte);
 
     /// <summary>Leer, wenn die Annahme noch gilt. Sonst der Grund, warum nicht.</summary>
     public static string? Bruch(string? gemerkt, Ergebnis jetzt)
@@ -55,7 +66,7 @@ public sealed record Annahme(IReadOnlyDictionary<string, string> Systeme, IReadO
     /// <summary>Bei «mindestens» und «höchstens» ist klar, welche Richtung besser ist.</summary>
     private static bool NichtSchlechter(Regel regel, string alt, string neu) => (regel.Pruefung?.Vergleich, Zahl(alt), Zahl(neu)) switch
     {
-        (Vergleich.Hoechstens, { } vorher, { } jetzt) => jetzt <= vorher,
+        (Vergleich.Hoechstens, { } vorher, { } jetzt) => jetzt <= (regel.Bereich == Verbindungen.Bereich ? vorher * FaktorMessung : vorher),
         (Vergleich.Mindestens, { } vorher, { } jetzt) => jetzt >= vorher,
         _ => false,
     };

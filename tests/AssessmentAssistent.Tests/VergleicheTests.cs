@@ -116,15 +116,22 @@ public sealed class AssessmentvergleichTests
         Assert.Equal(Beiwerk(Satz(Ausnahme(1))), Beiwerk(Satz(Ausnahme(1) with { GeprueftAm = new(2027, 1, 1) })));
 
         var heute = B(r, "+W1");
-        var z = Zeile(B(r, "-W1"), heute with { Ergebnis = heute.Ergebnis with { Beiwerk = "X" } });
+        Befund Mit(Befund b, string? beiwerk) => b with { Ergebnis = b.Ergebnis with { Beiwerk = beiwerk } };
+        var z = Zeile(Mit(B(r, "-W1"), "Y"), Mit(heute, "X"));
         Assert.Equal((Vergleichsstand.NichtVergleichbar, "Die Regel prüft heute anders als damals"), (z.Stand, z.Grund));
+        Assert.Equal(Vergleichsstand.Behoben, Zeile(Mit(B(r, "-W1"), "X"), Mit(heute, "X")).Stand);
+        // Eine Bewertung von früher hält die Ausnahmen nicht fest
+        z = Zeile(B(r, "-W1"), Mit(heute, "X"));
+        Assert.Equal((Vergleichsstand.NichtVergleichbar, "Es ist nicht für beide Bewertungen festgehalten, welche Ausnahmen oder Rollen galten"), (z.Stand, z.Grund));
+        z = Zeile(B(r, "-W1"), Mit(B(r, "-W1"), "X"));
+        Assert.Equal((Vergleichsstand.Unveraendert, ""), (z.Stand, z.Hinweis));
     }
 
     [Fact]
     public void Die_Liste_der_Rollen_gehoert_zur_Pruefung_wo_sie_zaehlt()
     {
         var satz = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")) with { HoheRollen = new Dictionary<string, string> { ["a"] = "Rolle" } };
-        Assert.Equal(["ENT-002", "ENT-008", "ENT-009", "ENT-016", "ENT-020"], Bewerter.Bewerte(satz, [], new()).Where(e => e.Regel.Bereich == "entra" && e.Beiwerk is not null).Select(e => e.Regel.Id).Order());
+        Assert.Equal(["ENT-002", "ENT-008", "ENT-009", "ENT-016", "ENT-017", "ENT-020"], Bewerter.Bewerte(satz, [], new()).Where(e => e.Regel.Bereich == "entra" && e.Beiwerk is not null).Select(e => e.Regel.Id).Order());
     }
 
     [Fact]
@@ -185,6 +192,8 @@ public sealed class VergleicheTests : IDisposable
     [InlineData("Muster AG 1", "Muster AG 2", false)]
     [InlineData("Standort 1", "Standort 1 (2026-12-01)", true)]
     [InlineData("Muster AG 31.12.2026", "Muster AG 2025-11", true)]
+    [InlineData("Muster AG 2026-03", "Muster AG 2025-11", true)]
+    [InlineData("Muster AG 2026/03/01", "Muster AG 2025-11-30", true)]
     public void Aehnlicher_Name(string a, string b, bool gleich)
     {
         Assert.Equal(gleich, Vergleiche.GleicherKunde(a, b));

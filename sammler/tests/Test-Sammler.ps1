@@ -420,6 +420,8 @@ $a = Am-Prompt { Absicherung @{ Weich = $true } }
 Pruefe 'Am Prompt: verweigerter Zugriff ist eine Lücke, nie «aus»' ($a.Status -eq 'teilweise' -and (@($a.NichtLesbar) -join ',') -eq 'SmbServer,SmbClient,Firewall' -and $null -eq $a.Daten.SmbServer -and $a.Grund -match '^SMB-Server: Zugriff verweigert' -and $a.Text -notmatch 'GEHEIM')
 $a = Am-Prompt { Set-Lage @{ Weich = $true }; @{ Defender = Read-Defender; Ballast = Read-Ballast } }
 Pruefe 'Am Prompt: Defender und Aufgaben nennen ebenfalls die Lücke' (@($a.Defender.NichtLesbar) -contains 'Einstellungen' -and @($a.Ballast.NichtLesbar) -contains 'Aufgaben')
+$a = Absicherung @{ Smb1 = $true; Smb1TeilLeer = $true }
+Pruefe 'Absicherung: kennt Windows den Teil nicht, bleibt SMB 1 offen' ((@($a.NichtLesbar) -join ',') -eq 'Smb1Teil')
 $a = Absicherung @{ SmbLeer = $true }
 Pruefe 'Absicherung: eine leere Antwort ist nicht «aus»' ((@($a.NichtLesbar) -join ',') -eq 'SmbServer' -and $null -eq $a.Daten.SmbServer)
 $a = Absicherung @{ SmbFehlt = $true; FirewallFehlt = $true }
@@ -572,8 +574,10 @@ else {
     Pruefe 'Citrix: gescheiterte Verbindungen nicht lesbar, mit Grund' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen' -and -not (Hat $c.Daten 'Verbindungen') -and $c.Grund -match 'Gescheiterte Verbindungen: .*Fehler 500' -and $c.Daten.Anmeldung.Anzahl -eq 10)
     foreach ($u in @{ FailureCategory = 1; FailureCode = 'NoMachineAvailable'; FailureCount = 400 }, @{ FailureCategory = 'ConnectionFailure'; FailureCode = 100; FailureCount = 400 }, @{ FailureCategory = 1; FailureCode = 100; FailureCount = $null }) {
         $c = Citrix @{ Unklar = $u }
-        Pruefe "Citrix: eine unverständliche Zeile fehlt nicht still ($($u.FailureCategory), $($u.FailureCode))" ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen' -and -not (Hat $c.Daten 'Verbindungen') -and $c.Grund -match '1 Zeilen von Citrix nicht verständlich')
+        Pruefe "Citrix: eine unverständliche Zeile fehlt nicht still ($($u.FailureCategory), $($u.FailureCode))" ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen' -and -not (Hat $c.Daten 'Verbindungen') -and $c.Grund -match 'nicht verständlich, Art/Code/Anzahl zum Beispiel \w+/\w+/')
     }
+    $c = Citrix @{ Unklar = @{ FailureCategory = 0; FailureCode = 3; FailureCount = 8 } }
+    Pruefe 'Citrix: Fehler ohne Art zählen nicht mit, stehen aber als Lücke da' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen/OhneArt' -and $c.Daten.Verbindungen.Anmeldungen -eq 220 -and $c.Grund -match '8 ohne Angabe der Art')
     $c = Citrix @{ Unklar = @{ FailureCategory = 0; FailureCode = 0; FailureCount = 0 } }
     Pruefe 'Citrix: eine Zeile ohne Fehler stört nicht' ($c.Status -eq 'gelesen')
     $c = Citrix @{ OhneFeld = 'FailureCount' }

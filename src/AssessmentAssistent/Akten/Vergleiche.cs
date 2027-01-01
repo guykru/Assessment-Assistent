@@ -44,7 +44,7 @@ public sealed partial class Vergleiche(Datenbank db)
         return kurz.Length > 0 && (kurz.Length == lang.Length || kurz.Length > 1) && lang.Take(kurz.Length).SequenceEqual(kurz);
     }
 
-    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:(?:\d{1,2}[./-]){0,2}(?:19|20)\d{2}|(?:19|20)\d{2}(?:[./-]\d{1,2}){1,2})(?![\p{L}\p{N}])")]
+    [GeneratedRegex(@"(?<![\p{L}\p{N}])(?:(?:19|20)\d{2}(?:[./-]\d{1,2}){1,2}|(?:\d{1,2}[./-]){0,2}(?:19|20)\d{2})(?![\p{L}\p{N}])")]
     private static partial Regex Datum();
 
     [GeneratedRegex(@"[\p{L}\p{N}]+")]

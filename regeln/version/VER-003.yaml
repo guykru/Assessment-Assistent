@@ -17,7 +17,7 @@ anzeige:
   name: Windows-Version
   soll: Windows Server 2025 oder neuer (Build 26100)
 schwere: hoch
-begruendung: Microsoft unterstützt Microsoft 365 Apps nur während des Mainstream-Supports von Windows Server. Er endete für 2016 und 2019 im Oktober 2025 und für 2022 im Oktober 2026. Für diese drei folgen Sicherheitsupdates noch bis 10. Oktober 2028, aber nur für nicht verwaltete Geräte, die direkt von Microsoft aktualisieren, ältere Versionen sind ganz ohne Support.
+begruendung: Microsoft unterstützt Microsoft 365 Apps nur während des Mainstream-Supports von Windows Server. Er endete für 2016 und 2019 im Oktober 2025 und für 2022 im Oktober 2026. Für diese drei folgen Sicherheitsupdates noch bis 10. Oktober 2028, aber nur für nicht verwaltete Geräte, die direkt von Microsoft aktualisieren. Ältere Versionen sind ganz ohne Support.
 massnahme: Wechsel auf Windows Server 2025 oder eine unterstützte Version von Windows 11 planen.
 aufwand: gross
 quelle: https://learn.microsoft.com/en-us/microsoft-365-apps/end-of-support/windows-server-support

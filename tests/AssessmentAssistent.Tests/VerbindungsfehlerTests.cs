@@ -145,6 +145,17 @@ public sealed class VerbindungsfehlerTests
     }
 
     [Fact]
+    public void Bei_zwei_Werten_zaehlt_der_schlechtere_und_eine_Messung_darf_schwanken()
+    {
+        static Ergebnis E(Regel r, params string[] werte) => new(r, Status.Abweichend, "", "", 1, 1, [.. werte.Select(w => new Einzelergebnis("W1", Status.Abweichend, w, ""))], Einzelheiten: ["X"]);
+        var (ctx, vrb) = (Satz.Regeln.Single(r => r.Id == "CTX-001"), Satz.Regeln.Single(r => r.Id == "VRB-005"));
+        Assert.Null(Annahme.Bruch(Annahme.Aus(E(ctx, "6.5", "10.1")), E(ctx, "6", "7")));
+        Assert.NotNull(Annahme.Bruch(Annahme.Aus(E(ctx, "6.5", "10.1")), E(ctx, "6", "10.2")));
+        Assert.Null(Annahme.Bruch(Annahme.Aus(E(vrb, "7")), E(vrb, "14")));
+        Assert.NotNull(Annahme.Bruch(Annahme.Aus(E(vrb, "7")), E(vrb, "15")));
+    }
+
+    [Fact]
     public void Der_Anteil_steht_mit_Komma_und_Prozent() =>
         Assert.Equal("6,3 %", Worte.Gelesen(Regel(1, Citrix("1000", [Gruppe("Büro", "1000", Fehler(4, 67))]))));
 

@@ -525,7 +525,7 @@ function Read-Absicherung {
                 'Domaenencontroller' { "$(Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions' 'ProductType')" -eq 'LanmanNT' }
                 'SmbServer' { $s = Get-SmbServerConfiguration -ErrorAction Stop; if (-not $s) { throw 'Leer' }; [ordered]@{ Smb1 = [bool]$s.EnableSMB1Protocol; Signatur = [bool]$s.RequireSecuritySignature } }
                 # Neuere Versionen teilen SMB 1 in Server und Client. Nur der Server nimmt Verbindungen an, der Sammelteil ist auch mit dem Client allein ein.
-                'Smb1Teil' { $f = @(Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='SMB1Protocol' OR Name='SMB1Protocol-Server'"); $nur = @($f | Where-Object { $_.Name -eq 'SMB1Protocol-Server' }); if ($nur.Count) { $f = $nur }
+                'Smb1Teil' { $f = @(Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='SMB1Protocol' OR Name='SMB1Protocol-Server'"); if (-not $f.Count) { throw 'Leer' }; $nur = @($f | Where-Object { $_.Name -eq 'SMB1Protocol-Server' }); if ($nur.Count) { $f = $nur }
                     @($f | Where-Object { $_.InstallState -eq 1 }).Count -gt 0 }
                 'SmbClient' { $s = Get-SmbClientConfiguration -ErrorAction Stop; if (-not $s) { throw 'Leer' }; [ordered]@{ Signatur = [bool]$s.RequireSecuritySignature } }
                 'LmStufe' { Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'LmCompatibilityLevel' }
@@ -1972,7 +1972,7 @@ function Read-CitrixVerbindungen([string]$Basis, $Kennt, [string]$Ab, $Gruppen) 
     if ($gezaehlt -and -not ($fehler.Zeilen.Count + $anmeldungen.Zeilen.Count)) { $r.Grund = 'Keine Tageswerte zu Verbindungen gespeichert'; return $r }
 
     # Gruppen, die es nicht mehr gibt, bleiben ohne Namen: Es könnten persönliche Arbeitsplätze sein
-    $summen = @{}; $gesamt = 0; $zeiten = @(); $unklar = 0
+    $summen = @{}; $gesamt = 0; $zeiten = @(); $unklar = @(); $ohneArt = 0
     foreach ($z in @($fehler.Zeilen) + @($anmeldungen.Zeilen | Where-Object { $gezaehlt })) {
         $g = $Gruppen["$($z.DesktopGroupId)"]; if (-not $g) { $g = @{ Art = 'Unbekannt'; Name = '' } }
         $schluessel = "$($g.Art) $($g.Name)"
@@ -1980,13 +1980,15 @@ function Read-CitrixVerbindungen([string]$Basis, $Kennt, [string]$Ab, $Gruppen) 
         $s = $summen[$schluessel]; $tag = $null; if ($z.SummaryDate) { $tag = [datetime]$z.SummaryDate; $zeiten += $tag }
         if ($null -ne $z.TotalLogOnCount) { if ($z.TotalLogOnCount -gt 0) { $s.Anmeldungen += $z.TotalLogOnCount; $gesamt += $z.TotalLogOnCount }; continue }
         if ("$($z.FailureCategory)" -in '2', 'Machine' -or ($null -ne $z.FailureCount -and -not ($z.FailureCount -gt 0))) { continue }
+        # Citrix kennt die Art selbst nicht: nicht mitgezählt, aber genannt
+        if ("$($z.FailureCategory)" -in '0', 'Unknown') { $ohneArt += $z.FailureCount; continue }
         # Was sich nicht zuordnen lässt, darf nicht still fehlen: Der Anteil sähe sonst besser aus, als er ist
-        if ("$($z.FailureCategory)" -notin '1', 'Connection' -or $null -eq $z.FailureCount -or "$($z.FailureCode)" -notmatch '^\d{1,6}$') { $unklar++; continue }
+        if ("$($z.FailureCategory)" -notin '1', 'Connection' -or $null -eq $z.FailureCount -or "$($z.FailureCode)" -notmatch '^\d{1,6}$') { $unklar += (@($z.FailureCategory, $z.FailureCode, $z.FailureCount) | ForEach-Object { if ("$_" -match '^\w{1,40}$') { "$_" } else { '?' } }) -join '/'; continue }
         $code = [int]$z.FailureCode
         if (-not $s.Fehler.ContainsKey($code)) { $s.Fehler[$code] = @{ Anzahl = 0; Letztes = $null } }
         $f = $s.Fehler[$code]; $f.Anzahl += $z.FailureCount; if ($tag -and (-not $f.Letztes -or $tag -gt $f.Letztes)) { $f.Letztes = $tag }
     }
-    if ($unklar) { $r.Grund = "Gescheiterte Verbindungen: $unklar Zeilen von Citrix nicht verständlich"; return $r }
+    if ($unklar.Count) { $r.Grund = "Gescheiterte Verbindungen: Angaben von Citrix nicht verständlich, Art/Code/Anzahl zum Beispiel $($unklar[0])"; return $r }
     $zeilen = @(foreach ($schluessel in @($summen.Keys | Sort-Object)) {
             $s = $summen[$schluessel]; $z = [ordered]@{ Art = $s.Art }; if ($s.Name) { $z.Gruppe = $s.Name }
             $z.Anmeldungen = $(if ($gezaehlt) { $s.Anmeldungen })
@@ -1994,6 +1996,7 @@ function Read-CitrixVerbindungen([string]$Basis, $Kennt, [string]$Ab, $Gruppen) 
             $z
         })
     $r.Nicht = @(); if (-not $gezaehlt) { $r.Nicht = @('Verbindungen/Anmeldungen'); $r.Grund = $anmeldungen.Grund }
+    if ($ohneArt) { $r.Nicht += 'Verbindungen/OhneArt'; $r.Grund = @(@($r.Grund, "Gescheiterte Verbindungen: $ohneArt ohne Angabe der Art, nicht mitgezählt") | Where-Object { $_ }) -join '. ' }
     $von = $null; $bis = $null; if ($zeiten.Count) { $von, $bis = Get-Spanne $zeiten }
     $r.Daten = [ordered]@{ Von = $von; Bis = $bis; Anmeldungen = $(if ($gezaehlt) { $gesamt }); Gruppen = $zeilen }
     $r

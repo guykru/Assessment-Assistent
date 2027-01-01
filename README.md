@@ -127,7 +127,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.21 | Liest den Citrix Monitor Service über HTTP, wenn der Controller ihn über HTTPS nicht anbietet. Schreibt kein ZIP, wenn kein System gelesen ist |
 | 1.22 | Absicherung von Windows: SMB, NTLM, Firewall, LAPS, dazu LDAP und Druckdienst auf Domänencontrollern. In Entra ID die Stärke der Anmeldung und, mit einem freiwilligen Recht, Geheimnisse und Zertifikate von Anwendungen |
 | 1.23 | Gescheiterte Citrix-Verbindungen der letzten 30 Tage je Bereitstellungsgruppe und Ursache, ohne Benutzer |
-| 1.24 | Ein verweigerter Zugriff gilt auch beim direkten Start am Prompt als Lücke. Zeilen von Citrix, die er nicht versteht, fehlen nicht mehr still |
+| 1.24 | Ein verweigerter Zugriff gilt auch beim direkten Start am Prompt als Lücke. Angaben von Citrix, die er nicht versteht, fehlen nicht mehr still |
 
 ## Die App
 

@@ -19,7 +19,7 @@ public sealed record Vergleichsbild(IReadOnlyList<Vergleichszeile> Zeilen, int E
 /// <summary>Vergleicht zwei gespeicherte Bewertungen. Reine Logik. Im Zweifel «nicht vergleichbar»: Ein falsches «behoben» wäre schlimmer als eine Lücke.</summary>
 public static class Assessmentvergleich
 {
-    private const string AnderePruefung = "Die Regel prüft heute anders als damals";
+    private const string AnderePruefung = "Die Regel prüft heute anders als damals", BeiwerkUnklar = "Es ist nicht für beide Bewertungen festgehalten, welche Ausnahmen oder Rollen galten";
 
     public static Vergleichsbild Aus(IReadOnlyList<Befund> damals, Schwellen damalsSchwellen, IReadOnlyList<Befund> heute, Schwellen heuteSchwellen)
     {
@@ -55,9 +55,11 @@ public static class Assessmentvergleich
         if (Offen(alt) is { } damals) return Nicht("Damals " + damals);
         if (Offen(neu) is { } heute) return Nicht("Heute " + heute);
 
-        var anders = Pruefweise(alt) != Pruefweise(neu) || andereSchwellen && neu.Regel.Ereignis is { AbEinem: false };
+        var anders = Pruefweise(alt.Regel) != Pruefweise(neu.Regel) || alt.Beiwerk is { } a && neu.Beiwerk is { } n && a != n || andereSchwellen && neu.Regel.Ereignis is { AbEinem: false };
         if (alt.Status == neu.Status) return (Vergleichsstand.Unveraendert, "", anders ? AnderePruefung : "");
         if (anders) return Nicht(AnderePruefung);
+        // Bewertungen bis App 0.1.24 halten das nicht fest. Auch eine neue Ausnahme kann den Befund aufgelöst haben
+        if (alt.Beiwerk is null != neu.Beiwerk is null) return Nicht(BeiwerkUnklar);
         var (stand, betroffen, andere) = neu.Status == Status.Abweichend ? (Vergleichsstand.Neu, neu, alt) : (Vergleichsstand.Behoben, alt, neu);
         if (OhneSystem(neu.Regel)) return (stand, "", "");
 
@@ -87,6 +89,6 @@ public static class Assessmentvergleich
         var e => Offen(e)!,
     };
 
-    /// <summary>Was die Regel prüft, samt Ausnahmen und Rollen, ohne Texte, Quelle und Schwere.</summary>
-    private static string Pruefweise(Ergebnis e) => JsonSerializer.Serialize(new { e.Regel.Pruefung, e.Regel.NurWenn, e.Regel.Standardwert, e.Regel.Ereignis, e.Regel.Programm, e.Beiwerk });
+    /// <summary>Was die Regel prüft, ohne Texte, Quelle und Schwere.</summary>
+    private static string Pruefweise(Regel r) => JsonSerializer.Serialize(new { r.Pruefung, r.NurWenn, r.Standardwert, r.Ereignis, r.Programm });
 }
