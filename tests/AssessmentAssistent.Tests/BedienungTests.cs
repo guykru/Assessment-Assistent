@@ -284,4 +284,13 @@ public sealed class BedienungTests : IDisposable
         (await c.PutAsJsonAsync($"/api/akten/{id}/abschluss", new { abgeschlossen = true })).EnsureSuccessStatusCode();
         Assert.False(await Heute());
     }
+
+    [Fact]
+    public void Schwellen_haben_eine_Obergrenze()
+    {
+        var e = new Einstellungen(_test.Db);
+        Assert.Equal(400, Assert.Throws<Abgelehnt>(() => e.Speichern(new(1001, 10))).Status);
+        Assert.Equal(400, Assert.Throws<Abgelehnt>(() => e.SpeichereGrenzwerte(new(AnmeldungSekunden: 3601))).Status);
+        e.Speichern(new(1000, 10000));
+    }
 }

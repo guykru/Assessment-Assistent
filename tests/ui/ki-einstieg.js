@@ -6,7 +6,7 @@ const { sammlerZip } = require('./zip-erzeugen');
 
 exports.kiEinstieg = async (page, URL, kiAnfragen, schluessel, bild, worker) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
-  const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
+  const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+( offen)?)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
   const api = async (pfad, methode, data) => { const a = await anfragen(page).fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
   const schmal = async n => {
     await page.setViewportSize({ width: 390, height: 800 });
@@ -33,7 +33,7 @@ exports.kiEinstieg = async (page, URL, kiAnfragen, schluessel, bild, worker) => 
   await page.reload();
   await karte('Danach möglich').getByText('1 Befund zu Ereignissen analysieren: «Outlook stürzt ab»').waitFor();
   await karte('Danach möglich').getByText('1 Ereignis ohne geprüfte Regel erklären').waitFor(); // Das andere bleibt wegen seines Namens gesperrt
-  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/ ?\d+$/, '').trim()), ['Überblick', 'Befunde', 'Systeme', 'KI', 'Bericht', 'Verwalten']);
+  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/ ?\d+( offen)?$/, '').trim()), ['Überblick', 'Befunde', 'Systeme', 'KI', 'Bericht', 'Verwalten']);
   await einrichten.getByLabel('Schlüssel von Anthropic').fill('falsch');
   await klick('Speichern', einrichten);
   await einrichten.getByRole('alert').waitFor();

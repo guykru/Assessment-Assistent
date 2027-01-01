@@ -11,7 +11,7 @@ const speichermenge = (frei, gesamt) => gesamt >= 1024 ? `${dezimal(frei / 1024)
 
 async function seiteBetrieb(_, id) {
   const [kopfdaten, b] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/betrieb`)]);
-  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Betrieb'), unterkopf(id, 'Betrieb')];
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Betrieb'), unterkopf('Betrieb')];
   if (!b.vorhanden) return h('div', null, kopf, h('div', { class: 'karte schmal' }, h('p', null, 'Dafür fehlt ein gelesener Verwaltungsserver.'),
     h('p', { class: 'leise' }, 'Beim Start des Sammlers gehören dazu der Name eines Delivery Controllers und die Freigabe der FSLogix-Container.')));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, b));

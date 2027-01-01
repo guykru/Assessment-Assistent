@@ -24,7 +24,7 @@ exports.antwort = inhalt => /"antwort"/.test(JSON.stringify(JSON.parse(inhalt).o
 exports.worker = worker;
 exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
-  const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
+  const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+( offen)?)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
   const api = async (pfad, methode, data) => { const a = await anfragen(page).fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
   const schmal = async n => {
     await page.setViewportSize({ width: 390, height: 800 });
@@ -201,6 +201,7 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   await api(`akten/${id}/auswahl`, 'PUT', { regelIds: ['EVT-001', 'DEF-001'] });
   await reiter('Bericht');
   await klick('Akte abschliessen');
+  await klick('Trotzdem abschliessen');
   await page.getByRole('button', { name: 'Wieder öffnen' }).waitFor();
   await befund();
   await ki.getByRole('heading', { name: 'dokuplus.dll in Outlook' }).waitFor();

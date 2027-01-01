@@ -127,10 +127,12 @@ async function durchlauf(page, app) {
   const seite = async (name, reiter = ['Umgebung', 'Programme', 'Betrieb', 'Ereignisse'].includes(name) ? 'Systeme' : name) => {
     await page.locator(`h1[data-seite="${name}"]`).waitFor();
     assert.match(await page.title(), new RegExp(`^${name} · .* · Assessment Assistent$`));
-    assert.deepEqual((await page.locator('.reiter [aria-current=page]').allInnerTexts()).map(t => t.replace(/ ?\d+$/, '').trim()), [reiter]);
+    assert.deepEqual((await page.locator('.reiter [aria-current=page]').allInnerTexts()).map(t => t.replace(/ ?\d+( offen)?$/, '').trim()), [reiter]);
   };
   const akte = async name => { await page.locator('h1[data-seite="Überblick"]').getByText(name, { exact: true }).waitFor(); await seite('Überblick'); };
-  const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await seite(name); };
+  const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+( offen)?)?$`) }).click(); await seite(name); };
+  // Programme, Ereignisse, Umgebung und Betrieb liegen als zweite Zeile unter «Systeme»
+  const unter = async name => { await reiter('Systeme'); await page.getByRole('navigation', { name: 'Systeme' }).getByRole('link', { name, exact: true }).click(); await seite(name); };
   const einzeln = async () => { await reiter('Befunde'); await page.getByRole('group', { name: 'Ansicht' }).getByRole('link', { name: 'Einzeln' }).click(); await befunde().first().waitFor(); };
   const text = t => page.getByText(t, { exact: true }).first().waitFor();
   const bild = async n => { if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') }); };
@@ -188,7 +190,7 @@ async function durchlauf(page, app) {
   await page.waitForURL(URL + '/');
 
   // Leere Startseite
-  await text('Noch keine Kunden. Importieren Sie ein ZIP des Sammlers.');
+  await page.getByRole('region', { name: 'Erste Schritte' }).getByRole('link', { name: 'Sammler bereitstellen' }).waitFor();
   await bild('leer');
 
   // Ein Name mit HTML erscheint als Text
@@ -222,13 +224,13 @@ async function durchlauf(page, app) {
   await menue('Übersicht').click();
   await inSpalte('Import offen', boese);
   await inSpalte('In Bewertung', 'Muster AG');
-  await karte('Muster AG').getByText('3 Befunde noch nicht ausgewählt').waitFor();
+  await karte('Muster AG').getByText('3 Befunde fürs Gespräch wählen').waitFor();
   await schmal('start');
   await karte('Muster AG').getByRole('link', { name: 'tief 1' }).click();
   await seite('Befunde');
   assert.deepEqual([await befunde().count(), /Erfundener Befund drei/.test(await befunde().first().innerText())], [1, true]);
   await menue('Übersicht').click();
-  await karte('Muster AG').getByRole('link', { name: 'nicht prüfbar 16' }).click(); // Ohne «Versionen» ist kein Programm prüfbar
+  await karte('Muster AG').getByRole('link', { name: 'nicht gelesen 16' }).click(); // Ohne «Versionen» ist kein Programm prüfbar
   await seite('Befunde');
   assert.equal((await page.locator('article.grund .menge b').allInnerTexts()).reduce((n, t) => n + Number(t), 0), 16);
 
@@ -244,7 +246,7 @@ async function durchlauf(page, app) {
   const zuerst = page.getByRole('region', { name: 'Was zuerst tun' });
   await zuerst.getByText(`Mit diesen 3 Aufgaben sind ${erledigt} von ${offene} Befunden erledigt.`).waitFor();
   assert.deepEqual([await zuerst.getByRole('listitem').count(), offene], [3, 4]);
-  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Überblick', 'Befunde 4', 'Systeme 2', 'KI', 'Bericht', 'Verwalten']);
+  assert.deepEqual((await page.getByRole('navigation', { name: 'Akte' }).getByRole('link').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Überblick', 'Befunde 4 offen', 'Systeme 2', 'KI', 'Bericht', 'Verwalten']);
   await page.getByText('In Bewertung · 2 Worker · Daten vom 26.12.2026').waitFor();
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'Defender' }).getByRole('cell').allInnerTexts(), ['1', '1', '1', '–', '–']);
   assert.deepEqual(await page.getByRole('row').filter({ hasText: 'noch nicht gelesen' }).getByRole('rowheader').allInnerTexts(), ['Versionen', 'Programme', 'Active Directory', 'Entra ID']);
@@ -265,7 +267,7 @@ async function durchlauf(page, app) {
   const gruende = page.locator('article.grund');
   await gruende.first().waitFor();
   const summeRegeln = (await gruende.locator('.menge b').allInnerTexts()).reduce((n, t) => n + Number(t), 0);
-  await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link', { name: `Nicht prüfbar ${summeRegeln}` }).waitFor();
+  await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link', { name: `Nicht gelesen ${summeRegeln}` }).waitFor();
   assert.equal(await page.getByRole('region', { name: 'Weitere Gründe' }).getByRole('button').count(), 0);
   await gruende.first().locator('summary').focus();
   await page.keyboard.press('Enter');
@@ -307,7 +309,7 @@ async function durchlauf(page, app) {
   await menue('Muster AG').click();
   await einzeln();
   assert.deepEqual(await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link').allInnerTexts(),
-    ['Abweichend 4', 'Erfüllt 1', 'Nicht prüfbar 16', 'Nicht anwendbar 0']);
+    ['Offen 4', 'Erfüllt 1', 'Nicht prüfbar 0', 'Nicht gelesen 16', 'Nicht anwendbar 0']);
   assert.equal(await befunde().count(), 4);
   for (const t of await befunde().allInnerTexts()) assert.match(t, /\b(hoch|mittel|tief)\b/);
   assert.match((await befunde().allInnerTexts())[1], /Erfundener Befund vier/, 'Nach Schwere geordnet');
@@ -405,6 +407,16 @@ async function durchlauf(page, app) {
   assert.equal(await fokus(), 'SELECT|Schwere|');
   await page.getByLabel('Schwere').selectOption({ label: 'alle' });
   await page.waitForFunction(() => document.querySelectorAll('.liste a').length === 3);
+  // Suchen, ohne dass der Fokus geht. Ein Filter lässt sich zurücknehmen.
+  const suche = page.getByRole('searchbox');
+  await suche.pressSequentially('befund DREI');
+  await page.waitForURL(/suche=befund/);
+  assert.deepEqual([await befunde().count(), await fokus()], [1, 'INPUT|Suchen in Befunden und Systemen|']);
+  await page.getByRole('link', { name: 'Filter zurücksetzen' }).click();
+  await page.waitForFunction(() => document.querySelectorAll('.liste a').length === 4);
+  assert.equal(await suche.inputValue(), '');
+  await page.getByLabel('Bereich').selectOption({ label: 'Defender' });
+  await page.waitForFunction(() => document.querySelectorAll('.liste a').length === 3);
 
   // Akzeptieren braucht eine Begründung
   await befunde().filter({ hasText: 'Erfundener Befund drei' }).click();
@@ -415,28 +427,29 @@ async function durchlauf(page, app) {
   await text('Der Kunde sieht diese Begründung in Bericht und Präsentation.');
   await page.getByLabel('Begründung').fill('Anderswo geregelt.');
   await klick('Akzeptieren');
+  // Akzeptiert ist nicht mehr offen. Die Meldung führt noch hin.
+  await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link', { name: 'Akzeptiert 1' }).waitFor();
+  await page.locator('#nachricht').getByRole('link', { name: 'Erfundener Befund drei' }).click();
   await text('Bewusst akzeptiert: Anderswo geregelt.');
   await bild('akzeptiert');
 
   // Die drei übrigen Befunde wählen
-  await page.getByLabel('Bereich').selectOption({ label: 'alle' });
+  await einzeln();
   for (const [i, t] of ['Eigener Titel', 'Erfundener Befund vier', 'Erfundener Befund zwei'].entries()) {
     await befunde().filter({ hasText: t }).click();
     await page.getByRole('heading', { level: 2, name: t }).waitFor();
-    await klick('Als Befund wählen');
-    await page.getByRole('button', { name: `Als Befund ${i + 1} gewählt` }).waitFor();
+    await klick('Fürs Gespräch wählen');
+    await page.getByRole('button', { name: `Gespräch ${i + 1} ✓` }).waitFor();
   }
   await bild('gewaehlt');
 
   // Gefilterte Liste ist als Adresse aufrufbar
   await page.reload();
-  await page.getByRole('button', { name: 'Als Befund 3 gewählt' }).waitFor();
+  await page.getByRole('button', { name: 'Gespräch 3 ✓' }).waitFor();
 
   // Ereignisse: Eine Quelle mit HTML erscheint als Text
   await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Muster AG' }).click();
-  await reiter('Systeme');
-  await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
-  await seite('Ereignisse');
+  await unter('Ereignisse');
   await text('2 Worker · 14 Tage gewählt');
   await text('Keine Regel zu Ereignissen ist anwendbar. Zur Stabilität gibt es keine Aussage.');
   assert.deepEqual(await page.getByRole('row').filter({ hasText: boese }).getByRole('cell').allInnerTexts(), [boese, '300', 'Fehler', '8', '2', '–', '']);
@@ -476,15 +489,17 @@ async function durchlauf(page, app) {
   await kiKarte.getByText('Schlüssel gespeichert').waitFor();
   assert.ok(!(await page.content()).includes('ERFUNDEN-1234'));
   await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Muster AG' }).click();
-  await reiter('Systeme');
-  await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
-  await seite('Ereignisse');
+  await unter('Ereignisse');
   assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
+  await page.getByRole('link', { name: 'Im Reiter «KI» ändern' }).click();
+  await seite('KI');
   await klick('Zustimmung bestätigen');
   await bild('ki-zustimmung');
   await page.getByRole('checkbox', { name: 'Unbekannte Ereignisse erklären' }).check();
   await klick('Zustimmung liegt vor');
-  await text('Der Kunde hat KI-Hinweisen zugestimmt.');
+  await page.getByRole('button', { name: 'Zustimmung ändern' }).waitFor();
+  await unter('Ereignisse');
+  await page.getByText('Der Kunde hat KI-Hinweisen zugestimmt.').waitFor();
   await klick('KI-Hinweis holen', page.getByRole('row').filter({ hasText: 'Beispiel-Fachanwendung' }));
   const sendung = page.getByRole('group', { name: 'Übertragung an den KI-Dienst' });
   assert.equal(await sendung.locator('pre').textContent(), 'Quelle: Beispiel-Fachanwendung\nID: 7');
@@ -503,15 +518,18 @@ async function durchlauf(page, app) {
   await bild('ki-hinweis');
   await klick('Verwerfen');
   await page.getByText('KI-Vermutung, nicht geprüft').waitFor({ state: 'detached' });
+  await reiter('KI');
   await klick('Zustimmung ändern');
   await page.getByRole('checkbox', { name: 'Unbekannte Ereignisse erklären' }).uncheck();
   await klick('Speichern');
-  await text('KI-Hinweise sind für diesen Kunden ausgeschaltet.');
+  await page.getByRole('button', { name: 'Zustimmung bestätigen' }).waitFor();
+  await unter('Ereignisse');
+  await page.getByText('KI-Hinweise sind für diesen Kunden ausgeschaltet.').waitFor();
 
   // Startseite zeigt den Stand
   await menue('Übersicht').click();
   await titel('Wo stehen die Kunden?');
-  await inSpalte('Bericht bereit', 'Muster AG');
+  await inSpalte('Bereit für Bericht', 'Muster AG');
   await karte('Muster AG').getByText('Bericht noch nicht erstellt').waitFor();
   await bild('start');
 
@@ -563,7 +581,7 @@ async function durchlauf(page, app) {
   await klick('Öffnen');
   await praes.getByRole('heading', { level: 2, name: '3. Erfundener Befund zwei' }).waitFor();
   assert.equal(await praes.evaluate(() => history.length), laengeVorher);
-  await Promise.all([praes.waitForEvent('close'), praes.getByRole('button', { name: 'Präsentation beenden' }).click().catch(() => {})]); // Mit dem Fenster endet auch der Klick
+  await Promise.all([praes.waitForEvent('close'), praes.keyboard.press('Escape').catch(() => {})]); // Mit dem Fenster endet auch der Tastendruck
   await page.route('**/berichte', async r => {
     const u = await (await r.fetch()).json();
     leer(u.zahlen);
@@ -584,7 +602,7 @@ async function durchlauf(page, app) {
   await karte('Muster AG').getByRole('link', { name: 'Bericht erstellen' }).click();
   await seite('Bericht');
   await page.getByRole('region', { name: 'Befunde für das Gespräch' }).getByText('Eigener Titel & mehr').waitFor();
-  await page.getByText('4, davon 1 akzeptiert').waitFor();
+  await page.getByRole('region', { name: 'Voller Bericht' }).getByRole('link', { name: 'Bewusst akzeptiert 1' }).waitFor();
   await bild('bericht');
   await ladeBericht('Eine Seite', 'Als PDF', 'Muster AG - Eine Seite - 2026-12-26.pdf', '%PDF');
   await ladeBericht('Eine Seite', 'Als Word', 'Muster AG - Eine Seite - 2026-12-26.docx', 'PK');
@@ -613,6 +631,8 @@ async function durchlauf(page, app) {
 
   // Abschliessen und wieder öffnen
   await klick('Akte abschliessen');
+  await text('Mit veraltetem Stand abschliessen?');
+  await klick('Trotzdem abschliessen');
   await page.getByRole('button', { name: 'Wieder öffnen' }).waitFor();
   assert.ok(await page.getByRole('region', { name: 'Voller Bericht' }).getByRole('button', { name: 'Als PDF' }).isEnabled());
   await menue('Übersicht').click();
@@ -620,14 +640,14 @@ async function durchlauf(page, app) {
   await karte('Muster AG').getByRole('link', { name: 'Akte öffnen' }).click();
   await akte('Muster AG');
   await reiter('Verwalten');
-  for (const n of ['Neu bewerten', 'Import entfernen']) assert.equal(await page.getByRole('button', { name: n }).count(), 0, 'Abgeschlossene Akte ist gesperrt');
+  for (const n of ['Neu bewerten', 'Import entfernen', 'Umbenennen']) assert.equal(await page.getByRole('button', { name: n }).count(), 0, 'Abgeschlossene Akte ist gesperrt');
   await reiter('Bericht');
   await klick('Wieder öffnen');
   await page.getByRole('button', { name: 'Akte abschliessen' }).waitFor();
   await reiter('Verwalten');
   await page.getByRole('button', { name: 'Neu bewerten' }).waitFor();
   await menue('Übersicht').click();
-  await inSpalte('Bericht bereit', 'Muster AG');
+  await inSpalte('Bereit für Bericht', 'Muster AG');
 
   // Ein neuer Stand desselben Systems braucht eine Rückfrage
   await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
@@ -645,6 +665,7 @@ async function durchlauf(page, app) {
   await page.getByText('Das ZIP vom 01.11.2026 09:00 ist älter als der Stand vom 27.12.2026 09:00 in der Akte.').waitFor();
   await page.getByRole('button', { name: 'Trotzdem ersetzen' }).waitFor();
   await klick('Abbrechen');
+  await text('Nicht importiert.');
 
   // Umgebung: Karte in der Kundenakte, Sprung zur Karte, Abwahl für den Bericht
   await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
@@ -683,8 +704,7 @@ async function durchlauf(page, app) {
   // Betrieb: zweites ZIP zum selben Kunden, Karte in der Kundenakte, Kurven mit Lücke, Werte je Stunde
   await menue('Umgebung AG').click();
   await akte('Umgebung AG');
-  await reiter('Systeme');
-  await page.getByRole('link', { name: 'Betrieb', exact: true }).click();
+  await unter('Betrieb');
   await page.getByText('Dafür fehlt ein gelesener Verwaltungsserver.').waitFor();
   await reiter('Verwalten');
   await page.getByRole('region', { name: 'Importierte Daten' }).getByRole('link', { name: 'ZIP importieren' }).click();
@@ -832,8 +852,8 @@ async function durchlauf(page, app) {
   await programmbefund.getByText(/Schwere: Erfahrungswert fleXunite\. Hoch, weil eine Lücke ausgenutzt wird\./).waitFor();
   await bild('programme-befund');
   await schmal('programme-befund');
-  await klick('Als Befund wählen');
-  await page.getByRole('button', { name: 'Als Befund 1 gewählt ✓' }).waitFor();
+  await klick('Fürs Gespräch wählen');
+  await page.getByRole('button', { name: 'Gespräch 1 ✓' }).waitFor();
   await menue('Programme AG').click();
   await akte('Programme AG');
   await reiter('Bericht');
@@ -857,12 +877,10 @@ async function durchlauf(page, app) {
   await text('In «Betrieb AG» importiert: MGMT-01.');
   await menue('Betrieb AG').click();
   await akte('Betrieb AG');
-  await text('Noch nicht bewertet. Dafür fehlt ein gelesener Worker.');
+  await page.getByText('Bewerten lassen sich Worker, Server, Active Directory und Entra ID.').waitFor();
   await reiter('Systeme');
   await betrieb.getByText('91 % in der Spitze').waitFor();
-  await reiter('Systeme');
-  await page.getByRole('link', { name: 'Betrieb', exact: true }).click();
-  await seite('Betrieb');
+  await unter('Betrieb');
   await menue('Betrieb AG').click();
   await reiter('Verwalten');
   await klick('Kunde löschen');
@@ -978,7 +996,7 @@ async function durchlauf(page, app) {
   await klick('Demo-Modus einschalten');
   await titel('Wo stehen die Kunden?');
   await band.waitFor();
-  for (const [stand, name] of [['Import offen', 'Beispiel AG'], ['In Bewertung', 'Muster AG'], ['Bericht bereit', 'Test AG'], ['Abgeschlossen', 'Demo GmbH']]) await inSpalte(stand, name);
+  for (const [stand, name] of [['Import offen', 'Beispiel AG'], ['In Bewertung', 'Muster AG'], ['Bereit für Bericht', 'Test AG'], ['Abgeschlossen', 'Demo GmbH']]) await inSpalte(stand, name);
   assert.equal(await page.getByRole('article').count(), 4);
   await bild('demo-start');
   await menue('Muster AG').click();
@@ -1017,9 +1035,7 @@ async function durchlauf(page, app) {
   await schmal('demo-umgebung');
   await menue('Muster AG').click();
   await akte('Muster AG');
-  await reiter('Systeme');
-  await page.getByRole('link', { name: 'Programme', exact: true }).click();
-  await seite('Programme');
+  await unter('Programme');
   await page.getByRole('link', { name: 'Befund zu Beispiel Browser ansehen' }).waitFor();
   await bild('demo-programme');
   await schmal('demo-programme');
@@ -1054,11 +1070,11 @@ async function durchlauf(page, app) {
   await klick('Bewusst akzeptieren');
   await page.getByLabel('Begründung').fill('Erfunden.');
   await klick('Akzeptieren');
-  await text('Bewusst akzeptiert: Erfunden.');
+  await page.locator('#nachricht').getByRole('link').waitFor();
   assert.notEqual(await page.evaluate(() => document.activeElement.tagName), 'BODY', 'Nach dem Akzeptieren ist der Fokus noch auf der Seite');
   assert.equal(await defenderbefunde(), vorAkzeptieren - 1);
   await reiter('Befunde');
-  await page.getByRole('link', { name: '1 bewusst akzeptiert' }).click();
+  await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link', { name: 'Akzeptiert 1' }).click();
   await text('Bewusst akzeptiert: Erfunden.');
   assert.equal(await befunde().count(), 1);
   await reiter('Befunde');
@@ -1154,9 +1170,7 @@ async function durchlauf(page, app) {
   await befunde().filter({ hasText: 'Fünf oder mehr globale Administratoren' }).click();
   await namen.getByText('notfall1@muster.example', { exact: true }).waitFor();
   await menue('Muster AG').click();
-  await reiter('Systeme');
-  await page.getByRole('link', { name: 'Ereignisse', exact: true }).click();
-  await seite('Ereignisse');
+  await unter('Ereignisse');
   await text('2 Worker reichen weniger weit zurück');
   await text('Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite. Schwere Ereignisse schon ab dem ersten Mal.');
   await text('KI-Vermutung, nicht geprüft');
@@ -1215,8 +1229,9 @@ async function durchlauf(page, app) {
   const kiBefunde = page.getByRole('region', { name: 'Befunde analysieren' });
   assert.equal(await kiBefunde.getByRole('link', { name: 'Ansehen' }).count(), 1);
   assert.equal(await kiBefunde.getByRole('listitem').count(), 4);
-  await kiBefunde.getByRole('button', { name: /^Alle \d+ Befunde anzeigen$/ }).click();
-  assert.equal(await kiBefunde.getByRole('listitem').count(), Number(/\d+/.exec(await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: /^KI/ }).innerText())[0]));
+  const alleKi = kiBefunde.getByRole('button', { name: /^Alle \d+ Befunde anzeigen$/ }), anzahlKi = Number(/\d+/.exec(await alleKi.innerText())[0]);
+  await alleKi.click();
+  assert.equal(await kiBefunde.getByRole('listitem').count(), anzahlKi);
   assert.deepEqual([await page.getByRole('link', { name: 'Analysieren' }).count(), await page.getByRole('button', { name: /^(Erklären|Zustimmung)/ }).count()], [0, 0]);
   await bild('demo-ki');
   await schmal('demo-ki');
@@ -1427,8 +1442,30 @@ async function durchlauf(page, app) {
   assert.match(await befundkarte.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /beispiel-addin\.dll[\s\S]*Code 0xC0000005\s+23\s+4$/);
   await menue('Muster AG').click();
   await einzeln();
-  await klick('Vorschlag übernehmen (3)');
-  await liste.getByText('Befund 1 ✓').waitFor();
+  await liste.getByText('Vorschlag fürs Gespräch').first().waitFor();
+  assert.equal(await liste.getByText('Vorschlag fürs Gespräch').count(), 3);
+  await page.getByRole('link', { name: 'Vorschlag ansehen' }).click();
+  await klick('Vorschlag übernehmen');
+  await page.getByRole('button', { name: /entfernen$/ }).first().click();
+  await text('1 Befund noch nicht ausgewählt');
+  assert.ok(await page.getByRole('button', { name: 'Akte abschliessen' }).isDisabled());
+  await einzeln();
+  await liste.getByText('Gespräch 1 ✓').waitFor();
+  // «Zurück» führt an dieselbe Stelle der Liste
+  const roll = () => page.evaluate(() => document.querySelector('.liste').scrollTop);
+  await page.evaluate(() => { document.querySelector('.liste').scrollTop = 900; });
+  await reiter('Bericht');
+  await page.goBack();
+  await befunde().first().waitFor();
+  assert.ok(Math.abs(await roll() - 900) < 5, 'Die Liste steht nach «Zurück» wieder am gleichen Ort');
+  await liste.getByRole('link').filter({ hasNotText: 'Gespräch' }).first().click();
+  await klick('Fürs Gespräch wählen');
+  await page.getByRole('button', { name: 'Gespräch 3 ✓' }).waitFor();
+  // Umbenennen
+  await reiter('Verwalten');
+  await page.getByRole('textbox', { name: 'Name des Kunden' }).fill('Muster AG');
+  await klick('Umbenennen');
+  await page.locator('#nachricht').getByText(/^Umbenannt\./).waitFor();
   await menue('Muster AG').click();
   await akte('Muster AG');
   await reiter('Verwalten');
@@ -1446,10 +1483,13 @@ async function durchlauf(page, app) {
   assert.equal(await demoPraes.locator('#band').evaluate(e => getComputedStyle(e).backgroundColor), 'rgb(255, 255, 255)');
   assert.equal(await demoPraes.getByText('Beispiel Archiv').count(), 0, 'Ein Verdacht gehört nicht vor den Kunden');
   await praesBreiten(demoPraes, 'praesentation-demo');
-  await menue('Demo GmbH').click();
+  // Abgeschlossene stehen nur noch auf der Übersicht
+  assert.equal(await menue('Demo GmbH').count(), 0);
+  await menue('Übersicht').click();
+  await karte('Demo GmbH').getByRole('link', { name: 'Akte öffnen' }).click();
   await akte('Demo GmbH');
   await reiter('Verwalten');
-  for (const n of ['Neu bewerten', 'Import entfernen']) assert.equal(await page.getByRole('button', { name: n }).count(), 0, 'Abgeschlossene Akte ist gesperrt');
+  for (const n of ['Neu bewerten', 'Import entfernen', 'Umbenennen']) assert.equal(await page.getByRole('button', { name: n }).count(), 0, 'Abgeschlossene Akte ist gesperrt');
   await menue('Einstellungen').click();
   await titel('Einstellungen');
   await band.waitFor();
@@ -1478,8 +1518,8 @@ async function durchlauf(page, app) {
   await klick('Beenden');
   await titel('Wo stehen die Kunden?');
   await band.waitFor({ state: 'detached' });
-  await menue('Demo GmbH').waitFor({ state: 'detached' });
-  await inSpalte('Bericht bereit', 'Muster AG');
+  await menue('Test AG').waitFor({ state: 'detached' });
+  await inSpalte('Bereit für Bericht', 'Muster AG');
   // Es darf keine echte Akte löschen, die zufällig dieselbe Nummer hat
   const echte = (await (await anfragen(page).get(`${URL}/api/akten`)).json()).length;
   await altes.getByRole('button', { name: 'Endgültig löschen' }).click();
@@ -1561,7 +1601,7 @@ async function durchlauf(page, app) {
   await klick('Einlesen');
   await lesen.getByText('«Muster AG» gibt es schon. Ersetzen?').waitFor();
   assert.deepEqual((await lesen.getByRole('row').allInnerTexts()).slice(0, 4).map(t => t.trim().split(/\s*\t\s*/)),
-    [['Auf diesem Gerät', 'In der Datei'], ['Stand', 'Bericht bereit', 'Bericht bereit'], ['Daten vom', '26.12.2026', '26.12.2026'], ['Systeme', '2', '2']]);
+    [['Auf diesem Gerät', 'In der Datei'], ['Stand', 'Bereit für Bericht', 'Bereit für Bericht'], ['Daten vom', '26.12.2026', '26.12.2026'], ['Systeme', '2', '2']]);
   assert.match(await lesen.getByRole('row').last().innerText(), /^\s*Datei erstellt am\s+\d\d\.\d\d\.\d{4}, \d\d:\d\d\s*$/);
   await lesen.scrollIntoViewIfNeeded();
   await bild('einlesen');
@@ -1592,25 +1632,26 @@ async function durchlauf(page, app) {
   const importe = page.getByRole('region', { name: 'Importierte Daten' }), importzeile = name => importe.getByRole('row').filter({ hasText: name });
   // Die erfundenen ZIP stammen vom Sammler 1.0, die App liefert einen neueren mit
   const { version: sammler } = await (await anfragen(page).get(URL + '/api/sammler')).json();
-  assert.match(await importzeile('CTX-W002').innerText(), new RegExp(`1 Worker\\s+CTX-W002\\s+1\\.0\\s+${sammler.replace('.', '\\.')} ist verfügbar\\s+26\\.12\\.2026`));
+  assert.match(await importzeile('CTX-W002').innerText(), new RegExp(`1 Worker\\s+CTX-W002\\s+1\\.0\\s+26\\.12\\.2026`));
+  await importe.getByText(`Sammler ${sammler} ist verfügbar.`).waitFor();
   assert.match(await page.locator('#seitenleiste .versionen').innerText(), new RegExp(`^App \\d+\\.\\d+\\.\\d+\\s+Sammler ${sammler.replace('.', '\\.')}$`));
-  await klick('Import entfernen', importzeile('CTX-W001'));
+  await importzeile('CTX-W001').getByRole('button', { name: /^Import entfernen/ }).click();
   await importe.getByText('Import mit 1 Worker aus «Muster AG» entfernen?').waitFor();
   await importe.getByText(/^CTX-W001 wird mit allen Daten .* Die App bewertet den Rest neu\.$/).waitFor();
   await bild('import-entfernen');
   await schmal('import-entfernen');
   await klick('Abbrechen', importe);
-  await klick('Import entfernen', importzeile('CTX-W001'));
+  await importzeile('CTX-W001').getByRole('button', { name: /^Import entfernen/ }).click();
   await klick('Endgültig entfernen', importe);
   await importzeile('CTX-W001').first().waitFor({ state: 'detached' });
   await page.getByRole('region', { name: 'Neu bewerten' }).waitFor(); // immer noch bewertet
-  await klick('Import entfernen', importzeile('CTX-W002'));
-  await importe.getByText(/Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen»\.$/).waitFor();
+  await importzeile('CTX-W002').getByRole('button', { name: /^Import entfernen/ }).click();
+  await importe.getByText(/Danach hat der Kunde keine Daten mehr und steht wieder auf «Import offen»\.$/).waitFor();
   await klick('Endgültig entfernen', importe);
   await importe.getByText('Noch keine Daten.').waitFor();
   assert.equal(await page.getByRole('region', { name: 'Neu bewerten' }).count(), 0);
   await reiter('Überblick');
-  await text('Noch nicht bewertet. Dafür fehlt ein gelesener Worker.');
+  await page.getByText('Bewerten lassen sich Worker, Server, Active Directory und Entra ID.').waitFor();
   await reiter('Verwalten');
 
   // Löschen mit Rückfrage

@@ -143,7 +143,7 @@ exports.anleitung = async (page, URL, bild) => {
   // Kontrolle: Nach dem Beheben neu lesen. Ohne neues ZIP sagt die App nichts, danach vergleicht sie.
   const zweite = (await (await api('akten', 'POST', { name: 'Muster Hof AG' })).json()).id;
   const inTagen = n => new Date(Date.now() + n * 86400000).toLocaleDateString('sv');
-  const importiere = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${zweite}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const importiere = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${zweite}/import?ersetzen=true&trotzdem=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
   const kontrolle = befund.getByRole('region', { name: 'Kontrolle', exact: true });
   const zeige = async status => { await page.goto(`${URL}/#/akte/${zweite}/befunde?status=${status}&befund=EVT-050`); await page.reload(); };
   await importiere({ 'CTX-W001': worker(6), 'CTX-W002': worker(5), 'CTX-W003': worker(14) }, '2026-12-26T09:00:00');
@@ -186,7 +186,7 @@ exports.anleitung = async (page, URL, bild) => {
 
   // Einstellung: Der Weg ist nach der Herkunft vorgewählt, bleibt wählbar und wird mit dem Häkchen gespeichert
   const dritte = (await (await api('akten', 'POST', { name: 'Muster Wald AG' })).json()).id;
-  const liesDefender = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${dritte}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const liesDefender = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${dritte}/import?ersetzen=true&trotzdem=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
   const zeigeDefender = async status => { await page.goto(`${URL}/#/akte/${dritte}/befunde?status=${status}&befund=DEF-008`); await page.reload(); };
   const einstellung = page.getByRole('list', { name: 'Befunde' }).getByRole('link').filter({ hasText: 'DEF-008' }), AENDERN = 'Verhaltensüberwachung einschalten';
   const wege = teil.getByRole('group', { name: `Weg: ${AENDERN}` }), gedrueckt = () => wege.locator('[aria-pressed=true]').allInnerTexts();
@@ -210,7 +210,7 @@ exports.anleitung = async (page, URL, bild) => {
   await wege.getByRole('button', { name: 'Image oder lokal' }).click();
   assert.equal(await zeile(AENDERN).getByLabel('Befehl', { exact: true }).innerText(), 'Set-MpPreference -DisableBehaviorMonitoring $false');
   await feld(AENDERN).check();
-  await einstellung.getByText(/^1 von \d+ Schritten$/).waitFor();
+  await einstellung.getByText('Kontrolle offen').waitFor(); // Die übrigen Prüfungen sind freiwillig
   await page.reload();
   await zeile(AENDERN).getByText('Einzelheiten').click();
   assert.deepEqual(await gedrueckt(), ['Image oder lokal']);
@@ -235,6 +235,7 @@ exports.anleitung = async (page, URL, bild) => {
   await page.goto(`${URL}/#/import?akte=${dritte}`);
   await page.getByLabel('ZIP des Sammlers').setInputFiles({ name: 'kontrolle.zip', mimeType: 'application/zip', buffer: sammlerZip({ 'CTX-W001': defender(false), 'CTX-W002': { defender: null } }, { beginn: `${inTagen(9)}T09:00:00`, kontrolle: true }) });
   await klick('Importieren', page);
+  await klick('Trotzdem importieren', page); // Das erfundene Datum liegt in der Zukunft
   await page.getByText('In «Muster Wald AG» 1 Bereich von CTX-W001 und CTX-W002 neu gelesen. Alles andere bleibt.').waitFor();
   await page.getByText('Nicht gelesen, der alte Stand bleibt: CTX-W002: Modul fehlt.').waitFor();
   await zeigeDefender('Abweichend');
