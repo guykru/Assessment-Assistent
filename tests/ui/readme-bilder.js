@@ -46,6 +46,9 @@ const URL = 'http://127.0.0.1:5090';
 
     await kunde('Muster AG');
     await bild('app-ueberblick');
+    await link('Vergleich ansehen');
+    await seite('Vergleich');
+    await bild('app-vergleich');
     await reiter('Befunde');
     await bild('app-aufgaben');
     await befund('Unerwarteter Neustart');

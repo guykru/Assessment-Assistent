@@ -151,6 +151,8 @@ Akten aus früheren Versionen zeigen die Werte in Worten erst nach «Neu bewerte
 
 Der Überblick zeigt, was seit einer früheren Akte desselben Kunden behoben, neu oder unverändert ist. Ein Klick führt zur Liste mit der Anzahl betroffener Systeme damals und heute. «Behoben» steht nur da, wenn die Regel heute sicher erfüllt ist. Was sich nicht vergleichen lässt, steht mit dem Grund für sich: Die Regel gab es noch nicht, sie prüft heute anders, oder die betroffenen Systeme sind nicht beide Male gelesen.
 
+![Vergleich mit einem früheren Assessment: neu, behoben und unverändert](docs/bilder/readme/app-vergleich.png)
+
 Dafür braucht jedes Assessment eine eigene Akte, zum Beispiel «Muster AG 2026» und «Muster AG 2027». Ein neues ZIP in derselben Akte ersetzt den alten Stand. Passt der Name, schlägt die App die neuste frühere Akte vor, sonst wählen Sie selbst. Der Vergleich ändert keine Akte und steht nicht im Bericht.
 
 ### Befunde und Aufgaben
@@ -158,6 +160,8 @@ Dafür braucht jedes Assessment eine eigene Akte, zum Beispiel «Muster AG 2026�
 Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben zusammen. Die Liste ist nach Schwere, Aufwand und Anzahl Systeme sortiert. Jeder Befund zählt genau einmal, und überall gilt dieselbe Zählung. Bewusst Akzeptiertes ist nicht mehr offen. Ändert sich sein Wert oder sind später mehr Systeme betroffen, meldet die App es wieder.
 
 ![Befunde nach Aufgaben mit den nächsten Schritten](docs/bilder/readme/app-aufgaben.png)
+
+«Massnahmenplan (Excel)» liefert alle Aufgaben als `.xlsx`, mit leeren Feldern für Verantwortliche, Termin, Stand und Bemerkung. Ein zweites Blatt nennt jeden Befund mit Wert, Vorgabe und Quelle, mit einem früheren Assessment auch, ob er neu ist. Die Datei nennt Server, aber keine Konten.
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers. Ab Sammler 1.17 steht dabei, auf welchen Systemen sie wirkt.
 

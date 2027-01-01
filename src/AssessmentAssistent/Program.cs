@@ -113,6 +113,7 @@ builder.Services.AddTransient<KiUebertragungen>();
 builder.Services.AddTransient<Berichtssammler>();
 builder.Services.AddTransient<Berichtsliste>();
 builder.Services.AddTransient<Praesentationssammler>();
+builder.Services.AddTransient<Plansammler>();
 builder.Services.AddTransient<Aktenweitergabe>();
 builder.Services.AddTransient<Berichtswahl>();
 builder.Services.AddSingleton<KiWarteschlange>();
