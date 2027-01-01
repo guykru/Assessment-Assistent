@@ -55,12 +55,26 @@ const URL = 'http://127.0.0.1:5090';
     await anleitung.getByRole('progressbar').waitFor();
     await anleitung.evaluate(e => e.scrollIntoView({ block: 'start' }));
     await bild('app-anleitung');
+    // Sind alle Schritte abgehakt, bietet die App den Sammler mit Auftrag für die Kontrolle an
+    await befund('Laufwerk oder heikler Ordner ist vom Virenschutz ausgenommen');
+    await anleitung.getByRole('progressbar').waitFor();
+    const offen = anleitung.locator('input[type=checkbox]:enabled:not(:checked):not(#schritt-kontrolle)'), gesamt = await offen.count();
+    for (let i = gesamt; i > 0; i--) { await offen.first().click(); await page.waitForFunction(n => document.querySelectorAll('.anleitung input[type=checkbox]:enabled:not(:checked):not(#schritt-kontrolle)').length < n, i); }
+    const auftrag = anleitung.getByRole('link', { name: 'Sammler mit Auftrag herunterladen' });
+    await auftrag.waitFor();
+    await anleitung.getByRole('heading', { name: 'Kontrolle', exact: true }).evaluate(e => e.scrollIntoView({ block: 'start' }));
+    await bild('app-kontrolle');
     await befund('Outlook stürzt ab');
     await anleitung.getByRole('progressbar').waitFor(); // Sie lädt nach und verschiebt sonst die KI-Analyse
     await page.getByRole('region', { name: 'KI-Analyse' }).evaluate(e => e.scrollIntoView({ block: 'start' }));
     await bild('app-ki-analyse');
     await reiter('KI');
     await bild('app-ki');
+    await reiter('Systeme');
+    const verbindungen = page.getByRole('region', { name: 'Verbindungen der Worker' });
+    await verbindungen.waitFor();
+    await verbindungen.evaluate(e => e.scrollIntoView({ block: 'start' }));
+    await bild('app-verbindungen');
     await system('Programme');
     await bild('app-programme');
     await system('Betrieb');
