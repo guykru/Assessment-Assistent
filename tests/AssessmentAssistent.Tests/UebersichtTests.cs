@@ -48,18 +48,18 @@ public sealed class UebersichtTests : IDisposable
     }
 
     [Fact]
-    public void Karte_zaehlt_akzeptierte_Abweichungen_mit()
+    public void Karte_zaehlt_akzeptierte_Abweichungen_getrennt()
     {
         Bewerte(new { R1 = 0, R2 = 0 });
         new Bearbeitungen(_test.Db).Akzeptieren(_id, "DEF-002", "Grund");
-        Assert.Equal(new Zahlen(1, 1, 0, 1, 0, 1), Assert.Single(_u.Karten()).Zahlen);
+        Assert.Equal(new Zahlen(1, 0, 0, 1, 0, 1), Assert.Single(_u.Karten()).Zahlen);
     }
 
     [Fact]
     public void Ohne_Worker_ist_der_naechste_Schritt_der_Import()
     {
         var k = Assert.Single(_u.Karten());
-        Assert.Equal((null, Schritt.WorkerImportieren), (k.Zahlen, k.Naechster));
+        Assert.Equal((null, Schritt.Importieren), (k.Zahlen, k.Naechster));
     }
 
     [Fact]
@@ -183,7 +183,7 @@ public sealed class UebersichtTests : IDisposable
         await using var app = new AppFactory();
         var c = app.Client();
         var id = (await (await c.PostAsJsonAsync("/api/akten", new { name = "Muster AG" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
-        Assert.Equal("WorkerImportieren", Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/uebersicht")).EnumerateArray()).GetProperty("naechster").GetString());
+        Assert.Equal("Importieren", Assert.Single((await c.GetFromJsonAsync<JsonElement>("/api/uebersicht")).EnumerateArray()).GetProperty("naechster").GetString());
         var a = await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/uebersicht");
         Assert.Equal((6, JsonValueKind.Null), (a.GetProperty("bereiche").GetArrayLength(), a.GetProperty("stabilitaet").ValueKind));
         Assert.Equal((JsonValueKind.Null, 0), (a.GetProperty("fazit").ValueKind, a.GetProperty("aufgaben").GetArrayLength()));

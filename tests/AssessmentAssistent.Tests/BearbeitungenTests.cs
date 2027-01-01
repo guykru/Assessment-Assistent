@@ -234,7 +234,7 @@ public sealed class BearbeitungenTests : IDisposable
     public void Annahme_von_frueher_ohne_Einzelheiten_gilt_weiter()
     {
         _b.Akzeptieren(_id, "DEF-001", "Grund");
-        using (var v = _test.Db.Oeffnen()) Assert.Equal("0", v.Lies("SELECT akzeptiert_bei_wert FROM bearbeitung WHERE akte_id=$1", r => r.GetString(0), _id).Single());
+        _test.Fuehre("UPDATE bearbeitung SET akzeptiert_bei_wert='0'");
         Bewerte(0, 0, 0, 0, 1);
         Assert.True(Befund("DEF-001").Akzeptiert);
     }

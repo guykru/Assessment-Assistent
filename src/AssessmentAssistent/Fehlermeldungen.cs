@@ -14,7 +14,7 @@ public sealed class Fehlermeldungen(RequestDelegate weiter)
         catch (Abgelehnt e) when (!ctx.Response.HasStarted)
         {
             ctx.Response.StatusCode = e.Status;
-            await ctx.Response.WriteAsJsonAsync<object>(e.Ersetzt is null ? new { fehler = e.Message } : new { fehler = e.Message, ersetzt = e.Ersetzt, aelter = e.Aelter });
+            await ctx.Response.WriteAsJsonAsync<object>(e.Rueckfrage ? new { fehler = e.Message, rueckfrage = e.Message } : e.Ersetzt is null ? new { fehler = e.Message } : new { fehler = e.Message, ersetzt = e.Ersetzt, aelter = e.Aelter });
         }
         catch (BadHttpRequestException e) when (!ctx.Response.HasStarted)
         {

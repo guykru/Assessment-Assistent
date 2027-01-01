@@ -8,10 +8,10 @@ public static class UebersichtApi
 {
     public static void Einbinden(WebApplication app)
     {
-        app.MapGet("/api/uebersicht", (Uebersicht uebersicht) => uebersicht.Karten());
-        app.MapGet("/api/akten/{id:long}/uebersicht", (long id, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Listen listen) =>
+        app.MapGet("/api/uebersicht", (Uebersicht uebersicht, Berichtsliste berichte) => uebersicht.Karten().Select(berichte.MitBericht));
+        app.MapGet("/api/akten/{id:long}/uebersicht", (long id, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Listen listen, Berichtsliste berichte) =>
         {
-            var (karte, bereiche, befunde) = (uebersicht.Karte(id), uebersicht.Bereiche(id), bearbeitungen.Befunde(id));
+            var (karte, bereiche, befunde) = (berichte.MitBericht(uebersicht.Karte(id)), uebersicht.Bereiche(id), bearbeitungen.Befunde(id));
             var aufgaben = Aufgaben.Aus(befunde, listen.Aufgaben);
             return new
             {

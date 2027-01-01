@@ -84,7 +84,7 @@ public sealed class PraesentationTests : IAsyncLifetime
     [Fact]
     public async Task Ohne_Auswahl_kommt_409_mit_Bitte_zuerst_Befunde_waehlen()
     {
-        await Abgelehnt("Zuerst ein ZIP mit mindestens einem Worker importieren.");
+        await Abgelehnt("Zuerst ein ZIP importieren. Bewerten lassen sich Worker, Server, Active Directory und Entra ID.");
         await Worker();
         await Abgelehnt("Bitte zuerst Befunde wählen.");
     }

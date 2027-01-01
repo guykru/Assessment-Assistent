@@ -26,13 +26,18 @@ public sealed class Bewertungen(Datenbank db)
 {
     internal static readonly JsonSerializerOptions Format = new() { Converters = { new JsonStringEnumConverter() } };
 
+    internal const string Fehlt = "Zuerst ein ZIP importieren. Bewerten lassen sich Worker, Server, Active Directory und Entra ID.";
+
     public Bewertung Bewerten(long akteId, Regelsatz satz) => db.Schreiben(v => Bewerten(v, akteId, satz));
 
     internal static Bewertung Bewerten(SqliteConnection v, long akteId, Regelsatz satz)
     {
-        if (Aktenablage.Hole(v, akteId).Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und wird nicht neu bewertet.");
+        var stand = Aktenablage.Hole(v, akteId).Stand;
+        if (stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und wird nicht neu bewertet.");
         var systeme = Importe.Daten(v, akteId);
-        if (!systeme.Any(s => s.Modus == "Worker")) throw new Abgelehnt(409, "Für die Bewertung fehlt noch ein gelesener Worker.");
+        if (!Importe.Bewertbar(v, akteId)) throw new Abgelehnt(409, Fehlt);
+        // Bis App 0.1.22 blieb eine Akte ohne Worker auf «Import offen»
+        if (stand == Aktenstand.ImportOffen) v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2", nameof(Aktenstand.InBewertung), akteId);
 
         var (am, schwellen, grenzwerte) = (DateTime.UtcNow, Einstellungen.Lesen(v), Einstellungen.Grenzwerte(v));
         var ergebnisse = Bewerter.Bewerte(satz, systeme, schwellen);
@@ -56,14 +61,18 @@ public sealed class Bewertungen(Datenbank db)
 
     private static string Pruefsumme(Regelsatz satz) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { satz.Regeln, satz.Ausnahmen, satz.HoheRollen }, Format)));
 
-    /// <summary>Ein Satz, wenn eine neue Bewertung andere Regeln oder eine neuere Sicherheitsliste nutzen würde. Sonst leer.</summary>
-    public static string? Veraltet(Bewertung? b, Regelsatz satz)
+    /// <summary>Ein Satz, wenn eine neue Bewertung andere Regeln, Listen oder Schwellen nutzen würde. Sonst leer.</summary>
+    /// <param name="schwellen">Die heutigen Einstellungen. Die Warnfrist und das Alter der Sicherheitsliste ändern keinen Befund.</param>
+    public static string? Veraltet(Bewertung? b, Regelsatz satz, Schwellen? schwellen = null, Grenzwerte? grenzwerte = null)
     {
         if (b is null) return null;
         var teile = new List<string>();
         if (b.RegelnSha256 != Pruefsumme(satz)) teile.Add("haben sich die Regeln geändert" + (b.Regelstand == satz.Stand ? "" : $" (Stand {b.Regelstand}, jetzt {satz.Stand})"));
+        if (b.Listen is { } damals && satz.Listen is { } heute && JsonSerializer.Serialize(damals) != JsonSerializer.Serialize(heute)) teile.Add("haben sich die Listen der Hersteller geändert");
+        if (schwellen is not null && schwellen with { WarnfristTage = b.Schwellen.WarnfristTage } != b.Schwellen || grenzwerte is not null && b.Grenzwerte is { } grenze && grenzwerte with { ListeTage = grenze.ListeTage } != grenze)
+            teile.Add("haben sich Schwellen in den Einstellungen geändert");
         if (satz.Programme?.Liste is { } liste && (b.Programme?.ListeVom is not { } vom || liste.Erstellt > vom)) teile.Add($"gibt es eine neuere Sicherheitsliste (vom {liste.Erstellt.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)})");
-        return teile.Count == 0 ? null : $"Seit dieser Bewertung {string.Join(" und ", teile)}.";
+        return teile.Count == 0 ? null : $"Seit dieser Bewertung {Fazit.Aufzaehlung(teile)}.";
     }
 
     /// <summary>Die letzte Bewertung, geordnet nach Regel-ID.</summary>

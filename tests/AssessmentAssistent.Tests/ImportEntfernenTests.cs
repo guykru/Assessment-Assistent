@@ -103,15 +103,14 @@ public sealed class ImportEntfernenTests : IDisposable
         _bearbeitungen.Waehlen(_id, ["DEF-001"]);
         var zip = new ZipBauer().Format(2).Modus("Verwaltungsserver").Beginn("2026-12-02T09:00:00").Rolle("Server").Bereich("CTX-W001", "defender", new { Wert = 0 });
         _importe.Importieren(_id, SammlerZip.Lesen(new MemoryStream(zip.Bauen())), true, Satz);
-        Assert.Equal(Aktenstand.ImportOffen, _akten.Hole(_id).Stand);
-        Assert.Null(_bewertungen.Aktuelle(_id));
+        Assert.Equal((Status.NichtPruefbar, 0), (Befund().Ergebnis.Status, Befund().Ergebnis.Einzeln.Count)); // Die Regel gilt nur für Worker
         Assert.Empty(_bearbeitungen.Gewaehlt(_id));
         Importiere("Worker", "2026-12-03T09:00:00", ("CTX-W002", 0));
         Assert.Equal("Eigener Titel", Befund().Titel);
     }
 
     [Fact]
-    public void Eine_Annahme_gilt_nur_weiter_wenn_ihr_Wert_noch_da_ist()
+    public void Eine_Annahme_behaelt_nichts_aus_einem_entfernten_Import()
     {
         Importiere("Worker", "2026-12-01T09:00:00", ("CTX-W001", 0));
         var falsch = Importiere("Worker", "2026-12-02T09:00:00", ("FREMD-W01", 0));
@@ -121,8 +120,8 @@ public sealed class ImportEntfernenTests : IDisposable
         falsch = Importiere("Worker", "2026-12-03T09:00:00", ("FREMD-W01", "FREMDWERT"));
         _bearbeitungen.Akzeptieren(_id, "DEF-001", "Grund zwei");
         _importe.Entfernen(_id, falsch, Satz);
-        Assert.False(Befund().Akzeptiert);
-        Assert.Equal("Grund zwei", Befund().AkzeptiertWeil);
+        Assert.Equal((true, "Grund zwei"), (Befund().Akzeptiert, Befund().AkzeptiertWeil)); // Was blieb, war angenommen
+        Assert.Equal(0, _test.Zahl("SELECT COUNT(*) FROM bearbeitung WHERE akzeptiert_bei_wert LIKE '%FREMDWERT%'"));
     }
 
     [Fact]

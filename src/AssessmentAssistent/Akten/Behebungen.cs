@@ -66,6 +66,18 @@ public sealed partial class Behebungen(Datenbank db)
         if (neu && behebt) v.Fuehre("UPDATE behebung SET behoben=NULL WHERE akte_id=$1 AND regel_id=$2", akteId, regelId);
     });
 
+    /// <summary>Der Berater bestätigt: Behoben war es schon vor dem letzten Lesen, nur abgehakt hat er später. Die Häkchen rücken vor das Lesen, und die Kontrolle zählt.</summary>
+    public void WarVorher(long akteId, string regelId, Regelsatz satz) => Aendern(akteId, v =>
+    {
+        var bewertung = Bewertungen.Aktuelle(v, akteId);
+        var systeme = Importe.Daten(v, akteId);
+        if (bewertung?.Ergebnisse.FirstOrDefault(e => e.Regel.Id == regelId)?.Regel is not { } regel
+            || Kontrolle.VorHaekchen(Alle(v, akteId).GetValueOrDefault(regelId), regel, systeme, TimeZoneInfo.Local) is not { } gelesen) throw new Abgelehnt(409, "Seit dem ersten Häkchen ist nichts neu gelesen.");
+        var vorher = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(gelesen, DateTimeKind.Unspecified), TimeZoneInfo.Local).AddMinutes(-1).AlsText();
+        v.Fuehre("UPDATE behebung_schritt SET am=$3 WHERE akte_id=$1 AND regel_id=$2 AND behebt=1 AND am>$3", akteId, regelId, vorher);
+        MerkeBehoben(v, akteId, bewertung.Ergebnisse, systeme, satz.Ausnahmen, bewertung.Schwellen, DateTime.UtcNow);
+    });
+
     /// <summary>Von vorne beginnen: Das nächste Häkchen merkt sich den Stand neu.</summary>
     public void Neu(long akteId, string regelId) => Aendern(akteId, v => v.Fuehre("DELETE FROM behebung WHERE akte_id=$1 AND regel_id=$2", akteId, regelId));
 

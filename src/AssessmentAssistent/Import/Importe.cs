@@ -56,12 +56,35 @@ public sealed class Importe(Datenbank db)
         if (aelter) Behebungen.VergissBehoben(v, akteId);
 
         var modi = FuehreNach(v, akte);
-        // Ohne Worker gäbe es fast nur Lücken zu zeigen
-        if (!modi.Contains("Worker")) { if (alte.Count > 0) OhneBewertung(v, akteId); }
+        // Nur vom Verwaltungsserver selbst gäbe es fast nur Lücken zu zeigen
+        if (!Bewertbar(v, akteId)) { if (alte.Count > 0) OhneBewertung(v, akteId); }
         else if (satz is not null) Bewertungen.Bewerten(v, akteId, satz);
         return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
-            [.. SammlerZip.Modi.Except(modi)], akte.Name, namen);
+            Fehlende(modi, zip), akte.Name, namen);
     });
+
+    /// <summary>Wer gerade auf dem Verwaltungsserver gelesen hat, soll nicht hören, dass der Verwaltungsserver fehlt.</summary>
+    private static string[] Fehlende(string[] modi, ZipInhalt zip) => [.. SammlerZip.Modi.Except(modi).Where(m => m != zip.Modus)];
+
+    /// <summary>Fragt nach, bevor ein ZIP vermutlich am falschen Ort landet oder die Zeiten durcheinanderbringt.</summary>
+    public void PruefeHerkunft(long akteId, ZipInhalt zip) => db.Lesen(v =>
+    {
+        if (v.Lies("SELECT a.name FROM import i JOIN akte a ON a.id=i.akte_id WHERE i.sha256=$1 AND a.id<>$2 LIMIT 1", r => r.GetString(0), zip.Sha256, akteId).SingleOrDefault() is { } anderer)
+            throw new Abgelehnt(409, $"Dieses ZIP ist schon bei «{anderer}» importiert.", rueckfrage: true);
+        // Einen Tag Spielraum wegen anderer Zeitzonen
+        if (zip.Beginn > DateTime.Now.AddDays(1)) throw new Abgelehnt(409, $"Das ZIP trägt ein Datum in der Zukunft ({Tag(zip.Beginn)}). Vermutlich geht die Uhr des gelesenen Systems falsch. Spätere Importe gälten dann als älter.", rueckfrage: true);
+        return true;
+    });
+
+    /// <summary>Ob sich eine Bewertung lohnt: ein Worker, ein gelesener Server, das Active Directory oder Entra ID.</summary>
+    internal static bool Bewertbar(SqliteConnection v, long akteId) => v.Lies($"""
+        SELECT 1 FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND ({Rolle}='Worker'
+          OR EXISTS (SELECT 1 FROM bereich b WHERE b.system_id=s.id AND b.status<>'{Bereichsstand.NichtGelesen}' AND ({Rolle} IN ('Server', 'EntraId') OR b.name='ad'))) LIMIT 1
+        """, _ => 0, akteId).Count > 0;
+
+    /// <summary>Bereiche, die mindestens ein System geliefert hat.</summary>
+    internal static HashSet<string> GeleseneBereiche(SqliteConnection v, long akteId) =>
+        [.. v.Lies($"SELECT DISTINCT b.name FROM bereich b JOIN system s ON s.id=b.system_id JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1 AND b.status<>'{Bereichsstand.NichtGelesen}'", r => r.GetString(0), akteId)];
 
     private static string Tag(DateTime zeit) => zeit.ToString("dd.MM.yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -120,8 +143,8 @@ public sealed class Importe(Datenbank db)
         Aufraeumen(v, akte.Id);
 
         var modi = FuehreNach(v, akte);
-        if (modi.Contains("Worker") && satz is not null) Bewertungen.Bewerten(v, akte.Id, satz);
-        return new(zip.Modus, 0, [], [.. SammlerZip.Modi.Except(modi)], akte.Name, [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)]) { Bereiche = ersetzt, NichtGelesen = [.. gescheitert.Distinct()] };
+        if (satz is not null && Bewertbar(v, akte.Id)) Bewertungen.Bewerten(v, akte.Id, satz);
+        return new(zip.Modus, 0, [], Fehlende(modi, zip), akte.Name, [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)]) { Bereiche = ersetzt, NichtGelesen = [.. gescheitert.Distinct()] };
 
         (long Id, string Name, string Art)? Zu(SystemDaten s) => alte.Where(a => a.Name.Equals(s.System, StringComparison.OrdinalIgnoreCase) && a.Art == Art(s.Modus)).Select(a => ((long, string, string)?)a).FirstOrDefault();
     }
@@ -133,7 +156,7 @@ public sealed class Importe(Datenbank db)
             SELECT DISTINCT {Rolle}, COALESCE(n.beginn, i.beginn) FROM system s JOIN import i ON i.id=s.import_id
               LEFT JOIN bereich b ON b.system_id=s.id LEFT JOIN import n ON n.id=b.import_id WHERE i.akte_id=$1
             """, r => (Rolle: r.GetString(0), Beginn: r.Zeit(1)), akte.Id);
-        var stand = !geltend.Any(g => g.Rolle == "Worker") ? Aktenstand.ImportOffen : akte.Stand == Aktenstand.ImportOffen ? Aktenstand.InBewertung : akte.Stand;
+        var stand = !Bewertbar(v, akte.Id) ? Aktenstand.ImportOffen : akte.Stand == Aktenstand.ImportOffen ? Aktenstand.InBewertung : akte.Stand;
         v.Fuehre("UPDATE akte SET stand=$1, daten_vom=$2 WHERE id=$3", stand.ToString(), geltend.Count == 0 ? null : geltend.Min(g => g.Beginn).AlsText(), akte.Id);
         return [.. geltend.Select(g => g.Rolle).Distinct()];
     }
@@ -185,7 +208,8 @@ public sealed class Importe(Datenbank db)
             Aufraeumen(v, akteId);
             // Jede frühere Bewertung nennt Namen und Werte der entfernten Systeme.
             v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1", akteId);
-            if (FuehreNach(v, akte).Contains("Worker")) Bewertungen.Bewerten(v, akteId, satz);
+            FuehreNach(v, akte);
+            if (Bewertbar(v, akteId)) Bewertungen.Bewerten(v, akteId, satz);
             else Bearbeitungen.Abgleichen(v, akteId);
             Bearbeitungen.VergissAlteWerte(v, akteId);
             KiHinweise.EntferneUeberzaehlige(v, akteId);
@@ -212,7 +236,7 @@ public sealed class Importe(Datenbank db)
         }
     }
 
-    /// <summary>Ein ZIP kann den letzten Worker durch einen Server ersetzen. Die alte Bewertung gälte dann für Daten, die es nicht mehr gibt.</summary>
+    /// <summary>Ein ZIP kann das letzte bewertbare System durch eines ersetzen, das nicht antwortete. Die alte Bewertung gälte dann für Daten, die es nicht mehr gibt.</summary>
     private static void OhneBewertung(SqliteConnection v, long akteId)
     {
         v.Fuehre("DELETE FROM bewertung WHERE akte_id=$1", akteId);

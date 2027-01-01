@@ -113,7 +113,7 @@ public sealed class BerichtApiTests : IAsyncLifetime
     public async Task Abschliessen_erst_ab_Bericht_bereit()
     {
         var a = await Abschluss(true);
-        Assert.Equal((HttpStatusCode.Conflict, "Bitte zuerst die Befunde für «Eine Seite» wählen."), (a.StatusCode, await Fehler(a)));
+        Assert.Equal((HttpStatusCode.Conflict, "Bitte zuerst noch 2 Befunde für das Gespräch wählen."), (a.StatusCode, await Fehler(a)));
         await Waehle("DEF-001", "DEF-002");
         Assert.Equal(HttpStatusCode.NoContent, (await Abschluss(true)).StatusCode);
         Assert.Equal("Abgeschlossen", await Stand());

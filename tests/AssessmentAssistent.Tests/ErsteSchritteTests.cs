@@ -129,13 +129,14 @@ public sealed class ErsteSchritteTests
     [Fact]
     public void Fortschritt_zaehlt_nur_was_es_noch_gibt()
     {
-        var gesamt = Bild().Anleitung.Schritte.Count + 1;
+        var gesamt = Bild().Anleitung.Schritte.Count;
         Assert.Equal(new(0, gesamt, Fortschrittsstand.NichtBegonnen), Bild("gibt-es-nicht-mehr").Fortschritt);
         Assert.Empty(Bild("gibt-es-nicht-mehr").Erledigt);
         Assert.Equal(new(1, gesamt, Fortschrittsstand.Begonnen), Bild("dienst").Fortschritt);
         Assert.Equal(new(1, gesamt, Fortschrittsstand.Begonnen), Bild("registrierung").Fortschritt);
+        Assert.Equal(new(1, gesamt, Fortschrittsstand.KontrolleOffen), Bild("dienst-neu-starten").Fortschritt);
         Assert.Equal(new(2, gesamt, Fortschrittsstand.KontrolleOffen), Bild("dienst-neu-starten", "registrierung").Fortschritt);
-        Assert.Equal(new(3, gesamt, Fortschrittsstand.Begonnen), Bild("dienst-neu-starten", "registrierung", "kontrolle").Fortschritt);
+        Assert.Equal(new(2, gesamt, Fortschrittsstand.KontrolleOffen), Bild("dienst-neu-starten", "registrierung", "kontrolle").Fortschritt);
     }
 
     [Fact]

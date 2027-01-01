@@ -2,20 +2,23 @@ using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Sicherheit;
+using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 
 namespace AssessmentAssistent.Akten;
 
-public enum Schritt { WorkerImportieren, BefundeWaehlen, BerichtErstellen, AkteOeffnen }
+/// <summary>«BerichtErneuern» und «Abschliessen» kennt erst, wer den Inhalt der Berichte vergleicht, siehe <see cref="Berichtsliste.MitBericht"/>.</summary>
+public enum Schritt { Importieren, Bewerten, BefundeWaehlen, BerichtErstellen, BerichtErneuern, Abschliessen, AkteOeffnen }
 
-/// <summary>Hoch, Mittel und Tief zählen alle Abweichungen, auch die akzeptierten.</summary>
-public sealed record Zahlen(int Hoch, int Mittel, int Tief, int NichtPruefbar, int Erfuellt, int Akzeptiert)
+/// <summary>Jede Regel zählt höchstens einmal: Hoch, Mittel und Tief nur die offenen Abweichungen, die akzeptierten stehen für sich.</summary>
+/// <param name="NichtGelesen">Kein System lieferte, was die Regel braucht. Bei 0 fehlt das Feld: So behalten ältere Berichte ihre Prüfsumme.</param>
+public sealed record Zahlen(int Hoch, int Mittel, int Tief, int NichtPruefbar, int Erfuellt, int Akzeptiert, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int NichtGelesen = 0)
 {
     public static Zahlen Aus(IReadOnlyCollection<Befund> befunde)
     {
-        int Abweichend(Schwere s) => befunde.Count(b => b.Ergebnis.Status == Status.Abweichend && b.Ergebnis.Regel.Schwere == s);
-        int Anzahl(Status s) => befunde.Count(b => b.Ergebnis.Status == s);
-        return new(Abweichend(Schwere.Hoch), Abweichend(Schwere.Mittel), Abweichend(Schwere.Tief), Anzahl(Status.NichtPruefbar), Anzahl(Status.Erfuellt), befunde.Count(b => b.Akzeptiert));
+        int Abweichend(Schwere s) => befunde.Count(b => b.Offen && b.Ergebnis.Regel.Schwere == s);
+        return new(Abweichend(Schwere.Hoch), Abweichend(Schwere.Mittel), Abweichend(Schwere.Tief), befunde.Count(b => b is { Ergebnis.Status: Status.NichtPruefbar, NichtGelesen: false }),
+            befunde.Count(b => b.Ergebnis.Status == Status.Erfuellt), befunde.Count(b => b.Akzeptiert), befunde.Count(b => b.NichtGelesen));
     }
 }
 
@@ -42,8 +45,8 @@ public sealed record Systemzeile(string Name, string Rolle, string Betriebssyste
 /// <summary>Was über jeder Seite einer Akte steht.</summary>
 /// <param name="Offen">Abweichungen ohne die bewusst akzeptierten.</param>
 /// <param name="Ki">Offene Abweichungen, die sich mit der KI analysieren lassen.</param>
-public sealed record Aktenkopf(Akte Akte, int Systeme, int Worker, int? Offen, int Ki);
-
+/// <param name="Bewertbar">Die Daten genügen für eine Bewertung, auch wenn es noch keine gibt.</param>
+public sealed record Aktenkopf(Akte Akte, int Systeme, int Worker, int? Offen, int Ki, bool Bewertbar);
 
 public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, string Modul, int Anzahl, int Worker);
 
@@ -88,7 +91,7 @@ public sealed class Uebersicht(Datenbank db)
         var befunde = Bewertungen.Aktuelle(v, akteId) is null ? null : Bearbeitungen.Befunde(v, akteId);
         var gelesen = Systeme([], Importe.Daten(v, akteId), false).Where(s => s.Grund.Length == 0).ToArray();
         return new Aktenkopf(Aktenablage.Hole(v, akteId), gelesen.Length, gelesen.Count(s => s.Rolle.Split(", ").Contains("Worker")), befunde?.Count(b => b.Offen),
-            befunde?.Count(KiEinstieg.Zaehlt) ?? 0);
+            befunde?.Count(KiEinstieg.Zaehlt) ?? 0, Importe.Bewertbar(v, akteId));
     });
 
     internal static IReadOnlyList<Systemzeile> Systeme(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, bool bewertet)
@@ -145,7 +148,7 @@ public sealed class Uebersicht(Datenbank db)
         var bewertet = Bewertungen.Aktuelle(v, akte.Id) is not null;
         var fehlen = Bearbeitungen.NochZuWaehlen(befunde, Bearbeitungen.Gewaehlt(v, akte.Id));
         var schritt = akte.Stand == Aktenstand.Abgeschlossen ? Schritt.AkteOeffnen
-            : !bewertet ? Schritt.WorkerImportieren
+            : !bewertet ? Importe.Bewertbar(v, akte.Id) ? Schritt.Bewerten : Schritt.Importieren
             : fehlen > 0 ? Schritt.BefundeWaehlen : Schritt.BerichtErstellen;
         return new(akte, bewertet ? Zahlen.Aus(befunde) : null, schritt, fehlen,
             v.Lies("SELECT am FROM bericht WHERE akte_id=$1 ORDER BY id DESC LIMIT 1", r => (DateTime?)r.Zeit(0), akte.Id).SingleOrDefault());

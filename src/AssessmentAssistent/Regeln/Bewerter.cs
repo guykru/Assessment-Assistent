@@ -69,7 +69,7 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
     [JsonIgnore]
     public string Titel => Eingrenzung is { } e && Status == Status.Abweichend && Auffaellig is { Count: > 0 } a && a.All(x => x.Programm.Equals(e.Programm, StringComparison.OrdinalIgnoreCase)) ? "Outlook stürzt ab" : Regel.Titel;
 
-    /// <summary>Woran eine bewusste Annahme hängt. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
+    /// <summary>Woran eine Annahme bis App 0.1.22 hing, siehe <see cref="Annahme"/>. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
     public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
         : Einzelheiten is not { Count: > 0 } liste ? Gelesen

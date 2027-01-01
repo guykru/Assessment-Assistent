@@ -33,14 +33,15 @@ public static class BerichtApi
         });
     }
 
-    private static object Seite(long id, Berichtsliste berichte, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Bewertungen bewertungen, KiHinweise ki, KiAnalysen analysen, Regelsatz satz)
+    private static object Seite(long id, Berichtsliste berichte, Uebersicht uebersicht, Bearbeitungen bearbeitungen, Bewertungen bewertungen, KiHinweise ki, KiAnalysen analysen, Regelsatz satz, Einstellungen einstellungen)
     {
-        var karte = uebersicht.Karte(id);
+        var karte = berichte.MitBericht(uebersicht.Karte(id));
         var bewertung = bewertungen.Aktuelle(id);
         var befunde = bearbeitungen.Befunde(id).ToDictionary(b => b.Ergebnis.Regel.Id);
         return new
         {
-            karte.Akte, karte.Zahlen, bewertung?.Regelstand, Veraltet = Bewertungen.Veraltet(bewertung, satz),
+            karte.Akte, karte.Zahlen, bewertung?.Regelstand, Veraltet = Bewertungen.Veraltet(bewertung, satz, einstellungen.Lesen(), einstellungen.Grenzwerte()),
+            karte.NochZuWaehlen, karte.Naechster,
             Gewaehlt = bearbeitungen.Gewaehlt(id).Where(befunde.ContainsKey).Select(r => new { RegelId = r, befunde[r].Titel, befunde[r].Ergebnis.Regel.Schwere }),
             NenntLuecken = befunde.Values.Any(b => b.Ergebnis is { Status: Status.Abweichend, Regel.Programm: not null }) || bewertung?.Programme?.Offen.Count > 0,
             Ki = ki.Offene(id).Count(o => o.Hinweis is { Uebernommen: true }) + analysen.Uebernommene(id).Count(a => befunde.GetValueOrDefault(a.RegelId)?.Ergebnis.Status == Status.Abweichend),

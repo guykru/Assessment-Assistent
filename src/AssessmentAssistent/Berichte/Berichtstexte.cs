@@ -49,16 +49,14 @@ public static partial class Berichtstexte
     public static string Wort(Schwere s) => s.ToString().ToLowerInvariant();
     public static string Zeichen(Schwere s) => s switch { Schwere.Hoch => "■", Schwere.Mittel => "◆", _ => "●" };
     public static string Anzahl(int n, string eins, string viele) => $"{n} {(n == 1 ? eins : viele)}";
-    public static int Abweichungen(this Zahlen z) => z.Hoch + z.Mittel + z.Tief;
+    /// <summary>Offene Abweichungen. Die bewusst akzeptierten zählen für sich.</summary>
+    public static int Offen(Zahlen z) => z.Hoch + z.Mittel + z.Tief;
     public static string Adresse(string quelle) => quelle.Replace("https://", "");
     public static string Stand(Berichtsinhalt i) => $"Daten vom {Datum(i.DatenVom)} · Regelstand {i.Regelstand}";
     public static string Fuss(Berichtsinhalt i) => i.Demo ? "Vertraulich · Alle Daten erfunden" : "Vertraulich";
 
-    /// <summary>Abweichungen, die nicht akzeptiert sind.</summary>
-    public static int Offen(Zahlen z) => z.Abweichungen() - z.Akzeptiert;
-
     /// <summary>Ob es überhaupt eine Aussage gibt. «Keine Abweichung» darf nie heissen, dass nichts lesbar war.</summary>
-    private static bool Geprueft(Zahlen z) => z.Abweichungen() + z.Erfuellt > 0;
+    private static bool Geprueft(Zahlen z) => Offen(z) + z.Akzeptiert + z.Erfuellt > 0;
 
     public static string Titel(Berichtsinhalt i) => i.Kunde + Titelende(i);
     public static string Titelende(Berichtsinhalt i) => ": " + (i.Gewaehlt.Count switch
@@ -74,13 +72,14 @@ public static partial class Berichtstexte
         if (z.Erfuellt > 0) saetze.Add($"{Anzahl(z.Erfuellt, "Regel ist", "Regeln sind")} erfüllt.");
         if (z.Akzeptiert > 0) saetze.Add($"{Anzahl(z.Akzeptiert, "Abweichung ist", "Abweichungen sind")} bewusst akzeptiert.");
         if (z.NichtPruefbar > 0) saetze.Add($"{Anzahl(z.NichtPruefbar, "Regel liess", "Regeln liessen")} sich nicht prüfen und {(z.NichtPruefbar == 1 ? "ist" : "sind")} hier nicht beurteilt.");
+        if (z.NichtGelesen > 0) saetze.Add($"Für {Anzahl(z.NichtGelesen, "Regel ist", "Regeln ist")} nichts gelesen.");
         return (Geprueft(z) ? "Keine offene Abweichung gefunden" : "Es liess sich nichts prüfen", string.Join(" ", saetze));
     }
 
     public static string Kurz(Zahlen z)
     {
-        var n = z.Abweichungen();
-        return Anzahl(n, "Abweichung", "Abweichungen") + (n > 0 ? $", davon {z.Hoch} hoch" : "") + (z.Akzeptiert > 0 ? $", {z.Akzeptiert} bewusst akzeptiert" : "") + $", {z.NichtPruefbar} nicht prüfbar";
+        var n = Offen(z);
+        return Anzahl(n, "offene Abweichung", "offene Abweichungen") + (n > 0 ? $", davon {z.Hoch} hoch" : "") + (z.Akzeptiert > 0 ? $", {z.Akzeptiert} bewusst akzeptiert" : "") + $", {z.NichtPruefbar} nicht prüfbar" + (z.NichtGelesen > 0 ? $", {z.NichtGelesen} nicht gelesen" : "");
     }
 
     /// <summary>Bereiche mit gleichem Umfang in einer Zeile.</summary>
@@ -103,7 +102,7 @@ public static partial class Berichtstexte
 
     /// <summary>Zahlen eines Bereichs in einer Zeile.</summary>
     public static string Kopf(Berichtsbereich b) => b.Zahlen is not { } z ? b.Umfang
-        : $"{Anzahl(z.Abweichungen(), "Abweichung", "Abweichungen")}, {z.Erfuellt} erfüllt, {z.NichtPruefbar} nicht prüfbar{(b.NichtAnwendbar.Count > 0 ? $", {b.NichtAnwendbar.Count} nicht anwendbar" : "")} · {b.Umfang}";
+        : $"{Anzahl(Offen(z), "offene Abweichung", "offene Abweichungen")}{(z.Akzeptiert > 0 ? $", {z.Akzeptiert} bewusst akzeptiert" : "")}, {z.Erfuellt} erfüllt, {z.NichtPruefbar} nicht prüfbar{(z.NichtGelesen > 0 ? $", {z.NichtGelesen} nicht gelesen" : "")}{(b.NichtAnwendbar.Count > 0 ? $", {b.NichtAnwendbar.Count} nicht anwendbar" : "")} · {b.Umfang}";
 
     /// <summary>Was über einen Bereich ohne Abweichung zu sagen ist, sonst leer.</summary>
     public static string Aussage(Berichtsbereich b) => b switch

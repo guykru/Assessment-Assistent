@@ -47,7 +47,8 @@ public sealed class AnleitungApiTests : IAsyncLifetime
         Assert.Equal("1 Begonnen", await Stand());
         Assert.True((await Hole()).GetProperty("erledigt").TryGetProperty("dienst", out _));
         Assert.Equal(HttpStatusCode.OK, (await Hake("dienst", false)).StatusCode);
-        await Hake("kontrolle");
+        Assert.Equal(HttpStatusCode.NotFound, (await Hake("kontrolle")).StatusCode); // Den letzten Schritt setzt nur der Import
+        await Hake("dienst");
         Assert.Equal(HttpStatusCode.NoContent, (await _c.DeleteAsync(Pfad())).StatusCode);
         Assert.Equal("0 NichtBegonnen", await Stand());
     }
@@ -72,11 +73,9 @@ public sealed class AnleitungApiTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.OK), ((await Setze("aendern", "Fremd")).StatusCode, (await Setze("grund", "Lokal")).StatusCode, (await Setze("aendern", "Lokal")).StatusCode));
         var bild = await _c.GetFromJsonAsync<JsonElement>(Pfad("DEF-003"));
         Assert.Equal(("Lokal", @"C:\Temp"), (bild.GetProperty("wege").GetProperty("aendern").GetString(), bild.GetProperty("werte").GetProperty("eintrag")[0].GetString()));
-        foreach (var schritt in bild.GetProperty("anleitung").GetProperty("schritte").EnumerateArray().Where(s => s.GetProperty("phase").GetString() is "Beheben" or "Pruefen"))
-        {
-            Assert.Equal("Begonnen", bild.GetProperty("fortschritt").GetProperty("stand").GetString());
+        // DEF-003 hat einen Schritt zum Beheben. Ob er wirkt, zeigt erst das neue Lesen
+        foreach (var schritt in bild.GetProperty("anleitung").GetProperty("schritte").EnumerateArray().Where(s => s.GetProperty("phase").GetString() == "Beheben"))
             await Hake(schritt.GetProperty("id").GetString()!, regel: "DEF-003");
-        }
         Assert.Equal("KontrolleOffen", (await _c.GetFromJsonAsync<JsonElement>(Pfad("DEF-003"))).GetProperty("fortschritt").GetProperty("stand").GetString());
     }
 
@@ -91,7 +90,7 @@ public sealed class AnleitungApiTests : IAsyncLifetime
             TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00", Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 14 } },
             Quellen = new[] { new { Quelle = "Citrix Desktop Service", Protokoll = "Application", Ids = new[] { 1001, 1017, 1022 }, Gelesen = true, Grund = "" } }, Gruppen = Array.Empty<object>(), Weitere = Array.Empty<object>(),
         }).Bauen();
-        (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen=true", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        (await _c.PostAsync($"/api/akten/{_id}/import?ersetzen=true&trotzdem=true", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
         var k = await Kontrolle();
         Assert.Equal(("NichtMehrAufgetreten", true, "14-mal", "0-mal"), (k.GetProperty("stand").GetString(), k.GetProperty("weg").GetBoolean(), k.GetProperty("systeme")[0].GetProperty("vorher").GetString(), k.GetProperty("systeme")[0].GetProperty("nachher").GetString()));
     }

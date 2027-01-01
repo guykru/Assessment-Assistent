@@ -18,18 +18,23 @@ public static class UmgebungApi
         });
     }
 
-    /// <summary>Die Seite rechnet ab heute, der Bericht ab dem Datum der Bewertung. Beide nutzen die Listen der Bewertung.</summary>
+    /// <summary>Die Seite rechnet ab heute, bei abgeschlossenen Akten und im Bericht ab dem Datum der Bewertung. Beide nutzen die Listen der Bewertung.</summary>
     private static object Zeige(long id, Aktenablage akten, Importe importe, Listen mitgeliefert, Bewertungen bewertungen, Einstellungen einstellungen, Berichtswahl wahl)
     {
         var akte = akten.Hole(id);
         var listen = bewertungen.Listen(id) ?? mitgeliefert;
         var grenzwerte = einstellungen.Grenzwerte(id);
-        var bild = Umgebungsbild.Berechne(importe.Daten(id), listen, grenzwerte, DateOnly.FromDateTime(DateTime.Now));
+        // Eine abgeschlossene Akte zeigt, was galt, und ändert sich nicht mehr mit dem Kalender
+        var heute = akte.Stand != Aktenstand.Abgeschlossen;
+        var stichtag = DateOnly.FromDateTime(heute || bewertungen.Aktuelle(id) is not { } b ? DateTime.Now : b.Am.ToLocalTime());
+        var bild = Umgebungsbild.Berechne(importe.Daten(id), listen, grenzwerte, stichtag);
         var ohne = wahl.Abgewaehlt(id);
         object Mit<T>(string name, Auswertung<T> a) where T : class => new { ImBericht = !ohne.Contains(name), a.Luecken, a.Kurz, a.Inhalt };
         return new
         {
             akte.DatenVom,
+            StandHeute = heute,
+            Stichtag = stichtag,
             bild.Worker,
             bild.Server,
             Grenzwerte = grenzwerte,

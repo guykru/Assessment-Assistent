@@ -207,7 +207,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
         };
     }
 
-    internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, "Zuerst ein ZIP mit mindestens einem Worker importieren.");
+    internal static Bewertung VerlangeBewertung(SqliteConnection v, long akteId) => Bewertungen.Aktuelle(v, akteId) ?? throw new Abgelehnt(409, Bewertungen.Fehlt);
 
     /// <summary>Ein Vorschlag der App gehört nicht ungeprüft vor den Kunden.</summary>
     internal static void VerlangeAuswahl(IReadOnlyList<Befund> befunde, IReadOnlyCollection<string> auswahl)
