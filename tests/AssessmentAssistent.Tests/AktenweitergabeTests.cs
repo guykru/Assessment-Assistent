@@ -247,7 +247,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
         var vorher = Stand();
         Assert.NotNull(Lies(quelle.Datei, ersetzen: true).Neu);
         Assert.Equal(vorher, Stand());
-        Assert.Equal(4, new Aktenablage(_ziel.Db).Alle().Count);
+        Assert.Equal(5, new Aktenablage(_ziel.Db).Alle().Count);
     }
 
     [Fact]

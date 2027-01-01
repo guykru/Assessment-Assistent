@@ -1,0 +1,2737 @@
+{
+ "Name": "Muster AG 2025",
+ "VorschlagWaehlen": true,
+ "Abschliessen": true,
+ "Zips": [
+  {
+   "Modus": "Worker",
+   "Beginn": "2025-12-26T09:00:00",
+   "Systeme": [
+    "CTX-W001",
+    "CTX-W002",
+    "CTX-W003",
+    "CTX-W004"
+   ],
+   "Bereiche": {
+    "defender": {
+     "Daten": {
+      "Zustand": {
+       "AMRunningMode": "Normal",
+       "RealTimeProtectionEnabled": true,
+       "IsTamperProtected": true,
+       "AntivirusSignatureAge": 0
+      },
+      "Einstellungen": {
+       "LowThreatDefaultAction": 0,
+       "ModerateThreatDefaultAction": 0,
+       "HighThreatDefaultAction": 0,
+       "SevereThreatDefaultAction": 0,
+       "MAPSReporting": 0,
+       "ExclusionPath": [],
+       "ExclusionExtension": [],
+       "ExclusionProcess": [],
+       "RandomizeScheduleTaskTimes": true,
+       "DisableBehaviorMonitoring": true,
+       "DisableIOAVProtection": false,
+       "DisableScriptScanning": false,
+       "PUAProtection": 1,
+       "EnableNetworkProtection": 0,
+       "AllowNetworkProtectionOnWinServer": true,
+       "CloudBlockLevel": 2,
+       "SubmitSamplesConsent": 1,
+       "DisableBlockAtFirstSeen": false,
+       "CheckForSignaturesBeforeRunningScan": true,
+       "ScanAvgCPULoadFactor": 50,
+       "DisableArchiveScanning": false,
+       "AttackSurfaceReductionRules_Ids": [
+        "56a863a9-875e-4185-98a7-b882c64b5ce5"
+       ],
+       "AttackSurfaceReductionRules_Actions": [
+        1
+       ]
+      },
+      "Herkunft": {
+       "Richtlinie": [
+        "PUAProtection"
+       ],
+       "Mdm": [],
+       "AusschluesseRichtlinie": [],
+       "AusschluesseMdm": []
+      }
+     }
+    },
+    "fslogix": {
+     "Status": "teilweise",
+     "Grund": "Zugriff verweigert, Recht fehlt",
+     "NichtLesbar": [
+      "HKLM\\SOFTWARE\\FSLogix\\Profiles/RoamIdentity"
+     ],
+     "Daten": {
+      "HKLM\\SOFTWARE\\FSLogix\\Profiles": {
+       "Enabled": 1,
+       "VolumeType": "vhd",
+       "DeleteLocalProfileWhenVHDShouldApply": 0,
+       "LockedRetryCount": 3,
+       "VHDLocations": [
+        "\\\\ablage.example\\profile"
+       ],
+       "ProfileType": 0,
+       "AccessNetworkAsComputerObject": 0,
+       "RoamSearch": 0,
+       "RedirectType": 2,
+       "VHDXSectorSize": 0
+      },
+      "HKLM\\SOFTWARE\\Policies\\FSLogix\\ODFC": {
+       "Enabled": 0
+      }
+     }
+    },
+    "version": {
+     "Daten": {
+      "FSLogix": "9.8.50",
+      "CitrixVDA": "9.9.210",
+      "TeamsInstalliert": false,
+      "Windows": {
+       "ProductName": "Windows Server 2022 Standard",
+       "DisplayVersion": "21H2",
+       "Build": "10.0.20348.1",
+       "InstallationType": "Server"
+      },
+      "Office": {
+       "VersionToReport": "16.0.99999.10001",
+       "ProductReleaseIds": [
+        "O365ProPlusRetail"
+       ]
+      },
+      "Programme": [
+       {
+        "Name": "Citrix Virtual Apps and Desktops 7 2203 LTSR - Virtual Delivery Agent",
+        "Version": "2203.0.4000.4300",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Microsoft Edge",
+        "Version": "143.0.0.1",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Browser",
+        "Version": "143.0.30",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Viewer",
+        "Version": "7.2.1",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Packer",
+        "Version": "4.1.0",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Fachanwendung",
+        "Version": "12.3",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Archiv",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG",
+        "Bit32": false,
+        "InstalliertAm": "2025-12-14"
+       }
+      ],
+      "Updates": [
+       "KB9900001",
+       "KB9900002"
+      ],
+      "Geraet": {
+       "InDomaene": true,
+       "InEntra": false
+      }
+     }
+    },
+    "zustand": {
+     "Daten": {
+      "Richtlinien": [
+       "11111111-0000-0000-0000-000000000001",
+       "11111111-0000-0000-0000-000000000002"
+      ],
+      "GelesenAm": "2025-12-26T09:02:00",
+      "Systemlaufwerk": "C:",
+      "Laufwerke": [
+       {
+        "Buchstabe": "C:",
+        "GroesseMB": 130048,
+        "FreiMB": 53319
+       },
+       {
+        "Buchstabe": "D:",
+        "GroesseMB": 40960,
+        "FreiMB": 22118
+       }
+      ],
+      "Neustart": {
+       "Aussteht": false,
+       "Gruende": []
+      },
+      "Uhr": {
+       "AbweichungSekunden": 1
+      },
+      "Auslagerung": [
+       {
+        "Laufwerk": "D:",
+        "Fest": true,
+        "GroesseMB": 16384,
+        "HoechstMB": 2100
+       }
+      ],
+      "ArbeitsspeicherMB": 32767
+     }
+    },
+    "absicherung": {
+     "Daten": {
+      "InDomaene": true,
+      "Domaenencontroller": false,
+      "SmbServer": {
+       "Smb1": true,
+       "Signatur": true
+      },
+      "Smb1Teil": true,
+      "SmbClient": {
+       "Signatur": false
+      },
+      "LmStufe": null,
+      "Firewall": {
+       "Domain": true,
+       "Private": true,
+       "Public": true
+      },
+      "Laps": "Active Directory"
+     }
+    },
+    "verbindung": {
+     "Daten": {
+      "GelesenAm": "2025-12-26T09:02:00",
+      "InDomaene": true,
+      "Standort": "Bern",
+      "Ziele": [
+       {
+        "Art": "Controller",
+        "Name": "CTX-DDC01",
+        "Standort": null,
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 80,
+          "Erreichbar": true,
+          "Millisekunden": 1.1
+         }
+        ]
+       },
+       {
+        "Art": "Controller",
+        "Name": "CTX-DDC02",
+        "Standort": null,
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 80,
+          "Erreichbar": true,
+          "Millisekunden": 1.2
+         }
+        ]
+       },
+       {
+        "Art": "Domaene",
+        "Name": "DC01",
+        "Standort": "Bern",
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 88,
+          "Erreichbar": true,
+          "Millisekunden": 0.9
+         },
+         {
+          "Port": 389,
+          "Erreichbar": true,
+          "Millisekunden": 1.1
+         },
+         {
+          "Port": 3268,
+          "Erreichbar": true,
+          "Millisekunden": 1.0
+         }
+        ]
+       },
+       {
+        "Art": "Profil",
+        "Name": "ABLAGE.EXAMPLE",
+        "Standort": null,
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 445,
+          "Erreichbar": true,
+          "Millisekunden": 1.4
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "zertifikate": {
+     "Daten": {
+      "Zertifikate": [
+       {
+        "Name": "ctx.muster.example",
+        "Herausgeber": "Muster Issuing CA",
+        "GueltigBis": "2026-11-18T12:00:00",
+        "Zwecke": [
+         "1.3.6.1.5.5.7.3.1"
+        ],
+        "SelbstSigniert": false
+       }
+      ]
+     }
+    },
+    "teams-edge": {
+     "Daten": {
+      "Teams": [
+       "26032.1.1.1"
+      ],
+      "EdgeRichtlinien": {
+       "StartupBoostEnabled": 0
+      }
+     }
+    },
+    "ballast": {
+     "Daten": {
+      "Dienste": [
+       {
+        "Name": "DiagTrack",
+        "Start": "Auto",
+        "Laeuft": true
+       },
+       {
+        "Name": "DPS",
+        "Start": "Auto",
+        "Laeuft": true
+       },
+       {
+        "Name": "MapsBroker",
+        "Start": "Auto",
+        "Laeuft": true
+       },
+       {
+        "Name": "SysMain",
+        "Start": "Auto",
+        "Laeuft": true
+       },
+       {
+        "Name": "WerSvc",
+        "Start": "Auto",
+        "Laeuft": true
+       },
+       {
+        "Name": "WSearch",
+        "Start": "Auto",
+        "Laeuft": true
+       }
+      ],
+      "Aufgaben": [
+       "Consolidator",
+       "MapsToastTask",
+       "QueueReporting",
+       "ScheduledDefrag"
+      ],
+      "Autostarts": [
+       {
+        "Name": "Beispiel Updater",
+        "Datei": "updater.exe"
+       },
+       {
+        "Name": "Beispiel Tray",
+        "Datei": "tray.exe"
+       }
+      ]
+     }
+    },
+    "ereignis": {
+     "Daten": {
+      "TageGewaehlt": 14,
+      "LetzterStart": "2025-12-24T03:10:00",
+      "Protokolle": [
+       {
+        "Name": "Application",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-03T08:00:00",
+        "TageGelesen": 14
+       },
+       {
+        "Name": "System",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-01T08:00:00",
+        "TageGelesen": 14
+       }
+      ],
+      "Quellen": [
+       {
+        "Quelle": "Application Error",
+        "Protokoll": "Application",
+        "Ids": [
+         1000
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Outlook",
+        "Protokoll": "Application",
+        "Ids": [
+         59
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-User Profiles Service",
+        "Protokoll": "Application",
+        "Ids": [
+         1511
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Protokoll": "System",
+        "Ids": [
+         41
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "EventLog",
+        "Protokoll": "System",
+        "Ids": [
+         6005,
+         6008
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-WER-SystemErrorReporting",
+        "Protokoll": "System",
+        "Ids": [
+         1001
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Protokoll": "System",
+        "Ids": [
+         7000,
+         7001,
+         7034
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Group Policy Drive Maps",
+        "Protokoll": "Application",
+        "Ids": [
+         4098
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "NETLOGON",
+        "Protokoll": "System",
+        "Ids": [
+         5719
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-GroupPolicy",
+        "Protokoll": "System",
+        "Ids": [
+         1129
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Citrix Desktop Service",
+        "Protokoll": "Application",
+        "Ids": [
+         1022
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Protokoll": "System",
+        "Ids": [
+         1116,
+         1117,
+         1118,
+         1119
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Resource-Exhaustion-Detector",
+        "Protokoll": "System",
+        "Ids": [
+         2004
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       }
+      ],
+      "Gruppen": [],
+      "Weitere": []
+     }
+    }
+   },
+   "Anders": {
+    "CTX-W001": {
+     "zertifikate": {
+      "Zertifikate": [
+       {
+        "Name": "ctx-w001.muster.example",
+        "Herausgeber": "Muster Issuing CA",
+        "GueltigBis": "2026-01-20T12:00:00",
+        "Zwecke": [
+         "1.3.6.1.5.5.7.3.1"
+        ],
+        "SelbstSigniert": false
+       }
+      ]
+     },
+     "ereignis": {
+      "Bis": "2025-12-26T09:00:00",
+      "Addins": [
+       {
+        "Datei": "beispiel-addin.dll",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG"
+       }
+      ],
+      "Gruppen": [
+       {
+        "Quelle": "Outlook",
+        "Id": 45,
+        "Stufe": "Information",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 40,
+        "Erste": "2025-12-14T07:58:00",
+        "Letzte": "2025-12-24T07:41:00"
+       },
+       {
+        "Quelle": "Outlook",
+        "Id": 59,
+        "Stufe": "Warnung",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "Absturz",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-17T14:22:00",
+        "Letzte": "2025-12-24T13:03:00",
+        "Zeitpunkte": [
+         "2025-12-24T13:03:00",
+         "2025-12-21T15:31:00",
+         "2025-12-17T14:22:00"
+        ]
+       },
+       {
+        "Quelle": "Microsoft-Windows-User Profiles Service",
+        "Id": 1511,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1
+       },
+       {
+        "Quelle": "EventLog",
+        "Id": 6005,
+        "Stufe": "Information",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:10:00",
+        "Letzte": "2025-12-24T03:10:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:10:00",
+         "2025-12-21T03:10:00",
+         "2025-12-18T03:10:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Id": 41,
+        "Stufe": "Kritisch",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-22T07:31:00",
+        "Letzte": "2025-12-22T07:31:00",
+        "Zeitpunkte": [
+         "2025-12-22T07:31:00"
+        ],
+        "Grund": "Einschaltknopf",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Id": 41,
+        "Stufe": "Kritisch",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-20T21:47:00",
+        "Letzte": "2025-12-20T21:47:00",
+        "Zeitpunkte": [
+         "2025-12-20T21:47:00"
+        ],
+        "Grund": "keine Angabe",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "EventLog",
+        "Id": 6008,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-20T21:48:00",
+        "Letzte": "2025-12-22T07:32:00",
+        "Zeitpunkte": [
+         "2025-12-22T07:32:00",
+         "2025-12-20T21:48:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Resource-Exhaustion-Detector",
+        "Id": 2004,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-22T07:24:00",
+        "Letzte": "2025-12-22T07:24:00",
+        "Zeitpunkte": [
+         "2025-12-22T07:24:00"
+        ],
+        "Grund": "",
+        "Name": "OUTLOOK.EXE, beispiel.exe",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7000,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Druck",
+        "Modul": "",
+        "Code": "1069",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:10:40",
+        "Letzte": "2025-12-24T03:10:40",
+        "Zeitpunkte": [
+         "2025-12-24T03:10:40",
+         "2025-12-21T03:10:40",
+         "2025-12-18T03:10:40"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7000,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Archiv",
+        "Modul": "",
+        "Code": "1053",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-18T03:10:50",
+        "Letzte": "2025-12-24T03:10:50",
+        "Zeitpunkte": [
+         "2025-12-24T03:10:50",
+         "2025-12-18T03:10:50"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "NETLOGON",
+        "Id": 5719,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0xC000005E",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:11:00",
+        "Letzte": "2025-12-24T03:11:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:11:00",
+         "2025-12-21T03:11:00",
+         "2025-12-18T03:11:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-GroupPolicy",
+        "Id": 1129,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "1222",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:12:00",
+        "Letzte": "2025-12-24T03:12:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:12:00",
+         "2025-12-21T03:12:00",
+         "2025-12-18T03:12:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Citrix Desktop Service",
+        "Id": 1022,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:13:00",
+        "Letzte": "2025-12-24T03:13:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:13:00",
+         "2025-12-21T03:13:00",
+         "2025-12-18T03:13:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Id": 1116,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-21T16:40:00",
+        "Letzte": "2025-12-21T16:40:00",
+        "Zeitpunkte": [
+         "2025-12-21T16:40:00"
+        ],
+        "Grund": "",
+        "Name": "PUA:Win32/Beispiel",
+        "Einstufung": "niedrig"
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Id": 1117,
+        "Stufe": "Information",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-21T16:40:30",
+        "Letzte": "2025-12-21T16:40:30",
+        "Zeitpunkte": [
+         "2025-12-21T16:40:30"
+        ],
+        "Grund": "Quarantäne",
+        "Name": "PUA:Win32/Beispiel",
+        "Einstufung": "niedrig"
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7034,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Scan",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 20,
+        "Grund": "",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-25T01:31:00",
+        "Letzte": "2025-12-26T08:45:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:45:00",
+         "2025-12-26T07:02:00",
+         "2025-12-26T05:25:00",
+         "2025-12-26T03:40:00",
+         "2025-12-26T02:06:00",
+         "2025-12-26T00:39:00",
+         "2025-12-25T22:55:00",
+         "2025-12-25T21:11:00",
+         "2025-12-25T19:37:00",
+         "2025-12-25T17:58:00",
+         "2025-12-25T16:24:00",
+         "2025-12-25T14:49:00",
+         "2025-12-25T13:03:00",
+         "2025-12-25T11:17:00",
+         "2025-12-25T09:42:00",
+         "2025-12-25T08:02:00",
+         "2025-12-25T06:27:00",
+         "2025-12-25T04:41:00",
+         "2025-12-25T03:07:00",
+         "2025-12-25T01:31:00"
+        ]
+       },
+       {
+        "Quelle": "Group Policy Drive Maps",
+        "Id": 4098,
+        "Stufe": "Warnung",
+        "Programm": "Drive Maps",
+        "Modul": "",
+        "Code": "0x80070005",
+        "Textklasse": "",
+        "Anzahl": 14,
+        "Grund": "Benutzer",
+        "Name": "Muster Laufwerke",
+        "Einstufung": "",
+        "AnzahlBenutzer": 14,
+        "Erste": "2025-12-19T08:18:00",
+        "Letzte": "2025-12-26T08:19:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:19:00",
+         "2025-12-26T08:07:00",
+         "2025-12-26T07:45:00",
+         "2025-12-25T07:44:00",
+         "2025-12-24T08:08:00",
+         "2025-12-24T08:00:00",
+         "2025-12-24T07:50:00",
+         "2025-12-23T08:16:00",
+         "2025-12-22T08:18:00",
+         "2025-12-21T08:25:00",
+         "2025-12-21T08:17:00",
+         "2025-12-20T07:48:00",
+         "2025-12-19T08:22:00",
+         "2025-12-19T08:18:00"
+        ]
+       }
+      ],
+      "Weitere": [
+       {
+        "Quelle": "Microsoft-Windows-DistributedCOM",
+        "Id": 10016,
+        "Protokoll": "System",
+        "Stufe": "Warnung",
+        "Anzahl": 96,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-26T08:12:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:12:00",
+         "2025-12-26T06:31:00",
+         "2025-12-26T04:55:00",
+         "2025-12-26T03:08:00",
+         "2025-12-26T01:35:00",
+         "2025-12-25T23:56:00",
+         "2025-12-25T22:13:00",
+         "2025-12-25T20:29:00",
+         "2025-12-25T18:48:00",
+         "2025-12-25T17:10:00",
+         "2025-12-25T15:31:00",
+         "2025-12-25T13:49:00",
+         "2025-12-25T12:09:00",
+         "2025-12-25T10:31:00",
+         "2025-12-25T08:52:00",
+         "2025-12-25T07:13:00",
+         "2025-12-25T05:34:00",
+         "2025-12-25T03:53:00",
+         "2025-12-25T02:15:00",
+         "2025-12-25T00:32:00"
+        ]
+       },
+       {
+        "Quelle": "Application Hang",
+        "Id": 1002,
+        "Protokoll": "Application",
+        "Stufe": "Fehler",
+        "Anzahl": 5,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-23T14:05:00"
+       }
+      ],
+      "Richtlinienlaeufe": {
+       "Gelesen": true,
+       "Grund": "",
+       "AeltesterEintrag": "2025-12-24T22:14:00",
+       "Zeitpunkte": [
+        "2025-12-26T08:44:00",
+        "2025-12-26T07:01:00",
+        "2025-12-26T05:24:00",
+        "2025-12-26T03:39:00",
+        "2025-12-26T02:05:00",
+        "2025-12-26T00:30:00",
+        "2025-12-25T22:54:00",
+        "2025-12-25T21:10:00",
+        "2025-12-25T19:36:00",
+        "2025-12-25T17:57:00",
+        "2025-12-25T16:23:00",
+        "2025-12-25T14:48:00",
+        "2025-12-25T13:02:00",
+        "2025-12-25T11:16:00",
+        "2025-12-25T09:41:00",
+        "2025-12-25T08:01:00",
+        "2025-12-25T06:26:00",
+        "2025-12-25T04:40:00",
+        "2025-12-25T03:06:00",
+        "2025-12-25T01:30:00",
+        "2025-12-24T23:50:00",
+        "2025-12-24T22:16:00"
+       ]
+      }
+     }
+    },
+    "CTX-W002": {
+     "version": {
+      "Programme": [
+       {
+        "Name": "Citrix Virtual Apps and Desktops 7 2203 LTSR - Virtual Delivery Agent",
+        "Version": "2203.0.4000.4300",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Microsoft Edge",
+        "Version": "143.0.0.1",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Browser",
+        "Version": "143.0.30",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Viewer",
+        "Version": "7.1.0",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Packer",
+        "Version": "4.1.0",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Fachanwendung",
+        "Version": "12.3",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Archiv",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG",
+        "Bit32": false,
+        "InstalliertAm": "2025-12-14"
+       }
+      ]
+     },
+     "ereignis": {
+      "Protokolle": [
+       {
+        "Name": "Application",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-17T08:00:00",
+        "TageGelesen": 9
+       },
+       {
+        "Name": "System",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-01T08:00:00",
+        "TageGelesen": 14
+       }
+      ],
+      "LetzterStart": "2025-12-17T03:10:00",
+      "Bis": "2025-12-26T09:00:00",
+      "Addins": [
+       {
+        "Datei": "beispiel-addin.dll",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG"
+       }
+      ],
+      "Gruppen": [
+       {
+        "Quelle": "Outlook",
+        "Id": 45,
+        "Stufe": "Information",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 40,
+        "Erste": "2025-12-14T07:58:00",
+        "Letzte": "2025-12-24T07:41:00"
+       },
+       {
+        "Quelle": "Application Error",
+        "Id": 1000,
+        "Stufe": "Fehler",
+        "Programm": "OUTLOOK.EXE",
+        "Modul": "beispiel-addin.dll",
+        "Code": "0xC0000005",
+        "Textklasse": "",
+        "Anzahl": 6,
+        "AnzahlBenutzer": 3,
+        "Erste": "2025-12-17T13:48:00",
+        "Letzte": "2025-12-23T13:20:00",
+        "Zeitpunkte": [
+         "2025-12-23T13:20:00",
+         "2025-12-22T10:44:00",
+         "2025-12-21T08:55:00",
+         "2025-12-18T16:10:00",
+         "2025-12-18T09:26:00",
+         "2025-12-17T13:48:00"
+        ],
+        "ProgrammVersion": "16.0.99999.10001",
+        "ModulVersion": "3.1.0"
+       },
+       {
+        "Quelle": "Outlook",
+        "Id": 59,
+        "Stufe": "Warnung",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "Absturz",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-18T09:27:00",
+        "Letzte": "2025-12-22T10:45:00",
+        "Zeitpunkte": [
+         "2025-12-22T10:45:00",
+         "2025-12-18T09:27:00"
+        ]
+       },
+       {
+        "Quelle": "Microsoft-Windows-User Profiles Service",
+        "Id": 1511,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Id": 1116,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-21T16:40:00",
+        "Letzte": "2025-12-21T16:40:00",
+        "Zeitpunkte": [
+         "2025-12-21T16:40:00"
+        ],
+        "Grund": "",
+        "Name": "PUA:Win32/Beispiel",
+        "Einstufung": "niedrig"
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Id": 1117,
+        "Stufe": "Information",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-21T16:40:30",
+        "Letzte": "2025-12-21T16:40:30",
+        "Zeitpunkte": [
+         "2025-12-21T16:40:30"
+        ],
+        "Grund": "Quarantäne",
+        "Name": "PUA:Win32/Beispiel",
+        "Einstufung": "niedrig"
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Id": 1116,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-23T10:17:00",
+        "Letzte": "2025-12-23T10:17:00",
+        "Zeitpunkte": [
+         "2025-12-23T10:17:00"
+        ],
+        "Grund": "",
+        "Name": "Trojan:Win32/Beispiel.A",
+        "Einstufung": "schwerwiegend"
+       },
+       {
+        "Quelle": "Microsoft-Windows-Windows Defender",
+        "Id": 1119,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0x80508022",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-23T10:18:00",
+        "Letzte": "2025-12-23T10:18:00",
+        "Zeitpunkte": [
+         "2025-12-23T10:18:00"
+        ],
+        "Grund": "Entfernen",
+        "Name": "Trojan:Win32/Beispiel.A",
+        "Einstufung": "schwerwiegend"
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7034,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Scan",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 20,
+        "Grund": "",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-24T23:59:00",
+        "Letzte": "2025-12-26T08:22:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:22:00",
+         "2025-12-26T06:34:00",
+         "2025-12-26T04:51:00",
+         "2025-12-26T03:12:00",
+         "2025-12-26T01:22:00",
+         "2025-12-25T23:47:00",
+         "2025-12-25T22:11:00",
+         "2025-12-25T20:25:00",
+         "2025-12-25T18:47:00",
+         "2025-12-25T17:04:00",
+         "2025-12-25T15:27:00",
+         "2025-12-25T13:39:00",
+         "2025-12-25T11:53:00",
+         "2025-12-25T10:19:00",
+         "2025-12-25T08:44:00",
+         "2025-12-25T07:01:00",
+         "2025-12-25T05:18:00",
+         "2025-12-25T03:34:00",
+         "2025-12-25T01:46:00",
+         "2025-12-24T23:59:00"
+        ]
+       },
+       {
+        "Quelle": "Group Policy Drive Maps",
+        "Id": 4098,
+        "Stufe": "Warnung",
+        "Programm": "Drive Maps",
+        "Modul": "",
+        "Code": "0x80070005",
+        "Textklasse": "",
+        "Anzahl": 11,
+        "Grund": "Benutzer",
+        "Name": "Muster Laufwerke",
+        "Einstufung": "",
+        "AnzahlBenutzer": 11,
+        "Erste": "2025-12-22T08:24:00",
+        "Letzte": "2025-12-26T08:26:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:26:00",
+         "2025-12-26T08:12:00",
+         "2025-12-25T08:26:00",
+         "2025-12-25T07:46:00",
+         "2025-12-25T07:45:00",
+         "2025-12-24T08:23:00",
+         "2025-12-24T08:18:00",
+         "2025-12-23T08:27:00",
+         "2025-12-23T08:10:00",
+         "2025-12-23T08:00:00",
+         "2025-12-22T08:24:00"
+        ]
+       }
+      ],
+      "Weitere": [
+       {
+        "Quelle": "Microsoft-Windows-DistributedCOM",
+        "Id": 10016,
+        "Protokoll": "System",
+        "Stufe": "Warnung",
+        "Anzahl": 61,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-26T08:12:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:12:00",
+         "2025-12-26T06:36:00",
+         "2025-12-26T04:49:00",
+         "2025-12-26T03:11:00",
+         "2025-12-26T01:34:00",
+         "2025-12-25T23:55:00",
+         "2025-12-25T22:09:00",
+         "2025-12-25T20:36:00",
+         "2025-12-25T18:53:00",
+         "2025-12-25T17:12:00",
+         "2025-12-25T15:34:00",
+         "2025-12-25T13:53:00",
+         "2025-12-25T12:10:00",
+         "2025-12-25T10:30:00",
+         "2025-12-25T08:49:00",
+         "2025-12-25T07:15:00",
+         "2025-12-25T05:34:00",
+         "2025-12-25T03:49:00",
+         "2025-12-25T02:10:00",
+         "2025-12-25T00:28:00"
+        ]
+       },
+       {
+        "Quelle": "Application Hang",
+        "Id": 1002,
+        "Protokoll": "Application",
+        "Stufe": "Fehler",
+        "Anzahl": 2,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-23T14:05:00"
+       }
+      ],
+      "Richtlinienlaeufe": {
+       "Gelesen": true,
+       "Grund": "",
+       "AeltesterEintrag": "2025-12-24T20:46:00",
+       "Zeitpunkte": [
+        "2025-12-26T08:21:00",
+        "2025-12-26T06:33:00",
+        "2025-12-26T04:50:00",
+        "2025-12-26T03:03:00",
+        "2025-12-26T01:21:00",
+        "2025-12-25T23:46:00",
+        "2025-12-25T22:10:00",
+        "2025-12-25T20:24:00",
+        "2025-12-25T18:46:00",
+        "2025-12-25T17:03:00",
+        "2025-12-25T15:26:00",
+        "2025-12-25T13:38:00",
+        "2025-12-25T11:52:00",
+        "2025-12-25T10:18:00",
+        "2025-12-25T08:43:00",
+        "2025-12-25T07:00:00",
+        "2025-12-25T05:17:00",
+        "2025-12-25T03:33:00",
+        "2025-12-25T01:45:00",
+        "2025-12-24T23:58:00",
+        "2025-12-24T22:23:00",
+        "2025-12-24T20:48:00"
+       ]
+      }
+     }
+    },
+    "CTX-W003": {
+     "zustand": {
+      "GelesenAm": "2025-12-26T09:02:00",
+      "Laufwerke": [
+       {
+        "Buchstabe": "C:",
+        "GroesseMB": 130048,
+        "FreiMB": 3891
+       },
+       {
+        "Buchstabe": "D:",
+        "GroesseMB": 40960,
+        "FreiMB": 21300
+       }
+      ],
+      "Auslagerung": [
+       {
+        "Laufwerk": "D:",
+        "Fest": true,
+        "GroesseMB": 16384,
+        "HoechstMB": 15700
+       }
+      ]
+     },
+     "version": {
+      "Updates": [
+       "KB9900001"
+      ]
+     },
+     "ereignis": {
+      "Protokolle": [
+       {
+        "Name": "Application",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-17T08:00:00",
+        "TageGelesen": 9
+       },
+       {
+        "Name": "System",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-01T08:00:00",
+        "TageGelesen": 14
+       }
+      ],
+      "LetzterStart": "2025-12-17T03:10:00",
+      "Bis": "2025-12-26T09:00:00",
+      "Addins": [
+       {
+        "Datei": "beispiel-addin.dll",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG"
+       }
+      ],
+      "Gruppen": [
+       {
+        "Quelle": "Outlook",
+        "Id": 45,
+        "Stufe": "Information",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 40,
+        "Erste": "2025-12-14T07:58:00",
+        "Letzte": "2025-12-24T07:41:00"
+       },
+       {
+        "Quelle": "Application Error",
+        "Id": 1000,
+        "Stufe": "Fehler",
+        "Programm": "OUTLOOK.EXE",
+        "Modul": "beispiel-addin.dll",
+        "Code": "0xC0000005",
+        "Textklasse": "",
+        "Anzahl": 5,
+        "AnzahlBenutzer": 3,
+        "Erste": "2025-12-17T15:19:00",
+        "Letzte": "2025-12-24T09:12:00",
+        "Zeitpunkte": [
+         "2025-12-24T09:12:00",
+         "2025-12-22T14:37:00",
+         "2025-12-21T10:03:00",
+         "2025-12-18T08:41:00",
+         "2025-12-17T15:19:00"
+        ],
+        "ProgrammVersion": "16.0.99999.10001",
+        "ModulVersion": "3.1.0"
+       }
+      ],
+      "Weitere": [
+       {
+        "Quelle": "Microsoft-Windows-DistributedCOM",
+        "Id": 10016,
+        "Protokoll": "System",
+        "Stufe": "Warnung",
+        "Anzahl": 58,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-26T08:12:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:12:00",
+         "2025-12-26T06:32:00",
+         "2025-12-26T04:54:00",
+         "2025-12-26T03:10:00",
+         "2025-12-26T01:28:00",
+         "2025-12-25T23:52:00",
+         "2025-12-25T22:10:00",
+         "2025-12-25T20:31:00",
+         "2025-12-25T18:50:00",
+         "2025-12-25T17:13:00",
+         "2025-12-25T15:34:00",
+         "2025-12-25T13:55:00",
+         "2025-12-25T12:14:00",
+         "2025-12-25T10:34:00",
+         "2025-12-25T08:53:00",
+         "2025-12-25T07:13:00",
+         "2025-12-25T05:36:00",
+         "2025-12-25T03:49:00",
+         "2025-12-25T02:14:00",
+         "2025-12-25T00:32:00"
+        ]
+       }
+      ]
+     }
+    },
+    "CTX-W004": {
+     "verbindung": {
+      "Ziele": [
+       {
+        "Art": "Controller",
+        "Name": "CTX-DDC01",
+        "Standort": null,
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 80,
+          "Erreichbar": true,
+          "Millisekunden": 1.1
+         }
+        ]
+       },
+       {
+        "Art": "Controller",
+        "Name": "CTX-DDC02",
+        "Standort": null,
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 80,
+          "Erreichbar": false,
+          "Millisekunden": null
+         }
+        ]
+       },
+       {
+        "Art": "Domaene",
+        "Name": "DC01",
+        "Standort": "Bern",
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 88,
+          "Erreichbar": true,
+          "Millisekunden": 0.9
+         },
+         {
+          "Port": 389,
+          "Erreichbar": true,
+          "Millisekunden": 1.1
+         },
+         {
+          "Port": 3268,
+          "Erreichbar": true,
+          "Millisekunden": 1.0
+         }
+        ]
+       },
+       {
+        "Art": "Profil",
+        "Name": "ABLAGE.EXAMPLE",
+        "Standort": null,
+        "Grund": "",
+        "Ports": [
+         {
+          "Port": 445,
+          "Erreichbar": true,
+          "Millisekunden": 1.4
+         }
+        ]
+       }
+      ]
+     },
+     "version": {
+      "FSLogix": "9.9.100",
+      "Programme": [
+       {
+        "Name": "Citrix Virtual Apps and Desktops 7 2203 LTSR - Virtual Delivery Agent",
+        "Version": "2203.0.4000.4300",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Microsoft Edge",
+        "Version": "143.0.0.1",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Browser",
+        "Version": "143.0.30",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Viewer",
+        "Version": "7.1.0",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Packer",
+        "Version": "4.1.0",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Fachanwendung",
+        "Version": "12.3",
+        "Hersteller": "Beispiel",
+        "Bit32": false
+       },
+       {
+        "Name": "Beispiel Archiv",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG",
+        "Bit32": false,
+        "InstalliertAm": "2025-12-14"
+       }
+      ]
+     },
+     "defender": {
+      "Einstellungen": {
+       "LowThreatDefaultAction": 0,
+       "ModerateThreatDefaultAction": 0,
+       "HighThreatDefaultAction": 0,
+       "SevereThreatDefaultAction": 0,
+       "MAPSReporting": 0,
+       "ExclusionPath": [
+        "C:\\Temp"
+       ],
+       "ExclusionExtension": [],
+       "ExclusionProcess": [],
+       "RandomizeScheduleTaskTimes": false,
+       "DisableBehaviorMonitoring": false,
+       "DisableIOAVProtection": false,
+       "DisableScriptScanning": false,
+       "PUAProtection": 1,
+       "EnableNetworkProtection": 2,
+       "AllowNetworkProtectionOnWinServer": true,
+       "CloudBlockLevel": 2,
+       "SubmitSamplesConsent": 1,
+       "DisableBlockAtFirstSeen": false,
+       "CheckForSignaturesBeforeRunningScan": true,
+       "ScanAvgCPULoadFactor": 50,
+       "DisableArchiveScanning": false,
+       "AttackSurfaceReductionRules_Ids": [
+        "56a863a9-875e-4185-98a7-b882c64b5ce5"
+       ],
+       "AttackSurfaceReductionRules_Actions": [
+        1
+       ]
+      }
+     },
+     "ereignis": {
+      "Protokolle": [
+       {
+        "Name": "Application",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-01T08:00:00",
+        "TageGelesen": 14
+       },
+       {
+        "Name": "System",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-12-01T08:00:00",
+        "TageGelesen": 14
+       }
+      ],
+      "Bis": "2025-12-26T09:00:00",
+      "Addins": [
+       {
+        "Datei": "beispiel-addin.dll",
+        "Version": "3.1.0",
+        "Hersteller": "Beispiel Software AG"
+       }
+      ],
+      "Gruppen": [
+       {
+        "Quelle": "Outlook",
+        "Id": 45,
+        "Stufe": "Information",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 40,
+        "Erste": "2025-12-14T07:58:00",
+        "Letzte": "2025-12-24T07:41:00"
+       },
+       {
+        "Quelle": "Application Error",
+        "Id": 1000,
+        "Stufe": "Fehler",
+        "Programm": "OUTLOOK.EXE",
+        "Modul": "beispiel-addin.dll",
+        "Code": "0xC0000005",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "AnzahlBenutzer": 2,
+        "Erste": "2025-12-16T10:50:00",
+        "Letzte": "2025-12-23T11:08:00",
+        "Zeitpunkte": [
+         "2025-12-23T11:08:00",
+         "2025-12-21T16:22:00",
+         "2025-12-16T10:50:00"
+        ],
+        "ProgrammVersion": "16.0.99999.10001",
+        "ModulVersion": "3.1.0"
+       },
+       {
+        "Quelle": "Outlook",
+        "Id": 59,
+        "Stufe": "Warnung",
+        "Programm": "Beispiel.Addin",
+        "Name": "Beispiel Archiv",
+        "Datei": "beispiel-addin.dll",
+        "Grund": "Absturz",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-21T16:23:00",
+        "Letzte": "2025-12-21T16:23:00",
+        "Zeitpunkte": [
+         "2025-12-21T16:23:00"
+        ]
+       },
+       {
+        "Quelle": "EventLog",
+        "Id": 6005,
+        "Stufe": "Information",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:10:00",
+        "Letzte": "2025-12-24T03:10:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:10:00",
+         "2025-12-21T03:10:00",
+         "2025-12-18T03:10:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Id": 41,
+        "Stufe": "Kritisch",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0x0000009F",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-17T09:40:00",
+        "Letzte": "2025-12-23T14:05:00",
+        "Zeitpunkte": [
+         "2025-12-23T14:05:00",
+         "2025-12-17T09:40:00"
+        ],
+        "Grund": "Bluescreen",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "EventLog",
+        "Id": 6008,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-17T09:41:00",
+        "Letzte": "2025-12-23T14:06:00",
+        "Zeitpunkte": [
+         "2025-12-23T14:06:00",
+         "2025-12-17T09:41:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-WER-SystemErrorReporting",
+        "Id": 1001,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0x0000009F",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-17T09:42:00",
+        "Letzte": "2025-12-23T14:07:00",
+        "Zeitpunkte": [
+         "2025-12-23T14:07:00",
+         "2025-12-17T09:42:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7000,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Druck",
+        "Modul": "",
+        "Code": "1069",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:10:40",
+        "Letzte": "2025-12-24T03:10:40",
+        "Zeitpunkte": [
+         "2025-12-24T03:10:40",
+         "2025-12-21T03:10:40",
+         "2025-12-18T03:10:40"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7000,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Archiv",
+        "Modul": "",
+        "Code": "1053",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Erste": "2025-12-24T03:10:50",
+        "Letzte": "2025-12-24T03:10:50",
+        "Zeitpunkte": [
+         "2025-12-24T03:10:50"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "NETLOGON",
+        "Id": 5719,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0xC000005E",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:11:00",
+        "Letzte": "2025-12-24T03:11:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:11:00",
+         "2025-12-21T03:11:00",
+         "2025-12-18T03:11:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-GroupPolicy",
+        "Id": 1129,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "1222",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Erste": "2025-12-18T03:12:00",
+        "Letzte": "2025-12-21T03:12:00",
+        "Zeitpunkte": [
+         "2025-12-21T03:12:00",
+         "2025-12-18T03:12:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Citrix Desktop Service",
+        "Id": 1022,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 3,
+        "Erste": "2025-12-18T03:13:00",
+        "Letzte": "2025-12-24T03:13:00",
+        "Zeitpunkte": [
+         "2025-12-24T03:13:00",
+         "2025-12-21T03:13:00",
+         "2025-12-18T03:13:00"
+        ],
+        "Grund": "",
+        "Name": "",
+        "Einstufung": ""
+       },
+       {
+        "Quelle": "Service Control Manager",
+        "Id": 7034,
+        "Stufe": "Fehler",
+        "Programm": "Beispieldienst Scan",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 20,
+        "Grund": "",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-24T23:59:00",
+        "Letzte": "2025-12-26T07:59:00",
+        "Zeitpunkte": [
+         "2025-12-26T07:59:00",
+         "2025-12-26T06:17:00",
+         "2025-12-26T04:44:00",
+         "2025-12-26T03:07:00",
+         "2025-12-26T01:21:00",
+         "2025-12-25T23:37:00",
+         "2025-12-25T21:54:00",
+         "2025-12-25T20:17:00",
+         "2025-12-25T18:43:00",
+         "2025-12-25T16:56:00",
+         "2025-12-25T15:11:00",
+         "2025-12-25T13:34:00",
+         "2025-12-25T11:41:00",
+         "2025-12-25T09:56:00",
+         "2025-12-25T08:20:00",
+         "2025-12-25T06:32:00",
+         "2025-12-25T04:47:00",
+         "2025-12-25T03:13:00",
+         "2025-12-25T01:34:00",
+         "2025-12-24T23:59:00"
+        ]
+       },
+       {
+        "Quelle": "Group Policy Drive Maps",
+        "Id": 4098,
+        "Stufe": "Warnung",
+        "Programm": "Drive Maps",
+        "Modul": "",
+        "Code": "0x80070005",
+        "Textklasse": "",
+        "Anzahl": 9,
+        "Grund": "Benutzer",
+        "Name": "Muster Laufwerke",
+        "Einstufung": "",
+        "AnzahlBenutzer": 9,
+        "Erste": "2025-12-19T07:43:00",
+        "Letzte": "2025-12-23T07:49:00",
+        "Zeitpunkte": [
+         "2025-12-23T07:49:00",
+         "2025-12-22T08:20:00",
+         "2025-12-22T07:45:00",
+         "2025-12-21T07:42:00",
+         "2025-12-20T08:16:00",
+         "2025-12-20T07:51:00",
+         "2025-12-20T07:48:00",
+         "2025-12-19T08:21:00",
+         "2025-12-19T07:43:00"
+        ]
+       }
+      ],
+      "Weitere": [
+       {
+        "Quelle": "Microsoft-Windows-DistributedCOM",
+        "Id": 10016,
+        "Protokoll": "System",
+        "Stufe": "Warnung",
+        "Anzahl": 101,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-26T08:12:00",
+        "Zeitpunkte": [
+         "2025-12-26T08:12:00",
+         "2025-12-26T06:35:00",
+         "2025-12-26T04:53:00",
+         "2025-12-26T03:10:00",
+         "2025-12-26T01:34:00",
+         "2025-12-25T23:52:00",
+         "2025-12-25T22:11:00",
+         "2025-12-25T20:31:00",
+         "2025-12-25T18:49:00",
+         "2025-12-25T17:15:00",
+         "2025-12-25T15:35:00",
+         "2025-12-25T13:49:00",
+         "2025-12-25T12:09:00",
+         "2025-12-25T10:29:00",
+         "2025-12-25T08:49:00",
+         "2025-12-25T07:12:00",
+         "2025-12-25T05:35:00",
+         "2025-12-25T03:54:00",
+         "2025-12-25T02:15:00",
+         "2025-12-25T00:31:00"
+        ]
+       },
+       {
+        "Quelle": "Beispiel-Fachanwendung",
+        "Id": 300,
+        "Protokoll": "Application",
+        "Stufe": "Fehler",
+        "Anzahl": 4,
+        "Erste": "2025-12-17T08:20:00",
+        "Letzte": "2025-12-22T09:40:00"
+       }
+      ],
+      "Richtlinienlaeufe": {
+       "Gelesen": true,
+       "Grund": "",
+       "AeltesterEintrag": "2025-12-24T20:30:00",
+       "Zeitpunkte": [
+        "2025-12-26T07:58:00",
+        "2025-12-26T06:16:00",
+        "2025-12-26T04:43:00",
+        "2025-12-26T03:06:00",
+        "2025-12-26T01:20:00",
+        "2025-12-25T23:36:00",
+        "2025-12-25T21:53:00",
+        "2025-12-25T20:16:00",
+        "2025-12-25T18:42:00",
+        "2025-12-25T16:55:00",
+        "2025-12-25T15:10:00",
+        "2025-12-25T13:25:00",
+        "2025-12-25T11:40:00",
+        "2025-12-25T09:55:00",
+        "2025-12-25T08:19:00",
+        "2025-12-25T06:31:00",
+        "2025-12-25T04:46:00",
+        "2025-12-25T03:12:00",
+        "2025-12-25T01:33:00",
+        "2025-12-24T23:58:00",
+        "2025-12-24T22:19:00",
+        "2025-12-24T20:32:00"
+       ]
+      }
+     }
+    }
+   }
+  },
+  {
+   "Modus": "Verwaltungsserver",
+   "Beginn": "2025-12-26T09:30:00",
+   "Rolle": "Server",
+   "Systeme": [
+    "DC01",
+    "FILES01",
+    "PRINT01"
+   ],
+   "Bereiche": {
+    "defender": {
+     "Daten": {
+      "Herkunft": {
+       "Richtlinie": [],
+       "Mdm": [],
+       "AusschluesseRichtlinie": [],
+       "AusschluesseMdm": []
+      },
+      "Zustand": {
+       "AMRunningMode": "Normal",
+       "RealTimeProtectionEnabled": true,
+       "IsTamperProtected": true,
+       "AntivirusSignatureAge": 0
+      },
+      "Einstellungen": {
+       "LowThreatDefaultAction": 0,
+       "ModerateThreatDefaultAction": 0,
+       "HighThreatDefaultAction": 0,
+       "SevereThreatDefaultAction": 0,
+       "MAPSReporting": 2,
+       "ExclusionPath": [],
+       "ExclusionExtension": [],
+       "ExclusionProcess": [],
+       "RandomizeScheduleTaskTimes": true,
+       "DisableBehaviorMonitoring": false,
+       "DisableIOAVProtection": false,
+       "DisableScriptScanning": false,
+       "PUAProtection": 1,
+       "EnableNetworkProtection": 1,
+       "AllowNetworkProtectionOnWinServer": true,
+       "CloudBlockLevel": 2,
+       "SubmitSamplesConsent": 1,
+       "DisableBlockAtFirstSeen": false,
+       "CheckForSignaturesBeforeRunningScan": true,
+       "ScanAvgCPULoadFactor": 50,
+       "DisableArchiveScanning": false,
+       "AttackSurfaceReductionRules_Ids": [
+        "56a863a9-875e-4185-98a7-b882c64b5ce5"
+       ],
+       "AttackSurfaceReductionRules_Actions": [
+        1
+       ]
+      }
+     }
+    },
+    "version": {
+     "Daten": {
+      "FSLogix": null,
+      "CitrixVDA": null,
+      "TeamsInstalliert": false,
+      "Windows": {
+       "ProductName": "Windows Server 2022 Standard",
+       "DisplayVersion": "21H2",
+       "Build": "10.0.20348.1",
+       "InstallationType": "Server"
+      },
+      "Office": {},
+      "Programme": [],
+      "Updates": [
+       "KB9900001",
+       "KB9900002"
+      ],
+      "Geraet": {
+       "InDomaene": true,
+       "InEntra": false
+      }
+     }
+    },
+    "zustand": {
+     "Daten": {
+      "Richtlinien": [
+       "11111111-0000-0000-0000-000000000004"
+      ],
+      "GelesenAm": "2025-12-26T09:31:00",
+      "Systemlaufwerk": "C:",
+      "Laufwerke": [
+       {
+        "Buchstabe": "C:",
+        "GroesseMB": 102400,
+        "FreiMB": 48128
+       }
+      ],
+      "Neustart": {
+       "Aussteht": false,
+       "Gruende": []
+      },
+      "Uhr": {
+       "AbweichungSekunden": 2
+      },
+      "Auslagerung": [
+       {
+        "Laufwerk": "C:",
+        "Fest": true,
+        "GroesseMB": 16384,
+        "HoechstMB": 2100
+       }
+      ],
+      "ArbeitsspeicherMB": 32767
+     }
+    },
+    "absicherung": {
+     "Daten": {
+      "InDomaene": true,
+      "Domaenencontroller": false,
+      "SmbServer": {
+       "Smb1": false,
+       "Signatur": false
+      },
+      "Smb1Teil": false,
+      "SmbClient": {
+       "Signatur": false
+      },
+      "LmStufe": null,
+      "Firewall": {
+       "Domain": true,
+       "Private": true,
+       "Public": true
+      },
+      "Laps": "Active Directory"
+     }
+    },
+    "zertifikate": {
+     "Daten": {
+      "Zertifikate": []
+     }
+    },
+    "ereignis": {
+     "Daten": {
+      "TageGewaehlt": 14,
+      "LetzterStart": "2025-12-23T14:05:00",
+      "Protokolle": [
+       {
+        "Name": "System",
+        "Lesbar": true,
+        "Grund": "",
+        "AeltesterEintrag": "2025-11-02T08:00:00",
+        "TageGelesen": 14
+       }
+      ],
+      "Quellen": [
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Protokoll": "System",
+        "Ids": [
+         41
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "EventLog",
+        "Protokoll": "System",
+        "Ids": [
+         6005,
+         6008
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-WER-SystemErrorReporting",
+        "Protokoll": "System",
+        "Ids": [
+         1001
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       },
+       {
+        "Quelle": "Microsoft-Windows-Resource-Exhaustion-Detector",
+        "Protokoll": "System",
+        "Ids": [
+         2004
+        ],
+        "Gelesen": true,
+        "Grund": ""
+       }
+      ],
+      "Gruppen": [],
+      "Weitere": []
+     }
+    }
+   },
+   "Anders": {
+    "DC01": {
+     "absicherung": {
+      "Domaenencontroller": true,
+      "SmbServer": {
+       "Smb1": false,
+       "Signatur": true
+      },
+      "Laps": "Nicht eingerichtet",
+      "Ldap": {
+       "Erzwungen": null,
+       "Integritaet": 1,
+       "Kanalbindung": null
+      },
+      "Druckdienst": "Läuft"
+     }
+    },
+    "FILES01": {
+     "absicherung": {
+      "SmbServer": {
+       "Smb1": true,
+       "Signatur": false
+      },
+      "Smb1Teil": true,
+      "Firewall": {
+       "Domain": false,
+       "Private": true,
+       "Public": true
+      },
+      "Laps": "Nicht eingerichtet"
+     },
+     "ereignis": {
+      "Gruppen": [
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Id": 41,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0x0000009F",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Grund": "Bluescreen",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-17T09:40:00",
+        "Letzte": "2025-12-23T14:05:00",
+        "Zeitpunkte": [
+         "2025-12-23T14:05:00",
+         "2025-12-17T09:40:00"
+        ]
+       },
+       {
+        "Quelle": "Microsoft-Windows-WER-SystemErrorReporting",
+        "Id": 1001,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "0x0000009F",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Grund": "",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-17T09:41:00",
+        "Letzte": "2025-12-23T14:06:00",
+        "Zeitpunkte": [
+         "2025-12-23T14:06:00",
+         "2025-12-17T09:41:00"
+        ]
+       }
+      ]
+     },
+     "defender": {
+      "Einstellungen": {
+       "LowThreatDefaultAction": 0,
+       "ModerateThreatDefaultAction": 0,
+       "HighThreatDefaultAction": 0,
+       "SevereThreatDefaultAction": 0,
+       "MAPSReporting": 0,
+       "ExclusionPath": [
+        "C:\\Temp"
+       ],
+       "ExclusionExtension": [],
+       "ExclusionProcess": [],
+       "RandomizeScheduleTaskTimes": true,
+       "DisableBehaviorMonitoring": false,
+       "DisableIOAVProtection": false,
+       "DisableScriptScanning": false,
+       "PUAProtection": 1,
+       "EnableNetworkProtection": 1,
+       "AllowNetworkProtectionOnWinServer": true,
+       "CloudBlockLevel": 2,
+       "SubmitSamplesConsent": 1,
+       "DisableBlockAtFirstSeen": false,
+       "CheckForSignaturesBeforeRunningScan": true,
+       "ScanAvgCPULoadFactor": 50,
+       "DisableArchiveScanning": false,
+       "AttackSurfaceReductionRules_Ids": [
+        "56a863a9-875e-4185-98a7-b882c64b5ce5"
+       ],
+       "AttackSurfaceReductionRules_Actions": [
+        1
+       ]
+      }
+     },
+     "zertifikate": {
+      "Zertifikate": [
+       {
+        "Name": "files01.muster.example",
+        "Herausgeber": "Muster Issuing CA",
+        "GueltigBis": "2026-02-14T12:00:00",
+        "Zwecke": [
+         "1.3.6.1.5.5.7.3.1"
+        ],
+        "SelbstSigniert": false
+       }
+      ]
+     }
+    },
+    "PRINT01": {
+     "absicherung": {
+      "LmStufe": 1,
+      "Laps": "Alte Fassung"
+     },
+     "zustand": {
+      "Uhr": {
+       "AbweichungSekunden": -73
+      }
+     },
+     "ereignis": {
+      "LetzterStart": "2025-12-22T07:31:00",
+      "Gruppen": [
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Id": 41,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Grund": "Einschaltknopf",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-22T07:31:00",
+        "Letzte": "2025-12-22T07:31:00",
+        "Zeitpunkte": [
+         "2025-12-22T07:31:00"
+        ]
+       },
+       {
+        "Quelle": "Microsoft-Windows-Kernel-Power",
+        "Id": 41,
+        "Stufe": "Fehler",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 1,
+        "Grund": "keine Angabe",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-20T21:47:00",
+        "Letzte": "2025-12-20T21:47:00",
+        "Zeitpunkte": [
+         "2025-12-20T21:47:00"
+        ]
+       },
+       {
+        "Quelle": "Microsoft-Windows-Resource-Exhaustion-Detector",
+        "Id": 2004,
+        "Stufe": "Warnung",
+        "Programm": "",
+        "Modul": "",
+        "Code": "",
+        "Textklasse": "",
+        "Anzahl": 2,
+        "Grund": "",
+        "Name": "",
+        "Einstufung": "",
+        "Erste": "2025-12-22T07:09:00",
+        "Letzte": "2025-12-22T07:24:00",
+        "Zeitpunkte": [
+         "2025-12-22T07:24:00",
+         "2025-12-22T07:09:00"
+        ]
+       }
+      ],
+      "Weitere": [
+       {
+        "Quelle": "Microsoft-Windows-PrintService",
+        "Id": 372,
+        "Protokoll": "System",
+        "Stufe": "Fehler",
+        "Anzahl": 6,
+        "Letzte": "2025-12-24T10:15:00"
+       }
+      ]
+     },
+     "version": {
+      "Windows": {
+       "ProductName": "Windows Server 2016 Standard",
+       "DisplayVersion": "1607",
+       "Build": "10.0.14393.1",
+       "InstallationType": "Server"
+      }
+     }
+    }
+   }
+  },
+  {
+   "Modus": "Verwaltungsserver",
+   "Beginn": "2025-12-26T09:20:00",
+   "Systeme": [
+    "MGMT-01"
+   ],
+   "Bereiche": {
+    "ad": {
+     "Daten": {
+      "Domaene": "muster.example",
+      "KrbtgtTage": 547,
+      "Computerkontingent": 10,
+      "GastAktiv": true,
+      "Mindestlaenge": 8,
+      "Gruppen": {
+       "OrganisationsAdmins": {
+        "Anzahl": 1,
+        "Namen": [
+         "a.beispiel.adm"
+        ]
+       },
+       "SchemaAdmins": {
+        "Anzahl": 0,
+        "Namen": []
+       },
+       "DomaenenAdmins": {
+        "Anzahl": 4,
+        "Namen": [
+         "a.beispiel.adm",
+         "b.beispiel.adm",
+         "svc-backup-muster",
+         "svc-sql-muster"
+        ]
+       },
+       "Operatoren": {
+        "Anzahl": 1,
+        "Namen": [
+         "svc-backup-muster (Sicherungs-Operatoren)"
+        ]
+       }
+      },
+      "Konten": {
+       "Delegierung": {
+        "Anzahl": 1,
+        "Namen": [
+         "WEB-01$"
+        ]
+       },
+       "OhneVorauthentifizierung": {
+        "Anzahl": 0,
+        "Namen": []
+       },
+       "OhneSicheresKennwort": {
+        "Anzahl": 0,
+        "Namen": []
+       },
+       "Spn": {
+        "Anzahl": 3,
+        "Namen": [
+         "a.beispiel.adm",
+         "svc-backup-muster",
+         "svc-sql-muster"
+        ]
+       },
+       "Delegierbar": {
+        "Anzahl": 4,
+        "Namen": [
+         "a.beispiel.adm",
+         "b.beispiel.adm",
+         "svc-backup-muster",
+         "svc-sql-muster"
+        ]
+       },
+       "Unbenutzt": {
+        "Anzahl": 24,
+        "Namen": [
+         "azubi-2024",
+         "b.beispiel",
+         "c.beispiel",
+         "d.beispiel",
+         "dienst-alt",
+         "e.beispiel",
+         "extern-01",
+         "extern-02",
+         "extern-03",
+         "f.beispiel",
+         "g.beispiel",
+         "h.beispiel",
+         "i.beispiel",
+         "k.beispiel",
+         "l.beispiel",
+         "praktikum-1",
+         "praktikum-2",
+         "scan-lager",
+         "schulung-01",
+         "schulung-02",
+         "schulung-03",
+         "schulung-04",
+         "svc-fax-muster",
+         "test-01"
+        ]
+       }
+      },
+      "Richtlinien": {
+       "Kennwort": {
+        "Anzahl": 1,
+        "Namen": [
+         "Muster lokale Administratoren"
+        ]
+       }
+      }
+     }
+    },
+    "gpo": {
+     "Daten": {
+      "Richtlinien": [
+       {
+        "Id": "11111111-0000-0000-0000-000000000001",
+        "Name": "Muster Worker Basis",
+        "Werte": [
+         "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths",
+         "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\PUAProtection"
+        ]
+       },
+       {
+        "Id": "11111111-0000-0000-0000-000000000002",
+        "Name": "Muster Profile",
+        "Werte": [
+         "SOFTWARE\\FSLogix\\Profiles\\VolumeType"
+        ]
+       },
+       {
+        "Id": "11111111-0000-0000-0000-000000000003",
+        "Name": "Muster Worker Test",
+        "Werte": [
+         "SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Exclusions\\Paths"
+        ]
+       }
+      ],
+      "Lueckenhaft": false
+     }
+    }
+   }
+  },
+  {
+   "Modus": "EntraId",
+   "Beginn": "2025-12-26T09:40:00",
+   "Systeme": [
+    "Mandant"
+   ],
+   "Bereiche": {
+    "entra": {
+     "Daten": {
+      "MandantId": "00000000-0000-0000-0000-000000000000",
+      "Modul": "2.30.0",
+      "Sicherheitsstandards": false,
+      "Richtlinien": [
+       {
+        "Name": "MFA für alle Benutzer",
+        "Zustand": "enabled",
+        "Alle": true,
+        "Rollen": [],
+        "OhneRollen": [],
+        "Benutzer": 0,
+        "Gruppen": 0,
+        "Gaeste": false,
+        "OhneBenutzer": 2,
+        "OhneGruppen": 1,
+        "OhneGaeste": false,
+        "AlleAnwendungen": true,
+        "OhneAnwendungen": 0,
+        "Programme": [
+         "all"
+        ],
+        "Verfahren": [],
+        "Bedingungen": [],
+        "Verknuepfung": "OR",
+        "Verlangt": [
+         "mfa"
+        ],
+        "Staerke": false
+       },
+       {
+        "Name": "Gerätecode sperren",
+        "Zustand": "enabledForReportingButNotEnforced",
+        "Alle": true,
+        "Rollen": [],
+        "OhneRollen": [],
+        "Benutzer": 0,
+        "Gruppen": 0,
+        "Gaeste": false,
+        "OhneBenutzer": 0,
+        "OhneGruppen": 0,
+        "OhneGaeste": false,
+        "AlleAnwendungen": true,
+        "OhneAnwendungen": 0,
+        "Programme": [
+         "all"
+        ],
+        "Verfahren": [
+         "deviceCodeFlow"
+        ],
+        "Bedingungen": [],
+        "Verknuepfung": "OR",
+        "Verlangt": [
+         "block"
+        ],
+        "Staerke": false
+       },
+       {
+        "Name": "Alte Protokolle sperren",
+        "Zustand": "enabled",
+        "Alle": true,
+        "Rollen": [],
+        "OhneRollen": [],
+        "Benutzer": 0,
+        "Gruppen": 0,
+        "Gaeste": false,
+        "OhneBenutzer": 0,
+        "OhneGruppen": 0,
+        "OhneGaeste": false,
+        "AlleAnwendungen": false,
+        "OhneAnwendungen": 0,
+        "Programme": [
+         "exchangeActiveSync",
+         "other"
+        ],
+        "Verfahren": [],
+        "Bedingungen": [],
+        "Verknuepfung": "OR",
+        "Verlangt": [
+         "block"
+        ],
+        "Staerke": false
+       }
+      ],
+      "Sms": true,
+      "Anruf": false,
+      "Umstellung": "migrationComplete",
+      "AppsRegistrieren": true,
+      "MandantenErstellen": false,
+      "Zustimmung": [
+       "ManagePermissionGrantsForSelf.microsoft-user-default-low"
+      ],
+      "Einladen": "everyone",
+      "Gastrolle": "10dae51f-b6af-4016-8d66-8c2a99b929b3"
+     }
+    },
+    "entra-anwendungen": {
+     "Daten": {
+      "Gezaehlt": 9,
+      "Anwendungen": [
+       {
+        "Name": "Beispiel-Archiv",
+        "Geheimnisse": 0,
+        "ZertifikatTage": 730
+       },
+       {
+        "Name": "Beispiel-Lohn",
+        "Geheimnisse": 1,
+        "ZertifikatTage": null
+       },
+       {
+        "Name": "Beispiel-Portal",
+        "Geheimnisse": 2,
+        "ZertifikatTage": null
+       }
+      ]
+     }
+    },
+    "entra-rollen": {
+     "Daten": {
+      "AbrufbareGelesen": true,
+      "Zuweisungen": [
+       {
+        "Rolle": "729827e3-9c14-49f7-bb1b-9608f156bbb8",
+        "Art": "Anwendung",
+        "Name": "Beispiel-Benutzerverwaltung",
+        "Aktiv": null,
+        "Gast": null,
+        "Synchronisiert": null,
+        "Abrufbar": false,
+        "Mandantweit": true
+       },
+       {
+        "Rolle": "62e90394-69f5-4237-9190-012177145e10",
+        "Art": "Benutzer",
+        "Name": "notfall1@muster.example",
+        "Aktiv": true,
+        "Gast": false,
+        "Synchronisiert": false,
+        "Abrufbar": false,
+        "Mandantweit": true
+       },
+       {
+        "Rolle": "62e90394-69f5-4237-9190-012177145e10",
+        "Art": "Benutzer",
+        "Name": "a.beispiel.adm@muster.example",
+        "Aktiv": true,
+        "Gast": false,
+        "Synchronisiert": true,
+        "Abrufbar": false,
+        "Mandantweit": true
+       },
+       {
+        "Rolle": "62e90394-69f5-4237-9190-012177145e10",
+        "Art": "Benutzer",
+        "Name": "b.beispiel.adm@muster.example",
+        "Aktiv": true,
+        "Gast": false,
+        "Synchronisiert": true,
+        "Abrufbar": false,
+        "Mandantweit": true
+       },
+       {
+        "Rolle": "62e90394-69f5-4237-9190-012177145e10",
+        "Art": "Benutzer",
+        "Name": "c.beispiel.adm@muster.example",
+        "Aktiv": true,
+        "Gast": false,
+        "Synchronisiert": true,
+        "Abrufbar": false,
+        "Mandantweit": true
+       },
+       {
+        "Rolle": "62e90394-69f5-4237-9190-012177145e10",
+        "Art": "Benutzer",
+        "Name": "partner_dienstleister.example#EXT#@muster.example",
+        "Aktiv": true,
+        "Gast": true,
+        "Synchronisiert": false,
+        "Abrufbar": false,
+        "Mandantweit": true
+       },
+       {
+        "Rolle": "729827e3-9c14-49f7-bb1b-9608f156bbb8",
+        "Art": "Benutzer",
+        "Name": "Konto-1",
+        "Aktiv": true,
+        "Gast": false,
+        "Synchronisiert": false,
+        "Abrufbar": false,
+        "Mandantweit": true
+       }
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

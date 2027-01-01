@@ -31,7 +31,7 @@ Fertige Pakete gibt es mit der ersten Version unter [Releases](https://github.co
 
 Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.1:5090`. Sie ist nur vom eigenen Gerät aus erreichbar.
 
-- **Ausprobieren:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden, die echten Akten bleiben unberührt
+- **Ausprobieren:** Einstellungen, «Demo-Modus einschalten». Zeigt vier erfundene Kunden und das Assessment von einem davon aus dem Vorjahr, die echten Akten bleiben unberührt
 - **Beenden:** «App beenden» unten in der Seitenleiste
 - **Updates:** Einstellungen, «Updates». Sie kommen auf Klick von GitHub. Einrichtung für uns und Hinweis für den Mac: [docs/UPDATES.md](docs/UPDATES.md)
 - **Akten:** `akten.db` im Ordner `AssessmentAssistent`, unter Windows in `%LOCALAPPDATA%`, auf dem Mac in `~/Library/Application Support`. Sie bleiben, auch wenn die App entfernt wird
@@ -138,7 +138,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 
 | Reiter | Inhalt |
 |---|---|
-| Überblick | Fazit, nächster Schritt, wichtigste Aufgaben, Stand je Bereich |
+| Überblick | Fazit, nächster Schritt, wichtigste Aufgaben, Stand je Bereich, Vergleich mit einem früheren Assessment |
 | Befunde | Offene nach Aufgabe oder einzeln, dazu akzeptierte, erfüllte, nicht prüfbare und nicht gelesene. Suche und Filter nach Schwere, Bereich und System |
 | Systeme | Was gelesen ist und Verbindungen der Worker. Eine zweite Zeile führt zu Programmen, Ereignissen, Umgebung und Betrieb |
 | KI | Schlüssel, Zustimmungen, was sich analysieren oder erklären lässt, bisherige Übertragungen |
@@ -146,6 +146,12 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | Verwalten | Umbenennen, Importe, Akte weitergeben, Löschen |
 
 Akten aus früheren Versionen zeigen die Werte in Worten erst nach «Neu bewerten».
+
+### Vergleich mit dem letzten Assessment
+
+Der Überblick zeigt, was seit einer früheren Akte desselben Kunden behoben, neu oder unverändert ist. Ein Klick führt zur Liste mit der Anzahl betroffener Systeme damals und heute. «Behoben» steht nur da, wenn die Regel heute sicher erfüllt ist. Was sich nicht vergleichen lässt, steht mit dem Grund für sich: Die Regel gab es noch nicht, sie prüft heute anders, oder die betroffenen Systeme sind nicht beide Male gelesen.
+
+Dafür braucht jedes Assessment eine eigene Akte, zum Beispiel «Muster AG 2026» und «Muster AG 2027». Ein neues ZIP in derselben Akte ersetzt den alten Stand. Passt der Name, schlägt die App die neuste frühere Akte vor, sonst wählen Sie selbst. Der Vergleich ändert keine Akte und steht nicht im Bericht.
 
 ### Befunde und Aufgaben
 
