@@ -15,7 +15,7 @@ function praesentationsbereiche(bereiche) {
   const art = feld => feld === 'nichtPruefbar' && 'luecke';
   return h('section', { class: 'karte', 'aria-label': 'Bereiche' }, h('table', { class: 'zahlen' },
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Bereich'), Object.entries(spalten).map(([feld, t]) => h('th', { scope: 'col', class: art(feld) }, t)))),
-    h('tbody', null, bereiche.filter(z => z.zahlen).map(z => h('tr', null, h('th', { scope: 'row' }, BEREICH[z.bereich]),
+    h('tbody', null, bereiche.filter(z => z.zahlen && z.gelesen).map(z => h('tr', null, h('th', { scope: 'row' }, BEREICH[z.bereich]),
       Object.keys(spalten).map(feld => h('td', { class: art(feld) }, z.zahlen[feld])))))),
   Object.values(bereichsluecken(bereiche)).filter(Boolean).map(t => h('p', { class: 'leise klein meldung' }, t)));
 }
@@ -48,6 +48,8 @@ function beendePraesentation() {
   document.title = 'Präsentation';
   window.close();
 }
+
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('kopf').childElementCount) beendePraesentation(); });
 
 async function praesentiere() {
   const [, id, eigener] = location.hash.match(/^#(\d+)\/([\w-]+)$/) ?? [];

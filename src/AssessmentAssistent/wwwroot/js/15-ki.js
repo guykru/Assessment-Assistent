@@ -106,7 +106,7 @@ function kiListe(zeilen, sofort, alle) {
 
 function kiBefundliste(liste, akte, darf, ohneZustimmung) {
   const zeile = b => {
-    const ziel = ki => befundadresse(akte.id, { status: b.status, befund: b.regelId, ki });
+    const ziel = ki => befundadresse(akte.id, { befund: b.regelId, ki });
     const menge = b.moeglich ? `${b.anzahl}-mal auf ${anzahl(b.systeme, b.fuerServer ? 'Server' : 'Worker', b.fuerServer ? 'Servern' : 'Workern')}` : 'weicht nicht mehr ab';
     return h('div', { class: 'reihe' }, schwere(b.schwere), h('div', { class: 'dehnen' }, h('b', null, b.titel), h('p', { class: 'leise klein' }, [menge, b.akzeptiert && 'bewusst akzeptiert'].filter(Boolean).join(' · '))),
       b.analyseVom ? [h('span', { class: 'leise' }, `Analyse vom ${datum(b.analyseVom)}`), verweis('Ansehen', ziel('ansehen'), 'haupt')] : darf && verweis('Analysieren', ziel('vorschau')));

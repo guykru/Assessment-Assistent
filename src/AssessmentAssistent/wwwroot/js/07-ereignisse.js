@@ -5,8 +5,8 @@ const zahlfeld = wert => h('td', { class: 'zahl' }, wert);
 
 async function seiteEreignisse(_, id) {
   const [kopfdaten, e] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/ereignisse`)]);
-  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Ereignisse'), unterkopf(id, 'Ereignisse', e.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(e.datenVom)} · Regelstand ${e.regelstand}`)];
-  if (e.regelstand === null) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt ein gelesener Worker.'));
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Ereignisse'), unterkopf('Ereignisse', e.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(e.datenVom)} · Regelstand ${e.regelstand}`)];
+  if (e.regelstand === null) return h('div', null, kopf, ohneBewertung(kopfdaten));
   if (!e.zeitraeume.length && !e.server?.zeitraeume.length) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'In den importierten Daten sind keine Ereignisse. Lesen Sie die Worker mit der aktuellen Version des Sammlers neu ein.'));
   return h('div', null, kopf, e.zeitraeume.length > 0 && [zeitraeume(e.zeitraeume, 'Worker'), auffaellige(e, id), ohneRegel(e, akte)], e.server && serverabschnitt(e, id));
 }
@@ -83,11 +83,7 @@ function ohneRegel({ ohneRegel: liste, ki }, akte) {
 function zustimmung(ki, akte) {
   if (ki.demo) return h('p', { class: 'meldung' }, 'Im Demo-Modus sind KI-Hinweise gesperrt. Der gezeigte Hinweis ist ein erfundenes Beispiel.');
   if (!ki.schluesselVorhanden) return h('p', { class: 'meldung' }, 'Für KI-Hinweise fehlt der Schlüssel. ', h('a', { href: `#/akte/${akte.id}/ki` }, 'Schlüssel eintragen'));
-  const ort = h('div');
-  const frage = () => { ort.replaceChildren(zustimmungskasten(akte, zeige, () => ort.replaceChildren())); ort.querySelector('input').focus(); };
-  return h('div', null, h('div', { class: 'reihe meldung' }, ki.erlaubt
-    ? [h('span', null, 'Der Kunde hat KI-Hinweisen zugestimmt.'), knopf('Zustimmung ändern', frage)]
-    : [h('span', null, 'KI-Hinweise sind für diesen Kunden ausgeschaltet.'), knopf('Zustimmung bestätigen', frage)]), ort);
+  return h('p', { class: 'meldung' }, ki.erlaubt ? 'Der Kunde hat KI-Hinweisen zugestimmt. ' : 'KI-Hinweise sind für diesen Kunden ausgeschaltet. ', h('a', { href: `#/akte/${akte.id}/ki` }, 'Im Reiter «KI» ändern'));
 }
 
 function uebertragung(o, akte, schliesse) {
@@ -123,26 +119,10 @@ function hinweis(k, akte, offen) {
 
 /** Teil der Einstellungen */
 function bereichSchwellen(s) {
-  const ort = h('div');
-  const feld = (vor, wert, nach) => {
-    const eingabe = h('input', { type: 'number', min: 1, step: 1, value: wert });
-    return [eingabe, h('label', { class: 'zahlfeld' }, h('span', null, vor), eingabe, h('span', { class: 'leise' }, nach))];
-  };
-  const [worker, zeile1] = feld('Gleiches Ereignis auf mindestens', s.mindestensWorker, 'Workern');
-  const [mal, zeile2] = feld('oder insgesamt mindestens', s.mindestensAnzahl, 'Mal');
-  const [tage, zeile3] = feld('«Kein Ereignis» gilt ab', s.mindestensTage, 'gelesenen Tagen als erfüllt');
-  const speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
   return h('section', { class: 'karte schmal', 'aria-label': 'Schwellen für Ereignisse' }, h('h2', null, 'Schwellen für Ereignisse'),
     h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite. Bewertete Akten ändern sich erst mit «Neu bewerten».'),
-    h('form', { novalidate: true, submit: e => {
-      e.preventDefault();
-      versuche(ort, async () => {
-        const [w, m, t] = [worker, mal, tage].map(f => Number(f.value));
-        if (![w, m, t].every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
-        await api('einstellungen/schwellen', 'PUT', { mindestensWorker: w, mindestensAnzahl: m, mindestensTage: t });
-        ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
-      }, speichern);
-    } }, zeile1, zeile2, zeile3, h('div', { class: 'reihe meldung' }, speichern)), ort);
+    zahlenformular({ mindestensWorker: ['Gleiches Ereignis auf mindestens', s.mindestensWorker, 'Workern', 1000], mindestensAnzahl: ['oder insgesamt mindestens', s.mindestensAnzahl, 'Mal', 10000],
+      mindestensTage: ['«Kein Ereignis» gilt ab', s.mindestensTage, 'gelesenen Tagen als erfüllt', 30] }, werte => api('einstellungen/schwellen', 'PUT', werte)));
 }
 
 /** Teil der Einstellungen */

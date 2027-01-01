@@ -12,7 +12,7 @@ const fristtext = z => h('span', { class: z.frist !== 'Spaeter' && 'warnung' }, 
 
 async function seiteUmgebung(_, id) {
   const [kopfdaten, u] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/umgebung`)]);
-  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Umgebung'), unterkopf(id, 'Umgebung', u.worker > 0 && `${u.worker} Worker${u.server ? `, ${u.server} Server` : ''} · Daten vom ${datum(u.datenVom)}`)];
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Umgebung'), unterkopf('Umgebung', u.worker > 0 && `${u.worker} Worker${u.server ? `, ${u.server} Server` : ''} · Daten vom ${datum(u.datenVom)} · ${u.standHeute ? 'Termine mit Stand heute' : `Termine mit Stand ${datum(u.stichtag)}, Tag der Bewertung`}`)];
   if (!u.worker) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'Dafür fehlt ein gelesener Worker.'));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, zeichne);
   return h('div', null, kopf,
@@ -124,20 +124,9 @@ function umgebungskarte(u, id) {
 
 /** Teil der Einstellungen */
 function bereichGrenzwerte(g) {
-  const ort = h('div'), felder = {};
-  const zeile = (name, vor, nach) => h('label', { class: 'zahlfeld' }, h('span', null, vor), felder[name] = h('input', { type: 'number', min: 1, step: 1, value: g[name] }), h('span', { class: 'leise' }, nach));
-  const speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
   return h('section', { class: 'karte schmal', 'aria-label': 'Schwellen für Auswertungen' }, h('h2', null, 'Schwellen für Auswertungen'),
     h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite. Bewertete Akten ändern sich erst mit «Neu bewerten».'),
-    h('form', { novalidate: true, submit: e => {
-      e.preventDefault();
-      versuche(ort, async () => {
-        const werte = Object.fromEntries(Object.entries(felder).map(([n, f]) => [n, Number(f.value)]));
-        if (!Object.values(werte).every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
-        await api('einstellungen/grenzwerte', 'PUT', { ...g, ...werte });
-        ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
-      }, speichern);
-    } }, zeile('supportTage', 'Support-Ende: Vorwarnung ab', 'Tagen'), zeile('zertifikatTage', 'Zertifikate: Vorwarnung ab', 'Tagen'),
-      zeile('anmeldungSekunden', 'Anmeldung: auffällig ab', 'Sekunden'), zeile('auslastungProzent', 'CPU und Speicher: auffällig ab', 'Prozent'),
-      h('div', { class: 'reihe meldung' }, speichern)), ort);
+    zahlenformular({ supportTage: ['Support-Ende: Vorwarnung ab', g.supportTage, 'Tagen', 3650], zertifikatTage: ['Zertifikate: Vorwarnung ab', g.zertifikatTage, 'Tagen', 3650],
+      anmeldungSekunden: ['Anmeldung: auffällig ab', g.anmeldungSekunden, 'Sekunden', 3600], auslastungProzent: ['CPU und Speicher: auffällig ab', g.auslastungProzent, 'Prozent', 100] },
+    werte => api('einstellungen/grenzwerte', 'PUT', { ...g, ...werte })));
 }

@@ -40,8 +40,11 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
 
 const api = async (pfad, methode, inhalt) => (await anfrage(pfad, methode, inhalt)).json().catch(() => null);
 
-const STAND = { ImportOffen: 'Import offen', InBewertung: 'In Bewertung', BerichtBereit: 'Bericht bereit', Abgeschlossen: 'Abgeschlossen' };
+const STAND = { ImportOffen: 'Import offen', InBewertung: 'In Bewertung', BerichtBereit: 'Bereit für Bericht', Abgeschlossen: 'Abgeschlossen' };
 const STATUS = { Abweichend: 'Abweichend', Erfuellt: 'Erfüllt', NichtPruefbar: 'Nicht prüfbar', NichtAnwendbar: 'Nicht anwendbar' };
+/** Was eine Liste von Befunden zählt. Jeder Befund gehört zu genau einem. «Abweichend» heisst hier: offen. */
+const ERGEBNIS = { Abweichend: 'Offen', Akzeptiert: 'Akzeptiert', Erfuellt: 'Erfüllt', NichtPruefbar: 'Nicht prüfbar', NichtGelesen: 'Nicht gelesen', NichtAnwendbar: 'Nicht anwendbar' };
+const ergebnis = x => x.status === 'Abweichend' && x.akzeptiert ? 'Akzeptiert' : x.nichtGelesen ? 'NichtGelesen' : x.status;
 const SCHWERE = { Hoch: 'hoch', Mittel: 'mittel', Tief: 'tief' };
 const RANG = Object.keys(SCHWERE);
 const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', zustand: 'Zustand', verbindung: 'Verbindungen', programm: 'Programme', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
@@ -110,17 +113,31 @@ async function versuche(ort, tun, gedrueckt) {
   if (gedrueckt) gedrueckt.disabled = true;
   try { await tun(); }
   catch (e) { ort.replaceChildren(fehlertext(e.message)); }
-  finally { if (gedrueckt) gedrueckt.disabled = false; }
+  finally {
+    if (gedrueckt) gedrueckt.disabled = false;
+    // Ein gesperrter Knopf verliert den Fokus
+    if (gedrueckt?.isConnected && document.activeElement === document.body) gedrueckt.focus();
+  }
+}
+
+/** Meldet kurz, was geschehen ist, auch wenn sich die Seite danach neu zeichnet. */
+function melde(...inhalt) {
+  const ort = document.getElementById('nachricht'), text = h('p', null, inhalt);
+  ort.style.top = `${document.getElementById('band').offsetHeight + 14}px`; // Das Band der Demo bleibt bedienbar
+  ort.replaceChildren(text);
+  setTimeout(() => text.remove(), 8000);
 }
 
 /** Statt der Befunde, wenn keine Abweichung offen ist. War nichts lesbar, ist das kein gutes Ergebnis. */
-const ohneBefund = zahlen => zahlen.some(z => z && z.hoch + z.mittel + z.tief + z.erfuellt > 0) ? 'Keine offenen Abweichungen.' : 'Es liess sich nichts prüfen.';
+const ohneBefund = zahlen => zahlen.some(z => z && z.hoch + z.mittel + z.tief + z.akzeptiert + z.erfuellt > 0) ? 'Keine offenen Abweichungen.' : 'Es liess sich nichts prüfen.';
 
-/** Zeigt eine Rückfrage am angegebenen Ort. «Abbrechen» entfernt sie wieder. */
-function rueckfrage(ort, frage, text, ja, tun, art = 'gefahr', nein = 'Abbrechen') {
+/** Zeigt eine Rückfrage am angegebenen Ort. «Abbrechen» entfernt sie wieder.
+ * @param danach was nach dem Abbrechen noch geschieht */
+function rueckfrage(ort, frage, text, ja, tun, art = 'gefahr', nein = 'Abbrechen', danach) {
+  const vorher = document.activeElement;
   const meldung = h('div');
   const kasten = h('div', { class: 'rueckfrage', role: 'group', 'aria-label': frage }, h('b', null, frage), h('p', null, text),
-    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf(nein, () => kasten.remove())), meldung);
+    h('div', { class: 'reihe' }, knopf(ja, e => versuche(meldung, tun, e.currentTarget), art), knopf(nein, () => { kasten.remove(); danach?.(); const ziel = vorher?.isConnected && vorher !== document.body ? vorher : document.querySelector('h1'); if (ziel.tagName === 'H1') ziel.tabIndex = -1; ziel.focus(); })), meldung);
   ort.replaceChildren(kasten);
   // Wer bei etwas Endgültigem nur die Eingabetaste drückt, bricht ab.
   kasten.querySelectorAll('button')[art === 'gefahr' ? 1 : 0].focus();

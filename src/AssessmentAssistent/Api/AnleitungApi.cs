@@ -1,3 +1,4 @@
+using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Anleitungen;
 using AssessmentAssistent.Auswertungen;
@@ -22,6 +23,7 @@ public static class AnleitungApi
             behebungen.Setze(id, regelId, schritt, erledigt, bild.Behebt(schritt), e.Weg);
             return Hole(id, regelId, akten, b, behebungen, satz, listen).Fortschritt;
         });
+        anleitung.MapPut("/vorher", (long id, string regelId, Behebungen behebungen, Regelsatz satz) => { behebungen.WarVorher(id, regelId, satz); return Results.NoContent(); });
         anleitung.MapDelete("", (long id, string regelId, Behebungen behebungen) => { behebungen.Neu(id, regelId); return Results.NoContent(); });
     }
 

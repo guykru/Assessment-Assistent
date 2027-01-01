@@ -110,30 +110,30 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 
 ### Kundenakte
 
-«Überblick» sagt in einem Satz, wie es steht, was zuerst zu tun ist und was noch fehlt.
+«Überblick» sagt in einem Satz, wie es steht, was zuerst zu tun ist und was noch fehlt. «Nächster Schritt» führt mit einem Klick weiter, vom Import bis zum Abschluss.
 
 ![Überblick einer Kundenakte mit Fazit und den drei wichtigsten Aufgaben](docs/bilder/readme/app-ueberblick.png)
 
 | Reiter | Inhalt |
 |---|---|
-| Überblick | Fazit, nächste Aufgaben, Stand je Bereich |
-| Befunde | Abweichungen nach Aufgabe oder einzeln, «Nicht prüfbar» nach Grund |
-| Systeme | Was gelesen ist, Verbindungen der Worker, dazu Umgebung, Programme, Betrieb und Ereignisse |
+| Überblick | Fazit, nächster Schritt, wichtigste Aufgaben, Stand je Bereich |
+| Befunde | Offene nach Aufgabe oder einzeln, dazu akzeptierte, erfüllte, nicht prüfbare und nicht gelesene. Suche und Filter nach Schwere, Bereich und System |
+| Systeme | Was gelesen ist und Verbindungen der Worker. Eine zweite Zeile führt zu Programmen, Ereignissen, Umgebung und Betrieb |
 | KI | Schlüssel, Zustimmungen, was sich analysieren oder erklären lässt, bisherige Übertragungen |
-| Bericht | Auswahl, Präsentation und Berichte |
-| Verwalten | Akte weitergeben, Importe, Löschen |
+| Bericht | Auswahl für das Gespräch, Präsentation, Berichte, Akte abschliessen |
+| Verwalten | Umbenennen, Importe, Akte weitergeben, Löschen |
 
 Akten aus früheren Versionen zeigen die Werte in Worten erst nach «Neu bewerten».
 
 ### Befunde und Aufgaben
 
-Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben zusammen. Die Liste ist nach Schwere, Aufwand und Anzahl Systeme sortiert.
+Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben zusammen. Die Liste ist nach Schwere, Aufwand und Anzahl Systeme sortiert. Jeder Befund zählt genau einmal, und überall gilt dieselbe Zählung. Bewusst Akzeptiertes ist nicht mehr offen. Ändert sich sein Wert oder sind später mehr Systeme betroffen, meldet die App es wieder.
 
 ![Befunde nach Aufgaben mit den nächsten Schritten](docs/bilder/readme/app-aufgaben.png)
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers. Ab Sammler 1.17 steht dabei, auf welchen Systemen sie wirkt.
 
-Bisher gibt es 152 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 6 zu den Verbindungen der Worker, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Active Directory und Entra ID bewertet die App erst, wenn auch ein gelesener Worker in der Akte liegt.
+Bisher gibt es 152 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 6 zu den Verbindungen der Worker, 15 zu Active Directory und 19 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Die App bewertet, was gelesen ist: Worker, Server, Active Directory oder Entra ID, auch einzeln. Was fehlt, steht als «nicht gelesen» da.
 
 ### Ereignisse
 
@@ -155,7 +155,7 @@ Sind die Schritte abgehakt, wartet der Befund auf die Kontrolle. Die App stellt 
 
 ![Kontrolle mit dem Auftrag für den Sammler](docs/bilder/readme/app-kontrolle.png)
 
-Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist.
+Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist. War etwas beim Lesen schon behoben, aber erst danach abgehakt, lässt sich das im Befund nachtragen.
 
 ### Systeme, Umgebung, Programme und Betrieb
 
@@ -163,7 +163,7 @@ Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die
 
 ![Verbindungen der Worker zu Delivery Controllern, Domänencontroller und Profilfreigabe](docs/bilder/readme/app-verbindungen.png)
 
-Von dort geht es zu den Ereignissen und zu drei weiteren Seiten. Jede Auswertung darauf lässt sich für den vollen Bericht abwählen.
+Die zweite Zeile der Reiter führt zu den Ereignissen und zu drei weiteren Seiten. Jede Auswertung darauf lässt sich für den vollen Bericht abwählen.
 
 - **Umgebung:** Support-Ende, Unterschiede zwischen den Workern, Zertifikate, Teams und Edge, möglicher Ballast. Termine und Kandidaten: [listen/LIESMICH.md](listen/LIESMICH.md)
 - **Programme:** Bekannte Sicherheitslücken, nicht geprüfte Programme, neuere Versionen. Zuerst unter Einstellungen die Sicherheitsliste laden, danach die Akte neu bewerten. Geprüft werden 16 Produkte, bei vier weiteren gibt es nur den Hinweis auf eine neuere Version. «Keine Lücke gefunden» heisst nicht, dass alles sicher ist

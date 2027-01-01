@@ -18,13 +18,15 @@ public static class ImportApi
             return Results.NoContent();
         });
         // Das ZIP kommt als Inhalt der Anfrage, ohne Formular darum herum.
-        app.MapPost("/api/akten/{id:long}/import", async (long id, bool? ersetzen, HttpRequest anfrage, Importe importe,
+        app.MapPost("/api/akten/{id:long}/import", async (long id, bool? ersetzen, bool? trotzdem, HttpRequest anfrage, Importe importe,
             Regelsatz satz) =>
         {
             using var zip = new MemoryStream();
             await anfrage.Body.CopyToAsync(zip);
             zip.Position = 0;
-            var ergebnis = importe.Importieren(id, SammlerZip.Lesen(zip), ersetzen ?? false, satz);
+            var inhalt = SammlerZip.Lesen(zip);
+            if (trotzdem != true) importe.PruefeHerkunft(id, inhalt);
+            var ergebnis = importe.Importieren(id, inhalt, ersetzen ?? false, satz);
             if (ergebnis.Ersetzt.Count > 0 || ergebnis.Bereiche > 0) importe.BereinigeNachErsetzen();
             return ergebnis;
         }).WithMetadata(new RequestSizeLimitAttribute(GroesstesZip));

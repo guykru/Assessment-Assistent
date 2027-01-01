@@ -28,7 +28,7 @@ const URL = 'http://127.0.0.1:5090';
     const link = (name, ort = page) => ort.getByRole('link', { name, exact: typeof name === 'string' }).first().click();
     const seite = name => page.locator(`h1[data-seite="${name}"]`).waitFor();
     const kunde = async name => { await link(name, page.getByRole('navigation', { name: 'Hauptmenü' })); await seite('Überblick'); };
-    const reiter = async name => { await link(new RegExp(`^${name}( \\d+)?$`), page.getByRole('navigation', { name: 'Akte' })); await seite(name); };
+    const reiter = async name => { await link(new RegExp(`^${name}( \\d+( offen)?)?$`), page.getByRole('navigation', { name: 'Akte' })); await seite(name); };
     const system = async name => { await reiter('Systeme'); await link(name); await seite(name); };
     const befund = async name => {
       await reiter('Befunde');
@@ -60,7 +60,7 @@ const URL = 'http://127.0.0.1:5090';
     await anleitung.getByRole('progressbar').waitFor();
     const offen = anleitung.locator('input[type=checkbox]:enabled:not(:checked):not(#schritt-kontrolle)'), gesamt = await offen.count();
     for (let i = gesamt; i > 0; i--) { await offen.first().click(); await page.waitForFunction(n => document.querySelectorAll('.anleitung input[type=checkbox]:enabled:not(:checked):not(#schritt-kontrolle)').length < n, i); }
-    const auftrag = anleitung.getByRole('link', { name: 'Sammler mit Auftrag herunterladen' });
+    const auftrag = anleitung.getByRole('button', { name: 'Sammler mit Auftrag herunterladen' });
     await auftrag.waitFor();
     await anleitung.getByRole('heading', { name: 'Kontrolle', exact: true }).evaluate(e => e.scrollIntoView({ block: 'start' }));
     await bild('app-kontrolle');

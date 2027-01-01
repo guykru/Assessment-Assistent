@@ -27,7 +27,7 @@ public sealed record Anleitungsbild(Anleitung Anleitung, IReadOnlyList<ErsterSch
     /// <summary>Kennt der Schritt diesen Weg? Schritte ohne Auswahl kennen keinen.</summary>
     public bool KenntWeg(string schritt, string name) => Anleitung.Schritte.Any(s => s.Id == schritt && Weg(s, name) is not null);
 
-    private IEnumerable<string> Kennungen() => Zuerst.Select(s => s.Id).Concat(Anleitung.Schritte.Select(s => s.Id)).Append(Anleitungsschritt.Kontrolle);
+    private IEnumerable<string> Kennungen() => Zuerst.Select(s => s.Id).Concat(Anleitung.Schritte.Select(s => s.Id));
 
     /// <summary>Leer, wenn es nichts zu beheben gibt oder die Anleitung noch fehlt.</summary>
     public static Anleitungsbild? Zu(Befund befund, Anleitungssatz anleitungen, Listen listen, IReadOnlyDictionary<string, Befund> alle, Behebung? behebung)
@@ -37,12 +37,11 @@ public sealed record Anleitungsbild(Anleitung Anleitung, IReadOnlyList<ErsterSch
         var bild = new Anleitungsbild(anleitung, ErsteSchritte.Zu(befund, listen, alle), Platzhalter(e), new Dictionary<string, DateTime>(), behebung?.Begonnen, new(0, 0, default), new Dictionary<string, string>());
         var kennungen = bild.Kennungen().ToHashSet();
         var erledigt = behebung?.Erledigt.Where(s => kennungen.Contains(s.Key)).ToDictionary() ?? [];
-        bool Einer(Phase phase) => anleitung.Schritte.Any(s => s.Phase == phase && erledigt.ContainsKey(s.Id));
-        bool Alle(Phase phase) => anleitung.Schritte.Where(s => s.Phase == phase).All(s => erledigt.ContainsKey(s.Id));
-        // Bei Ereignissen trifft nur eine Ursache zu. Deshalb genügt je ein Schritt. Eine Einstellung braucht alle
-        var getan = e.Regel.Ereignis is null ? Alle(Phase.Beheben) && Alle(Phase.Pruefen) : (Einer(Phase.Beheben) || bild.Zuerst.Any(s => erledigt.ContainsKey(s.Id))) && Einer(Phase.Pruefen);
+        string[] beheben = [.. anleitung.Schritte.Where(s => s.Phase == Phase.Beheben).Select(s => s.Id)];
+        // Bei Ereignissen trifft nur eine Ursache zu. Deshalb genügt je ein Schritt. Eine Einstellung braucht alle. Ob es wirkt, zeigt das neue Lesen
+        var getan = e.Regel.Ereignis is null ? beheben.Length > 0 && beheben.All(erledigt.ContainsKey) : beheben.Concat(bild.Zuerst.Select(s => s.Id)).Any(erledigt.ContainsKey);
         var stand = erledigt.Count == 0 ? Fortschrittsstand.NichtBegonnen
-            : getan && !erledigt.ContainsKey(Anleitungsschritt.Kontrolle) ? Fortschrittsstand.KontrolleOffen : Fortschrittsstand.Begonnen;
+            : getan ? Fortschrittsstand.KontrolleOffen : Fortschrittsstand.Begonnen;
         return bild with { Erledigt = erledigt, Fortschritt = new(erledigt.Count, kennungen.Count, stand),
             Wege = behebung?.Wege.Where(w => anleitung.Schritte.Any(s => s.Id == w.Key && Weg(s, w.Value) is not null)).ToDictionary() ?? [] };
     }

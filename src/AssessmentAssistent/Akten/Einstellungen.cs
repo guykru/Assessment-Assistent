@@ -25,6 +25,7 @@ public sealed class Einstellungen(Datenbank db)
     public void Speichern(Schwellen s)
     {
         if (s.MindestensWorker < 1 || s.MindestensAnzahl < 1) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (s.MindestensWorker > 1000 || s.MindestensAnzahl > 10000) throw new Abgelehnt(400, "Höchstens 1000 Worker und 10000 Mal. Darüber fände die App nichts mehr.");
         if (s.MindestensTage is < 1 or > 30) throw new Abgelehnt(400, "Die Mindestdauer muss zwischen 1 und 30 Tagen liegen.");
         if (s.WarnfristTage is < 1 or > 3650) throw new Abgelehnt(400, "Die Warnfrist muss zwischen 1 und 3650 Tagen liegen.");
         Schreiben(Schluessel, JsonSerializer.Serialize(s));
@@ -49,6 +50,7 @@ public sealed class Einstellungen(Datenbank db)
     public void SpeichereGrenzwerte(Grenzwerte g)
     {
         if (new[] { g.SupportTage, g.ZertifikatTage, g.AnmeldungSekunden, g.AuslastungProzent, g.LueckenTage, g.ListeTage }.Any(w => w < 1)) throw new Abgelehnt(400, "Jeder Schwellenwert muss mindestens 1 sein.");
+        if (g.AnmeldungSekunden > 3600) throw new Abgelehnt(400, "Die Anmeldung ist höchstens 3600 Sekunden.");
         if (g.AuslastungProzent > 100) throw new Abgelehnt(400, "Die Auslastung ist höchstens 100 Prozent.");
         if (g.SupportTage > 3650 || g.ZertifikatTage > 3650) throw new Abgelehnt(400, "Die Vorwarnung ist höchstens 3650 Tage.");
         if (g.LueckenTage > 3650 || g.ListeTage > 3650) throw new Abgelehnt(400, "Die Schwellen für Programme sind höchstens 3650 Tage.");

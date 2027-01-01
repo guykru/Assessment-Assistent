@@ -24,6 +24,14 @@ public sealed class Berichtsliste(Datenbank db, Berichtssammler sammler)
         return (datei, inhalt.Dateiname(format));
     }
 
+    /// <summary>Gibt es schon einen Bericht, ist er zu erneuern, oder die Akte ist fertig.</summary>
+    public Kundenkarte MitBericht(Kundenkarte karte)
+    {
+        if (karte is not { Naechster: Schritt.BerichtErstellen, BerichtVom: not null }) return karte;
+        var geaendert = Enum.GetValues<Berichtsart>().Any(art => Stand(karte.Akte.Id, art).Letzter is { Geaendert: true });
+        return karte with { Naechster = geaendert ? Schritt.BerichtErneuern : Schritt.Abschliessen };
+    }
+
     public Berichtsstand Stand(long akteId, Berichtsart art)
     {
         string? summe = null, grund = null;

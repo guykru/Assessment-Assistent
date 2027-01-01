@@ -58,7 +58,7 @@ public static class BefundApi
     ];
 
     private static object Liste(long id, Status? status, Schwere? schwere, string? bereich, bool? akzeptiert,
-        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen, Regelsatz satz, Anleitungssatz anleitungen, Behebungen behebungen)
+        Aktenablage akten, Bewertungen bewertungen, Bearbeitungen bearbeitungen, Importe importe, Listen listen, Regelsatz satz, Anleitungssatz anleitungen, Behebungen behebungen, Einstellungen einstellungen)
     {
         var akte = akten.Hole(id);
         var daten = importe.Daten(id);
@@ -75,7 +75,7 @@ public static class BefundApi
             akte.DatenVom,
             bewertung?.Regelstand,
             bewertung?.Schwellen,
-            Veraltet = Bewertungen.Veraltet(bewertung, satz),
+            Veraltet = Bewertungen.Veraltet(bewertung, satz, einstellungen.Lesen(), einstellungen.Grenzwerte()),
             ListeVom = bewertung?.Programme?.ListeVom,
             // Immer über alle Befunde, unabhängig vom Filter
             Zahlen = alle.GroupBy(b => b.Ergebnis.Regel.Bereich).ToDictionary(g => g.Key,
@@ -98,8 +98,9 @@ public static class BefundApi
                     Vorkommen = b.Ergebnis.Vorkommen?.Select(v => new { v.System, v.Programm, v.Modul, v.Code, v.Anzahl, v.Benutzer, v.Erstes, v.Letztes, v.Zeitpunkte, v.ProgrammVersion, v.ModulVersion, v.Grund, v.Name, v.Einstufung, v.NachStart, v.Dotnet, v.Dotnetfehler,
                         Ursache = Codeart(b.Ergebnis.Regel) is { } art ? Code(b.Ergebnis.Regel, art, art == Codeeintrag.Neustart ? v.Grund : v.Code) : null }),
                     Zusammenhang = b.Ergebnis.Zusammenhang is { } z ? Zeige(z, (art, code) => Code(b.Ergebnis.Regel, art, code), stand) : null,
-                    b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis,
+                    b.Titel, b.Begruendung, b.Massnahme, b.Bearbeitet, b.Akzeptiert, b.AkzeptiertWeil, b.Hinweis, b.NichtGelesen,
                     Anleitungsbild.Zu(b, anleitungen, listen, stand, begonnen.GetValueOrDefault(b.Ergebnis.Regel.Id))?.Fortschritt,
+                    GelesenVorHaekchen = Kontrolle.VorHaekchen(begonnen.GetValueOrDefault(b.Ergebnis.Regel.Id), b.Ergebnis.Regel, daten, TimeZoneInfo.Local),
                     Kontrolle = bewertung is null ? null : Zeige(Kontrolle.Rechne(begonnen.GetValueOrDefault(b.Ergebnis.Regel.Id), b.Ergebnis, daten, satz.Ausnahmen, bewertung.Schwellen, TimeZoneInfo.Local), b.Ergebnis.Regel),
                 }),
         };

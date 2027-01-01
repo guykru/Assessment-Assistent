@@ -150,10 +150,10 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
-    public void Zentrales_ZIP_ohne_Worker_laesst_den_Import_offen()
+    public void Zentrales_ZIP_ohne_Worker_wird_bewertbar()
     {
-        Assert.Equal(["Worker", "Verwaltungsserver", "EntraId"], Importiere(new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Server").Bereich("FILES01", "defender", new { Wert = 1 })).FehlendeModi);
-        Assert.Equal(Aktenstand.ImportOffen, _akten.Finde(_id)!.Stand);
+        Assert.Equal(["Worker", "EntraId"], Importiere(new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Server").Bereich("FILES01", "defender", new { Wert = 1 })).FehlendeModi);
+        Assert.Equal(Aktenstand.InBewertung, _akten.Finde(_id)!.Stand);
     }
 
     [Fact]

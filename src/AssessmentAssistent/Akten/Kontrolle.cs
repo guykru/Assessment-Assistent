@@ -81,6 +81,16 @@ public sealed record Kontrolle(Kontrollstand Stand, DateTime Behebend, DateTime 
             gezaehlt.Length == 0 ? null : gezaehlt.Min(Tage), gezaehlt.Length == 0 ? null : gezaehlt.Max(n => n.Noetig));
     }
 
+    /// <summary>Wann zuletzt neu gelesen wurde, aber vor dem letzten Häkchen. Sonst leer. Dann gilt das Lesen nicht als Kontrolle, ausser die Änderung geschah schon vorher.</summary>
+    public static DateTime? VorHaekchen(Behebung? behebung, Regel regel, IReadOnlyList<SystemDaten> systeme, TimeZoneInfo zone)
+    {
+        if (behebung?.Behebend is not { } behebend || behebung.Behoben is not null) return null;
+        var ab = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(behebend, DateTimeKind.Utc), zone);
+        DateTime[] gelesen = [.. behebung.Vorher.SelectMany(v => systeme.Where(s => Gleich(s.System, v.System) && s.Modus == v.Rolle)
+            .Select(s => Regelbereiche.Eigene(regel).Where(s.Daten.ContainsKey).Select(b => Zeit(s.BeginnVon(b))).DefaultIfEmpty(DateTime.MinValue).Min()).Where(z => z > v.Gelesen))];
+        return gelesen.Length > 0 && gelesen.All(z => z <= ab) ? gelesen.Min() : null;
+    }
+
     private static bool Gleich(string a, string b) => a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
     private static DateTime Zeit(string beginn) => DateTime.TryParse(beginn, CultureInfo.InvariantCulture, DateTimeStyles.None, out var zeit) ? zeit : DateTime.MinValue;

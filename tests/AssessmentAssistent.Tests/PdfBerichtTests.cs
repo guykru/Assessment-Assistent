@@ -42,7 +42,7 @@ public sealed class PdfBerichtTests
     {
         var text = Lies(Seite)[0];
         foreach (var teil in new[] { "Muster AG: drei Befunde", "Daten vom 26.12.2026 · Regelstand 0.3", "hoch", "mittel", "tief", "learn.microsoft.com/en-us/fslogix/erfunden-eins", "Stand der Quelle: 06.12.2026",
-            "3 Abweichungen, davon 3 hoch, 2 nicht prüfbar", "Entra ID", "nicht gelesen" }) Enthaelt(teil, text);
+            "3 offene Abweichungen, davon 3 hoch, 2 nicht prüfbar", "Entra ID", "nicht gelesen" }) Enthaelt(teil, text);
         Fehlt("CTX-W003", text);
     }
 

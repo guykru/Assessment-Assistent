@@ -1,3 +1,4 @@
+using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using Microsoft.Data.Sqlite;
 
@@ -7,10 +8,13 @@ namespace AssessmentAssistent.Akten;
 public sealed record Bearbeitung(string RegelId, string? Titel, string? Begruendung, string? Massnahme, string? AkzeptiertWeil, string? AkzeptiertBeiWert);
 
 /// <summary>Ein Ergebnis zusammen mit dem, was der Berater dazu erfasst hat.</summary>
-/// <param name="Akzeptiert">Bewusst akzeptierte Abweichung. Gilt nur, solange der gelesene Wert derselbe ist.</param>
+/// <param name="Akzeptiert">Bewusst akzeptierte Abweichung. Gilt nur, solange nichts Neues dazukommt, siehe <see cref="Annahme"/>.</param>
 public sealed record Befund(Ergebnis Ergebnis, string Titel, string Begruendung, string Massnahme, bool Bearbeitet,
     bool Akzeptiert, string? AkzeptiertWeil, string? Hinweis)
 {
+    /// <summary>Kein System lieferte, was die Regel braucht. Alles andere ohne Aussage ist «nicht prüfbar».</summary>
+    public bool NichtGelesen { get; init; }
+
     public bool Offen => Ergebnis.Status == Status.Abweichend && !Akzeptiert;
 }
 
@@ -45,7 +49,7 @@ public sealed class Bearbeitungen(Datenbank db)
         v.Fuehre("""
             INSERT INTO bearbeitung(akte_id, regel_id, akzeptiert_weil, akzeptiert_bei_wert) VALUES($1, $2, $3, $4)
             ON CONFLICT(akte_id, regel_id) DO UPDATE SET akzeptiert_weil=excluded.akzeptiert_weil, akzeptiert_bei_wert=excluded.akzeptiert_bei_wert
-            """, akteId, regelId, weil.Trim(), e.Merkmal);
+            """, akteId, regelId, weil.Trim(), Annahme.Aus(e));
     });
 
     public void AkzeptierenAufheben(long akteId, string regelId) => Aendern(akteId, v =>
@@ -79,12 +83,12 @@ public sealed class Bearbeitungen(Datenbank db)
             akteId, nameof(Aktenstand.InBewertung), nameof(Aktenstand.BerichtBereit));
     }
 
-    /// <summary>Löscht den gemerkten Wert jeder Annahme, die nicht mehr gilt. Er stammt vielleicht aus einem entfernten Import. Die Begründung bleibt.</summary>
+    /// <summary>Merkt sich zu jeder Annahme nur noch, was heute gilt. Der alte Wert stammt vielleicht aus einem entfernten Import. Die Begründung bleibt.</summary>
     internal static void VergissAlteWerte(SqliteConnection v, long akteId)
     {
-        var gueltig = Befunde(v, akteId).Where(b => b.Akzeptiert).Select(b => b.Ergebnis.Regel.Id).ToHashSet();
-        foreach (var regel in v.Lies("SELECT regel_id FROM bearbeitung WHERE akte_id=$1", r => r.GetString(0), akteId).Where(r => !gueltig.Contains(r)))
-            v.Fuehre("UPDATE bearbeitung SET akzeptiert_bei_wert=NULL WHERE akte_id=$1 AND regel_id=$2", akteId, regel);
+        var gueltig = Befunde(v, akteId).Where(b => b.Akzeptiert).ToDictionary(b => b.Ergebnis.Regel.Id, b => Annahme.Aus(b.Ergebnis));
+        foreach (var regel in v.Lies("SELECT regel_id FROM bearbeitung WHERE akte_id=$1", r => r.GetString(0), akteId))
+            v.Fuehre("UPDATE bearbeitung SET akzeptiert_bei_wert=$3 WHERE akte_id=$1 AND regel_id=$2", akteId, regel, gueltig.GetValueOrDefault(regel));
     }
 
     /// <summary>Sperrt die Akte oder öffnet sie wieder. Danach gilt der Stand, der sich aus der Auswahl ergibt.</summary>
@@ -98,8 +102,8 @@ public sealed class Bearbeitungen(Datenbank db)
         return Aktenablage.Hole(v, akteId).Stand switch
         {
             Aktenstand.BerichtBereit => v.Fuehre("UPDATE akte SET stand=$1 WHERE id=$2", nameof(Aktenstand.Abgeschlossen), akteId),
-            Aktenstand.ImportOffen => throw new Abgelehnt(409, "Zuerst ein ZIP mit mindestens einem Worker importieren."),
-            _ => throw new Abgelehnt(409, "Bitte zuerst die Befunde für «Eine Seite» wählen."),
+            Aktenstand.ImportOffen => throw new Abgelehnt(409, Bewertungen.Fehlt),
+            _ => throw new Abgelehnt(409, $"Bitte zuerst noch {(NochZuWaehlen(Befunde(v, akteId), Gewaehlt(v, akteId)) is 1 ? "1 Befund" : $"{NochZuWaehlen(Befunde(v, akteId), Gewaehlt(v, akteId))} Befunde")} für das Gespräch wählen."),
         };
     });
 
@@ -119,16 +123,22 @@ public sealed class Bearbeitungen(Datenbank db)
     {
         var eigene = v.Lies("SELECT regel_id, titel, begruendung, massnahme, akzeptiert_weil, akzeptiert_bei_wert FROM bearbeitung WHERE akte_id=$1",
             r => new Bearbeitung(r.GetString(0), Text(r, 1), Text(r, 2), Text(r, 3), Text(r, 4), Text(r, 5)), akteId).ToDictionary(b => b.RegelId);
-        return [.. (Bewertungen.Aktuelle(v, akteId)?.Ergebnisse ?? []).Select(e => Verbinde(e, eigene.GetValueOrDefault(e.Regel.Id)))];
+        var gelesen = Importe.GeleseneBereiche(v, akteId);
+        return [.. (Bewertungen.Aktuelle(v, akteId)?.Ergebnisse ?? []).Select(e => Verbinde(e, eigene.GetValueOrDefault(e.Regel.Id)) with { NichtGelesen = NichtGelesen(e, gelesen) })];
     }
+
+    /// <summary>Fehlt FSLogix auf dem Worker, hat der Sammler nachgesehen. Das ist eine Aussage.</summary>
+    private static bool NichtGelesen(Ergebnis e, HashSet<string> gelesen) => e.Status == Status.NichtPruefbar
+        && (e.Einzeln.Count == 0 || !Uebersicht.Teile(e.Regel.Bereich).Any(gelesen.Contains) && !e.Einzeln.Any(x => x.Grund.Contains(Pruefer.FslogixFehlt, StringComparison.Ordinal)));
 
     private static Befund Verbinde(Ergebnis e, Bearbeitung? b)
     {
         var angenommen = e.Status == Status.Abweichend && b?.AkzeptiertWeil is not null;
-        var gilt = angenommen && b!.AkzeptiertBeiWert == e.Merkmal;
+        var bruch = angenommen ? Annahme.Bruch(b!.AkzeptiertBeiWert, e) : null;
+        var gilt = angenommen && bruch is null;
         return new(e, b?.Titel ?? e.Titel, b?.Begruendung ?? e.Regel.Begruendung, b?.Massnahme ?? e.Regel.Massnahme,
             (b?.Titel ?? b?.Begruendung ?? b?.Massnahme) is not null, gilt, angenommen ? b!.AkzeptiertWeil : null,
-            angenommen && !gilt ? "Der Wert hat sich seit der Annahme geändert" : null);
+            bruch);
     }
 
     private static Befund Finde(SqliteConnection v, long akteId, string regelId) =>

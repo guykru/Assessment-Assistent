@@ -437,7 +437,7 @@ public sealed class EinstellungsregelnTests
     /// <summary>Die Regel muss auch nach dem Termin noch stimmen.</summary>
     [Fact]
     public void Support_von_Server_2016_steht_mit_Datum() =>
-        Assert.StartsWith("Der erweiterte Support für Windows Server 2016 läuft bis 12. Januar 2027.", Regeln.Single(r => r.Id == "VER-001").Begruendung);
+        Assert.StartsWith("Der erweiterte Support für Windows Server 2016 endet am 12. Januar 2027.", Regeln.Single(r => r.Id == "VER-001").Begruendung);
 
     [Theory]
     [InlineData("DEF-007", """, "IsTamperProtected": true""", Status.Erfuellt)]

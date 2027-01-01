@@ -63,19 +63,31 @@ async function warteAufNeustart(alte) {
   throw new Error('Die App ist noch nicht zurück. Öffnen Sie sie über ihr Symbol.');
 }
 
+/** Formular mit ganzen Zahlen. Warnt vor dem Verlassen, solange etwas nicht gespeichert ist.
+ * @param felder je Name [Text davor, Wert, Text danach, höchstens] */
+function zahlenformular(felder, speichere, ...darunter) {
+  const ort = h('div'), eingaben = {}, speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
+  const zeilen = Object.entries(felder).map(([name, [vor, wert, nach, hoechstens]]) => h('label', { class: 'zahlfeld' }, h('span', null, vor),
+    eingaben[name] = h('input', { type: 'number', min: 1, max: hoechstens, step: 1, value: wert }), h('span', { class: 'leise' }, nach)));
+  return [h('form', { class: 'bewahren', novalidate: true, input: () => ort.replaceChildren(), submit: e => {
+    e.preventDefault();
+    versuche(ort, async () => {
+      for (const [name, [vor, , , hoechstens]] of Object.entries(felder)) {
+        const wert = Number(eingaben[name].value);
+        if (!Number.isInteger(wert)) throw new Error('Bitte ganze Zahlen eingeben.');
+        if (wert > hoechstens) throw new Error(`«${vor}»: höchstens ${hoechstens}.`);
+      }
+      await speichere(Object.fromEntries(Object.entries(eingaben).map(([name, feld]) => [name, Number(feld.value)])));
+      for (const feld of Object.values(eingaben)) feld.defaultValue = feld.value;
+      ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
+    }, speichern);
+  } }, zeilen, darunter, h('div', { class: 'reihe meldung' }, speichern), h('div', { class: 'verlassen' })), ort];
+}
+
 function bereichWarnfrist(tage) {
-  const ort = h('div'), feld = h('input', { type: 'number', min: 1, max: 3650, step: 1, value: tage }), speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
   return h('section', { class: 'karte schmal', 'aria-label': 'Stand der Quellen' }, h('h2', null, 'Stand der Quellen'),
-    h('form', { novalidate: true, submit: e => {
-      e.preventDefault();
-      versuche(ort, async () => {
-        if (!Number.isInteger(Number(feld.value))) throw new Error('Bitte ganze Zahlen eingeben.');
-        await api('einstellungen/warnfrist', 'PUT', { tage: Number(feld.value) });
-        ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
-      }, speichern);
-    } }, h('label', { class: 'zahlfeld' }, h('span', null, 'Warnen nach'), feld, h('span', { class: 'leise' }, 'Tagen')),
-    h('p', { class: 'leise klein meldung' }, 'Liegt der Stand der Quelle einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.'),
-    h('div', { class: 'reihe meldung' }, speichern)), ort);
+    zahlenformular({ tage: ['Warnen nach', tage, 'Tagen', 3650] }, werte => api('einstellungen/warnfrist', 'PUT', werte),
+      h('p', { class: 'leise klein meldung' }, 'Liegt der Stand der Quelle einer Regel weiter zurück, meldet es die Übersicht. An den Befunden ändert sich nichts. Erfahrungswert fleXunite.')));
 }
 
 async function seiteEinstellungen(frage) {
@@ -87,7 +99,16 @@ async function seiteEinstellungen(frage) {
   const zurueck = () => rueckfrage(ort, 'Demo-Daten zurücksetzen?', 'Alles, was in der Demo erfasst wurde, wird durch den Anfangsstand ersetzt.', 'Zurücksetzen', schalte('zurueck'), 'hell');
   if (demo.aktiv && frage.has('beenden')) beenden();
 
-  return h('div', null, h('h1', null, 'Einstellungen'), bereichSignatur(sammler), bereichWarnfrist(schwellen.warnfristTage), bereichSchwellen(schwellen), bereichGrenzwerte(grenzwerte), bereichSicherheitsliste(liste, demo.aktiv), bereichProgrammschwellen(grenzwerte), bereichKi(ki, demo.aktiv), bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal' },
+  const gruppe = (name, ...karten) => h('section', { class: 'gruppe', 'aria-label': name }, h('h2', { class: 'abschnitt', tabindex: -1 }, name), karten);
+  const sprung = name => h('button', { type: 'button', class: 'sprung', click: () => {
+    const titel = seite.querySelector(`.gruppe[aria-label="${name}"] > h2`);
+    titel.scrollIntoView({ block: 'start' });
+    titel.focus({ preventScroll: true });
+  } }, name);
+  const seite = h('div', { class: 'einstellungen' }, h('h1', null, 'Einstellungen'), h('div', { class: 'spruenge meldung' }, ['Bewertung', 'Daten und Dienste', 'App'].map(sprung)),
+    gruppe('Bewertung', bereichSchwellen(schwellen), bereichGrenzwerte(grenzwerte), bereichProgrammschwellen(grenzwerte), bereichWarnfrist(schwellen.warnfristTage)),
+    gruppe('Daten und Dienste', bereichSicherheitsliste(liste, demo.aktiv), bereichKi(ki, demo.aktiv), bereichSignatur(sammler)),
+    gruppe('App', bereichUpdates(updates, demo.aktiv), h('section', { class: 'karte schmal', 'aria-label': 'Demo-Modus' },
     h('div', { class: 'reihe' }, h('h2', null, 'Demo-Modus'), h('span', { class: 'dehnen' }),
       demo.aktiv ? h('b', null, `Eingeschaltet seit ${zeitpunkt(demo.seit)}`) : h('span', { class: 'leise' }, 'Ausgeschaltet')),
     h('p', { class: 'meldung' }, demo.aktiv
@@ -96,7 +117,8 @@ async function seiteEinstellungen(frage) {
     h('div', { class: 'reihe meldung' }, demo.aktiv
       ? [knopf('Demo-Modus beenden', beenden, 'hell'), knopf('Demo-Daten zurücksetzen', zurueck)]
       : knopf('Demo-Modus einschalten', e => versuche(ort, schalte('ein'), e.currentTarget))),
-    ort));
+    ort)));
+  return seite;
 }
 
 /** Den Browser zu schliessen genügt nicht: Die App läuft im Hintergrund weiter. */

@@ -90,6 +90,6 @@ const behobene = b => b.befunde.filter(x => x.kontrolle?.weg && x.status !== 'Ab
 function behobenenliste(b, akte) {
   const liste = behobene(b);
   return liste.length > 0 && h('details', { class: 'behoben meldung' }, h('summary', null, `Behoben (${liste.length})`),
-    h('ul', { class: 'karte liste', 'aria-label': 'Behobene Befunde' }, liste.map(x => h('li', null, h('a', { href: befundadresse(akte.id, { status: x.status, befund: x.regel.id }) }, h('div', { class: 'titel' }, x.titel),
+    h('ul', { class: 'karte liste', 'aria-label': 'Behobene Befunde' }, liste.map(x => h('li', null, h('a', { href: befundadresse(akte.id, { befund: x.regel.id }) }, h('div', { class: 'titel' }, x.titel),
       h('div', { class: 'angaben' }, kontrollzeichen(x.kontrolle.stand)))))));
 }

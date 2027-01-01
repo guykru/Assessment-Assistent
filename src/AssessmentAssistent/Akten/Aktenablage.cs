@@ -18,9 +18,7 @@ public sealed class Aktenablage(Datenbank db)
 
     public Akte Anlegen(string name)
     {
-        name = name?.Trim() ?? "";
-        if (name.Length == 0) throw new Abgelehnt(400, "Bitte einen Namen eingeben.");
-        if (name.Length > LaengsterName) throw new Abgelehnt(400, $"Der Name darf höchstens {LaengsterName} Zeichen haben.");
+        name = Gueltig(name);
         var erstellt = DateTime.UtcNow;
         try
         {
@@ -31,8 +29,27 @@ public sealed class Aktenablage(Datenbank db)
         }
         catch (SqliteException e) when (e.SqliteExtendedErrorCode == 2067) // UNIQUE verletzt
         {
-            throw new Abgelehnt(409, "Diesen Kunden gibt es schon.");
+            throw new Abgelehnt(409, Doppelt);
         }
+    }
+
+    private const string Doppelt = "Diesen Kunden gibt es schon.";
+
+    public Akte Umbenennen(long id, string name) => db.Schreiben(v =>
+    {
+        name = Gueltig(name);
+        if (Hole(v, id).Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen und lässt sich nicht mehr ändern.");
+        if (v.Lies("SELECT 1 FROM akte WHERE name_schluessel=$1 AND id<>$2", _ => 0, name.ToUpperInvariant(), id).Count > 0) throw new Abgelehnt(409, Doppelt);
+        v.Fuehre("UPDATE akte SET name=$1, name_schluessel=$2 WHERE id=$3", name, name.ToUpperInvariant(), id);
+        return Hole(v, id);
+    });
+
+    private static string Gueltig(string? name)
+    {
+        name = name?.Trim() ?? "";
+        if (name.Length == 0) throw new Abgelehnt(400, "Bitte einen Namen eingeben.");
+        if (name.Length > LaengsterName) throw new Abgelehnt(400, $"Der Name darf höchstens {LaengsterName} Zeichen haben.");
+        return name;
     }
 
     public IReadOnlyList<Akte> Alle()

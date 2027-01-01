@@ -308,12 +308,12 @@ public static class WordBericht
         {
             Ueberschrift("Übersicht", neueSeite: true);
             _body.Append(Absatz($"{Berichtstexte.Stand(i)} · {Berichtstexte.Kurz(i.Zahlen)}", danach: 80, leise: true, mitNaechstem: true));
-            var breiten = Anteile(0.24, 0.1, 0.1, 0.1, 0.15, 0.11, 0.2);
+            var breiten = Anteile(0.19, 0.08, 0.09, 0.08, 0.12, 0.14, 0.1, 0.2);
             _body.Append(Tabelle(breiten, i.Bereiche.Select(b =>
             {
-                int?[] zahlen = [b.Zahlen?.Hoch, b.Zahlen?.Mittel, b.Zahlen?.Tief, b.Zahlen?.NichtPruefbar, b.Zahlen?.Erfuellt];
-                return Zeile([Zelle(breiten[0], b.Name, fett: true), .. zahlen.Select((z, n) => Zelle(breiten[n + 1], z?.ToString() ?? "–", farbe: z is null or 0 ? Leise : null)), Zelle(breiten[6], b.Umfang)]);
-            }).Prepend(Kopfzeile(breiten, "Bereich", "Hoch", "Mittel", "Tief", "Nicht prüfbar", "Erfüllt", "Gelesen"))));
+                int?[] zahlen = b.Zahlen is { AllesOffen: true } ? new int?[6] : [b.Zahlen?.Hoch, b.Zahlen?.Mittel, b.Zahlen?.Tief, b.Zahlen?.Akzeptiert, b.Zahlen?.NichtPruefbar, b.Zahlen?.Erfuellt];
+                return Zeile([Zelle(breiten[0], b.Name, fett: true), .. zahlen.Select((z, n) => Zelle(breiten[n + 1], z?.ToString() ?? "–", farbe: z is null or 0 ? Leise : null)), Zelle(breiten[7], b.Umfang)]);
+            }).Prepend(Kopfzeile(breiten, "Bereich", "Hoch", "Mittel", "Tief", "Akzeptiert", "Nicht prüfbar", "Erfüllt", "Gelesen"))));
             if (i.Gewaehlt.Count > 0)
             {
                 Zwischentitel("Die wichtigsten Befunde");

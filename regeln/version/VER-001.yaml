@@ -13,7 +13,7 @@ anzeige:
   name: Windows-Version
   soll: Windows Server 2019 oder neuer (Build 17763)
 schwere: hoch
-begruendung: Der erweiterte Support für Windows Server 2016 läuft bis 12. Januar 2027. Danach gibt es Sicherheitsupdates nur noch kostenpflichtig. Ältere Versionen sind ohne Support.
+begruendung: Der erweiterte Support für Windows Server 2016 endet am 12. Januar 2027. Ab dann gibt es Sicherheitsupdates nur noch kostenpflichtig. Ältere Versionen sind ohne Support.
 massnahme: Ablösung der betroffenen Systeme planen, am besten direkt auf Windows Server 2025. Für die Zeit bis zur Ablösung kostenpflichtige Updates (ESU) prüfen.
 aufwand: gross
 quelle: https://learn.microsoft.com/en-us/windows/release-health/windows-server-release-info

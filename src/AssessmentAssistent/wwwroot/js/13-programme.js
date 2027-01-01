@@ -9,8 +9,8 @@ const systemtext = (z, p) => [['Worker', z.worker, p.worker], ['Server', z.serve
 async function seiteProgramme(_, id) {
   const [kopfdaten, p] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/programme`)]);
   const menge = [p.worker > 0 && `${p.worker} Worker`, p.server > 0 && `${p.server} Server`].filter(Boolean).join(', ');
-  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Programme'), unterkopf(id, 'Programme', menge && [menge, `Daten vom ${datum(p.datenVom)}`, p.luecken && (p.listeVom ? `Sicherheitsliste vom ${tag(p.listeVom)}` : 'keine Sicherheitsliste')].filter(Boolean).join(' · '))];
-  if (!p.luecken) return h('div', null, kopf, h('p', { class: 'karte schmal' }, menge ? 'Diese Bewertung ist älter als die Prüfung der Programme. Bitte die Akte neu bewerten.' : 'Dafür fehlt ein gelesener Worker.'));
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Programme'), unterkopf('Programme', menge && [menge, `Daten vom ${datum(p.datenVom)}`, p.luecken && (p.listeVom ? `Sicherheitsliste vom ${tag(p.listeVom)}` : 'keine Sicherheitsliste')].filter(Boolean).join(' · '))];
+  if (!p.luecken) return h('div', null, kopf, kopfdaten.offen === null ? ohneBewertung(kopfdaten) : h('p', { class: 'karte schmal' }, menge ? 'Diese Bewertung ist älter als die Prüfung der Programme. Bitte die Akte neu bewerten.' : 'Dafür fehlt ein gelesener Worker oder Server.'));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, p, id));
   const luecken = karte('luecken', 'Bekannte Sicherheitslücken', p.luecken, lueckenkarte);
   if (!p.listeVom) luecken.append(h('p', { class: 'meldung' }, h('a', { href: '#/einstellungen' }, 'In den Einstellungen'), ' die Sicherheitsliste laden, danach die Akte neu bewerten.'));
@@ -51,7 +51,7 @@ function neuereVersion(zeilen, p) {
 function programmkarte(p, id) {
   const zeile = (name, titel, a, fasse) => aktenzeile(id, 'programme', name, titel, a, fasse);
   return h('section', { class: 'karte breit', 'aria-label': 'Programme' }, h('h2', null, h('a', { href: `#/akte/${id}/programme` }, 'Programme')), h('div', { class: 'zeilen' },
-    zeile('luecken', 'Bekannte Sicherheitslücken', p.luecken, l => l.offen.length ? [anzahl(l.offen.length, 'Programm', 'Programme'), l.offen.some(z => z.schwere), aufzaehlung(l.offen.map(z => z.name), 4)] : [l.geprueft ? 'keine gefunden' : 'nicht prüfbar', false, null]),
+    zeile('luecken', 'Bekannte Sicherheitslücken', p.luecken, l => l.offen.length ? [`${anzahl(l.offen.length, 'Programm', 'Programme')}${l.offen.some(z => !z.schwere) ? `, ${l.offen.filter(z => !z.schwere).length} noch in der Frist` : ''}`, l.offen.some(z => z.schwere), aufzaehlung(l.offen.map(z => z.name), 4)] : [l.geprueft ? 'keine gefunden' : 'nicht prüfbar', false, null]),
     zeile('nicht-geprueft', 'Nicht geprüft', p.nichtGeprueft, u => [anzahl(u.unbekannt.length + u.nichtPruefbar.length, 'Programm', 'Programme'), false, null]),
     zeile('neuere-version', 'Neuere Version vorhanden', p.neuereVersion, n => [new Set(n.map(z => z.name)).size, false, null])));
 }
@@ -94,19 +94,7 @@ function bereichSicherheitsliste(stand, demo) {
 }
 
 function bereichProgrammschwellen(g) {
-  const ort = h('div'), speichern = h('button', { class: 'knopf haupt' }, 'Speichern');
-  const feld = name => h('input', { type: 'number', min: 1, step: 1, value: g[name] });
-  const luecken = feld('lueckenTage'), liste = feld('listeTage');
   return h('section', { class: 'karte schmal', 'aria-label': 'Schwellen für Programme' }, h('h2', null, 'Schwellen für Programme'), h('p', { class: 'leise klein' }, 'Erfahrungswerte fleXunite.'),
-    h('form', { novalidate: true, submit: e => {
-      e.preventDefault();
-      versuche(ort, async () => {
-        const werte = { lueckenTage: Number(luecken.value), listeTage: Number(liste.value) };
-        if (!Object.values(werte).every(Number.isInteger)) throw new Error('Bitte ganze Zahlen eingeben.');
-        await api('einstellungen/programme', 'PUT', werte);
-        ort.replaceChildren(h('p', { class: 'meldung', role: 'status' }, 'Gespeichert.'));
-      }, speichern);
-    } }, h('label', { class: 'zahlfeld' }, h('span', null, 'Befund erst, wenn die Korrektur älter ist als'), luecken, h('span', { class: 'leise' }, 'Tage')),
-      h('label', { class: 'zahlfeld' }, h('span', null, 'Liste gilt als alt nach'), liste, h('span', { class: 'leise' }, 'Tagen')),
-      h('p', { class: 'leise klein meldung' }, 'Wird eine Lücke bereits ausgenutzt, gilt keine Frist.'), h('div', { class: 'reihe meldung' }, speichern)), ort);
+    zahlenformular({ lueckenTage: ['Befund erst, wenn die Korrektur älter ist als', g.lueckenTage, 'Tage', 3650], listeTage: ['Liste gilt als alt nach', g.listeTage, 'Tagen', 3650] },
+      werte => api('einstellungen/programme', 'PUT', werte), h('p', { class: 'leise klein meldung' }, 'Wird eine Lücke bereits ausgenutzt, gilt keine Frist.')));
 }

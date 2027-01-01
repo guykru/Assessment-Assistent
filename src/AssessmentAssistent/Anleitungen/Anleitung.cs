@@ -31,7 +31,7 @@ public sealed record Weg(Wegart Name, IReadOnlyList<string> Punkte, string? Befe
 public sealed record Anleitungsschritt(string Id, Phase Phase, string Titel, string? Text, IReadOnlyList<string> Punkte, string? Befehl, Befehlsart? Art, IReadOnlyList<Eingabe> Eingaben,
     string? Erwartet, IReadOnlyList<Folge> Folgen, string? Risiko, string? Rueckweg, IReadOnlyList<Weg> Wege, [property: JsonIgnore] string? NurFuer)
 {
-    /// <summary>Der letzte Schritt jeder Anleitung. Er steht in keiner Datei.</summary>
+    /// <summary>Der letzte Schritt jeder Anleitung. Er steht in keiner Datei und ist kein Häkchen: Ihn zeigt erst das neue Lesen.</summary>
     public const string Kontrolle = "kontrolle";
 }
 

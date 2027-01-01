@@ -1,3 +1,4 @@
+using AssessmentAssistent.Akten;
 using AssessmentAssistent.Berichte;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Tests.Erfunden;
@@ -36,6 +37,16 @@ public sealed class WordBerichtTests
     [InlineData(Berichtsart.Voll, false)]
     [InlineData(Berichtsart.Voll, true)]
     public void Datei_ist_gueltig(Berichtsart art, bool demo) => Gueltig(Muster(art) with { Demo = demo });
+
+    [Fact]
+    public void Nicht_gelesene_Bereiche_zeigen_keine_Nullen_und_Akzeptierte_haben_eine_Spalte()
+    {
+        var inhalt = Muster(Berichtsart.Voll);
+        string[] Zeile(Zahlen z) => Oeffne(inhalt with { Bereiche = [inhalt.Bereiche[0] with { Name = "Probebereich", Umfang = "Umfang", Zahlen = z }] },
+            d => d.MainDocumentPart!.Document!.Body!.Descendants<TableRow>().Select(r => r.Elements<TableCell>().Select(c => c.InnerText).ToArray()).First(r => r[0] == "Probebereich"));
+        Assert.Equal(["Probebereich", "–", "–", "–", "–", "–", "–", "Umfang"], Zeile(new(0, 0, 0, 0, 0, 0, 4)));
+        Assert.Equal(["Probebereich", "1", "0", "0", "2", "3", "5", "Umfang"], Zeile(new(1, 0, 0, 3, 5, 2, 4)));
+    }
 
     [Fact]
     public void Befund_nennt_die_Konten() => Assert.Contains("Namen: a.beispiel, svc-sql und 7 weitere",

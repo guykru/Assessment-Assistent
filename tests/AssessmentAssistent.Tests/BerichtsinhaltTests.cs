@@ -225,7 +225,7 @@ public sealed class BerichtsinhaltTests : IDisposable
         if (gescheitert) BewerteMitAd(0, [], "nicht gelesen"); else Bewerte(satz: MitAd);
         var bereich = Sammle().Bereiche.Single(b => b.Name == "Active Directory");
         Assert.Empty(bereich.NichtPruefbar);
-        Assert.Equal(2, bereich.Zahlen!.NichtPruefbar);
+        Assert.Equal((0, 2), (bereich.Zahlen!.NichtPruefbar, bereich.Zahlen.NichtGelesen));
         Assert.Equal("Dieser Bereich wurde nicht gelesen und ist nicht beurteilt.", Berichtstexte.Aussage(bereich));
         Assert.Equal(gescheitert ? ["MGMT-01: Bitte mit einem Konto der Domäne starten"] : [], bereich.Einschraenkungen);
     }
@@ -782,7 +782,7 @@ public sealed class BerichtsinhaltTests : IDisposable
     }
 
     [Fact]
-    public void Ohne_Bewertung_gibt_es_keinen_Bericht() => Abgelehnt("Zuerst ein ZIP mit mindestens einem Worker importieren.", () => Sammle());
+    public void Ohne_Bewertung_gibt_es_keinen_Bericht() => Abgelehnt("Zuerst ein ZIP importieren. Bewerten lassen sich Worker, Server, Active Directory und Entra ID.", () => Sammle());
 
     [Fact]
     public void Eine_Seite_braucht_gewaehlte_Befunde()
