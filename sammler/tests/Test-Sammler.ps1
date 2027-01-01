@@ -1181,7 +1181,7 @@ if (-not $Eingeschraenkt) {
 $zeile = Get-Zeilenaufbau (Get-Leseliste 'Worker')[0] $false; $z = [xml]$zeile
 Pruefe 'Fenster: Zeile eines Bereichs ist gültiges XML' ([bool]$z.Grid)
 if (-not $Eingeschraenkt) {
-    $gesucht = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Get-Teil' } | ForEach-Object { $_.CommandElements[1].Extent.Text -replace "^'|'$", '' } | Where-Object { $_ -ne '$t' })
+    $gesucht = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Get-Teil' } | ForEach-Object { $_.CommandElements[1].Extent.Text -replace "^'|'$", '' } | Where-Object { $_ -ne '$t' -and $_ -notmatch '^"Plan\$\(' }) + @($script:Wochentage | ForEach-Object { "Plan$($_.Kurz)" })
     $gesucht += @(Find-Ast $q.Ast 'ForEachStatementAst' | Where-Object { $_.Body.Extent.Text -match 'Get-Teil \$t\)' } | ForEach-Object { [regex]::Matches($_.Condition.Extent.Text, "'(\w+)'") } | ForEach-Object { $_.Groups[1].Value })
     Ohne 'Fenster enthält jeden gesuchten Namen' ($gesucht | Where-Object { $namen -notcontains $_ })
     $gesucht = @([regex]::Matches((Get-Content -LiteralPath $skript -Raw -Encoding UTF8), "\.Zeile\.FindName\('(\w+)'\)") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)

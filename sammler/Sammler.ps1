@@ -3480,10 +3480,10 @@ function Get-Fensteraufbau {
     <Style x:Key="Wochentag" TargetType="CheckBox">
       <Setter Property="Foreground" Value="#C6CEBB"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
-        <Border x:Name="Feld" Width="44" Height="34" CornerRadius="4" BorderThickness="1" BorderBrush="#47523C" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <Border x:Name="Tagfeld" Width="44" Height="34" CornerRadius="4" BorderThickness="1" BorderBrush="#47523C" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Feld" Property="BorderBrush" Value="#92D93F"/></Trigger>
-          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Feld" Property="Background" Value="#92D93F"/><Setter TargetName="Feld" Property="BorderBrush" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tagfeld" Property="BorderBrush" Value="#92D93F"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tagfeld" Property="Background" Value="#92D93F"/><Setter TargetName="Tagfeld" Property="BorderBrush" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
