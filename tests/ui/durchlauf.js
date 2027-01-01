@@ -299,6 +299,7 @@ async function durchlauf(page, app) {
 
   // Bericht vor der Auswahl
   await menue('Muster AG').click();
+  await akte('Muster AG');
   await reiter('Bericht');
   await page.getByRole('alert').getByText('1 Regel ist nicht geladen und fehlt in jeder Bewertung.').waitFor();
   await page.getByRole('region', { name: 'Eine Seite' }).getByText('Bitte zuerst Befunde wählen.').waitFor();
@@ -310,6 +311,7 @@ async function durchlauf(page, app) {
 
   // Befundliste
   await menue('Muster AG').click();
+  await akte('Muster AG');
   await einzeln();
   assert.deepEqual(await page.getByRole('group', { name: 'Ergebnis' }).getByRole('link').allInnerTexts(),
     ['Offen 4', 'Erfüllt 1', 'Nicht prüfbar 0', 'Nicht gelesen 16', 'Nicht anwendbar 0']);
@@ -640,6 +642,7 @@ async function durchlauf(page, app) {
   await seite('Befunde');
   assert.deepEqual([await befunde().count(), /Erfundener Befund drei/.test(await befunde().first().innerText())], [1, true]);
   await menue('Muster AG').click();
+  await akte('Muster AG');
   await reiter('Bericht');
   assert.equal(await page.getByText(/^Seit der Word-Datei vom \d\d\.\d\d\.\d{4} hat sich etwas geändert\.$/).count(), 2);
   await bild('bericht-geaendert');
@@ -901,6 +904,7 @@ async function durchlauf(page, app) {
   await betrieb.getByText('91 % in der Spitze').waitFor();
   await unter('Betrieb');
   await menue('Betrieb AG').click();
+  await akte('Betrieb AG');
   await reiter('Verwalten');
   await klick('Kunde löschen');
   await klick('Endgültig löschen');
@@ -1217,6 +1221,7 @@ async function durchlauf(page, app) {
   await befunde().filter({ hasText: 'Fünf oder mehr globale Administratoren' }).click();
   await namen.getByText('notfall1@muster.example', { exact: true }).waitFor();
   await menue('Muster AG').click();
+  await akte('Muster AG');
   await unter('Ereignisse');
   await text('2 Worker reichen weniger weit zurück');
   await text('Ab 3 Workern oder 10-mal, Erfahrungswert fleXunite. Schwere Ereignisse schon ab dem ersten Mal.');
@@ -1495,6 +1500,7 @@ async function durchlauf(page, app) {
   await nachgestellt(() => ({ vorkommen: null, eingrenzung: null }), 'Abweichend');
   assert.match(await befundkarte.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /beispiel-addin\.dll[\s\S]*Code 0xC0000005\s+23\s+4$/);
   await menue('Muster AG').click();
+  await akte('Muster AG');
   await einzeln();
   await liste.getByText('Vorschlag fürs Gespräch').first().waitFor();
   assert.equal(await liste.getByText('Vorschlag fürs Gespräch').count(), 3);
@@ -1600,6 +1606,7 @@ async function durchlauf(page, app) {
   // Akte weitergeben: ausgeben, löschen, wieder einlesen
   const gewaehlt = async () => {
     await menue('Muster AG').click();
+    await akte('Muster AG');
     await einzeln();
     await befunde().first().waitFor();
     const texte = await befunde().allInnerTexts();
