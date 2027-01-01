@@ -193,7 +193,31 @@ function Get-NetFirewallProfile { [CmdletBinding()] param($PolicyStore)
     if ($script:lage.FirewallFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
     'Domain', 'Private', 'Public' | ForEach-Object { New-Objekt @{ Name = $_; Enabled = $(if ($script:lage.FirewallAus -contains $_) { 'False' } else { 'True' }); LogFileName = 'GEHEIM' } } }
 
+# Aufgabenplanung für den Zeitplan. «Aufgabe» ist die eigene Aufgabe, «Aufgabenrufe» merkt sich jede Änderung.
+$script:aufgabenrufe = @()
+function Get-Aufgabenrufe { $a = $script:aufgabenrufe; $script:aufgabenrufe = @(); $a }
+function New-ScheduledTaskAction { [CmdletBinding()] param($Execute, $Argument) New-Objekt @{ Execute = $Execute; Arguments = $Argument } }
+function New-ScheduledTaskTrigger { [CmdletBinding()] param([switch]$Weekly, [DayOfWeek[]]$DaysOfWeek, [datetime]$At)
+    $n = 0; foreach ($d in $DaysOfWeek) { $n += [Math]::Pow(2, [int]$d) }; New-Objekt @{ DaysOfWeek = [int]$n; StartBoundary = $At.ToString('yyyy-MM-ddTHH:mm:ss') + '+01:00'; Weekly = [bool]$Weekly } }
+function New-ScheduledTaskPrincipal { [CmdletBinding()] param($UserId, $LogonType, $RunLevel) New-Objekt @{ UserId = $UserId; LogonType = $LogonType; RunLevel = $RunLevel } }
+function New-ScheduledTaskSettingsSet { [CmdletBinding()] param($MultipleInstances, [switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries) New-Objekt @{ MultipleInstances = $MultipleInstances } }
+function Register-ScheduledTask { [CmdletBinding()] param($TaskName, $TaskPath, $Action, $Trigger, $Principal, $Settings, $Description, [switch]$Force)
+    if ($script:lage.AufgabeGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x80070005' 'PermissionDenied' (New-Ausnahme 'GEHEIM' 0))) }
+    $script:aufgabenrufe += "Register $TaskPath$TaskName"
+    $script:lage.Aufgabe = New-Objekt @{ TaskPath = $TaskPath; TaskName = $TaskName; State = 'Ready'; Actions = @($Action); Triggers = @($Trigger); Principal = $Principal; Settings = $Settings; Description = $Description } }
+function Unregister-ScheduledTask { [CmdletBinding(SupportsShouldProcess)] param($TaskName, $TaskPath) $script:aufgabenrufe += "Unregister $TaskPath$TaskName"; $script:lage.Aufgabe = $null }
+function Start-ScheduledTask { [CmdletBinding()] param($TaskName, $TaskPath) $script:aufgabenrufe += "Start $TaskPath$TaskName"; $script:lage.Aufgabe.State = 'Running' }
+function Get-ScheduledTaskInfo { [CmdletBinding()] param($TaskName, $TaskPath)
+    $i = @{ LastRunTime = [datetime]'1999-11-30'; LastTaskResult = 267011; NextRunTime = [datetime]'2027-01-12T20:00:00' }; if ($script:lage.Info) { foreach ($k in $script:lage.Info.Keys) { $i[$k] = $script:lage.Info[$k] } }; New-Objekt $i }
+# Rechte auf Ordner und Dateien. Ohne Angabe dürfen nur SYSTEM und Administratoren etwas.
+function Get-Acl { [CmdletBinding()] param($LiteralPath)
+    $s = 'O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'; if ($script:lage.Rechte) { foreach ($k in $script:lage.Rechte.Keys) { if ($LiteralPath -like $k) { $s = $script:lage.Rechte[$k] } } }; New-Objekt @{ Sddl = $s } }
+
 function Get-ScheduledTask { [CmdletBinding()] param($TaskPath, $TaskName)
+    if ($TaskName -eq 'fleXunite Sammler') {
+        if ($script:lage.Aufgabe) { return $script:lage.Aufgabe }
+        $PSCmdlet.ThrowTerminatingError((New-Fehler 'CmdletizationQuery_NotFound_TaskName' 'ObjectNotFound' (New-Ausnahme 'GEHEIM' 0)))
+    }
     if ($script:lage.Weich) { $PSCmdlet.WriteError((Get-Weich)); return }
     $alle = @(@('\Microsoft\Windows\Defrag\', 'ScheduledDefrag', 'Ready'), @('\Microsoft\Windows\Maps\', 'MapsToastTask', 'Disabled'), @('\Microsoft\Windows\Shell\', 'IndexerAutomaticMaintenance', 'Running'),
         @('\', 'Update-S-1-5-21-1-2-3-1105', 'Ready'), @('\Beispiel\', 'Lohnliste erika.muster', 'Ready'))
@@ -820,7 +844,7 @@ function New-Element([string]$Name) {
     $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Tag = ''; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
     $o.Dispatcher = New-Objekt @{ Zeichnet = 0 }
     $o.Dispatcher | Add-Member ScriptMethod Invoke { $this.Zeichnet++ }
-    foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing', 'TextChanged') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }
+    foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing', 'TextChanged', 'LostFocus') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }
     $o | Add-Member ScriptMethod FindName { if (-not $this.Teile.ContainsKey($args[0])) { $this.Teile[$args[0]] = New-Element $args[0] }; $this.Teile[$args[0]] }
     $o | Add-Member ScriptMethod Close { $this.Offen = $false }
     $o | Add-Member ScriptMethod ShowDialog { }

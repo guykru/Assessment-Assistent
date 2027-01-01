@@ -4,6 +4,8 @@
 Der Sammler liest Einstellungen und Ereignisse. Er ändert und installiert nichts
 und überträgt keine gesammelten Daten. Ins Internet geht er nur im Modus «Entra ID», mit
 lesenden Abfragen an Microsoft und erst nach Ihrer Anmeldung.
+Einzige Ausnahme: Auf Ihren Klick legt er auf dem Verwaltungsserver seine eigene geplante
+Aufgabe an, ändert, startet oder entfernt sie. Siehe «Nach Zeitplan lesen».
 
 Vor dem Start
   1. Das ZIP ganz entpacken, zum Beispiel nach C:\Temp\Sammler.
@@ -155,6 +157,50 @@ Vorab prüfen, freiwillig
   keine Datei. Auf den Systemen entstehen Einträge wie bei jeder Anmeldung. Protokolliert
   Windows dort Skripte, steht auch der Text des Sammlers darin.
   Antwortet ein System nicht, schickt ihm der Sammler einen Ping, auch beim Lesen.
+
+Nach Zeitplan lesen, nur auf Wunsch
+  Im Modus «Verwaltungsserver» führt «Zeitplan: einrichten» zu Wochentagen, Uhrzeit und
+  Konto. Ab Werk ist der Zeitplan aus. Eingeschaltet liest der Sammler die gewählten Systeme
+  zu diesen Zeiten von selbst, ohne Fenster und ohne Rückfrage, und legt jedes Mal ein ZIP
+  in seinen Ordner. War der Server dann ausgeschaltet, entfällt der Lauf.
+  Dafür legt der Sammler die Aufgabe «fleXunite Sammler» in der Aufgabenplanung von Windows
+  und die Datei «zeitplan.json» in seinem Ordner an. Starten Sie ihn dazu als Administrator.
+
+  1. Ordner schützen. Die Aufgabe läuft mit hohen Rechten. Darum dürfen nur Administratoren,
+     SYSTEM und das gewählte Konto den Ordner ändern, sonst schaltet der Sammler den Zeitplan
+     nicht ein. Entpacken Sie das ZIP direkt auf ein festes Laufwerk, nicht nach C:\Temp, und
+     öffnen Sie die Eingabeaufforderung als Administrator (nicht PowerShell):
+       icacls "C:\fleXunite-Sammler" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F *S-1-5-18:(OI)(CI)F
+       icacls "C:\fleXunite-Sammler\*" /reset /T
+       icacls "C:\fleXunite-Sammler" /setowner *S-1-5-32-544 /T
+     Mit einem Dienstkonto zusätzlich:
+       icacls "C:\fleXunite-Sammler" /grant FIRMA\svc-sammler$:(OI)(CI)M
+     Die Nummern stehen für die Gruppe der Administratoren und für SYSTEM, in jeder Sprache.
+
+  2. Konto wählen.
+     - Verwaltetes Dienstkonto (gMSA): läuft auch, wenn niemand angemeldet ist. Windows
+       verwaltet das Kennwort, der Sammler sieht es nie. Ein Administrator der Domäne
+       bereitet es vor, zum Beispiel für den Server MGMT-01:
+         New-ADServiceAccount svc-sammler -DNSHostName svc-sammler.firma.example -PrincipalsAllowedToRetrieveManagedPassword MGMT-01$
+       Gibt es in der Domäne noch kein solches Konto, braucht es zuerst einen
+       KDS-Stammschlüssel. Bis er gilt, dauert es bis zu 10 Stunden.
+       Auf dem Verwaltungsserver braucht das Konto das Recht «Anmelden als
+       Stapelverarbeitungsauftrag». Auf den gelesenen Systemen, in Citrix und auf der
+       Freigabe der Container braucht es dieselben Rechte wie eine Person, siehe oben.
+     - Mein Konto: läuft nur, solange Sie am Server angemeldet sind. Eine getrennte
+       Sitzung genügt. Gut zum Ausprobieren.
+
+  3. «Jetzt einmal laufen lassen» zeigt, ob die Rechte reichen. «Vorab prüfen» läuft mit
+     Ihrem eigenen Konto und sagt über das Dienstkonto nichts aus.
+
+  Alte ZIP löscht der Sammler nie. Sie enthalten Kontonamen und Schwachstellen: Bitte räumen
+  Sie den Ordner regelmässig auf. Geben Sie fleXunite das neuste ZIP.
+  Informieren Sie das Sicherheitsteam: Jeder Lauf erzeugt Anmeldungen auf allen Systemen.
+  Eine Aufgabe mit Dienstkonto lässt sich in der Aufgabenplanung nicht bearbeiten. Ändern und
+  entfernen Sie sie im Fenster des Sammlers. Ohne den Sammler geht es als Administrator so:
+       schtasks /Delete /TN "fleXunite Sammler" /F
+  Löschen Sie danach «zeitplan.json». Legen Sie eine neue Version des Sammlers in denselben
+  Ordner, gilt der Zeitplan weiter. In einem anderen Ordner wählen Sie «Zeitplan ändern».
 
 Weitere Worker
   Von ihnen liest der Sammler nur Ereignisse, über das interne Netz. Nötig sind dort

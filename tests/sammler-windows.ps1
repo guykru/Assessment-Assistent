@@ -160,6 +160,47 @@ finally {
     Remove-Item function:Invoke-Command -ErrorAction SilentlyContinue
 }
 
+# 2d. Zeitplan: echte Aufgabenplanung und echte Rechte. Den Ordner schützen die Befehle aus der Kurzanleitung.
+$offen = 'C:\sammler-offen'; $plan = 'C:\sammler-plan'; $eltern = 'C:\sammler-eltern'
+try {
+    . "$wurzel\sammler\Sammler.ps1"
+    foreach ($o in $offen, $plan, "$eltern\innen") { $null = New-Item -ItemType Directory -Path $o -Force; Copy-Item -LiteralPath "$wurzel\sammler\Sammler.ps1" -Destination $o }
+    Write-Host "    Rechte von C:\: $((Get-Acl -LiteralPath 'C:\').Sddl)"; Write-Host "    Rechte ohne Schutz: $((Get-Acl -LiteralPath $offen).Sddl)"
+    $a = @{ Modus = 'Verwaltungsserver'; Tage = 1; Worker = @(); Systeme = @(); Dieser = $true; DeliveryController = ''; Containerfreigabe = ''; ActiveDirectory = $false; Gruppenrichtlinien = $false; Zielordner = $plan }
+    Pruefe 'Zeitplan: zuerst aus' ((Get-Zeitplan $plan).Stand -eq 'aus')
+    $f = Save-Zeitplan $a @('Mo') '20:00' '' $offen
+    Pruefe "Zeitplan: gewöhnlicher Ordner auf C: wird abgelehnt ($f)" ($f -match 'sondern auch' -and (Get-Zeitplan $offen).Stand -eq 'aus' -and -not (Test-Path "$offen\zeitplan.json"))
+    $befehle = @(Get-Content -LiteralPath "$wurzel\sammler\LIESMICH.txt" -Encoding UTF8 | Where-Object { $_ -match '^\s+icacls ' -and $_ -notmatch 'FIRMA' } | ForEach-Object { $_.Trim() })
+    foreach ($o in $plan, "$eltern\innen") { foreach ($b in $befehle) { & $env:ComSpec /d /c ($b -replace 'C:\\fleXunite-Sammler', $o) | Out-Null; Pruefe "Befehl der Kurzanleitung: $b" ($LASTEXITCODE -eq 0) } }
+    Write-Host "    Rechte mit Schutz: $((Get-Acl -LiteralPath $plan).Sddl) / $((Get-Acl -LiteralPath "$plan\Sammler.ps1").Sddl)"
+    $f = Save-Zeitplan $a @('Mo') '20:00' '' "$eltern\innen"; Write-Host "    Geschützter Ordner in einem gewöhnlichen: $f"
+    $null = & $env:ComSpec /d /c "icacls $eltern /grant *S-1-5-32-545:(OI)(CI)M"
+    Pruefe 'Zeitplan: Ordner darüber für Benutzer änderbar, abgelehnt' ((Get-Ordnerschutz "$eltern\innen" @(Get-EigeneSid)).Fehler -match 'darüber')
+    if ((Get-Zeitplan $plan).Stand -eq 'an') { $null = Remove-Zeitplan $plan }
+
+    $f = Save-Zeitplan $a @('Mo', 'Mi', 'Fr') '20:00' '' $plan; $z = Get-Zeitplan $plan
+    Pruefe "Zeitplan: im geschützten Ordner eingeschaltet $f" (-not $f -and $z.Stand -eq 'an' -and ($z.Tage -join ',') -eq 'Mo,Mi,Fr' -and $z.Uhrzeit -eq '20:00' -and $z.Naechster -gt (Get-Date) -and $z.Naechster.ToString('HH:mm') -eq '20:00' -and (Get-Letzterlauf $z).Art -eq 'nie')
+    [xml]$x = Export-ScheduledTask -TaskName 'fleXunite Sammler'; $t = $x.Task
+    Pruefe "Zeitplan: Startzeit ohne Zone, höchste Rechte, kein zweiter Lauf ($($t.Triggers.CalendarTrigger.StartBoundary))" ($t.Triggers.CalendarTrigger.StartBoundary -match 'T20:00:00$' -and $t.Principals.Principal.RunLevel -eq 'HighestAvailable' -and $t.Principals.Principal.LogonType -eq 'InteractiveToken' -and "$($t.Settings.MultipleInstancesPolicy)" -in '', 'IgnoreNew' -and "$($t.Settings.StartWhenAvailable)" -ne 'true')
+    $f = Save-Zeitplan $a @('So') '06:15' '' $plan; $z = Get-Zeitplan $plan
+    Pruefe "Zeitplan: geändert $f" (-not $f -and ($z.Tage -join ',') -eq 'So' -and $z.Uhrzeit -eq '06:15' -and @(Get-ScheduledTask -TaskName 'fleXunite Sammler').Count -eq 1)
+    $f = Save-Zeitplan $a @('So') '06:15' 'GIBTSNICHT\svc-sammler$' $plan; Pruefe "Zeitplan: unbekanntes Dienstkonto ($f)" ($f -match 'nicht gefunden' -and (Get-Zeitplan $plan).Uhrzeit -eq '06:15')
+    # Hier ist niemand angemeldet. Darum läuft die Aufgabe für die Probe als SYSTEM, wie ein Dienstkonto ohne Sitzung.
+    $null = Set-ScheduledTask -TaskName 'fleXunite Sammler' -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest)
+    Start-Aufgabe; $lief = $false
+    foreach ($i in 1..150) { Start-Sleep -Seconds 2; $z = Get-Zeitplan $plan; if ($z.Laeuft) { $lief = $true } elseif ($z.Plan.Letzter -or ($i -gt 10 -and -not $lief)) { break } }
+    $zip = @(Get-ChildItem -LiteralPath $plan -Filter '*.zip'); $l = Get-Letzterlauf $z
+    Pruefe "Zeitplan: Die Aufgabe liest und legt ein ZIP ab (Code $($z.Code), $($l.Art), $($l.Text))" ($z.Code -eq 0 -and $zip.Count -eq 1 -and $l.Art -eq 'gut' -and $l.Text -match '^1 von 1 System' -and @(Get-ChildItem -LiteralPath $plan).Count -eq 4)
+    Pruefe "Zeitplan: Ablage ($(Get-Ablagetext $plan))" ((Get-Ablagetext $plan) -match '^1 ZIP')
+    $f = Remove-Zeitplan $plan
+    Pruefe "Zeitplan: entfernt, das ZIP bleibt $f" (-not $f -and (Get-Zeitplan $plan).Stand -eq 'aus' -and -not (Get-ScheduledTask -TaskName 'fleXunite Sammler' -ErrorAction SilentlyContinue) -and -not (Test-Path "$plan\zeitplan.json") -and (Test-Path -LiteralPath $zip[0].FullName))
+}
+catch { Pruefe "Zeitplan: $($_.Exception.Message) $($_.ScriptStackTrace)" $false }
+finally {
+    Unregister-ScheduledTask -TaskName 'fleXunite Sammler' -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $offen, $plan, $eltern -Recurse -Force -ErrorAction SilentlyContinue
+}
+
 # 3. Das Fenster lässt sich mit dem echten WPF aufbauen. Gezeigt wird es nicht.
 try {
     . "$wurzel\sammler\Sammler.ps1"
@@ -215,6 +256,31 @@ try {
     Pruefe 'Dieser Server: gewählt steht er zuoberst in der Liste' ((Get-Teil 'Liste').Children.Count -eq 6 -and (Get-Leseliste 'Verwaltungsserver' $script:Auftrag)[0].Titel -eq 'Dieser Server')
     Save-Bild '12-dieser-server' 900 930
     (Get-Teil 'Dieser').IsChecked = $false
+
+    # Zeitplan: Aufgabenplanung und Ordner nachgestellt, Bedienung mit echtem WPF. Echt geprüft sind sie in 2d.
+    $echt = @{}; foreach ($n in 'Get-Zeitplan', 'Save-Zeitplan', 'Get-Ordnerschutz', 'Get-Planerlaubt', 'Get-Sammlerordner', 'Get-Ablagetext') { $echt[$n] = (Get-Item "function:$n").ScriptBlock }
+    $script:Probe = @{ Stand = 'aus'; Plan = $null }
+    function Get-Zeitplan { $script:Probe }
+    function Get-Sammlerordner { 'D:\fleXunite-Sammler' }
+    function Get-Planerlaubt { @{ Fehler = ''; Erlaubt = @() } }
+    function Get-Ordnerschutz { @{ Fehler = ''; Warnung = '' } }
+    function Get-Ablagetext { '6 ZIP, zusammen 41 MB. Das älteste ist vom 04.01.2027.' }
+    function Save-Zeitplan($Auftrag, $Tage, $Uhrzeit, $Konto) {
+        $script:Probe = @{ Stand = 'an'; Ordner = 'D:\fleXunite-Sammler'; Tage = $Tage; Uhrzeit = $Uhrzeit; Konto = $Konto; Benutzer = ''; Laeuft = $false; Gesperrt = $false; Code = 0; Naechster = [datetime]'2027-01-12T20:00:00'; LetzterStart = [datetime]'2027-01-11T20:00:00'
+            Plan = @{ Fehler = ''; Auftrag = @{} + $Auftrag; Konto = $Konto; Letzter = @{ Beginn = [datetime]'2027-01-11T20:00:08'; Erfolg = $true; Text = '8 von 9 Systemen gelesen. Nicht gelesen: 1. Die Gründe stehen im Testbericht.' } } }; '' }
+    $script:Zeitplan = $null; Set-Modus 'Verwaltungsserver'; Save-Bild '15-zeitplan-einstieg' 900 900; Save-Bild '15-normal'
+    Pruefe "Zeitplan mit echtem WPF: Auf der Startseite bleibt in normaler Grösse Platz für die Liste ($([int](Get-Teil 'Inhalt').ViewportHeight) von $([int](Get-Teil 'Inhalt').ExtentHeight))" ((Get-Teil 'Inhalt').ViewportHeight -ge 120)
+    Klick (Get-Teil 'PlanOeffnen'); (Get-Teil 'PlanKonto').Text = 'MUSTER\svc-sammler$'; (Get-Teil 'PlanKonto').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.UIElement]::LostFocusEvent)); (Get-Teil 'PlanDarf').IsChecked = $true
+    Pruefe "Zeitplan mit echtem WPF: einrichten, $((Get-Teil 'PlanAnzahl').Text), $((Get-Teil 'PlanAuswahl').Text)" ((Get-Teil 'Titel').Text -eq 'Zeitplan einrichten' -and (Get-Teil 'PlanAnzahl').Text -eq '5-mal pro Woche' -and (Get-Teil 'PlanEin').IsEnabled -and (Get-Teil 'PlanSchutz').Text -match '^Geschützt')
+    Save-Bild '16-zeitplan-einrichten' 900 830; Save-Bild '16-klein' 780 560; Save-Bild '16-normal'
+    Pruefe "Zeitplan mit echtem WPF: Seite zum Einrichten in normaler Grösse ($([int](Get-Teil 'PlanInhalt').ViewportHeight) von $([int](Get-Teil 'PlanInhalt').ExtentHeight) sichtbar)" ((Get-Teil 'PlanInhalt').ViewportHeight -ge 400 -and (Get-Teil 'PlanMo').ActualWidth -ge 44 -and (Get-Teil 'PlanKonto').ActualWidth -ge 200 -and (Get-Teil 'PlanSchutz').ActualHeight -gt 10)
+    Klick (Get-Teil 'PlanEin')
+    Pruefe "Zeitplan mit echtem WPF: Übersicht, $((Get-Teil 'Untertitel').Text) $((Get-Teil 'Meldung').Text)" ((Get-Teil 'Titel').Text -eq 'Zeitplan ist eingeschaltet' -and (Get-Teil 'PlanAktiv').Visibility -eq 'Visible')
+    Save-Bild '17-zeitplan-aktiv' 900 660
+    Klick (Get-Teil 'PlanAendern'); (Get-Teil 'PlanMein').IsChecked = $true
+    Pruefe 'Zeitplan mit echtem WPF: die Wahl des Kontos schliesst sich aus' ((Get-Teil 'PlanDienst').IsChecked -eq $false)
+    Klick (Get-Teil 'Zurueck'); Pruefe 'Zeitplan mit echtem WPF: zurück' ((Get-Teil 'Auswahl').Visibility -eq 'Visible' -and (Get-Teil 'PlanInhalt').Visibility -eq 'Collapsed' -and (Get-Teil 'SystemeText').Text -eq '6 Worker, 3 Server')
+    foreach ($n in $echt.Keys) { Set-Item -Path "function:$n" -Value $echt[$n] }
 
     # Kontrolle nach dem Beheben: der Auftrag, wie ihn die App schreibt
     $ordner = Join-Path ([IO.Path]::GetTempPath()) "auftrag-$([guid]::NewGuid().ToString('N'))"; $null = New-Item -ItemType Directory -Path $ordner

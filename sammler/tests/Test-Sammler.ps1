@@ -20,7 +20,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Kein .NET-Aufruf ausserhalb der Liste' (Get-FremdeTypen $q $liste)
     Ohne 'Syntax von 5.1' (Get-NeueSyntax $q)
     # Funktionen und CDXML aus Modulen erben die Vorgabe des Skripts nicht
-    $ausModul = 'Get-MpPreference', 'Get-MpComputerStatus', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-FileHash', 'Compress-Archive'
+    $ausModul = 'Get-MpPreference', 'Get-MpComputerStatus', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-FileHash', 'Compress-Archive', 'Get-ScheduledTaskInfo', 'New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskPrincipal', 'New-ScheduledTaskSettingsSet', 'Register-ScheduledTask', 'Unregister-ScheduledTask', 'Start-ScheduledTask'
     Ohne 'Befehle aus Modulen brechen bei jedem Fehler ab' (Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -in $ausModul -and $_.Extent.Text -notmatch '-ErrorAction Stop' } | ForEach-Object { $_.Extent.Text })
     Ohne 'BOM und CRLF' (Get-Schreibweise $skript)
     Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
@@ -30,6 +30,15 @@ if (-not $Eingeschraenkt) {
     $m = Read-Quelltext 'function Get-Graph { Invoke-MgGraphRequest -Method POST -Uri $adresse -OutputType Hashtable }; Get-MgUser; function Connect-Mandant { Connect-MgGraph -Scopes a }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-WebRequest' }).Count
     Pruefe 'Netz: Invoke-WebRequest nur in Get-CitrixSeite, nur GET, ohne Umleitung' ($n -eq 1 -and @(Get-FremdeAnfragen $q).Count -eq 0 -and @(Get-FremdeAnfragen $b).Count -eq 2)
+
+    $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -match '^(Register|Unregister|Start|Set|Enable|Disable|Stop)-ScheduledTask$|^schtasks' -and $_.Extent.Text -notmatch "-TaskName \`$script:Aufgabenname -TaskPath '\\'" } | ForEach-Object { $_.Extent.Text })
+    Ohne 'Zeitplan: geändert wird nur die eigene Aufgabe' $n
+    Pruefe 'Zeitplan: Der Name der Aufgabe steht fest' (@(Find-Ast $q.Ast 'AssignmentStatementAst' | Where-Object { $_.Left.Extent.Text -match 'Aufgabenname' }).Count -eq 1)
+
+    $ohne = @(foreach ($d in '../LIESMICH.txt', '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js') { $t = (Get-Content -LiteralPath (Join-Path $PSScriptRoot $d) -Raw -Encoding UTF8) -replace '\s+', ' '
+            foreach ($wort in 'gMSA', 'Anmelden als Stapelverarbeitungsauftrag', 'zeitplan\.json', 'Aufgabenplanung', 'löscht (er|der Sammler) (nie|keine)', 'nur Administratoren') { if ($t -notmatch $wort) { "$(Split-Path $d -Leaf): $wort" } } })
+    Ohne 'Zeitplan: Kurzanleitung und App nennen Konto, Recht, Ordner und alte ZIP' $ohne
+    Pruefe 'Zeitplan: Kurzanleitung nennt die Befehle für den Ordner und zum Entfernen' ((Get-Content -LiteralPath (Join-Path $PSScriptRoot '../LIESMICH.txt') -Raw -Encoding UTF8) -match '(?s)icacls .+/inheritance:r.+schtasks /Delete /TN "fleXunite Sammler"')
 
     $z = Read-Quelltext 'function Start-Ziel { Invoke-Command -ComputerName x -ScriptBlock { 1 }; New-PSSessionOption -SkipCACheck; Start-Job { 1 } }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-Command' }).Count
@@ -1172,7 +1181,7 @@ if (-not $Eingeschraenkt) {
 $zeile = Get-Zeilenaufbau (Get-Leseliste 'Worker')[0] $false; $z = [xml]$zeile
 Pruefe 'Fenster: Zeile eines Bereichs ist gültiges XML' ([bool]$z.Grid)
 if (-not $Eingeschraenkt) {
-    $gesucht = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Get-Teil' } | ForEach-Object { $_.CommandElements[1].Extent.Text -replace "^'|'$", '' } | Where-Object { $_ -ne '$t' })
+    $gesucht = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Get-Teil' } | ForEach-Object { $_.CommandElements[1].Extent.Text -replace "^'|'$", '' } | Where-Object { $_ -ne '$t' -and $_ -notmatch '^"Plan\$\(' }) + @($script:Wochentage | ForEach-Object { "Plan$($_.Kurz)" })
     $gesucht += @(Find-Ast $q.Ast 'ForEachStatementAst' | Where-Object { $_.Body.Extent.Text -match 'Get-Teil \$t\)' } | ForEach-Object { [regex]::Matches($_.Condition.Extent.Text, "'(\w+)'") } | ForEach-Object { $_.Groups[1].Value })
     Ohne 'Fenster enthält jeden gesuchten Namen' ($gesucht | Where-Object { $namen -notcontains $_ })
     $gesucht = @([regex]::Matches((Get-Content -LiteralPath $skript -Raw -Encoding UTF8), "\.Zeile\.FindName\('(\w+)'\)") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
@@ -1192,6 +1201,9 @@ if (-not $Eingeschraenkt) {
     }
     Ohne 'Leseliste nennt jeden lesenden Befehl' $luecken
 }
+
+# --- Zeitplan ---
+. (Join-Path $PSScriptRoot 'Zeitplan.ps1')
 
 # --- Kontrolle nach dem Beheben: Auftrag aus der App ---
 function Neuer-Auftrag($Systeme, [hashtable]$Anders) {
@@ -1416,6 +1428,7 @@ else {
     function Read-FSLogix { $w = @{ Cancel = $false }; & $script:Fenster.Handler['Closing'] $null $w; $script:Gehalten = $w.Cancel; New-NichtGelesen 'x' }
     Show-Fenster $a; Klick 'Starten'
     Pruefe 'Fenster: Schliessen während des Lesens bricht zuerst sauber ab' ($script:Gehalten -and (Dateien $a) -eq 0)
+    . (Join-Path $PSScriptRoot 'Zeitplanfenster.ps1')
     # Kontrolle nach dem Beheben
     Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } }
     $a = Mit @((Ks 'CTX-W002' 'Worker' 'defender', 'version'), (Ks 'CTX-W003' 'Worker' 'defender', 'version'), (Ks 'CTX-W001' 'Verwaltungsserver' 'ad'))

@@ -2,7 +2,7 @@
 
 Assessment-Werkzeug von fleXunite für Citrix- und Microsoft-Umgebungen. Es besteht aus zwei Teilen:
 
-- Der **Sammler** liest beim Kunden Einstellungen und Ereignisse aus. Er ändert nichts und schreibt ein ZIP.
+- Der **Sammler** liest beim Kunden Einstellungen und Ereignisse aus. Er ändert nichts und schreibt ein ZIP. Auf Wunsch läuft er nach Zeitplan.
 - Die **App** vergleicht das ZIP auf dem Gerät des Beraters mit den Vorgaben der Hersteller. Daraus entstehen Befunde, Aufgaben und Berichte.
 
 ![Übersicht der App mit vier Kunden, geordnet nach Stand](docs/bilder/readme/app-start.png)
@@ -40,6 +40,8 @@ Die App läuft im Hintergrund und öffnet sich im Browser unter `http://127.0.0.
 ## Der Sammler
 
 Der Sammler ist ein lesbares PowerShell-Skript für Windows PowerShell 5.1. Er **ändert nichts, installiert nichts und überträgt keine gesammelten Daten**. Er zeigt zuerst, was er lesen wird, und beginnt erst nach der Bestätigung.
+
+Einzige Ausnahme: Auf Klick legt er auf dem Verwaltungsserver seine eigene geplante Aufgabe an, ändert, startet oder entfernt sie. Damit liest er an gewählten Wochentagen zu einer festen Uhrzeit von selbst. Ab Werk ist das aus. Was der Kunde dafür vorbereitet, steht in `LIESMICH.txt` unter «Nach Zeitplan lesen».
 
 Das Paket stellt die App bereit, mit Prüfsumme und Anleitung für den Kunden:
 
@@ -128,6 +130,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.22 | Absicherung von Windows: SMB, NTLM, Firewall, LAPS, dazu LDAP und Druckdienst auf Domänencontrollern. In Entra ID die Stärke der Anmeldung und, mit einem freiwilligen Recht, Geheimnisse und Zertifikate von Anwendungen |
 | 1.23 | Gescheiterte Citrix-Verbindungen der letzten 30 Tage je Bereitstellungsgruppe und Ursache, ohne Benutzer |
 | 1.24 | Ein verweigerter Zugriff gilt auch beim direkten Start am Prompt als Lücke. Angaben von Citrix, die er nicht versteht, fehlen nicht mehr still |
+| 1.25 | Liest auf Wunsch nach Zeitplan, mit einer eigenen Aufgabe auf dem Verwaltungsserver. Am ZIP ändert sich nichts |
 
 ## Die App
 

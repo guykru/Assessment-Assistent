@@ -2,7 +2,9 @@
 .SYNOPSIS
     Assessment Assistent, Sammler. Liest nur.
 .DESCRIPTION
-    Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten.
+    Der Sammler ändert und installiert nichts und überträgt keine gesammelten Daten. Einzige Ausnahme:
+    Auf Klick im Fenster legt er auf dem Verwaltungsserver seine eigene geplante Aufgabe an, ändert,
+    startet oder entfernt sie. Ihre Auswahl steht in zeitplan.json neben dem Skript.
     Ins Internet geht er nur im Modus «Entra ID», mit lesenden Abfragen an Microsoft nach
     Ihrer Anmeldung. Betriebsdaten von Citrix fragt er im internen Netz beim Delivery
     Controller ab, nur lesend. Er schreibt nur in den Zielordner:
@@ -39,6 +41,8 @@
     Im Textmodus vor dem Lesen prüfen, was erreichbar ist, nur im Modus Verwaltungsserver. Danach fragt der Sammler, ob er lesen soll.
 .PARAMETER OhneAuftrag
     Einen Auftrag für die Kontrolle nach dem Beheben (kontrolle.json neben dem Skript) nicht verwenden.
+.PARAMETER Geplant
+    Nur für die geplante Aufgabe: liest ohne Fenster und ohne Rückfrage, was in zeitplan.json neben dem Skript steht.
 .PARAMETER Zielordner
     Bestehender Ordner für die Ausgabe. Standard: Ordner des Skripts.
 .PARAMETER Textmodus
@@ -64,13 +68,14 @@ param(
     [switch]$Gruppenrichtlinien,
     [switch]$VorabPruefen,
     [switch]$OhneAuftrag,
+    [switch]$Geplant,
     [string]$Zielordner = $PSScriptRoot,
     [switch]$Textmodus
 )
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.24'
+$script:Version = '1.25'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -3042,6 +3047,254 @@ function Get-Kontrollhinweise([hashtable]$Auftrag) {
 }
 
 # =====================================================================
+# Zeitplan: die einzige Änderung am System, nur auf Klick
+# =====================================================================
+
+$script:Aufgabenname = 'fleXunite Sammler'
+$script:Plandatei = 'zeitplan.json'
+$script:Zeitplan = $null; $script:Planseite = ''
+$script:Wochentage = @{ Kurz = 'Mo'; Lang = 'Montag'; Englisch = 'Monday'; Bit = 2 }, @{ Kurz = 'Di'; Lang = 'Dienstag'; Englisch = 'Tuesday'; Bit = 4 }, @{ Kurz = 'Mi'; Lang = 'Mittwoch'; Englisch = 'Wednesday'; Bit = 8 }, @{ Kurz = 'Do'; Lang = 'Donnerstag'; Englisch = 'Thursday'; Bit = 16 },
+@{ Kurz = 'Fr'; Lang = 'Freitag'; Englisch = 'Friday'; Bit = 32 }, @{ Kurz = 'Sa'; Lang = 'Samstag'; Englisch = 'Saturday'; Bit = 64 }, @{ Kurz = 'So'; Lang = 'Sonntag'; Englisch = 'Sunday'; Bit = 1 }
+
+function Get-Kontosid([string]$Konto) { try { ([Security.Principal.NTAccount]$Konto).Translate([Security.Principal.SecurityIdentifier]).Value } catch { '' } }
+
+# Eine Freigabe oder ein Wechseldatenträger ist beim nächsten Lauf vielleicht nicht da, und andere könnten dort das Skript austauschen
+function Get-Laufwerksfehler([string]$Ordner) {
+    if ($Ordner -match '^([A-Za-z]:)\\' -and @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object { $_.DeviceID -eq $Matches[1] }).Count) { return '' }
+    'Der Sammler muss auf einem festen Laufwerk dieses Servers liegen.'
+}
+
+# Kürzel der Rechte in SDDL für Dateien und Ordner (Microsoft, ACE Strings). Unbekannte gelten als Vollzugriff.
+$script:Rechtekuerzel = @{ CC = 0x1; DC = 0x2; LC = 0x4; SW = 0x8; RP = 0x10; WP = 0x20; DT = 0x40; LO = 0x80; CR = 0x100; SD = 0x10000; RC = 0x20000; WD = 0x40000; WO = 0x80000
+    GA = 0x10000000; GX = 0x20000000; GW = 0x40000000; GR = 0x0; FA = 0x1F01FF; FR = 0x120089; FW = 0x120116; FX = 0x1200A0 }
+# Anlegen, Ändern, Löschen, Rechte und Besitz übernehmen. Für Ordner darüber zählt nur, ob man darin etwas löschen, umbenennen oder Rechte ändern kann.
+$script:Schreibmaske = 0x500D0156; $script:Darueber = 0x100D0040
+
+# Liest Besitzer und Erlaubnisse aus dem Text von Get-Acl. Der ist in jeder Sprache von Windows gleich. Ist er nicht ganz verständlich, kommt nichts zurück.
+function Get-Zugriffe([string]$Sddl) {
+    if ($Sddl -notmatch '^O:(.+?)G:.+?D:([A-Z]*)((\([^()]*\))+)(S:.*)?\z' -or $Matches[2] -match 'NO') { return }
+    $besitzer = $Matches[1]; $teile = @($Matches[3].Trim('()') -split '\)\(')
+    $r = @(@{ Wer = $besitzer; Maske = 0x10000000; Erbt = $false })
+    foreach ($t in $teile) {
+        $f = $t -split ';'
+        if ($f.Count -ne 6) { return }
+        if ($f[0] -eq 'D') { continue }
+        if ($f[0] -ne 'A') { return }
+        $m = [long]0
+        if ($f[2] -match '^0x[0-9a-fA-F]{1,8}\z') { $m = [long]$f[2] }
+        else { foreach ($k in @($f[2] -split '(..)' | Where-Object { $_ })) { if ($script:Rechtekuerzel.ContainsKey($k)) { $m = $m -bor $script:Rechtekuerzel[$k] } else { $m = $m -bor 0x10000000 }; if ($k -eq 'GR') { $m = $m -bor 1 } } }
+        $r += @{ Wer = $f[5]; Maske = $m; Erbt = $f[1] -match 'IO' }
+    }
+    $r
+}
+
+# SYSTEM, Administratoren, Domänen- und Organisations-Admins, TrustedInstaller und «Ersteller» dürfen
+function Test-Verwalter([string]$Wer, [string[]]$Erlaubt) { $Wer -in 'SY', 'BA', 'DA', 'EA', 'LA', 'CO', 'OW' -or $Erlaubt -contains $Wer -or $Wer -match '^S-1-(5-18|5-32-544|3-0|3-4|5-80-956008885-3418522649-1831038044-1853292631-2271478464|5-21-\d+-\d+-\d+-(500|512|519))\z' }
+function Get-Werdarf([string]$Wer) {
+    switch -Regex ($Wer) { '^(BU|S-1-5-32-545)\z' { return 'Benutzer' } '^(AU|S-1-5-11)\z' { return 'alle angemeldeten Benutzer' } '^(WD|S-1-1-0)\z' { return 'Jeder' } '^(IU|S-1-5-4)\z' { return 'angemeldete Personen' } }
+    'ein anderes Konto'
+}
+
+# Die Aufgabe läuft mit hohen Rechten auf allen gewählten Systemen. Wer Skript oder Ordner ändern kann, hätte diese Rechte auch.
+function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
+    $r = @{ Fehler = Get-Laufwerksfehler $Ordner; Warnung = '' }; if ($r.Fehler) { return $r }
+    $orte = @($Ordner, (Join-Path $Ordner 'Sammler.ps1'), (Join-Path $Ordner $script:Plandatei) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { @{ Pfad = $_; Maske = $script:Schreibmaske; Oben = $false } })
+    $oben = Split-Path $Ordner -Parent
+    while ($oben) { $orte += @{ Pfad = $oben; Maske = $script:Darueber; Oben = $true }; $oben = Split-Path $oben -Parent }
+    $leser = @()
+    foreach ($o in $orte) {
+        $wo = 'Den Ordner des Sammlers'; if ($o.Oben) { $wo = "Den Ordner darüber ($($o.Pfad))" }
+        try {
+            if ("$((Get-Item -LiteralPath $o.Pfad -Force).Attributes)" -match 'ReparsePoint') { $r.Fehler = 'Der Ordner des Sammlers ist eine Verknüpfung auf einen anderen Ordner. Bitte den Sammler in einen gewöhnlichen Ordner legen.'; return $r }
+            $zugriffe = @(Get-Zugriffe (Get-Acl -LiteralPath $o.Pfad).Sddl)
+        }
+        catch { $zugriffe = @() }
+        if (-not $zugriffe.Count) { $r.Fehler = 'Die Rechte am Ordner des Sammlers sind nicht lesbar. Ohne sie lässt sich nicht sagen, ob er geschützt ist.'; return $r }
+        foreach ($z in $zugriffe) {
+            if ((Test-Verwalter $z.Wer $Erlaubt) -or ($o.Oben -and $z.Erbt)) { continue }
+            if ($z.Maske -band $o.Maske) { $r.Fehler = "$wo dürfen nicht nur Administratoren ändern, sondern auch: $(Get-Werdarf $z.Wer). Die Kurzanleitung nennt den Befehl für einen geschützten Ordner."; return $r }
+            if (-not $o.Oben -and $z.Maske -band 1 -and $z.Wer -notmatch '^(AC|S-1-15-2-\d+)\z') { $leser += Get-Werdarf $z.Wer }
+        }
+    }
+    if ($leser.Count) { $r.Warnung = "Die ZIP dort lesen können auch: $(@($leser | Select-Object -Unique) -join ', '). Sie enthalten Kontonamen und Schwachstellen." }
+    $r
+}
+
+function Write-Zeitplan([string]$Ordner, [string]$Text) { Set-Content -LiteralPath (Join-Path $Ordner $script:Plandatei) -Value $Text -Encoding UTF8 }
+function Remove-Zeitplandatei([string]$Ordner) { $p = Join-Path $Ordner $script:Plandatei; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p } }
+
+# Was der geplante Lauf liest. Ausgeführt wird daraus nichts, und im Zweifel gilt die Datei ganz als ungültig.
+function Read-Zeitplan([string]$Ordner) {
+    $pfad = Join-Path $Ordner $script:Plandatei
+    if (-not (Test-Path -LiteralPath $pfad)) { return }
+    $falsch = @{ Fehler = "Die Datei «$script:Plandatei» ist ungültig. Bitte den Zeitplan neu einrichten."; Auftrag = $null; Konto = ''; Letzter = $null }
+    if ((Get-Item -LiteralPath $pfad).Length -gt 1MB) { return $falsch }
+    try { $p = ConvertFrom-Json (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8) } catch { return $falsch }
+    if ("$($p.Format)" -ne '1' -or (Test-Fremdfeld $p 'Format', 'Konto', 'Tage', 'Systeme', 'DieserServer', 'DeliveryController', 'Containerfreigabe', 'ActiveDirectory', 'Gruppenrichtlinien', 'Letzter')) { return $falsch }
+    if ("$($p.Tage)" -notmatch '^([1-9]|[12]\d|30)\z' -or "$($p.Konto)" -match '[\r\n]') { return $falsch }
+    foreach ($b in 'DieserServer', 'ActiveDirectory', 'Gruppenrichtlinien') { if ($p.$b -isnot [bool]) { return $falsch } }
+    if ("$($p.DeliveryController)" -notmatch '^([A-Za-z0-9][A-Za-z0-9.-]{0,253})?\z' -or "$($p.Containerfreigabe)" -notmatch '^(\\\\[^/:*?"<>|\r\n]+)?\z' -or @($p.Systeme | Where-Object { $_ }).Count -gt $script:MaxSysteme) { return $falsch }
+    $a = @{ Modus = 'Verwaltungsserver'; Tage = [int]"$($p.Tage)"; Worker = @(); Systeme = @(); Dieser = $p.DieserServer; DeliveryController = "$($p.DeliveryController)"; Containerfreigabe = "$($p.Containerfreigabe)"
+        ActiveDirectory = $p.ActiveDirectory; Gruppenrichtlinien = $p.Gruppenrichtlinien; Zielordner = $Ordner }
+    foreach ($s in $p.Systeme) {
+        if (-not $s -or (Test-Fremdfeld $s 'Name', 'Rolle', 'Bestaetigt') -or "$($s.Name)" -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}\z' -or "$($s.Rolle)" -cnotin 'Worker', 'Server' -or $s.Bestaetigt -isnot [bool]) { return $falsch }
+        $a.Systeme += @{ Name = Get-Systemname "$($s.Name)"; Adresse = "$($s.Name)"; System = ''; Rolle = "$($s.Rolle)"; Gruppe = ''; Hinweis = ''; Bestaetigt = $s.Bestaetigt }
+    }
+    $l = $null
+    if ($p.Letzter) {
+        if ((Test-Fremdfeld $p.Letzter 'Beginn', 'Erfolg', 'Text') -or $p.Letzter.Erfolg -isnot [bool]) { return $falsch }
+        # PowerShell 7 macht aus dem Text schon beim Lesen ein Datum
+        try { $l = @{ Beginn = [datetime]$p.Letzter.Beginn; Erfolg = $p.Letzter.Erfolg; Text = "$($p.Letzter.Text)" } } catch { return $falsch }
+    }
+    @{ Fehler = ''; Auftrag = $a; Konto = "$($p.Konto)"; Letzter = $l }
+}
+
+function ConvertTo-Zeitplan([hashtable]$Auftrag, [string]$Konto, $Letzter) {
+    $d = [ordered]@{ Format = 1; Konto = $Konto; Tage = $Auftrag.Tage; DieserServer = [bool]$Auftrag.Dieser; DeliveryController = "$($Auftrag.DeliveryController)"; Containerfreigabe = "$($Auftrag.Containerfreigabe)"
+        ActiveDirectory = $Auftrag.ActiveDirectory -ne $false; Gruppenrichtlinien = [bool]$Auftrag.Gruppenrichtlinien
+        Systeme = @(foreach ($s in $Auftrag.Systeme) { [ordered]@{ Name = $(if ($s.Adresse) { $s.Adresse } else { $s.Name }); Rolle = $s.Rolle; Bestaetigt = [bool]$s.Bestaetigt } }) }
+    if ($Letzter) { $d.Letzter = [ordered]@{ Beginn = $Letzter.Beginn.ToString('yyyy-MM-ddTHH:mm:ss'); Erfolg = $Letzter.Erfolg; Text = $Letzter.Text } }
+    ConvertTo-Json -InputObject $d -Depth 4
+}
+
+# Legt die Aufgabe an oder ersetzt die eigene. Ein Kennwort kommt nirgends vor: «Password» heisst bei einem verwalteten Dienstkonto, dass Windows es selbst abruft.
+function Set-Aufgabe([string[]]$Tage, [string]$Uhrzeit, [string]$Konto, [string]$Ordner) {
+    $argumente = '-NoProfile -NonInteractive '; if ("$(Get-ExecutionPolicy -Scope Process)" -eq 'Bypass') { $argumente += '-ExecutionPolicy Bypass ' }
+    $argumente += "-File `"$(Join-Path $Ordner 'Sammler.ps1')`" -Geplant"
+    $aktion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $argumente -ErrorAction Stop
+    $ausloeser = New-ScheduledTaskTrigger -Weekly -DaysOfWeek @($script:Wochentage | Where-Object { $Tage -contains $_.Kurz } | ForEach-Object { $_.Englisch }) -At $Uhrzeit -ErrorAction Stop
+    # Ohne Zeitzone gilt die Uhr des Servers, auch nach der Zeitumstellung
+    $ausloeser.StartBoundary = "$((Get-Date).ToString('yyyy-MM-dd'))T${Uhrzeit}:00"
+    $wer = $Konto; $art = 'Password'; if (-not $Konto) { $wer = "$env:USERDOMAIN\$env:USERNAME"; $art = 'Interactive' }
+    $prinzipal = New-ScheduledTaskPrincipal -UserId $wer -LogonType $art -RunLevel Highest -ErrorAction Stop
+    $regeln = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ErrorAction Stop
+    $null = Register-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -Action $aktion -Trigger $ausloeser -Principal $prinzipal -Settings $regeln -Description 'Liest nach Zeitplan und legt ein ZIP im Ordner des Sammlers ab. Ändern und entfernen im Fenster des Sammlers.' -Force -ErrorAction Stop
+}
+function Remove-Aufgabe { Unregister-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -Confirm:$false -ErrorAction Stop }
+function Start-Aufgabe { Start-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -ErrorAction Stop }
+
+# Stand: aus, an, fremd (gleicher Name, nicht vom Sammler) oder unbekannt (ohne Administratorrechte zeigt Windows die Aufgabe nicht)
+function Get-Zeitplan([string]$Ordner) {
+    $r = @{ Stand = 'aus'; Ordner = $Ordner; Tage = @(); Uhrzeit = ''; Konto = ''; Benutzer = ''; Laeuft = $false; Gesperrt = $false; Naechster = $null; LetzterStart = $null; Code = 0; Plan = $null }
+    try { $a = Get-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -ErrorAction Stop }
+    catch { if ("$($_.CategoryInfo.Category)" -ne 'ObjectNotFound' -or -not (Test-Administrator)) { $r.Stand = 'unbekannt' }; return $r }
+    if (@($a.Actions).Count -ne 1 -or "$($a.Actions[0].Execute)" -notmatch '\\powershell\.exe\z' -or "$($a.Actions[0].Arguments)" -notmatch ' -File "([^"]+)[\\/]Sammler\.ps1" -Geplant\z') { $r.Stand = 'fremd'; return $r }
+    $r.Stand = 'an'; $r.Ordner = $Matches[1]; $t = @($a.Triggers)[0]
+    $r.Tage = @($script:Wochentage | Where-Object { [int]"0$($t.DaysOfWeek)" -band $_.Bit } | ForEach-Object { $_.Kurz })
+    if ("$($t.StartBoundary)" -match 'T(\d\d:\d\d)') { $r.Uhrzeit = $Matches[1] }
+    $r.Laeuft = "$($a.State)" -in 'Running', '4', 'Queued', '2'; $r.Benutzer = "$($a.Principal.UserId)"; $r.Gesperrt = "$($a.State)" -in 'Disabled', '1'
+    try {
+        $i = Get-ScheduledTaskInfo -TaskName $script:Aufgabenname -TaskPath '\' -ErrorAction Stop; $r.Code = [long]$i.LastTaskResult; $r.Naechster = $i.NextRunTime
+        # Vor dem ersten Lauf steht dort der 30.11.1999
+        if ($i.LastRunTime -and $i.LastRunTime.Year -gt 2000) { $r.LetzterStart = $i.LastRunTime }
+    }
+    catch { $null = $_ }
+    $r.Plan = Read-Zeitplan $r.Ordner
+    if (-not $r.Plan) { $r.Plan = @{ Fehler = "Die Datei «$script:Plandatei» fehlt. Bitte den Zeitplan neu einrichten oder entfernen."; Auftrag = $null; Konto = ''; Letzter = $null } }
+    $r.Konto = $r.Plan.Konto
+    $r
+}
+
+$script:Fremdaufgabe = "In der Aufgabenplanung gibt es schon eine Aufgabe «$script:Aufgabenname», die nicht vom Sammler stammt. Er rührt sie nicht an."
+
+# Wer den Ordner ändern darf: die einrichtende Person und das gewählte Konto. Ein leerer Name heisst eigenes Konto.
+function Get-Planerlaubt([string]$Konto) {
+    $r = @{ Fehler = ''; Erlaubt = @(Get-EigeneSid) }; if (-not $Konto) { return $r }
+    if ($Konto -notmatch '^[^\\/"\[\]:;|=,+*?<>\s]+\\[^\\/"\[\]:;|=,+*?<>\s]+\$\z') { $r.Fehler = 'Bitte das Dienstkonto mit Domäne angeben. Der Name endet mit $, zum Beispiel FIRMA\svc-sammler$.'; return $r }
+    $sid = Get-Kontosid $Konto; if ($sid) { $r.Erlaubt += $sid } else { $r.Fehler = "Das Dienstkonto «$Konto» wurde nicht gefunden." }
+    $r
+}
+
+# Prüft alles, bevor sich etwas ändert. Liefert den Grund, wenn es nicht geht, sonst einen leeren Text.
+function Save-Zeitplan([hashtable]$Auftrag, [string[]]$Tage, [string]$Uhrzeit, [string]$Konto, [string]$Ordner) {
+    if (-not (Test-Administrator)) { return 'Zum Einrichten muss der Sammler als Administrator laufen.' }
+    if ($Auftrag.Modus -ne 'Verwaltungsserver' -or $Auftrag.Kontrolle) { return 'Den Zeitplan gibt es nur im Modus «Verwaltungsserver».' }
+    if (-not @($script:Wochentage | Where-Object { $Tage -contains $_.Kurz }).Count) { return 'Bitte mindestens einen Wochentag wählen.' }
+    if ($Uhrzeit -notmatch '^([01]\d|2[0-3]):[0-5]\d\z') { return 'Bitte die Uhrzeit als Stunden und Minuten angeben, zum Beispiel 20:00.' }
+    $wer = Get-Planerlaubt $Konto; if ($wer.Fehler) { return $wer.Fehler }
+    $alt = Get-Zeitplan $Ordner
+    if ($alt.Stand -eq 'fremd') { return $script:Fremdaufgabe }
+    if ($alt.Stand -eq 'unbekannt') { return 'Die Aufgabenplanung ist nicht lesbar.' }
+    $schutz = Get-Ordnerschutz $Ordner $wer.Erlaubt; if ($schutz.Fehler) { return $schutz.Fehler }
+    $pfad = Join-Path $Ordner $script:Plandatei; $vorher = $null
+    try {
+        if (Test-Path -LiteralPath $pfad) { $vorher = (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8).TrimEnd() }
+        $letzter = $null; if ($alt.Stand -eq 'an') { $letzter = $alt.Plan.Letzter }
+        Write-Zeitplan $Ordner (ConvertTo-Zeitplan $Auftrag $Konto $letzter)
+        Set-Aufgabe $Tage $Uhrzeit $Konto $Ordner
+    }
+    catch {
+        $grund = Get-Grund $_
+        try { if ($vorher) { Write-Zeitplan $Ordner $vorher } else { Remove-Zeitplandatei $Ordner } } catch { $null = $_ }
+        return "Der Zeitplan liess sich nicht anlegen: $grund.$(if ($Konto) { ' Darf dieser Server das Dienstkonto verwenden?' })"
+    }
+    # Nach dem Umzug in einen anderen Ordner braucht der alte seine Datei nicht mehr
+    if ($alt.Stand -eq 'an' -and $alt.Ordner -ne $Ordner) { try { Remove-Zeitplandatei $alt.Ordner } catch { $null = $_ } }
+    ''
+}
+
+function Remove-Zeitplan([string]$Ordner) {
+    $z = Get-Zeitplan $Ordner
+    if ($z.Stand -eq 'fremd') { return $script:Fremdaufgabe }
+    if ($z.Stand -ne 'an') { return 'Es gibt keinen Zeitplan, den der Sammler entfernen könnte.' }
+    try { Remove-Aufgabe } catch { return "Der Zeitplan liess sich nicht entfernen: $(Get-Grund $_)." }
+    try { Remove-Zeitplandatei $z.Ordner } catch { return "Die Aufgabe ist entfernt. Die Datei «$script:Plandatei» löschen Sie bitte von Hand." }
+    ''
+}
+
+# «8 von 9 Systemen gelesen. Nicht gelesen: 1. …»
+function Get-Laufergebnis([hashtable]$Auftrag, $Paket) {
+    if ($Paket.Abgebrochen) { return @{ Erfolg = $false; Text = "$($Paket.Meldung)" } }
+    $r = @{ Erfolg = $true; Text = (Get-Abschluss $Auftrag $Paket.Bereiche).Satz }
+    if (Test-Zentral $Auftrag) {
+        $alle = @($script:Ziele | Where-Object { $_.Stand -ne 'Übersprungen' }); $n = @($alle | Where-Object { $_.Stand -in 'Gelesen', 'Teilweise gelesen' }).Count
+        $r.Text = "$n von $(Get-Systemtext $alle.Count) gelesen."; if ($n -lt $alle.Count) { $r.Text += " Nicht gelesen: $($alle.Count - $n). Die Gründe stehen im Testbericht." }
+        if ($alle.Count -and -not $n) { $r.Erfolg = $false }
+    }
+    if ($Paket.Hinweis) { $r.Text += " $($Paket.Hinweis.Trim())" }
+    $r
+}
+
+# Lauf der geplanten Aufgabe: kein Fenster, keine Frage, keine Kontrolle. Liefert den Code für die Aufgabenplanung, 0 heisst Daten gelesen und ZIP geschrieben.
+function Start-Geplant([string]$Ordner) {
+    $plan = Read-Zeitplan $Ordner; if (-not $plan -or $plan.Fehler) { return 1 }
+    $beginn = Get-Date
+    try {
+        $fehler = Get-Auftragsfehler $plan.Auftrag
+        if ($fehler) { $e = @{ Erfolg = $false; Text = $fehler } } else { $e = Get-Laufergebnis $plan.Auftrag (Start-Lesen $plan.Auftrag $null) }
+    }
+    catch { $e = @{ Erfolg = $false; Text = "Das Lesen ist abgebrochen: $(Get-Grund $_)." } }
+    # Während des Laufs kann jemand den Zeitplan geändert oder entfernt haben. Dann gilt das Neue.
+    try {
+        $plan = Read-Zeitplan $Ordner
+        if ($plan -and -not $plan.Fehler) { Write-Zeitplan $Ordner (ConvertTo-Zeitplan $plan.Auftrag $plan.Konto @{ Beginn = $beginn; Erfolg = $e.Erfolg; Text = $e.Text }) }
+    }
+    catch { return 1 }
+    if ($e.Erfolg) { 0 } else { 1 }
+}
+
+function Get-Tagname([datetime]$Zeit) { ($script:Wochentage | Where-Object { $_.Englisch -eq "$($Zeit.DayOfWeek)" }).Lang }
+function Get-Zeittext([datetime]$Zeit) { "$(Get-Tagname $Zeit), $($Zeit.ToString('dd\.MM\.yyyy, HH\:mm'))" }
+
+# Startet die Aufgabe gar nicht, steht in der Datei noch das alte Ergebnis. Darum zählt zuerst, was Windows meldet.
+function Get-Letzterlauf([hashtable]$Zeitplan) {
+    if ($Zeitplan.Laeuft) { return @{ Art = 'laeuft'; Titel = 'Läuft gerade'; Text = 'Das Ergebnis steht hier, sobald der Lauf fertig ist.' } }
+    $l = $Zeitplan.Plan.Letzter; $start = $Zeitplan.LetzterStart
+    if (-not $l -and -not $start) { return @{ Art = 'nie'; Titel = 'Noch keiner'; Text = 'Ob die Rechte des Kontos reichen, zeigt «Jetzt einmal laufen lassen».' } }
+    # 0 und 1 meldet der Sammler selbst, 267011 heisst noch nie gelaufen
+    if ($l -and $Zeitplan.Code -in 0, 1, 267009, 267011 -and (-not $start -or ($start - $l.Beginn).TotalSeconds -le 120)) { return @{ Art = $(if ($l.Erfolg) { 'gut' } else { 'schlecht' }); Titel = Get-Zeittext $l.Beginn; Text = $l.Text } }
+    if (-not $start) { $start = $l.Beginn }
+    $text = switch ($Zeitplan.Code) {
+        2147943785 { 'Dem Konto fehlt auf diesem Server das Recht «Anmelden als Stapelverarbeitungsauftrag».' }
+        2147943726 { 'Windows hat die Anmeldung des Kontos verweigert. Darf dieser Server das Dienstkonto verwenden?' }
+        267014 { 'Der Lauf wurde abgebrochen, zum Beispiel durch einen Neustart.' }
+        4294770688 { 'Das Skript des Sammlers liegt nicht mehr im Ordner.' }
+        default { if ($Zeitplan.Plan.Fehler) { $Zeitplan.Plan.Fehler } else { "Der Lauf endete ohne Ergebnis (Code 0x$($Zeitplan.Code.ToString('X'))). Darf das Konto im Ordner des Sammlers schreiben, und lässt die Execution Policy das Skript zu?" } }
+    }
+    @{ Art = 'schlecht'; Titel = Get-Zeittext $start; Text = $text }
+}
+
+# =====================================================================
 # Textmodus
 # =====================================================================
 
@@ -3165,6 +3418,7 @@ function Show-Text([hashtable]$Auftrag) {
 # Fenster
 # =====================================================================
 
+$script:Zusagesatz = 'Ändert nichts      Installiert nichts      Überträgt keine gesammelten Daten'; $script:Fusssatz = 'Noch wird nichts davon gelesen.'
 function Get-Fensteraufbau {
     (@'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -3224,6 +3478,28 @@ function Get-Fensteraufbau {
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style x:Key="Wochentag" TargetType="CheckBox">
+      <Setter Property="Foreground" Value="#C6CEBB"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+        <Border x:Name="Tagfeld" Width="44" Height="34" CornerRadius="4" BorderThickness="1" BorderBrush="#47523C" Background="Transparent"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tagfeld" Property="BorderBrush" Value="#92D93F"/></Trigger>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tagfeld" Property="Background" Value="#92D93F"/><Setter TargetName="Tagfeld" Property="BorderBrush" Value="#92D93F"/><Setter Property="Foreground" Value="#0A0E06"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Punkt" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Fokus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
+        <StackPanel Orientation="Horizontal" Background="Transparent">
+          <Border x:Name="Ring" Width="18" Height="18" CornerRadius="9" BorderThickness="1" BorderBrush="#9AA58D" Background="Transparent"><Ellipse x:Name="Kern" Width="8" Height="8" Fill="#0A0E06" Visibility="Hidden"/></Border>
+          <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Background" Value="#92D93F"/><Setter TargetName="Ring" Property="BorderBrush" Value="#92D93F"/><Setter TargetName="Kern" Property="Visibility" Value="Visible"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="TextBox">
       <Setter Property="Background" Value="#141910"/><Setter Property="Foreground" Value="#EDF1E8"/><Setter Property="BorderBrush" Value="#47523C"/><Setter Property="CaretBrush" Value="#EDF1E8"/><Setter Property="Padding" Value="5,2"/>
     </Style>
@@ -3269,7 +3545,7 @@ function Get-Fensteraufbau {
           <TextBlock x:Name="Mandant" Margin="0,12,0,0" Foreground="#C6CEBB" TextWrapping="Wrap" Visibility="Collapsed"/>
           <Grid x:Name="Verwaltung" Margin="0,12,0,0" Visibility="Collapsed">
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="8"/><RowDefinition Height="Auto"/><RowDefinition Height="10"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <TextBlock Text="Server und Worker" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
               <TextBlock x:Name="SystemeText" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -3297,6 +3573,13 @@ function Get-Fensteraufbau {
             <TextBlock Grid.Row="10" Text="Gruppenrichtlinien" VerticalAlignment="Center" Margin="0,0,24,0"/>
             <CheckBox x:Name="Richtlinien" Grid.Row="10" Grid.Column="1" Content="lesen" AutomationProperties.Name="Gruppenrichtlinien lesen"/>
             <TextBlock Grid.Row="10" Grid.Column="2" Text="Die App nennt damit, welche Richtlinie Defender oder FSLogix einstellt" Foreground="#9AA58D" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0,0,0"/>
+            <Border Grid.Row="12" Grid.ColumnSpan="3" BorderBrush="#363F2D" BorderThickness="0,1,0,0"/>
+            <TextBlock Grid.Row="12" Text="Zeitplan" Foreground="#92D93F" Margin="0,10,24,0"/>
+            <StackPanel Grid.Row="12" Grid.Column="1" Margin="0,10,0,0" Orientation="Horizontal">
+              <TextBlock x:Name="PlanStand" FontWeight="SemiBold" Margin="0,0,8,0"/>
+              <Button x:Name="PlanOeffnen" Style="{StaticResource Verweis}" Content="einrichten" VerticalAlignment="Top" AutomationProperties.Name="Zeitplan einrichten oder ansehen"/>
+            </StackPanel>
+            <TextBlock x:Name="PlanHinweis" Grid.Row="12" Grid.Column="2" Foreground="#9AA58D" TextWrapping="Wrap" Margin="12,10,0,0"/>
           </Grid>
         </StackPanel>
       </StackPanel>
@@ -3329,6 +3612,79 @@ function Get-Fensteraufbau {
       </StackPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Systemliste"/></ScrollViewer>
     </DockPanel>
+
+    <ScrollViewer x:Name="PlanInhalt" Grid.Row="1" Margin="32,16,32,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+      <StackPanel>
+        <StackPanel x:Name="PlanEinrichten" Visibility="Collapsed">
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Wochentage"/><StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <CheckBox x:Name="PlanMo" Style="{StaticResource Wochentag}" Content="Mo" AutomationProperties.Name="Montag"/>
+              <CheckBox x:Name="PlanDi" Style="{StaticResource Wochentag}" Content="Di" AutomationProperties.Name="Dienstag"/>
+              <CheckBox x:Name="PlanMi" Style="{StaticResource Wochentag}" Content="Mi" AutomationProperties.Name="Mittwoch"/>
+              <CheckBox x:Name="PlanDo" Style="{StaticResource Wochentag}" Content="Do" AutomationProperties.Name="Donnerstag"/>
+              <CheckBox x:Name="PlanFr" Style="{StaticResource Wochentag}" Content="Fr" AutomationProperties.Name="Freitag"/>
+              <CheckBox x:Name="PlanSa" Style="{StaticResource Wochentag}" Content="Sa" AutomationProperties.Name="Samstag"/>
+              <CheckBox x:Name="PlanSo" Style="{StaticResource Wochentag}" Content="So" AutomationProperties.Name="Sonntag"/>
+            </StackPanel>
+            <TextBlock x:Name="PlanAnzahl" Foreground="#C6CEBB" Margin="0,5,0,0"/>
+          </StackPanel></DockPanel></Border>
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Uhrzeit"/><StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBox x:Name="PlanUhrzeit" Width="60" Padding="6,4" TextAlignment="Center" MaxLength="5" AutomationProperties.Name="Uhrzeit"/>
+              <TextBlock x:Name="PlanUhr" Foreground="#9AA58D" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+          </StackPanel></DockPanel></Border>
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Gelesen wird"/><StackPanel>
+            <TextBlock x:Name="PlanAuswahl" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="PlanAuswahlText" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            <Button x:Name="PlanBisher" Style="{StaticResource Verweis}" Content="bisherige Auswahl verwenden" HorizontalAlignment="Left" Margin="0,4,0,0" Visibility="Collapsed"/>
+          </StackPanel></DockPanel></Border>
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Konto"/><StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <RadioButton x:Name="PlanDienst" GroupName="Plankonto" Style="{StaticResource Punkt}" Content="Verwaltetes Dienstkonto (gMSA)" VerticalAlignment="Center"/>
+              <TextBox x:Name="PlanKonto" Width="230" Padding="6,4" Margin="8,0,0,0" MaxLength="120" AutomationProperties.Name="Name des Dienstkontos mit Domäne"/>
+            </StackPanel>
+            <TextBlock Text="Läuft auch, wenn niemand angemeldet ist. Windows verwaltet das Kennwort." Foreground="#C6CEBB" TextWrapping="Wrap" Margin="30,4,0,10"/>
+            <RadioButton x:Name="PlanMein" GroupName="Plankonto" Style="{StaticResource Punkt}" Content="Mein Konto"/>
+            <TextBlock x:Name="PlanMeinText" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="30,4,0,0"/>
+          </StackPanel></DockPanel></Border>
+          <Border Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Ablage"/><StackPanel>
+            <TextBlock x:Name="PlanOrdner" FontFamily="Consolas" TextWrapping="Wrap"/>
+            <TextBlock x:Name="PlanSchutz" TextWrapping="Wrap" Margin="0,5,0,0"/>
+          </StackPanel></DockPanel></Border>
+          <Border BorderBrush="#FFBA4A" BorderThickness="3,0,0,0" Padding="12,2,0,2" Margin="0,4,0,8">
+            <TextBlock Foreground="#C6CEBB" TextWrapping="Wrap" Text="Der Sammler legt dafür eine Aufgabe in der Aufgabenplanung und die Datei «zeitplan.json» in seinem Ordner an. Sonst ändert er nichts. Jeder Lauf legt ein ZIP ab, auch mit Kontonamen. Alte ZIP löschen Sie von Hand."/>
+          </Border>
+        </StackPanel>
+        <StackPanel x:Name="PlanAktiv" Visibility="Collapsed">
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Letzter Lauf"/><StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="PlanLetzter" FontWeight="SemiBold"/>
+              <TextBlock x:Name="PlanErfolg" FontWeight="SemiBold" Margin="9,0,0,0"/>
+            </StackPanel>
+            <TextBlock x:Name="PlanLetzterText" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,5,0,0"/>
+          </StackPanel></DockPanel></Border>
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Gelesen wird"/><StackPanel>
+            <TextBlock x:Name="PlanGelesen" TextWrapping="Wrap"/>
+          </StackPanel></DockPanel></Border>
+          <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Konto"/><StackPanel>
+            <TextBlock x:Name="PlanKontotext" TextWrapping="Wrap"/>
+          </StackPanel></DockPanel></Border>
+          <Border Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Ablage"/><StackPanel>
+            <TextBlock x:Name="PlanAblage" FontFamily="Consolas" TextWrapping="Wrap"/>
+            <TextBlock x:Name="PlanZip" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,5,0,0"/>
+            <Button x:Name="PlanZeigen" Style="{StaticResource Verweis}" Content="Ordner öffnen" HorizontalAlignment="Left" Margin="0,5,0,0"/>
+          </StackPanel></DockPanel></Border>
+          <StackPanel Orientation="Horizontal" Margin="0,6,0,14">
+            <Button x:Name="PlanJetzt" Content="Jetzt einmal laufen lassen" Margin="0"/>
+            <Button x:Name="PlanWeg" Content="Zeitplan ausschalten und entfernen"/>
+          </StackPanel>
+          <Border BorderBrush="#92D93F" BorderThickness="3,0,0,0" Padding="12,2,0,2" Margin="0,0,0,8">
+            <TextBlock x:Name="PlanNotiz" Foreground="#C6CEBB" TextWrapping="Wrap"/>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
 
     <ScrollViewer x:Name="Inhalt" Grid.Row="1" Margin="32,20,32,0" VerticalScrollBarVisibility="Auto">
       <StackPanel>
@@ -3364,7 +3720,7 @@ function Get-Fensteraufbau {
       <Grid>
         <DockPanel x:Name="Zusage">
           <TextBlock x:Name="KeinInternet" DockPanel.Dock="Right" Text="Kein Internetzugriff in diesem Modus"/>
-          <TextBlock FontWeight="SemiBold" Text="Ändert nichts      Installiert nichts      Überträgt keine gesammelten Daten"/>
+          <TextBlock x:Name="Zusagesatz" FontWeight="SemiBold" Text="{ZUSAGE}"/>
         </DockPanel>
         <StackPanel x:Name="Weitergabe" Visibility="Collapsed">
           <TextBlock TextWrapping="Wrap"><Run FontWeight="SemiBold" Text="Geben Sie dieses ZIP von Hand an fleXunite weiter."/><Run Text=" "/><Run x:Name="Inhaltssatz" Text="Es enthält Servernamen und Einstellungen."/></TextBlock>
@@ -3384,19 +3740,22 @@ function Get-Fensteraufbau {
           <Button x:Name="Uebernehmen" Style="{StaticResource Haupt}" Content="Auswahl übernehmen" Visibility="Collapsed"/>
           <Button x:Name="Schliessen" Content="Schliessen" Visibility="Collapsed"/>
           <Button x:Name="VorabPruefen" Content="Vorab prüfen" IsEnabled="False" Visibility="Collapsed"/>
+          <Button x:Name="PlanEin" Style="{StaticResource Haupt}" Content="Zeitplan einschalten" IsEnabled="False" Visibility="Collapsed"/>
+          <Button x:Name="PlanAendern" Style="{StaticResource Haupt}" Content="Zeitplan ändern" Visibility="Collapsed"/>
           <Button x:Name="Starten" Style="{StaticResource Haupt}" Content="Lesen starten" IsEnabled="False"/>
           <Button x:Name="OrdnerOeffnen" Style="{StaticResource Haupt}" Content="Ordner öffnen" Visibility="Collapsed"/>
         </StackPanel>
         <StackPanel VerticalAlignment="Center">
           <CheckBox x:Name="Geprueft" Content="Ich habe die Liste geprüft."/>
-          <TextBlock x:Name="Fusstext" Text="Noch wird nichts davon gelesen." Foreground="#9AA58D" Visibility="Collapsed"/>
+          <CheckBox x:Name="PlanDarf" Content="Der Sammler darf diese Aufgabe anlegen." Visibility="Collapsed"/>
+          <TextBlock x:Name="Fusstext" Text="{FUSS}" Foreground="#9AA58D" Visibility="Collapsed"/>
           <TextBlock x:Name="Meldung" Foreground="#FFBA4A" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
         </StackPanel>
       </DockPanel>
     </Border>
   </Grid>
 </Window>
-'@) -replace '\{VERSION\}', $script:Version
+'@) -replace '\{VERSION\}', $script:Version -replace '\{ZUSAGE\}', $script:Zusagesatz -replace '\{FUSS\}', $script:Fusssatz
 }
 
 # Eine Zeile der Liste: Kreis mit Linie, Bereich, rechts die Quellen oder der Stand
@@ -3516,6 +3875,7 @@ function Set-Modus([string]$Modus) {
     (Get-Teil 'Titel').Text = Get-Listentitel $Modus $script:Auftrag.Systeme; (Get-Teil 'KeinInternet').Text = Get-Netzsatz $Modus
     (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false; (Get-Teil 'VorabPruefen').IsEnabled = $false
     Show-Teil (Get-Teil 'VorabPruefen') ($Modus -eq 'Verwaltungsserver')
+    if ($Modus -eq 'Verwaltungsserver' -and -not $script:Auftrag.Kontrolle) { Show-Planzeile }
     if ($script:Auftrag.Kontrolle) { Show-Kontrolle }
 }
 
@@ -3575,10 +3935,13 @@ function Set-Angaben([hashtable]$Auftrag) {
 }
 
 function Initialize-Fenster([hashtable]$Auftrag) {
-    $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false; $script:Vorabansicht = $false
+    $script:Fenster = New-Fenster; $script:Auftrag = $Auftrag; $script:Laeuft = $false; $script:Wunsch = $false; $script:Vorabansicht = $false; $script:Planseite = ''; $script:Zeitplan = $null
     (Get-Teil 'Mandant').Text = $script:Anmeldetext
     (Get-Teil 'SpalteRechts').Text = 'So wird gelesen'
     $script:Vorschlaege = $null; (Get-Teil 'Dieser').Content = "$env:COMPUTERNAME mitlesen"
+    # Ohne Angaben gestartet, und hier läuft ein Zeitplan: Seine Auswahl steht im Fenster
+    $plan = $null; if (-not $Auftrag.Modus -and -not $Auftrag.Kontrolle) { $plan = Read-Zeitplan (Get-Sammlerordner) }
+    if ($plan -and $plan.Auftrag) { $Auftrag = @{} + $plan.Auftrag + @{ Hinderung = $Auftrag.Hinderung }; $Auftrag.Zielordner = $script:Auftrag.Zielordner }
     Set-Angaben $Auftrag
 
     (Get-Teil 'ModusWorker').Add_Checked({ Set-Modus 'Worker' })
@@ -3592,7 +3955,7 @@ function Initialize-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Geprueft').Add_Checked({ foreach ($t in 'Starten', 'VorabPruefen') { (Get-Teil $t).IsEnabled = $true } })
     (Get-Teil 'Geprueft').Add_Unchecked({ foreach ($t in 'Starten', 'VorabPruefen') { (Get-Teil $t).IsEnabled = $false } })
     (Get-Teil 'Starten').Add_Click({ Invoke-Fensterlauf })
-    (Get-Teil 'SystemeAendern').Add_Click({ Open-Systemwahl }); (Get-Teil 'Zurueck').Add_Click({ if ($script:Vorabansicht) { Close-Vorab } else { Close-Systemwahl } }); (Get-Teil 'Uebernehmen').Add_Click({ Save-Systemwahl })
+    (Get-Teil 'SystemeAendern').Add_Click({ Open-Systemwahl }); (Get-Teil 'Zurueck').Add_Click({ if ($script:Planseite) { Close-Plan } elseif ($script:Vorabansicht) { Close-Vorab } else { Close-Systemwahl } }); (Get-Teil 'Uebernehmen').Add_Click({ Save-Systemwahl })
     (Get-Teil 'AlleWorker').Add_Click({ foreach ($s in $script:Vorschlaege.Systeme) { if ($s.Rolle -eq 'Worker') { $s.Gewaehlt = $true } }; Show-Wahlstand })
     (Get-Teil 'AuswahlLeeren').Add_Click({ foreach ($s in $script:Vorschlaege.Systeme) { $s.Gewaehlt = $false }; Show-Wahlstand })
     (Get-Teil 'Filter').Add_TextChanged({ Show-Teil (Get-Teil 'FilterText') (-not (Get-Teil 'Filter').Text); Show-Wahlstand })
@@ -3600,12 +3963,180 @@ function Initialize-Fenster([hashtable]$Auftrag) {
     (Get-Teil 'Hinzufuegen').Add_Click({ Add-Handsysteme })
     (Get-Teil 'Nochmals').Add_Click({ Restart-Fehlende }); (Get-Teil 'KontrolleWeg').Add_Click({ Remove-Kontrolle })
     (Get-Teil 'VorabPruefen').Add_Click({ Open-Vorab }); (Get-Teil 'OffenePruefen').Add_Click({ Restart-Vorab }); (Get-Teil 'OffeneAbwaehlen').Add_Click({ Clear-Offene })
+    (Get-Teil 'PlanOeffnen').Add_Click({ Open-Plan }); (Get-Teil 'PlanEin').Add_Click({ Save-Plan }); (Get-Teil 'PlanAendern').Add_Click({ Edit-Plan }); (Get-Teil 'PlanJetzt').Add_Click({ Invoke-Planlauf }); (Get-Teil 'PlanWeg').Add_Click({ Remove-Plan })
+    foreach ($t in $script:Wochentage) { (Get-Teil "Plan$($t.Kurz)").Add_Click({ Show-Planzahl }) }
+    (Get-Teil 'PlanDarf').Add_Checked({ (Get-Teil 'PlanEin').IsEnabled = $true }); (Get-Teil 'PlanDarf').Add_Unchecked({ (Get-Teil 'PlanEin').IsEnabled = $false })
+    (Get-Teil 'PlanKonto').Add_LostFocus({ Show-Planschutz }); (Get-Teil 'PlanDienst').Add_Checked({ Show-Planschutz }); (Get-Teil 'PlanMein').Add_Checked({ Show-Planschutz })
+    (Get-Teil 'PlanBisher').Add_Click({ Use-Planauswahl; Show-Planauswahl; Show-Planseite 'einrichten'; (Get-Teil 'Titel').Text = 'Zeitplan ändern' }); (Get-Teil 'PlanZeigen').Add_Click({ Open-Zielordner $script:Zeitplan.Ordner })
     (Get-Teil 'Abbrechen').Add_Click({ if ($script:Laeuft) { Request-Abbruch } else { $script:Fenster.Close() } })
     (Get-Teil 'Schliessen').Add_Click({ $script:Fenster.Close() })
     (Get-Teil 'BerichtAnsehen').Add_Click({ Show-Bericht })
     (Get-Teil 'OrdnerOeffnen').Add_Click({ Open-Zielordner $script:Auftrag.Zielordner })
     $script:Fenster.Add_Closing({ param($Absender, $Angaben) if ($script:Laeuft) { $Angaben.Cancel = $true; Request-Abbruch } })
     (Get-Teil 'Meldung').Text = "$($Auftrag.Hinderung)"
+}
+
+# --- Zeitplan ---
+
+function Get-Sammlerordner { Split-Path $script:Skript -Parent }
+
+# «Montag bis Freitag», «Montag und Mittwoch», «Täglich»
+function Get-Tagetext([string[]]$Tage) {
+    $namen = @(); $nummern = @(); $i = 0
+    foreach ($t in $script:Wochentage) { if ($Tage -contains $t.Kurz) { $namen += $t.Lang; $nummern += $i }; $i++ }
+    if ($namen.Count -eq 7) { return 'Täglich' }
+    if ($namen.Count -lt 2) { return "$namen" }
+    if ($namen.Count -gt 2 -and $nummern[-1] - $nummern[0] -eq $namen.Count - 1) { return "$($namen[0]) bis $($namen[-1])" }
+    "$($namen[0..($namen.Count - 2)] -join ', ') und $($namen[-1])"
+}
+function Get-Plantext { if ($script:Zeitplan.Tage.Count) { "$(Get-Tagetext $script:Zeitplan.Tage) um $($script:Zeitplan.Uhrzeit)" } else { 'Eigene Zeiten in der Aufgabenplanung' } }
+
+# «6 Worker, 3 Server, Citrix, Active Directory»
+function Get-Auswahltext([hashtable]$Auftrag) {
+    $teile = @()
+    if ($Auftrag.Systeme.Count) { $teile += Get-Systemzahl $Auftrag.Systeme }
+    if ($Auftrag.Dieser) { $teile += 'dieser Server' }
+    if ($Auftrag.DeliveryController) { $teile += 'Citrix' }
+    if ($Auftrag.Containerfreigabe) { $teile += 'Container' }
+    if ($Auftrag.ActiveDirectory -ne $false) { $teile += 'Active Directory' }
+    if ($Auftrag.Gruppenrichtlinien) { $teile += 'Gruppenrichtlinien' }
+    $teile -join ', '
+}
+function Test-GleicheAuswahl([hashtable]$Eine, [hashtable]$Andere) {
+    $texte = foreach ($a in $Eine, $Andere) { $b = @{} + $a; $b.Systeme = @($a.Systeme | Sort-Object { $(if ($_.Adresse) { $_.Adresse } else { $_.Name }) }); ConvertTo-Zeitplan $b '' $null }
+    $texte[0] -eq $texte[1]
+}
+
+# ZIP dieses Sammlers in der Ablage. Das Datum steht im Namen.
+function Get-Ablagetext([string]$Ordner) {
+    try { $zip = @(Get-ChildItem -LiteralPath $Ordner -Filter '*.zip' -ErrorAction Stop | Where-Object { $_.Name -match '_\d{4}-\d\d-\d\d(_\d{6}(_\d+)?)?\.zip\z' }) } catch { return 'Die Ablage ist nicht lesbar.' }
+    if (-not $zip.Count) { return 'Noch keine ZIP.' }
+    $mb = 0; foreach ($d in $zip) { $mb += $d.Length / 1MB }; $mb = $(if ($mb -lt 1) { 'weniger als 1' } else { $mb.ToString('0') })
+    $alt = @($zip | ForEach-Object { if ($_.Name -match '_(\d{4})-(\d\d)-(\d\d)(_\d{6}(_\d+)?)?\.zip\z') { "$($Matches[1])$($Matches[2])$($Matches[3])" } } | Sort-Object)[0]
+    "$($zip.Count) ZIP, zusammen $mb MB. Das älteste ist vom $($alt -replace '(\d{4})(\d\d)(\d\d)', '$3.$2.$1')."
+}
+
+# Zeile auf der Startseite. Die Aufgabenplanung fragt sie nur einmal, nicht bei jedem Tastendruck in einem Feld.
+function Show-Planzeile {
+    if (-not $script:Zeitplan) { $script:Zeitplan = Get-Zeitplan (Get-Sammlerordner) }
+    $z = $script:Zeitplan; $stand = 'aus'; $link = 'einrichten'; $hinweis = 'Liest diese Auswahl regelmässig von selbst'; $farbe = '#9AA58D'
+    if ($z.Stand -eq 'an') {
+        $stand = Get-Plantext; $link = 'ansehen'; $l = Get-Letzterlauf $z
+        $hinweis = switch ($l.Art) { 'gut' { "Letzter Lauf: $($l.Titel)" } 'laeuft' { 'Läuft gerade' } 'nie' { 'Noch kein Lauf' } default { 'Der letzte Lauf ist gescheitert' } }
+        if ($l.Art -eq 'schlecht') { $farbe = '#FFBA4A' }
+        if ($z.Gesperrt) { $hinweis = 'In der Aufgabenplanung deaktiviert'; $farbe = '#FFBA4A' }
+    }
+    elseif ($z.Stand -eq 'fremd') { $stand = 'nicht möglich'; $link = ''; $hinweis = $script:Fremdaufgabe; $farbe = '#FFBA4A' }
+    elseif ($z.Stand -eq 'unbekannt') {
+        $stand = 'nicht lesbar'; $link = ''; $hinweis = 'Die Aufgabenplanung antwortet nicht.'
+        if (-not (Test-Administrator)) { $stand = 'nur als Administrator'; $link = 'neu starten'; $hinweis = 'Zum Ansehen und Einrichten startet der Sammler als Administrator neu' }
+    }
+    (Get-Teil 'PlanStand').Text = $stand; (Get-Teil 'PlanOeffnen').Content = $link; Show-Teil (Get-Teil 'PlanOeffnen') ([bool]$link)
+    (Get-Teil 'PlanHinweis').Text = $hinweis; (Get-Teil 'PlanHinweis').Foreground = $farbe
+}
+
+# Seite: leer für die Startseite, sonst «einrichten» oder «aktiv»
+function Show-Planseite([string]$Seite) {
+    $script:Planseite = $Seite; $offen = [bool]$Seite
+    foreach ($t in 'PlanInhalt', 'Zurueck', 'Untertitel') { Show-Teil (Get-Teil $t) $offen }
+    foreach ($t in 'Auswahl', 'Inhalt', 'Geprueft', 'Starten', 'VorabPruefen', 'Abbrechen') { Show-Teil (Get-Teil $t) (-not $offen) }
+    foreach ($t in 'PlanEinrichten', 'PlanDarf', 'PlanEin') { Show-Teil (Get-Teil $t) ($Seite -eq 'einrichten') }
+    foreach ($t in 'PlanAktiv', 'PlanAendern', 'Fusstext') { Show-Teil (Get-Teil $t) ($Seite -eq 'aktiv') }
+    (Get-Teil 'Fusstext').Text = $(if ($offen) { "Aufgabe «$script:Aufgabenname» in der Aufgabenplanung" } else { $script:Fusssatz })
+    (Get-Teil 'Zusagesatz').Text = $(if ($offen) { 'Legt nur die eigene Aufgabe an      Überträgt keine gesammelten Daten' } else { $script:Zusagesatz })
+    (Get-Teil 'Meldung').Text = ''
+}
+function Close-Plan { Show-Planseite ''; Set-Modus $script:Auftrag.Modus }
+
+function Open-Plan {
+    if ($script:Zeitplan.Stand -eq 'an') { Show-Planstand; return }
+    if ($script:Zeitplan.Stand -eq 'unbekannt') {
+        # Zuerst die Felder übernehmen, damit der Neustart sie kennt
+        if (-not (Test-Fensterauftrag)) { return }
+        try { Start-AlsAdministrator $script:Auftrag; $script:Fenster.Close() } catch { (Get-Teil 'Meldung').Text = 'Der Neustart als Administrator wurde nicht erlaubt.' }
+        return
+    }
+    if (Test-Fensterauftrag) { Show-Planwahl }
+}
+
+function Get-Gewaehltetage { $script:Wochentage | Where-Object { (Get-Teil "Plan$($_.Kurz)").IsChecked } | ForEach-Object { $_.Kurz } }
+function Show-Planzahl { $n = @(Get-Gewaehltetage).Count; (Get-Teil 'PlanAnzahl').Text = $(if ($n -eq 0) { 'kein Tag gewählt' } elseif ($n -eq 1) { 'einmal pro Woche' } else { "$n-mal pro Woche" }) }
+function Get-Plankonto { if ((Get-Teil 'PlanMein').IsChecked) { '' } else { "$((Get-Teil 'PlanKonto').Text)".Trim() } }
+
+function Show-Planschutz {
+    $teil = Get-Teil 'PlanSchutz'; $teil.Foreground = '#C6CEBB'
+    if (-not (Get-Teil 'PlanMein').IsChecked -and (Get-Plankonto) -notmatch '\\.') { $teil.Text = 'Ob der Ordner geschützt ist, zeigt sich, sobald das Dienstkonto eingetragen ist.'; return }
+    $e = Get-Planerlaubt (Get-Plankonto); $s = @{ Fehler = $e.Fehler; Warnung = '' }; if (-not $e.Fehler) { $s = Get-Ordnerschutz (Get-Sammlerordner) $e.Erlaubt }
+    if ($s.Fehler) { $teil.Text = $s.Fehler; $teil.Foreground = '#FFBA4A' }
+    elseif ($s.Warnung) { $teil.Text = "Geschützt vor Änderungen. $($s.Warnung)"; $teil.Foreground = '#FFBA4A' }
+    else { $teil.Text = 'Geschützt: Nur Administratoren und das gewählte Konto können hier etwas ändern.'; $teil.Foreground = '#92D93F' }
+}
+
+function Show-Planauswahl {
+    $a = $script:Auftrag; (Get-Teil 'PlanAuswahl').Text = Get-Auswahltext $a; $text = 'So wie auf der Seite davor gewählt.'
+    if (Test-Zeitraum $a) { $text = "So wie auf der Seite davor gewählt, Ereignisse der letzten $($a.Tage) Tage." }
+    $alt = $script:Zeitplan.Plan.Auftrag; $anders = $alt -and -not (Test-GleicheAuswahl $a $alt)
+    if ($anders) { $text += " Bisher im Zeitplan: $(Get-Auswahltext $alt), $($alt.Tage) Tage." }
+    (Get-Teil 'PlanAuswahlText').Text = $text; Show-Teil (Get-Teil 'PlanBisher') ([bool]$anders)
+}
+
+# Übernimmt die Auswahl des Zeitplans in die Felder der Startseite
+function Use-Planauswahl { $a = @{} + $script:Zeitplan.Plan.Auftrag; $a.Zielordner = $script:Auftrag.Zielordner; Set-Angaben $a }
+
+function Show-Planwahl {
+    $z = $script:Zeitplan; $tage = 'Mo', 'Di', 'Mi', 'Do', 'Fr'; $zeit = '20:00'; $mein = $false; $konto = "$env:USERDOMAIN\"
+    if ($z.Stand -eq 'an') { if ($z.Tage.Count) { $tage = $z.Tage; $zeit = $z.Uhrzeit }; if (-not $z.Plan.Fehler) { $mein = -not $z.Konto }; if ($z.Konto) { $konto = $z.Konto } }
+    foreach ($t in $script:Wochentage) { (Get-Teil "Plan$($t.Kurz)").IsChecked = $tage -contains $t.Kurz }
+    (Get-Teil 'PlanUhrzeit').Text = $zeit; (Get-Teil 'PlanKonto').Text = $konto; (Get-Teil 'PlanDienst').IsChecked = -not $mein; (Get-Teil 'PlanMein').IsChecked = $mein
+    (Get-Teil 'PlanUhr').Text = "Zeit von $env:COMPUTERNAME"; (Get-Teil 'PlanMeinText').Text = "Läuft nur, solange Sie auf $env:COMPUTERNAME angemeldet sind. Gut zum Ausprobieren."
+    (Get-Teil 'PlanOrdner').Text = Get-Sammlerordner; (Get-Teil 'PlanDarf').IsChecked = $false; (Get-Teil 'PlanEin').IsEnabled = $false
+    (Get-Teil 'Titel').Text = $(if ($z.Stand -eq 'an') { 'Zeitplan ändern' } else { 'Zeitplan einrichten' }); (Get-Teil 'Untertitel').Text = "Windows startet den Sammler zu diesen Zeiten auf $env:COMPUTERNAME, ohne Fenster und ohne Rückfrage."
+    Show-Planzahl; Show-Planauswahl; Show-Planschutz; Show-Planseite 'einrichten'
+}
+
+function Save-Plan {
+    $zeit = "$((Get-Teil 'PlanUhrzeit').Text)".Trim() -replace '^(\d{1,2})[.:](\d\d)$', '$1:$2' -replace '^(\d):', '0$1:'
+    $fehler = Save-Zeitplan $script:Auftrag @(Get-Gewaehltetage) $zeit (Get-Plankonto) (Get-Sammlerordner)
+    if ($fehler) { (Get-Teil 'Meldung').Text = $fehler; return }
+    $script:Zeitplan = $null; Show-Planstand
+}
+
+function Show-Planstand {
+    $z = Get-Zeitplan (Get-Sammlerordner); $script:Zeitplan = $z
+    # Inzwischen anderswo entfernt
+    if ($z.Stand -ne 'an') { Close-Plan; return }
+    $l = Get-Letzterlauf $z; $text = Get-Plantext
+    (Get-Teil 'Titel').Text = $(if ($z.Gesperrt) { 'Zeitplan ist deaktiviert' } else { 'Zeitplan ist eingeschaltet' })
+    if ($z.Gesperrt) { $text += '. Jemand hat die Aufgabe in der Aufgabenplanung deaktiviert. «Zeitplan ändern» schaltet sie wieder ein.' }
+    elseif ($z.Naechster) { $text += ", nächster Lauf am $((Get-Zeittext $z.Naechster) -replace ', \d\d:\d\d$', '')." } else { $text += '.' }
+    (Get-Teil 'Untertitel').Text = $text
+    (Get-Teil 'PlanLetzter').Text = $l.Titel; (Get-Teil 'PlanLetzterText').Text = $l.Text
+    (Get-Teil 'PlanErfolg').Text = switch ($l.Art) { 'gut' { "$([char]0x2713) ZIP geschrieben" } 'schlecht' { 'gescheitert' } default { '' } }; (Get-Teil 'PlanErfolg').Foreground = $(if ($l.Art -eq 'gut') { '#92D93F' } else { '#FFBA4A' })
+    (Get-Teil 'PlanGelesen').Text = $(if ($z.Plan.Auftrag) { Get-Auswahltext $z.Plan.Auftrag } else { $z.Plan.Fehler })
+    (Get-Teil 'PlanKontotext').Text = $(if ($z.Konto) { $z.Konto } else { "$($z.Benutzer), nur solange dieses Konto angemeldet ist" })
+    (Get-Teil 'PlanAblage').Text = $z.Ordner; (Get-Teil 'PlanZip').Text = Get-Ablagetext $z.Ordner
+    (Get-Teil 'PlanJetzt').Content = $(if ($z.Laeuft) { 'Stand aktualisieren' } else { 'Jetzt einmal laufen lassen' })
+    $notiz = "«Entfernen» löscht die Aufgabe und «$script:Plandatei». Die ZIP bleiben liegen."
+    if ($z.Ordner -ne (Get-Sammlerordner)) { $notiz = "Die Aufgabe startet den Sammler in $($z.Ordner), nicht diesen hier. «Zeitplan ändern» stellt sie auf diesen Ordner um.`n$notiz" }
+    (Get-Teil 'PlanNotiz').Text = $notiz; Show-Planseite 'aktiv'
+}
+
+function Invoke-Planlauf {
+    $fehler = ''; if (-not $script:Zeitplan.Laeuft) { try { Start-Aufgabe } catch { $fehler = "Der Lauf liess sich nicht starten: $(Get-Grund $_)." } }
+    Show-Planstand; (Get-Teil 'Meldung').Text = $fehler
+}
+
+function Edit-Plan {
+    # Ohne gewählte Systeme im Fenster wäre der neue Zeitplan leer, ohne dass es jemand wollte
+    $alt = $script:Zeitplan.Plan.Auftrag; if ($alt -and -not (Test-Zentral $script:Auftrag)) { Use-Planauswahl }
+    if (-not (Test-Fensterauftrag)) { $grund = (Get-Teil 'Meldung').Text; Close-Plan; (Get-Teil 'Meldung').Text = $grund; return }
+    Show-Planwahl
+}
+
+function Remove-Plan {
+    $fehler = Remove-Zeitplan (Get-Sammlerordner); $script:Zeitplan = $null
+    if ($fehler) { $script:Zeitplan = Get-Zeitplan (Get-Sammlerordner); if ($script:Zeitplan.Stand -eq 'an') { Show-Planstand } else { Close-Plan }; (Get-Teil 'Meldung').Text = $fehler; return }
+    Close-Plan; (Get-Teil 'Meldung').Text = 'Der Zeitplan ist entfernt. Die ZIP bleiben liegen.'
 }
 
 # --- Server und Worker auswählen ---
@@ -4081,6 +4612,7 @@ $script:Skript = $PSCommandPath
 # Mit «.» geladen startet nichts. So laden die Tests das Skript.
 if ($Modus -eq 'Ziel') { Read-Ziel $Tage $Vermutung $Bereiche }
 elseif ($Modus -eq 'Vorab') { Read-Vorabziel $Vermutung }
+elseif ($Geplant) { exit (Start-Geplant $PSScriptRoot) }
 elseif ($MyInvocation.InvocationName -ne '.') {
     if (-not $Modus -and ($Systeme -or $SystemeSuchen -or $DieserServer)) { $Modus = 'Verwaltungsserver' }
     $auftrag = @{ Modus = $Modus; Systeme = @(Get-Handsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Dieser = [bool]$DieserServer; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner

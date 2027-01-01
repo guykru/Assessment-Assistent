@@ -5,7 +5,7 @@ async function seiteSammler() {
   const ort = h('div', { class: 'meldung' });
   const signiert = s.signatur === 'KundeSigniert';
   return h('div', null, h('h1', null, 'Sammler bereitstellen'),
-    h('p', { class: 'leise meldung' }, 'Der Kunde startet den Sammler selbst. Er liest nur, ändert nichts und überträgt keine gesammelten Daten.'),
+    h('p', { class: 'leise meldung' }, 'Der Kunde startet den Sammler selbst. Er liest nur, ändert nichts und überträgt keine gesammelten Daten. Einzige Ausnahme ist seine eigene geplante Aufgabe, nur auf Klick des Kunden.'),
     h('section', { class: 'karte schmal' },
       h('div', { class: 'reihe' }, h('h2', null, 'Paket'), h('span', { class: 'dehnen' }), h('span', { class: 'leise' }, `Version ${s.version}`)),
       h('p', { class: 'meldung' }, signiert ? 'Kunde signiert selbst. ' : 'Unsigniert mit Prüfsumme. ', h('a', { href: '#/einstellungen' }, 'Ändern')),
@@ -30,6 +30,13 @@ async function seiteSammler() {
         h('li', null, 'Eine Meldung an das Sicherheitsteam. Viele Anmeldungen in kurzer Zeit können einen Alarm auslösen.')),
       h('p', { class: 'meldung' }, 'Mit «Vorab prüfen» sieht der Kunde vor dem Lesen, welche Systeme nicht antworten und wo ein Recht fehlt.'),
       h('p', { class: 'leise klein meldung' }, 'Auf den Systemen entstehen Einträge im Ereignisprotokoll wie bei jeder Anmeldung. Protokolliert Windows dort Skripte, steht auch der Text des Sammlers darin. Die Computernamen stehen im ZIP.')),
+    h('section', { class: 'karte schmal' }, h('h2', null, 'Nach Zeitplan lesen'),
+      h('p', { class: 'meldung' }, 'Auf Wunsch liest der Sammler auf dem Verwaltungsserver regelmässig von selbst, zum Beispiel Montag bis Freitag um 20:00. Ab Werk ist das aus. Der Kunde richtet es im Fenster des Sammlers ein, Wochentage und Uhrzeit sind frei. Dafür legt der Sammler eine Aufgabe in der Aufgabenplanung und die Datei «zeitplan.json» an. Der Kunde bereitet drei Dinge vor:'),
+      h('ul', null, h('li', null, 'Einen Ordner, in dem nur Administratoren etwas ändern können. Sonst schaltet der Sammler den Zeitplan nicht ein. Die Befehle stehen in der Kurzanleitung.'),
+        h('li', null, 'Ein verwaltetes Dienstkonto (gMSA) mit dem Recht «Anmelden als Stapelverarbeitungsauftrag» und denselben Rechten auf den Systemen wie eine Person. Zum Ausprobieren genügt das eigene Konto, solange es angemeldet ist.'),
+        h('li', null, 'Eine Meldung an das Sicherheitsteam. Jeder Lauf erzeugt Anmeldungen auf allen Systemen.')),
+      h('p', { class: 'meldung' }, 'Importieren Sie jeweils das neuste ZIP. Es ersetzt in derselben Akte den alten Stand.'),
+      h('p', { class: 'leise klein meldung' }, 'Jeder Lauf legt ein ZIP ab, auch mit Kontonamen. Alte löscht der Sammler nie, das macht der Kunde von Hand.')),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Für Active Directory und Entra ID'),
       h('p', { class: 'meldung' }, 'Bei beiden stehen ', h('b', null, 'Kontonamen im ZIP und im vollen Bericht'), '. Die schriftliche Erlaubnis des Kunden muss das nennen.'),
       h('p', { class: 'meldung' }, 'Entra ID liest der Sammler an einem Gerät mit Internet und dem Modul «Microsoft.Graph.Authentication» ab Version 2. Der Kunde bereitet zwei Dinge vor:'),

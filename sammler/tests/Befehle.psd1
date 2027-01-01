@@ -2,7 +2,7 @@
 @{
     # Lesen vom System
     Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-GPO', 'Get-GPRegistryValue', 'Get-FileHash',
-        'Get-ExecutionPolicy', 'Get-Content', 'whoami', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile')
+        'Get-ExecutionPolicy', 'Get-Content', 'whoami', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile', 'Get-ScheduledTaskInfo', 'Get-Acl')
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
     Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object', 'Where-Object', 'Select-Object', 'Sort-Object', 'Join-Path', 'Split-Path',
@@ -11,10 +11,13 @@
     # Wirkung nach aussen: nur in den genannten Funktionen
     NurIn           = @{
         'New-Item'         = @('New-Arbeitsordner')
-        'Set-Content'      = @('Write-Datei', 'Write-Paket')
-        'Remove-Item'      = @('Remove-Arbeitsordner')
+        'Set-Content'      = @('Write-Datei', 'Write-Paket', 'Write-Zeitplan')
+        'Remove-Item'      = @('Remove-Arbeitsordner', 'Remove-Zeitplandatei')
         'Start-Process'    = @('Start-AlsAdministrator', 'Open-Zielordner')
         'Compress-Archive' = @('Write-Paket')
+        # Zeitplan: nur die eigene Aufgabe, nur auf Klick (Entscheid von Guy, 01.01.2027)
+        'New-ScheduledTaskAction' = @('Set-Aufgabe'); 'New-ScheduledTaskTrigger' = @('Set-Aufgabe'); 'New-ScheduledTaskPrincipal' = @('Set-Aufgabe'); 'New-ScheduledTaskSettingsSet' = @('Set-Aufgabe')
+        'Register-ScheduledTask' = @('Set-Aufgabe'); 'Unregister-ScheduledTask' = @('Remove-Aufgabe'); 'Start-ScheduledTask' = @('Start-Aufgabe')
         # Nur GET an den Delivery Controller im Netz des Kunden
         'Invoke-WebRequest' = @('Get-CitrixSeite')
         'Start-Sleep'      = @('Get-CitrixSeite', 'Read-Ziele', 'Read-Vorab')
@@ -50,7 +53,7 @@
     # .NET: Typen, die nur in der genannten Funktion vorkommen dürfen
     TypenNurIn      = @{ 'Net.IPAddress' = @('Measure-Verbindung'); 'Net.Sockets.TcpClient' = @('Measure-Verbindung'); 'Diagnostics.Stopwatch' = @('Measure-Verbindung'); 'Math' = @('Measure-Verbindung')
         'Net.WebRequest' = @('Set-Direktverbindung'); 'Net.ServicePointManager' = @('Set-Direktverbindung'); 'Text.Encoding' = @('Get-CitrixSeite')
-        'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto'); 'Security.Principal.NTAccount' = @('Test-Konto')
+        'Security.Principal.WindowsIdentity' = @('Get-EigeneSid'); 'Security.Principal.SecurityIdentifier' = @('Test-Konto', 'Get-Kontosid'); 'Security.Principal.NTAccount' = @('Test-Konto', 'Get-Kontosid')
         # Sucht ein Konto im Verzeichnis, nur lesend
         'adsisearcher' = @('Find-Verzeichniskonto'); 'System.DirectoryServices.DirectorySearcher' = @('Find-Eintraege'); 'adsi' = @('Find-Eintraege', 'Get-Verzeichniswurzel', 'Get-Verzeichniszeit') }
 
@@ -60,5 +63,5 @@
         'ToUpper', 'ToLower', 'PadLeft', 'Trim', 'TrimEnd', 'AddDays', 'Substring',
         # nur für das Fenster
         '[Windows.Markup.XamlReader]::Parse', '[Windows.Media.Imaging.BitmapImage]::new', '[Windows.Media.Imaging.BitmapFrame]::Create', '[IO.MemoryStream]::new', '[Convert]::FromBase64String',
-        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_Closing')
+        'BeginInit', 'EndInit', 'FindName', 'ShowDialog', 'Close', 'Clear', 'Add', 'Invoke', 'Add_Click', 'Add_Checked', 'Add_Unchecked', 'Add_TextChanged', 'Add_LostFocus', 'Add_Closing')
 }

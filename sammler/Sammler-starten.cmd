@@ -1,5 +1,6 @@
 @echo off
 rem Startet den Sammler. Er liest nur, aendert nichts und uebertraegt keine gesammelten Daten.
+rem Ausnahme: seine eigene geplante Aufgabe, nur auf Klick im Fenster. Siehe LIESMICH.txt.
 rem Muss im gleichen Ordner liegen wie Sammler.ps1. Fordert keine Administratorrechte an.
 rem Die Startart gilt nur fuer diesen einen Aufruf. Am System wird nichts geaendert.
 rem Vorgaben per Gruppenrichtlinie, AppLocker und WDAC gelten weiterhin.
