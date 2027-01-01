@@ -9,7 +9,10 @@ namespace AssessmentAssistent.Regeln;
 /// </summary>
 public static class Mandant
 {
-    public const string Bereich = "mandant", Einstellungen = "entra", Rollen = "entra-rollen";
+    public const string Bereich = "mandant", Einstellungen = "entra", Rollen = "entra-rollen", Anwendungen = "entra-anwendungen";
+    internal const string PfadGeheimnisse = Bereich + "/Geheimnisse/", PfadZertifikate = Bereich + "/LangeZertifikate/";
+    /// <summary>So lange dürfen Zertifikate von Anwendungen laut Microsoft höchstens gelten.</summary>
+    private const int HoechstensTage = 180;
     private const string GlobalerAdministrator = "62e90394-69f5-4237-9190-012177145e10";
 
     /// <summary>Ab dieser Zahl steht der Befund fest, auch wenn einzelne Angaben fehlen. Gleich wie in ENT-006 bis ENT-009 und ENT-016.</summary>
@@ -21,6 +24,7 @@ public static class Mandant
         var ergebnis = new JsonObject();
         Zugriff(ergebnis, mandant, hoheRechte);
         Inhaber(ergebnis, mandant, hoheRechte);
+        Zugangsdaten(ergebnis, mandant);
         return mandant with
         {
             Bereiche = new Dictionary<string, Bereichsstand>(mandant.Bereiche) { [Bereich] = new(Bereichsstand.Gelesen, "", []) },
@@ -56,6 +60,8 @@ public static class Mandant
         public bool AlleProgramme => Hat("all") || (Hat("browser") && Hat("mobileAppsAndDesktopClients"));
         public bool FuerEinzelneVerfahren => Texte("Verfahren").Length > 0;
 
+        /// <summary>Lässt nur Verfahren zu, die sich nicht abfischen lassen. Leer, wenn die Richtlinie eine Stärke verlangt, deren Verfahren nicht gelesen sind.</summary>
+        public bool? Resistent => Schalter(E, "Resistent") ?? (Staerke ? null : false);
         private string[] Verlangt => Texte("Verlangt");
         private bool Staerke => Schalter(E, "Staerke") == true;
         private bool Ist(string zustand) => Text(E, "Zustand").Equals(zustand, StringComparison.OrdinalIgnoreCase);
@@ -86,6 +92,8 @@ public static class Mandant
             }
         }
 
+        public IEnumerable<string> VorbehalteResistent => Resistent is null ? VorbehalteMehrstufig.Append("die Verfahren ihrer Authentifizierungsstärke sind nicht gelesen") : VorbehalteMehrstufig;
+
         public bool OhneGruppen => Anzahl("OhneGruppen") > 0;
         public string OffeneGruppen => $"{Name}: nimmt {Zahl(Anzahl("OhneGruppen"), "Gruppe", "Gruppen")} aus. Ihre Mitglieder liest der Sammler nicht";
 
@@ -113,7 +121,8 @@ public static class Mandant
             ? [.. Elemente(e, "Richtlinien").Where(x => x.ValueKind == JsonValueKind.Object).Select(x => new Richtlinie(x))] : null;
 
         Setze("Grundschutz", _ => true, aktive => aktive.Length > 0 ? ("Ja", []) : ("Nein", []));
-        Setze("MfaAdministratoren", r => r.Mehrstufig, aktive => Administratoren(aktive, hoheRechte));
+        Setze("MfaAdministratoren", r => r.Mehrstufig, aktive => Administratoren(aktive, hoheRechte, r => r.VorbehalteMehrstufig));
+        Setze("ResistentAdministratoren", r => r.Mehrstufig && r.Resistent != false, aktive => Administratoren(aktive, hoheRechte, r => r.VorbehalteResistent));
         Setze("MfaAlle", r => r.Mehrstufig, MehrstufigFuerAlle);
         Setze("VeraltetGesperrt", SperrtVeraltete, VeralteteGesperrt);
         Setze("GeraetecodeGesperrt", r => r.Sperrt && r.FuerGeraetecode, aktive => Sperre(aktive, r => r.Vorbehalte.Concat(r.AlleProgramme ? [] : [NichtAlleProgramme]), gruppenErlaubt: true));
@@ -135,6 +144,7 @@ public static class Mandant
                     "MfaAlle" => Eintrag("Ja", ["Sicherheitsstandards: Von gewöhnlichen Benutzern verlangt Microsoft die mehrstufige Anmeldung nur bei Bedarf"]),
                     "GeraetecodeGesperrt" => Eintrag(Offen("Die Sicherheitsstandards sperren den Gerätecode laut Microsoft sicher in Mandanten, die seit dem 01.07.2026 entstanden sind. Bei älteren ist es nicht eindeutig"), []),
                     "UebertragungGesperrt" => Eintrag(Offen("Ob die Sicherheitsstandards die Übertragung der Anmeldung sperren, nennt Microsoft nicht"), []),
+                    "ResistentAdministratoren" => Eintrag("Nein", []),
                     _ => Eintrag("Ja", []),
                 };
                 return;
@@ -180,10 +190,10 @@ public static class Mandant
 
     private static (JsonNode, IEnumerable<string>) MehrstufigFuerAlle(Richtlinie[] aktive) => Sperre(aktive, r => r.VorbehalteMehrstufig);
 
-    private static (JsonNode, IEnumerable<string>) Administratoren(Richtlinie[] aktive, IReadOnlyDictionary<string, string> hoheRechte)
+    private static (JsonNode, IEnumerable<string>) Administratoren(Richtlinie[] aktive, IReadOnlyDictionary<string, string> hoheRechte, Func<Richtlinie, IEnumerable<string>> vorbehalte)
     {
         if (hoheRechte.Count == 0) return (Offen("Die Liste der Rollen mit hohen Rechten fehlt"), []);
-        Richtlinie[] voll = [.. aktive.Where(r => (r.Alle || r.Rollen.Length > 0) && !r.VorbehalteMehrstufig.Any())];
+        Richtlinie[] voll = [.. aktive.Where(r => (r.Alle || r.Rollen.Length > 0) && !vorbehalte(r).Any())];
         static bool Erfasst(Richtlinie r, string rolle) =>
             (r.Alle || r.Rollen.Contains(rolle, StringComparer.OrdinalIgnoreCase)) && !r.OhneRollen.Contains(rolle, StringComparer.OrdinalIgnoreCase);
         var erfasst = hoheRechte.Keys.Where(k => voll.Any(r => Erfasst(r, k))).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -192,7 +202,7 @@ public static class Mandant
 
         Richtlinie[] unklar = [.. aktive.Except(voll).Where(r => r.Alle || r.FuerEinzelne || r.Rollen.Any(k => hoheRechte.ContainsKey(k) && !erfasst.Contains(k)))];
         if (unklar.Length > 0)
-            return (Offen(string.Join("; ", unklar.Select(r => $"{r.Name}: {(r.VorbehalteMehrstufig.Any() ? string.Join(", ", r.VorbehalteMehrstufig) : "gilt nur für einzelne Benutzer oder Gruppen")}"))), []);
+            return (Offen(string.Join("; ", unklar.Select(r => $"{r.Name}: {(vorbehalte(r).Any() ? string.Join(", ", vorbehalte(r)) : "gilt nur für einzelne Benutzer oder Gruppen")}"))), []);
         return ("Nein", fehlt.Length == hoheRechte.Count ? [] : ["Nicht erfasst: " + string.Join(", ", fehlt)]);
     }
 
@@ -258,6 +268,25 @@ public static class Mandant
             return eigene.Length == 0 ? "Nicht erlaubt" : eigene.Contains("microsoft-user-default-legacy") ? "Jede Anwendung"
                 : eigene.All(x => x == "microsoft-user-default-low") ? "Nur geprüfte Herausgeber"
                 : eigene.All(x => x == "microsoft-user-default-recommended") ? "Von Microsoft verwaltet" : "Eigene Richtlinie";
+        }
+    }
+
+    // ---- Anwendungen ----
+
+    /// <summary>Anwendungen mit gültigem Geheimnis oder einem Zertifikat, das zu lange gilt. Fehlt das freiwillige Recht, bleibt beides offen.</summary>
+    private static void Zugangsdaten(JsonObject ergebnis, SystemDaten mandant)
+    {
+        var fehlt = Pruefer.BereichFehlt(Anwendungen, mandant);
+        JsonElement[] alle = fehlt is null ? [.. Elemente(mandant.Daten[Anwendungen], "Anwendungen").Where(a => a.ValueKind == JsonValueKind.Object)] : [];
+        static int Zahlwert(JsonElement a, string feld) => a.TryGetProperty(feld, out var w) && w.ValueKind == JsonValueKind.Number && w.TryGetInt32(out var n) ? n : 0;
+        Setze("Geheimnisse", a => Zahlwert(a, "Geheimnisse") > 0, a => Text(a, "Name"));
+        Setze("LangeZertifikate", a => Zahlwert(a, "ZertifikatTage") > HoechstensTage, a => $"{Text(a, "Name")}, {Zahlwert(a, "ZertifikatTage")} Tage");
+
+        void Setze(string feld, Func<JsonElement, bool> zaehlt, Func<JsonElement, string> name)
+        {
+            // Zwei Anwendungen dürfen gleich heissen. Gezählt wird jede.
+            string[] namen = [.. alle.Where(zaehlt).Select(name).Order(StringComparer.OrdinalIgnoreCase)];
+            ergebnis[feld] = new JsonObject { ["Anzahl"] = fehlt is null ? namen.Length : Offen(fehlt), ["Namen"] = Liste(namen) };
         }
     }
 

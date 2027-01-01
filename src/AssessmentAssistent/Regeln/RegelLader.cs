@@ -20,7 +20,7 @@ public static partial class RegelLader
 
     private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
 
-    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "zustand", "verbindung", "ereignis", "ad", "entra");
+    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "zustand", "verbindung", "absicherung", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig(Bewerter.Worker, Bewerter.Server, "verwaltungsserver", "entra-id");
     // Diese vier liest der Sammler
     private static readonly Dictionary<string, string> Protokolle = Gleichnamig("Application", "System", "Microsoft-Windows-Windows Defender/Operational", "Microsoft-FSLogix-Apps/Operational");

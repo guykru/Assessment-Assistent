@@ -149,6 +149,15 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
         if ($script:lage.UpdatesGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         return 'KB5055526', 'KB5049983', 'File 1' | ForEach-Object { New-Objekt @{ HotFixID = $_; InstalledBy = 'GEHEIMDOM\erika.muster' } }
     }
+    if ($ClassName -eq 'Win32_OptionalFeature') {
+        if ($Filter -ne "Name='SMB1Protocol'") { throw 'falsche Abfrage' }
+        $script:smb1fragen++; return New-Objekt @{ Name = 'SMB1Protocol'; InstallState = [uint32]$(if ($script:lage.Smb1Teil) { 1 } else { 2 }) }
+    }
+    if ($ClassName -eq 'Win32_Service' -and $Filter) {
+        if ($Filter -ne "Name='Spooler'") { throw 'falsche Abfrage' }
+        if ($script:lage.Spooler) { New-Objekt @{ Name = 'Spooler'; StartMode = $script:lage.Spooler[0]; State = $script:lage.Spooler[1]; StartName = 'GEHEIM' } }
+        return
+    }
     if ($ClassName -eq 'Win32_Service') {
         if ($script:lage.DiensteGesperrt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('gesperrt')))) }
         New-Objekt @{ Name = 'SysMain'; StartMode = 'Auto'; State = 'Running'; StartName = 'GEHEIMDOM\erika.muster'; PathName = 'C:\GEHEIM\x.exe -k' }
@@ -165,6 +174,17 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
     }
     if ($ClassName -eq 'Win32_ComputerSystem') { return New-Objekt @{ PartOfDomain = -not $script:lage.OhneDomaene; Domain = 'geheim.test'; UserName = 'GEHEIMDOM\erika.muster' } }
     New-Objekt @{ LastBootUpTime = (Get-Date).AddHours(-30); TotalVisibleMemorySize = [uint64]33554432; CSName = 'GEHEIM' } }
+
+$script:smb1fragen = 0
+function Get-Smb1fragen { $n = $script:smb1fragen; $script:smb1fragen = 0; $n }
+function Get-SmbServerConfiguration { [CmdletBinding()] param()
+    if ($script:lage.SmbFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+    New-Objekt @{ EnableSMB1Protocol = [bool]$script:lage.Smb1; RequireSecuritySignature = [bool]$script:lage.Signatur; ServerHidden = 'GEHEIM' } }
+function Get-SmbClientConfiguration { [CmdletBinding()] param() New-Objekt @{ RequireSecuritySignature = [bool]$script:lage.Signatur; EnableSecuritySignature = $true } }
+function Get-NetFirewallProfile { [CmdletBinding()] param($PolicyStore)
+    if ($PolicyStore -ne 'ActiveStore') { throw 'falscher Speicher' }
+    if ($script:lage.FirewallFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
+    'Domain', 'Private', 'Public' | ForEach-Object { New-Objekt @{ Name = $_; Enabled = $(if ($script:lage.FirewallAus -contains $_) { 'False' } else { 'True' }); LogFileName = 'GEHEIM' } } }
 
 function Get-ScheduledTask { [CmdletBinding()] param($TaskPath, $TaskName)
     $alle = @(@('\Microsoft\Windows\Defrag\', 'ScheduledDefrag', 'Ready'), @('\Microsoft\Windows\Maps\', 'MapsToastTask', 'Disabled'), @('\Microsoft\Windows\Shell\', 'IndexerAutomaticMaintenance', 'Running'),
@@ -695,7 +715,7 @@ class Graphfehler : Exception { [object]$Response; Graphfehler([int]$Status) : b
 function Connect-MgGraph { [CmdletBinding()] param($ContextScope, [switch]$NoWelcome, $Scopes)
     $script:graphrufe += "Anmelden $ContextScope $NoWelcome $Scopes".Trim()
     if ($script:lage.Graph.Abgebrochen) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'Authentication' 'AuthenticationError' ([OperationCanceledException]::new('erika.muster@geheim.test')))) } 'Willkommen' }
-function Get-MgContext { $r = $script:lage.Graph.Rechte; if ($null -eq $r) { $r = 'openid', 'User.Read', 'Policy.Read.All', 'RoleManagement.Read.Directory' }
+function Get-MgContext { $r = $script:lage.Graph.Rechte; if ($null -eq $r) { $r = 'openid', 'User.Read', 'Policy.Read.All', 'RoleManagement.Read.Directory', 'Application.Read.All' }
     New-Objekt @{ TenantId = '11111111-2222-3333-4444-555555555555'; Account = 'erika.muster@geheim.test'; Scopes = $r } }
 function Disconnect-MgGraph { [CmdletBinding()] param() $script:graphrufe += 'Abmelden'; New-Objekt @{ Account = 'erika.muster@geheim.test' } }
 function Get-Kennung([int]$Nr) { "$Nr$Nr$Nr$Nr$Nr$Nr$Nr$Nr-0000-0000-0000-000000000000" }
@@ -725,8 +745,15 @@ function Get-Graphdaten([string]$Pfad) {
                     New-Zugriffsrichtlinie 'Gerätecode sperren' 'enabled' @{} @{ authenticationFlows = @{ transferMethods = 'deviceCodeFlow,authenticationTransfer' } } @{ builtInControls = @('block') }
                     New-Zugriffsrichtlinie 'Administratoren' 'enabledForReportingButNotEnforced' @{ includeUsers = @((Get-Kennung 5), 'GuestsOrExternalUsers'); includeRoles = @($script:rolle.Global) } @{
                         locations = @{ includeLocations = @('All'); excludeLocations = @('AllTrusted') }; platforms = @{ includePlatforms = @('all'); excludePlatforms = @() }; devices = @{ deviceFilter = @{ mode = 'exclude'; rule = 'GEHEIM' } }; signInRiskLevels = @('high'); neueBedingung = @('x') } @{
-                        operator = 'AND'; builtInControls = @('compliantDevice'); termsOfUse = @('x'); authenticationStrength = @{ displayName = 'Phishing'; requirementsSatisfied = 'mfa' } }) } }
+                        operator = 'AND'; builtInControls = @('compliantDevice'); termsOfUse = @('x'); authenticationStrength = $(if ($script:lage.Graph.Staerke) { $script:lage.Graph.Staerke } else { @{ displayName = 'Phishing'; requirementsSatisfied = 'mfa'; allowedCombinations = @('fido2', 'windowsHelloForBusiness') } }) }) } }
         'policies/authenticationMethodsPolicy' { @{ policyMigrationState = 'migrationComplete'; authenticationMethodConfigurations = @(@{ id = 'Fido2'; state = 'enabled' }, @{ id = 'Sms'; state = 'enabled' }, @{ id = 'Voice'; state = 'disabled' }) } }
+        'applications?$select=displayName,passwordCredentials,keyCredentials&$top=999' {
+            $ab = (Get-Date).AddDays(-10); $bis = (Get-Date).AddDays(50); $alt = (Get-Date).AddDays(-5)
+            @{ value = @(
+                    @{ displayName = 'Beispiel-Lohn'; passwordCredentials = @(@{ displayName = 'GEHEIM'; hint = 'GEH'; keyId = 'GEHEIM'; endDateTime = $bis.ToString('o') }, @{ hint = 'GEH'; endDateTime = $alt }); keyCredentials = @() }
+                    @{ displayName = 'Beispiel-Portal'; passwordCredentials = @(); keyCredentials = @(@{ key = 'GEHEIM'; startDateTime = $ab; endDateTime = $ab.AddDays(730) }, @{ startDateTime = $ab; endDateTime = $ab.AddDays(90) }) }
+                    @{ displayName = 'Beispiel-Abgelaufen'; passwordCredentials = @(@{ hint = 'GEH'; endDateTime = $alt }); keyCredentials = @(@{ startDateTime = $ab.AddDays(-900); endDateTime = $alt }) }
+                    @{ displayName = 'Beispiel-Ohne'; passwordCredentials = @(); keyCredentials = @() }) } }
         'policies/authorizationPolicy' { @{ allowInvitesFrom = 'everyone'; guestUserRoleId = '10dae51f-b6af-4016-8d66-8c2a99b929b3'; defaultUserRolePermissions = @{ allowedToCreateApps = $true; allowedToCreateTenants = $false; permissionGrantPoliciesAssigned = @('ManagePermissionGrantsForSelf.microsoft-user-default-legacy') } } }
         'roleManagement/directory/roleAssignments?$expand=principal' {
             $weiter = 'https://graph.microsoft.com/v1.0/roleManagement/directory/roleAssignments?$expand=principal&$skiptoken=2'; if ($script:lage.Graph.Fremd) { $weiter = $script:lage.Graph.Fremd }

@@ -116,7 +116,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
 {
     private static readonly Dictionary<string, string> Namen = new()
     {
-        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", [Zustand.Bereich] = "Zustand", [Verbindungen.Bereich] = "Verbindungen", ["programm"] = "Programme", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
+        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", [Zustand.Bereich] = "Zustand", [Verbindungen.Bereich] = "Verbindungen", [Absicherung.Bereich] = "Absicherung", ["programm"] = "Programme", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
     };
 
     internal static string Name(string bereich) => Namen.GetValueOrDefault(bereich, bereich);

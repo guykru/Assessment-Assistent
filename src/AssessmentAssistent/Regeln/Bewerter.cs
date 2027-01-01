@@ -115,7 +115,7 @@ public static class Bewerter
 
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Verbindungen.Ergaenze(Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s)))) : s).ToArray();
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Absicherung.Ergaenze(Verbindungen.Ergaenze(Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s))))) : s).ToArray();
         return Verbindungsbezuege.Verbinde(Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))], geordnet));
     }
 
@@ -124,7 +124,7 @@ public static class Bewerter
         (string Modus, string Name)[] ziele = [.. regel.GiltFuer.Select(Ziel)];
         SystemDaten[] passend = [.. systeme.Where(s => ziele.Any(z => z.Modus == s.Modus))];
         // Ohne Server fehlt nichts: Viele Umgebungen lesen nur Worker
-        if (regel is { Ereignis: not null, NurServer: true } && passend.Length == 0) return new(regel, Status.NichtAnwendbar, "", "Es sind keine gewöhnlichen Server gelesen", 0, 0, []);
+        if (regel.NurServer && passend.Length == 0) return new(regel, Status.NichtAnwendbar, "", "Es sind keine gewöhnlichen Server gelesen", 0, 0, []);
         if (regel.Ereignis is not null && passend.Length > 0)
         {
             var e = Ereignisse.Pruefe(regel, satz, passend, schwellen);

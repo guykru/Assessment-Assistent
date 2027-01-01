@@ -44,7 +44,7 @@ public static class DemoDaten
     private static readonly Lazy<Regelsatz> Satz = new(() =>
     {
         var beispiele = RegelLader.Laden(Path.Combine(Ordner, "regeln"));
-        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix", "zustand", "verbindung" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
+        Regelsatz[] teile = [beispiele, .. new[] { "ad", "defender", "entra", "fslogix", "zustand", "verbindung", "absicherung" }.Select(b => RegelLader.Laden(Path.Combine(Start.Programm.Ordner, "regeln", b)))];
         var listen = Listen.Laden(Path.Combine(Start.Programm.Ordner, "listen"));
         return beispiele with { HoheRollen = listen.Rollennamen, Listen = listen, Programme = Programmgrundlage.Aus(Produkte.Laden(Ordner), File.ReadAllBytes(Path.Combine(Ordner, "sicherheitsliste.json"))), Regeln = [.. teile.SelectMany(t => t.Regeln).OrderBy(r => r.Id, StringComparer.Ordinal)], Fehler = [.. teile.SelectMany(t => t.Fehler)] };
     });

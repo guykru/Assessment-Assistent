@@ -2,7 +2,7 @@
 @{
     # Lesen vom System
     Lesend          = @('Get-MpPreference', 'Get-MpComputerStatus', 'Get-CimInstance', 'Test-Path', 'Get-Item', 'Get-ItemProperty', 'Get-ChildItem', 'Get-WinEvent', 'Get-Date', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-GPO', 'Get-GPRegistryValue', 'Get-FileHash',
-        'Get-ExecutionPolicy', 'Get-Content', 'whoami')
+        'Get-ExecutionPolicy', 'Get-Content', 'whoami', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile')
 
     # Rechnen, Formen und Anzeigen ohne Wirkung auf das System
     Hilfen          = @('Set-StrictMode', 'Write-Host', 'ForEach-Object', 'Where-Object', 'Select-Object', 'Sort-Object', 'Join-Path', 'Split-Path',
