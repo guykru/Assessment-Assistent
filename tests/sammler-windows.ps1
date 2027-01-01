@@ -192,6 +192,11 @@ try {
     $zip = @(Get-ChildItem -LiteralPath $plan -Filter '*.zip'); $l = Get-Letzterlauf $z
     Pruefe "Zeitplan: Die Aufgabe liest und legt ein ZIP ab (Code $($z.Code), $($l.Art), $($l.Text))" ($z.Code -eq 0 -and $zip.Count -eq 1 -and $l.Art -eq 'gut' -and $l.Text -match '^1 von 1 System' -and @(Get-ChildItem -LiteralPath $plan).Count -eq 4)
     Pruefe "Zeitplan: Ablage ($(Get-Ablagetext $plan))" ((Get-Ablagetext $plan) -match '^1 ZIP')
+    # Später gelockert: Der nächste Lauf liest nichts und nennt den Grund
+    $null = & $env:ComSpec /d /c "icacls $plan\Sammler.ps1 /grant *S-1-5-32-545:M"; $vorher = $z.Plan.Letzter.Beginn
+    Start-Aufgabe; foreach ($i in 1..30) { Start-Sleep -Seconds 2; $z = Get-Zeitplan $plan; if (-not $z.Laeuft -and $z.Plan.Letzter.Beginn -ne $vorher) { break } }
+    $l = Get-Letzterlauf $z
+    Pruefe "Zeitplan: Ordner nicht mehr geschützt, kein Lauf ($($l.Text))" ($z.Code -eq 1 -and $l.Art -eq 'schlecht' -and $l.Text -match 'nicht mehr geschützt' -and @(Get-ChildItem -LiteralPath $plan -Filter '*.zip').Count -eq 1 -and (Get-Plangefahr $z))
     $f = Remove-Zeitplan $plan
     Pruefe "Zeitplan: entfernt, das ZIP bleibt $f" (-not $f -and (Get-Zeitplan $plan).Stand -eq 'aus' -and -not (Get-ScheduledTask -TaskName 'fleXunite Sammler' -ErrorAction SilentlyContinue) -and -not (Test-Path "$plan\zeitplan.json") -and (Test-Path -LiteralPath $zip[0].FullName))
 }

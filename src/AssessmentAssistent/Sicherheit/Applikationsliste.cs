@@ -54,18 +54,26 @@ public static partial class Applikationsliste
         }
     }
 
+    /// <summary>Unter welchem Namen die Seite einen Eintrag der Datenbank zeigt.</summary>
+    internal static (string? ProduktId, string Name) Anzeige(Eintrag e, IReadOnlyList<Produkt> produkte)
+    {
+        var art = e.Hersteller == "Microsoft" ? EigeneAngabe.FirstOrDefault(x => x.Name == e.Name).Art : null;
+        var p = (art is null ? null : produkte.FirstOrDefault(x => x.Art == art)) ?? produkte.FirstOrDefault(x => x.Art is Produkt.Programm or Produkt.Office && Programmpruefung.Heisst(x, e.Name, e.Hersteller));
+        return (p?.Id, p?.Name ?? e.Name);
+    }
+
     private static Produkt Nur(string art) => new("", "", art, [], [], null, Produkt.NurHinweis, null, null, [], []);
 
     private static Eintrag Als(string name, string hersteller) => new($"{name.ToUpperInvariant()}\n{hersteller.ToUpperInvariant()}", name, hersteller);
 
-    /// <summary>Lässt die Version am Ende weg, wenn sie dem gelesenen Feld entspricht, und Angaben wie «(x64 de)».</summary>
+    /// <summary>Lässt die Version am Ende weg, wenn sie dem gelesenen Feld entspricht oder drei Stellen hat, und Angaben wie «(x64 de)».</summary>
     public static string Kurzname(string name, string version)
     {
         var kurz = name;
         while (true)
         {
             var neu = Bauart().Replace(kurz, "");
-            if (Endziffern().Match(neu) is { Success: true } m && (version == m.Groups[1].Value || version.StartsWith(m.Groups[1].Value + ".", StringComparison.Ordinal))) neu = neu[..m.Index];
+            if (Endziffern().Match(neu) is { Success: true } m && (m.Groups[1].Value.Count(c => c == '.') >= 2 || version == m.Groups[1].Value || version.StartsWith(m.Groups[1].Value + ".", StringComparison.Ordinal))) neu = neu[..m.Index];
             neu = neu.TrimEnd(' ', '-', '–', ',');
             if (neu.Length == 0) return name;
             if (neu == kurz) return kurz;

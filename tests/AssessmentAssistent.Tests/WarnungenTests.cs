@@ -142,13 +142,65 @@ public sealed class WarnungenTests : IDisposable
         Assert.Empty(_warnungen.DerAkte(Kunde("Test AG", null, ("Beispiel Browser", "1.0")), g)); // Ohne Bewertung keine Aussage
     }
 
+    /// <summary>Sonst stünde hier «keine Lücke am Lesetag», während die andere Seite warnt.</summary>
+    [Fact]
+    public void Neuere_Liste_gibt_in_der_Akte_keine_falsche_Entwarnung()
+    {
+        var alt = G() with { Pruefsumme = "ALT" };
+        var id = Kunde("Muster AG", alt, ("Beispiel Browser", "1.0"));
+        Assert.Equal((Aussage.Keine, 0), _warnungen.DerAkte(id, alt).Select(a => (a.Aussage, a.LautNeuerListe)).Single());
+        var neu = G(("PRG-001", [L(1, "2.0", 60), L(2, "2.0", 50)]));
+        Assert.Equal((Aussage.Keine, 2), _warnungen.DerAkte(id, neu).Select(a => (a.Aussage, a.LautNeuerListe)).Single());
+        new Bewertungen(_test.Db).Bewerten(id, new("0.4", [], []) { Programme = neu });
+        Assert.Equal((Aussage.Luecken, 0), _warnungen.DerAkte(id, neu).Select(a => (a.Aussage, a.LautNeuerListe)).Single());
+        Assert.Equal(0, _warnungen.DerAkte(id, G(("PRG-001", [L(1, "2.0", 60), L(3, "3.0", 5)])) with { Pruefsumme = "CD" }).Single().LautNeuerListe); // Nach dem Lesen bekannt geworden
+    }
+
+    [Fact]
+    public void Einzelne_Systeme_ohne_Aussage_gehen_neben_einer_Luecke_nicht_unter()
+    {
+        var g = G(("PRG-001", [L(1, "2.0", 60)]));
+        var id = _akten.Anlegen("Muster AG").Id;
+        object Programme(string version) => new { Programme = new[] { new { Name = "Beispiel Browser", Version = version, Hersteller = "Beispiel" } } };
+        _importe.Importieren(id, SammlerZip.Lesen(new MemoryStream(new ZipBauer().Beginn(Lesetag.ToString("yyyy-MM-dd") + "T09:00:00").Bereich("CTX-W001", "version", Programme("1.0")).Bereich("CTX-W002", "version", Programme("ohne Nummer")).Bauen())), false);
+        new Bewertungen(_test.Db).Bewerten(id, new("0.4", [], []) { Programme = g });
+        var a = Assert.Single(_warnungen.DerAkte(id, g));
+        Assert.Equal((Aussage.Luecken, "CTX-W002: Version «ohne Nummer» ist nicht lesbar"), (a.Aussage, a.Teilweise));
+        Assert.Equal(["CTX-W002"], _warnungen.JeKunde(g).Single().Warnungen.Single().Ungeprueft);
+    }
+
+    [Fact]
+    public void Neuere_Version_steht_auch_bei_Hinweisen_und_Luecken_mit_ihren_Systemen()
+    {
+        var g = G(("PRG-002", [L(1, "8.0", 20)]));
+        g = g with { Liste = g.Liste! with { Produkte = [.. g.Liste!.Produkte.Select(p => p.Id == "PRG-003" ? p with { Neuste = [new(Produktversion.Lies("5.0")!)] } : p)] } };
+        var id = Kunde("Muster AG", g, ("Beispiel Viewer", "7.0"), ("Beispiel Player", "1.0"));
+        Assert.Equal([("Beispiel Player", Aussage.NichtPruefbar, "1.0", "5.0", "CTX-W001"), ("Beispiel Viewer", Aussage.Keine, "7.0", "9.0", "CTX-W001")],
+            _warnungen.DerAkte(id, g).Select(a => (a.Name, a.Aussage, a.Neuer.Single().Gelesen, a.Neuer.Single().Neuste, a.Neuer.Single().Worker.Single())));
+    }
+
+    /// <summary>Office steht in der Programmliste, aber seine eigene, genauere Angabe fehlt.</summary>
+    [Fact]
+    public void Office_ohne_genaue_Version_ist_nicht_pruefbar()
+    {
+        Produkt[] office = [new("PRG-009", "Microsoft 365 Apps", Produkt.Office, ["Microsoft 365 Apps *"], [], "Microsoft*", "automatisch", null, null, ["example.com"], [])];
+        var g = new Programmgrundlage(office, new(1, DateTime.UtcNow, "Erfunden", [new Produktstand("PRG-009", [L(1, "99.0", 60)], [], [])]), "AB");
+        var id = _akten.Anlegen("Muster AG").Id;
+        _importe.Importieren(id, SammlerZip.Lesen(new MemoryStream(new ZipBauer().Beginn(Lesetag.ToString("yyyy-MM-dd") + "T09:00:00").Bereich("CTX-W001", "version", new { Office = new { }, Programme = new[] { new { Name = "Microsoft 365 Apps for enterprise - de-de", Version = "16.0.1", Hersteller = "Microsoft Corporation" } } }).Bauen())), false);
+        new Bewertungen(_test.Db).Bewerten(id, new("0.4", [], []) { Programme = g });
+        Assert.Equal((1, 1), _warnungen.JeKunde(g).Select(k => (k.Applikationen, k.NichtPruefbar)).Single());
+        Assert.Equal((Aussage.NichtPruefbar, "die genaue Version ist nicht gelesen"), _warnungen.DerAkte(id, g).Select(a => (a.Aussage, a.Grund)).Single());
+    }
+
     [Fact]
     public async Task Api_liefert_alle_drei()
     {
         using var app = new AppFactory();
         var c = app.Client();
         (await c.PostAsync("/api/demo/ein", null)).EnsureSuccessStatusCode();
-        var kunden = (await c.GetFromJsonAsync<JsonElement>("/api/applikationen/warnungen")).GetProperty("kunden");
+        var antwort = await c.GetFromJsonAsync<JsonElement>("/api/applikationen/warnungen");
+        Assert.True(antwort.GetProperty("liste").TryGetProperty("alt", out _));
+        var kunden = antwort.GetProperty("kunden");
         var muster = kunden.EnumerateArray().First(k => k.GetProperty("kunde").GetString() == "Muster AG");
         Assert.NotEqual(0, muster.GetProperty("warnungen").GetArrayLength());
         var alle = await c.GetStringAsync("/api/applikationen");

@@ -98,18 +98,21 @@ public static partial class Programmpruefung
     /// Dieselbe Prüfung für heute: Auch Lücken, die erst nach dem Lesen bekannt wurden, zählen. Der Kunde kann seither aktualisiert haben,
     /// deshalb entsteht daraus eine Warnung und kein Befund.
     /// </summary>
-    public static (IReadOnlyList<(Programmzeile Zeile, int SeitDemLesen)> Warnungen, IReadOnlySet<string> NichtPruefbar) Warne(IReadOnlyList<Produkt> produkte, Sicherheitsliste liste, IReadOnlyList<SystemDaten> systeme, int fristTage, DateOnly stichtag)
+    /// <returns>Je Warnung auch die Systeme, auf denen das Produkt installiert, aber nicht prüfbar ist.</returns>
+    public static (IReadOnlyList<(Programmzeile Zeile, int SeitDemLesen, IReadOnlyList<string> Ungeprueft)> Warnungen, IReadOnlySet<string> NichtPruefbar) Warne(IReadOnlyList<Produkt> produkte, Sicherheitsliste liste, IReadOnlyList<SystemDaten> systeme, int fristTage, DateOnly stichtag)
     {
         SystemDaten[] passend = [.. systeme.Where(Zaehlt).OrderBy(s => s.System, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal)];
-        var (warnungen, nichtPruefbar) = (new List<(Programmzeile Zeile, int SeitDemLesen)>(), new HashSet<string>());
+        var (warnungen, nichtPruefbar) = (new List<(Programmzeile Zeile, int SeitDemLesen, IReadOnlyList<string> Ungeprueft)>(), new HashSet<string>());
         foreach (var p in produkte.Where(p => p.Weg != Produkt.NurHinweis))
         {
             var stand = liste.Produkte.FirstOrDefault(x => x.Id == p.Id);
             Befund[] befunde = [.. passend.Select(s => Pruefe(p, true, stand, s, fristTage, stichtag))];
             var ergebnis = Fasse(p, stand, befunde, fristTage);
-            if (ergebnis.Status == Status.NichtPruefbar) nichtPruefbar.Add(p.Id);
+            // «Nicht anwendbar» heisst bei einer gefundenen Applikation: Ihre Version fehlt, zum Beispiel bei Office ohne eigene Angabe
+            if (ergebnis.Status is Status.NichtPruefbar or Status.NichtAnwendbar) nichtPruefbar.Add(p.Id);
             if (Zeile(p, befunde, ergebnis) is { } zeile)
-                warnungen.Add((zeile, befunde.Where(b => zeile.Worker.Concat(zeile.Server).Contains(b.System.System)).SelectMany(b => b.Treffer.Where(t => t.Luecke.Veroeffentlicht > b.Lesetag)).Select(t => t.Luecke.Cve).Distinct().Count()));
+                warnungen.Add((zeile, befunde.Where(b => zeile.Worker.Concat(zeile.Server).Contains(b.System.System)).SelectMany(b => b.Treffer.Where(t => t.Luecke.Veroeffentlicht > b.Lesetag)).Select(t => t.Luecke.Cve).Distinct().Count(),
+                    [.. befunde.Where(b => b.Einzel.Status == Status.NichtPruefbar && b.Installationen.Count > 0).Select(b => b.System.System).Distinct()]));
         }
         return ([.. warnungen.OrderBy(w => w.Zeile.Schwere is null).ThenBy(w => w.Zeile.Schwere).ThenByDescending(w => w.Zeile.Luecken).ThenBy(w => w.Zeile.Id, StringComparer.Ordinal)], nichtPruefbar);
     }

@@ -4,12 +4,12 @@
 
 async function seiteSysteme(_, id) {
   const [kopf, systeme, { stabilitaet }, umgebung, betrieb, programme, verbindungen] = await Promise.all([...['kopf', 'systeme', 'uebersicht'].map(teil => api(`akten/${id}/${teil}`)),
-    ...['umgebung', 'betrieb', 'programme', 'verbindungen'].map(teil => api(`akten/${id}/${teil}`).catch(() => null))]);
+    ...['umgebung', 'betrieb', 'programme', 'verbindungen'].map(teil => (teil === 'programme' ? Promise.all([teil, 'applikationen'].map(t => api(`akten/${id}/${t}`))) : api(`akten/${id}/${teil}`)).catch(() => null))]);
   const bewertet = kopf.offen !== null;
   const fehlt = (name, ziel, text) => h('section', { class: 'karte breit', 'aria-label': name }, h('h2', null, h('a', { href: `#/akte/${id}/${ziel}` }, name)), h('p', { class: 'leise meldung' }, text));
   const teil = (name, ziel, daten, da, karte, text) => daten === null ? ausgefallen(name) : da(daten) ? karte(daten, id) : fehlt(name, ziel, text);
   return h('div', null, aktenkopf(kopf, 'systeme'), systemtabelle(systeme, id, bewertet), verbindungen === null ? ausgefallen('Verbindungen der Worker') : verbindungskarte(verbindungen, id), h('div', { class: 'spalten zwei' },
-    teil('Programme', 'programme', programme, p => p.luecken, programmkarte, bewertet ? 'Dafür die Akte neu bewerten.' : 'Noch nicht bewertet.'),
+    teil('Programme', 'programme', programme, ([p]) => p.luecken, programmkarte, bewertet ? 'Dafür die Akte neu bewerten.' : 'Noch nicht bewertet.'),
     bewertet ? ereigniskarte(stabilitaet, id) : fehlt('Ereignisse', 'ereignisse', 'Noch nicht bewertet.'),
     teil('Umgebung', 'umgebung', umgebung, u => u.worker > 0, umgebungskarte, 'Dafür fehlt ein gelesener Worker.'),
     teil('Betrieb', 'betrieb', betrieb, b => b.vorhanden, betriebskarte, 'Dafür fehlt ein gelesener Verwaltungsserver.')));

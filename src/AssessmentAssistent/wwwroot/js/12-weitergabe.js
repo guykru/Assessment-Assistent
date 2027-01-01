@@ -47,8 +47,9 @@ function karteEinlesen(demo) {
   const einlesen = h('button', { class: 'knopf haupt' }, 'Einlesen');
 
   async function sende(formular, ersetzen) {
-    const { akteId } = await api(`akten/einlesen?ersetzen=${ersetzen}`, 'POST', formular);
+    const { akteId, neueApplikationen: neue } = await api(`akten/einlesen?ersetzen=${ersetzen}`, 'POST', formular);
     gehe(`/akte/${akteId}`);
+    if (neue.length) melde(`${anzahl(neue.length, 'neue Applikation', 'neue Applikationen')} ${neue.length === 1 ? 'ist' : 'sind'} jetzt bekannt: ${aufzaehlung(neue, 4)}.`);
   }
 
   const starte = async () => {

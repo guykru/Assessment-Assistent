@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Sicherheit;
 using Microsoft.Data.Sqlite;
@@ -16,13 +17,15 @@ public sealed class Applikationen(Datenbank db)
     /// Gehört in denselben Schreibschritt wie die Änderung an den Akten.
     /// </summary>
     /// <param name="nachholen">Für Akten aus der Zeit vor dieser Liste zählt der Tag ihres Imports.</param>
-    /// <returns>Namen der neuen.</returns>
-    internal static IReadOnlyList<string> Abgleichen(SqliteConnection v, bool nachholen = false)
+    /// <param name="produkte">Damit eine andere Schreibweise eines bekannten Produkts nicht als neu gilt: Die Seite zeigt beide als eine Zeile.</param>
+    /// <returns>Namen der neuen, wie die Seite sie zeigt.</returns>
+    internal static IReadOnlyList<string> Abgleichen(SqliteConnection v, IReadOnlyList<Produkt>? produkte = null, bool nachholen = false)
     {
-        var bisher = v.Lies("SELECT schluessel FROM applikation", r => r.GetString(0)).ToHashSet();
+        var vorher = v.Lies("SELECT schluessel, name, hersteller FROM applikation", r => new Applikationsliste.Eintrag(r.GetString(0), r.GetString(1), r.GetString(2)));
+        var bisher = vorher.Select(e => e.Schluessel).ToHashSet();
         var jetzt = new Dictionary<string, (Applikationsliste.Eintrag Eintrag, DateTime Am)>();
-        foreach (var system in v.Lies("SELECT id FROM akte ORDER BY id", r => r.GetInt64(0)).SelectMany(id => Importe.Daten(v, id, Bereiche)))
-            foreach (var e in Applikationsliste.Eintraege([system]))
+        foreach (var system in v.Lies("SELECT id FROM akte ORDER BY id", r => r.GetInt64(0)).SelectMany(id => Lesbar(() => Importe.Daten(v, id, Bereiche))))
+            foreach (var e in Lesbar<Applikationsliste.Eintrag>(() => [.. Applikationsliste.Eintraege([system])]))
             {
                 var am = nachholen ? system.ImportiertVon("version") : DateTime.UtcNow;
                 if (!jetzt.TryGetValue(e.Schluessel, out var da) || am < da.Am) jetzt[e.Schluessel] = (da.Eintrag ?? e, am);
@@ -31,7 +34,15 @@ public sealed class Applikationen(Datenbank db)
         var neu = jetzt.Where(j => !bisher.Contains(j.Key)).Select(j => j.Value).ToArray();
         foreach (var (e, am) in neu)
             v.Fuehre("INSERT INTO applikation(schluessel, name, hersteller, bekannt_seit) VALUES($1, $2, $3, $4)", e.Schluessel, e.Name, e.Hersteller, am.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        return [.. neu.Select(n => n.Eintrag.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.InvariantCultureIgnoreCase)];
+        var bekannt = vorher.Select(e => Applikationsliste.Anzeige(e, produkte ?? []).ProduktId).ToHashSet();
+        return [.. neu.Select(n => Applikationsliste.Anzeige(n.Eintrag, produkte ?? [])).Where(n => n.ProduktId is null || !bekannt.Contains(n.ProduktId)).Select(n => n.Name).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.InvariantCultureIgnoreCase)];
+    }
+
+    /// <summary>Beschädigte Daten eines Systems sollen weder den Start noch einen anderen Import verhindern.</summary>
+    private static IReadOnlyList<T> Lesbar<T>(Func<IReadOnlyList<T>> lies)
+    {
+        try { return lies(); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException) { return []; }
     }
 
     /// <summary>Seit wann jede Applikation bekannt ist, nach ihrem Schlüssel.</summary>

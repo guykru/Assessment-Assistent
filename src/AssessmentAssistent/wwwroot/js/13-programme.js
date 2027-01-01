@@ -15,7 +15,7 @@ async function seiteProgramme(_, id) {
   const luecken = karte('luecken', 'Bekannte Sicherheitslücken', p.luecken, lueckenkarte);
   if (!p.listeVom) luecken.append(h('p', { class: 'meldung' }, h('a', { href: '#/einstellungen' }, 'In den Einstellungen'), ' die Sicherheitsliste laden, danach die Akte neu bewerten.'));
   // Im Bericht sind es zwei Teile, hier eine Liste mit einem Häkchen
-  return h('div', null, kopf, luecken, auswertungskarte(akte, ['nicht-geprueft', 'neuere-version'], 'Alle Applikationen dieses Kunden', { imBericht: p.nichtGeprueft.imBericht && p.neuereVersion.imBericht, luecken: [], inhalt: applikationen },
+  return h('div', null, kopf, luecken, auswertungskarte(akte, ['nicht-geprueft', 'neuere-version'], 'Alle Applikationen dieses Kunden', { imBericht: p.nichtGeprueft.imBericht && p.neuereVersion.imBericht, teilweise: p.nichtGeprueft.imBericht !== p.neuereVersion.imBericht, luecken: [], inhalt: applikationen },
     zeilen => applikationenDerAkte(zeilen, p, p.nichtGeprueft.inhalt.ohneUpdates)));
 }
 
@@ -33,11 +33,11 @@ function lueckenkarte({ offen, geprueft, seitDemLesen }, p, id) {
 }
 
 /** Karte in der Kundenakte */
-function programmkarte(p, id) {
+function programmkarte([p, applikationen], id) {
   const zeile = (name, titel, a, fasse) => aktenzeile(id, 'programme', name, titel, a, fasse);
   return h('section', { class: 'karte breit', 'aria-label': 'Programme' }, h('h2', null, h('a', { href: `#/akte/${id}/programme` }, 'Programme')), h('div', { class: 'zeilen' },
     zeile('luecken', 'Bekannte Sicherheitslücken', p.luecken, l => l.offen.length ? [`${anzahl(l.offen.length, 'Programm', 'Programme')}${l.offen.some(z => !z.schwere) ? `, ${l.offen.filter(z => !z.schwere).length} noch in der Frist` : ''}`, l.offen.some(z => z.schwere), aufzaehlung(l.offen.map(z => z.name), 4)] : [l.geprueft ? 'keine gefunden' : 'nicht prüfbar', false, null]),
-    zeile('nicht-geprueft', 'Nicht geprüft', p.nichtGeprueft, u => [anzahl(u.unbekannt.length + u.nichtPruefbar.length, 'Programm', 'Programme'), false, null]),
+    zeile('nicht-geprueft', 'Nicht prüfbar', p.nichtGeprueft, () => [anzahl(applikationen.filter(istNichtPruefbar).length, 'Applikation', 'Applikationen'), false, null]),
     aktenzeile(id, 'programme', 'nicht-geprueft', 'Neuere Version vorhanden', p.neuereVersion, n => [new Set(n.map(z => z.name)).size, false, null])));
 }
 

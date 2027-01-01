@@ -14,7 +14,8 @@ namespace AssessmentAssistent.Weitergabe;
 
 public sealed record Aktenvergleich(Aktenstand Stand, DateTime? DatenVom, int Systeme);
 
-public sealed record Eingelesen(long AkteId, string Kunde);
+/// <param name="NeueApplikationen">Applikationen, die bisher in keiner Akte vorkamen.</param>
+public sealed record Eingelesen(long AkteId, string Kunde, IReadOnlyList<string> NeueApplikationen);
 
 /// <summary>Diesen Kunden gibt es auf dem Gerät schon. Der Berater entscheidet anhand der Gegenüberstellung.</summary>
 public sealed record Vorhanden(string Kunde, Aktenvergleich Hier, Aktenvergleich Datei, DateTime AusgegebenAm);
@@ -101,7 +102,7 @@ public sealed class Aktenweitergabe(Datenbank db)
     }
 
     /// <summary>Übernimmt die Akte ganz oder gar nicht. Gibt es den Kunden schon und ist «ersetzen» nicht gesetzt, ändert sich nichts.</summary>
-    public (Eingelesen? Neu, Vorhanden? Schon) Einlesen(Stream datei, string passwort, bool ersetzen)
+    public (Eingelesen? Neu, Vorhanden? Schon) Einlesen(Stream datei, string passwort, bool ersetzen, IReadOnlyList<Produkt>? produkte = null)
     {
         PruefeDemo();
         return MitZwischendatei<(Eingelesen?, Vorhanden?)>(einzelne =>
@@ -120,8 +121,7 @@ public sealed class Aktenweitergabe(Datenbank db)
                     ersetzt = true;
                 }
                 var id = Uebertrage(von, neue.Id, nach);
-                Applikationen.Abgleichen(nach);
-                return (new(id, neue.Name), null);
+                return (new(id, neue.Name, Applikationen.Abgleichen(nach, produkte)), null);
             }));
             if (!ersetzt) return ergebnis;
             // Wie beim Löschen eines Kunden: Auch die Kopie vom letzten Update enthält die alten Daten. Erst jetzt, vorher könnte das Ersetzen noch scheitern.

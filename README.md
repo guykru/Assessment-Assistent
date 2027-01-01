@@ -131,6 +131,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.23 | Gescheiterte Citrix-Verbindungen der letzten 30 Tage je Bereitstellungsgruppe und Ursache, ohne Benutzer |
 | 1.24 | Ein verweigerter Zugriff gilt auch beim direkten Start am Prompt als Lücke. Angaben von Citrix, die er nicht versteht, fehlen nicht mehr still |
 | 1.25 | Liest auf Wunsch nach Zeitplan, mit einer eigenen Aufgabe auf dem Verwaltungsserver. Am ZIP ändert sich nichts |
+| 1.26 | Der geplante Lauf prüft vorher, ob sein Ordner noch geschützt ist. Liest er gar nichts, gilt er als gescheitert, fehlt nur ein Teil, steht es im Fenster. «Zeitplan ändern» behält Worker und geänderte Angaben |
 
 ## Die App
 
@@ -218,8 +219,8 @@ Die zweite Zeile der Reiter führt zu den Ereignissen und zu drei weiteren Seite
 
 Jede Applikation, die der Sammler findet, nimmt die App beim Import von selbst auf. Der Menüpunkt zeigt zwei Ansichten:
 
-- **Warnungen:** Pro Kunde die Applikationen mit bekannten Lücken, mit installierter und behobener Version. Sie gelten für heute, mit der geladenen Sicherheitsliste, auch ohne neue Bewertung
-- **Alle Applikationen:** Alles Gefundene aus allen Akten. Ohne verlässliche Quelle heisst es «nicht prüfbar», nie sicher
+- **Warnungen:** Pro Kunde die Applikationen mit bekannten Lücken, mit installierter und behobener Version. Sie gelten für heute, mit der geladenen Sicherheitsliste, auch ohne neue Bewertung. Ist diese Liste alt, steht es oben auf der Seite
+- **Alle Applikationen:** Alles Gefundene aus allen Akten, mit der Anzahl Akten. Ohne verlässliche Quelle heisst es «nicht prüfbar», nie sicher
 
 Der Vergleich läuft auf dem Gerät. Dafür gehen keine Namen von Applikationen ins Internet, und die Liste hält nicht fest, bei welchem Kunden etwas installiert ist. Kommt eine Applikation in keiner Akte mehr vor, verschwindet sie auch dort.
 
