@@ -98,19 +98,20 @@ public static partial class Programmpruefung
     /// Dieselbe Prüfung für heute: Auch Lücken, die erst nach dem Lesen bekannt wurden, zählen. Der Kunde kann seither aktualisiert haben,
     /// deshalb entsteht daraus eine Warnung und kein Befund.
     /// </summary>
-    public static IReadOnlyList<(Programmzeile Zeile, int SeitDemLesen)> Warne(IReadOnlyList<Produkt> produkte, Sicherheitsliste liste, IReadOnlyList<SystemDaten> systeme, int fristTage, DateOnly stichtag)
+    public static (IReadOnlyList<(Programmzeile Zeile, int SeitDemLesen)> Warnungen, IReadOnlySet<string> NichtPruefbar) Warne(IReadOnlyList<Produkt> produkte, Sicherheitsliste liste, IReadOnlyList<SystemDaten> systeme, int fristTage, DateOnly stichtag)
     {
         SystemDaten[] passend = [.. systeme.Where(Zaehlt).OrderBy(s => s.System, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal)];
-        var warnungen = new List<(Programmzeile Zeile, int SeitDemLesen)>();
+        var (warnungen, nichtPruefbar) = (new List<(Programmzeile Zeile, int SeitDemLesen)>(), new HashSet<string>());
         foreach (var p in produkte.Where(p => p.Weg != Produkt.NurHinweis))
         {
             var stand = liste.Produkte.FirstOrDefault(x => x.Id == p.Id);
             Befund[] befunde = [.. passend.Select(s => Pruefe(p, true, stand, s, fristTage, stichtag))];
             var ergebnis = Fasse(p, stand, befunde, fristTage);
+            if (ergebnis.Status == Status.NichtPruefbar) nichtPruefbar.Add(p.Id);
             if (Zeile(p, befunde, ergebnis) is { } zeile)
                 warnungen.Add((zeile, befunde.Where(b => zeile.Worker.Concat(zeile.Server).Contains(b.System.System)).SelectMany(b => b.Treffer.Where(t => t.Luecke.Veroeffentlicht > b.Lesetag)).Select(t => t.Luecke.Cve).Distinct().Count()));
         }
-        return [.. warnungen.OrderBy(w => w.Zeile.Schwere is null).ThenBy(w => w.Zeile.Schwere).ThenByDescending(w => w.Zeile.Luecken).ThenBy(w => w.Zeile.Id, StringComparer.Ordinal)];
+        return ([.. warnungen.OrderBy(w => w.Zeile.Schwere is null).ThenBy(w => w.Zeile.Schwere).ThenByDescending(w => w.Zeile.Luecken).ThenBy(w => w.Zeile.Id, StringComparer.Ordinal)], nichtPruefbar);
     }
 
     private static Befund Pruefe(Produkt p, bool geladen, Produktstand? stand, SystemDaten s, int frist, DateOnly? stichtag = null)

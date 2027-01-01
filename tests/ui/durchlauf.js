@@ -909,7 +909,7 @@ async function durchlauf(page, app) {
   await schmal('applikationen-warnungen');
   await page.getByRole('link', { name: /^Alle Applikationen \d+$/ }).click();
   const applikationen = page.getByRole('region', { name: 'Applikationen', exact: true });
-  assert.match(await applikationen.getByRole('row').filter({ hasText: '7-Zip' }).innerText(), /^7-Zip\s+Igor Pavlov\s+geprüft[\s\S]*neu\s+1 Kunde$/);
+  assert.match(await applikationen.getByRole('row').filter({ hasText: '7-Zip' }).innerText(), /^7-Zip\s+Igor Pavlov\s+prüfbar[\s\S]*neu\s+1 Kunde$/);
   assert.equal(await page.locator('img[src="p"]').count(), 0);
   await bild('applikationen-alle');
   await schmal('applikationen-alle');

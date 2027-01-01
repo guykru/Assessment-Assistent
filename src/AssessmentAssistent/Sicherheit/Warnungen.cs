@@ -58,9 +58,9 @@ public sealed class Warnungen(Datenbank db, Bewertungen bewertungen, Einstellung
         var (worker, server) = Programmpruefung.Anzahl(systeme);
         string[] nichtGelesen = [.. systeme.Where(s => Programmpruefung.Zaehlt(s) && !Programmpruefung.Gelesen(s)).Select(s => s.System).Distinct()];
         var grund = worker + server == 0 ? "Es ist kein Worker und kein Server gelesen" : applikationen.Count == 0 ? "Die Programme sind nicht gelesen" : g.Liste is null ? "Es ist keine Sicherheitsliste geladen" : null;
-        var gefunden = grund is null ? Programmpruefung.Warne(g.Produkte, g.Liste!, systeme, frist, Heute) : [];
+        var (gefunden, ohneAussage) = grund is null ? Programmpruefung.Warne(g.Produkte, g.Liste!, systeme, frist, Heute) : ([], new HashSet<string>());
         HashSet<string> schon = gefunden.Count == 0 ? [] : [.. (bewertungen.Programme(akte.Id)?.Offen ?? []).Where(z => z.Schwere is not null).Select(z => z.Id)];
-        return new(akte.Id, akte.Name, akte.DatenVom, worker, server, applikationen.Count, applikationen.Count(a => Grund(g, a.ProduktId) is not null), nichtGelesen,
+        return new(akte.Id, akte.Name, akte.DatenVom, worker, server, applikationen.Count, applikationen.Count(a => Grund(g, a.ProduktId) is not null || (ohneAussage.Contains(a.ProduktId!) && !gefunden.Any(w => w.Zeile.Id == a.ProduktId))), nichtGelesen,
             [.. gefunden.Select(w => new Warnung(w.Zeile.Id, w.Zeile.Name, w.Zeile.Gelesen, w.Zeile.BehobenAb, w.Zeile.Luecken, w.Zeile.Ausgenutzt, w.SeitDemLesen, w.Zeile.Worker, w.Zeile.Server, w.Zeile.Schwere, schon.Contains(w.Zeile.Id)))], grund);
     }
 
@@ -85,7 +85,7 @@ public sealed class Warnungen(Datenbank db, Bewertungen bewertungen, Einstellung
         var (akte, systeme) = db.Lesen(v => (Aktenablage.Hole(v, id), Importe.Daten(v, id, Applikationen.Bereiche)));
         if (bewertungen.Aktuelle(id) is not { Programme: { } bild } bewertung) return [];
         var ergebnisse = bewertung.Ergebnisse.Where(e => e.Regel.Bereich == Programmpruefung.Bereich).ToDictionary(e => e.Regel.Id);
-        var heute = g.Liste is { } liste && akte.Stand != Aktenstand.Abgeschlossen ? Programmpruefung.Warne(g.Produkte, liste, systeme, einstellungen.Grenzwerte().LueckenTage, Heute).ToDictionary(w => w.Zeile.Id) : [];
+        var heute = g.Liste is { } liste && akte.Stand != Aktenstand.Abgeschlossen ? Programmpruefung.Warne(g.Produkte, liste, systeme, einstellungen.Grenzwerte().LueckenTage, Heute).Warnungen.ToDictionary(w => w.Zeile.Id) : [];
         return [.. Applikationsliste.Aus(systeme, g.Produkte).Select(a =>
         {
             var produkt = g.Produkte.FirstOrDefault(p => p.Id == a.ProduktId);

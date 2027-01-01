@@ -38,7 +38,7 @@ function warnungenJeKunde(kunden) {
     systemtext(w, { worker: k.workerGesamt, server: k.serverGesamt }),
     w.schwere ? [schwere(w.schwere), ' ', w.imBefund ? h('a', { href: befundadresse(k.akteId, { bereich: 'programm', befund: w.produktId }), 'aria-label': `Befund zu ${w.name} bei ${k.kunde} ansehen` }, 'ansehen') : zusatz('neu, noch nicht im Befund')] : h('span', { class: 'leise' }, 'noch in der Frist')];
   const luecke = k => k.nichtGelesen.length > 0 && `Auf ${anzahl(k.nichtGelesen.length, 'System', 'Systemen')} nicht gelesen: ${aufzaehlung(k.nichtGelesen, 4)}.`;
-  const karte = k => h('section', { class: 'karte breit', 'aria-label': k.kunde }, h('h2', null, h('a', { href: `#/akte/${k.akteId}/programme` }, k.kunde)),
+  const karte = k => h('section', { class: 'karte breit auswertung', 'aria-label': k.kunde }, h('h2', null, h('a', { href: `#/akte/${k.akteId}/programme` }, k.kunde)),
     h('p', { class: 'leise' }, `${k.warnungen.length} von ${anzahl(k.applikationen, 'Applikation', 'Applikationen')} ${k.warnungen.length === 1 ? 'hat' : 'haben'} bekannte Lücken, ${k.nichtPruefbar} ${k.nichtPruefbar === 1 ? 'ist' : 'sind'} nicht prüfbar. Gelesen am ${datum(k.datenVom)}.`),
     tabelle(['Applikation', 'Installiert', 'Behoben ab', 'Lücken', 'Systeme', 'Warnung'], k.warnungen.map(w => zeile(w, k))), luecke(k) && h('p', { class: 'leise klein meldung' }, luecke(k)));
   return [mit.map(karte), !kunden.length && h('p', { class: 'karte schmal' }, 'Es gibt noch keine offene Akte. Importieren Sie ein ZIP des Sammlers.'),
@@ -49,9 +49,9 @@ function warnungenJeKunde(kunden) {
 }
 
 function alleApplikationen(zeilen) {
-  const zeile = a => [h('b', null, a.name), a.hersteller, a.geprueft ? ['geprüft', a.neuste && zusatz(`neuste Version ${a.neuste}`)] : nichtPruefbar(a.grund),
+  const zeile = a => [h('b', null, a.name), a.hersteller, a.geprueft ? ['prüfbar', a.neuste && zusatz(`neuste Version ${a.neuste}`)] : nichtPruefbar(a.grund),
     [datum(a.bekanntSeit), a.neu && [' ', h('span', { class: 'marke' }, 'neu')]], anzahl(a.kunden, 'Kunde', 'Kunden')];
-  return [filterbar(zeilen, { alle: ['Alle', () => true], geprueft: ['Auf Lücken geprüft', a => a.geprueft], offen: ['Nicht prüfbar', a => !a.geprueft] },
+  return [filterbar(zeilen, { alle: ['Alle', () => true], geprueft: ['Prüfbar', a => a.geprueft], offen: ['Nicht prüfbar', a => !a.geprueft] },
     treffer => h('section', { class: 'karte breit', 'aria-label': 'Applikationen' }, tabelle(['Applikation', 'Hersteller', 'Prüfung auf Lücken', 'Bekannt seit', 'Installiert bei'], treffer.map(zeile))), 'Prüfung'),
   h('p', { class: 'leise klein meldung' }, 'Neue Applikationen kommen bei jedem Import von selbst dazu. Gespeichert sind nur Name, Hersteller und Datum, nicht der Kunde.', h('br'),
     'Kommt eine Applikation in keiner Akte mehr vor, verschwindet sie auch hier. Die Liste verlässt dieses Gerät nicht.')];

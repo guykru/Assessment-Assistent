@@ -44,6 +44,10 @@ const URL = 'http://127.0.0.1:5090';
     await page.getByRole('article', { name: 'Muster AG', exact: true }).waitFor();
     await bild('app-start');
 
+    await link('Bekannte Applikationen');
+    await page.getByRole('region', { name: 'Muster AG', exact: true }).waitFor();
+    await bild('app-applikationen');
+
     await kunde('Muster AG');
     await bild('app-ueberblick');
     await link('Vergleich ansehen');

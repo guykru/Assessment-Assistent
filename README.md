@@ -203,13 +203,24 @@ Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die
 Die zweite Zeile der Reiter führt zu den Ereignissen und zu drei weiteren Seiten. Jede Auswertung darauf lässt sich für den vollen Bericht abwählen.
 
 - **Umgebung:** Support-Ende, Unterschiede zwischen den Workern, Zertifikate, Teams und Edge, möglicher Ballast. Termine und Kandidaten: [listen/LIESMICH.md](listen/LIESMICH.md)
-- **Programme:** Bekannte Sicherheitslücken, nicht geprüfte Programme, neuere Versionen. Zuerst unter Einstellungen die Sicherheitsliste laden, danach die Akte neu bewerten. Geprüft werden 16 Produkte, bei vier weiteren gibt es nur den Hinweis auf eine neuere Version. «Keine Lücke gefunden» heisst nicht, dass alles sicher ist
+- **Programme:** Bekannte Sicherheitslücken und alle Applikationen des Kunden mit Version, Systemen und Ergebnis. Zuerst unter Einstellungen die Sicherheitsliste laden, danach die Akte neu bewerten. Geprüft werden 16 Produkte, bei vier weiteren gibt es nur den Hinweis auf eine neuere Version. «Keine Lücke gefunden» heisst nicht, dass alles sicher ist
 
 ![Programme mit bekannten Sicherheitslücken](docs/bilder/readme/app-programme.png)
 
 - **Betrieb:** Anmeldedauer nach Phasen, gescheiterte Verbindungen mit Ursache, Auslastung der Worker, FSLogix-Container. Die Daten liefert der Sammler im Modus «Verwaltungsserver»
 
 ![Betrieb mit Anmeldedauer nach Phasen und Zahlen zu den FSLogix-Containern](docs/bilder/readme/app-betrieb.png)
+
+### Bekannte Applikationen
+
+Jede Applikation, die der Sammler findet, nimmt die App beim Import von selbst auf. Der Menüpunkt zeigt zwei Ansichten:
+
+- **Warnungen:** Pro Kunde die Applikationen mit bekannten Lücken, mit installierter und behobener Version. Sie gelten für heute, mit der geladenen Sicherheitsliste, auch ohne neue Bewertung
+- **Alle Applikationen:** Alles Gefundene aus allen Akten. Ohne verlässliche Quelle heisst es «nicht prüfbar», nie sicher
+
+Der Vergleich läuft auf dem Gerät. Dafür gehen keine Namen von Applikationen ins Internet, und die Liste hält nicht fest, bei welchem Kunden etwas installiert ist. Kommt eine Applikation in keiner Akte mehr vor, verschwindet sie auch dort.
+
+![Warnungen zu bekannten Lücken, pro Kunde und darin pro Applikation](docs/bilder/readme/app-applikationen.png)
 
 ### KI, nur auf Klick
 

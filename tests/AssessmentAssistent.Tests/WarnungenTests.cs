@@ -96,6 +96,16 @@ public sealed class WarnungenTests : IDisposable
         Assert.All(_warnungen.JeKunde(new(Produkte, null, null)).Take(3), k => Assert.Equal((0, "Es ist keine Sicherheitsliste geladen"), (k.Warnungen.Count, k.Grund)));
     }
 
+    /// <summary>Auch ein Produkt der Liste kann ohne Aussage bleiben. Es zählt dann nicht als geprüft.</summary>
+    [Fact]
+    public void Produkt_der_Liste_ohne_Aussage_zaehlt_als_nicht_pruefbar()
+    {
+        var g = G(("PRG-001", [L(1, "2.0", 60)]));
+        var id = Kunde("Muster AG", g, ("Beispiel Browser", "ohne Nummer"), ("Beispiel Viewer", "7.0"));
+        Assert.Equal((2, 1), _warnungen.JeKunde(g).Select(k => (k.Applikationen, k.NichtPruefbar)).Single());
+        Assert.Equal(1, _warnungen.DerAkte(id, g).Count(a => a.Aussage == Aussage.NichtPruefbar));
+    }
+
     /// <summary>Was nicht gelesen ist, darf nicht wie «ohne Warnung» aussehen.</summary>
     [Fact]
     public void Nicht_gelesene_Systeme_sind_genannt()
