@@ -1,6 +1,6 @@
 # Sammler nach Zeitplan: Konzept
 
-Stand: 01.01.2027 · Status: **zur Freigabe** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitt 6, und `2026-12-29-zentrales-scannen-design.md`
+Stand: 01.01.2027 · Status: **von Guy freigegeben am 01.01.2027** · Ergänzt `2026-12-26-assessment-assistent-design.md`, Abschnitt 6, und `2026-12-29-zentrales-scannen-design.md`
 
 «bestätigt» = Guy hat entschieden. «Annahme» = gilt mit der Freigabe. «offen» = noch zu klären.
 
@@ -76,7 +76,7 @@ Ob diese Rechte reichen, zeigt «Jetzt einmal laufen lassen». «Vorab prüfen»
 
 ## 7. Schutz des Kunden
 
-- **Ordner des Sammlers.** Die Aufgabe startet das Skript jeden Abend mit hohen Rechten. Könnte ein gewöhnlicher Benutzer die Datei ändern, liefe sein Code mit diesen Rechten auf allen Systemen. Der Sammler prüft darum die Rechte auf Ordner und Dateien. Können andere als Administratoren, SYSTEM oder das gewählte Konto etwas ändern, schaltet er den Zeitplan nicht ein und nennt den Grund. Ein Ordner wie `C:\Temp\Sammler` genügt in der Regel nicht
+- **Ordner des Sammlers.** Die Aufgabe startet das Skript jeden Abend mit hohen Rechten. Könnte ein gewöhnlicher Benutzer die Datei ändern, liefe sein Code mit diesen Rechten auf allen Systemen. Der Sammler prüft darum die Rechte auf Ordner und Dateien. Können andere als Administratoren, SYSTEM, das gewählte Konto oder die einrichtende Person etwas ändern, schaltet er den Zeitplan nicht ein und nennt den Grund. Ein Ordner wie `C:\Temp\Sammler` genügt in der Regel nicht
 - **Ablage der ZIP.** Sie enthalten Kontonamen und Schwachstellen. Können gewöhnliche Benutzer den Ordner lesen, warnt das Fenster. Die Kurzanleitung nennt den Befehl für einen geschützten Ordner. Rechte ändert der Sammler nie selbst
 - **Alte ZIP.** Der Sammler löscht keine. Das Fenster zeigt Anzahl, Grösse und ältestes Datum
 - **Spuren.** Jeder Lauf erzeugt Anmeldungen auf allen Systemen. Das Sicherheitsteam muss die Regelmässigkeit kennen
