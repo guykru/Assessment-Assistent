@@ -648,6 +648,8 @@ $script:citrixfelder = @{
     Machine = 'Id', 'DnsName', 'DesktopGroupId', 'AssociatedUserNames', 'LifecycleState'
     DesktopGroup = 'Id', 'Name', 'SessionSupport', 'IsRemotePC', 'LifecycleState'
     ResourceUtilizationSummary = 'SummaryDate', 'AvgPercentCpu', 'AvgUsedMemory', 'AvgTotalMemory', 'TotalSessionCount', 'UptimeInMinutes', 'Granularity', 'MachineId'
+    FailureLogSummary = 'Id', 'SummaryDate', 'DesktopGroupId', 'FailureCategory', 'FailureCode', 'FailureCount', 'Granularity'
+    SessionActivitySummary = 'Id', 'SummaryDate', 'DesktopGroupId', 'TotalLogOnCount', 'Granularity'
 }
 function Get-Citrixzeit([int]$TageZurueck, [string]$Uhrzeit) { (Get-Date).Date.AddDays(-1 * $TageZurueck).ToString('yyyy-MM-dd') + "T${Uhrzeit}Z" }
 # Maschinen und Gruppen tragen eine GUID
@@ -671,6 +673,19 @@ function Get-Citrixdaten([string]$Menge, $c) {
         'DesktopGroups' {
             if (-not $c.NurPersoenlich) { @{ Id = $script:g[1]; Name = 'Büro Standard'; SessionSupport = $(if ($c.AlsText) { 'MultiSession' } else { 2 }); IsRemotePC = $false } }
             if ($c.Persoenlich) { @{ Id = $script:g[2]; Name = 'PC von Hans'; SessionSupport = $(if ($c.AlsText) { 'SingleSession' } else { 1 }); IsRemotePC = $true } }
+        }
+        # Je Gruppe eine eigene, eine persönliche und eine, die es nicht mehr gibt
+        'FailureLogSummaries' { if (-not $c.OhneFehler) {
+            $art = @(0, 1, 2); if ($c.AlsText) { $art = 'Unknown', 'Connection', 'Machine' }
+            @{ SummaryDate = (Get-Citrixzeit 3 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[1]; FailureCode = 100; FailureCount = 7 }
+            @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[1]; FailureCode = 100; FailureCount = 5 }
+            @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[1]; FailureCode = 26; FailureCount = 2 }
+            @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[2]; FailureCode = 4; FailureCount = 900 }
+            @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = $script:g[2]; FailureCategory = $art[1]; FailureCode = 4; FailureCount = 3 }
+            @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = '22222222-0000-0000-0000-000000000009'; FailureCategory = $art[1]; FailureCode = 3; FailureCount = 1 }
+        } }
+        'SessionActivitySummaries' {
+            foreach ($t in 3, 2) { @{ SummaryDate = (Get-Citrixzeit $t '00:00:00'); DesktopGroupId = $script:g[1]; TotalLogOnCount = 100 }; @{ SummaryDate = (Get-Citrixzeit $t '00:00:00'); DesktopGroupId = $script:g[2]; TotalLogOnCount = 10 } }
         }
         'ResourceUtilizationSummary' {
             foreach ($t in 3, 2) { @{ MachineId = $script:m[1]; SummaryDate = "$((Get-Date).Year - 1)-12-1${t}T08:00:00Z"; AvgPercentCpu = 40 + 10 * $t; AvgUsedMemory = 6GB; AvgTotalMemory = 8GB; TotalSessionCount = 10 * $t } }

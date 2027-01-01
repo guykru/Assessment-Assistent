@@ -220,6 +220,8 @@ public class BetriebTests
         (await c.PutAsJsonAsync($"/api/akten/{id}/auswertungen/auslastung/bericht", new { imBericht = false })).EnsureSuccessStatusCode();
         var b = await c.GetFromJsonAsync<JsonElement>($"/api/akten/{id}/betrieb");
         Assert.True(b.GetProperty("vorhanden").GetBoolean());
+        Assert.Equal("Citrix: " + Umgebungsbild.AlterSammler, b.GetProperty("fehlschlaege").GetProperty("luecken")[0].GetString());
+        Assert.StartsWith("https://docs.citrix.com/", b.GetProperty("quellen").GetProperty("fehlschlaege").GetProperty("quelle").GetString());
         Assert.Equal((true, false, true), (An("anmeldung"), An("auslastung"), An("container")));
         Assert.Equal("bis 5 GB", b.GetProperty("container").GetProperty("inhalt").GetProperty("klassen")[0].GetProperty("name").GetString());
         Assert.Equal(24, b.GetProperty("auslastung").GetProperty("inhalt").GetProperty("stunden").GetArrayLength());

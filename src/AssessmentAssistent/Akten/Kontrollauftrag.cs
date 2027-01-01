@@ -32,6 +32,8 @@ public sealed partial record Kontrollauftrag(string Modus, int Befunde, int Tage
         {
             if (behebungen.GetValueOrDefault(b.Ergebnis.Regel.Id) is not { Behebend: { } behebend } behebung) return [];
             var kontrolle = Kontrolle.Rechne(behebung, b.Ergebnis, systeme, satz.Ausnahmen, schwellen, zone);
+            // Citrix liest nur ein voller Lauf: Dort gibt der Berater den Delivery Controller an, und die Summen reichen 30 Tage zurück
+            if (b.Ergebnis.Regel.Bereich == Verbindungsfehler.Bereich) return [];
             string[] bereiche = [.. Regelbereiche.Alle(b.Ergebnis.Regel)], eigene = [.. Regelbereiche.Eigene(b.Ergebnis.Regel)];
             return Ziele(b, behebung, kontrolle).Select(z => Finde(z, b.Ergebnis.Regel)).OfType<SystemDaten>().Distinct()
                 // Nur was die Akte vom System kennt: Von manchen Workern liest der Sammler nur Ereignisse. Beim ersten Häkchen war der Bereich da.

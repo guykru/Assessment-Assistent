@@ -1,0 +1,18 @@
+id: CTX-001
+titel: Viele Citrix-Verbindungen scheitern
+bereich: citrix
+gilt_fuer: verwaltungsserver
+pfad: citrix/Fehler/AnteilProzent
+vergleich: hoechstens
+sollwert: 5
+einzelheiten: citrix/Fehler/Ursachen
+erfahrungswert: true
+anzeige:
+  name: Anteil gescheiterter Verbindungen der letzten 30 Tage
+  soll: höchstens 5 %
+schwere: mittel
+begruendung: 'Wer keine Sitzung erhält, kann nicht arbeiten und meldet sich beim Support oder versucht es mehrmals. Citrix nennt zu jeder gescheiterten Verbindung eine Ursache, aber keinen Grenzwert. Die 5 % sind ein Erfahrungswert fleXunite. Abbrüche durch Benutzer zählen nicht mit.'
+massnahme: 'Mit der häufigsten Ursache beginnen. Sie steht mit Anzahl, letztem Tag und Bereitstellungsgruppe unter «Betrieb».'
+aufwand: mittel
+quelle: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2503/director/failure_reasons_troubleshooting.html
+stand_der_quelle: 2027-01-01

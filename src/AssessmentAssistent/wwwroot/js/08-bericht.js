@@ -33,7 +33,7 @@ async function seiteBericht(_, id) {
     offen ? h('button', { type: 'button', class: 'knopf', disabled: Boolean(sperre), click: abschliessen }, 'Akte abschliessen') : knopf('Wieder öffnen', e => versuche(meldung, schliesse(false), e.currentTarget))), meldung));
 }
 
-const ABSCHNITT = { supportende: 'Support-Ende', unterschiede: 'Unterschiede', zertifikate: 'Zertifikate', teamsEdge: 'Teams und Edge', ballast: 'Ballast', luecken: 'Sicherheitslücken', nichtGeprueft: 'Nicht geprüfte Programme', neuereVersion: 'Neuere Versionen', anmeldung: 'Anmeldedauer', container: 'FSLogix-Container', auslastung: 'Auslastung' };
+const ABSCHNITT = { supportende: 'Support-Ende', unterschiede: 'Unterschiede', zertifikate: 'Zertifikate', teamsEdge: 'Teams und Edge', ballast: 'Ballast', luecken: 'Sicherheitslücken', nichtGeprueft: 'Nicht geprüfte Programme', neuereVersion: 'Neuere Versionen', anmeldung: 'Anmeldedauer', fehlschlaege: 'Fehlgeschlagene Verbindungen', container: 'FSLogix-Container', auslastung: 'Auslastung' };
 
 /** Welche Auswertungen im vollen Bericht stehen. Gewählt werden sie dort, wo sie stehen, das soll hier niemand suchen müssen. */
 function berichtsabschnitte(seiten, id) {

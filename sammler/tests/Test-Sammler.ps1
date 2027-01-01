@@ -480,7 +480,7 @@ if ($Eingeschraenkt) {
 }
 else {
     $c = Citrix @{}; $d = $c.Daten
-    Pruefe 'Citrix: gelesen, verschlüsselt, nur GET an den Controller' ($c.Status -eq 'gelesen' -and $d.Verschluesselt -eq $true -and $c.Anfragen.Count -eq 7 -and @($c.Anfragen | Where-Object { $_ -notlike 'Get https://ddc01.geheim.test/Citrix/Monitor/OData/v4/Data/*' }).Count -eq 0)
+    Pruefe 'Citrix: gelesen, verschlüsselt, nur GET an den Controller' ($c.Status -eq 'gelesen' -and $d.Verschluesselt -eq $true -and $c.Anfragen.Count -eq 9 -and @($c.Anfragen | Where-Object { $_ -notlike 'Get https://ddc01.geheim.test/Citrix/Monitor/OData/v4/Data/*' }).Count -eq 0)
     Pruefe 'Citrix: Abfragen nennen weder Benutzer noch Endgerät' (@($c.Anfragen | Where-Object { $_ -match 'User|Client' }).Count -eq 0 -and @($c.Anfragen | Where-Object { $_ -notmatch 'metadata|\$select=' }).Count -eq 0 -and $c.Json -notmatch 'erika|GEHEIM')
     $g = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Gruppenrichtlinien' })[0]; $k = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Brokering' })[0]; $s = @($d.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Start der Maschine' })[0]
     Pruefe 'Citrix: Median, P90 und Phasen; negative und leere Dauern zählen nicht' ($d.Anmeldung.Anzahl -eq 10 -and $d.Anmeldung.MedianMs -eq 55000 -and $d.Anmeldung.P90Ms -eq 90000 -and @($d.Anmeldung.Phasen).Count -eq 8 -and $g.Anzahl -eq 2 -and $g.MedianMs -eq 19000 -and $k.MedianMs -eq 1000 -and $s.Anzahl -eq 0 -and $null -eq $s.MedianMs)
@@ -532,9 +532,9 @@ else {
     $c = Citrix @{ Zertifikat = $true }
     Pruefe 'Citrix: Zertifikatsfehler führt nicht zu HTTP' ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 1 -and $c.Grund -match 'Zertifikat')
     $c = Citrix @{ OhneHttps = $true }
-    Pruefe 'Citrix: ohne HTTPS über HTTP, als unverschlüsselt vermerkt' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and @($c.Anfragen -like 'Get http://*').Count -eq 7)
+    Pruefe 'Citrix: ohne HTTPS über HTTP, als unverschlüsselt vermerkt' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and @($c.Anfragen -like 'Get http://*').Count -eq 9)
     $c = Citrix @{ Status = 404; Bei = '^https ' }
-    Pruefe 'Citrix: über HTTPS ohne Monitor Service wird über HTTP gelesen' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and $c.Anfragen.Count -eq 8)
+    Pruefe 'Citrix: über HTTPS ohne Monitor Service wird über HTTP gelesen' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and $c.Anfragen.Count -eq 10)
     $c = Citrix @{ Status = 404; Bei = '.' }
     Pruefe 'Citrix: Monitor Service fehlt auf beiden Wegen' ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 2 -and $c.Grund -eq 'Citrix Monitor Service auf diesem System nicht vorhanden')
     $c = Citrix @{ Abbruch = $true }
@@ -545,6 +545,22 @@ else {
     Pruefe 'Citrix: ältere Version ohne Betriebszeit bleibt lesbar' ($c.Status -eq 'gelesen' -and @($c.Anfragen -match 'Uptime').Count -eq 0)
     $c = Citrix @{ Leer = $true }
     Pruefe 'Citrix: ohne Werte ist nichts «in Ordnung», sondern teilweise' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Anmeldung' -and @($c.NichtLesbar) -contains 'Worker' -and -not (Hat $c.Daten 'Worker'))
+    foreach ($text in $false, $true) {
+        $c = Citrix @{ Persoenlich = $true; AlsText = $text }; $v = $c.Daten.Verbindungen; $x = @($v.Gruppen | Where-Object { $_.Art -eq 'Mehrere' })[0]; $y = @($v.Gruppen | Where-Object { $_.Art -eq 'Persönlich' })[0]; $z = @($v.Gruppen | Where-Object { $_.Art -eq 'Unbekannt' })[0]
+        $f = @($x.Fehler | Where-Object { $_.Code -eq 100 })[0]
+        Pruefe "Citrix: gescheiterte Verbindungen je Gruppe und Ursache, ohne Ausfälle von Maschinen (Text: $text)" ($v.Anmeldungen -eq 220 -and @($v.Gruppen).Count -eq 3 -and $x.Gruppe -eq 'Büro Standard' -and $x.Anmeldungen -eq 200 -and @($x.Fehler).Count -eq 2 -and $f.Anzahl -eq 12 -and "$($f.Letztes)" -match '^\d{4}-\d\d-\d\dT' -and $c.Json -notmatch '"Anzahl": *900\b')
+        Pruefe "Citrix: Namen nur von Gruppen mit mehreren Sitzungen (Text: $text)" ($y.Anmeldungen -eq 20 -and @($y.Fehler)[0].Anzahl -eq 3 -and -not (Hat $y 'Gruppe') -and @($z.Fehler)[0].Code -eq 3 -and -not (Hat $z 'Gruppe') -and $c.Json -notmatch 'hans|22222222')
+    }
+    $c = Citrix @{ OhneFehler = $true }; $v = $c.Daten.Verbindungen
+    Pruefe 'Citrix: keine gescheiterten Verbindungen ist ein Ergebnis, keine Lücke' ($c.Status -eq 'gelesen' -and $v.Anmeldungen -eq 220 -and @($v.Gruppen | Where-Object { @($_.Fehler).Count }).Count -eq 0)
+    $c = Citrix @{ Status = 500; Bei = 'SessionActivitySummaries' }
+    Pruefe 'Citrix: ohne Zahl der Anmeldungen bleiben die Ursachen' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen/Anmeldungen' -and $null -eq $c.Daten.Verbindungen.Anmeldungen -and @($c.Daten.Verbindungen.Gruppen).Count -eq 2 -and $c.Grund -match 'Anzahl Verbindungen: .*Fehler 500')
+    $c = Citrix @{ Status = 500; Bei = 'FailureLogSummaries' }
+    Pruefe 'Citrix: gescheiterte Verbindungen nicht lesbar, mit Grund' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen' -and -not (Hat $c.Daten 'Verbindungen') -and $c.Grund -match 'Gescheiterte Verbindungen: .*Fehler 500' -and $c.Daten.Anmeldung.Anzahl -eq 10)
+    $c = Citrix @{ OhneFeld = 'FailureCount' }
+    Pruefe 'Citrix: ältere Version ohne Tageswerte wird nicht gefragt' ($c.Status -eq 'teilweise' -and @($c.NichtLesbar) -contains 'Verbindungen' -and @($c.Anfragen -match 'FailureLog|SessionActivity').Count -eq 0 -and $c.Grund -match 'keine gescheiterten Verbindungen')
+    $c = Citrix @{ Leer = $true }
+    Pruefe 'Citrix: ohne Tageswerte sind keine Fehler keine Aussage' (@($c.NichtLesbar) -contains 'Verbindungen' -and $c.Grund -match 'Keine Tageswerte')
 }
 Set-Lage
 

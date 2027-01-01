@@ -17,6 +17,7 @@ async function seiteBetrieb(_, id) {
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, b));
   return h('div', null, kopf,
     h('div', { class: 'spalten zwei' }, karte('anmeldung', 'Anmeldedauer', b.anmeldung, anmeldedauer), karte('container', 'FSLogix-Container', b.container, container)),
+    karte('fehlschlaege', 'Fehlgeschlagene Verbindungen', b.fehlschlaege, fehlschlaege),
     karte('auslastung', 'Auslastung', b.auslastung, auslastung));
 }
 
@@ -37,6 +38,18 @@ function anmeldedauer(a, { grenzwerte, quellen }) {
   h('div', { class: 'meldung' }, a.phasen.map(balken)),
   h('p', { class: 'leise klein meldung' }, a.nurGruppenrichtlinien ? 'Gezeigt sind die Erweiterungen der Gruppenrichtlinien. ' : ['Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer. ', herstellerquelle(quellen.phasen), '. '],
     `Auffällig ab ${grenzwerte.anmeldungSekunden} s, Erfahrungswert fleXunite.`)];
+}
+
+function fehlschlaege(f, { fehlschlaegeAb: ab, quellen }) {
+  const anteil = z => z === null ? h('span', { class: 'leise' }, 'keine Angabe') : h('span', { class: z > ab && 'warnung' }, `${dezimal(z)} %`);
+  const menge = f.gesamt === null ? `${tausend(f.gescheitert)} Verbindungen gescheitert, der Anteil fehlt` : `${tausend(f.gescheitert)} von ${tausend(f.gesamt)} Verbindungen gescheitert`;
+  return [zeitraum(f), h('p', { class: 'meldung' }, f.anteilProzent !== null && [h('span', { class: 'kennzahl ' + (f.auffaellig ? 'warnung' : '') }, `${dezimal(f.anteilProzent)} %`), ' '], menge),
+    f.gesamt !== null && f.anteilProzent === null && h('p', { class: 'leise' }, 'Zu wenige Verbindungen für einen Anteil.'),
+    f.ursachen.length > 0 && [h('p', { class: 'leise' }, 'Am häufigsten: ', h('b', { class: 'hell' }, f.ursachen[0].name), '.'),
+      tabelle(['Ursache', 'Anzahl', 'Zuletzt', 'Zuerst prüfen'], f.ursachen.map(u => [u.name, tausend(u.anzahl), u.letztes ? datum(u.letztes) : '', u.pruefen])),
+      tabelle(['Bereitstellungsgruppe', 'Gescheitert', 'Anteil', 'Häufigste Ursache'], f.gruppen.map(g => [g.name, tausend(g.gescheitert), anteil(g.anteilProzent), g.haeufigste]))],
+    h('p', { class: 'leise klein meldung' }, `Tageswerte aus dem Citrix Monitor Service, ohne angefangene Tage. ${f.abgebrochen > 0 ? `${anzahl(f.abgebrochen, 'Abbruch', 'Abbrüche')} durch Benutzer nicht mitgezählt. ` : ''}Wiederverbindungen zählt Citrix nicht als Anmeldung, der Anteil ist eine Näherung. `,
+      herstellerquelle(quellen.fehlschlaege), `. Auffällig über ${ab} %, Erfahrungswert fleXunite.`)];
 }
 
 function container(c, { quellen }) {
@@ -128,6 +141,8 @@ function betriebskarte(b, id) {
       const p = a.phasen.find(x => x.name === a.laengste);
       return [sekundentext(a.median), a.auffaellig, [a.nurGruppenrichtlinien && 'nur Gruppenrichtlinien', p && `am längsten: ${p.name}, ${sekundentext(p.sekunden)}`].filter(Boolean).join(', ')];
     }),
+    aktenzeile(id, 'betrieb', 'fehlschlaege', 'Fehlgeschlagene Verbindungen', b.fehlschlaege, f =>
+      [f.anteilProzent !== null ? `${dezimal(f.anteilProzent)} %` : f.gescheitert ? tausend(f.gescheitert) : 'keine', f.auffaellig, f.ursachen.length > 0 && `am häufigsten: ${f.ursachen[0].name}`]),
     aktenzeile(id, 'betrieb', 'auslastung', 'Auslastung', b.auslastung, ({ gruppen }) => {
       const werte = gruppen.flatMap(g => [['CPU', g.cpuMax, g.cpuWorker], ['Speicher', g.speicherMax, g.speicherWorker]]).filter(w => w[1] !== null).sort((x, y) => y[1] - x[1]);
       return werte.length ? [`${prozent(werte[0][1])} in der Spitze`, werte[0][1] >= b.grenzwerte.auslastungProzent, `${werte[0][0]} auf ${werte[0][2]}`] : ['keine Werte', false, null];

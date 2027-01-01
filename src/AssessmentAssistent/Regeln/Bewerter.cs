@@ -115,7 +115,7 @@ public static class Bewerter
 
     public static IReadOnlyList<Ergebnis> Bewerte(Regelsatz satz, IReadOnlyList<SystemDaten> systeme, Schwellen schwellen)
     {
-        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus is "Worker" or "Server" ? Absicherung.Ergaenze(Verbindungen.Ergaenze(Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s))))) : s).ToArray();
+        var geordnet = systeme.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => s.Modus == "EntraId" ? Mandant.Ergaenze(s, satz.HoheRollen) : s.Modus == "Verwaltungsserver" ? Verbindungsfehler.Ergaenze(s) : s.Modus is "Worker" or "Server" ? Absicherung.Ergaenze(Verbindungen.Ergaenze(Zustand.Ergaenze(Gefahrenstufen.Ergaenze(Schutzregeln.Ergaenze(s))))) : s).ToArray();
         return Verbindungsbezuege.Verbinde(Zustandsbezuege.Verbinde([.. satz.Regeln.Select(r => FasseZusammen(r, geordnet, satz, schwellen))], geordnet));
     }
 
@@ -136,6 +136,7 @@ public static class Bewerter
         // Von weiteren Workern liest der Sammler nur Ereignisse. Für andere Regeln sind sie keine Lücke, solange ein Worker voll gelesen ist.
         if (passend.Any(s => s.Modus == "Worker" && !NurEreignisse(s))) passend = [.. passend.Where(s => !NurEreignisse(s))];
         if (regel.Bereich == Verzeichnis) passend = NeusterStandJeDomaene(passend);
+        if (regel.Bereich == Verbindungsfehler.Bereich) passend = NeusterStandCitrix(passend);
         Einzelergebnis[] einzeln = [.. passend.Select(s => Pruefer.Pruefe(regel, s))];
         if (passend.Any(s => s.Modus == "Server")) einzeln = [.. einzeln.Zip(passend, (e, s) => e with { Rolle = s.Modus })];
         if (regel.Bereich == Verzeichnis && passend.Select(Domaene).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
@@ -164,6 +165,10 @@ public static class Bewerter
         return [.. mit.GroupBy(s => Domaene(s) ?? "\n" + s.System, StringComparer.OrdinalIgnoreCase)
             .Select(g => g.OrderByDescending(s => s.BeginnVon(Verzeichnis), StringComparer.Ordinal).First()).OrderBy(s => s.System, StringComparer.Ordinal)];
     }
+
+    /// <summary>Zwei Verwaltungsserver fragen meist denselben Delivery Controller. Es gilt das neuste ZIP mit Daten, sonst das neuste mit einem Grund.</summary>
+    private static SystemDaten[] NeusterStandCitrix(SystemDaten[] server) =>
+        [.. server.OrderBy(s => s.Daten.ContainsKey(Verbindungsfehler.Bereich) ? 0 : s.Bereiche.ContainsKey(Verbindungsfehler.Bereich) ? 1 : 2).ThenByDescending(s => s.BeginnVon(Verbindungsfehler.Bereich), StringComparer.Ordinal).Take(1)];
 
     private static string? Domaene(SystemDaten s) => s.Daten.TryGetValue(Verzeichnis, out var d) && d.ValueKind == JsonValueKind.Object
         && d.TryGetProperty("Domaene", out var name) && name.ValueKind == JsonValueKind.String ? name.GetString() : null;

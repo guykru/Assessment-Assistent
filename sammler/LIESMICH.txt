@@ -26,7 +26,8 @@ Starten
   Das Fenster zeigt, was gelesen wird. Gelesen wird erst, wenn Sie es bestätigen.
 
 Angaben auf dem Verwaltungsserver, alle freiwillig
-  Delivery Controller       Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage.
+  Delivery Controller       Anmeldedauer, Auslastung, Sitzungen und gescheiterte
+                            Verbindungen der letzten 30 Tage, ohne Benutzer.
                             Der Sammler fragt den Citrix Monitor Service im internen
                             Netz ab, nur lesend. Nötig ist in Citrix die Rolle
                             «Read Only Administrator». Citrix Cloud fragt er nicht ab.

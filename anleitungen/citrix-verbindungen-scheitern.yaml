@@ -1,0 +1,57 @@
+id: citrix-verbindungen-scheitern
+regeln: [CTX-001]
+einleitung: Die Ursachen stehen im Befund, mit Anzahl und Bereitstellungsgruppe unter «Betrieb». Mit der häufigsten beginnen.
+hersteller: Citrix
+quellen:
+  - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2503/director/failure_reasons_troubleshooting.html
+    stand_der_quelle: 2027-01-01
+schritte:
+  - id: ursache
+    phase: ursache
+    titel: Häufigste Ursache in Director ansehen
+    text: In Director unter «Trends» die fehlgeschlagenen Verbindungen der betroffenen Bereitstellungsgruppe öffnen und nachsehen, ob sie sich auf einzelne Tage oder Maschinen verteilen.
+    folgen:
+      - wenn: Die Maschine meldete sich nicht, nahm die Sitzung nicht an oder funktioniert nicht
+        dann: Registrierung des VDA prüfen
+        weiter: vda
+      - wenn: Das Endgerät verband sich nicht rechtzeitig, oder das Netzwerk unterbrach den Aufbau
+        dann: Weg vom Endgerät zum VDA prüfen
+        weiter: netz
+      - wenn: Wartungsmodus, ausgeschaltete Anwendung oder nicht verfügbare Ressource
+        dann: Einstellungen in Studio prüfen
+        weiter: studio
+      - wenn: Keine freie Maschine oder Lizenz
+        dann: Kapazität und Lizenzen prüfen
+        weiter: kapazitaet
+  - id: vda
+    phase: beheben
+    titel: Registrierung des VDA in Ordnung bringen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Auf dem Delivery Controller prüfen, ob der Dienst «Citrix Broker Service» läuft.
+      - Auf einer betroffenen Maschine prüfen, ob der Dienst «Citrix Desktop Service» läuft, und sein Ereignisprotokoll ansehen.
+      - Namensauflösung, Ports und Firewall zwischen Maschine und Delivery Controller prüfen und berichtigen.
+  - id: netz
+    phase: beheben
+    titel: Weg vom Endgerät zum VDA berichtigen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Ereignisprotokolle von Endgerät und VDA zur gleichen Zeit vergleichen.
+      - Firewall und Gateway zwischen Endgerät und VDA prüfen und die nötigen Ports freigeben.
+    risiko: Eine zu weite Freigabe öffnet mehr als nötig. Nur die nötigen Systeme und Ports eintragen.
+    rueckweg: Die Freigabe wieder entfernen.
+  - id: studio
+    phase: beheben
+    titel: Einstellungen in Studio berichtigen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Wartungsmodus bei Maschinen und Bereitstellungsgruppe ausschalten, wenn er nicht gewollt ist.
+      - Prüfen, ob Anwendung und Desktop veröffentlicht und eingeschaltet sind.
+  - id: kapazitaet
+    phase: beheben
+    titel: Kapazität und Lizenzen anpassen
+    text: Trifft es nicht zu, den Schritt nur abhaken. Die einzelnen Handgriffe stehen beim Befund «Benutzer erhalten keine freie Maschine oder Lizenz».
+  - id: danach
+    phase: pruefen
+    titel: Verlauf beobachten
+    text: In Director nachsehen, ob die Zahl der fehlgeschlagenen Verbindungen sinkt. Der Befund zählt die letzten 30 Tage. Darum erst nach 30 Tagen neu lesen, mit dem ganzen Sammler und der Angabe des Delivery Controllers. Der Auftrag für die Kontrolle enthält Citrix nicht.

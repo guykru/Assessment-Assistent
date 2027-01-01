@@ -100,6 +100,14 @@ public static class Auswertungskapitel
             (a.NurGruppenrichtlinien ? "" : $"Die Phasen laufen teils gleichzeitig, ihre Summe entspricht nicht der Gesamtdauer. {Quelle(Auswertungen.Betrieb.QuellePhasen)} ")
                 + $"{(a.Auffaellig ? "Auffällig: Der Median liegt auf oder über der Schwelle. " : "")}Auffällig ab {grenzwerte.AnmeldungSekunden} s, Erfahrungswert fleXunite."));
 
+        // Nur mit Zahlen: Sonst stünde in Berichten von früher ein neuer Abschnitt, und sie gälten als geändert. Die Lücke nennt das Kapitel «Citrix»
+        if (bild.Fehlschlaege.Inhalt is not null) Teil(Berichtswahl.Fehlschlaege, "Fehlgeschlagene Verbindungen", bild.Fehlschlaege, f => new(
+            (f.Gesamt is { } gesamt ? $"{Tausend(f.Gescheitert)} von {Tausend(gesamt)} Verbindungen gescheitert{(f.AnteilProzent is { } anteil ? $", {Dezimal(anteil)} %" : "")}" : $"{Tausend(f.Gescheitert)} Verbindungen gescheitert, der Anteil fehlt")
+                + $"{Zeitraum(f.Von, f.Bis)}.{(f.Gruppen.Count > 0 ? $" Betroffen: {Kette([.. f.Gruppen.Select(g => $"{g.Name} ({Tausend(g.Gescheitert)}{(g.AnteilProzent is { } p ? $", {Dezimal(p)} %" : "")})")], HoechstensWerte)}." : "")}",
+            ["Ursache", "Anzahl", "Zuletzt", "Zuerst prüfen"],
+            f.Ursachen.Take(HoechstensZeilen).Select(u => new[] { u.Name, Tausend(u.Anzahl), u.Letztes is { } l ? Datum(l) : "", u.Pruefen }),
+            $"{Weitere(f.Ursachen.Count - HoechstensZeilen, "weitere Ursache", "weitere Ursachen", "Betrieb")} {(f.Abgebrochen > 0 ? $"{Anzahl(f.Abgebrochen, "Abbruch", "Abbrüche")} durch Benutzer nicht mitgezählt. " : "")}Citrix zählt Wiederverbindungen nicht als Anmeldung, der Anteil ist eine Näherung. {Quelle(Regeln.Verbindungsfehler.Quelle).Replace(Datum(Auswertungen.Betrieb.GeprueftAm), Datum(Regeln.Verbindungsfehler.StandDerQuelle))} Auffällig über {Regeln.Verbindungsfehler.AuffaelligProzent} %, Erfahrungswert fleXunite.".Trim()));
+
         Teil(Berichtswahl.Auslastung, "Auslastung", bild.Auslastung, a =>
         {
             string Wert(double? z, string worker) => z is null ? "keine Werte" : $"{z} % ({worker}){(z >= grenzwerte.AuslastungProzent ? ", auffällig" : "")}";

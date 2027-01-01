@@ -68,7 +68,7 @@ Alle Angaben und Voraussetzungen stehen in [sammler/LIESMICH.txt](sammler/LIESMI
 | Modus | Wo | Was er liest | Nötig ist |
 |---|---|---|---|
 | Citrix-Worker | Auf einem Worker | Defender, FSLogix, Versionen und Programme, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Dauer der Gruppenrichtlinien, Verbindungen, Ereignisse der letzten 1 bis 30 Tage | Für einzelne Werte Administratorrechte |
-| Verwaltungsserver | Auf einem Server mit der Gruppenrichtlinienverwaltung | Je nach Wahl: andere Server und Worker, Active Directory, Gruppenrichtlinien, Citrix (Anmeldedauer, Auslastung), Zahlen zu FSLogix-Containern | Leserolle in Citrix, Leserecht auf die Freigabe der Container. Für andere Systeme WinRM und Administratorrechte dort |
+| Verwaltungsserver | Auf einem Server mit der Gruppenrichtlinienverwaltung | Je nach Wahl: andere Server und Worker, Active Directory, Gruppenrichtlinien, Citrix (Anmeldedauer, Auslastung, gescheiterte Verbindungen), Zahlen zu FSLogix-Containern | Leserolle in Citrix, Leserecht auf die Freigabe der Container. Für andere Systeme WinRM und Administratorrechte dort |
 | Entra ID | Auf einem Gerät mit Internet | Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte und Administratoren | Modul `Microsoft.Graph.Authentication`, Rolle «Globaler Leser», einmalige Zustimmung |
 
 - **Zentral lesen:** Der Verwaltungsserver liest bis zu 500 andere Systeme in einem Lauf. Er schlägt sie aus Active Directory und vom Delivery Controller vor, gewählt ist zuerst nichts. Fehlende Systeme lassen sich einzeln nachholen
@@ -126,6 +126,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.20 | Erkennt ein Abbild auch, wenn es erst am Vorabend erneuert wurde. Misst keinen DFS-Namensraum der Domäne mehr. Lehnt einen Auftrag mit unbekannten Angaben ganz ab |
 | 1.21 | Liest den Citrix Monitor Service über HTTP, wenn der Controller ihn über HTTPS nicht anbietet. Schreibt kein ZIP, wenn kein System gelesen ist |
 | 1.22 | Absicherung von Windows: SMB, NTLM, Firewall, LAPS, dazu LDAP und Druckdienst auf Domänencontrollern. In Entra ID die Stärke der Anmeldung und, mit einem freiwilligen Recht, Geheimnisse und Zertifikate von Anwendungen |
+| 1.23 | Gescheiterte Citrix-Verbindungen der letzten 30 Tage je Bereitstellungsgruppe und Ursache, ohne Benutzer |
 
 ## Die App
 
@@ -154,7 +155,7 @@ Befunde, die sich in einem Arbeitsgang beheben lassen, fasst die App zu Aufgaben
 
 Ein Befund zeigt den gelesenen Wert, die Vorgabe mit Quelle, den Vergleich der Systeme und genaue Schritte mit Prüfbefehl und Risiko. Bei Defender und FSLogix steht auch, woher der Wert kommt: Richtlinie, Intune oder lokal. Den Namen der Gruppenrichtlinie nennt die App mit einem ZIP des Verwaltungsservers. Ab Sammler 1.17 steht dabei, auf welchen Systemen sie wirkt.
 
-Bisher gibt es 166 Regeln: 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 6 zu den Verbindungen der Worker, 11 zur Absicherung von Windows und Domänencontrollern, 15 zu Active Directory und 22 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Die App bewertet, was gelesen ist: Worker, Server, Active Directory oder Entra ID, auch einzeln. Was fehlt, steht als «nicht gelesen» da.
+Bisher gibt es 168 Regeln: 2 zu gescheiterten Citrix-Verbindungen, 52 zu Ereignissen (29 für Worker, 23 für gewöhnliche Server), 55 zu Defender, FSLogix und Versionen, 5 zum Zustand der Systeme, 6 zu den Verbindungen der Worker, 11 zur Absicherung von Windows und Domänencontrollern, 15 zu Active Directory und 22 zu Entra ID. Mehr dazu in [regeln/LIESMICH.md](regeln/LIESMICH.md). Die App bewertet, was gelesen ist: Worker, Server, Active Directory oder Entra ID, auch einzeln. Was fehlt, steht als «nicht gelesen» da.
 
 ### Ereignisse
 
@@ -195,7 +196,7 @@ Die zweite Zeile der Reiter führt zu den Ereignissen und zu drei weiteren Seite
 
 ![Programme mit bekannten Sicherheitslücken](docs/bilder/readme/app-programme.png)
 
-- **Betrieb:** Anmeldedauer nach Phasen, Auslastung der Worker, FSLogix-Container. Die Daten liefert der Sammler im Modus «Verwaltungsserver»
+- **Betrieb:** Anmeldedauer nach Phasen, gescheiterte Verbindungen mit Ursache, Auslastung der Worker, FSLogix-Container. Die Daten liefert der Sammler im Modus «Verwaltungsserver»
 
 ![Betrieb mit Anmeldedauer nach Phasen und Zahlen zu den FSLogix-Containern](docs/bilder/readme/app-betrieb.png)
 

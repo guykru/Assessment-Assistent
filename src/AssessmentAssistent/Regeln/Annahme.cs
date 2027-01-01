@@ -26,7 +26,7 @@ public sealed record Annahme(IReadOnlyDictionary<string, string> Systeme, IReadO
         var ereignis = e.Regel.Ereignis is not null;
         var namen = ereignis ? (e.Auffaellig ?? []).Select(a => $"{a.Programm}|{a.Modul}".ToUpperInvariant()) : e.Einzelheiten ?? [];
         var ohneWert = ereignis || e.Einzelheiten is { Count: > 0 };
-        var systeme = e.Einzeln.Where(x => x.Status == Status.Abweichend).GroupBy(x => e.Regel.Bereich is "ad" or "entra" ? "" : Kurz(x.System.ToUpperInvariant()));
+        var systeme = e.Einzeln.Where(x => x.Status == Status.Abweichend).GroupBy(x => e.Regel.Bereich is "ad" or "entra" or Verbindungsfehler.Bereich ? "" : Kurz(x.System.ToUpperInvariant()));
         return new(systeme.OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => ohneWert ? "" : string.Join('|', g.Select(x => x.Gelesen).Distinct().Order(StringComparer.Ordinal))),
             [.. namen.Select(Kurz).Distinct().Order(StringComparer.Ordinal)], ereignis ? 0 : e.EinzelheitenGesamt, e.BehobenAb);
     }

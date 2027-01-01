@@ -116,7 +116,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
 {
     private static readonly Dictionary<string, string> Namen = new()
     {
-        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", [Zustand.Bereich] = "Zustand", [Verbindungen.Bereich] = "Verbindungen", [Absicherung.Bereich] = "Absicherung", ["programm"] = "Programme", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
+        ["defender"] = "Defender", ["fslogix"] = "FSLogix", ["version"] = "Versionen", [Zustand.Bereich] = "Zustand", [Verbindungen.Bereich] = "Verbindungen", [Absicherung.Bereich] = "Absicherung", [Verbindungsfehler.Bereich] = "Citrix", ["programm"] = "Programme", ["ereignis"] = "Ereignisse", ["ad"] = "Active Directory", ["entra"] = "Entra ID",
     };
 
     internal static string Name(string bereich) => Namen.GetValueOrDefault(bereich, bereich);
@@ -171,7 +171,7 @@ public sealed class Berichtssammler(Datenbank db, KiHinweise ki, Listen listen)
             return new Berichtsbereich(Namen[z.Bereich], z.Gelesen, Umfang(z.Bereich, systeme) + (z.Gelesen && bild is { ListeVom: null } ? Berichtstexte.LueckenUngeprueft : ""), z.Zahlen,
                 [.. Mit(Status.Abweichend).OrderBy(b => b.Ergebnis.Regel.Schwere).ThenBy(b => b.Ergebnis.Regel.Id, StringComparer.Ordinal).Select(b => Setze(b) with { KiAnalyse = analysen.GetValueOrDefault(b.Ergebnis.Regel.Id) })],
                 // Fehlt das ganze Verzeichnis oder die Sicherheitsliste, sagt das ein Satz. Jede Regel einzeln zu nennen, hilft niemandem.
-                [.. (z.Bereich is "ad" or "entra" && !z.Gelesen) || bild is { ListeVom: null } ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Except(selten).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
+                [.. (z.Bereich is "ad" or "entra" or Verbindungsfehler.Bereich && !z.Gelesen) || bild is { ListeVom: null } ? [] : Mit(Status.NichtPruefbar).Select(Nenne)], [.. Mit(Status.Erfuellt).Except(selten).Select(Nenne)], [.. Mit(Status.NichtAnwendbar).Select(Nenne)],
                 voll ? Einschraenkungen(z.Bereich, systeme) : []) { UnterSchwelle = selten.Length > 0 ? [.. selten.Select(Nenne)] : null, Grundlage = voll && bild is not null ? Berichtstexte.Grundlage(bild.ListeVom) : null, Auswertungen = tabellen.Count > 0 ? tabellen : null };
         })];
         Berichtsbefund[] gewaehlt = [.. auswahl.Select(id => Setze(befunde.Single(b => b.Ergebnis.Regel.Id == id)))];

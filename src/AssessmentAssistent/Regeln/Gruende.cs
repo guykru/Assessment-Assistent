@@ -4,7 +4,7 @@ using AssessmentAssistent.Akten;
 namespace AssessmentAssistent.Regeln;
 
 /// <summary>Warum sich eine Regel nicht prüfen liess. Bei Gleichstand gilt diese Reihenfolge.</summary>
-public enum Grundart { EntraFehlt, VerzeichnisFehlt, WorkerFehlt, Rechte, RechteZiel, Zustimmung, WinrmZu, KeineAntwort, AnmeldungZiel, NichtErreichbar, Abgebrochen, AlterSammler, ProtokollSeitStart, ProtokollKurz, ListeFehlt, FslogixFehlt, NichtGesetzt, Weitere }
+public enum Grundart { EntraFehlt, VerzeichnisFehlt, CitrixFehlt, WorkerFehlt, Rechte, RechteZiel, Zustimmung, WinrmZu, KeineAntwort, AnmeldungZiel, NichtErreichbar, Abgebrochen, AlterSammler, ProtokollSeitStart, ProtokollKurz, ListeFehlt, FslogixFehlt, NichtGesetzt, Weitere }
 
 /// <summary>Wohin der Knopf führt.</summary>
 public enum Grundziel { Import, Anleitung, Sicherheitsliste, Keines }
@@ -29,6 +29,8 @@ public static partial class Gruende
         return text switch
         {
             Bewerter.EntraFehlt or "Bereich entra wurde nicht gelesen" or "Bereich mandant wurde nicht gelesen" => Grundart.EntraFehlt,
+            "Bereich citrix wurde nicht gelesen" => Grundart.CitrixFehlt,
+            "Kein Verwaltungsserver gelesen" when bereich == Verbindungsfehler.Bereich => Grundart.CitrixFehlt,
             "Kein Verwaltungsserver gelesen" or "Bereich ad wurde nicht gelesen" => Grundart.VerzeichnisFehlt,
             "Kein Worker gelesen" or "Kein Server gelesen" => Grundart.WorkerFehlt,
             Pruefer.FslogixFehlt => Grundart.FslogixFehlt,
@@ -51,7 +53,7 @@ public static partial class Gruende
             _ when Beginnt("System nicht erreichbar") => Grundart.NichtErreichbar,
             _ when Beginnt(Ereignisse.ZuWenigGelesen) => Beginnt(Ereignisse.ZuWenigGelesen + Ereignisse.NurSeitNeustart) ? Grundart.ProtokollSeitStart : Grundart.ProtokollKurz,
             // In Entra ID und im Verzeichnis helfen Rechte auf dem eigenen Gerät nicht
-            _ when bereich is not (Mandant.Einstellungen or "ad") && (Nennt("Administratorrechte nötig") || Nennt("Zugriff verweigert") || Nennt("vermutlich fehlt ein Recht")) => Grundart.Rechte,
+            _ when bereich is not (Mandant.Einstellungen or "ad" or Verbindungsfehler.Bereich) && (Nennt("Administratorrechte nötig") || Nennt("Zugriff verweigert") || Nennt("vermutlich fehlt ein Recht")) => Grundart.Rechte,
             _ => Grundart.Weitere,
         };
     }
@@ -89,6 +91,7 @@ public static partial class Gruende
         {
             Grundart.EntraFehlt => ("Entra ID ist nicht gelesen", "Den Sammler auf einem Gerät mit Internet im Modus «Entra ID» starten und das ZIP importieren.", Grundziel.Import),
             Grundart.VerzeichnisFehlt => ("Active Directory ist nicht gelesen", "Den Sammler auf dem Verwaltungsserver starten, den Punkt «Active Directory» gewählt lassen und das ZIP importieren.", Grundziel.Import),
+            Grundart.CitrixFehlt => ("Citrix ist nicht gelesen", "Den Sammler auf dem Verwaltungsserver starten, den Delivery Controller angeben und das ZIP importieren. Citrix Cloud liest der Sammler nicht.", Grundziel.Import),
             Grundart.WorkerFehlt => ("Kein Worker gelesen", "Den Sammler auf einem Worker starten und das ZIP importieren.", Grundziel.Import),
             Grundart.Rechte => ("Administratorrechte fehlten", "Den Sammler mit «Als Administrator ausführen» starten und das ZIP importieren. Verbirgt eine Richtlinie die Werte, bleibt der Punkt offen.", Grundziel.Import),
             Grundart.RechteZiel => ("Rechte auf anderen Systemen fehlten", "Den Sammler mit einem Konto starten, das auf diesen Systemen Administrator ist, oder ihn dort direkt starten. Danach das ZIP importieren.", Grundziel.Import),

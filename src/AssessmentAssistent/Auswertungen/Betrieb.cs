@@ -30,7 +30,7 @@ public sealed record Containerbild(int Anzahl, IReadOnlyList<Containerklasse> Kl
     public bool KeinesPruefbar => Anzahl > 0 && KontoNichtPruefbar >= Anzahl;
 }
 
-/// <summary>Drei Auswertungen zum Betrieb. Hinweise, keine Befunde.</summary>
+/// <summary>Auswertungen zum Betrieb. Hinweise, keine Befunde.</summary>
 public static class Betrieb
 {
     /// <summary>Empfehlung von Microsoft, kein Erfahrungswert</summary>
@@ -80,6 +80,8 @@ public static class Betrieb
             new Stundenwert(h, Mittel(stunden[h], "Cpu"), stunden[h].Max(s => Prozent(s, "CpuMax")), Mittel(stunden[h], "Speicher"), stunden[h].Max(s => Prozent(s, "SpeicherMax"))))], quellen.Max(Einzelplaetze));
     }
 
+    public static Fehlerbild? Fehlschlaege(IReadOnlyList<SystemDaten> systeme) => systeme.Neuste("citrix").Select(Verbindungsfehler.Bild).FirstOrDefault(b => b is not null);
+
     /// <summary>Zwei Verwaltungsserver sehen meist dieselbe Freigabe. Es gilt der neuste Stand.</summary>
     public static Containerbild? Container(IReadOnlyList<SystemDaten> systeme)
     {
@@ -128,7 +130,7 @@ public static class Betrieb
 }
 
 /// <param name="Vorhanden">Mindestens ein ZIP enthält Betriebsdaten oder sagt, warum sie fehlen.</param>
-public sealed record Betriebsbild(bool Vorhanden, Auswertung<Anmeldebild> Anmeldung, Auswertung<Auslastungsbild> Auslastung, Auswertung<Containerbild> Container)
+public sealed record Betriebsbild(bool Vorhanden, Auswertung<Anmeldebild> Anmeldung, Auswertung<Auslastungsbild> Auslastung, Auswertung<Containerbild> Container, Auswertung<Fehlerbild> Fehlschlaege)
 {
     private const string KeineWerte = "Für den Zeitraum gibt es keine Werte";
 
@@ -137,6 +139,7 @@ public sealed record Betriebsbild(bool Vorhanden, Auswertung<Anmeldebild> Anmeld
         var anmeldung = Betrieb.Anmeldung(systeme, g);
         var auslastung = Betrieb.Auslastung(systeme);
         var container = Betrieb.Container(systeme);
+        var fehlschlaege = Betrieb.Fehlschlaege(systeme);
         var gruende = Gruende("citrix", anmeldung is { NurGruppenrichtlinien: false }, "Anmeldung");
         string[] beiAnmeldung = anmeldung switch
         {
@@ -147,7 +150,11 @@ public sealed record Betriebsbild(bool Vorhanden, Auswertung<Anmeldebild> Anmeld
         return new(systeme.Any(s => s.Bereiche.ContainsKey("citrix") || s.Bereiche.ContainsKey("container") || s.Bereiche.ContainsKey("anmeldung")),
             Mit(beiAnmeldung, anmeldung),
             Mit([.. Davor("Citrix: ", Gruende("citrix", auslastung is not null, "Worker")), .. NurEinzelplaetze()], auslastung),
-            Mit([.. Gruende("container", container is not null).Select(x => x == "nicht gelesen" ? "Freigabe der Container nicht gelesen" : x)], container));
+            Mit([.. Gruende("container", container is not null).Select(x => x == "nicht gelesen" ? "Freigabe der Container nicht gelesen" : x)], container),
+            Mit([.. Davor("Citrix: ", fehlschlaege is null && systeme.Any(OhneFehlschlaege) ? [Umgebungsbild.AlterSammler] : Gruende("citrix", fehlschlaege is not null, "Verbindungen"))], fehlschlaege));
+
+        // Ein Sammler bis 1.22 las Citrix, aber die gescheiterten Verbindungen nicht
+        static bool OhneFehlschlaege(SystemDaten s) => s.Bereich("citrix") is { ValueKind: JsonValueKind.Object } c && c.Feld("Verbindungen") is null && !s.Bereiche["citrix"].NichtLesbar.Contains("Verbindungen");
 
         IEnumerable<string> Davor(string davor, string[] texte) => texte.Select(t => davor + t);
 

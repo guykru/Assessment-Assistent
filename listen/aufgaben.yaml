@@ -330,3 +330,10 @@ aufgaben:
     schritte:
       - Prüfen, ob die Delivery Controller zu den genannten Zeiten erreichbar waren.
       - Eingetragene Controller, Namensauflösung und Uhrzeit auf einem betroffenen Worker prüfen.
+  - id: citrix-verbindungen
+    titel: Gescheiterte Citrix-Verbindungen verringern
+    regeln: [CTX-001, CTX-002]
+    aufwand: mittel
+    schritte:
+      - Häufigste Ursache und betroffene Bereitstellungsgruppe unter «Betrieb» ansehen.
+      - Zustand, Registrierung und Anzahl der Maschinen prüfen, danach Lizenzen und Netzwerk.
