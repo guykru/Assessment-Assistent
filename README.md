@@ -65,12 +65,16 @@ Alle Angaben und Voraussetzungen stehen in [sammler/LIESMICH.txt](sammler/LIESMI
 
 | Modus | Wo | Was er liest | Nötig ist |
 |---|---|---|---|
-| Citrix-Worker | Auf einem Worker | Defender, FSLogix, Versionen und Programme, Zertifikate, Teams und Edge, Dienste und Autostart, Dauer der Gruppenrichtlinien, Ereignisse der letzten 1 bis 30 Tage | Für einzelne Werte Administratorrechte |
+| Citrix-Worker | Auf einem Worker | Defender, FSLogix, Versionen und Programme, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Dauer der Gruppenrichtlinien, Verbindungen, Ereignisse der letzten 1 bis 30 Tage | Für einzelne Werte Administratorrechte |
 | Verwaltungsserver | Auf einem Server mit der Gruppenrichtlinienverwaltung | Je nach Wahl: andere Server und Worker, Active Directory, Gruppenrichtlinien, Citrix (Anmeldedauer, Auslastung), Zahlen zu FSLogix-Containern | Leserolle in Citrix, Leserecht auf die Freigabe der Container. Für andere Systeme WinRM und Administratorrechte dort |
 | Entra ID | Auf einem Gerät mit Internet | Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte und Administratoren | Modul `Microsoft.Graph.Authentication`, Rolle «Globaler Leser», einmalige Zustimmung |
 
 - **Zentral lesen:** Der Verwaltungsserver liest bis zu 500 andere Systeme in einem Lauf. Er schlägt sie aus Active Directory und vom Delivery Controller vor, gewählt ist zuerst nichts. Fehlende Systeme lassen sich einzeln nachholen
 - **Vorab prüfen:** Zeigt vor dem Lesen, welche Systeme antworten und wo ein Recht fehlt. Schreibt keine Datei
+- **Zustand:** Freier Platz, ausstehender Neustart, Uhrzeit und Auslagerungsdatei, auch von gewöhnlichen Servern
+- **Verbindungen:** Jeder Worker misst, wie schnell er Delivery Controller, Domänencontroller und Profilfreigabe erreicht. Er baut dafür kurze Verbindungen auf, sendet darüber nichts und meldet sich nirgends an. Eine Überwachung im Netz kann das melden
+- **Kontrolle nach dem Beheben:** Liegt ein Auftrag der App neben dem Sammler, liest er nur die Systeme und Bereiche, die noch zu prüfen sind. Der Kunde sieht den Auftrag vorher und bestätigt ihn
+- **Delivery Controller:** Bietet er HTTPS an, braucht es seinen vollen Namen und ein Zertifikat, dem der Verwaltungsserver vertraut
 - **Dieser Server:** Der Verwaltungsserver selbst wird nur mit dem Häkchen «Dieser Server» gelesen
 - **Active Directory:** Gelesen wird die Domäne des Kontos, das den Sammler startet. Mehrere Domänen: je Domäne einmal starten. Der Kunde kann den Punkt abwählen
 - **Entra ID:** Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Noch nie an einem echten Mandanten gelaufen
@@ -82,7 +86,7 @@ Im Ordner des Sammlers entstehen zwei Dateien:
 - `<System>_<Datum>.zip` mit Servernamen und Einstellungen. Mit Active Directory und Entra ID enthält es auch die Namen betroffener Konten
 - `Testbericht_<Datum>.txt` mit dem Ablauf, ohne Namen und Werte. Er hilft, wenn etwas fehlt
 
-Aus Ereignissen kommen keine Benutzernamen, Texte und Dokumentnamen ins ZIP. Kennwörter und private Schlüssel nimmt der Sammler nicht mit.
+Aus Ereignissen kommen keine Benutzernamen, Texte und Dokumentnamen ins ZIP. Kennwörter und private Schlüssel nimmt der Sammler nicht mit. Ausschlüsse von Defender und Pfade in Einstellungen stehen so im ZIP, wie sie eingestellt sind, und können einen Namen enthalten. Der Kunde sollte das ZIP deshalb vor der Weitergabe durchsehen.
 
 ### Welche Version es braucht
 
@@ -113,7 +117,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 |---|---|
 | Überblick | Fazit, nächste Aufgaben, Stand je Bereich |
 | Befunde | Abweichungen nach Aufgabe oder einzeln, «Nicht prüfbar» nach Grund |
-| Systeme | Was gelesen ist, dazu Umgebung, Programme, Betrieb und Ereignisse |
+| Systeme | Was gelesen ist, Verbindungen der Worker, dazu Umgebung, Programme, Betrieb und Ereignisse |
 | KI | Schlüssel, Zustimmungen, was sich analysieren oder erklären lässt, bisherige Übertragungen |
 | Bericht | Auswahl, Präsentation und Berichte |
 | Verwalten | Akte weitergeben, Importe, Löschen |
@@ -142,13 +146,23 @@ Zu Abstürzen, Neustarts, Diensten, VDA und Schadsoftware zeigt die App Zeitpunk
 
 Jeder Befund führt Schritt für Schritt zur Lösung: vorbereiten oder Ursache finden, beheben, prüfen, neu lesen. Bei Einstellungen wählt die App den Weg vor, über den der Wert kommt: Gruppenrichtlinie, Intune oder Image. Befehle lassen sich kopieren und sind als «liest nur» oder «ändert» gekennzeichnet. Die App führt keinen aus. Häkchen bleiben in der Akte, abgehakt heisst nicht behoben. Aufbau: [anleitungen/LIESMICH.md](anleitungen/LIESMICH.md)
 
-Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist.
-
 ![Anleitung zu einem Befund mit Schritten zum Abhaken](docs/bilder/readme/app-anleitung.png)
 
-### Umgebung, Programme und Betrieb
+### Kontrolle nach dem Beheben
 
-Diese Seiten stehen in der Kundenakte unter «Systeme». Jede Auswertung lässt sich für den vollen Bericht abwählen.
+Sind die Schritte abgehakt, wartet der Befund auf die Kontrolle. Die App stellt dafür den Sammler mit einem Auftrag bereit. Er nennt nur Systeme, Bereiche und Tage, alle anderen Angaben in der Akte bleiben.
+
+![Kontrolle mit dem Auftrag für den Sammler](docs/bilder/readme/app-kontrolle.png)
+
+Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist.
+
+### Systeme, Umgebung, Programme und Betrieb
+
+«Systeme» zeigt je System, was gelesen ist, und die Verbindungen der Worker. Die Zeiten sind ein Moment, kein Verlauf.
+
+![Verbindungen der Worker zu Delivery Controllern, Domänencontroller und Profilfreigabe](docs/bilder/readme/app-verbindungen.png)
+
+Von dort geht es zu den Ereignissen und zu drei weiteren Seiten. Jede Auswertung darauf lässt sich für den vollen Bericht abwählen.
 
 - **Umgebung:** Support-Ende, Unterschiede zwischen den Workern, Zertifikate, Teams und Edge, möglicher Ballast. Termine und Kandidaten: [listen/LIESMICH.md](listen/LIESMICH.md)
 - **Programme:** Bekannte Sicherheitslücken, nicht geprüfte Programme, neuere Versionen. Zuerst unter Einstellungen die Sicherheitsliste laden, danach die Akte neu bewerten. Geprüft werden 16 Produkte, bei vier weiteren gibt es nur den Hinweis auf eine neuere Version. «Keine Lücke gefunden» heisst nicht, dass alles sicher ist
@@ -167,7 +181,7 @@ Der Vergleich mit den Regeln kommt ohne KI aus. Auf Klick und nach Zustimmung de
 
 - **KI-Hinweise:** Eine mögliche Ursache zu Ereignissen ohne geprüfte Regel. Übertragen werden nur Quelle und ID. Ein Hinweis kostet rund 3 US-Cent (eigene Schätzung)
 - **KI-Analyse:** Mögliche Ursachen zu einem Befund über Ereignisse, Nachfragen sind möglich. Dafür braucht es eine eigene Zustimmung des Kunden, die der Berater im Reiter «KI» oder gleich im Befund bestätigt. Vor jeder Übertragung zeigt die App den genauen Inhalt. Namen von Servern und unbekannten Programmen sind ersetzt, einzelne Programmnamen kann der Berater freigeben. Nachfragen gehen als freier Text mit, ohne die Namen aus der Akte
-- **Kontrolle:** «Was bisher übertragen wurde» im Reiter «KI» listet alles auf, was hinausging. In den vollen Bericht kommt eine Analyse erst, wenn der Berater sie übernimmt
+- **Nachvollziehen:** «Was bisher übertragen wurde» im Reiter «KI» listet alles auf, was hinausging. In den vollen Bericht kommt eine Analyse erst, wenn der Berater sie übernimmt
 - **Schlüssel:** Aus der [Konsole von Anthropic](https://platform.claude.com/settings/keys), einzutragen im Reiter «KI» oder in den Einstellungen. Er liegt verschlüsselt auf dem Gerät. Für Docker siehe [docker/LIESMICH.md](docker/LIESMICH.md)
 
 ![KI-Analyse zu einem Befund, als nicht geprüft gekennzeichnet](docs/bilder/readme/app-ki-analyse.png)
