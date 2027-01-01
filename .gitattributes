@@ -2,3 +2,5 @@
 sammler/*.ps1 text eol=crlf
 sammler/*.cmd text eol=crlf
 sammler/*.txt text eol=crlf
+# Mehrzeilige Texte im Code tragen sonst unter Windows andere Zeilenenden als unter Linux und Mac.
+*.cs text eol=lf
