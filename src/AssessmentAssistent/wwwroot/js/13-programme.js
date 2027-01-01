@@ -1,20 +1,22 @@
 'use strict';
 
-const LUECKEN_SOFORT = 3, UNBEKANNT_SOFORT = 10;
+const LUECKEN_SOFORT = 3;
 
 /** «1 Worker (CTX-W005), 2 Server». Namen helfen bei den wenigen. */
 const systemtext = (z, p) => [['Worker', z.worker, p.worker], ['Server', z.server, p.server]].filter(([, namen]) => namen.length)
   .map(([rolle, namen, alle]) => namen.length * 2 > alle ? `${namen.length} ${rolle}` : `${namen.length} ${rolle} (${aufzaehlung(namen, 4)})`).join(', ');
 
 async function seiteProgramme(_, id) {
-  const [kopfdaten, p] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/programme`)]);
+  const [kopfdaten, p, applikationen] = await Promise.all(['kopf', 'programme', 'applikationen'].map(teil => api(`akten/${id}/${teil}`)));
   const menge = [p.worker > 0 && `${p.worker} Worker`, p.server > 0 && `${p.server} Server`].filter(Boolean).join(', ');
   const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Programme'), unterkopf('Programme', menge && [menge, `Daten vom ${datum(p.datenVom)}`, p.luecken && (p.listeVom ? `Sicherheitsliste vom ${tag(p.listeVom)}` : 'keine Sicherheitsliste')].filter(Boolean).join(' · '))];
   if (!p.luecken) return h('div', null, kopf, kopfdaten.offen === null ? ohneBewertung(kopfdaten) : h('p', { class: 'karte schmal' }, menge ? 'Diese Bewertung ist älter als die Prüfung der Programme. Bitte die Akte neu bewerten.' : 'Dafür fehlt ein gelesener Worker oder Server.'));
   const karte = (name, titel, a, zeichne) => auswertungskarte(akte, name, titel, a, x => zeichne(x, p, id));
   const luecken = karte('luecken', 'Bekannte Sicherheitslücken', p.luecken, lueckenkarte);
   if (!p.listeVom) luecken.append(h('p', { class: 'meldung' }, h('a', { href: '#/einstellungen' }, 'In den Einstellungen'), ' die Sicherheitsliste laden, danach die Akte neu bewerten.'));
-  return h('div', null, kopf, luecken, karte('nicht-geprueft', 'Nicht geprüft', p.nichtGeprueft, ungeprueft), karte('neuere-version', 'Neuere Version vorhanden', p.neuereVersion, neuereVersion));
+  // Im Bericht sind es zwei Teile, hier eine Liste mit einem Häkchen
+  return h('div', null, kopf, luecken, auswertungskarte(akte, ['nicht-geprueft', 'neuere-version'], 'Alle Applikationen dieses Kunden', { imBericht: p.nichtGeprueft.imBericht && p.neuereVersion.imBericht, luecken: [], inhalt: applikationen },
+    zeilen => applikationenDerAkte(zeilen, p, p.nichtGeprueft.inhalt.ohneUpdates)));
 }
 
 function lueckenkarte({ offen, geprueft, seitDemLesen }, p, id) {
@@ -30,30 +32,13 @@ function lueckenkarte({ offen, geprueft, seitDemLesen }, p, id) {
     seitDemLesen > 0 && [h('br'), `Seit dem Lesen am ${datum(p.datenVom)} ${seitDemLesen === 1 ? 'ist 1 weitere Lücke' : `sind ${seitDemLesen} weitere Lücken`} bekannt geworden. Für eine Aussage dazu bitte neu lesen.`])];
 }
 
-function ungeprueft({ unbekannt, nichtPruefbar, ohneUpdates }) {
-  const rest = unbekannt.slice(UNBEKANNT_SOFORT);
-  return [unbekannt.length > 0 && [h('p', null, h('b', null, anzahl(unbekannt.length, 'Programm', 'Programme')), ` kennt die Liste nicht. Das heisst nicht, dass ${unbekannt.length === 1 ? 'es sicher ist' : 'sie sicher sind'}.`),
-    h('p', { class: 'leise klein' }, unbekannt.slice(0, UNBEKANNT_SOFORT).join(' · ')),
-    rest.length > 0 && h('details', { class: 'leise klein' }, h('summary', null, `${rest.length} weitere anzeigen`), h('p', null, rest.join(' · ')))],
-  nichtPruefbar.length > 0 && [h('p', { class: 'meldung' }, h('b', null, anzahl(nichtPruefbar.length, 'bekanntes Produkt', 'bekannte Produkte')), nichtPruefbar.length === 1 ? ' ist nicht prüfbar:' : ' sind nicht prüfbar:'),
-    nichtPruefbar.map(t => h('p', { class: 'leise klein' }, t))],
-  !unbekannt.length && !nichtPruefbar.length && h('p', { class: 'meldung' }, 'Alle gelesenen Programme sind geprüft.'),
-  ohneUpdates && h('p', { class: 'leise klein meldung' }, 'Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt.')];
-}
-
-function neuereVersion(zeilen, p) {
-  return [h('p', { class: 'leise' }, zeilen.length ? 'Hinweis, kein Befund. Eine ältere Version kann gewollt sein.' : 'Keine neuere Version bekannt.'),
-    zeilen.length > 0 && tabelle(['Programm', 'Gelesen', 'Neuste Version', 'Systeme'], zeilen.map(z => [z.name, z.gelesen, z.neuste, systemtext(z, p)])),
-    h('p', { class: 'leise klein meldung' }, `Neuste Version laut Paketverzeichnis winget, Stand ${tag(p.listeVom)}. Die Angaben pflegt dort die Gemeinschaft, nicht immer der Hersteller.`)];
-}
-
 /** Karte in der Kundenakte */
 function programmkarte(p, id) {
   const zeile = (name, titel, a, fasse) => aktenzeile(id, 'programme', name, titel, a, fasse);
   return h('section', { class: 'karte breit', 'aria-label': 'Programme' }, h('h2', null, h('a', { href: `#/akte/${id}/programme` }, 'Programme')), h('div', { class: 'zeilen' },
     zeile('luecken', 'Bekannte Sicherheitslücken', p.luecken, l => l.offen.length ? [`${anzahl(l.offen.length, 'Programm', 'Programme')}${l.offen.some(z => !z.schwere) ? `, ${l.offen.filter(z => !z.schwere).length} noch in der Frist` : ''}`, l.offen.some(z => z.schwere), aufzaehlung(l.offen.map(z => z.name), 4)] : [l.geprueft ? 'keine gefunden' : 'nicht prüfbar', false, null]),
     zeile('nicht-geprueft', 'Nicht geprüft', p.nichtGeprueft, u => [anzahl(u.unbekannt.length + u.nichtPruefbar.length, 'Programm', 'Programme'), false, null]),
-    zeile('neuere-version', 'Neuere Version vorhanden', p.neuereVersion, n => [new Set(n.map(z => z.name)).size, false, null])));
+    aktenzeile(id, 'programme', 'nicht-geprueft', 'Neuere Version vorhanden', p.neuereVersion, n => [new Set(n.map(z => z.name)).size, false, null])));
 }
 
 /** Im Befund: die schwersten zuerst, der Rest klappt auf. */

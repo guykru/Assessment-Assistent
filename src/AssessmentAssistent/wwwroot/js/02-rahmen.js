@@ -17,6 +17,8 @@ const SEITEN = [
   [/^\/akte\/(\d+)\/ki$/, seiteKi],
   [/^\/akte\/(\d+)\/bericht$/, seiteBericht],
   [/^\/akte\/(\d+)\/verwalten$/, seiteVerwalten],
+  [/^\/applikationen$/, () => seiteApplikationen(false)],
+  [/^\/applikationen\/alle$/, () => seiteApplikationen(true)],
   [/^\/regeln$/, seiteRegeln],
   [/^\/einstellungen$/, seiteEinstellungen],
   [/^\/beenden$/, seiteBeenden],
@@ -32,7 +34,7 @@ async function zeichneRahmen(pfad = ort().pfad) {
   const eintrag = (text, ziel, aktiv = pfad === ziel, art) => h('a', { href: '#' + ziel, class: art, 'aria-current': aktiv && 'page' }, text);
   document.getElementById('seitenleiste').replaceChildren(
     h('img', { src: 'bilder/logo-hell.png', alt: 'fleXunite' }),
-    eintrag('Übersicht', '/'), eintrag('Sammler', '/sammler'), eintrag('ZIP importieren', '/import'), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
+    eintrag('Übersicht', '/'), eintrag('Sammler', '/sammler'), eintrag('ZIP importieren', '/import'), eintrag('Bekannte Applikationen', '/applikationen', /^\/applikationen(\/alle)?$/.test(pfad)), eintrag('Regeln', '/regeln'), eintrag('Einstellungen', '/einstellungen'),
     ...(gezeigt.length ? [h('p', null, 'Kunden'), h('div', { class: 'kunden' }, gezeigt.map(a => {
       const e = eintrag(a.name, `/akte/${a.id}`, offen(a));
       e.title = a.name;

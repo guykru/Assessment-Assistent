@@ -282,7 +282,7 @@ public abstract class DemoTestsBasis : IDisposable
         {
             Assert.All(Befunde(_demo, kunde).Where(b => b.Ergebnis.Regel.Bereich is not ("ad" or "entra" or "zustand" or "verbindung" or "absicherung" or "citrix") && Echt.Contains(b.Ergebnis.Regel.Id)), b => Assert.True(
                 OhneContainerart.Contains(b.Ergebnis.Regel.Id) || (kunde == "Demo GmbH" && b.Ergebnis.Regel.Id == "DEF-026") ? b.Ergebnis.Status == Status.NichtAnwendbar
-                : kunde == "Test AG" && b.Ergebnis.Regel.Id is "DEF-020" or "DEF-027" or "DEF-028" or "DEF-025" or "DEF-026" or "FSL-010" ? b.Ergebnis.Status == Status.NichtPruefbar : // Dort ist die Windows-Version nicht gelesen
+                : kunde == "Test AG" && b.Ergebnis.Regel.Id is "DEF-020" or "DEF-025" or "DEF-026" or "FSL-010" ? b.Ergebnis.Status == Status.NichtPruefbar : // Auf den Workern dort ist die Windows-Version nicht gelesen
                 b.Ergebnis.Status is Status.Abweichend or Status.Erfuellt,
                 $"{kunde}: {b.Ergebnis.Regel.Id}"));
         }

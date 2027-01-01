@@ -803,6 +803,8 @@ async function durchlauf(page, app) {
   await page.getByLabel('ZIP des Sammlers').setInputFiles(programmzip);
   await klick('Importieren');
   await text('In «Programme AG» importiert: CTX-W001, CTX-W002 und CTX-W003.');
+  await text(/^4 neue Applikationen sind jetzt bekannt: 7-Zip, <img src=p onerror=alert\(6\)>, Windows und WinSCP\. Bekannte Applikationen ansehen$/);
+  await bild('applikationen-nach-import');
   await menue('Programme AG').click();
   await akte('Programme AG');
   await reiter('Systeme');
@@ -811,8 +813,9 @@ async function durchlauf(page, app) {
   await seite('Programme');
   await text(/3 Worker · Daten vom 26.12.2026 · keine Sicherheitsliste/);
   await auswertung('Bekannte Sicherheitslücken').getByText('Bekannte Sicherheitslücken wurden nicht geprüft: Es war keine Sicherheitsliste geladen.').waitFor();
-  await auswertung('Nicht geprüft').getByText('<img src=p onerror=alert(6)> 1.0').waitFor();
-  await auswertung('Nicht geprüft').getByText('Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt.').waitFor();
+  const alleKarte = auswertung('Alle Applikationen dieses Kunden');
+  assert.match(await alleKarte.getByRole('row').filter({ hasText: '<img src=p onerror=alert(6)>' }).innerText(), /nicht prüfbar\s+es war keine Sicherheitsliste geladen$/);
+  await alleKarte.getByText(/Updates mit KB-Nummer, meist zu Office, sind nicht mitgezählt\./).waitFor();
   assert.equal(await page.getByText('KB1234567').count(), 0);
   assert.equal(await page.locator('img[src="p"]').count(), 0);
   await bild('programme-ohne-liste');
@@ -860,7 +863,20 @@ async function durchlauf(page, app) {
   await lueckenkarte.getByText('1 von 1 geprüften Produkt hat offene Lücken, für die es eine Korrektur gibt.').waitFor();
   assert.match(await lueckenkarte.getByRole('row').nth(1).innerText(), /^7-Zip\s+24\.01\s+24\.09\s+4, davon 1 ausgenutzt\s+älteste Korrektur seit 55 Tagen\s+1 Worker \(CTX-W001\)\s+hoch ansehen$/);
   await lueckenkarte.getByText(/Frist von 20 Tagen sind Erfahrungswerte fleXunite/).waitFor();
-  assert.equal(await auswertung('Neuere Version vorhanden').getByRole('row').count(), 4);
+  assert.match(await alleKarte.getByRole('row').filter({ hasText: '7-Zip' }).innerText(), /^7-Zip\s+Igor Pavlov\s+24\.01, 25\.00\s+3 Worker\s+4 Lücken\s+betrifft 1 Worker \(CTX-W001\)/);
+  await klick('Nicht prüfbar 3', alleKarte); // Auch WinSCP (Liste ohne Lücke in 24 Monaten) und Windows (fehlt in der Liste) heissen nie sicher
+  assert.equal(await alleKarte.getByRole('row').count(), 4);
+  await klick('Alle 4', alleKarte);
+  await alleKarte.getByRole('searchbox').fill('pavlov');
+  assert.equal(await alleKarte.getByRole('row').count(), 2);
+  const berichtshaken = alleKarte.getByLabel('Im vollen Bericht');
+  await berichtshaken.uncheck();
+  await berichtshaken.and(page.locator(':enabled')).waitFor();
+  await page.reload();
+  await seite('Programme');
+  assert.equal(await berichtshaken.isChecked(), false);
+  await berichtshaken.check();
+  await berichtshaken.and(page.locator(':enabled')).waitFor();
   await bild('programme');
   await schmal('programme');
   await lueckenkarte.getByRole('link', { name: 'Befund zu 7-Zip ansehen' }).click();
@@ -882,12 +898,35 @@ async function durchlauf(page, app) {
   await page.getByRole('region', { name: 'Voller Bericht' }).getByText('Der Bericht nennt Systeme mit offenen Lücken. Bitte nur verschlüsselt weitergeben.').waitFor();
   assert.equal(await page.getByRole('region', { name: 'Eine Seite' }).getByText('verschlüsselt').count(), 0);
   await bild('programme-bericht');
+
+  // Bekannte Applikationen: Warnungen je Kunde, darin je Applikation. Mit dem Kunden verschwindet, was nur er hatte
+  const bekannte = async () => { await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Bekannte Applikationen' }).click(); await titel('Bekannte Applikationen'); };
+  await bekannte();
+  const warnung = page.getByRole('region', { name: 'Programme AG', exact: true });
+  assert.match(await warnung.getByRole('row').nth(1).innerText(), /^7-Zip\s+24\.01\s+[\d.]+\s+\d+, davon 1 ausgenutzt/);
+  await page.getByRole('region', { name: 'Ohne Warnung' }).getByText(/Nicht geprüft: Die Programme sind nicht gelesen/).first().waitFor();
+  await bild('applikationen-warnungen');
+  await schmal('applikationen-warnungen');
+  await page.getByRole('link', { name: /^Alle Applikationen \d+$/ }).click();
+  const applikationen = page.getByRole('region', { name: 'Applikationen', exact: true });
+  assert.match(await applikationen.getByRole('row').filter({ hasText: '7-Zip' }).innerText(), /^7-Zip\s+Igor Pavlov\s+geprüft[\s\S]*neu\s+1 Kunde$/);
+  assert.equal(await page.locator('img[src="p"]').count(), 0);
+  await bild('applikationen-alle');
+  await schmal('applikationen-alle');
+  await page.getByRole('searchbox').fill('gibt es nicht');
+  await text('Keine Applikation mit diesem Filter.');
+  await page.goBack();
+  await warnung.getByRole('link', { name: 'Programme AG', exact: true }).click();
+  await seite('Programme');
   await menue('Programme AG').click();
   await akte('Programme AG');
   await reiter('Verwalten');
   await klick('Kunde löschen');
   await klick('Endgültig löschen');
   await titel('Wo stehen die Kunden?');
+  await bekannte();
+  await page.getByRole('link', { name: /^Alle Applikationen \d+$/ }).click();
+  await text('Es ist noch keine Applikation bekannt.');
 
   // Nur Betriebsdaten: ohne Bewertung sichtbar
   await page.getByRole('link', { name: 'ZIP importieren' }).first().click();
