@@ -1,0 +1,21 @@
+id: ABS-011
+titel: Domänencontroller prüft die Kanalbindung bei LDAPS nicht
+bereich: absicherung
+gilt_fuer: server
+pfad: absicherung/Kanalbindung
+vergleich: mindestens
+sollwert: 1
+nur_wenn:
+  pfad: absicherung/Domaenencontroller
+  vergleich: gleich
+  sollwert: true
+anzeige:
+  name: Kanalbindung bei LDAP über TLS
+  werte: { '0': nie, '1': wenn unterstützt, '2': immer }
+  soll: mindestens wenn unterstützt
+schwere: mittel
+begruendung: 'Ohne Kanalbindung lässt sich eine Anmeldung auch über verschlüsseltes LDAP weiterleiten. Mit «wenn unterstützt» prüft der Domänencontroller alle Geräte, die sie beherrschen, und zeichnet die übrigen auf. Microsoft führt in seinen Vorgaben «immer» als Ziel.'
+massnahme: 'Die Kanalbindung auf «When supported» stellen, die Ereignisse auswerten und danach «Always» prüfen.'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-channel-binding
+stand_der_quelle: 2026-11-22

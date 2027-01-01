@@ -26,13 +26,13 @@ public sealed class EinstellungsregelnTests
     {
         Assert.Empty(Satz.Fehler);
         Assert.Equal(15, Regeln.Count(r => r.Bereich == "ad" && r.GiltFuer is ["verwaltungsserver"]));
-        Assert.Equal(19, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
-        Assert.Equal((30, 19, 6, 5), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version"), Regeln.Count(r => r.Bereich == "zustand")));
+        Assert.Equal(22, Regeln.Count(r => r.Bereich == "entra" && r.GiltFuer is ["entra-id"]));
+        Assert.Equal((30, 19, 6, 5, 11), (Regeln.Count(r => r.Bereich == "defender"), Regeln.Count(r => r.Bereich == "fslogix"), Regeln.Count(r => r.Bereich == "version"), Regeln.Count(r => r.Bereich == "zustand"), Regeln.Count(r => r.Bereich == "absicherung")));
     }
 
     [Fact]
     public void Diese_Regeln_gelten_auch_fuer_Server() => Assert.Equal(
-        [.. Enumerable.Range(1, 29).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "SYS-001", "SYS-003", "SYS-004", "SYS-005", "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
+        [.. new[] { 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13 }.Select(n => $"ABS-{n:000}"), .. Enumerable.Range(1, 29).Where(n => n != 6).Select(n => $"DEF-{n:000}"), "SYS-001", "SYS-003", "SYS-004", "SYS-005", "VER-001"], Satz.Regeln.Where(r => r.Ereignis is null && r.GiltFuer.Contains("server")).Select(r => r.Id));
 
     [Fact]
     public void Texte_fuer_Server_reden_nicht_nur_von_Workern()
@@ -48,7 +48,7 @@ public sealed class EinstellungsregelnTests
     [Fact]
     public void Jede_Regel_nennt_den_Aufwand()
     {
-        Assert.Equal(100, Regeln.Count());
+        Assert.Equal(114, Regeln.Count());
         Assert.All(Regeln, r => Assert.NotNull(r.Aufwand));
         Assert.All(Satz.Regeln.Where(r => r.Ereignis is not null), r => Assert.Null(r.Aufwand));
     }

@@ -1,0 +1,18 @@
+id: ABS-005
+titel: Windows-Firewall ist ausgeschaltet
+bereich: absicherung
+gilt_fuer: [citrix-worker, server]
+pfad: absicherung/FirewallAus/Anzahl
+vergleich: hoechstens
+sollwert: 0
+einzelheiten: absicherung/FirewallAus/Profile
+anzeige:
+  name: Ausgeschaltete Firewall-Profile
+  werte: { '0': keines }
+  soll: keines
+schwere: hoch
+begruendung: 'Microsoft rät, die Windows-Firewall nie auszuschalten. Ohne sie sperrt Windows keine eingehenden Verbindungen mehr. Nutzt das System eine andere Firewall, kann das gewollt sein.'
+massnahme: 'Nötige Freigaben zusammenstellen, danach die genannten Profile wieder einschalten.'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+stand_der_quelle: 2026-12-15

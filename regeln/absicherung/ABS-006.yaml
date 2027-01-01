@@ -1,0 +1,26 @@
+id: ABS-006
+titel: Kennwort des lokalen Administrators wird nicht verwaltet
+bereich: absicherung
+gilt_fuer: server
+pfad: absicherung/Laps
+vergleich: gleich
+sollwert: [Active Directory, Entra ID, Alte Fassung]
+nur_wenn:
+  - pfad: absicherung/Domaenencontroller
+    vergleich: gleich
+    sollwert: false
+  - pfad: absicherung/InDomaene
+    vergleich: gleich
+    sollwert: true
+  - pfad: version/Windows/Build
+    vergleich: mindestens
+    sollwert: 10.0.17763
+anzeige:
+  name: Verwaltung des lokalen Kennworts (LAPS)
+  soll: mit LAPS verwaltet
+schwere: mittel
+begruendung: 'Ohne LAPS haben oft viele Server dasselbe lokale Kennwort. Wer es auf einem Server erbeutet, kommt auf alle anderen. Eine andere Lösung zur Kennwortverwaltung erkennt der Sammler nicht.'
+massnahme: 'Windows LAPS per Gruppenrichtlinie einführen. Es ist in Windows enthalten.'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-overview
+stand_der_quelle: 2026-12-18

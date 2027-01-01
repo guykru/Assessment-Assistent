@@ -1,0 +1,16 @@
+id: ENT-021
+titel: Anwendungen melden sich mit einem Geheimnis an
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/Geheimnisse/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: mandant/Geheimnisse/Namen
+anzeige:
+  name: Anwendungen mit gültigem Geheimnis
+schwere: mittel
+begruendung: 'Ein Geheimnis steht oft in Skripten oder Dateien und lässt sich ohne zweiten Faktor verwenden. Wer es findet, erhält die Rechte der Anwendung. Geprüft werden die im Mandanten registrierten Anwendungen.'
+massnahme: 'Pro Anwendung auf eine verwaltete Identität oder einen Verbund wechseln. Wo das nicht geht, ein Zertifikat verwenden und nicht mehr benutzte Geheimnisse löschen.'
+aufwand: gross
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+stand_der_quelle: 2026-11-16

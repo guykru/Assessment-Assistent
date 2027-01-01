@@ -1,0 +1,57 @@
+id: ldap-kanalbindung
+regeln: [ABS-011]
+einleitung: Alle Befehle auf einem Domänencontroller in PowerShell als Administrator ausführen. Die Änderung gilt für alle Domänencontroller, darum auf allen auswerten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-channel-binding
+    stand_der_quelle: 2026-11-22
+  - adresse: https://support.microsoft.com/en-gb/help/4520412/2020-ldap-channel-binding-and-ldap-signing-requirements-for-windows
+    stand_der_quelle: 2027-01-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: reihenfolge
+    phase: vorbereiten
+    titel: Zuerst die LDAP-Signatur klären
+    text: Beide betreffen dieselben Geräte. Ist ABS-010 auch gemeldet, damit beginnen und die Auswertung gemeinsam machen.
+  - id: updates
+    phase: vorbereiten
+    titel: Prüfen, ob der Domänencontroller aktuelle Windows-Updates hat
+    text: Die Ereignisse 3074 und 3075 gibt es auf Windows Server 2022 und 2019 erst mit den Updates vom Herbst 2023.
+  - id: unterstuetzt
+    phase: beheben
+    titel: Die Kanalbindung auf «When supported» stellen
+    punkte:
+      - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die «Default Domain Controllers Policy» bearbeiten, oder die eigene Gruppenrichtlinie für Domänencontroller.
+      - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Lokale Richtlinien > Sicherheitsoptionen» öffnen.
+      - «Domänencontroller» mit «Anforderungen an das LDAP-Serverkanalbindungstoken» auf «Wenn unterstützt» stellen, englisch «Domain controller, LDAP server channel binding token requirements» und «When supported».
+    risiko: Gering. Geräte ohne Kanalbindung bleiben zugelassen. Geräte, die ein falsches Token senden, werden abgewiesen, zum Beispiel hinter einem Gerät, das TLS aufbricht.
+    rueckweg: Am selben Ort auf «Nie» zurückstellen, englisch «Never».
+  - id: aufzeichnen
+    phase: beheben
+    titel: Aufzeichnen, welche Geräte die Kanalbindung nicht beherrschen
+    text: Mindestens einige Tage laufen lassen.
+    befehl: Reg Add HKLM\SYSTEM\CurrentControlSet\Services\NTDS\Diagnostics /v "16 LDAP Interface Events" /t REG_DWORD /d 2 /f
+    art: aendert
+    risiko: Bei vielen Anmeldungen wächst das Protokoll schnell. Nach der Auswertung zurückstellen.
+    rueckweg: Denselben Befehl mit «/d 0» ausführen.
+  - id: immer
+    phase: beheben
+    titel: Danach «Always» prüfen
+    text: Erst wenn die Ereignisse 3039, 3074 und 3075 keine Geräte mehr nennen. Die Aufzeichnung danach mit «/d 0» zurückstellen. Für die Regel genügt «When supported».
+    risiko: Geräte ohne Kanalbindung können sich über LDAPS nicht mehr anmelden.
+    rueckweg: Am selben Ort auf «When supported» zurückstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf jedem Domänencontroller prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
+    befehl: Get-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters | Select-Object LdapEnforceChannelBinding
+    art: liest
+    erwartet: 1 oder 2.
+  - id: ereignisse
+    phase: pruefen
+    titel: Abgewiesene und betroffene Geräte ansehen
+    text: Die Ausgabe nennt Konten und gehört nicht in die Akte.
+    befehl: Get-WinEvent -LogName 'Directory Service' -FilterXPath "*[System[(EventID=3039 or EventID=3074 or EventID=3075)]]" -MaxEvents 50 | Format-List TimeCreated, Id, Message
+    art: liest
+    erwartet: Kein Ereignis 3039.

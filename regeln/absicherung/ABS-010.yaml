@@ -1,0 +1,19 @@
+id: ABS-010
+titel: Domänencontroller verlangt keine LDAP-Signatur
+bereich: absicherung
+gilt_fuer: server
+pfad: absicherung/LdapSignatur
+vergleich: gleich
+sollwert: "Ja"
+nur_wenn:
+  pfad: absicherung/Domaenencontroller
+  vergleich: gleich
+  sollwert: true
+anzeige:
+  name: LDAP-Signatur verlangt
+schwere: hoch
+begruendung: 'Der Domänencontroller nimmt unsignierte Anmeldungen und Kennwörter im Klartext an. Ein Angreifer im Netz kann sie mitlesen, verändern oder weiterleiten.'
+massnahme: 'Zuerst mit den Ereignissen 2887 und 2889 alle Geräte finden, die nicht signieren, danach die Signatur verlangen.'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing
+stand_der_quelle: 2026-12-09

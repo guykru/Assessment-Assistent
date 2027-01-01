@@ -1,0 +1,16 @@
+id: ENT-022
+titel: Zertifikate von Anwendungen gelten länger als 180 Tage
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/LangeZertifikate/Anzahl
+vergleich: gleich
+sollwert: 0
+einzelheiten: mandant/LangeZertifikate/Namen
+anzeige:
+  name: Anwendungen mit einem Zertifikat über 180 Tage
+schwere: tief
+begruendung: 'Ein gestohlenes Zertifikat bleibt so lange brauchbar, wie es gilt. Microsoft empfiehlt höchstens 180 Tage.'
+massnahme: 'Beim nächsten Wechsel Zertifikate mit höchstens 180 Tagen Laufzeit verwenden und den Wechsel automatisieren.'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+stand_der_quelle: 2026-11-16

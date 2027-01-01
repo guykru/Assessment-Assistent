@@ -1,0 +1,35 @@
+id: ntlm-stufe
+regeln: [ABS-004]
+einleitung: Alle Befehle auf einem betroffenen System in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/network-security-lan-manager-authentication-level
+    stand_der_quelle: 2026-12-31
+schritte:
+  - id: herkunft
+    phase: vorbereiten
+    titel: Nachsehen, welche Richtlinie die Stufe setzt
+    text: Ohne Eintrag gilt auf heutigen Systemen Stufe 3. Jemand hat den Wert also gesetzt. Den Bericht danach mit «Invoke-Item $env:TEMP\richtlinien.html» öffnen und am Schluss löschen, er nennt Benutzer und Gruppen.
+    befehl: gpresult /h $env:TEMP\richtlinien.html /f
+    art: liest
+  - id: grund
+    phase: vorbereiten
+    titel: Klären, weshalb die Stufe gesenkt wurde
+    text: Meist wegen eines alten Geräts oder Programms, das kein NTLMv2 beherrscht. Steht es noch im Einsatz, zuerst dieses aktualisieren oder ersetzen.
+  - id: anheben
+    phase: beheben
+    titel: Die Stufe anheben
+    punkte:
+      - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die für diese Systeme gilt.
+      - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Lokale Richtlinien > Sicherheitsoptionen» öffnen.
+      - «Netzwerksicherheit» mit «LAN Manager-Authentifizierungsebene» auf «Nur NTLMv2-Antworten senden» stellen, englisch «Send NTLMv2 responses only».
+      - Kommt der Wert aus keiner Richtlinie, dieselbe Einstellung auf dem System in «secpol.msc» ändern, bei Workern aus einem Image im Image.
+    risiko: Sehr alte Server, die nur LM oder NTLM annehmen, lehnen die Anmeldung ab. Ein Neustart ist nicht nötig.
+    rueckweg: Am selben Ort die frühere Stufe wieder einstellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
+    befehl: Get-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\Lsa | Select-Object LmCompatibilityLevel
+    art: liest
+    erwartet: 3, 4 oder 5. Leer heisst, dass der Standard von Windows gilt.

@@ -1,0 +1,23 @@
+id: ENT-020
+titel: Administratoren können sich mit Verfahren anmelden, die Phishing nicht abwehren
+bereich: entra
+gilt_fuer: entra-id
+pfad: mandant/ResistentAdministratoren/Wert
+vergleich: gleich
+sollwert: "Ja"
+einzelheiten: mandant/ResistentAdministratoren/Ausnahmen
+nur_wenn:
+  - pfad: entra/Sicherheitsstandards
+    vergleich: gleich
+    sollwert: false
+  - pfad: mandant/MfaAdministratoren/Wert
+    vergleich: gleich
+    sollwert: "Ja"
+anzeige:
+  name: Anmeldung gegen Phishing geschützt für alle Administratoren
+schwere: mittel
+begruendung: 'Ein Code oder eine Bestätigung auf dem Telefon lässt sich über eine gefälschte Anmeldeseite abfangen. Passkeys, Windows Hello for Business und Zertifikate nicht. Microsoft empfiehlt das für mindestens 14 Rollen.'
+massnahme: 'Zuerst alle Administratoren ein solches Verfahren registrieren lassen, danach die Stärke «Phishing-resistant MFA» per bedingtem Zugriff verlangen. Zwei Notfallkonten ausnehmen.'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-admin-phish-resistant-mfa
+stand_der_quelle: 2026-12-19

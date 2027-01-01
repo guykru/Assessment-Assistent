@@ -1,0 +1,20 @@
+id: ABS-013
+titel: Druckdienst läuft auf dem Domänencontroller
+bereich: absicherung
+gilt_fuer: server
+pfad: absicherung/Druckdienst
+vergleich: gleich
+sollwert: [Aus, Fehlt]
+nur_wenn:
+  pfad: absicherung/Domaenencontroller
+  vergleich: gleich
+  sollwert: true
+anzeige:
+  name: Druckdienst (Print Spooler)
+  soll: ausgeschaltet
+schwere: mittel
+begruendung: 'Jeder angemeldete Benutzer kann den Druckdienst eines Domänencontrollers ansprechen und ihn dazu bringen, sich an einem anderen System anzumelden. Microsoft empfiehlt, ihn auf Domänencontrollern auszuschalten.'
+massnahme: 'Prüfen, ob der Domänencontroller Drucker bereitstellt, danach den Dienst per Gruppenrichtlinie deaktivieren.'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
+stand_der_quelle: 2026-12-09

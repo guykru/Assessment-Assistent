@@ -166,7 +166,7 @@ public sealed class RegelLaderTests : IDisposable
     [InlineData("gilt_fuer", "[citrix-worker, alle]", "Unbekannter Wert für gilt_fuer: alle")]
     [InlineData("gilt_fuer", "[citrix-worker, citrix-worker]", "Feld gilt_fuer nennt einen Wert doppelt")]
     [InlineData("gilt_fuer", "[citrix-worker, entra-id]", "gilt_fuer als Liste geht nur für citrix-worker und server")]
-    [InlineData("gilt_fuer", "server", "server passt nur zu bereich: defender, version, zustand oder ereignis")]
+    [InlineData("gilt_fuer", "server", "server passt nur zu bereich: defender, version, zustand, absicherung oder ereignis")]
     [InlineData("erfahrungswert", "vielleicht", "Unbekannter Wert für erfahrungswert: vielleicht")]
     public void Falsche_Werte_sind_Fehler(string feld, string wert, string grund) { Schreibe(Mit(feld, wert)); ErwarteFehler(grund); }
 

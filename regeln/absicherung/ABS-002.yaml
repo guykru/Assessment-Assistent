@@ -1,0 +1,17 @@
+id: ABS-002
+titel: System verlangt als Server keine SMB-Signatur
+bereich: absicherung
+gilt_fuer: [citrix-worker, server]
+pfad: absicherung/SmbServer/Signatur
+vergleich: gleich
+sollwert: true
+anzeige:
+  name: Signatur für eingehende SMB-Verbindungen verlangt
+  werte: { 'True': ja, 'False': nein }
+  soll: ja
+schwere: mittel
+begruendung: 'Ohne Signatur lassen sich Daten auf dem Weg verändern und Anmeldungen an dieses System weiterleiten (Relay).'
+massnahme: 'Die Signatur für eingehende Verbindungen per Gruppenrichtlinie verlangen. Zuerst mit wenigen Systemen und alten Geräten prüfen.'
+aufwand: mittel
+quelle: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing-overview
+stand_der_quelle: 2026-12-18

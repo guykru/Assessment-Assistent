@@ -9,10 +9,8 @@ eintraege:
     grund: Kennung des Mandanten, keine Einstellung
   - pfad: entra/Modul
     grund: Version des Moduls, mit dem gelesen wurde
-  - pfad: entra/Sicherheitsstandards
-    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-018]
   - pfad: entra/Richtlinien*
-    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-018]
+    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-018, ENT-020]
   - pfad: entra/Sms
     regeln: [ENT-015]
   - pfad: entra/Anruf
@@ -31,6 +29,10 @@ eintraege:
     regeln: [ENT-014]
   - pfad: entra-rollen/*
     regeln: [ENT-006, ENT-007, ENT-008, ENT-009, ENT-016, ENT-017]
+  - pfad: entra-anwendungen/Anwendungen*
+    regeln: [ENT-021, ENT-022]
+  - pfad: entra-anwendungen/Gezaehlt
+    grund: Anzahl der gelesenen Anwendungen, nur zur Kontrolle
 
   # Active Directory
   - pfad: ad/Domaene
@@ -123,6 +125,16 @@ eintraege:
     regeln: [VRB-006]
   - pfad: verbindung/GelesenAm
     grund: Zeitpunkt des Lesens, steht bei der Tabelle
+
+  # Absicherung: Die App fasst Schalter zusammen, die nur gemeinsam etwas sagen (Regeln/Absicherung.cs)
+  - pfad: absicherung/SmbServer/Smb1
+    regeln: [ABS-001]
+  - pfad: absicherung/Smb1Teil
+    regeln: [ABS-001]
+  - pfad: absicherung/Firewall/*
+    regeln: [ABS-005]
+  - pfad: absicherung/Ldap*
+    regeln: [ABS-010, ABS-011]
 
   # Ereignisse
   - ereignis: Windows Error Reporting/1001

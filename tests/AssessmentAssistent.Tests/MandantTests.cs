@@ -423,4 +423,56 @@ public sealed class MandantTests
         e["Umstellung"] = gelesen;
         Assert.Equal(erwartet, Text(Werte(e).GetProperty("Umstellung")));
     }
+
+    // ---- Verfahren gegen Phishing ----
+
+    private static JsonObject Staerke(bool? resistent, params (string, JsonNode?)[] anders) => Richtlinie("Stark", [("Verlangt", Liste()), ("Staerke", true), ("Resistent", resistent), .. anders]);
+
+    [Fact]
+    public void Phishing_resistent_zaehlt_nur_die_passende_Staerke()
+    {
+        Assert.Equal("Ja", Wert(Werte(Entra(false, Staerke(true))), "ResistentAdministratoren"));
+        Assert.Equal("Nein", Wert(Werte(Entra(false, Staerke(false))), "ResistentAdministratoren"));
+        Assert.Equal("Nein", Wert(Werte(Entra(false, Richtlinie())), "ResistentAdministratoren"));
+        // Ein Sammler vor 1.22 nennt die Verfahren der Stärke nicht
+        Assert.Contains("nicht gelesen", Wert(Werte(Entra(false, Staerke(null))), "ResistentAdministratoren"), StringComparison.Ordinal);
+        Assert.Equal("Nein", Wert(Werte(Entra(true)), "ResistentAdministratoren"));
+    }
+
+    [Fact]
+    public void Phishing_resistent_nennt_fehlende_Rollen()
+    {
+        var m = Werte(Entra(false, Richtlinie(), Staerke(true, ("Alle", false), ("Rollen", Liste([.. Rollen.Keys.Where(k => k != Helpdesk)])))));
+        Assert.Equal(("Ja", "Nein"), (Wert(m, "MfaAdministratoren"), Wert(m, "ResistentAdministratoren")));
+        Assert.Equal(["Nicht erfasst: " + Rollen[Helpdesk]], Texte(m, "ResistentAdministratoren", "Ausnahmen"));
+    }
+
+    // ---- Zugangsdaten von Anwendungen ----
+
+    private static JsonElement MitAnwendungen(string? anwendungen, string grund = "")
+    {
+        var (bereiche, daten) = (new Dictionary<string, Bereichsstand>(), new Dictionary<string, JsonElement>());
+        bereiche["entra-anwendungen"] = new(anwendungen is null ? Bereichsstand.NichtGelesen : Bereichsstand.Gelesen, grund, []);
+        if (anwendungen is not null) daten["entra-anwendungen"] = JsonDocument.Parse($$"""{ "Gezaehlt": 9, "Anwendungen": {{anwendungen}} }""").RootElement;
+        return Mandant.Ergaenze(new("Mandant", "EntraId", bereiche, daten), Rollen).Daten["mandant"];
+    }
+
+    [Fact]
+    public void Geheimnisse_und_lange_Zertifikate_von_Anwendungen()
+    {
+        var m = MitAnwendungen("""
+            [{ "Name": "B", "Geheimnisse": 2, "ZertifikatTage": 181 }, { "Name": "A", "Geheimnisse": 0, "ZertifikatTage": 180 }, { "Name": "A", "Geheimnisse": 1, "ZertifikatTage": null }, { "Name": "A", "Geheimnisse": 1, "ZertifikatTage": null }]
+            """);
+        Assert.Equal(("3", "1"), (Anzahl(m, "Geheimnisse"), Anzahl(m, "LangeZertifikate")));
+        Assert.Equal(["A", "A", "B"], Texte(m, "Geheimnisse", "Namen"));
+        Assert.Equal(["B, 181 Tage"], Texte(m, "LangeZertifikate", "Namen"));
+        Assert.Equal("0", Anzahl(MitAnwendungen("[]"), "Geheimnisse"));
+    }
+
+    [Fact]
+    public void Ohne_das_freiwillige_Recht_bleiben_Anwendungen_offen()
+    {
+        var m = MitAnwendungen(null, "Die Zustimmung zum Recht «Application.Read.All» fehlt. Dieses Recht ist freiwillig");
+        Assert.All(new[] { "Geheimnisse", "LangeZertifikate" }, f => Assert.Contains("Application.Read.All", Anzahl(m, f), StringComparison.Ordinal));
+    }
 }

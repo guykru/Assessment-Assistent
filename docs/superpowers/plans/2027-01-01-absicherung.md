@@ -1,6 +1,6 @@
 # Regeln zur Absicherung, Paket 1: Umsetzungsplan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 14 neue Regeln zu Windows, Domänencontrollern, LAPS und Entra ID.
 
@@ -35,19 +35,19 @@
 **Files:** `sammler/Sammler.ps1`, `sammler/tests/{Attrappen.psm1,Befehle.psd1,Test-Sammler.ps1}`, `tests/sammler-windows.ps1`, `sammler/LIESMICH.txt`
 
 **Produces:** `absicherung.json`:
-`{InDomaene, Domaenencontroller, Smb: {Smb1Erlaubt, Smb1Installiert, ServerSignatur, ClientSignatur}, LmStufe, Firewall: {Domaene, Privat, Oeffentlich}, Laps, Ldap: {Erzwungen, Integritaet, Kanalbindung}, Druckdienst}`. `Laps`: `Active Directory`, `Entra ID`, `Alte Fassung`, `Nicht eingerichtet`. `Ldap` und `Druckdienst` nur auf Domänencontrollern. `Druckdienst`: `Aus`, `Läuft`, `Startet bei Bedarf`, `Fehlt`
+`{InDomaene, Domaenencontroller, SmbServer: {Smb1, Signatur}, Smb1Teil, SmbClient: {Signatur}, LmStufe, Firewall: {Domain, Private, Public}, Laps, Ldap: {Erzwungen, Integritaet, Kanalbindung}, Druckdienst}`. `Laps`: `Active Directory`, `Entra ID`, `Alte Fassung`, `Nicht eingerichtet`. `Ldap` und `Druckdienst` nur auf Domänencontrollern. `Druckdienst`: `Aus`, `Läuft`, `Startet bei Bedarf`, `Fehlt`
 
-- [ ] Tests zuerst: Worker, Server, Domänencontroller, Vorrang der LAPS-Orte, fehlende Befehle je Teil, CLM
-- [ ] `Read-Absicherung`, Leseliste, `Serverbereiche`, beide Sprachmodi grün, Commit
+- [x] Tests zuerst: Worker, Server, Domänencontroller, Vorrang der LAPS-Orte, fehlende Befehle je Teil, CLM
+- [x] `Read-Absicherung`, Leseliste, `Serverbereiche`, beide Sprachmodi grün, Commit
 
 ### Task 2: Regeln ABS
 
 **Files:** `Regeln/Absicherung.cs`, `Bewerter.cs`, `RegelLader.cs`, `Regelbereiche.cs`, `Gruende.cs`, `Akten/Uebersicht.cs`, `Berichte/Berichtsinhalt.cs`, `wwwroot/js/01-grundlagen.js`, `regeln/absicherung/ABS-*.yaml`, `listen/*.yaml`, `anleitungen/absicherung-*.yaml`, `tests/…/AbsicherungTests.cs`
 
-**Produces:** `absicherung/Smb/Smb1` (`Ja`, `Nein`, offen), `absicherung/Firewall/{Aus,Profile}`, `absicherung/Ldap/{Signatur,Bindung}`
+**Produces:** `absicherung/Smb1` (`Ja`, `Nein`, offen), `absicherung/FirewallAus/{Anzahl,Profile}`, `absicherung/LdapSignatur`, `absicherung/Kanalbindung`
 
-- [ ] Tests zuerst: je Regel abweichend, erfüllt, nicht anwendbar, nicht prüfbar; «Review Focus»
-- [ ] Umsetzen, Commit
+- [x] Tests zuerst: je Regel abweichend, erfüllt, nicht anwendbar, nicht prüfbar; «Review Focus»
+- [x] Umsetzen, Commit
 
 ### Task 3: Entra ID
 
@@ -55,8 +55,8 @@
 
 **Produces:** je Richtlinie `Resistent` (bool). `entra-anwendungen.json`: `{Gezaehlt, Anwendungen: [{Name, Geheimnisse, ZertifikatTage}]}`. Abgeleitet: `mandant/ResistentAdministratoren/{Wert,Ausnahmen}`, `mandant/Geheimnisse/{Anzahl,Namen}`, `mandant/LangeZertifikate/{Anzahl,Namen}`
 
-- [ ] Tests zuerst, umsetzen, Commit
+- [x] Tests zuerst, umsetzen, Commit
 
 ### Task 4: Abschluss
 
-- [ ] Demo-Daten, UI-Durchlauf, LIESMICH, README, `docs/ABNAHME.md`, Regelstand, Zählungen in Tests, alle Tests, Pull Request
+- [x] Demo-Daten, UI-Durchlauf, LIESMICH, README, `docs/ABNAHME.md`, Regelstand, Zählungen in Tests, alle Tests, Pull Request

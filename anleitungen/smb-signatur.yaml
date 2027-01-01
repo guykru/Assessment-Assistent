@@ -1,0 +1,87 @@
+id: smb-signatur
+regeln: [ABS-002, ABS-003]
+einleitung: Alle Befehle auf einem betroffenen System in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing-overview
+    stand_der_quelle: 2026-12-18
+  - adresse: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing
+    stand_der_quelle: 2026-12-06
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/smbshare/set-smbserverconfiguration?view=windowsserver2025-ps
+    stand_der_quelle: 2027-01-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/smbshare/set-smbclientconfiguration?view=windowsserver2025-ps
+    stand_der_quelle: 2027-01-01
+schritte:
+  - id: zustand
+    phase: vorbereiten
+    titel: Den heutigen Wert für eingehende Verbindungen ansehen
+    befehl: Get-SmbServerConfiguration | Select-Object RequireSecuritySignature
+    art: liest
+  - id: client
+    phase: vorbereiten
+    titel: Den heutigen Wert für ausgehende Verbindungen ansehen
+    befehl: Get-SmbClientConfiguration | Select-Object RequireSecuritySignature
+    art: liest
+  - id: gegenstellen
+    phase: vorbereiten
+    titel: Zusammenstellen, womit die Systeme über SMB sprechen
+    punkte:
+      - Speichersysteme, auf denen Profile und Freigaben liegen. Beim Hersteller nachlesen, ob sie signieren.
+      - Scanner, Drucker und ältere Geräte, die Dateien auf einen Server ablegen.
+      - Freigaben mit Gastzugriff. Er funktioniert mit verlangter Signatur nicht mehr.
+  - id: eingehend
+    phase: beheben
+    titel: Die Signatur für eingehende Verbindungen verlangen
+    text: Gehört zu ABS-002. Zuerst auf wenigen Systemen.
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die für diese Systeme gilt.
+          - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Lokale Richtlinien > Sicherheitsoptionen» öffnen.
+          - «Microsoft-Netzwerk (Server)» mit «Kommunikation digital signieren (immer)» aktivieren, englisch «Microsoft network server» und «Digitally sign communications (always)».
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-SmbServerConfiguration -RequireSecuritySignature $true
+        art: aendert
+        rueckweg: «Set-SmbServerConfiguration -RequireSecuritySignature $false» ausführen.
+    risiko: Geräte ohne Signatur und Gastzugriffe werden abgewiesen. Zur Wirkung auf die Geschwindigkeit nennt Microsoft keine Zahl, darum auf Dateiservern die Last beobachten.
+    rueckweg: Die Einstellung am selben Ort wieder deaktivieren.
+  - id: ausgehend
+    phase: beheben
+    titel: Die Signatur für ausgehende Verbindungen verlangen
+    text: Gehört zu ABS-003. Zuerst auf einem Worker mit einem Testbenutzer, samt Profil und allen Laufwerken.
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die für diese Systeme gilt.
+          - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Lokale Richtlinien > Sicherheitsoptionen» öffnen.
+          - «Microsoft-Netzwerk (Client)» mit «Kommunikation digital signieren (immer)» aktivieren, englisch «Microsoft network client» und «Digitally sign communications (always)».
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-SmbClientConfiguration -RequireSecuritySignature $true
+        art: aendert
+        rueckweg: «Set-SmbClientConfiguration -RequireSecuritySignature $false» ausführen.
+    risiko: Liegen die Profile auf einem Speichersystem ohne Signatur, lassen sie sich nicht mehr laden.
+    rueckweg: Die Einstellung am selben Ort wieder deaktivieren.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert für eingehende Verbindungen prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
+    befehl: Get-SmbServerConfiguration | Select-Object RequireSecuritySignature
+    art: liest
+    erwartet: «True», wenn ABS-002 gemeldet war.
+  - id: pruefen-client
+    phase: pruefen
+    titel: Den Wert für ausgehende Verbindungen prüfen
+    befehl: Get-SmbClientConfiguration | Select-Object RequireSecuritySignature
+    art: liest
+    erwartet: «True», wenn ABS-003 gemeldet war.
+  - id: freigaben
+    phase: pruefen
+    titel: Die wichtigsten Freigaben mit einem Testbenutzer öffnen
+    erwartet: Profil, Laufwerke und Ablagen funktionieren.
+    folgen:
+      - wenn: «Die kryptografische Signatur ist ungültig» oder der Zugriff wird verweigert
+        dann: Die Gegenstelle signiert nicht. Dort die Signatur einschalten
