@@ -20,7 +20,7 @@ schritte:
     text: Ereignis 2887 zählt sie alle 24 Stunden. Auf jedem Domänencontroller ausführen.
     befehl: Get-WinEvent -LogName 'Directory Service' -FilterXPath "*[System[(EventID=2887)]]" -MaxEvents 5 | Format-List TimeCreated, Message
     art: liest
-    erwartet: Keine Ereignisse. Dann direkt die Signatur verlangen.
+    erwartet: Keine Ereignisse. Das sagt nur etwas, wenn jeder Domänencontroller seit mindestens 24 Stunden läuft. Dann direkt die Signatur verlangen.
   - id: aufzeichnen
     phase: ursache
     titel: Aufzeichnen, welche Geräte nicht signieren

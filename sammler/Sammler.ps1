@@ -70,7 +70,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.23'
+$script:Version = '1.24'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -211,12 +211,14 @@ function Get-Herkunft {
     $r
 }
 
+# Diese Befehle stammen aus Modulen und sehen die Vorgabe «Stop» dieses Skripts nicht, wenn es direkt am Prompt startet.
+# Darum steht sie bei jedem einzeln. Sonst bliebe ein verweigerter Zugriff ohne Meldung und sähe aus wie «aus».
 function Read-Defender {
     $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
     foreach ($teil in 'Einstellungen', 'Zustand') {
         try {
-            if ($teil -eq 'Einstellungen') { $alle = Get-Eigenschaften (Get-MpPreference) @('ComputerID') -Zahlenliste }
-            else { $alle = Get-Eigenschaften (Get-MpComputerStatus) @('ComputerID') }
+            if ($teil -eq 'Einstellungen') { $alle = Get-Eigenschaften (Get-MpPreference -ErrorAction Stop) @('ComputerID') -Zahlenliste }
+            else { $alle = Get-Eigenschaften (Get-MpComputerStatus -ErrorAction Stop) @('ComputerID') }
         }
         catch { $nicht += $teil; $gruende += Get-Grund $_; continue }
         # Defender zeigt Verborgenes als Text «N/A: …». Das ist kein Wert.
@@ -521,12 +523,14 @@ function Read-Absicherung {
             $daten[$teil] = switch ($teil) {
                 'InDomaene' { [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain }
                 'Domaenencontroller' { "$(Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions' 'ProductType')" -eq 'LanmanNT' }
-                'SmbServer' { $s = Get-SmbServerConfiguration; [ordered]@{ Smb1 = [bool]$s.EnableSMB1Protocol; Signatur = [bool]$s.RequireSecuritySignature } }
-                'Smb1Teil' { @(Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='SMB1Protocol'" | Where-Object { $_.InstallState -eq 1 }).Count -gt 0 }
-                'SmbClient' { [ordered]@{ Signatur = [bool](Get-SmbClientConfiguration).RequireSecuritySignature } }
+                'SmbServer' { $s = Get-SmbServerConfiguration -ErrorAction Stop; if (-not $s) { throw 'Leer' }; [ordered]@{ Smb1 = [bool]$s.EnableSMB1Protocol; Signatur = [bool]$s.RequireSecuritySignature } }
+                # Neuere Versionen teilen SMB 1 in Server und Client. Nur der Server nimmt Verbindungen an, der Sammelteil ist auch mit dem Client allein ein.
+                'Smb1Teil' { $f = @(Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='SMB1Protocol' OR Name='SMB1Protocol-Server'"); $nur = @($f | Where-Object { $_.Name -eq 'SMB1Protocol-Server' }); if ($nur.Count) { $f = $nur }
+                    @($f | Where-Object { $_.InstallState -eq 1 }).Count -gt 0 }
+                'SmbClient' { $s = Get-SmbClientConfiguration -ErrorAction Stop; if (-not $s) { throw 'Leer' }; [ordered]@{ Signatur = [bool]$s.RequireSecuritySignature } }
                 'LmStufe' { Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'LmCompatibilityLevel' }
                 # «ActiveStore» ist, was wirklich gilt: Richtlinien und lokale Einstellung zusammen
-                'Firewall' { $f = [ordered]@{}; foreach ($p in @(Get-NetFirewallProfile -PolicyStore ActiveStore)) { $f["$($p.Name)"] = "$($p.Enabled)" -eq 'True' }; if (-not $f.Count) { throw 'KeinProfil' }; $f }
+                'Firewall' { $f = [ordered]@{}; foreach ($p in @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)) { $f["$($p.Name)"] = "$($p.Enabled)" -eq 'True' }; if (-not $f.Count) { throw 'KeinProfil' }; $f }
                 'Laps' { Get-LapsStand }
                 'Ldap' { $ort = 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters'
                     [ordered]@{ Erzwungen = Get-Registrywert $ort 'LDAPServerEnforceIntegrity'; Integritaet = Get-Registrywert $ort 'LDAPServerIntegrity'; Kanalbindung = Get-Registrywert $ort 'LdapEnforceChannelBinding' } }
@@ -569,7 +573,7 @@ function Read-Zertifikate {
 function Read-TeamsEdge {
     $daten = [ordered]@{}; $nicht = @(); $gruende = @(); $anzahl = 0
     # Neues Teams ist ein Paket pro Benutzer. Ohne Administrator wäre die Liste nicht vollständig.
-    try { $daten.Teams = @(Get-AppxPackage -AllUsers -Name MSTeams | ForEach-Object { "$($_.Version)" } | Sort-Object -Unique); $anzahl += $daten.Teams.Count }
+    try { $daten.Teams = @(Get-AppxPackage -AllUsers -Name MSTeams -ErrorAction Stop | ForEach-Object { "$($_.Version)" } | Sort-Object -Unique); $anzahl += $daten.Teams.Count }
     catch { $nicht += 'Teams'; $gruende += 'Teams: ' + (Get-Grund $_) }
     $pfad = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; $edge = [ordered]@{}
     try {
@@ -611,7 +615,7 @@ function Read-Ballast {
     catch { $nicht += 'Dienste'; $gruende += 'Dienste: ' + (Get-Grund $_) }
     # Eigene Aufgaben ausserhalb von «\Microsoft\» nennen oft Personen und Firmen und werden nicht gelesen
     try {
-        $daten.Aufgaben = @(Get-ScheduledTask -TaskPath '\Microsoft\*' | Where-Object { "$($_.State)" -ne 'Disabled' } | ForEach-Object { Get-Bereinigt "$($_.TaskName)" } | Sort-Object -Unique)
+        $daten.Aufgaben = @(Get-ScheduledTask -TaskPath '\Microsoft\*' -ErrorAction Stop | Where-Object { "$($_.State)" -ne 'Disabled' } | ForEach-Object { Get-Bereinigt "$($_.TaskName)" } | Sort-Object -Unique)
         $anzahl += $daten.Aufgaben.Count
     }
     catch { $nicht += 'Aufgaben'; $gruende += 'Aufgaben: ' + (Get-Grund $_) }
@@ -1160,15 +1164,15 @@ function Get-FreierName([string]$Zielordner, [string]$Name, [datetime]$Zeit, [st
 function Write-Paket([string]$Zielordner, [string]$System, [datetime]$Zeit, [string]$Bericht) {
     $wurzel = (Get-Item -LiteralPath $script:Arbeit).FullName
     $summen = foreach ($d in @(Get-ChildItem -LiteralPath $wurzel -Recurse -File)) {
-        (Get-FileHash -LiteralPath $d.FullName -Algorithm SHA256).Hash + '  ' + ($d.FullName.Substring($wurzel.Length + 1) -replace '\\', '/')
+        (Get-FileHash -LiteralPath $d.FullName -Algorithm SHA256 -ErrorAction Stop).Hash + '  ' + ($d.FullName.Substring($wurzel.Length + 1) -replace '\\', '/')
     }
     Write-Datei 'pruefsummen.txt' $summen
     $zip = Get-FreierName $Zielordner $System $Zeit 'zip'
     # Eckige Klammern im Ordnernamen wären hier sonst Platzhalter: Das ZIP bliebe leer oder käme in einen anderen Ordner
-    Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath $wurzel | ForEach-Object { $_.FullName }) -DestinationPath ($zip -replace '([\[\]`])', '`$1')
+    Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath $wurzel | ForEach-Object { $_.FullName }) -DestinationPath ($zip -replace '([\[\]`])', '`$1') -ErrorAction Stop
     # Ab hier liegt das ZIP im Zielordner. Was jetzt noch scheitert, darf es nicht verschweigen.
     $r = @{ Zip = $zip; Sha256 = ''; Testbericht = ''; Hinweis = '' }
-    try { $r.Sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash } catch { $r.Hinweis = "Die Prüfsumme des ZIP liess sich nicht berechnen: $(Get-Grund $_). " }
+    try { $r.Sha256 = (Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash } catch { $r.Hinweis = "Die Prüfsumme des ZIP liess sich nicht berechnen: $(Get-Grund $_). " }
     try {
         $text = Get-FreierName $Zielordner 'Testbericht' $Zeit 'txt'
         Set-Content -LiteralPath $text -Value $Bericht -Encoding UTF8
@@ -1968,18 +1972,21 @@ function Read-CitrixVerbindungen([string]$Basis, $Kennt, [string]$Ab, $Gruppen) 
     if ($gezaehlt -and -not ($fehler.Zeilen.Count + $anmeldungen.Zeilen.Count)) { $r.Grund = 'Keine Tageswerte zu Verbindungen gespeichert'; return $r }
 
     # Gruppen, die es nicht mehr gibt, bleiben ohne Namen: Es könnten persönliche Arbeitsplätze sein
-    $summen = @{}; $gesamt = 0; $zeiten = @()
+    $summen = @{}; $gesamt = 0; $zeiten = @(); $unklar = 0
     foreach ($z in @($fehler.Zeilen) + @($anmeldungen.Zeilen | Where-Object { $gezaehlt })) {
         $g = $Gruppen["$($z.DesktopGroupId)"]; if (-not $g) { $g = @{ Art = 'Unbekannt'; Name = '' } }
         $schluessel = "$($g.Art) $($g.Name)"
         if (-not $summen.ContainsKey($schluessel)) { $summen[$schluessel] = @{ Art = $g.Art; Name = $g.Name; Anmeldungen = 0; Fehler = @{} } }
         $s = $summen[$schluessel]; $tag = $null; if ($z.SummaryDate) { $tag = [datetime]$z.SummaryDate; $zeiten += $tag }
         if ($null -ne $z.TotalLogOnCount) { if ($z.TotalLogOnCount -gt 0) { $s.Anmeldungen += $z.TotalLogOnCount; $gesamt += $z.TotalLogOnCount }; continue }
-        if ("$($z.FailureCategory)" -notin '1', 'Connection' -or -not ($z.FailureCount -gt 0) -or "$($z.FailureCode)" -notmatch '^\d{1,6}$') { continue }
+        if ("$($z.FailureCategory)" -in '2', 'Machine' -or ($null -ne $z.FailureCount -and -not ($z.FailureCount -gt 0))) { continue }
+        # Was sich nicht zuordnen lässt, darf nicht still fehlen: Der Anteil sähe sonst besser aus, als er ist
+        if ("$($z.FailureCategory)" -notin '1', 'Connection' -or $null -eq $z.FailureCount -or "$($z.FailureCode)" -notmatch '^\d{1,6}$') { $unklar++; continue }
         $code = [int]$z.FailureCode
         if (-not $s.Fehler.ContainsKey($code)) { $s.Fehler[$code] = @{ Anzahl = 0; Letztes = $null } }
         $f = $s.Fehler[$code]; $f.Anzahl += $z.FailureCount; if ($tag -and (-not $f.Letztes -or $tag -gt $f.Letztes)) { $f.Letztes = $tag }
     }
+    if ($unklar) { $r.Grund = "Gescheiterte Verbindungen: $unklar Zeilen von Citrix nicht verständlich"; return $r }
     $zeilen = @(foreach ($schluessel in @($summen.Keys | Sort-Object)) {
             $s = $summen[$schluessel]; $z = [ordered]@{ Art = $s.Art }; if ($s.Name) { $z.Gruppe = $s.Name }
             $z.Anmeldungen = $(if ($gezaehlt) { $s.Anmeldungen })
@@ -2808,7 +2815,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
         if ($Auftrag.Systeme.Count) { Get-Zielliste $Auftrag.Systeme }
         if (-not $Auftrag -or $Auftrag.Gruppenrichtlinien) { @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Nur Name und Kennung der Richtlinien, die etwas zu Defender oder FSLogix setzen, und welche Werte. Die App nennt damit, welche Richtlinie eine Einstellung setzt'; Quellen = 'Get-GPO', 'Get-GPRegistryValue', 'Registry.xml in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
-        if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und gescheiterte Verbindungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
+        if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und gescheiterte Verbindungen der letzten 30 Tage. Namen der Bereitstellungsgruppen, keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
         if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
         return
     }

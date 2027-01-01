@@ -32,6 +32,9 @@ public static class Mandant
         };
     }
 
+    /// <summary>Das Ergebnis hängt davon ab, welche Rollen als Rollen mit hohen Rechten gelten.</summary>
+    public static bool NutztRollen(Regel regel) => regel.Pruefung?.Pfade[0].Split('/') is [Bereich, "MfaAdministratoren" or "ResistentAdministratoren" or "Synchronisiert" or "Gaeste" or "Anwendungen", ..];
+
     /// <summary>Solche Regeln nennen Ausnahmen von Richtlinien statt Konten, auch wenn sie erfüllt sind.</summary>
     public static bool NenntAusnahmen(Regel regel) => regel.Einzelheiten?.EndsWith("/Ausnahmen", StringComparison.Ordinal) == true;
 

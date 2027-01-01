@@ -58,9 +58,16 @@ schritte:
     art: aendert
     risiko: Das System kann danach auch selbst keine Geräte mehr über SMB 1 erreichen. Der Neustart unterbricht die Arbeit.
     rueckweg: «Enable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol» ausführen und neu starten.
+  - id: dienst
+    phase: pruefen
+    titel: Prüfen, ob das System SMB 1 noch annimmt
+    befehl: Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol
+    art: liest
+    erwartet: «False». Damit ist der Befund behoben.
   - id: pruefen
     phase: pruefen
-    titel: Den Zustand nach dem Neustart prüfen
+    titel: Falls der Teil von Windows entfernt ist, den Zustand nach dem Neustart prüfen
+    text: Ist er noch installiert, steht hier «Enabled». Das ist kein Fehler, solange das System SMB 1 nicht annimmt.
     befehl: Get-WindowsOptionalFeature -Online -FeatureName SMB1Protocol | Select-Object State
     art: liest
     erwartet: «Disabled» oder «DisabledWithPayloadRemoved».

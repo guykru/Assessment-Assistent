@@ -116,6 +116,7 @@ Set-Lage
 
 function whoami { if ($script:lage.Admin) { 'Mandatory Label\High S-1-16-12288' } else { 'Mandatory Label\Medium S-1-16-8192' } }
 function Get-MpPreference { [CmdletBinding()] param()
+    if ($script:lage.Weich) { $PSCmdlet.WriteError((Get-Weich)); return }
     if ($script:lage.DefenderAus) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'HRESULT 0x800106ba' 'NotSpecified' (New-Ausnahme 'aus auf GEHEIM' 0))) }
     $pfade = @('C:\Users\erika.muster\Werkzeug'); if (-not $script:lage.Admin) { $pfade = @('N/A: Must be an administrator to view exclusions') }
     $ordner = 'C:\Windows'; if ($script:lage.OrdnerVerborgen) { $ordner = 'N/A: Controlled folder access is disabled' }
@@ -150,8 +151,9 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
         return 'KB5055526', 'KB5049983', 'File 1' | ForEach-Object { New-Objekt @{ HotFixID = $_; InstalledBy = 'GEHEIMDOM\erika.muster' } }
     }
     if ($ClassName -eq 'Win32_OptionalFeature') {
-        if ($Filter -ne "Name='SMB1Protocol'") { throw 'falsche Abfrage' }
-        $script:smb1fragen++; return New-Objekt @{ Name = 'SMB1Protocol'; InstallState = [uint32]$(if ($script:lage.Smb1Teil) { 1 } else { 2 }) }
+        if ($Filter -ne "Name='SMB1Protocol' OR Name='SMB1Protocol-Server'") { throw 'falsche Abfrage' }
+        $script:smb1fragen++; $teile = @(New-Objekt @{ Name = 'SMB1Protocol'; InstallState = [uint32]$(if ($script:lage.Smb1Teil) { 1 } else { 2 }) })
+        if ($null -ne $script:lage.Smb1Server) { $teile += New-Objekt @{ Name = 'SMB1Protocol-Server'; InstallState = [uint32]$(if ($script:lage.Smb1Server) { 1 } else { 2 }) } }; return $teile
     }
     if ($ClassName -eq 'Win32_Service' -and $Filter) {
         if ($Filter -ne "Name='Spooler'") { throw 'falsche Abfrage' }
@@ -177,16 +179,22 @@ function Get-CimInstance { [CmdletBinding()] param($ClassName, $Namespace, $Filt
 
 $script:smb1fragen = 0
 function Get-Smb1fragen { $n = $script:smb1fragen; $script:smb1fragen = 0; $n }
+# Wie die Befehle von Windows aus Modulen: meldet «Zugriff verweigert», ohne selbst abzubrechen
+function Get-Weich { New-Fehler 'Windows System Error 5' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')) }
 function Get-SmbServerConfiguration { [CmdletBinding()] param()
+    if ($script:lage.Weich) { $PSCmdlet.WriteError((Get-Weich)); return }
+    if ($script:lage.SmbLeer) { return }
     if ($script:lage.SmbFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
     New-Objekt @{ EnableSMB1Protocol = [bool]$script:lage.Smb1; RequireSecuritySignature = [bool]$script:lage.Signatur; ServerHidden = 'GEHEIM' } }
-function Get-SmbClientConfiguration { [CmdletBinding()] param() New-Objekt @{ RequireSecuritySignature = [bool]$script:lage.Signatur; EnableSecuritySignature = $true } }
+function Get-SmbClientConfiguration { [CmdletBinding()] param() if ($script:lage.Weich) { $PSCmdlet.WriteError((Get-Weich)); return }; New-Objekt @{ RequireSecuritySignature = [bool]$script:lage.Signatur; EnableSecuritySignature = $true } }
 function Get-NetFirewallProfile { [CmdletBinding()] param($PolicyStore)
     if ($PolicyStore -ne 'ActiveStore') { throw 'falscher Speicher' }
+    if ($script:lage.Weich) { $PSCmdlet.WriteError((Get-Weich)); return }
     if ($script:lage.FirewallFehlt) { $PSCmdlet.ThrowTerminatingError((New-Fehler 'x' 'PermissionDenied' ([UnauthorizedAccessException]::new('GEHEIM')))) }
     'Domain', 'Private', 'Public' | ForEach-Object { New-Objekt @{ Name = $_; Enabled = $(if ($script:lage.FirewallAus -contains $_) { 'False' } else { 'True' }); LogFileName = 'GEHEIM' } } }
 
 function Get-ScheduledTask { [CmdletBinding()] param($TaskPath, $TaskName)
+    if ($script:lage.Weich) { $PSCmdlet.WriteError((Get-Weich)); return }
     $alle = @(@('\Microsoft\Windows\Defrag\', 'ScheduledDefrag', 'Ready'), @('\Microsoft\Windows\Maps\', 'MapsToastTask', 'Disabled'), @('\Microsoft\Windows\Shell\', 'IndexerAutomaticMaintenance', 'Running'),
         @('\', 'Update-S-1-5-21-1-2-3-1105', 'Ready'), @('\Beispiel\', 'Lohnliste erika.muster', 'Ready'))
     foreach ($a in $alle) { if ($a[0] -like $TaskPath) { New-Objekt @{ TaskPath = $a[0]; TaskName = $a[1]; State = $a[2]; Author = 'GEHEIMDOM\erika.muster' } } } }
@@ -676,7 +684,7 @@ function Get-Citrixdaten([string]$Menge, $c) {
         }
         # Je Gruppe eine eigene, eine persönliche und eine, die es nicht mehr gibt
         'FailureLogSummaries' { if (-not $c.OhneFehler) {
-            $art = @(0, 1, 2); if ($c.AlsText) { $art = 'Unknown', 'Connection', 'Machine' }
+            $art = @(0, 1, 2); if ($c.AlsText) { $art = 'Unknown', 'Connection', 'Machine' }; if ($c.Unklar) { $c.Unklar }
             @{ SummaryDate = (Get-Citrixzeit 3 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[1]; FailureCode = 100; FailureCount = 7 }
             @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[1]; FailureCode = 100; FailureCount = 5 }
             @{ SummaryDate = (Get-Citrixzeit 2 '00:00:00'); DesktopGroupId = $script:g[1]; FailureCategory = $art[1]; FailureCode = 26; FailureCount = 2 }

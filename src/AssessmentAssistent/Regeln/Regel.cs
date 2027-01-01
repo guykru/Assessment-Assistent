@@ -112,7 +112,7 @@ internal sealed class TextOderListe : JsonConverter<IReadOnlyList<string>>
 public static class Herstellerseite
 {
     // «example.com» ist für Beispiele reserviert und gehört niemandem. Die Regeln der Demo nutzen es.
-    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "www.citrix.com", "example.com",
+    private static readonly string[] Erlaubt = ["learn.microsoft.com", "support.microsoft.com", "support.citrix.com", "docs.citrix.com", "developer-docs.citrix.com", "www.citrix.com", "example.com",
         // Quellen zu bekannten Sicherheitslücken, wie in listen/programme.yaml
         "msrc.microsoft.com", "devblogs.microsoft.com", "issues.chromium.org", "www.adobe.com", "chromereleases.googleblog.com", "www.mozilla.org", "helpx.adobe.com", "www.7-zip.org", "github.com", "notepad-plus-plus.org", "www.videolan.org",
         "www.chiark.greenend.org.uk", "www.oracle.com", "www.teamviewer.com", "www.cve.org"];

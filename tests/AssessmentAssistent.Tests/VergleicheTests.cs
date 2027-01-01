@@ -46,9 +46,11 @@ public sealed class AssessmentvergleichTests
         Assert.Equal((Vergleichsstand.NichtVergleichbar, "Heute nicht prüfbar", "nicht prüfbar"), (z.Stand, z.Grund, z.Heute));
         Assert.Equal((Vergleichsstand.NichtVergleichbar, "Keines der damals betroffenen Systeme ist heute gelesen"), (Zeile(B(r, "-W1", "+W2"), B(r, "+W2", "?W1")) is var x ? (x.Stand, x.Grund) : default));
         z = Zeile(B(r, "-W1", "-W2"), B(r, "+w1"));
-        Assert.Equal((Vergleichsstand.Behoben, "Ein damals betroffenes System ist heute nicht gelesen"), (z.Stand, z.Hinweis));
+        Assert.Equal((Vergleichsstand.NichtVergleichbar, "Ein damals betroffenes System ist heute nicht gelesen"), (z.Stand, z.Grund));
         z = Zeile(B(r, "-W1", "-W2", "-W3"), B(r, "+W1"));
-        Assert.Equal((Vergleichsstand.Behoben, "2 damals betroffene Systeme sind heute nicht gelesen"), (z.Stand, z.Hinweis));
+        Assert.Equal((Vergleichsstand.NichtVergleichbar, "2 damals betroffene Systeme sind heute nicht gelesen"), (z.Stand, z.Grund));
+        // Ein System, das damals schon in Ordnung war, darf fehlen
+        Assert.Equal(Vergleichsstand.Behoben, Zeile(B(r, "-W1", "+W2"), B(r, "+W1")).Stand);
     }
 
     [Fact]
@@ -98,6 +100,31 @@ public sealed class AssessmentvergleichTests
         Befund[] damals = [B(ereignis, "+W1"), B(Regel("DEF-001"), "+W1")], heute = [B(ereignis, "-W1"), B(Regel("DEF-001"), "-W1")];
         Assert.Equal([("DEF-001", Vergleichsstand.Neu), ("EVT-001", Vergleichsstand.NichtVergleichbar)], Bild(damals, heute, Gleich with { MindestensAnzahl = 5 }).Zeilen.Select(z => (z.RegelId, z.Stand)).Order());
         Assert.All(Bild(damals, heute, Gleich with { WarnfristTage = 1 }).Zeilen, z => Assert.Equal(Vergleichsstand.Neu, z.Stand));
+    }
+
+    [Fact]
+    public void Eine_neue_Ausnahme_behebt_nichts()
+    {
+        var r = Regel("EVT-001", "ereignis") with { Pruefung = null, Ereignis = new([new("Beispiel", 1)], true, Zaehlweise.Summe, null) };
+        Regelsatz Satz(params Ausnahme[] a) => new("1", [r], []) { Ausnahmen = a };
+        Ausnahme Ausnahme(int id, string code = "0x1") => new("AUS-900", new("Beispiel", id), code, null, null, "https://example.com/a", new(2026, 12, 26));
+        string? Beiwerk(Regelsatz s) => Assert.Single(Bewerter.Bewerte(s, [], new())).Beiwerk;
+        Assert.Null(Beiwerk(Satz()));
+        Assert.Null(Beiwerk(Satz(Ausnahme(2)))); // betrifft die Regel nicht
+        Assert.NotNull(Beiwerk(Satz(Ausnahme(1))));
+        Assert.NotEqual(Beiwerk(Satz(Ausnahme(1))), Beiwerk(Satz(Ausnahme(1, "0x2"))));
+        Assert.Equal(Beiwerk(Satz(Ausnahme(1))), Beiwerk(Satz(Ausnahme(1) with { GeprueftAm = new(2027, 1, 1) })));
+
+        var heute = B(r, "+W1");
+        var z = Zeile(B(r, "-W1"), heute with { Ergebnis = heute.Ergebnis with { Beiwerk = "X" } });
+        Assert.Equal((Vergleichsstand.NichtVergleichbar, "Die Regel prüft heute anders als damals"), (z.Stand, z.Grund));
+    }
+
+    [Fact]
+    public void Die_Liste_der_Rollen_gehoert_zur_Pruefung_wo_sie_zaehlt()
+    {
+        var satz = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")) with { HoheRollen = new Dictionary<string, string> { ["a"] = "Rolle" } };
+        Assert.Equal(["ENT-002", "ENT-008", "ENT-009", "ENT-016", "ENT-020"], Bewerter.Bewerte(satz, [], new()).Where(e => e.Regel.Bereich == "entra" && e.Beiwerk is not null).Select(e => e.Regel.Id).Order());
     }
 
     [Fact]
@@ -154,6 +181,10 @@ public sealed class VergleicheTests : IDisposable
     [InlineData("Muster", "Muster Bau AG", false)]
     [InlineData("Muster AG", "Muster GmbH", false)]
     [InlineData("2025", "2026", false)]
+    [InlineData("Standort 1", "Standort 2", false)]
+    [InlineData("Muster AG 1", "Muster AG 2", false)]
+    [InlineData("Standort 1", "Standort 1 (2026-12-01)", true)]
+    [InlineData("Muster AG 31.12.2026", "Muster AG 2025-11", true)]
     public void Aehnlicher_Name(string a, string b, bool gleich)
     {
         Assert.Equal(gleich, Vergleiche.GleicherKunde(a, b));

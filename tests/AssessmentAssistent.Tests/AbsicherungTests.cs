@@ -73,6 +73,18 @@ public sealed class AbsicherungTests
         Assert.Equal(Status.NichtAnwendbar, Auf(6, Mitglied(stand), "10.0.14393.1").Status);
     }
 
+    [Theory]
+    [InlineData("false", Status.NichtPruefbar)]
+    [InlineData("true", Status.Erfuellt)]
+    [InlineData("null", Status.Erfuellt)] // Mitgliedschaft nicht gelesen: kein Anlass zum Zweifel
+    public void Laps_in_Entra_ID_braucht_ein_Geraet_in_Entra_ID(string inEntra, Status erwartet)
+    {
+        var daten = Daten(Mitglied("Entra ID"), "10.0.20348.1").Replace("\"Windows\":", $"\"Geraet\": {{ \"InEntra\": {inEntra} }}, \"Windows\":");
+        var e = Pruefe(6, Server("SRV-01", daten));
+        Assert.Equal(erwartet, e.Status);
+        if (erwartet == Status.NichtPruefbar) Assert.Equal(Absicherung.NichtInEntra, e.Grund);
+    }
+
     [Fact]
     public void Laps_gilt_nicht_fuer_Worker_und_nicht_ohne_Domaene()
     {

@@ -3,6 +3,8 @@ regeln: [ABS-002, ABS-003]
 einleitung: Alle Befehle auf einem betroffenen System in PowerShell als Administrator ausführen.
 hersteller: Microsoft
 quellen:
+  - adresse: https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows-server-2025
+    stand_der_quelle: 2026-12-16
   - adresse: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing-overview
     stand_der_quelle: 2026-12-18
   - adresse: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing

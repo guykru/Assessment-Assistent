@@ -22,5 +22,5 @@ schwere: tief
 begruendung: 'Das alte Microsoft LAPS ist abgekündigt. Windows LAPS ist in Windows enthalten und kann Kennwörter verschlüsselt ablegen.'
 massnahme: 'Auf Windows LAPS wechseln und danach die alte Erweiterung entfernen.'
 aufwand: mittel
-quelle: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-scenarios-migration
-stand_der_quelle: 2026-12-27
+quelle: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-overview
+stand_der_quelle: 2026-12-18

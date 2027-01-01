@@ -10,8 +10,8 @@ anzeige:
   werte: { 'True': ja, 'False': nein }
   soll: ja
 schwere: mittel
-begruendung: 'Ohne Signatur lassen sich Daten auf dem Weg verändern und Anmeldungen an dieses System weiterleiten (Relay).'
+begruendung: 'Ohne Signatur lassen sich Daten auf dem Weg verändern und Anmeldungen an dieses System weiterleiten (Relay). Microsoft verlangt die Signatur in den Vorgaben für Windows Server 2025, ab Werk ist sie meist aus.'
 massnahme: 'Die Signatur für eingehende Verbindungen per Gruppenrichtlinie verlangen. Zuerst mit wenigen Systemen und alten Geräten prüfen.'
 aufwand: mittel
-quelle: https://learn.microsoft.com/en-us/windows-server/storage/file-server/smb-signing-overview
-stand_der_quelle: 2026-12-18
+quelle: https://learn.microsoft.com/en-us/azure/governance/policy/samples/guest-configuration-baseline-windows-server-2025
+stand_der_quelle: 2026-12-16

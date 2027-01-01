@@ -1,12 +1,12 @@
 id: ABS-001
-titel: Veraltetes Protokoll SMB 1 ist eingeschaltet
+titel: System nimmt das veraltete Protokoll SMB 1 an
 bereich: absicherung
 gilt_fuer: [citrix-worker, server]
 pfad: absicherung/Smb1
 vergleich: gleich
 sollwert: "Nein"
 anzeige:
-  name: SMB 1 eingeschaltet
+  name: Nimmt Verbindungen über SMB 1 an
 schwere: hoch
 begruendung: 'SMB 1 kennt die Schutzfunktionen der neueren Versionen nicht. Microsoft rät, es abzuschalten, und installiert es auf neuen Systemen nicht mehr.'
 massnahme: 'Zuerst aufzeichnen, welche Geräte noch SMB 1 nutzen, danach SMB 1 auf dem System ausschalten.'

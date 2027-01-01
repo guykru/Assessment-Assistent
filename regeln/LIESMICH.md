@@ -50,11 +50,12 @@ Weitere Grenzen:
 - SYS-005 gilt nur bei fester Grösse der Auslagerungsdatei. Eine von Windows verwaltete Datei wächst.
 - VRB-001 bis 006 lesen Zahlen, die die App aus dem Bereich `verbindung` rechnet, siehe `Regeln/Verbindungen.cs`. Ein nicht geprüftes Ziel ergibt «nicht prüfbar», nie einen Befund. Kennt das DNS einen Namen nicht, andere aber schon, gilt das Ziel als nicht erreichbar. ZIP von Sammlern vor 1.18 ergeben «nicht prüfbar».
 - VRB-005 nutzt einen Erfahrungswert von fleXunite: ab 5 ms bis zur Verbindung. Microsoft nennt die Nähe zum Speicher als wichtigsten Punkt, aber keine Zahl.
-- CTX-001 und CTX-002 lesen Werte, die die App aus dem Bereich `citrix` ableitet, siehe `Regeln/Verbindungsfehler.cs`. Abbrüche durch Benutzer zählen nicht, unter 100 Verbindungen ist CTX-001 «nicht prüfbar». Citrix zählt Wiederverbindungen nicht als Anmeldung, der Anteil ist eine Näherung. ZIP von Sammlern vor 1.23 ergeben «nicht prüfbar».
+- CTX-001 und CTX-002 lesen Werte, die die App aus dem Bereich `citrix` ableitet, siehe `Regeln/Verbindungsfehler.cs`. Abbrüche durch Benutzer zählen nicht, unter 100 Verbindungen ist CTX-001 «nicht prüfbar». Citrix zählt Wiederverbindungen nicht als Anmeldung, der Anteil ist eine Näherung. Verbindungen ohne freie Maschine oder Lizenz zählen in beiden Regeln, denn sie fragen Verschiedenes: wie oft es scheitert und ob es an der Kapazität liegt. Beide stehen in derselben Aufgabe. ZIP von Sammlern vor 1.23 ergeben «nicht prüfbar».
 - ABS-001, 005, 010 und 011 lesen Werte, die die App aus dem Bereich `absicherung` ableitet, siehe `Regeln/Absicherung.cs`. ZIP von Sammlern vor 1.22 ergeben «nicht prüfbar».
-- ABS-001 meldet SMB 1 nur, wenn der Dienst es annimmt und der Teil von Windows installiert ist. Den Teil für ausgehende Verbindungen allein meldet sie nicht.
-- ABS-002 und ABS-003: Microsofts Vorgaben für Windows Server 2025 verlangen beides. Ältere Versionen verlangen die Signatur ab Werk nur auf Domänencontrollern, darum fällt fast jede Umgebung auf.
+- ABS-001 meldet SMB 1 nur, wenn der Dienst es annimmt und der Teil von Windows installiert ist. Den Teil für ausgehende Verbindungen allein meldet sie nicht. Ab Sammler 1.24 zählt dafür, wo vorhanden, der Unterteil «SMB1Protocol-Server» (**offen**, auf echtem System prüfen).
+- ABS-002, ABS-003 und ABS-012: Sollwert aus Microsofts Vorgaben für Windows Server 2025, hier auch auf ältere Versionen angewendet. Die Seite zur NTLM-Stufe empfiehlt für alle Systeme nur Stufe 3. Ältere Versionen verlangen die Signatur ab Werk nur auf Domänencontrollern, darum fällt fast jede Umgebung auf.
 - ABS-005 erkennt keine Firewall anderer Hersteller. Solche Systeme als Ausnahme festhalten.
+- ABS-006 und ABS-007 sind «nicht prüfbar», wenn LAPS das Kennwort in Entra ID ablegen soll, das System dort aber nicht bekannt ist.
 - ABS-006 und ABS-007 gelten nur für Server in der Domäne ab Windows Server 2019, ohne Domänencontroller. Worker fehlen: Was für Worker aus einem Image gilt, sagt Microsoft nicht. Eine andere Kennwortverwaltung erkennt der Sammler nicht.
 - ABS-010 und ABS-011: Fehlt auf Windows Server 2025 der Eintrag, sind sie «nicht prüfbar». Microsoft nennt dort je nach Entstehung des Domänencontrollers einen anderen Standard.
 - ABS-011 genügt «When supported». Microsofts Vorgaben nennen «Always» als Ziel, die Anleitung sagt es.
@@ -87,7 +88,7 @@ Weitere Grenzen:
 ```yaml
 id: FSL-001
 titel: Kurzer Titel der Regel
-bereich: fslogix            # fslogix | defender | version | zustand | verbindung | absicherung | ereignis | ad | entra
+bereich: fslogix            # fslogix | defender | version | zustand | verbindung | absicherung | citrix | ereignis | ad | entra
 gilt_fuer: citrix-worker    # citrix-worker | server | verwaltungsserver | entra-id
 pfad: fslogix/HKLM\SOFTWARE\FSLogix\Profiles/Enabled
 vergleich: gleich           # gleich | mindestens | hoechstens | enthaelt | fehlt | anzahl | fehlt_muster | nur_muster | enthaelt_muster

@@ -13,7 +13,8 @@ Vor dem Start
 
 Starten
   Sammler-starten.cmd doppelklicken. Mit «Als Administrator ausführen» werden auch
-  die Ausschlüsse von Defender und die Version von Teams lesbar.
+  die Ausschlüsse von Defender, die Version von Teams und die Absicherung von Windows
+  (SMB, Firewall) vollständig lesbar.
 
   Auf einem Citrix-Worker:     Modus «Citrix-Worker»
   Auf einem Server mit der
@@ -120,7 +121,8 @@ Entra ID, lesen
 Entra ID, Zustimmung wieder entfernen
   Sie bleibt im Mandanten, bis Sie sie entfernen: Microsoft Entra Admin Center,
   «Unternehmensanwendungen», «Microsoft Graph Command Line Tools», «Berechtigungen». Dort
-  bei allen drei Rechten «Berechtigung widerrufen» wählen. Nutzen Ihre eigenen Skripte
+  bei jedem dieser Rechte «Berechtigung widerrufen» wählen, auch beim freiwilligen
+  «Application.Read.All». Nutzen Ihre eigenen Skripte
   dieselben Rechte, brauchen sie danach eine neue Zustimmung.
 
 Ohne Fenster
@@ -213,7 +215,7 @@ Nicht im ZIP
   keine Ordner- und Dateinamen. Von Add-ins für Outlook stehen Name, Dateiname, Version und
   Hersteller im ZIP, nie der Pfad. Von Zertifikaten steht nur der öffentliche Teil
   im ZIP, nie ein Schlüssel. Namen von Servern, Freigaben, Programmen, Zertifikaten,
-  Diensten und Gruppenrichtlinien sind enthalten. Ausschlüsse von Defender und
+  Diensten, Bereitstellungsgruppen von Citrix und Gruppenrichtlinien sind enthalten. Ausschlüsse von Defender und
   Pfade in den Einstellungen stehen so da, wie sie eingestellt sind. Ersetzt werden darin nur
   Ordner unter «Users» und Ihr eigenes Konto. Nennt ein solcher Eintrag eine Person oder ein
   Dokument, steht der Name im ZIP. Bitte schauen Sie das ZIP vor der Weitergabe durch.

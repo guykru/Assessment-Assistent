@@ -55,7 +55,7 @@ public static class Assessmentvergleich
         if (Offen(alt) is { } damals) return Nicht("Damals " + damals);
         if (Offen(neu) is { } heute) return Nicht("Heute " + heute);
 
-        var anders = Pruefweise(alt.Regel) != Pruefweise(neu.Regel) || andereSchwellen && neu.Regel.Ereignis is { AbEinem: false };
+        var anders = Pruefweise(alt) != Pruefweise(neu) || andereSchwellen && neu.Regel.Ereignis is { AbEinem: false };
         if (alt.Status == neu.Status) return (Vergleichsstand.Unveraendert, "", anders ? AnderePruefung : "");
         if (anders) return Nicht(AnderePruefung);
         var (stand, betroffen, andere) = neu.Status == Status.Abweichend ? (Vergleichsstand.Neu, neu, alt) : (Vergleichsstand.Behoben, alt, neu);
@@ -67,13 +67,10 @@ public static class Assessmentvergleich
         var fehlen = systeme.Count(s => !gelesen.Contains(s));
         var neuer = stand == Vergleichsstand.Neu;
         if (fehlen == systeme.Length) return Nicht(neuer ? "Keines der heute betroffenen Systeme war damals gelesen" : "Keines der damals betroffenen Systeme ist heute gelesen");
-        return (stand, "", fehlen == 0 ? "" : (neuer, fehlen) switch
-        {
-            (true, 1) => "Ein heute betroffenes System war damals nicht gelesen",
-            (true, _) => $"{fehlen} heute betroffene Systeme waren damals nicht gelesen",
-            (false, 1) => "Ein damals betroffenes System ist heute nicht gelesen",
-            _ => $"{fehlen} damals betroffene Systeme sind heute nicht gelesen",
-        });
+        if (fehlen == 0) return (stand, "", "");
+        // Ein ausgeschalteter Worker kann noch immer abweichen: «Behoben» gilt erst, wenn jedes damals betroffene System heute erfüllt
+        if (!neuer) return Nicht(fehlen == 1 ? "Ein damals betroffenes System ist heute nicht gelesen" : $"{fehlen} damals betroffene Systeme sind heute nicht gelesen");
+        return (stand, "", fehlen == 1 ? "Ein heute betroffenes System war damals nicht gelesen" : $"{fehlen} heute betroffene Systeme waren damals nicht gelesen");
     }
 
     private static string? Offen(Ergebnis e) => e.Status switch { Status.NichtPruefbar => "nicht prüfbar", Status.NichtAnwendbar => "nicht anwendbar", _ => null };
@@ -90,6 +87,6 @@ public static class Assessmentvergleich
         var e => Offen(e)!,
     };
 
-    /// <summary>Was die Regel prüft, ohne Texte, Quelle und Schwere.</summary>
-    private static string Pruefweise(Regel r) => JsonSerializer.Serialize(new { r.Pruefung, r.NurWenn, r.Standardwert, r.Ereignis, r.Programm });
+    /// <summary>Was die Regel prüft, samt Ausnahmen und Rollen, ohne Texte, Quelle und Schwere.</summary>
+    private static string Pruefweise(Ergebnis e) => JsonSerializer.Serialize(new { e.Regel.Pruefung, e.Regel.NurWenn, e.Regel.Standardwert, e.Regel.Ereignis, e.Regel.Programm, e.Beiwerk });
 }

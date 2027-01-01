@@ -77,7 +77,7 @@ Die App zeigt im Reiter zum Betrieb: Anzahl, Anteil an allen Verbindungen, häuf
 ## 5. Paket 3: Vergleich mit dem letzten Assessment
 
 - In der Akte wählt der Berater eine frühere Akte zum Vergleich. Die App schlägt Akten mit gleichem Kundennamen vor.
-- Je Regel ein Ergebnis: **neu**, **behoben**, **unverändert**, **nicht vergleichbar**. Nicht vergleichbar ist eine Regel, die es früher nicht gab oder die auf einer Seite nicht prüfbar war. «Behoben» steht nur, wenn die Regel heute sicher erfüllt ist.
+- Je Regel ein Ergebnis: **neu**, **behoben**, **unverändert**, **nicht vergleichbar**. Nicht vergleichbar ist eine Regel, die es früher nicht gab oder die auf einer Seite nicht prüfbar war. «Behoben» steht nur, wenn die Regel heute sicher erfüllt ist und jedes damals betroffene System wieder gelesen ist.
 - Bei «unverändert» steht, wie viele Systeme es damals und heute sind.
 - Der Vergleich liest nur gespeicherte Bewertungen und ändert keine Akte. Abgeschlossene Akten bleiben, wie sie sind, ebenso die Prüfsumme bestehender Berichte.
 

@@ -5,6 +5,8 @@ hersteller: Citrix
 quellen:
   - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2503/director/failure_reasons_troubleshooting.html
     stand_der_quelle: 2027-01-01
+  - adresse: https://developer-docs.citrix.com/en-us/monitor-service-odata-api/monitor-service-enums
+    stand_der_quelle: 2026-11-09
 schritte:
   - id: maschinen
     phase: ursache

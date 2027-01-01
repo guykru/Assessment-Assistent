@@ -17,7 +17,7 @@ schritte:
   - id: updates
     phase: vorbereiten
     titel: Prüfen, ob der Domänencontroller aktuelle Windows-Updates hat
-    text: Die Ereignisse 3074 und 3075 gibt es auf Windows Server 2022 und 2019 erst mit den Updates vom Herbst 2023.
+    text: Die Ereignisse 3074 und 3075 gibt es auf Windows Server 2022 und 2019 erst mit Updates ab August 2023 (Windows Server 2022) und Oktober 2023 (Windows Server 2019).
   - id: unterstuetzt
     phase: beheben
     titel: Die Kanalbindung auf «When supported» stellen
