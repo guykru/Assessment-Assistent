@@ -16,7 +16,7 @@ $env:USERDOMAIN = 'MUSTER'; $null = Get-Aufgabenrufe
 $o = Plan-Fenster
 Pruefe "Zeitplanfenster: Zeile «aus», einrichten ($((Teil 'PlanStand').Text))" ((Teil 'PlanStand').Text -eq 'aus' -and (Teil 'PlanOeffnen').Content -eq 'einrichten' -and (Teil 'PlanOeffnen').Visibility -eq 'Visible')
 Klick 'PlanOeffnen'
-Pruefe 'Zeitplanfenster: Seite zum Einrichten' ((Teil 'Titel').Text -eq 'Zeitplan einrichten' -and (Teil 'Untertitel').Text -match 'auf CTX-W001, ohne Fenster und ohne Rückfrage' -and (Sichtbar 'PlanInhalt', 'PlanEinrichten', 'PlanEin', 'PlanDarf', 'Zurueck', 'Untertitel') -and (Verborgen 'PlanAktiv', 'Auswahl', 'Inhalt', 'Geprueft', 'Starten', 'VorabPruefen', 'Abbrechen', 'PlanAendern'))
+Pruefe 'Zeitplanfenster: Seite zum Einrichten' ((Teil 'Titel').Text -eq 'Zeitplan einrichten' -and (Teil 'Untertitel').Text -match 'auf CTX-W001, ohne Rückfrage' -and (Teil 'PlanMeinText').Text -match 'MUSTER\\erika\.muster' -and (Teil 'PlanMeinText').Text -match 'nicht schliessen' -and (Sichtbar 'PlanInhalt', 'PlanEinrichten', 'PlanEin', 'PlanDarf', 'Zurueck', 'Untertitel') -and (Verborgen 'PlanAktiv', 'Auswahl', 'Inhalt', 'Geprueft', 'Starten', 'VorabPruefen', 'Abbrechen', 'PlanAendern'))
 Pruefe 'Zeitplanfenster: Vorschlag Montag bis Freitag, 20:00, Dienstkonto, Häkchen offen' ((@($script:Wochentage | Where-Object { (Teil "Plan$($_.Kurz)").IsChecked } | ForEach-Object { $_.Kurz }) -join ',') -eq 'Mo,Di,Mi,Do,Fr' -and (Teil 'PlanAnzahl').Text -eq '5-mal pro Woche' -and (Teil 'PlanUhrzeit').Text -eq '20:00' -and (Teil 'PlanDienst').IsChecked -and -not (Teil 'PlanMein').IsChecked -and (Teil 'PlanKonto').Text -eq 'MUSTER\' -and -not (Teil 'PlanDarf').IsChecked -and -not (Teil 'PlanEin').IsEnabled)
 Pruefe "Zeitplanfenster: was gelesen wird ($((Teil 'PlanAuswahl').Text), $($script:Auftrag.ActiveDirectory), $((Teil 'Verzeichnis').IsChecked))" ((Teil 'PlanAuswahl').Text -eq '1 Worker, Citrix, Active Directory' -and (Teil 'PlanAuswahlText').Text -match 'letzten 14 Tage' -and (Teil 'PlanBisher').Visibility -eq 'Collapsed')
 Pruefe 'Zeitplanfenster: verspricht nicht «Ändert nichts»' ((Teil 'Zusagesatz').Text -match '^Legt nur die eigene Aufgabe an' -and (Teil 'Zusagesatz').Text -notmatch 'Ändert nichts')
@@ -55,6 +55,32 @@ $neu = Plan-Fenster; Klick 'PlanOeffnen'
 Pruefe 'Zeitplanfenster: Zeitplan in einem anderen Ordner' ((Teil 'PlanNotiz').Text -match [regex]::Escape($o) -and (Teil 'PlanNotiz').Text -match 'ändern')
 $null = Get-Aufgabenrufe; Klick 'PlanWeg'
 Pruefe 'Zeitplanfenster: entfernt' ("$(Get-Aufgabenrufe)" -match '^Unregister' -and (Teil 'PlanStand').Text -eq 'aus' -and (Teil 'Meldung').Text -match 'entfernt' -and (Teil 'Auswahl').Visibility -eq 'Visible')
+
+# Neustart als Administrator nennt nur Namen: Rolle und Adresse kommen aus dem Zeitplan zurück
+$o = Plan-Fenster; $null = Save-Zeitplan $script:Auftrag @('Mo') '20:00' '' $o
+$null = Plan-Fenster @{ Systeme = @(Get-Handsysteme @('CTX-W002', 'NEU01')) } $o; $s = $script:Auftrag.Systeme
+Pruefe "Zeitplanfenster: nach dem Neustart bleibt der Worker ein Worker ($((Teil 'SystemeText').Text))" ($s.Count -eq 2 -and $s[0].Rolle -eq 'Worker' -and $s[0].Adresse -eq 'ctx-w002.geheim.test' -and $s[0].Bestaetigt -and $s[1].Name -eq 'NEU01' -and $s[1].Rolle -eq 'Server')
+# Plan ohne Systeme: Änderungen im Fenster bleiben beim Ändern stehen
+$leer = @{ Modus = ''; Systeme = @(); DeliveryController = ''; ActiveDirectory = $null; Gruppenrichtlinien = $null }
+$o = Plan-Fenster @{ Systeme = @() }; $null = Save-Zeitplan $script:Auftrag @('Mo') '20:00' '' $o; $null = Plan-Fenster $leer $o
+(Teil 'Controller').Text = 'ddc02'; Klick 'Controller' 'TextChanged'; Klick 'PlanOeffnen'; Klick 'PlanAendern'
+Pruefe "Zeitplanfenster: Plan ohne Systeme, geänderter Controller bleibt ($((Teil 'Controller').Text))" ((Teil 'Controller').Text -eq 'ddc02' -and (Teil 'PlanBisher').Visibility -eq 'Visible')
+$o = Plan-Fenster @{ Systeme = @(); DeliveryController = ''; Dieser = $true }; $null = Save-Zeitplan $script:Auftrag @('Mo') '20:00' '' $o; $null = Plan-Fenster $leer $o
+$war = (Teil 'Dieser').IsChecked; (Teil 'Dieser').IsChecked = $false; Klick 'Dieser' 'Unchecked'; Klick 'PlanOeffnen'; Klick 'PlanAendern'
+Pruefe "Zeitplanfenster: «dieser Server» lässt sich abwählen ($((Teil 'PlanAuswahl').Text))" ($war -and (Teil 'PlanAuswahl').Text -eq 'Active Directory')
+# Aufgabe von Hand gelöscht, die Datei liegt noch da
+Set-Lage; $null = Plan-Fenster $leer $o
+Pruefe 'Zeitplanfenster: ohne Aufgabe zählt eine übrige Datei nicht' ($script:Auftrag.Modus -eq 'Worker' -and -not (Teil 'Dieser').IsChecked)
+# Der Schutz kann später verloren gehen
+$o = Plan-Fenster; $null = Save-Zeitplan $script:Auftrag @('Mo') '20:00' '' $o; Set-Lage @{ Aufgabe = (Get-Lage 'Aufgabe'); Rechte = @{ $o = 'O:BAG:BAD:PAI(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)' } }; $null = Plan-Fenster @{} $o; $text = (Teil 'PlanHinweis').Text; Klick 'PlanOeffnen'
+Pruefe "Zeitplanfenster: Ordner nicht mehr geschützt, sichtbar auf beiden Seiten ($text)" ($text -match 'nicht mehr geschützt' -and (Teil 'PlanNotiz').Text -match 'nicht mehr geschützt.*Benutzer' -and (Teil 'PlanNotiz').Foreground -eq '#FFBA4A')
+Set-Lage @{ Aufgabe = (Get-Lage 'Aufgabe') }; $null = New-Item -ItemType Directory -Path (Join-Path $o 'Sammler-Arbeit_x'); $null = Plan-Fenster @{} $o; Klick 'PlanOeffnen'
+Pruefe 'Zeitplanfenster: Rest eines abgebrochenen Laufs' ((Teil 'PlanNotiz').Text -match 'Sammler-Arbeit_' -and (Teil 'PlanNotiz').Text -notmatch 'geschützt')
+# Inzwischen hat jemand die Aufgabe durch eine fremde ersetzt
+$null = Get-Aufgabenrufe; $eigen = Get-Lage 'Aufgabe'; Set-Lage @{ Aufgabe = (New-Objekt @{ State = 'Ready'; Actions = @(New-Objekt @{ Execute = 'C:\x.exe'; Arguments = '' }); Triggers = @(); Principal = $null }) }; Klick 'PlanJetzt'
+Pruefe 'Zeitplanfenster: startet nie eine fremde Aufgabe' (@(Get-Aufgabenrufe).Count -eq 0)
+Set-Lage @{ Aufgabe = $eigen }; $null = Plan-Fenster @{} $o; Klick 'PlanOeffnen'; (Get-Lage 'Aufgabe').State = 'Running'; Klick 'PlanWeg'
+Pruefe "Zeitplanfenster: während eines Laufs entfernt ($((Teil 'Meldung').Text))" ((Teil 'Meldung').Text -match 'noch' -and (Teil 'PlanStand').Text -eq 'aus'); $null = Get-Aufgabenrufe
 
 # Was nicht geht
 $o = Plan-Fenster; Set-Lage @{ Rechte = @{ $o = 'O:BAG:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;BU)' } }; Klick 'PlanOeffnen'; (Teil 'PlanDienst').IsChecked = $false; (Teil 'PlanMein').IsChecked = $true; Klick 'PlanMein' 'Checked'
