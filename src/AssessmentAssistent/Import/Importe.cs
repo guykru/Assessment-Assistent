@@ -15,6 +15,9 @@ public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList
 
     /// <summary>Was die Kontrolle nicht lesen konnte, je System mit Grund.</summary>
     public IReadOnlyList<string> NichtGelesen { get; init; } = [];
+
+    /// <summary>Applikationen, die bisher in keiner Akte vorkamen.</summary>
+    public IReadOnlyList<string> NeueApplikationen { get; init; } = [];
 }
 
 /// <param name="Grund">Warum von diesem System gar nichts gelesen wurde, sonst leer.</param>
@@ -60,7 +63,7 @@ public sealed class Importe(Datenbank db)
         if (!Bewertbar(v, akteId)) { if (alte.Count > 0) OhneBewertung(v, akteId); }
         else if (satz is not null) Bewertungen.Bewerten(v, akteId, satz);
         return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
-            Fehlende(modi, zip), akte.Name, namen);
+            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v) };
     });
 
     /// <summary>Wer gerade auf dem Verwaltungsserver gelesen hat, soll nicht hören, dass der Verwaltungsserver fehlt.</summary>
@@ -144,7 +147,7 @@ public sealed class Importe(Datenbank db)
 
         var modi = FuehreNach(v, akte);
         if (satz is not null && Bewertbar(v, akte.Id)) Bewertungen.Bewerten(v, akte.Id, satz);
-        return new(zip.Modus, 0, [], Fehlende(modi, zip), akte.Name, [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)]) { Bereiche = ersetzt, NichtGelesen = [.. gescheitert.Distinct()] };
+        return new(zip.Modus, 0, [], Fehlende(modi, zip), akte.Name, [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)]) { Bereiche = ersetzt, NichtGelesen = [.. gescheitert.Distinct()], NeueApplikationen = Applikationen.Abgleichen(v) };
 
         (long Id, string Name, string Art)? Zu(SystemDaten s) => alte.Where(a => a.Name.Equals(s.System, StringComparison.OrdinalIgnoreCase) && a.Art == Art(s.Modus)).Select(a => ((long, string, string)?)a).FirstOrDefault();
     }
@@ -213,6 +216,7 @@ public sealed class Importe(Datenbank db)
             else Bearbeitungen.Abgleichen(v, akteId);
             Bearbeitungen.VergissAlteWerte(v, akteId);
             KiHinweise.EntferneUeberzaehlige(v, akteId);
+            Applikationen.Abgleichen(v);
             return true;
         });
         db.Bereinigen();
@@ -267,14 +271,15 @@ public sealed class Importe(Datenbank db)
     }
 
     /// <summary>Die geltenden Daten der Akte, geordnet nach Systemname.</summary>
-    internal static IReadOnlyList<SystemDaten> Daten(SqliteConnection v, long akteId)
+    /// <param name="nur">Liest nur den Inhalt dieser Bereiche, den Stand aller.</param>
+    internal static IReadOnlyList<SystemDaten> Daten(SqliteConnection v, long akteId, IReadOnlyCollection<string>? nur = null)
     {
         var systeme = v.Lies($"SELECT s.id, s.name, {Rolle}, i.beginn, i.importiert FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1",
             r => (Id: r.GetInt64(0), Name: r.GetString(1), Modus: r.GetString(2), Beginn: r.GetString(3), Importiert: r.Zeit(4)), akteId);
-        return [.. systeme.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal).Select(s => LiesSystem(v, s.Id, s.Name, s.Modus) with { Beginn = s.Beginn, Importiert = s.Importiert })];
+        return [.. systeme.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal).Select(s => LiesSystem(v, s.Id, s.Name, s.Modus, nur) with { Beginn = s.Beginn, Importiert = s.Importiert })];
     }
 
-    private static SystemDaten LiesSystem(SqliteConnection v, long id, string name, string modus)
+    private static SystemDaten LiesSystem(SqliteConnection v, long id, string name, string modus, IReadOnlyCollection<string>? nur = null)
     {
         var bereiche = v.Lies("""
             SELECT b.name, b.status, b.grund, b.nicht_lesbar, n.beginn, n.importiert, u.beginn, u.importiert, b.versuch_grund
@@ -288,7 +293,7 @@ public sealed class Importe(Datenbank db)
         var daten = new Dictionary<string, JsonElement>();
         foreach (var (bereich, stand) in bereiche)
         {
-            if (stand.Status == Bereichsstand.NichtGelesen) continue;
+            if (stand.Status == Bereichsstand.NichtGelesen || nur?.Contains(bereich) == false) continue;
             var inhalt = v.Lies("SELECT inhalt FROM rohdatei WHERE system_id=$1 AND pfad=$2 COLLATE NOCASE", r => r.GetFieldValue<byte[]>(0),
                 id, SammlerZip.DatenPfad(name, bereich));
             if (inhalt.Count > 0) daten[bereich] = SammlerZip.Json(inhalt[0]);

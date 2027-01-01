@@ -80,7 +80,7 @@ public static partial class Programmpruefung
             Einmal(false), liste is null ? [] : nichtPruefbar, neuer, seitDemLesen.Count, fristTage, Einmal(true).Length));
     }
 
-    private static bool Zaehlt(SystemDaten s) => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s));
+    internal static bool Zaehlt(SystemDaten s) => s.Modus == "Server" || (s.Modus == "Worker" && !Bewerter.NurEreignisse(s));
 
     /// <summary>So viele Systeme nimmt die Prüfung auf.</summary>
     public static (int Worker, int Server) Anzahl(IReadOnlyList<SystemDaten> systeme) => (systeme.Count(s => Zaehlt(s) && s.Modus == "Worker"), systeme.Count(s => s.Modus == "Server"));
@@ -230,6 +230,11 @@ public static partial class Programmpruefung
                 && !x.Befund.Treffer.Any(t => t.Installation.Text == x.Text && t.Fassung.Bereich.Bis.CompareTo(x.Neuste) > 0)).GroupBy(x => (x.Text, Neuste: x.Neuste!.ToString())).OrderBy(g => g.First().Version)
             .Select(g => new Versionszeile(p.Name, g.Key.Text, g.Key.Neuste, [.. Namen(g.Select(x => x.Befund), "Worker").Distinct()], [.. Namen(g.Select(x => x.Befund), "Server").Distinct()]));
 
+    internal static string[] Version(Produkt p, string name, string version) => [p.VersionAusName && VersionImNamen().Match(name) is { Success: true } m ? m.Value : version];
+
+    /// <summary>Gelesene Versionen eines Produkts, wie sie der Sammler nennt.</summary>
+    internal static string[] Versionen(Produkt p, SystemDaten s) => [.. Finde(p, s).Select(i => i.Text)];
+
     private static IEnumerable<Installation> Finde(Produkt p, SystemDaten s)
     {
         var version = s.Bereich("version");
@@ -238,7 +243,7 @@ public static partial class Programmpruefung
             Produkt.Windows => [version.Feld("Windows").Feld("Build").Text()],
             Produkt.Office => version.Feld("Office").Feld("ProductReleaseIds").Texte().Any(i => i.Contains("O365", StringComparison.OrdinalIgnoreCase)) ? [version.Feld("Office").Feld("VersionToReport").Text()] : [],
             Produkt.Teams => s.Bereich("teams-edge").Feld("Teams").Texte(),
-            _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).Select(x => p.VersionAusName && VersionImNamen().Match(x.Name) is { Success: true } m ? m.Value : x.Version),
+            _ => Programmliste(s).Where(x => Ist(p, x.Name, x.Hersteller)).SelectMany(x => Version(p, x.Name, x.Version)),
         };
         return texte.Select(t => t.Trim()).Distinct().Select(t => new Installation(t, Produktversion.Lies(t), version.Feld("Windows").Feld("InstallationType").Text()));
     }
@@ -247,13 +252,13 @@ public static partial class Programmpruefung
     private static partial Regex VersionImNamen();
 
     [GeneratedRegex(@"\(KB\d+\)", RegexOptions.IgnoreCase)]
-    private static partial Regex Kbnummer();
+    internal static partial Regex Kbnummer();
 
-    private static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Heisst(p, name, hersteller);
+    internal static bool Ist(Produkt p, string name, string hersteller) => p.Art == Produkt.Programm && Heisst(p, name, hersteller);
 
-    private static bool Heisst(Produkt p, string name, string hersteller) => p.Hersteller is { } h && Muster.Passt(h, hersteller)
+    internal static bool Heisst(Produkt p, string name, string hersteller) => p.Hersteller is { } h && Muster.Passt(h, hersteller)
         && p.Erkennen.Any(m => Muster.Passt(m, name)) && !p.Ausser.Any(m => Muster.Passt(m, name));
 
-    private static IEnumerable<(string Name, string Version, string Hersteller)> Programmliste(SystemDaten s) =>
+    internal static IEnumerable<(string Name, string Version, string Hersteller)> Programmliste(SystemDaten s) =>
         s.Bereich("version").Feld("Programme").Liste().Select(e => (e.Text("Name").Trim(), e.Text("Version").Trim(), e.Text("Hersteller").Trim()));
 }

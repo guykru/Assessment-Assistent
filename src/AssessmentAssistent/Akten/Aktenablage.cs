@@ -83,8 +83,11 @@ public sealed class Aktenablage(Datenbank db)
         Hole(id);
         // Zuerst die Kopie vom letzten Update: Klappt das nicht, bleibt der Kunde sichtbar und lässt sich noch einmal löschen.
         db.EntferneSicherung();
-        using (var v = db.Oeffnen())
+        db.Schreiben(v =>
+        {
             if (v.Fuehre("DELETE FROM akte WHERE id=$1", id) == 0) throw Unbekannt();
+            return Applikationen.Abgleichen(v);
+        });
         db.Bereinigen();
     }
 

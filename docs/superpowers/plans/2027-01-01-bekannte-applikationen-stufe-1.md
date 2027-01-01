@@ -14,6 +14,8 @@
 
 **Lieferung:** ein Branch, ein Pull Request, ein Commit pro Task. Merge entscheidet Guy per Karte
 
+**Stand:** von Guy freigegeben am 01.01.2027, Bau mit Opus 5.6
+
 ## Global Constraints
 
 - «Der Vergleich ist reine Logik ohne KI.» Der Sammler bleibt unverändert

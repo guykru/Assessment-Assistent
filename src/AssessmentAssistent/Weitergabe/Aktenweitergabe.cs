@@ -119,7 +119,9 @@ public sealed class Aktenweitergabe(Datenbank db)
                     nach.Fuehre("DELETE FROM akte WHERE id=$1", alte.Id);
                     ersetzt = true;
                 }
-                return (new(Uebertrage(von, neue.Id, nach), neue.Name), null);
+                var id = Uebertrage(von, neue.Id, nach);
+                Applikationen.Abgleichen(nach);
+                return (new(id, neue.Name), null);
             }));
             if (!ersetzt) return ergebnis;
             // Wie beim Löschen eines Kunden: Auch die Kopie vom letzten Update enthält die alten Daten. Erst jetzt, vorher könnte das Ersetzen noch scheitern.

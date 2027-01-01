@@ -175,7 +175,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
 
     [Fact]
     public void Jede_Tabelle_mit_Kundendaten_ist_beruecksichtigt() =>
-        Assert.Equal(_ziel.Tabellen().Except(["einstellung"]).Order(), ZurAkte.Keys.Order());
+        Assert.Equal(_ziel.Tabellen().Except(["einstellung", "applikation"]).Order(), ZurAkte.Keys.Order());
 
     [Fact]
     public void Weder_Namen_anderer_Kunden_noch_Einstellungen_stehen_darin()

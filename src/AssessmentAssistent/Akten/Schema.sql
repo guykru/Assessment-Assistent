@@ -192,4 +192,11 @@ CREATE TABLE IF NOT EXISTS behebung_vorher(
   PRIMARY KEY(akte_id, regel_id, system, rolle),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
-PRAGMA user_version = 15;
+-- Alle Applikationen aus den Importen dieses Geräts. Bewusst ohne Bezug zu einer Akte: Woher ein Name stammt, steht hier nicht.
+CREATE TABLE IF NOT EXISTS applikation(
+  schluessel TEXT PRIMARY KEY,            -- Name und Hersteller in Grossschreibung
+  name TEXT NOT NULL,                     -- ohne Version
+  hersteller TEXT NOT NULL,
+  bekannt_seit TEXT NOT NULL);            -- nur der Tag
+
+PRAGMA user_version = 16;

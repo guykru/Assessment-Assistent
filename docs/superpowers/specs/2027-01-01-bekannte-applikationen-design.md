@@ -1,6 +1,6 @@
 # Bekannte Applikationen: Konzept
 
-Stand: 01.01.2027, Entwurf zur Freigabe. Baut auf `2026-12-29-programme-sicherheit-design.md` auf.
+Stand: 01.01.2027, von Guy freigegeben am 01.01.2027. Baut auf `2026-12-29-programme-sicherheit-design.md` auf.
 
 ## 1. Zweck
 
