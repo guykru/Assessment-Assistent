@@ -2,7 +2,7 @@
 
 Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sammlung und wird bei jeder Änderung erhöht.
 
-`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `zustand/` 5 Regeln zum Zustand der Systeme, `verbindung/` 6 Regeln zu den Verbindungen der Worker, `ad/` 15 Regeln zu Active Directory, `entra/` 22 Regeln zu Entra ID, `absicherung/` 11 Regeln zu Windows im Netz, LAPS und Domänencontrollern. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
+`ereignisse/` enthält 52 Regeln und 2 Ausnahmen zu Ereignissen. `defender/`, `fslogix/` und `version/` enthalten 55 Regeln zu Einstellungen und Versionen, `zustand/` 5 Regeln zum Zustand der Systeme, `verbindung/` 6 Regeln zu den Verbindungen der Worker, `ad/` 15 Regeln zu Active Directory, `entra/` 22 Regeln zu Entra ID, `absicherung/` 11 Regeln zu Windows im Netz, LAPS und Domänencontrollern, `citrix/` 2 Regeln zu gescheiterten Verbindungen. Alle Aussagen sind an der Quelle nachgelesen. Fachliche Prüfung durch Guy:
 
 - 41 der Regeln zu Einstellungen und Versionen: **bestätigt** (26.12.2026). Seither geändert und **offen**: FSL-004, FSL-005 und VER-001 (28.12.2026). Geändert und **bestätigt** (Guy, 31.12.2026): DEF-003, DEF-020, FSL-014 und FSL-015
 - 6 neue Regeln zu Defender, DEF-021 bis 026: **bestätigt** (Guy, 31.12.2026)
@@ -17,6 +17,7 @@ Eine Datei pro Regel, Endung `.yaml`. `STAND` enthält die Versionsnummer der Sa
 - 5 neue Regeln mit Stand 0.20 (31.12.2026), SYS-001 bis 005: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
 - Aufwand zu den 78 älteren Regeln ohne Ereignisse (30.12.2026): **bestätigt** (Guy, 31.12.2026)
 - 6 neue Regeln mit Stand 0.22 (31.12.2026), VRB-001 bis 006: Umfang **bestätigt** mit dem Konzept (Guy, 31.12.2026), Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
+- 2 neue Regeln mit Stand 0.26 (01.01.2027), CTX-001 und CTX-002: gleicher Auftrag, beide Grenzen (5 %, 10 Verbindungen in 30 Tagen) Erfahrungswerte fleXunite, fachliche Durchsicht **offen**
 - 14 neue Regeln mit Stand 0.25 (01.01.2027), ABS-001 bis 007, ABS-010 bis 013 und ENT-020 bis 022: Auftrag von Guy («alle ideen umsetzen»), Auswahl, Schwere und Wortlaut nach Empfehlung von Claude, fachliche Durchsicht **offen**
 - Mit Stand 0.21 stehen Schritte, Prüfbefehl und Risiko nicht mehr in den Regeln, sondern in den Anleitungen, siehe `anleitungen/LIESMICH.md`. Grundlage sind die am 31.12.2026 bestätigten Schritte
 
@@ -49,6 +50,7 @@ Weitere Grenzen:
 - SYS-005 gilt nur bei fester Grösse der Auslagerungsdatei. Eine von Windows verwaltete Datei wächst.
 - VRB-001 bis 006 lesen Zahlen, die die App aus dem Bereich `verbindung` rechnet, siehe `Regeln/Verbindungen.cs`. Ein nicht geprüftes Ziel ergibt «nicht prüfbar», nie einen Befund. Kennt das DNS einen Namen nicht, andere aber schon, gilt das Ziel als nicht erreichbar. ZIP von Sammlern vor 1.18 ergeben «nicht prüfbar».
 - VRB-005 nutzt einen Erfahrungswert von fleXunite: ab 5 ms bis zur Verbindung. Microsoft nennt die Nähe zum Speicher als wichtigsten Punkt, aber keine Zahl.
+- CTX-001 und CTX-002 lesen Werte, die die App aus dem Bereich `citrix` ableitet, siehe `Regeln/Verbindungsfehler.cs`. Abbrüche durch Benutzer zählen nicht, unter 100 Verbindungen ist CTX-001 «nicht prüfbar». Citrix zählt Wiederverbindungen nicht als Anmeldung, der Anteil ist eine Näherung. ZIP von Sammlern vor 1.23 ergeben «nicht prüfbar».
 - ABS-001, 005, 010 und 011 lesen Werte, die die App aus dem Bereich `absicherung` ableitet, siehe `Regeln/Absicherung.cs`. ZIP von Sammlern vor 1.22 ergeben «nicht prüfbar».
 - ABS-001 meldet SMB 1 nur, wenn der Dienst es annimmt und der Teil von Windows installiert ist. Den Teil für ausgehende Verbindungen allein meldet sie nicht.
 - ABS-002 und ABS-003: Microsofts Vorgaben für Windows Server 2025 verlangen beides. Ältere Versionen verlangen die Signatur ab Werk nur auf Domänencontrollern, darum fällt fast jede Umgebung auf.

@@ -1,0 +1,17 @@
+id: CTX-002
+titel: Benutzer erhalten keine freie Maschine oder Lizenz
+bereich: citrix
+gilt_fuer: verwaltungsserver
+pfad: citrix/Fehler/OhnePlatz
+vergleich: hoechstens
+sollwert: 10
+einzelheiten: citrix/Fehler/OhnePlatzGruppen
+erfahrungswert: true
+anzeige:
+  name: Verbindungen ohne freie Maschine oder Lizenz in den letzten 30 Tagen
+schwere: mittel
+begruendung: 'Citrix fand für diese Verbindungen keine verfügbare Maschine oder erhielt keine Lizenz. Häufig sind zu wenige Maschinen eingeschaltet oder registriert, oder sie stehen im Wartungsmodus. Die Grenze von 10 Verbindungen in 30 Tagen ist ein Erfahrungswert fleXunite.'
+massnahme: 'Zustand der Maschinen in den genannten Bereitstellungsgruppen prüfen und Kapazität oder Lizenzen anpassen.'
+aufwand: mittel
+quelle: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2503/director/failure_reasons_troubleshooting.html
+stand_der_quelle: 2027-01-01

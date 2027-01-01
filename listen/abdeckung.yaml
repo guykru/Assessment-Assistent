@@ -86,7 +86,7 @@ eintraege:
   - pfad: anmeldung/*
     grund: Dauer der Anmeldung ohne Grenzwert eines Herstellers, eigene Auswertung
   - pfad: citrix/*
-    grund: Auslastung und Anmeldedauer ohne Grenzwert eines Herstellers, eigene Auswertung
+    grund: Auslastung und Anmeldedauer ohne Grenzwert eines Herstellers, eigene Auswertung. Gescheiterte Verbindungen prüfen CTX-001 und CTX-002 über die abgeleiteten Werte
   - pfad: container/*
     grund: Grösse und verwaiste Container ohne Grenzwert eines Herstellers, eigene Auswertung
   - pfad: ballast/*

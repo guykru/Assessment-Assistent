@@ -1,0 +1,54 @@
+id: citrix-keine-maschine
+regeln: [CTX-002]
+einleitung: Die betroffenen Bereitstellungsgruppen stehen im Befund. Ob Maschinen oder Lizenzen fehlten, zeigt die Karte «Fehlgeschlagene Verbindungen» unter «Betrieb».
+hersteller: Citrix
+quellen:
+  - adresse: https://docs.citrix.com/en-us/citrix-virtual-apps-desktops/2503/director/failure_reasons_troubleshooting.html
+    stand_der_quelle: 2027-01-01
+schritte:
+  - id: maschinen
+    phase: ursache
+    titel: Zustand der Maschinen ansehen
+    text: In Studio die Maschinen der betroffenen Bereitstellungsgruppe öffnen und mit der erwarteten Anzahl vergleichen.
+    punkte:
+      - Wie viele sind eingeschaltet, registriert und nicht im Wartungsmodus?
+      - Stehen Maschinen in keiner Bereitstellungsgruppe, obwohl sie dazugehören?
+      - Ist der Host, auf dem sie laufen, im Wartungsmodus?
+    folgen:
+      - wenn: Genug Maschinen, aber viele nicht bereit
+        dann: Maschinen wieder bereitstellen
+        weiter: bereit
+      - wenn: Alle Maschinen sind bereit und voll belegt
+        dann: Kapazität erhöhen
+        weiter: kapazitaet
+      - wenn: Die Ursache heisst «Keine Lizenz erhalten»
+        dann: Lizenzen prüfen
+        weiter: lizenz
+  - id: bereit
+    phase: beheben
+    titel: Maschinen wieder bereitstellen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Wartungsmodus bei Maschinen, Gruppe und Host ausschalten, wenn er nicht gewollt ist.
+      - Maschinen ohne Gruppe der richtigen Bereitstellungsgruppe zuordnen.
+      - Bei eingeschalteten, aber nicht registrierten Maschinen die Registrierung des VDA prüfen.
+  - id: kapazitaet
+    phase: beheben
+    titel: Kapazität erhöhen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Mehr Maschinen vor Arbeitsbeginn einschalten oder weitere Maschinen in die Gruppe aufnehmen.
+      - Bei Maschinen mit mehreren Sitzungen die Richtlinie zur Höchstzahl der Sitzungen prüfen. Die Auslastung unter «Betrieb» zeigt, ob noch Platz ist.
+    risiko: Mit mehr Sitzungen je Maschine werden alle Sitzungen darauf langsamer. Zuerst an einer Maschine testen.
+    rueckweg: Den früheren Wert der Richtlinie wieder einstellen.
+  - id: lizenz
+    phase: beheben
+    titel: Lizenzen prüfen
+    text: Trifft es nicht zu, den Schritt nur abhaken.
+    punkte:
+      - Prüfen, ob der Lizenzserver läuft und vom Delivery Controller erreichbar ist.
+      - Freie Lizenzen mit dem höchsten Bedarf vergleichen und bei Bedarf weitere zuweisen.
+  - id: danach
+    phase: pruefen
+    titel: Verlauf beobachten
+    text: In Director nachsehen, ob keine neuen Fehler dieser Art dazukommen. Der Befund zählt die letzten 30 Tage. Darum erst nach 30 Tagen neu lesen, mit dem ganzen Sammler und der Angabe des Delivery Controllers. Der Auftrag für die Kontrolle enthält Citrix nicht.

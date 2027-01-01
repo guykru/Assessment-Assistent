@@ -1,6 +1,7 @@
 using AssessmentAssistent.Akten;
 using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
+using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Api;
 
@@ -23,10 +24,13 @@ public static class BetriebApi
             Anmeldung = Mit(Berichtswahl.Anmeldung, bild.Anmeldung),
             Auslastung = Mit(Berichtswahl.Auslastung, bild.Auslastung),
             Container = Mit(Berichtswahl.Container, bild.Container),
+            Fehlschlaege = Mit(Berichtswahl.Fehlschlaege, bild.Fehlschlaege),
+            FehlschlaegeAb = Verbindungsfehler.AuffaelligProzent,
             Quellen = new
             {
                 Phasen = new { Quelle = Betrieb.QuellePhasen, Betrieb.GeprueftAm },
                 Container = new { Quelle = Betrieb.QuelleContainer, Betrieb.GeprueftAm },
+                Fehlschlaege = new { Verbindungsfehler.Quelle, GeprueftAm = Verbindungsfehler.StandDerQuelle },
             },
         };
     }

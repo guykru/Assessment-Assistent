@@ -84,7 +84,7 @@ public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorke
 public sealed class Uebersicht(Datenbank db)
 {
     /// <summary>Alle Bereiche in der Reihenfolge der Oberfläche und der Berichte.</summary>
-    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Zustand.Bereich, Verbindungen.Bereich, Absicherung.Bereich, Programmpruefung.Bereich, Ereignisse.Bereich, "ad", "entra"];
+    public static readonly IReadOnlyList<string> AlleBereiche = ["defender", "fslogix", "version", Zustand.Bereich, Verbindungen.Bereich, Absicherung.Bereich, Verbindungsfehler.Bereich, Programmpruefung.Bereich, Ereignisse.Bereich, "ad", "entra"];
 
     public IReadOnlyList<Kundenkarte> Karten() => db.Lesen(v => (IReadOnlyList<Kundenkarte>)[.. Aktenablage.Alle(v).Select(a => Karte(v, a))]);
 
@@ -109,8 +109,8 @@ public sealed class Uebersicht(Datenbank db)
 
     internal static IReadOnlyList<Systemzeile> Systeme(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme, bool bewertet)
     {
-        // Befunde zu Verzeichnis und Mandant gehören keinem einzelnen System, auch wenn ein Verwaltungsserver sie gelesen hat.
-        Befund[] dringende = [.. befunde.Where(b => b.Offen && b.Ergebnis.Regel is { Schwere: Schwere.Hoch, Bereich: not ("ad" or Mandant.Einstellungen) })];
+        // Befunde zu Verzeichnis, Mandant und Citrix gehören keinem einzelnen System, auch wenn ein Verwaltungsserver sie gelesen hat.
+        Befund[] dringende = [.. befunde.Where(b => b.Offen && b.Ergebnis.Regel is { Schwere: Schwere.Hoch, Bereich: not ("ad" or Mandant.Einstellungen or Verbindungsfehler.Bereich) })];
         return [.. systeme.Where(s => s.Modus != "EntraId").GroupBy(s => s.System, StringComparer.OrdinalIgnoreCase).Select(g =>
         {
             var gelesen = g.Any(s => s.Daten.Count > 0);
@@ -124,8 +124,8 @@ public sealed class Uebersicht(Datenbank db)
     public Stabilitaet? Stabilitaet(long akteId) => db.Lesen(v => Stabilitaet(Bearbeitungen.Befunde(v, akteId), Importe.Daten(v, akteId), Bewertungen.Aktuelle(v, akteId)?.Schwellen));
 
     internal static IReadOnlyList<Bereichszeile> Bereiche(IReadOnlyList<Befund> befunde, IReadOnlyList<SystemDaten> systeme) =>
-        // Bewertungen von früher kennen die Programme, den Zustand, die Verbindungen und die Absicherung nicht. Ihre Berichte bleiben, wie sie sind.
-        [.. AlleBereiche.Where(x => x is not (Programmpruefung.Bereich or Zustand.Bereich or Verbindungen.Bereich or Absicherung.Bereich) || befunde.Any(b => b.Ergebnis.Regel.Bereich == x)).Select(bereich =>
+        // Bewertungen von früher kennen die Programme, den Zustand, die Verbindungen, die Absicherung und Citrix nicht. Ihre Berichte bleiben, wie sie sind.
+        [.. AlleBereiche.Where(x => x is not (Programmpruefung.Bereich or Zustand.Bereich or Verbindungen.Bereich or Absicherung.Bereich or Verbindungsfehler.Bereich) || befunde.Any(b => b.Ergebnis.Regel.Bereich == x)).Select(bereich =>
         {
             Befund[] eigene = [.. befunde.Where(b => b.Ergebnis.Regel.Bereich == bereich)];
             return new Bereichszeile(bereich, eigene.Length == 0 ? null : Zahlen.Aus(eigene), systeme.Any(s => Gelesen(bereich, s)), systeme.Count(s => Teilweise(bereich, s))) is var zeile && OhneFslogix(bereich, systeme) ? zeile with { Lage = Bereichslage.NichtInstalliert } : zeile;

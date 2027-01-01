@@ -2,7 +2,7 @@
 
 const GRUPPEN = { Abweichend: 'Nach Aufgabe', NichtPruefbar: 'Nach Grund', NichtGelesen: 'Nach Grund' };
 /** Befunde zu Verzeichnis und Mandant gehören zu keinem einzelnen System */
-const mitSystemen = x => !['ad', 'entra'].includes(x.regel.bereich);
+const mitSystemen = x => !['ad', 'entra', 'citrix'].includes(x.regel.bereich);
 
 /** Was die Adresse verlangt. Ein Filter oder ein bestimmter Befund meint die Liste, sonst zeigt die Seite zusammengefasst, was zu tun ist. */
 function befundfilter(frage, b) {
@@ -126,7 +126,7 @@ const kurzname = x => x.name ?? x.regel.programm?.produktname ?? x.titel;
 
 /** Wie Windows die Einstellung nennt, was dort steht und was die Regel verlangt. Verzeichnis und Mandant haben keinen solchen Namen. */
 function technisch(x) {
-  if (!x.regel.pruefung || ['ad', 'entra'].includes(x.regel.bereich)) return '';
+  if (!x.regel.pruefung || ['ad', 'entra', 'citrix'].includes(x.regel.bereich)) return '';
   const teile = x.regel.pruefung.pfade[0].split('/').slice(1), name = teile[0]?.startsWith('HK') ? teile.join('\\') : teile.at(-1);
   return h('details', { class: 'klein technisch' }, h('summary', { class: 'leise' }, 'Technischer Name'), h('code', null, name), h('div', { class: 'leise' }, `gelesen ${x.gelesen || 'nichts'}, Soll ${vorgabe(x.regel.pruefung)} · Regel ${x.regel.id}`));
 }

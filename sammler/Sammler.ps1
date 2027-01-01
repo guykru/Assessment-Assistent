@@ -70,7 +70,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.22'
+$script:Version = '1.23'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -1929,7 +1929,7 @@ function Get-Citrixzugang([string]$Controller) {
 # Maschinen aus Gruppen mit mehreren Sitzungen. Persönliche Arbeitsplätze heissen oft wie ihre Benutzer und werden nur gezählt.
 # Mit -FuerSuche nennt «Ausschluss» ihre Namen, damit sie nicht über das Active Directory doch in die Vorschläge kommen.
 function Get-CitrixMaschinen([string]$Basis, $Kennt, [switch]$FuerSuche) {
-    $r = @{ Maschinen = @(); Einzeln = 0; Ausschluss = @(); Grund = '' }
+    $r = @{ Maschinen = @(); Einzeln = 0; Ausschluss = @(); Gruppen = @{}; Grund = '' }
     if ($Kennt['DesktopGroup'] -notcontains 'SessionSupport') { $r.Grund = 'Diese Version von Citrix nennt nicht, welche Gruppen mehrere Sitzungen erlauben. Worker nicht gelesen'; return $r }
     if ($script:Abbruch) { return $r }
     $aktiv = ''; if ($Kennt['DesktopGroup'] -contains 'LifecycleState') { $aktiv = '$filter=LifecycleState%20eq%200&' }
@@ -1938,6 +1938,7 @@ function Get-CitrixMaschinen([string]$Basis, $Kennt, [switch]$FuerSuche) {
     foreach ($g in $liste.Zeilen) {
         if ("$($g.Id)" -notmatch $script:Guid) { continue }
         $mehrere = "$($g.SessionSupport)" -in '2', 'MultiSession'; $felder = 'Id'; if ($mehrere -or $FuerSuche) { $felder = 'Id,DnsName' }
+        $r.Gruppen["$($g.Id)"] = @{ Art = $(if ($mehrere) { 'Mehrere' } else { 'Persönlich' }); Name = $(if ($mehrere) { Get-Bereinigt "$($g.Name)" }) }
         $teil = Get-CitrixListe $Basis "Machines?`$filter=DesktopGroupId%20eq%20$($g.Id)$aktiv&`$select=$felder" 'Maschinen'
         if ($script:Abbruch) { break }
         if ($teil.Grund) { $r.Grund = $teil.Grund }
@@ -1948,6 +1949,46 @@ function Get-CitrixMaschinen([string]$Basis, $Kennt, [switch]$FuerSuche) {
         }
         foreach ($m in $teil.Zeilen) { if ($m.DnsName -and "$($m.Id)" -match $script:Guid) { $r.Maschinen += @{ Id = "$($m.Id)"; Name = Get-Systemname "$($m.DnsName)"; Adresse = "$($m.DnsName)"; Gruppe = Get-Bereinigt "$($g.Name)" } } }
     }
+    $r
+}
+
+# Tagessummen von Citrix, ohne Benutzer. Ausfälle von Maschinen bleiben weg: Dort nennt Citrix Höchstwerte statt Summen.
+function Read-CitrixVerbindungen([string]$Basis, $Kennt, [string]$Ab, $Gruppen) {
+    $r = @{ Daten = $null; Nicht = @('Verbindungen'); Grund = '' }; $tage = "Granularity%20eq%201440%20and%20SummaryDate%20ge%20$Ab"
+    $felder = 'SummaryDate', 'DesktopGroupId', 'FailureCategory', 'FailureCode', 'FailureCount'
+    if (@($felder + 'Granularity' | Where-Object { $Kennt['FailureLogSummary'] -notcontains $_ }).Count) { $r.Grund = 'Diese Version von Citrix nennt keine gescheiterten Verbindungen'; return $r }
+    $fehler = Get-CitrixListe $Basis "FailureLogSummaries?`$filter=$tage&`$select=$($felder -join ',')" 'Gescheiterte Verbindungen'
+    # Halb gelesen sähe es besser aus, als es ist
+    if ($fehler.Grund) { $r.Grund = $fehler.Grund; return $r }
+    $anmeldungen = @{ Zeilen = @(); Grund = 'Anzahl Verbindungen: Diese Version von Citrix nennt sie nicht' }; $felder = 'SummaryDate', 'DesktopGroupId', 'TotalLogOnCount'
+    if (-not @($felder + 'Granularity' | Where-Object { $Kennt['SessionActivitySummary'] -notcontains $_ }).Count) {
+        $anmeldungen = Get-CitrixListe $Basis "SessionActivitySummaries?`$filter=$tage&`$select=$($felder -join ',')" 'Anzahl Verbindungen'
+    }
+    $gezaehlt = -not $anmeldungen.Grund
+    if ($gezaehlt -and -not ($fehler.Zeilen.Count + $anmeldungen.Zeilen.Count)) { $r.Grund = 'Keine Tageswerte zu Verbindungen gespeichert'; return $r }
+
+    # Gruppen, die es nicht mehr gibt, bleiben ohne Namen: Es könnten persönliche Arbeitsplätze sein
+    $summen = @{}; $gesamt = 0; $zeiten = @()
+    foreach ($z in @($fehler.Zeilen) + @($anmeldungen.Zeilen | Where-Object { $gezaehlt })) {
+        $g = $Gruppen["$($z.DesktopGroupId)"]; if (-not $g) { $g = @{ Art = 'Unbekannt'; Name = '' } }
+        $schluessel = "$($g.Art) $($g.Name)"
+        if (-not $summen.ContainsKey($schluessel)) { $summen[$schluessel] = @{ Art = $g.Art; Name = $g.Name; Anmeldungen = 0; Fehler = @{} } }
+        $s = $summen[$schluessel]; $tag = $null; if ($z.SummaryDate) { $tag = [datetime]$z.SummaryDate; $zeiten += $tag }
+        if ($null -ne $z.TotalLogOnCount) { if ($z.TotalLogOnCount -gt 0) { $s.Anmeldungen += $z.TotalLogOnCount; $gesamt += $z.TotalLogOnCount }; continue }
+        if ("$($z.FailureCategory)" -notin '1', 'Connection' -or -not ($z.FailureCount -gt 0) -or "$($z.FailureCode)" -notmatch '^\d{1,6}$') { continue }
+        $code = [int]$z.FailureCode
+        if (-not $s.Fehler.ContainsKey($code)) { $s.Fehler[$code] = @{ Anzahl = 0; Letztes = $null } }
+        $f = $s.Fehler[$code]; $f.Anzahl += $z.FailureCount; if ($tag -and (-not $f.Letztes -or $tag -gt $f.Letztes)) { $f.Letztes = $tag }
+    }
+    $zeilen = @(foreach ($schluessel in @($summen.Keys | Sort-Object)) {
+            $s = $summen[$schluessel]; $z = [ordered]@{ Art = $s.Art }; if ($s.Name) { $z.Gruppe = $s.Name }
+            $z.Anmeldungen = $(if ($gezaehlt) { $s.Anmeldungen })
+            $z.Fehler = @($s.Fehler.Keys | Sort-Object | ForEach-Object { [ordered]@{ Code = $_; Anzahl = $s.Fehler[$_].Anzahl; Letztes = $(if ($s.Fehler[$_].Letztes) { Get-Einfach $s.Fehler[$_].Letztes }) } })
+            $z
+        })
+    $r.Nicht = @(); if (-not $gezaehlt) { $r.Nicht = @('Verbindungen/Anmeldungen'); $r.Grund = $anmeldungen.Grund }
+    $von = $null; $bis = $null; if ($zeiten.Count) { $von, $bis = Get-Spanne $zeiten }
+    $r.Daten = [ordered]@{ Von = $von; Bis = $bis; Anmeldungen = $(if ($gezaehlt) { $gesamt }); Gruppen = $zeilen }
     $r
 }
 
@@ -1998,8 +2039,9 @@ function Read-Citrix([string]$Controller) {
         $worker += [ordered]@{ Name = $m.Name; Gruppe = $m.Gruppe; SitzungenMax = Get-Hoechster @($liste.Zeilen | ForEach-Object { $_.TotalSessionCount })
             CpuMax = Get-Hoechster @($stunden | ForEach-Object { $_.CpuMax }); SpeicherMax = Get-Hoechster @($stunden | ForEach-Object { $_.SpeicherMax }); Stunden = $stunden }
     }
+    $tage = @{ Daten = $null; Nicht = @(); Grund = '' }; if (-not $script:Abbruch) { $tage = Read-CitrixVerbindungen $basis $kennt $abText $park.Gruppen }
     if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
-    $gruende += $luecke
+    $gruende += $luecke; $gruende += $tage.Grund; $nicht += $tage.Nicht
 
     $daten = [ordered]@{ Von = Get-Einfach $ab; Bis = Get-Einfach $jetzt; Verschluesselt = ($basis -like 'https:*') }
     # Citrix behält je nach Lizenz nur wenige Tage. Gezeigt wird, was wirklich gelesen wurde.
@@ -2012,6 +2054,7 @@ function Read-Citrix([string]$Controller) {
         $nicht += 'Worker'
         if (-not $luecke) { if ($einzeln -and -not $maschinen.Count) { $gruende += 'Nur persönliche Arbeitsplätze gefunden. Sie werden gezählt, ihre Auslastung wird nicht gelesen' } else { $gruende += 'Keine Stundenwerte zur Auslastung gespeichert' } }
     }
+    if ($tage.Daten) { $daten.Verbindungen = $tage.Daten }
     New-Ergebnis $daten ($dauern.Count + $worker.Count) $nicht (@($gruende | Where-Object { $_ }) -join '. ')
 }
 
@@ -2765,7 +2808,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
         if ($Auftrag.Systeme.Count) { Get-Zielliste $Auftrag.Systeme }
         if (-not $Auftrag -or $Auftrag.Gruppenrichtlinien) { @{ Bereich = 'gpo'; Titel = 'Gruppenrichtlinien'; Laufend = 'Gruppenrichtlinien werden gelesen'; Beschreibung = 'Nur Name und Kennung der Richtlinien, die etwas zu Defender oder FSLogix setzen, und welche Werte. Die App nennt damit, welche Richtlinie eine Einstellung setzt'; Quellen = 'Get-GPO', 'Get-GPRegistryValue', 'Registry.xml in SYSVOL' } }
         if (-not $Auftrag -or $Auftrag.ActiveDirectory -ne $false) { @{ Bereich = 'ad'; Titel = 'Active Directory'; Laufend = 'Active Directory wird gelesen'; Beschreibung = 'Kennwortregeln, Administratorgruppen und auffällige Konten der Domäne. Namen der auffälligen Konten kommen ins ZIP, Kennwörter nie'; Quellen = 'LDAP-Suche, nur lesend', 'Suche nach «cpassword»', 'in SYSVOL' } }
-        if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und Sitzungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
+        if (-not $Auftrag -or $Auftrag.DeliveryController) { @{ Bereich = 'citrix'; Titel = 'Citrix'; Laufend = 'Citrix wird gelesen'; Beschreibung = 'Anmeldedauer, Auslastung und gescheiterte Verbindungen der letzten 30 Tage. Keine Benutzernamen'; Quellen = 'Invoke-WebRequest, nur GET', 'an den Delivery Controller' } }
         if (-not $Auftrag -or $Auftrag.Containerfreigabe) { @{ Bereich = 'container'; Titel = 'FSLogix-Container'; Laufend = 'FSLogix-Container werden gezählt'; Beschreibung = 'Nur Zahlen: Anzahl, Grösse, letzte Änderung, freier Platz. Keine Ordner- und Dateinamen'; Quellen = 'Get-ChildItem auf der Freigabe', 'Abgleich der Konten im Verzeichnis' } }
         return
     }

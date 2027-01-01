@@ -52,6 +52,9 @@ const stunden = spitze => Array.from({ length: 24 }, (_, h) => ({ Stunde: h, Anz
 const betriebszip = path.join(tmp, 'betrieb.zip');
 fs.writeFileSync(betriebszip, sammlerZip({ 'MGMT-01': {
   citrix: { Von: '2026-11-26T00:00:00', Bis: '2026-12-26T09:00:00', Verschluesselt: true, Einzelplaetze: 23,
+    Verbindungen: { Von: '2026-11-26T01:00:00', Bis: '2026-12-25T01:00:00', Anmeldungen: 4812, Gruppen: [
+      { Art: 'Mehrere', Gruppe: '<img src=b onerror=alert(7)>', Anmeldungen: 3000, Fehler: [{ Code: 3, Anzahl: 71, Letztes: '2026-12-24T01:00:00' }, { Code: 26, Anzahl: 22, Letztes: '2026-12-24T01:00:00' }, { Code: 100, Anzahl: 204, Letztes: '2026-12-23T01:00:00' }] },
+      { Art: 'Persönlich', Anmeldungen: 1812, Fehler: [{ Code: 4, Anzahl: 43, Letztes: '2026-12-22T01:00:00' }] }] },
     Anmeldung: { Von: '2026-12-20T07:00:00', Bis: '2026-12-26T08:00:00', Anzahl: 3412, MedianMs: 47000, P90Ms: 82000, Phasen: [{ Name: 'Brokering', Anzahl: 3412, MedianMs: 1200 }, { Name: 'Start der Maschine', Anzahl: 0, MedianMs: null }, { Name: 'Gruppenrichtlinien', Anzahl: 3380, MedianMs: 18600 }] },
     Worker: [{ Name: 'CTX-W001', Gruppe: '<img src=b onerror=alert(5)>', SitzungenMax: 31, CpuMax: 91, SpeicherMax: 52, Stunden: stunden(91) }, { Name: 'CTX-W002', Gruppe: 'Büro Grafik', SitzungenMax: 6, CpuMax: 44, SpeicherMax: 52, Stunden: stunden(44) }] },
   container: { Anzahl: 412, GroesseGB: 4100, Klassen: { Bis5: 161, Bis15: 148, Bis30: 84, Ueber30: 19 }, Ohne90Tage: 58, Verwaist: null, KontoNichtPruefbar: 412, FreiGB: 1638, GesamtGB: 8192 },
@@ -727,7 +730,7 @@ async function durchlauf(page, app) {
   await akte('Umgebung AG');
   await reiter('Systeme');
   const betrieb = page.getByRole('region', { name: 'Betrieb' });
-  assert.deepEqual((await betrieb.locator('.zeile').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Anmeldedauer am längsten: Gruppenrichtlinien, 18,6 s 47 s', 'Auslastung CPU auf CTX-W001 91 % in der Spitze', 'FSLogix-Container 412 Container, Konten nicht geprüft 19 % frei']);
+  assert.deepEqual((await betrieb.locator('.zeile').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim()), ['Anmeldedauer am längsten: Gruppenrichtlinien, 18,6 s 47 s', 'Fehlgeschlagene Verbindungen am häufigsten: Keine freie Maschine 6,2 %', 'Auslastung CPU auf CTX-W001 91 % in der Spitze', 'FSLogix-Container 412 Container, Konten nicht geprüft 19 % frei']);
   await bild('betrieb-akte');
   await schmal('betrieb-akte');
   await betrieb.getByRole('link', { name: /^Auslastung/ }).click();
@@ -739,6 +742,10 @@ async function durchlauf(page, app) {
   await auswertung('Anmeldedauer').getByText('Median aus 3’412 Anmeldungen').waitFor();
   await auswertung('Anmeldedauer').getByText('keine Werte').waitFor();
   await auswertung('FSLogix-Container').getByText('unter 20 %', { exact: true }).waitFor();
+  const gescheitert = auswertung('Fehlgeschlagene Verbindungen');
+  await gescheitert.getByText('318 von 5’130 Verbindungen gescheitert').waitFor();
+  await gescheitert.getByText('22 Abbrüche durch Benutzer nicht mitgezählt').waitFor();
+  assert.match(await gescheitert.getByRole('row').filter({ hasText: 'Persönliche Arbeitsplätze' }).innerText(), /43\s+2,4 %\s+Endgerät verband sich nicht rechtzeitig/);
   const last = auswertung('Auslastung'), cpu = last.getByRole('slider', { name: 'CPU nach Stunde des Tages' });
   // Um 12 Uhr fehlen Werte: zwei Stücke statt einer durchgezogenen Linie
   assert.equal(await cpu.locator('polyline.hoch').count(), 2);
@@ -768,12 +775,12 @@ async function durchlauf(page, app) {
   await reiter('Systeme');
   await betrieb.waitFor();
   // Eine bewertete Akte behält ihre Schwellen bis zur nächsten Bewertung
-  assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['91 % in der Spitze', '19 % frei']);
+  assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['6,2 %', '91 % in der Spitze', '19 % frei']);
   await reiter('Verwalten');
   await Promise.all([page.waitForResponse(a => a.url().endsWith('/bewerten') && a.ok()), klick('Neu bewerten')]);
   await reiter('Systeme');
   await betrieb.locator('.zeile .warnung').getByText('47 s').waitFor();
-  assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['47 s', '19 % frei']);
+  assert.deepEqual(await betrieb.locator('.zeile .warnung').allInnerTexts(), ['47 s', '6,2 %', '19 % frei']);
   // Scheitert eine Auswertung, bleibt die Kundenakte benutzbar
   await page.route('**/umgebung', r => r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }));
   await page.reload();
