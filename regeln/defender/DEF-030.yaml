@@ -13,6 +13,12 @@ nur_wenn:
     vergleich: gleich
     sollwert: 1
     standardwert: 0
+  # Nur auf einer Freigabe. Sind beide Orte gesetzt, gilt Cloud Cache
+  - pfad:
+      - fslogix/HKLM\SOFTWARE\FSLogix\Profiles/CCDLocations
+      - fslogix/HKLM\SOFTWARE\FSLogix\Profiles/VHDLocations
+    vergleich: enthaelt_muster
+    sollwert: '*\\*'
   # Wer die Dateiendung ausnimmt, hat die Container schon erfasst
   - pfad: defender/Einstellungen/ExclusionExtension
     vergleich: fehlt_muster

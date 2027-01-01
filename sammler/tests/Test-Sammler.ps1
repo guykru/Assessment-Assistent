@@ -512,6 +512,12 @@ else {
     Pruefe 'Citrix: Zertifikatsfehler führt nicht zu HTTP' ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 1 -and $c.Grund -match 'Zertifikat')
     $c = Citrix @{ OhneHttps = $true }
     Pruefe 'Citrix: ohne HTTPS über HTTP, als unverschlüsselt vermerkt' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and @($c.Anfragen -like 'Get http://*').Count -eq 7)
+    $c = Citrix @{ Status = 404; Bei = '^https ' }
+    Pruefe 'Citrix: über HTTPS ohne Monitor Service wird über HTTP gelesen' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false -and $c.Anfragen.Count -eq 8)
+    $c = Citrix @{ Status = 404; Bei = '.' }
+    Pruefe 'Citrix: Monitor Service fehlt auf beiden Wegen' ($c.Status -eq 'nicht gelesen' -and $c.Anfragen.Count -eq 2 -and $c.Grund -eq 'Citrix Monitor Service auf diesem System nicht vorhanden')
+    $c = Citrix @{ Abbruch = $true }
+    Pruefe 'Citrix: Port 443 ohne Zertifikat bricht ab, gelesen wird über HTTP' ($c.Status -eq 'gelesen' -and $c.Daten.Verschluesselt -eq $false)
     $c = Citrix @{ OhneFeld = 'GpoEndDate' }; $g = @($c.Daten.Anmeldung.Phasen | Where-Object { $_.Name -eq 'Gruppenrichtlinien' })[0]
     Pruefe 'Citrix: fehlendes Feld laut $metadata ergibt «keine Werte» für diese Phase' ($g.Anzahl -eq 0 -and $null -eq $g.MedianMs -and @($c.Anfragen -match 'GpoStartDate|GpoEndDate').Count -eq 0 -and @($c.NichtLesbar) -contains 'Anmeldung/Gruppenrichtlinien' -and $c.Status -eq 'teilweise')
     $c = Citrix @{ OhneFeld = 'UptimeInMinutes' }
@@ -736,6 +742,11 @@ Pruefe 'Entra: bestehende Anmeldung von Microsoft Graph bleibt unberührt, Grund
 $env:USERPROFILE = $altesProfil
 Pruefe 'Entra: Texte nennen die Datei, die das Modul von Microsoft anlegt' ($script:Anmeldetext -match 'Datei in Ihrem Profil' -and (Get-Content -LiteralPath (Join-Path (Split-Path $skript -Parent) 'LIESMICH.txt') -Raw -Encoding UTF8) -match 'mg\.authrecord\.json')
 
+$alt = $env:COMPUTERNAME, $env:USERDOMAIN; $env:COMPUTERNAME = 'TEST'; $env:USERDOMAIN = 'DEMO'
+$t = Get-Testbericht @{ Modus = 'Worker'; Worker = @('Citrix'); Systeme = @() } @(@{ System = 'TEST'; Bereich = 'defender'; Status = 'nicht gelesen'; Grund = 'Test und Citrix in DEMO'; Recht = '' }) $true 1
+$env:COMPUTERNAME = $alt[0]; $env:USERDOMAIN = $alt[1]
+Pruefe 'Testbericht: auch ein System mit einem gewöhnlichen Wort als Namen bleibt ungenannt' ($t -match 'Grund: \[entfernt\] und \[entfernt\] in \[entfernt\]')
+
 # --- Ganzer Lauf ---
 Pruefe 'Systemname: ohne Domäne, gross, Adresse bleibt' ((Get-Systemname 'ctx-w002.geheim.test') -eq 'CTX-W002' -and (Get-Systemname '10.0.0.5') -eq '10.0.0.5')
 function Lauf([string]$Modus, [hashtable]$Lage, [string[]]$Worker, [scriptblock]$Fortschritt, [string]$Ziel, [string]$Controller, [string]$Freigabe) {
@@ -897,6 +908,8 @@ $z = Zentral @{ Windows = 'Client', 'Enterprise'; Ziele = @{ 'FILES01' = @{ Wind
 Pruefe 'Dieser Server: ein persönlicher Arbeitsplatz wird nur gezählt' (@(Zeilen $z 'CTX-W001').Count -eq 0 -and @(Zeilen $z 'FILES01').Count -eq 5 -and $z.Text -match 'Persönliche Arbeitsplätze, nicht gelesen: 1')
 $z = Zentral @{ Admin = $false; Ziele = @{ 'ICH' = @{ Heisst = 'CTX-W001' } } } (Sys 'ich') $null $true
 Pruefe 'Dieser Server: Lücke nennt das fehlende Recht, zweiter Name zählt nicht' (@($z.Tabelle).Count -eq 5 -and @(Zeilen $z 'CTX-W001')[0].Status -eq 'teilweise' -and $z.Text -match 'Vermutlich nötig: Lokaler Administrator' -and $script:Ziele[1].Stand -eq 'Übersprungen' -and @($script:Ziele | Where-Object { $_.Fehlt }).Count -eq 0)
+$z = Zentral @{ Ziele = @{ 'TIPPFEHLER' = @{ Fehler = 'ComputerNotFound,PSSessionStateBroken' } } } (Sys 'TIPPFEHLER' 'Server' $false)
+Pruefe 'Zentral: ohne ein gelesenes System kein ZIP, mit Meldung' (-not $z.Zip -and $z.Dateien.Count -eq 0 -and $z.Abgebrochen -and $z.Meldung -match 'Kein System gelesen')
 $z = Zentral @{} (Sys 'FILES01') { $true } $true
 Pruefe 'Dieser Server: Abbruch schreibt nichts' ($z.Abgebrochen -and $z.Dateien.Count -eq 0)
 Set-Lage; $null = Get-Suchen; $ziel = New-Testordner

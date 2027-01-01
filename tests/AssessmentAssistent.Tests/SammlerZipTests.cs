@@ -65,6 +65,15 @@ public sealed class SammlerZipTests
     [Fact]
     public void Pfade_mit_Rueckstrich() => Assert.Equal(1, Wert(Lies(Worker().MitRueckstrich()).Systeme[0]));
 
+    /// <summary>Kein Wert des Sammlers ist so lang. Ein einzelner legte sonst Befunde und Berichte lahm.</summary>
+    [Fact]
+    public void Ungewoehnlich_langer_Wert_wird_abgelehnt()
+    {
+        ZipBauer Mit(int laenge) => new ZipBauer().Bereich("CTX-W001", "defender", new { Tief = new[] { new { Text = new string('x', laenge) } } });
+        Assert.Single(Lies(Mit(SammlerZip.LaengsterWert)).Systeme);
+        Assert.Equal("Die Datei systeme/CTX-W001/defender.json im ZIP enthält einen ungewöhnlich langen Wert. Das ZIP wurde nicht importiert.", Assert.Throws<Abgelehnt>(() => Lies(Mit(SammlerZip.LaengsterWert + 1))).Message);
+    }
+
     [Fact]
     public void Einzelner_Bereich_ohne_Liste()
     {

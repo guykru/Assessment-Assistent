@@ -9,16 +9,24 @@ public sealed class Zugangswache(RequestDelegate weiter, Zugang zugang, Zugangss
     public async Task InvokeAsync(HttpContext ctx)
     {
         var pfad = ctx.Request.Path;
-        if (zugang.Stimmt(ctx.Request.Cookies[Zugang.Cookiename])
-            || pfad.Equals("/api/zustand", StringComparison.OrdinalIgnoreCase) || pfad.Equals("/api/zugang", StringComparison.OrdinalIgnoreCase)
+        var cookie = zugang.Stimmt(ctx.Request.Cookies[Zugang.Cookiename]);
+        var vertraulich = pfad.StartsWithSegments("/api") || ctx.GetEndpoint() is not null;
+        if (vertraulich ? zugang.StimmtSeite(ctx.Request) : cookie)
+        {
+            await weiter(ctx);
+            return;
+        }
+        if (pfad.Equals("/api/zustand", StringComparison.OrdinalIgnoreCase) || pfad.Equals("/api/zugang", StringComparison.OrdinalIgnoreCase)
             || (pfad.Equals("/api/beenden", StringComparison.OrdinalIgnoreCase) && zugang.DarfBeenden(ctx.Request.Headers[Zugang.Kopfzeile])))
         {
             await weiter(ctx);
             return;
         }
         // Alles mit einer eigenen Antwort ist gesperrt, nicht nur bekannte Adressen: Neues ist so von Anfang an geschützt.
-        if (pfad.StartsWithSegments("/api") || ctx.GetEndpoint() is not null)
+        if (vertraulich)
         {
+            // Das Cookie allein genügt nicht. Ohne es zeigt die Startseite beim Neuladen den Weg zum Anmelden. Eine Adresse im Browser meldet niemanden ab.
+            if (cookie && ctx.Request.Headers["Sec-Fetch-Mode"] != "navigate") ctx.Response.Cookies.Delete(Zugang.Cookiename, new() { Path = "/" });
             ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
             await ctx.Response.WriteAsJsonAsync(new { fehler = "Dieser Browser ist nicht mehr angemeldet. Bitte öffnen Sie die App neu.", zugang = true });
             return;
@@ -63,7 +71,7 @@ public static class ZugangApi
                 // Das Symbol meldet bei jedem Öffnen neu an. Der Container hat kein Symbol. Länger als 400 Tage behält kein Browser ein Cookie.
                 MaxAge = umgebung.ImContainer ? TimeSpan.FromDays(400) : null,
             });
-            // Eine Seite statt einer Weiterleitung: So kommt die nächste Anfrage von der App selbst und bringt das Cookie mit.
-            return Results.Content("""<!doctype html><html lang="de-CH"><meta charset="utf-8"><title>Assessment Assistent</title><meta http-equiv="refresh" content="0;url=/"></html>""", "text/html; charset=utf-8");
+            // Eine Seite statt einer Weiterleitung: So kommt die nächste Anfrage von der App selbst und bringt das Cookie mit. Das Skript merkt sich den zweiten Wert.
+            return Results.Content($"""<!doctype html><html lang="de-CH" data-seite="{zugang.Seitenwert}"><meta charset="utf-8"><title>Assessment Assistent</title><script src="/js/00-anmelden.js"></script></html>""", "text/html; charset=utf-8");
         });
 }

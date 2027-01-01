@@ -66,7 +66,7 @@ schritte:
         befehl: Set-MpPreference -AllowNetworkProtectionDownLevel $true -AllowNetworkProtectionOnWinServer $true
         art: aendert
         rueckweg: Denselben Befehl mit «$false» ausführen.
-    risiko: Auf Servern mit viel UDP wie DNS, Domänencontrollern, SQL und Exchange «AllowDatagramProcessingOnWinServer» auf «False» lassen, sonst leidet das Netzwerk.
+    risiko: Auf Servern mit viel UDP wie Dateiservern, DNS, Domänencontrollern, SQL und Exchange «AllowDatagramProcessingOnWinServer» auf «False» lassen, sonst leidet das Netzwerk.
     rueckweg: Am selben Ort den früheren Wert wieder einstellen.
   - id: blockieren
     phase: beheben
@@ -93,7 +93,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: Get-MpPreference | Select-Object EnableNetworkProtection, AllowNetworkProtectionOnWinServer, AllowNetworkProtectionDownLevel, AllowDatagramProcessingOnWinServer
     art: liest
     erwartet: AllowNetworkProtectionDownLevel und AllowNetworkProtectionOnWinServer «True».

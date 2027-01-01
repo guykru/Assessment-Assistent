@@ -14,8 +14,9 @@ echo "BENUTZER=$(id -u):$(id -g)" > .env
 trap 'status=$?; [ $status = 0 ] || cat "$ort"/daten*/app.log; docker compose down; rm -rf "$ort"; exit $status' EXIT
 
 url=http://127.0.0.1:5090
-curl() { command curl -b "$ort/cookies" -c "$ort/cookies" "$@"; }
-anmelden() { curl -s -o /dev/null -w '%{http_code}' --data-urlencode "code=$1" $url/api/zugang; }
+# Das Cookie allein genügt nicht, siehe Zugang.cs
+curl() { command curl -b "$ort/cookies" -c "$ort/cookies" -H "X-Seite: $(sed -n 's/.*data-seite="\([0-9a-f]*\)".*/\1/p' "$ort/angemeldet.html" 2>/dev/null || true)" "$@"; }
+anmelden() { command curl -s -b "$ort/cookies" -c "$ort/cookies" -o "$ort/antwort.html" -w '%{http_code}' --data-urlencode "code=$1" $url/api/zugang; ! grep -q data-seite "$ort/antwort.html" || mv "$ort/antwort.html" "$ort/angemeldet.html"; }
 erwarte() { # erwarte <Beschreibung> <Text> <Ausgabe>
   if [[ "$3" == *"$2"* ]]; then echo "ok: $1"; else echo "FEHLER: $1, erhalten: $3"; exit 1; fi
 }

@@ -72,11 +72,13 @@ function berichtskarte(id, art, titel, text, { moeglich, grund, letzter }, zeile
     h('div', { class: 'reihe aktionen' }, laden('pdf', 'Als PDF', 'haupt'), laden('docx', 'Als Word', '')), ort);
 }
 
-/** Erstellt die Datei in der App und legt sie bei den Downloads ab. */
-async function ladeDatei(pfad, inhalt) {
-  const antwort = await anfrage(pfad, 'POST', inhalt);
+/** Holt die Datei aus der App und legt sie bei den Downloads ab. Ein gewöhnlicher Link brächte den Zugang nicht mit, siehe Zugang.cs. */
+async function ladeDatei(pfad, inhalt, methode = 'POST') {
+  const antwort = await anfrage(pfad, methode, inhalt);
   const name = /filename\*=UTF-8''([^;]+)/i.exec(antwort.headers.get('Content-Disposition') ?? '');
   const adresse = URL.createObjectURL(await antwort.blob());
   h('a', { href: adresse, download: name ? decodeURIComponent(name[1]) : 'Datei' }).click();
   setTimeout(() => URL.revokeObjectURL(adresse), 60000);
 }
+
+const ladeknopf = (pfad, name, wie, ort) => h('button', { type: 'button', class: `knopf ${wie}`.trim(), click: e => versuche(ort, () => ladeDatei(pfad, undefined, 'GET'), e.currentTarget) }, name);

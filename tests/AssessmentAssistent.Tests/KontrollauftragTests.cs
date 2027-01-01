@@ -118,6 +118,20 @@ public sealed class KontrollauftragTests : IAsyncLifetime
         Assert.Equal(vorher, Kurz(Assert.Single(await Auftraege())));
     }
 
+    /// <summary>Lief die Kontrolle überall, kennt die Akte ohne sie wieder den Befund von vorher.</summary>
+    [Fact]
+    public async Task Entfernte_Kontrolle_aller_Systeme_bringt_Befund_und_Auftrag_zurueck()
+    {
+        await Behebe("DEF-001");
+        var vorher = Kurz(Assert.Single(await Auftraege()));
+        await Importiere(new ZipBauer().Format(4).Modus("Verwaltungsserver").Beginn(DateTime.Now.AddMinutes(5).ToString("s"))
+            .Rolle("Worker").Bereich("CTX-W001", "defender", Defender(false)).Rolle("Server").Bereich("Bad Name", "defender", Defender(false)));
+        Assert.Empty(await Auftraege());
+        var importe = (await _c.GetFromJsonAsync<JsonElement>($"/api/akten/{_id}/importe")).EnumerateArray().ToArray();
+        (await _c.DeleteAsync($"/api/akten/{_id}/importe/{importe.Max(i => i.GetProperty("id").GetInt64())}")).EnsureSuccessStatusCode();
+        Assert.Equal(vorher, Kurz(Assert.Single(await Auftraege())));
+    }
+
     [Fact]
     public async Task Nach_der_Kontrolle_wartet_nichts_mehr()
     {

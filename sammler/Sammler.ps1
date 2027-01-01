@@ -70,7 +70,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.20'
+$script:Version = '1.21'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -1716,17 +1716,19 @@ function Get-CitrixSeite([string]$Basis, [string]$Abfrage) {
     [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) -replace '^\uFEFF', ''
 }
 
+$script:HttpsAbbruch = 'Der Delivery Controller bricht die Verbindung ab'; $script:OhneMonitor = 'Citrix Monitor Service auf diesem System nicht vorhanden'
 function Get-Netzgrund($Fehler) {
     $code = 0; if ($Fehler.Exception.Response.StatusCode) { $code = [int]$Fehler.Exception.Response.StatusCode }
     $art = "$($Fehler.FullyQualifiedErrorId) $($Fehler.Exception.Status) $($Fehler.Exception.HttpRequestError)"
     if ($code -in 401, 403) { return 'Leserolle in Citrix fehlt' }
-    if ($code -eq 404) { return 'Citrix Monitor Service auf diesem System nicht vorhanden' }
+    if ($code -eq 404) { return $script:OhneMonitor }
     if ($code -eq 429) { return 'Der Delivery Controller nimmt vorübergehend keine Abfragen mehr an' }
     if (($code -ge 300 -and $code -lt 400) -or $art -match 'MaximumRedirect') { return 'Der Delivery Controller leitet um. Umleitungen werden nicht verfolgt' }
     if ($code) { return "Der Delivery Controller meldet Fehler $code" }
     if ($art -match 'TrustFailure|SecureChannel|SecureConnection') { return 'Dem Zertifikat des Delivery Controllers wird nicht vertraut, oder es nennt einen anderen Namen. Bitte den vollen Namen aus dem Zertifikat angeben. Was sonst hilft, steht in LIESMICH.txt unter «Delivery Controller»' }
     if ($art -match 'NameResolution') { return 'Delivery Controller nicht gefunden' }
     if ($art -match 'ConnectFailure|ConnectionError') { return 'Delivery Controller nicht erreichbar' }
+    if ($art -match 'SendFailure|ReceiveFailure|ConnectionClosed|KeepAliveFailure') { return $script:HttpsAbbruch }
     if ($art -match 'Timeout') { return 'Delivery Controller antwortet nicht rechtzeitig' }
     Get-Grund $Fehler
 }
@@ -1829,12 +1831,13 @@ function Get-Citrixzugang([string]$Controller) {
     $netz = Get-Netzfehler $Controller 'Controller'; if ($netz) { return @{ Grund = $netz } }
     try { Set-Direktverbindung } catch { return @{ Grund = Get-Grund $_ } }
 
-    # Zuerst verschlüsselt. Nur wenn dort niemand antwortet, unverschlüsselt. Nie bei einem Fehler mit dem Zertifikat.
+    # Zuerst verschlüsselt. Ab Werk bietet Citrix den Monitor Service aber nur über HTTP an: Auf Port 443 antwortet dann niemand,
+    # die Verbindung bricht ab, oder der Controller kennt die Adresse nicht. Nie bei einem Fehler mit dem Zertifikat.
     $basis = "https://$Controller/Citrix/Monitor/OData/v4/Data/"; $schema = $null
     try {
         try { $schema = [xml](Get-CitrixSeite $basis '$metadata') }
         catch {
-            if ((Get-Netzgrund $_) -ne 'Delivery Controller nicht erreichbar') { throw }
+            if ((Get-Netzgrund $_) -notin 'Delivery Controller nicht erreichbar', $script:HttpsAbbruch, $script:OhneMonitor) { throw }
             $basis = $basis -replace '^https', 'http'
             $schema = [xml](Get-CitrixSeite $basis '$metadata')
         }
@@ -2582,7 +2585,8 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
     $text = $b -join "`r`n"
     # Letzte Sicherung: eigene Namen dürfen nie im Bericht stehen
     foreach ($n in @($env:COMPUTERNAME, $env:USERNAME, $env:USERDNSDOMAIN, $env:USERDOMAIN) + @($systeme | Where-Object { $_ -ne 'Mandant' }) + @($Auftrag.Worker) + @($Auftrag.Systeme | Where-Object { $_ } | ForEach-Object { $_.Name; $_.Adresse }) + @(Get-Angabenamen $Auftrag)) {
-        if ("$n".Length -ge 3 -and $script:Allgemein -notcontains $n) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
+        # Nur das eigene Konto darf ein gewöhnliches Wort sein, zum Beispiel «Administrator». Namen von Systemen und Domäne fallen immer weg
+        if ("$n".Length -ge 3 -and ($n -ne $env:USERNAME -or $script:Allgemein -notcontains $n)) { $text = $text -replace ('(?i)(?<!\w)' + [regex]::Escape($n) + '(?!\w)'), '[entfernt]' }
     }
     $text
 }
@@ -2616,6 +2620,8 @@ function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
             }
             if ($script:Abbruch) { return @{ Abgebrochen = $true; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = $bereiche } }
         }
+        # Ein ZIP ohne ein einziges System nähme die App nicht an
+        if (-not @($bereiche).Count) { return @{ Abgebrochen = $true; Meldung = 'Kein System gelesen, es gibt nichts weiterzugeben. Bitte Namen und Netz prüfen, zum Beispiel mit «Vorab prüfen».'; Zip = ''; Sha256 = ''; Testbericht = ''; Bereiche = @() } }
         $ende = Get-Date
         Write-Json 'sammler.json' ([ordered]@{ Format = $(if ($Auftrag.Kontrolle) { 4 } elseif ($zentral -and $Auftrag.Dieser) { 3 } elseif ($zentral) { 2 } else { 1 }); Version = $script:Version; Modus = $Auftrag.Modus; Beginn = Get-Einfach $beginn; Ende = Get-Einfach $ende; Administrator = $admin; Tage = $Auftrag.Tage })
         Write-Json 'bereiche.json' @(foreach ($e in $bereiche) { $z = [ordered]@{ System = $e.System; Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = $e.NichtLesbar }; if ($mitRolle) { $z.Rolle = $e.Rolle }; $z })
@@ -3003,6 +3009,7 @@ function Show-Text([hashtable]$Auftrag) {
     }
     catch { Write-Host "Der Lauf ist gescheitert, es wurde kein ZIP geschrieben: $(Get-Grund $_). $script:Rest"; return }
 
+    if ($e.Meldung) { Write-Host "Es wurde kein ZIP geschrieben. $($e.Meldung) $script:Rest".Trim(); return }
     $ende = Get-Abschluss $Auftrag $e.Bereiche
     Write-Host ''
     Write-Host $ende.Titel
@@ -3775,6 +3782,7 @@ function Start-Fensterlauf([hashtable]$auftrag) {
     Show-Teil (Get-Teil 'Abbrechen') $false; Show-Teil (Get-Teil 'Schliessen') $true; Show-Teil (Get-Teil 'Danach') $false
     if (-not $e -or $e.Abgebrochen) {
         (Get-Teil 'Titel').Text = 'Abgebrochen'
+        if ($e.Meldung) { (Get-Teil 'Titel').Text = 'Kein System gelesen'; $meldung.Text = "$($e.Meldung) $($meldung.Text)".Trim() }
         (Get-Teil 'Untertitel').Text = 'Es wurde kein ZIP geschrieben.' + $(if (-not $script:Rest) { ' Es blieben keine Dateien zurück.' })
         return
     }

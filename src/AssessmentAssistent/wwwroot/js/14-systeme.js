@@ -71,7 +71,7 @@ function importierteDaten(importe, akte, offen, neuste) {
         const rest = importe.some(x => x !== i && mitWorker(x)), namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
         darunter.hidden = false;
         rueckfrage(ort, i.kontrolle ? `Kontrolle vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
-          i.kontrolle ? `Was sie auf ${i.modus === 'EntraId' ? 'Entra ID' : aufzaehlung(namen)} neu gelesen hat, fehlt danach, ebenso frühere Bewertungen. Die übrigen Angaben bleiben, auch Ihre eigenen Texte.` : `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
+          i.kontrolle ? `Was sie auf ${i.modus === 'EntraId' ? 'Entra ID' : aufzaehlung(namen)} neu gelesen hat, verschwindet, ebenso frühere Bewertungen. Danach gilt wieder, was vorher gelesen war. Die übrigen Angaben bleiben, auch Ihre eigenen Texte.` : `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
           + (i.kontrolle ? '' : rest ? 'Die App bewertet den Rest neu.' : mitWorker(i) ? 'Danach fehlt ein gelesener Worker, der Kunde steht wieder auf «Import offen».' : ''),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); });
       };

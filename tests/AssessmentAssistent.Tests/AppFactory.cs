@@ -36,6 +36,7 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     {
         var c = ClientOhneZugang();
         c.DefaultRequestHeaders.Add("Cookie", $"{Zugang.Cookiename}={Services.GetRequiredService<Zugang>().Cookiewert}");
+        c.DefaultRequestHeaders.Add(Zugang.Seitenkopf, Services.GetRequiredService<Zugang>().Seitenwert);
         return c;
     }
 

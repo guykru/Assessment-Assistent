@@ -116,8 +116,44 @@ public sealed class KontrollimportTests : IDisposable
         Assert.Equal((true, "CTX-W001"), (zeile.Kontrolle, Assert.Single(zeile.Systeme).Name));
         Assert.False(_importe.Alle(_id)[0].Kontrolle);
         _importe.Entfernen(_id, zeile.Id, Satz);
-        Assert.Equal(["fslogix"], System("CTX-W001").Bereiche.Keys);
+        Assert.Equal(["defender", "fslogix"], System("CTX-W001").Bereiche.Keys.Order());
+        Assert.Equal((0, null), (Wert("CTX-W001", "defender"), System("CTX-W001").Bereiche["defender"].Beginn));
         Assert.Equal(4, _importe.Daten(_id).Count);
+        Assert.Equal(0, _test.Zahl("SELECT COUNT(*) FROM bereich_vorher"));
+    }
+
+    [Fact]
+    public void Entfernen_laesst_Systeme_mit_einem_einzigen_Bereich_stehen()
+    {
+        Importiere(Kontrolle().Rolle("Server").Bereich("SRV-V01", "defender", new { Wert = 1 }));
+        _importe.Entfernen(_id, _importe.Alle(_id)[1].Id, Satz);
+        Assert.Equal(0, Wert("SRV-V01", "defender", "Server"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Nach_zwei_Kontrollen_kommt_der_erste_Stand_zurueck(int zuerst)
+    {
+        Importiere(Kontrolle().Bereich("CTX-W001", "defender", new { Wert = 1 }).Bereich("CTX-W002", "defender", new { Wert = 1 }));
+        Importiere(Kontrolle("2026-12-21T09:00:00").Bereich("CTX-W001", "defender", new { Wert = 2 }));
+        var kontrollen = _importe.Alle(_id).Where(i => i.Kontrolle).ToArray();
+        _importe.Entfernen(_id, kontrollen[zuerst].Id, Satz);
+        Assert.Equal(zuerst == 0 ? (2, 0) : (0, 1), (Wert("CTX-W001", "defender"), Wert("CTX-W002", "defender")));
+        _importe.Entfernen(_id, kontrollen[1 - zuerst].Id, Satz);
+        Assert.Equal((0, 0), (Wert("CTX-W001", "defender"), Wert("CTX-W002", "defender")));
+        Assert.False(Assert.Single(_importe.Alle(_id)).Kontrolle);
+    }
+
+    /// <summary>Kontrollen bis App 0.1.18 merkten sich den ersten Stand nicht.</summary>
+    [Fact]
+    public void Ohne_gemerkten_Stand_bleibt_das_System_als_nicht_gelesen()
+    {
+        Importiere(Kontrolle().Rolle("Server").Bereich("SRV-V01", "defender", new { Wert = 1 }));
+        _test.Fuehre("DELETE FROM bereich_vorher");
+        _importe.Entfernen(_id, _importe.Alle(_id)[1].Id, Satz);
+        var stand = System("SRV-V01", "Server").Bereiche["defender"];
+        Assert.Equal((Bereichsstand.NichtGelesen, "Die Kontrolle mit diesen Angaben wurde entfernt"), (stand.Status, stand.Grund));
     }
 
     [Fact]
@@ -157,6 +193,9 @@ public sealed class KontrollimportTests : IDisposable
         var systeme = _importe.Daten(neu);
         Assert.StartsWith(Spaeter, systeme.Single(s => s.System == "CTX-W001").BeginnVon("defender"), StringComparison.Ordinal);
         Assert.Equal("Antwortet nicht", systeme.Single(s => s.System == "CTX-W002").Bereiche["defender"].Versuch!.Grund);
+        // Auch dort lässt sich die Kontrolle wieder entfernen
+        _importe.Entfernen(neu, _importe.Alle(neu)[1].Id, Satz);
+        Assert.Equal(0, _importe.Daten(neu).Single(s => s.System == "CTX-W001").Daten["defender"].GetProperty("Wert").GetInt32());
     }
 
     private Kontrolle? Rechne(string regel) => Akten.Kontrolle.Rechne(_behebungen.Hole(_id, regel), new Bewertungen(_test.Db).Aktuelle(_id)!.Ergebnisse.Single(e => e.Regel.Id == regel), _importe.Daten(_id), [], new(), TimeZoneInfo.Utc);

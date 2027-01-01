@@ -1,6 +1,7 @@
 // Anleitung im Befund, mit den mitgelieferten Regeln und einem eigenen Bestand. Läuft als Teil von durchlauf.js,
 // allein mit NUR=anleitung node durchlauf.js. Alle Namen sind erfunden.
 const assert = require('assert/strict');
+const { anfragen } = require('./anfragen');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 
 /** @param tag Tag der Ereignisse */
@@ -15,9 +16,9 @@ const defender = (aus, richtlinie = []) => ({ defender: { Zustand: { AMRunningMo
 
 exports.anleitung = async (page, URL, bild) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
-  const api = async (pfad, methode, data) => { const a = await page.request.fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
+  const api = async (pfad, methode, data) => { const a = await anfragen(page).fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
   const { id } = await (await api('akten', 'POST', { name: 'Muster Garten AG' })).json();
-  const antwort = await page.request.post(`${URL}/api/akten/${id}/import`, { data: sammlerZip({ 'CTX-W001': worker(6), 'CTX-W002': worker(0), 'CTX-W003': worker(14) }), headers: { 'Content-Type': 'application/zip' } });
+  const antwort = await anfragen(page).post(`${URL}/api/akten/${id}/import`, { data: sammlerZip({ 'CTX-W001': worker(6), 'CTX-W002': worker(0), 'CTX-W003': worker(14) }), headers: { 'Content-Type': 'application/zip' } });
   assert.ok(antwort.ok(), await antwort.text());
 
   const befund = page.getByRole('region', { name: 'Befund', exact: true }), teil = befund.getByRole('region', { name: 'Anleitung', exact: true });
@@ -142,7 +143,7 @@ exports.anleitung = async (page, URL, bild) => {
   // Kontrolle: Nach dem Beheben neu lesen. Ohne neues ZIP sagt die App nichts, danach vergleicht sie.
   const zweite = (await (await api('akten', 'POST', { name: 'Muster Hof AG' })).json()).id;
   const inTagen = n => new Date(Date.now() + n * 86400000).toLocaleDateString('sv');
-  const importiere = async (systeme, beginn) => { const a = await page.request.post(`${URL}/api/akten/${zweite}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const importiere = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${zweite}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
   const kontrolle = befund.getByRole('region', { name: 'Kontrolle', exact: true });
   const zeige = async status => { await page.goto(`${URL}/#/akte/${zweite}/befunde?status=${status}&befund=EVT-050`); await page.reload(); };
   await importiere({ 'CTX-W001': worker(6), 'CTX-W002': worker(5), 'CTX-W003': worker(14) }, '2026-12-26T09:00:00');
@@ -185,7 +186,7 @@ exports.anleitung = async (page, URL, bild) => {
 
   // Einstellung: Der Weg ist nach der Herkunft vorgewählt, bleibt wählbar und wird mit dem Häkchen gespeichert
   const dritte = (await (await api('akten', 'POST', { name: 'Muster Wald AG' })).json()).id;
-  const liesDefender = async (systeme, beginn) => { const a = await page.request.post(`${URL}/api/akten/${dritte}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const liesDefender = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${dritte}/import?ersetzen=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
   const zeigeDefender = async status => { await page.goto(`${URL}/#/akte/${dritte}/befunde?status=${status}&befund=DEF-008`); await page.reload(); };
   const einstellung = page.getByRole('list', { name: 'Befunde' }).getByRole('link').filter({ hasText: 'DEF-008' }), AENDERN = 'Verhaltensüberwachung einschalten';
   const wege = teil.getByRole('group', { name: `Weg: ${AENDERN}` }), gedrueckt = () => wege.locator('[aria-pressed=true]').allInnerTexts();
@@ -219,14 +220,14 @@ exports.anleitung = async (page, URL, bild) => {
   // Der Auftrag nennt nur, was die Kontrolle braucht. Das ZIP ersetzt nur das, und was fehlt, wartet weiter
   await teil.getByText('1 Befund wartet auf die Kontrolle. Der Sammler liest dafür nur 2 Systeme.').waitFor();
   assert.match(await teil.getByRole('table', { name: 'Auftrag für den Sammler' }).innerText(), /CTX-W001[^]*CTX-W002[^]*Defender/);
-  await teil.getByRole('link', { name: 'Nur Auftrag' }).scrollIntoViewIfNeeded();
+  await teil.getByRole('button', { name: 'Nur Auftrag' }).scrollIntoViewIfNeeded();
   await bild('kontrolle-auftrag');
   await page.setViewportSize({ width: 390, height: 800 });
   assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt'), document.querySelector('.befund')].map(e => e.scrollWidth - e.clientWidth)), [0, 0, 0]);
-  await teil.getByRole('link', { name: 'Nur Auftrag' }).scrollIntoViewIfNeeded();
+  await teil.getByRole('button', { name: 'Nur Auftrag' }).scrollIntoViewIfNeeded();
   await bild('kontrolle-auftrag-schmal');
   await page.setViewportSize({ width: 1280, height: 800 });
-  const [auftrag] = await Promise.all([page.waitForEvent('download'), teil.getByRole('link', { name: 'Nur Auftrag' }).click()]);
+  const [auftrag] = await Promise.all([page.waitForEvent('download'), teil.getByRole('button', { name: 'Nur Auftrag' }).click()]);
   assert.equal(auftrag.suggestedFilename(), 'kontrolle.json');
   const inhalt = JSON.parse(require('fs').readFileSync(await auftrag.path(), 'utf8'));
   assert.deepEqual(inhalt.Systeme, ['CTX-W001', 'CTX-W002'].map(Name => ({ Name, Rolle: 'Worker', Bereiche: ['defender'] })));
@@ -239,7 +240,7 @@ exports.anleitung = async (page, URL, bild) => {
   await zeigeDefender('Abweichend');
   await kontrolle.getByText('Nicht prüfbar: CTX-W002.').waitFor();
   await kontrolle.getByText('1 Befund wartet auf die Kontrolle. Der Sammler liest dafür nur 1 System statt 2.').waitFor();
-  assert.equal(await page.getByRole('link', { name: 'Nur Auftrag' }).count(), 1);
+  assert.equal(await page.getByRole('button', { name: 'Nur Auftrag' }).count(), 1);
   await bild('kontrolle-nicht-pruefbar');
   await page.goto(`${URL}/#/akte/${dritte}/verwalten`);
   await page.getByText('Kontrolle nach dem Beheben', { exact: true }).waitFor();

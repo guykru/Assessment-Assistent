@@ -72,7 +72,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: (Get-MpPreference).AttackSurfaceReductionRules_Ids + (Get-MpPreference).AttackSurfaceReductionRules_Actions
     art: liest
     erwartet: 'Zuerst stehen die Kennungen untereinander, danach in derselben Reihenfolge die Stufen. Zu «e6db77e5-3df2-4cf1-b95a-636979351e5b» gehört 1. Beispiel: Steht sie an dritter Stelle, zählt die dritte Stufe.'

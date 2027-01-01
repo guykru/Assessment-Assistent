@@ -5,6 +5,7 @@ const { chromium } = require('playwright');
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
+const { anfragen } = require('./anfragen');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 const { kiAnalyse, antwort: analyseantwort, worker: kiWorker } = require('./ki-analyse');
 const { kiEinstieg } = require('./ki-einstieg');
@@ -235,7 +236,7 @@ async function durchlauf(page, app) {
   await menue('Muster AG').click();
   await akte('Muster AG');
   // Überblick: zuerst das Fazit, dann höchstens drei Aufgaben, deren Zahlen zur Schnittstelle passen
-  const uebersicht = async () => (await page.request.get(`${URL}/api/akten/${/akte\/(\d+)/.exec(page.url())[1]}/uebersicht`)).json();
+  const uebersicht = async () => (await anfragen(page).get(`${URL}/api/akten/${/akte\/(\d+)/.exec(page.url())[1]}/uebersicht`)).json();
   const u = await uebersicht(), erledigt = u.aufgaben.slice(0, 3).flatMap(x => x.regelIds).length, offene = u.aufgaben.flatMap(x => x.regelIds).length;
   assert.equal(await page.locator('.aktenkopf + *').getAttribute('aria-label'), 'Fazit');
   await page.getByRole('region', { name: 'Fazit' }).getByText(u.fazit.satz, { exact: true }).waitFor();
@@ -879,7 +880,7 @@ async function durchlauf(page, app) {
 
   // Sammler bereitstellen: Paket laden, Signatur ändern
   const lade = async () => {
-    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Paket herunterladen' }).click()]);
+    const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Paket herunterladen' }).click()]);
     assert.match(d.suggestedFilename(), /^fleXunite-Sammler-[\d.]+\.zip$/);
     return fs.readFileSync(await d.path()).toString('latin1');
   };
@@ -1480,10 +1481,10 @@ async function durchlauf(page, app) {
   await menue('Demo GmbH').waitFor({ state: 'detached' });
   await inSpalte('Bericht bereit', 'Muster AG');
   // Es darf keine echte Akte löschen, die zufällig dieselbe Nummer hat
-  const echte = (await (await page.request.get(`${URL}/api/akten`)).json()).length;
+  const echte = (await (await anfragen(page).get(`${URL}/api/akten`)).json()).length;
   await altes.getByRole('button', { name: 'Endgültig löschen' }).click();
   await altes.getByRole('alert').first().waitFor();
-  assert.equal((await (await page.request.get(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
+  assert.equal((await (await anfragen(page).get(`${URL}/api/akten`)).json()).length, echte, 'Altes Demo-Fenster löscht nichts');
   await altes.close();
   // Auch eine Präsentation aus der Demo zeigt danach keine echte Akte
   await demoPraes.reload();
@@ -1590,7 +1591,7 @@ async function durchlauf(page, app) {
   await reiter('Verwalten');
   const importe = page.getByRole('region', { name: 'Importierte Daten' }), importzeile = name => importe.getByRole('row').filter({ hasText: name });
   // Die erfundenen ZIP stammen vom Sammler 1.0, die App liefert einen neueren mit
-  const { version: sammler } = await (await page.request.get(URL + '/api/sammler')).json();
+  const { version: sammler } = await (await anfragen(page).get(URL + '/api/sammler')).json();
   assert.match(await importzeile('CTX-W002').innerText(), new RegExp(`1 Worker\\s+CTX-W002\\s+1\\.0\\s+${sammler.replace('.', '\\.')} ist verfügbar\\s+26\\.12\\.2026`));
   assert.match(await page.locator('#seitenleiste .versionen').innerText(), new RegExp(`^App \\d+\\.\\d+\\.\\d+\\s+Sammler ${sammler.replace('.', '\\.')}$`));
   await klick('Import entfernen', importzeile('CTX-W001'));

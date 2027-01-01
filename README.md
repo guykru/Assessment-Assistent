@@ -104,6 +104,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.18 | Verbindungen der Worker zu Delivery Controllern, Domänencontroller und Profilfreigabe |
 | 1.19 | Kontrolle nach dem Beheben: liest mit einem Auftrag der App nur die Systeme und Bereiche, die noch zu prüfen sind |
 | 1.20 | Erkennt ein Abbild auch, wenn es erst am Vorabend erneuert wurde. Misst keinen DFS-Namensraum der Domäne mehr. Lehnt einen Auftrag mit unbekannten Angaben ganz ab |
+| 1.21 | Liest den Citrix Monitor Service über HTTP, wenn der Controller ihn über HTTPS nicht anbietet. Schreibt kein ZIP, wenn kein System gelesen ist |
 
 ## Die App
 

@@ -224,10 +224,19 @@ public sealed class EinstellungsregelnTests
     [InlineData("""["\\\\dateiserver.beispiel.ch\\profile"]""", Status.NichtAnwendbar)] // ganzer Ordner, ob er passt, ist nicht sicher
     public void Container_vom_Virenschutz_ausgenommen(string pfade, Status erwartet)
     {
-        Assert.Equal(erwartet, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}} }""", MitFslogix).Status);
-        Assert.Equal(Status.NichtAnwendbar, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}}, "ExclusionExtension": [".vhdx"] }""", MitFslogix).Status);
+        const string AufFreigabe = """{ "Enabled": 1, "VHDLocations": ["\\\\dateiserver.beispiel.ch\\profile"] }""";
+        Assert.Equal(erwartet, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}} }""", AufFreigabe).Status);
+        Assert.Equal(Status.NichtAnwendbar, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}}, "ExclusionExtension": [".vhdx"] }""", AufFreigabe).Status);
         Assert.Equal(Status.NichtAnwendbar, Pruefe("DEF-030", $$"""{ "ExclusionPath": {{pfade}} }""").Status);
     }
+
+    [Theory]
+    [InlineData(""" "VHDLocations": "\\\\files01\\profile" """, Status.Abweichend)]
+    [InlineData(""" "CCDLocations": "type=smb,connectionString=\\\\files01\\profile;type=azure,connectionString=[entfernt]" """, Status.Abweichend)]
+    [InlineData(""" "CCDLocations": "type=azure,connectionString=[entfernt]", "VHDLocations": "\\\\alt\\profile" """, Status.NichtAnwendbar)] // FSLogix nimmt dann nur Cloud Cache
+    [InlineData(""" "VHDLocations": "D:\\Profile" """, Status.NichtAnwendbar)]
+    public void Ausnahme_fuer_Container_nur_auf_einer_Freigabe(string ort, Status erwartet) =>
+        Assert.Equal(erwartet, Pruefe("DEF-030", """{ "ExclusionPath": [] }""", $$"""{ "Enabled": 1, {{ort}} }""").Status);
 
     [Theory]
     [InlineData(false, Status.NichtAnwendbar)]
@@ -242,7 +251,7 @@ public sealed class EinstellungsregelnTests
             new Dictionary<string, JsonElement>
             {
                 ["defender"] = JsonDocument.Parse("""{ "Einstellungen": {}, "Zustand": { "AMRunningMode": "Normal" } }""").RootElement,
-                ["fslogix"] = JsonDocument.Parse("""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": { "Enabled": 1 } }""").RootElement,
+                ["fslogix"] = JsonDocument.Parse("""{ "HKLM\\SOFTWARE\\FSLogix\\Profiles": { "Enabled": 1, "VHDLocations": "\\\\files01\\profile" } }""").RootElement,
             });
         Assert.Equal(erwartet, Pruefer.Pruefe(Regeln.Single(r => r.Id == "DEF-030"), s).Status);
     }

@@ -13,7 +13,7 @@ Nötig ist [Docker Desktop](https://www.docker.com/products/docker-desktop/) ode
    docker compose up -d
    ```
 
-4. Im Browser `http://127.0.0.1:5090` öffnen. Beim ersten Mal fragt die App nach dem Zugangscode. Er steht in der Datei `daten/zugangscode.txt`.
+4. Im Browser `http://127.0.0.1:5090` öffnen. Beim ersten Mal fragt die App nach dem Zugangscode. Er steht in der Datei `daten/zugangscode.txt`. Nach dem Wechsel von App 0.1.18 oder älter fragt sie einmal neu.
 
 Nur unter Linux vor dem ersten Start, damit der Container in den Ordner schreiben darf:
 

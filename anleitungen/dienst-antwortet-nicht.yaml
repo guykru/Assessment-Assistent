@@ -28,7 +28,8 @@ schritte:
   - id: zustand
     phase: ursache
     titel: Zustand des Dienstes ansehen
-    befehl: Get-Service -DisplayName {dienst} | Select-Object Status, StartType
+    text: Windows nennt in 7009 meist den Anzeigenamen, in 7011 den kurzen Namen. Bei einem Dienst pro Benutzer steht dahinter noch ein Anhang, zum Beispiel «_1a2b3». Kommt keine Ausgabe, den Dienst in «services.msc» suchen.
+    befehl: Get-Service | Where-Object { $_.Name -eq {dienst} -or $_.DisplayName -eq {dienst} } | Select-Object Name, DisplayName, Status, StartType
     art: liest
     erwartet: Status Running
     folgen:
@@ -39,7 +40,7 @@ schritte:
     phase: ursache
     titel: Konto und Programm des Dienstes ansehen
     text: Zeigt, welches Programm hinter dem Dienst steht und wer es liefert.
-    befehl: Get-CimInstance Win32_Service | Where-Object DisplayName -eq {dienst} | Select-Object State, StartMode, StartName, PathName
+    befehl: Get-CimInstance Win32_Service | Where-Object { $_.Name -eq {dienst} -or $_.DisplayName -eq {dienst} } | Select-Object State, StartMode, StartName, PathName
     art: liest
   - id: last
     phase: beheben
@@ -62,7 +63,7 @@ schritte:
   - id: starten
     phase: beheben
     titel: Dienst starten
-    befehl: Start-Service -DisplayName {dienst}
+    befehl: Get-Service | Where-Object { $_.Name -eq {dienst} -or $_.DisplayName -eq {dienst} } | Start-Service
     art: aendert
     risiko: Der Dienst kann sofort wieder ausfallen.
     rueckweg: Den Dienst mit «Stop-Service» wieder anhalten.

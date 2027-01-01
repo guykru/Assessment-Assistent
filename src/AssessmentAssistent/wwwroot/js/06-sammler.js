@@ -2,6 +2,7 @@
 
 async function seiteSammler() {
   const s = await api('sammler');
+  const ort = h('div', { class: 'meldung' });
   const signiert = s.signatur === 'KundeSigniert';
   return h('div', null, h('h1', null, 'Sammler bereitstellen'),
     h('p', { class: 'leise meldung' }, 'Der Kunde startet den Sammler selbst. Er liest nur, ändert nichts und überträgt keine gesammelten Daten.'),
@@ -10,7 +11,7 @@ async function seiteSammler() {
       h('p', { class: 'meldung' }, signiert ? 'Kunde signiert selbst. ' : 'Unsigniert mit Prüfsumme. ', h('a', { href: '#/einstellungen' }, 'Ändern')),
       h('p', { class: 'leise klein' }, signiert ? 'Enthält Sammler.ps1, die Startdatei, eine Kurzanleitung und die Anleitung zum Signieren.'
         : 'Enthält Sammler.ps1, die Startdatei und eine Kurzanleitung.'),
-      h('div', { class: 'reihe meldung' }, h('a', { href: '/api/sammler/paket', download: '', class: 'knopf haupt' }, 'Paket herunterladen'))),
+      h('div', { class: 'reihe meldung' }, ladeknopf('sammler/paket', 'Paket herunterladen', 'haupt', ort)), ort),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Prüfsumme (SHA-256) von Sammler.ps1'), h('pre', null, s.sha256),
       h('p', { class: 'leise klein meldung' }, 'Geben Sie die Prüfsumme auf einem anderen Weg weiter als das Paket, zum Beispiel am Telefon. Der Kunde vergleicht sie mit:'),
       h('pre', null, 'Get-FileHash .\\Sammler.ps1'),

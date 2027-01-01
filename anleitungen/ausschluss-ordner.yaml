@@ -58,7 +58,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: (Get-MpPreference).ExclusionPath
     art: liest
     erwartet: Der gemeldete Eintrag steht nicht mehr in der Liste.
@@ -71,5 +71,5 @@ schritte:
   - id: scan
     phase: pruefen
     titel: Den Ordner einmal prüfen lassen
-    text: Bisher blieb Schadsoftware dort unerkannt. Mit «Start-MpScan -ScanType CustomScan -ScanPath» und dem Pfad des Ordners, ausserhalb der Arbeitszeit.
+    text: Bisher blieb Schadsoftware dort unerkannt. Mit «Start-MpScan -ScanType CustomScan -ScanPath» und dem Pfad des Ordners, ausserhalb der Arbeitszeit. Das belastet das System, und Defender bereinigt dabei, was er findet.
     erwartet: Defender meldet keinen Fund.

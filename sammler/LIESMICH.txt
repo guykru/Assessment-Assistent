@@ -37,7 +37,10 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             signiert: Dann braucht der Controller ein Zertifikat Ihrer
                             eigenen Zertifizierungsstelle. Der Sammler umgeht das nicht.
                             Der kurze Name oder eine private IP-Adresse genügen nur, wenn
-                            der Controller kein HTTPS anbietet.
+                            der Controller kein HTTPS anbietet. Den Monitor Service
+                            selbst bietet Citrix ab Werk nur über HTTP an. Ist das
+                            Zertifikat in Ordnung und fehlt er über HTTPS, liest der
+                            Sammler ihn über HTTP. Ein Kennwort sendet er nie.
                             Persönliche Arbeitsplätze werden nur gezählt.
   Freigabe der Container    Zahlen zu den FSLogix-Containern: Anzahl, Grösse, letzte
                             Änderung, freier Platz. Nötig ist Leserecht auf die

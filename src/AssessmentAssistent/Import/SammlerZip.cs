@@ -24,6 +24,9 @@ public static class SammlerZip
     /// <summary>Entpackt, in Bytes. Das grösste, was Sammler bis 1.16 schrieben, waren Berichte zu Gruppenrichtlinien mit wenigen MB.</summary>
     public const int GroessteDatei = 64_000_000;
 
+    /// <summary>Länge eines einzelnen Textes, in Bytes. Der Sammler schreibt höchstens Werte der Registry und Meldungen von Windows.</summary>
+    public const int LaengsterWert = 100_000;
+
     private const int Format = 4;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
     public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
@@ -160,7 +163,17 @@ public static class SammlerZip
     private static JsonElement Json(Dictionary<string, byte[]> dateien, string pfad)
     {
         if (!dateien.TryGetValue(pfad, out var bytes)) throw NichtLesbar(pfad);
-        return Auswerten(pfad, () => Json(bytes));
+        var json = Auswerten(pfad, () => Json(bytes));
+        return ZuLang(bytes) ? throw new Abgelehnt(400, $"Die Datei {pfad} im ZIP enthält einen ungewöhnlich langen Wert. {NichtImportiert}") : json;
+    }
+
+    private static bool ZuLang(byte[] bytes)
+    {
+        var inhalt = bytes.AsSpan();
+        if (inhalt.StartsWith(Encoding.UTF8.Preamble)) inhalt = inhalt[Encoding.UTF8.Preamble.Length..];
+        var leser = new Utf8JsonReader(inhalt);
+        while (leser.Read()) if (leser.ValueSpan.Length > LaengsterWert) return true;
+        return false;
     }
 
     /// <summary>Set-Content -Encoding UTF8 stellt unter PowerShell 5.1 ein BOM voran.</summary>

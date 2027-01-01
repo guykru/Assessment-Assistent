@@ -45,13 +45,13 @@ const auftragsbereiche = (a, s) => s.bereiche.map(b => b === 'ereignis' ? `Ereig
 function auftragskasten(akte) {
   const ort = h('div', { class: 'auftrag' });
   const neu = () => api(`akten/${akte.id}/kontrolle`).then(auftraege => ort.replaceChildren(...auftraege.flatMap(a => {
-    const pfad = `/api/akten/${akte.id}/kontrolle/${a.modus}`, n = a.systeme.length, entra = a.modus === 'EntraId', gleiche = gruppiert(a.systeme, s => auftragsbereiche(a, s));
+    const fehlerort = h('div'), pfad = `akten/${akte.id}/kontrolle/${a.modus}`, n = a.systeme.length, entra = a.modus === 'EntraId', gleiche = gruppiert(a.systeme, s => auftragsbereiche(a, s));
     const namen = new Set(a.systeme.map(s => s.name)).size;
     return [h('p', null, `${a.befunde === 1 ? '1 Befund wartet' : `${a.befunde} Befunde warten`} auf die Kontrolle${entra ? ' in Entra ID' : ''}.${entra ? '' : ` Der Sammler liest dafür nur ${anzahl(namen, 'System', 'Systeme')}${namen < a.gesamt ? ` statt ${a.gesamt}` : ''}.`}`),
       h('table', { class: 'stapel', 'aria-label': entra ? 'Auftrag für Entra ID' : 'Auftrag für den Sammler' }, h('thead', null, h('tr', null, ['System', 'Bereiche'].map(t => h('th', { scope: 'col' }, t)))),
         h('tbody', null, gleiche.map(([bereiche, eigene]) => h('tr', null, h('td', { 'data-spalte': 'System' }, h('div', null, entra ? 'Entra ID' : aufzaehlung(namensreihen(eigene.map(s => s.name)), 5))), h('td', { 'data-spalte': 'Bereiche' }, h('div', null, bereiche)))))),
       a.ohne.length > 0 && h('p', { class: 'warnung' }, `Nicht im Auftrag, weil der Sammler den Namen nicht annimmt: ${aufzaehlung(a.ohne, 5)}.`),
-      h('div', { class: 'reihe meldung' }, h('a', { href: `${pfad}/paket`, download: '', class: 'knopf haupt' }, 'Sammler mit Auftrag herunterladen'), h('a', { href: `${pfad}/auftrag`, download: '', class: 'knopf' }, 'Nur Auftrag')),
+      h('div', { class: 'reihe meldung' }, ladeknopf(`${pfad}/paket`, 'Sammler mit Auftrag herunterladen', 'haupt', fehlerort), ladeknopf(`${pfad}/auftrag`, 'Nur Auftrag', '', fehlerort)), fehlerort,
       h('p', { class: 'leise klein' }, entra ? 'Der Auftrag enthält keine Angaben über den Kunden. Den Sammler auf einem Rechner mit Zugang zum Internet starten.'
         : `Der Auftrag enthält ${n === 1 ? 'den Namen dieses Systems' : `die Namen dieser ${namen} Systeme`}, sonst nichts über den Kunden. Den Sammler auf dem Verwaltungsserver starten.`, ' Danach das ZIP importieren. Alle anderen Angaben in der Akte bleiben.')].filter(Boolean);
   }))).catch(e => ort.replaceChildren(fehlertext(e.message)));

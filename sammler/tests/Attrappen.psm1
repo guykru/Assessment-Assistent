@@ -665,6 +665,7 @@ function Invoke-WebRequest { [CmdletBinding()] param($Uri, $Method, [switch]$Use
     $weg = "$Uri" -replace '^(https?)://[^/]+/Citrix/Monitor/OData/v4/Data/', '$1 '
     $fehler = $null
     if ($c.OhneHttps -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'ConnectFailure') }
+    if ($c.Abbruch -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'SendFailure') }
     # Ab PowerShell 6 verlangt der echte Befehl das ausdrücklich
     if ($Uri -like 'http:*' -and $PSVersionTable.PSVersion.Major -ge 6 -and -not $AllowUnencryptedAuthentication) { $fehler = [Webfehler]::new(0, 'Unverschluesselt') }
     if ($c.Zertifikat -and $Uri -like 'https:*') { $fehler = [Webfehler]::new(0, 'TrustFailure') }
