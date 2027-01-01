@@ -52,6 +52,8 @@ Das Paket stellt die App bereit, mit Prüfsumme und Anleitung für den Kunden:
 3. `Sammler-starten.cmd` doppelklicken. Mit «Als Administrator ausführen» werden auch die Ausschlüsse von Defender und die Version von Teams lesbar.
 4. Modus wählen, Liste prüfen, «Lesen starten».
 
+![Fenster des Sammlers vor dem Start: was gelesen wird und mit welchen Befehlen](docs/bilder/readme/sammler-start.png)
+
 Ohne Fenster geht es im Textmodus, zum Beispiel:
 
 ```
@@ -78,6 +80,24 @@ Alle Angaben und Voraussetzungen stehen in [sammler/LIESMICH.txt](sammler/LIESMI
 - **Dieser Server:** Der Verwaltungsserver selbst wird nur mit dem Häkchen «Dieser Server» gelesen
 - **Active Directory:** Gelesen wird die Domäne des Kontos, das den Sammler startet. Mehrere Domänen: je Domäne einmal starten. Der Kunde kann den Punkt abwählen
 - **Entra ID:** Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Noch nie an einem echten Mandanten gelaufen
+
+### Vom Verwaltungsserver aus lesen
+
+Zuerst die Systeme wählen. Bis dahin sind nur Computernamen und Betriebssysteme gelesen:
+
+![Auswahl der Worker und Server mit Hinweisen zu einzelnen Systemen](docs/bilder/readme/sammler-auswahl.png)
+
+«Vorab prüfen» zeigt, wo das Lesen scheitern würde und was zu tun ist:
+
+![Vorab-Prüfung mit zwei offenen Punkten](docs/bilder/readme/sammler-vorab.png)
+
+Während des Lesens steht je System der Stand. Ein Abbruch ist jederzeit möglich, dann entsteht kein ZIP:
+
+![Stand je System während des Lesens](docs/bilder/readme/sammler-liest.png)
+
+Am Schluss steht, was fehlt und warum. «Fehlende Systeme nochmals lesen» holt es nach:
+
+![Abschluss mit zwei fehlenden Angaben](docs/bilder/readme/sammler-fertig.png)
 
 ### Was der Kunde weitergibt
 
@@ -154,6 +174,10 @@ Jeder Befund führt Schritt für Schritt zur Lösung: vorbereiten oder Ursache f
 Sind die Schritte abgehakt, wartet der Befund auf die Kontrolle. Die App stellt dafür den Sammler mit einem Auftrag bereit. Er nennt nur Systeme, Bereiche und Tage, alle anderen Angaben in der Akte bleiben.
 
 ![Kontrolle mit dem Auftrag für den Sammler](docs/bilder/readme/app-kontrolle.png)
+
+Der Sammler zeigt den Auftrag vor dem Start:
+
+![Fenster des Sammlers mit den Systemen und Bereichen der Kontrolle](docs/bilder/readme/sammler-kontrolle.png)
 
 Nach dem nächsten Import stehen «Vorher und nachher» je System im Befund. Die App sagt, ob er behoben ist, noch besteht oder ob es für eine Aussage zu früh ist. War etwas beim Lesen schon behoben, aber erst danach abgehakt, lässt sich das im Befund nachtragen.
 
