@@ -3042,6 +3042,198 @@ function Get-Kontrollhinweise([hashtable]$Auftrag) {
 }
 
 # =====================================================================
+# Zeitplan: die einzige Änderung am System, nur auf Klick
+# =====================================================================
+
+$script:Aufgabenname = 'fleXunite Sammler'
+$script:Plandatei = 'zeitplan.json'
+$script:Wochentage = @{ Kurz = 'Mo'; Lang = 'Montag'; Englisch = 'Monday'; Bit = 2 }, @{ Kurz = 'Di'; Lang = 'Dienstag'; Englisch = 'Tuesday'; Bit = 4 }, @{ Kurz = 'Mi'; Lang = 'Mittwoch'; Englisch = 'Wednesday'; Bit = 8 }, @{ Kurz = 'Do'; Lang = 'Donnerstag'; Englisch = 'Thursday'; Bit = 16 },
+@{ Kurz = 'Fr'; Lang = 'Freitag'; Englisch = 'Friday'; Bit = 32 }, @{ Kurz = 'Sa'; Lang = 'Samstag'; Englisch = 'Saturday'; Bit = 64 }, @{ Kurz = 'So'; Lang = 'Sonntag'; Englisch = 'Sunday'; Bit = 1 }
+
+function Get-Kontosid([string]$Konto) { try { ([Security.Principal.NTAccount]$Konto).Translate([Security.Principal.SecurityIdentifier]).Value } catch { '' } }
+
+# Eine Freigabe oder ein Wechseldatenträger ist beim nächsten Lauf vielleicht nicht da, und andere könnten dort das Skript austauschen
+function Get-Laufwerksfehler([string]$Ordner) {
+    if ($Ordner -match '^([A-Za-z]:)\\' -and @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' | Where-Object { $_.DeviceID -eq $Matches[1] }).Count) { return '' }
+    'Der Sammler muss auf einem festen Laufwerk dieses Servers liegen.'
+}
+
+# Kürzel der Rechte in SDDL für Dateien und Ordner (Microsoft, ACE Strings). Unbekannte gelten als Vollzugriff.
+$script:Rechtekuerzel = @{ CC = 0x1; DC = 0x2; LC = 0x4; SW = 0x8; RP = 0x10; WP = 0x20; DT = 0x40; LO = 0x80; CR = 0x100; SD = 0x10000; RC = 0x20000; WD = 0x40000; WO = 0x80000
+    GA = 0x10000000; GX = 0x20000000; GW = 0x40000000; GR = 0x0; FA = 0x1F01FF; FR = 0x120089; FW = 0x120116; FX = 0x1200A0 }
+# Anlegen, Ändern, Löschen, Rechte und Besitz übernehmen. Für Ordner darüber zählt nur, ob man darin etwas löschen, umbenennen oder Rechte ändern kann.
+$script:Schreibmaske = 0x500D0156; $script:Darueber = 0x100D0040
+
+# Liest Besitzer und Erlaubnisse aus dem Text von Get-Acl. Der ist in jeder Sprache von Windows gleich. Ist er nicht ganz verständlich, kommt nichts zurück.
+function Get-Zugriffe([string]$Sddl) {
+    if ($Sddl -notmatch '^O:(.+?)G:.+?D:([A-Z]*)((\([^()]*\))+)(S:.*)?\z' -or $Matches[2] -match 'NO') { return }
+    $besitzer = $Matches[1]; $teile = @($Matches[3].Trim('()') -split '\)\(')
+    $r = @(@{ Wer = $besitzer; Maske = 0x10000000; Erbt = $false })
+    foreach ($t in $teile) {
+        $f = $t -split ';'
+        if ($f.Count -ne 6) { return }
+        if ($f[0] -eq 'D') { continue }
+        if ($f[0] -ne 'A') { return }
+        $m = [long]0
+        if ($f[2] -match '^0x[0-9a-fA-F]{1,8}\z') { $m = [long]$f[2] }
+        else { foreach ($k in @($f[2] -split '(..)' | Where-Object { $_ })) { if ($script:Rechtekuerzel.ContainsKey($k)) { $m = $m -bor $script:Rechtekuerzel[$k] } else { $m = $m -bor 0x10000000 }; if ($k -eq 'GR') { $m = $m -bor 1 } } }
+        $r += @{ Wer = $f[5]; Maske = $m; Erbt = $f[1] -match 'IO' }
+    }
+    $r
+}
+
+# SYSTEM, Administratoren, Domänen- und Organisations-Admins, TrustedInstaller und «Ersteller» dürfen
+function Test-Verwalter([string]$Wer, [string[]]$Erlaubt) { $Wer -in 'SY', 'BA', 'DA', 'EA', 'LA', 'CO', 'OW' -or $Erlaubt -contains $Wer -or $Wer -match '^S-1-(5-18|5-32-544|3-0|3-4|5-80-956008885-3418522649-1831038044-1853292631-2271478464|5-21-\d+-\d+-\d+-(500|512|519))\z' }
+function Get-Werdarf([string]$Wer) {
+    switch -Regex ($Wer) { '^(BU|S-1-5-32-545)\z' { return 'Benutzer' } '^(AU|S-1-5-11)\z' { return 'alle angemeldeten Benutzer' } '^(WD|S-1-1-0)\z' { return 'Jeder' } '^(IU|S-1-5-4)\z' { return 'angemeldete Personen' } }
+    'ein anderes Konto'
+}
+
+# Die Aufgabe läuft mit hohen Rechten auf allen gewählten Systemen. Wer Skript oder Ordner ändern kann, hätte diese Rechte auch.
+function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
+    $r = @{ Fehler = Get-Laufwerksfehler $Ordner; Warnung = '' }; if ($r.Fehler) { return $r }
+    $orte = @($Ordner, (Join-Path $Ordner 'Sammler.ps1'), (Join-Path $Ordner $script:Plandatei) | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { @{ Pfad = $_; Maske = $script:Schreibmaske; Oben = $false } })
+    $oben = Split-Path $Ordner -Parent
+    while ($oben) { $orte += @{ Pfad = $oben; Maske = $script:Darueber; Oben = $true }; $oben = Split-Path $oben -Parent }
+    $leser = @()
+    foreach ($o in $orte) {
+        $wo = 'Den Ordner des Sammlers'; if ($o.Oben) { $wo = 'Einen Ordner darüber' }
+        try {
+            if ("$((Get-Item -LiteralPath $o.Pfad -Force).Attributes)" -match 'ReparsePoint') { $r.Fehler = 'Der Ordner des Sammlers ist eine Verknüpfung auf einen anderen Ordner. Bitte den Sammler in einen gewöhnlichen Ordner legen.'; return $r }
+            $zugriffe = @(Get-Zugriffe (Get-Acl -LiteralPath $o.Pfad).Sddl)
+        }
+        catch { $zugriffe = @() }
+        if (-not $zugriffe.Count) { $r.Fehler = 'Die Rechte am Ordner des Sammlers sind nicht lesbar. Ohne sie lässt sich nicht sagen, ob er geschützt ist.'; return $r }
+        foreach ($z in $zugriffe) {
+            if ((Test-Verwalter $z.Wer $Erlaubt) -or ($o.Oben -and $z.Erbt)) { continue }
+            if ($z.Maske -band $o.Maske) { $r.Fehler = "$wo kann auch $(Get-Werdarf $z.Wer) ändern. Die Kurzanleitung nennt den Befehl für einen geschützten Ordner."; return $r }
+            if (-not $o.Oben -and $z.Maske -band 1 -and $z.Wer -notmatch '^(AC|S-1-15-2-\d+)\z') { $leser += Get-Werdarf $z.Wer }
+        }
+    }
+    if ($leser.Count) { $r.Warnung = "Die ZIP kann dort auch $(@($leser | Select-Object -Unique) -join ', ') lesen. Sie enthalten Kontonamen und Schwachstellen." }
+    $r
+}
+
+function Write-Zeitplan([string]$Ordner, [string]$Text) { Set-Content -LiteralPath (Join-Path $Ordner $script:Plandatei) -Value $Text -Encoding UTF8 }
+function Remove-Zeitplandatei([string]$Ordner) { $p = Join-Path $Ordner $script:Plandatei; if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p } }
+
+# Was der geplante Lauf liest. Ausgeführt wird daraus nichts, und im Zweifel gilt die Datei ganz als ungültig.
+function Read-Zeitplan([string]$Ordner) {
+    $pfad = Join-Path $Ordner $script:Plandatei
+    if (-not (Test-Path -LiteralPath $pfad)) { return }
+    $falsch = @{ Fehler = "Die Datei «$script:Plandatei» ist ungültig. Bitte den Zeitplan neu einrichten."; Auftrag = $null; Konto = ''; Letzter = $null }
+    if ((Get-Item -LiteralPath $pfad).Length -gt 1MB) { return $falsch }
+    try { $p = ConvertFrom-Json (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8) } catch { return $falsch }
+    if ("$($p.Format)" -ne '1' -or (Test-Fremdfeld $p 'Format', 'Konto', 'Tage', 'Systeme', 'DieserServer', 'DeliveryController', 'Containerfreigabe', 'ActiveDirectory', 'Gruppenrichtlinien', 'Letzter')) { return $falsch }
+    if ("$($p.Tage)" -notmatch '^([1-9]|[12]\d|30)\z' -or "$($p.Konto)" -match '[\r\n]') { return $falsch }
+    foreach ($b in 'DieserServer', 'ActiveDirectory', 'Gruppenrichtlinien') { if ($p.$b -isnot [bool]) { return $falsch } }
+    if ("$($p.DeliveryController)" -notmatch '^([A-Za-z0-9][A-Za-z0-9.-]{0,253})?\z' -or "$($p.Containerfreigabe)" -notmatch '^(\\\\[^/:*?"<>|\r\n]+)?\z' -or @($p.Systeme | Where-Object { $_ }).Count -gt $script:MaxSysteme) { return $falsch }
+    $a = @{ Modus = 'Verwaltungsserver'; Tage = [int]"$($p.Tage)"; Worker = @(); Systeme = @(); Dieser = $p.DieserServer; DeliveryController = "$($p.DeliveryController)"; Containerfreigabe = "$($p.Containerfreigabe)"
+        ActiveDirectory = $p.ActiveDirectory; Gruppenrichtlinien = $p.Gruppenrichtlinien; Zielordner = $Ordner }
+    foreach ($s in $p.Systeme) {
+        if (-not $s -or (Test-Fremdfeld $s 'Name', 'Rolle', 'Bestaetigt') -or "$($s.Name)" -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,253}\z' -or "$($s.Rolle)" -cnotin 'Worker', 'Server' -or $s.Bestaetigt -isnot [bool]) { return $falsch }
+        $a.Systeme += @{ Name = Get-Systemname "$($s.Name)"; Adresse = "$($s.Name)"; System = ''; Rolle = "$($s.Rolle)"; Gruppe = ''; Hinweis = ''; Bestaetigt = $s.Bestaetigt }
+    }
+    $l = $null
+    if ($p.Letzter) {
+        if ((Test-Fremdfeld $p.Letzter 'Beginn', 'Erfolg', 'Text') -or $p.Letzter.Erfolg -isnot [bool]) { return $falsch }
+        # PowerShell 7 macht aus dem Text schon beim Lesen ein Datum
+        try { $l = @{ Beginn = [datetime]$p.Letzter.Beginn; Erfolg = $p.Letzter.Erfolg; Text = "$($p.Letzter.Text)" } } catch { return $falsch }
+    }
+    @{ Fehler = ''; Auftrag = $a; Konto = "$($p.Konto)"; Letzter = $l }
+}
+
+function ConvertTo-Zeitplan([hashtable]$Auftrag, [string]$Konto, $Letzter) {
+    $d = [ordered]@{ Format = 1; Konto = $Konto; Tage = $Auftrag.Tage; DieserServer = [bool]$Auftrag.Dieser; DeliveryController = "$($Auftrag.DeliveryController)"; Containerfreigabe = "$($Auftrag.Containerfreigabe)"
+        ActiveDirectory = $Auftrag.ActiveDirectory -ne $false; Gruppenrichtlinien = [bool]$Auftrag.Gruppenrichtlinien
+        Systeme = @(foreach ($s in $Auftrag.Systeme) { [ordered]@{ Name = $(if ($s.Adresse) { $s.Adresse } else { $s.Name }); Rolle = $s.Rolle; Bestaetigt = [bool]$s.Bestaetigt } }) }
+    if ($Letzter) { $d.Letzter = [ordered]@{ Beginn = $Letzter.Beginn.ToString('yyyy-MM-ddTHH:mm:ss'); Erfolg = $Letzter.Erfolg; Text = $Letzter.Text } }
+    ConvertTo-Json -InputObject $d -Depth 4
+}
+
+# Legt die Aufgabe an oder ersetzt die eigene. Ein Kennwort kommt nirgends vor: «Password» heisst bei einem verwalteten Dienstkonto, dass Windows es selbst abruft.
+function Set-Aufgabe([string[]]$Tage, [string]$Uhrzeit, [string]$Konto, [string]$Ordner) {
+    $argumente = '-NoProfile -NonInteractive '; if ("$(Get-ExecutionPolicy -Scope Process)" -eq 'Bypass') { $argumente += '-ExecutionPolicy Bypass ' }
+    $argumente += "-File `"$(Join-Path $Ordner 'Sammler.ps1')`" -Geplant"
+    $aktion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $argumente -ErrorAction Stop
+    $ausloeser = New-ScheduledTaskTrigger -Weekly -DaysOfWeek @($script:Wochentage | Where-Object { $Tage -contains $_.Kurz } | ForEach-Object { $_.Englisch }) -At $Uhrzeit -ErrorAction Stop
+    # Ohne Zeitzone gilt die Uhr des Servers, auch nach der Zeitumstellung
+    $ausloeser.StartBoundary = "$((Get-Date).ToString('yyyy-MM-dd'))T${Uhrzeit}:00"
+    $wer = $Konto; $art = 'Password'; if (-not $Konto) { $wer = "$env:USERDOMAIN\$env:USERNAME"; $art = 'Interactive' }
+    $prinzipal = New-ScheduledTaskPrincipal -UserId $wer -LogonType $art -RunLevel Highest -ErrorAction Stop
+    $regeln = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ErrorAction Stop
+    $null = Register-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -Action $aktion -Trigger $ausloeser -Principal $prinzipal -Settings $regeln -Description 'Liest nach Zeitplan und legt ein ZIP im Ordner des Sammlers ab. Ändern und entfernen im Fenster des Sammlers.' -Force -ErrorAction Stop
+}
+function Remove-Aufgabe { Unregister-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -Confirm:$false -ErrorAction Stop }
+function Start-Aufgabe { Start-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -ErrorAction Stop }
+
+# Stand: aus, an, fremd (gleicher Name, nicht vom Sammler) oder unbekannt (ohne Administratorrechte zeigt Windows die Aufgabe nicht)
+function Get-Zeitplan([string]$Ordner) {
+    $r = @{ Stand = 'aus'; Ordner = $Ordner; Tage = @(); Uhrzeit = ''; Konto = ''; Laeuft = $false; Gesperrt = $false; Naechster = $null; LetzterStart = $null; Code = 0; Plan = $null }
+    try { $a = Get-ScheduledTask -TaskName $script:Aufgabenname -TaskPath '\' -ErrorAction Stop }
+    catch { if ("$($_.CategoryInfo.Category)" -ne 'ObjectNotFound' -or -not (Test-Administrator)) { $r.Stand = 'unbekannt' }; return $r }
+    if (@($a.Actions).Count -ne 1 -or "$($a.Actions[0].Execute)" -notmatch '\\powershell\.exe\z' -or "$($a.Actions[0].Arguments)" -notmatch ' -File "([^"]+)[\\/]Sammler\.ps1" -Geplant\z') { $r.Stand = 'fremd'; return $r }
+    $r.Stand = 'an'; $r.Ordner = $Matches[1]; $t = @($a.Triggers)[0]
+    $r.Tage = @($script:Wochentage | Where-Object { [int]"0$($t.DaysOfWeek)" -band $_.Bit } | ForEach-Object { $_.Kurz })
+    if ("$($t.StartBoundary)" -match 'T(\d\d:\d\d)') { $r.Uhrzeit = $Matches[1] }
+    $r.Laeuft = "$($a.State)" -in 'Running', '4'; $r.Gesperrt = "$($a.State)" -in 'Disabled', '1'
+    try {
+        $i = Get-ScheduledTaskInfo -TaskName $script:Aufgabenname -TaskPath '\' -ErrorAction Stop; $r.Code = [long]$i.LastTaskResult; $r.Naechster = $i.NextRunTime
+        # Vor dem ersten Lauf steht dort der 30.11.1999
+        if ($i.LastRunTime -and $i.LastRunTime.Year -gt 2000) { $r.LetzterStart = $i.LastRunTime }
+    }
+    catch { $null = $_ }
+    $r.Plan = Read-Zeitplan $r.Ordner
+    if (-not $r.Plan) { $r.Plan = @{ Fehler = "Die Datei «$script:Plandatei» fehlt. Bitte den Zeitplan neu einrichten oder entfernen."; Auftrag = $null; Konto = ''; Letzter = $null } }
+    $r.Konto = $r.Plan.Konto
+    $r
+}
+
+$script:Fremdaufgabe = "In der Aufgabenplanung gibt es schon eine Aufgabe «$script:Aufgabenname», die nicht vom Sammler stammt. Er rührt sie nicht an."
+
+# Prüft alles, bevor sich etwas ändert. Liefert den Grund, wenn es nicht geht, sonst einen leeren Text.
+function Save-Zeitplan([hashtable]$Auftrag, [string[]]$Tage, [string]$Uhrzeit, [string]$Konto, [string]$Ordner) {
+    if (-not (Test-Administrator)) { return 'Zum Einrichten muss der Sammler als Administrator laufen.' }
+    if ($Auftrag.Modus -ne 'Verwaltungsserver' -or $Auftrag.Kontrolle) { return 'Den Zeitplan gibt es nur im Modus «Verwaltungsserver».' }
+    if (-not @($script:Wochentage | Where-Object { $Tage -contains $_.Kurz }).Count) { return 'Bitte mindestens einen Wochentag wählen.' }
+    if ($Uhrzeit -notmatch '^([01]\d|2[0-3]):[0-5]\d\z') { return 'Bitte die Uhrzeit als Stunden und Minuten angeben, zum Beispiel 20:00.' }
+    $erlaubt = @(Get-EigeneSid)
+    if ($Konto) {
+        if ($Konto -notmatch '^[^\\/"\[\]:;|=,+*?<>\s]+\\[^\\/"\[\]:;|=,+*?<>\s]+\$\z') { return 'Bitte das Dienstkonto mit Domäne angeben. Der Name endet mit $, zum Beispiel FIRMA\svc-sammler$.' }
+        $sid = Get-Kontosid $Konto; if (-not $sid) { return "Das Dienstkonto «$Konto» wurde nicht gefunden." }
+        $erlaubt += $sid
+    }
+    $alt = Get-Zeitplan $Ordner
+    if ($alt.Stand -eq 'fremd') { return $script:Fremdaufgabe }
+    if ($alt.Stand -eq 'unbekannt') { return 'Die Aufgabenplanung ist nicht lesbar.' }
+    $schutz = Get-Ordnerschutz $Ordner $erlaubt; if ($schutz.Fehler) { return $schutz.Fehler }
+    $pfad = Join-Path $Ordner $script:Plandatei; $vorher = $null
+    try {
+        if (Test-Path -LiteralPath $pfad) { $vorher = (Get-Content -LiteralPath $pfad -Raw -Encoding UTF8).TrimEnd() }
+        $letzter = $null; if ($alt.Stand -eq 'an') { $letzter = $alt.Plan.Letzter }
+        Write-Zeitplan $Ordner (ConvertTo-Zeitplan $Auftrag $Konto $letzter)
+        Set-Aufgabe $Tage $Uhrzeit $Konto $Ordner
+    }
+    catch {
+        $grund = Get-Grund $_
+        try { if ($vorher) { Write-Zeitplan $Ordner $vorher } else { Remove-Zeitplandatei $Ordner } } catch { $null = $_ }
+        return "Der Zeitplan liess sich nicht anlegen: $grund.$(if ($Konto) { ' Darf dieser Server das Dienstkonto verwenden?' })"
+    }
+    # Nach dem Umzug in einen anderen Ordner braucht der alte seine Datei nicht mehr
+    if ($alt.Stand -eq 'an' -and $alt.Ordner -ne $Ordner) { try { Remove-Zeitplandatei $alt.Ordner } catch { $null = $_ } }
+    ''
+}
+
+function Remove-Zeitplan([string]$Ordner) {
+    $z = Get-Zeitplan $Ordner
+    if ($z.Stand -eq 'fremd') { return $script:Fremdaufgabe }
+    if ($z.Stand -ne 'an') { return 'Es gibt keinen Zeitplan, den der Sammler entfernen könnte.' }
+    try { Remove-Aufgabe } catch { return "Der Zeitplan liess sich nicht entfernen: $(Get-Grund $_)." }
+    try { Remove-Zeitplandatei $z.Ordner } catch { return "Die Aufgabe ist entfernt. Die Datei «$script:Plandatei» löschen Sie bitte von Hand." }
+    ''
+}
+
+# =====================================================================
 # Textmodus
 # =====================================================================
 

@@ -20,7 +20,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Kein .NET-Aufruf ausserhalb der Liste' (Get-FremdeTypen $q $liste)
     Ohne 'Syntax von 5.1' (Get-NeueSyntax $q)
     # Funktionen und CDXML aus Modulen erben die Vorgabe des Skripts nicht
-    $ausModul = 'Get-MpPreference', 'Get-MpComputerStatus', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-FileHash', 'Compress-Archive'
+    $ausModul = 'Get-MpPreference', 'Get-MpComputerStatus', 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile', 'Get-ScheduledTask', 'Get-AppxPackage', 'Get-FileHash', 'Compress-Archive', 'Get-ScheduledTaskInfo', 'New-ScheduledTaskAction', 'New-ScheduledTaskTrigger', 'New-ScheduledTaskPrincipal', 'New-ScheduledTaskSettingsSet', 'Register-ScheduledTask', 'Unregister-ScheduledTask', 'Start-ScheduledTask'
     Ohne 'Befehle aus Modulen brechen bei jedem Fehler ab' (Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -in $ausModul -and $_.Extent.Text -notmatch '-ErrorAction Stop' } | ForEach-Object { $_.Extent.Text })
     Ohne 'BOM und CRLF' (Get-Schreibweise $skript)
     Ohne 'Erlaubnisliste enthält nichts Überflüssiges' (Get-Unbenutzt $q $liste)
@@ -30,6 +30,10 @@ if (-not $Eingeschraenkt) {
     $m = Read-Quelltext 'function Get-Graph { Invoke-MgGraphRequest -Method POST -Uri $adresse -OutputType Hashtable }; Get-MgUser; function Connect-Mandant { Connect-MgGraph -Scopes a }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-WebRequest' }).Count
     Pruefe 'Netz: Invoke-WebRequest nur in Get-CitrixSeite, nur GET, ohne Umleitung' ($n -eq 1 -and @(Get-FremdeAnfragen $q).Count -eq 0 -and @(Get-FremdeAnfragen $b).Count -eq 2)
+
+    $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -match '^(Register|Unregister|Start|Set|Enable|Disable|Stop)-ScheduledTask$|^schtasks' -and $_.Extent.Text -notmatch "-TaskName \`$script:Aufgabenname -TaskPath '\\'" } | ForEach-Object { $_.Extent.Text })
+    Ohne 'Zeitplan: geändert wird nur die eigene Aufgabe' $n
+    Pruefe 'Zeitplan: Der Name der Aufgabe steht fest' (@(Find-Ast $q.Ast 'AssignmentStatementAst' | Where-Object { $_.Left.Extent.Text -match 'Aufgabenname' }).Count -eq 1)
 
     $z = Read-Quelltext 'function Start-Ziel { Invoke-Command -ComputerName x -ScriptBlock { 1 }; New-PSSessionOption -SkipCACheck; Start-Job { 1 } }'
     $n = @(Find-Ast $q.Ast 'CommandAst' | Where-Object { $_.GetCommandName() -eq 'Invoke-Command' }).Count
@@ -1192,6 +1196,9 @@ if (-not $Eingeschraenkt) {
     }
     Ohne 'Leseliste nennt jeden lesenden Befehl' $luecken
 }
+
+# --- Zeitplan ---
+. (Join-Path $PSScriptRoot 'Zeitplan.ps1')
 
 # --- Kontrolle nach dem Beheben: Auftrag aus der App ---
 function Neuer-Auftrag($Systeme, [hashtable]$Anders) {
