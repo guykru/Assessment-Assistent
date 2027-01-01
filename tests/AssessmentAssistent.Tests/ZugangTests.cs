@@ -80,13 +80,17 @@ public sealed class ZugangTests : IDisposable
     {
         var antwort = await Anmelden(_fremd, " " + Zugang.Code + "\n", "null"); // Die Datei des Starters hat die Herkunft «null»
         Assert.Equal(HttpStatusCode.OK, antwort.StatusCode);
-        Assert.Contains("url=/", await antwort.Content.ReadAsStringAsync());
+        var seite = await antwort.Content.ReadAsStringAsync();
+        Assert.Contains($"data-seite=\"{Zugang.Seitenwert}\"", seite);
+        Assert.DoesNotContain(Zugang.Cookiewert, seite);
         var cookie = Assert.Single(antwort.Headers.GetValues("Set-Cookie")).ToLowerInvariant();
         Assert.Contains("httponly", cookie);
         Assert.Contains("samesite=lax", cookie);
         Assert.DoesNotContain("max-age", cookie);
         Assert.DoesNotContain("expires", cookie);
         Assert.DoesNotContain(Zugang.Code.ToLowerInvariant(), cookie);
+        Assert.DoesNotContain(Zugang.Seitenwert, cookie);
+        _fremd.DefaultRequestHeaders.Add(Zugang.Seitenkopf, Zugang.Seitenwert);
         Assert.Equal(HttpStatusCode.OK, (await _fremd.GetAsync("/api/akten")).StatusCode);
     }
 
@@ -129,6 +133,30 @@ public sealed class ZugangTests : IDisposable
             r.Headers.Add("Cookie", $"{Zugang.Cookiename}={wert}");
             Assert.Equal(HttpStatusCode.Unauthorized, (await _fremd.SendAsync(r)).StatusCode);
         }
+    }
+
+    /// <summary>Der Browser schickt ein Cookie an jeden Dienst auf 127.0.0.1, gleich an welchem Port. Es allein darf deshalb nichts öffnen.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("falsch")]
+    public async Task Cookie_allein_oeffnet_keine_Akten(string? seite)
+    {
+        HttpRequestMessage Anfrage(string pfad, string? art = null)
+        {
+            var r = new HttpRequestMessage(HttpMethod.Get, pfad);
+            r.Headers.Add("Cookie", $"{Zugang.Cookiename}={Zugang.Cookiewert}");
+            if (seite is not null) r.Headers.Add(Zugang.Seitenkopf, seite);
+            if (art is not null) r.Headers.Add("Sec-Fetch-Mode", art);
+            return r;
+        }
+        var antwort = await _fremd.SendAsync(Anfrage("/api/akten"));
+        Assert.Equal(HttpStatusCode.Unauthorized, antwort.StatusCode);
+        // Ohne das Cookie zeigt die Startseite den Weg zum Anmelden. Sonst lüde sie sich endlos neu
+        Assert.Contains("expires=Thu, 01 Jan 1970", Assert.Single(antwort.Headers.GetValues("Set-Cookie")));
+        Assert.False((await _fremd.SendAsync(Anfrage("/api/akten", "navigate"))).Headers.Contains("Set-Cookie"));
+        Assert.False((await (await _fremd.SendAsync(Anfrage("/api/zustand"))).Content.ReadFromJsonAsync<JsonElement>()).TryGetProperty("bestand", out _));
+        Assert.Equal(HttpStatusCode.OK, (await _fremd.SendAsync(Anfrage("/"))).StatusCode);
     }
 
     [Fact]

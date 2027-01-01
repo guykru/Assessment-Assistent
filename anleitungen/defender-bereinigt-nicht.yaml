@@ -60,7 +60,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: Get-MpPreference | Select-Object LowThreatDefaultAction, ModerateThreatDefaultAction, HighThreatDefaultAction, SevereThreatDefaultAction
     art: liest
     erwartet: Keine Stufe steht auf «Allow» oder «NoAction» (6 oder 9).
@@ -73,5 +73,5 @@ schritte:
   - id: scan
     phase: pruefen
     titel: Die Systeme einmal vollständig prüfen lassen
-    text: Mit «Start-MpScan -ScanType FullScan», ausserhalb der Arbeitszeit.
+    text: Mit «Start-MpScan -ScanType FullScan», ausserhalb der Arbeitszeit. Das belastet das System, und Defender isoliert dabei auch Programme, die bisher zugelassen waren.
     erwartet: Defender meldet keinen offenen Fund.

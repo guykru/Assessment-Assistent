@@ -20,7 +20,7 @@ anzeige:
   werte: { 'True': wirkt, 'False': wirkt nicht }
 schwere: mittel
 begruendung: Auf Windows Server muss der Netzwerkschutz zusätzlich erlaubt sein. Ohne AllowNetworkProtectionOnWinServer übergeht Defender die Einstellung laut Microsoft.
-massnahme: AllowNetworkProtectionOnWinServer per Richtlinie oder PowerShell auf «True» stellen und zuerst im Überwachungsmodus prüfen.
+massnahme: AllowNetworkProtectionOnWinServer per PowerShell auf «True» stellen und zuerst im Überwachungsmodus prüfen.
 aufwand: mittel
 quelle: https://learn.microsoft.com/en-us/defender-endpoint/enable-network-protection
 stand_der_quelle: 2026-12-16

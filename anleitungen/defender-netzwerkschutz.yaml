@@ -53,7 +53,7 @@ schritte:
     text: Auf Windows Server ignoriert Defender den Netzwerkschutz sonst. Auf Windows Server 2016 und 2012 R2 im gleichen Befehl auch «-AllowNetworkProtectionDownLevel $true» angeben. Bei Windows 10 und 11 den Schritt nur abhaken.
     befehl: Set-MpPreference -AllowNetworkProtectionOnWinServer $true
     art: aendert
-    risiko: Auf Servern mit viel UDP wie DNS, Domänencontrollern, SQL und Exchange «AllowDatagramProcessingOnWinServer» auf «False» lassen, sonst leidet das Netzwerk.
+    risiko: Auf Servern mit viel UDP wie Dateiservern, DNS, Domänencontrollern, SQL und Exchange «AllowDatagramProcessingOnWinServer» auf «False» lassen, sonst leidet das Netzwerk.
     rueckweg: «Set-MpPreference -AllowNetworkProtectionOnWinServer $false» ausführen.
   - id: blockieren
     phase: beheben
@@ -80,7 +80,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: Get-MpPreference | Select-Object EnableNetworkProtection, AllowNetworkProtectionOnWinServer, AllowNetworkProtectionDownLevel, AllowDatagramProcessingOnWinServer
     art: liest
     erwartet: EnableNetworkProtection 1, während der Überwachung 2. Auf Windows Server zusätzlich AllowNetworkProtectionOnWinServer «True».

@@ -176,7 +176,7 @@ function richtlinienansicht(x) {
     ['', 'Windows aktualisiert Richtlinien standardmässig alle 90 bis 120 Minuten.'],
     ['', `${b.treffer} von ${b.vergleichbar} ${b.vergleichbar < alle ? 'vergleichbaren Meldungen' : 'Meldungen'} kamen innert 2 Minuten nach einer Aktualisierung (Erfahrungswert fleXunite).`]]),
   quellenzeile(LAUFABSTAND.quelle, LAUFABSTAND.stand), zeitstrahl(b, x),
-  naechsteSchritte(x, schrittliste([`Auf ${b.systeme[0].system} als Administrator «gpresult /h richtlinien.html /f» ausführen und nachsehen, welche Richtlinie ${mehrere ? 'die Dienste' : 'den Dienst'} ${dienste} einstellt.`,
+  naechsteSchritte(x, schrittliste([`Auf ${b.systeme[0].system} als Administrator «gpresult /h $env:TEMP\\richtlinien.html /f» ausführen und im Bericht nachsehen, welche Richtlinie ${mehrere ? 'die Dienste' : 'den Dienst'} ${dienste} einstellt. Den Bericht danach löschen.`,
     `Diese Einstellung auf einem ${system(x)} ausnehmen und einen halben Tag warten.`, `${mehrere ? 'Bleiben die Dienste' : 'Bleibt der Dienst'} dort aktiv, die Richtlinie berichtigen. Sonst liegt es nicht an ihr.`]))];
 }
 

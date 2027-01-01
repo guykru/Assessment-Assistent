@@ -46,8 +46,9 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Die übrigen Konten mit uneingeschränkter Delegierung ansehen
-    befehl: Get-ADObject -LDAPFilter "(userAccountControl:1.2.840.113556.1.4.803:=524288)" | Select-Object Name, ObjectClass
+    befehl: Get-ADObject -LDAPFilter "(userAccountControl:1.2.840.113556.1.4.803:=524288)" -Properties userAccountControl | Where-Object { -not ($_.userAccountControl -band 2) } | Select-Object Name, ObjectClass
     art: liest
+    text: Ausgeschaltete Konten sind ausgelassen, sie zählen auch im Befund nicht.
     erwartet: Nur Domänencontroller. Sie erscheinen dort immer, das ist richtig.
   - id: anwendung
     phase: pruefen

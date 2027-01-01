@@ -202,6 +202,7 @@ a.zeile:hover { background: #191F13; }
 .bereiche th, .bereiche td { text-align: center; vertical-align: middle; padding: 5px 4px; overflow-wrap: normal; }
 .bereiche th:first-child { text-align: left; }
 .bereiche tbody th { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+@media (max-width: 420px) { .bereiche tbody th { font-size: 12.5px; } }
 .bereiche td a { display: block; padding: 6px 2px; border-radius: 4px; font-variant-numeric: tabular-nums; }
 .bereiche .feld { font-weight: 600; text-decoration: none; }
 .bereiche .feld:hover { text-decoration: underline; }

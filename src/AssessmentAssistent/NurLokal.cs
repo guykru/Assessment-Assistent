@@ -30,6 +30,8 @@ public sealed class NurLokal(RequestDelegate weiter)
         }
 
         ctx.Response.Headers.ContentSecurityPolicy = "default-src 'self'; frame-ancestors 'none'";
+        ctx.Response.Headers.XContentTypeOptions = "nosniff";
+        ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
         ctx.Response.Headers.XFrameOptions = "DENY"; // Keine fremde Seite darf die App einrahmen und Klicks unterschieben
         // Antworten nennen Kunden und Konten. Sie dürfen nicht im Zwischenspeicher des Browsers liegen bleiben.
         if (anfrage.Path.StartsWithSegments("/api")) ctx.Response.Headers.CacheControl = "no-store";

@@ -30,6 +30,8 @@ public sealed class Quellbestand : IDisposable
         new Einstellungen(Test.Db).Speichern(new(7, 77));
         Analysiere();
         new Behebungen(Test.Db).Setze(Id, Regel, "erster-schritt", true);
+        // Was eine Kontrolle ersetzt hat
+        Test.Fuehre($"INSERT INTO bereich_vorher SELECT s.id, 'zustand', 'gelesen', '', '[]', x'7b7d' FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id={Id} LIMIT 1");
         foreach (var art in Enum.GetValues<Berichtsart>()) Berichte(Test.Db).Erstelle(Id, art, "pdf");
         Datei = Ausgeben(Test.Db, Id);
         var kopie = Path.Combine(Path.GetDirectoryName(Test.Db.Datei)!, "kopie.db");
@@ -93,6 +95,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
         ["ki_hinweis"] = "akte_id=$1", ["bericht"] = "akte_id=$1", ["nicht_im_bericht"] = "akte_id=$1",
         ["ki_uebertragung"] = "akte_id=$1", ["ki_uebertragung_import"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)", ["ki_analyse"] = "akte_id=$1", ["ki_frage"] = "ki_analyse_id IN (SELECT id FROM ki_analyse WHERE akte_id=$1)",
         ["behebung"] = "akte_id=$1", ["behebung_schritt"] = "akte_id=$1", ["behebung_vorher"] = "akte_id=$1",
+        ["bereich_vorher"] = "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)",
     };
 
     private readonly TestDatenbank _ziel = new();
@@ -362,6 +365,9 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     [InlineData("UPDATE behebung_schritt SET weg='Fremd'")]
     [InlineData("UPDATE behebung SET behoben='x'")]
     [InlineData("UPDATE behebung SET regel_sha256='x'")]
+    [InlineData("INSERT INTO bereich_vorher SELECT id, 'x', 'kaputt', '', '[]', NULL FROM system LIMIT 1")]
+    [InlineData("INSERT INTO bereich_vorher SELECT id, 'x', 'gelesen', '', 'null', NULL FROM system LIMIT 1")]
+    [InlineData("INSERT INTO bereich_vorher SELECT id, 'x', 'gelesen', '', '[]', x'7b' FROM system LIMIT 1")]
     [InlineData("UPDATE behebung_vorher SET gelesen='x'")]
     [InlineData("UPDATE behebung_vorher SET rolle='Drucker'")]
     [InlineData("UPDATE behebung_vorher SET import_sha256='x'")]

@@ -9,7 +9,7 @@ public static class ProgrammApi
     public static void Einbinden(WebApplication app)
     {
         app.MapGet("/api/zustand", (HttpContext ctx, string? anfrage, Datenbank db, Umgebung umgebung, IInstallierer installierer, Zugang zugang) =>
-            zugang.Stimmt(ctx.Request.Cookies[Zugang.Cookiename])
+            zugang.StimmtSeite(ctx.Request)
                 ? new { bereit = true, demo = db.IstDemo, bestand = db.Kennung, app = Programm.Kennung, version = Programm.Version, umgebung.ImContainer, installierer.Temporaer }
                 // Das liest der Starter, und jeder andere Benutzer dieses Geräts.
                 : (object)new { app = Programm.Kennung, version = Programm.Version, umgebung.ImContainer, installierer.Temporaer, nachweis = anfrage is { Length: > 0 and <= 100 } ? zugang.Nachweis(anfrage) : null });

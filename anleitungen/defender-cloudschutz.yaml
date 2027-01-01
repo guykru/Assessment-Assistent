@@ -53,7 +53,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: Get-MpPreference | Select-Object MAPSReporting, SubmitSamplesConsent
     art: liest
     erwartet: MAPSReporting 2, mindestens 1.

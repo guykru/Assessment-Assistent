@@ -11,12 +11,19 @@ public sealed class Zugang
 {
     public const string Cookiename = "assessment-assistent";
     public const string Kopfzeile = "X-Zugang";
+    public const string Seitenkopf = "X-Seite";
     public const string Dateiname = "zugangscode.txt";
 
     public string Code { get; }
 
     /// <summary>Abgeleitet: Aus dem Cookie lässt sich der Code nicht zurückrechnen.</summary>
     public string Cookiewert => Ableiten("cookie");
+
+    /// <summary>
+    /// Der Browser schickt ein Cookie an jeden Dienst auf 127.0.0.1, gleich an welchem Port. Ein fremdes Programm käme damit an die Akten.
+    /// Diesen zweiten Wert hält die Seite im Speicher des Browsers, den er nach Port trennt, und schickt ihn bei jeder Anfrage selbst mit.
+    /// </summary>
+    public string Seitenwert => Ableiten("seite");
 
     /// <summary>Damit beendet der Starter die App, und nur das. Eine ältere Version auf dem Port erfährt so nie den Code.</summary>
     public string Beendewert => Ableiten("beenden");
@@ -34,6 +41,7 @@ public sealed class Zugang
     public string Nachweis(string anfrage) => Ableiten("nachweis:" + anfrage);
 
     public bool Stimmt(string? cookie) => Gleich(cookie, Cookiewert);
+    public bool StimmtSeite(HttpRequest anfrage) => Stimmt(anfrage.Cookies[Cookiename]) && Gleich(anfrage.Headers[Seitenkopf], Seitenwert);
     public bool DarfBeenden(string? wert) => Gleich(wert, Beendewert);
     public bool StimmtCode(string? eingabe) => Gleich(eingabe?.Trim().ToLowerInvariant(), Code);
 

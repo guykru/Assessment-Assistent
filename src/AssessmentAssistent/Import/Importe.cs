@@ -68,8 +68,6 @@ public sealed class Importe(Datenbank db)
     /// <summary>Ein ZIP, von dem nichts mehr gilt, verschwindet ganz.</summary>
     private static void Aufraeumen(SqliteConnection v, long akteId)
     {
-        // Las eine Kontrolle alles neu und wird dann entfernt, bleibt vom System nichts
-        v.Fuehre("DELETE FROM system WHERE import_id IN (SELECT id FROM import WHERE akte_id=$1) AND NOT EXISTS (SELECT 1 FROM bereich WHERE system_id=system.id)", akteId);
         v.Fuehre("""
             DELETE FROM import WHERE akte_id=$1 AND NOT EXISTS (SELECT 1 FROM system WHERE import_id=import.id)
               AND NOT EXISTS (SELECT 1 FROM bereich WHERE import_id=import.id OR versuch_id=import.id)
@@ -102,6 +100,12 @@ public sealed class Importe(Datenbank db)
                     if (string.CompareOrdinal(alt.Versuch?.Beginn ?? "", beginn) < 0) v.Fuehre("UPDATE bereich SET versuch_id=$3, versuch_grund=$4 WHERE system_id=$1 AND name=$2", id, bereich, import, stand.Grund);
                     continue;
                 }
+                // Nur den ersten Stand: Was eine frühere Kontrolle las, ist mit dieser überholt
+                v.Fuehre("""
+                    INSERT INTO bereich_vorher(system_id, name, status, grund, nicht_lesbar, inhalt)
+                      SELECT system_id, name, status, grund, nicht_lesbar, (SELECT inhalt FROM rohdatei WHERE system_id=$1 AND pfad=$3 COLLATE NOCASE)
+                        FROM bereich WHERE system_id=$1 AND name=$2 AND import_id IS NULL
+                    """, id, bereich, SammlerZip.DatenPfad(name, bereich));
                 v.Fuehre("DELETE FROM bereich WHERE system_id=$1 AND name=$2", id, bereich);
                 v.Fuehre("DELETE FROM rohdatei WHERE system_id=$1 AND pfad=$2 COLLATE NOCASE", id, SammlerZip.DatenPfad(name, bereich));
                 v.Fuehre("INSERT INTO bereich(system_id, name, status, grund, nicht_lesbar, import_id) VALUES($1, $2, $3, $4, $5, $6)", id, bereich, stand.Status, stand.Grund, JsonSerializer.Serialize(stand.NichtLesbar), import);
@@ -164,7 +168,7 @@ public sealed class Importe(Datenbank db)
 
     /// <summary>
     /// Entfernt ein ZIP, das zum Beispiel beim falschen Kunden gelandet ist, samt allem, was daraus entstand, und bewertet den Rest neu.
-    /// Die Texte des Beraters bleiben. Systeme, die das ZIP ersetzt hat, kommen nicht zurück.
+    /// Die Texte des Beraters bleiben. Systeme, die das ZIP ersetzt hat, kommen nicht zurück. War es eine Kontrolle, gilt wieder, was vorher gelesen war.
     /// </summary>
     public void Entfernen(long akteId, long nr, Regelsatz satz)
     {
@@ -176,6 +180,7 @@ public sealed class Importe(Datenbank db)
             var akte = Pruefe(v, akteId, nr);
             KiUebertragungen.Vergiss(v, akteId, nr);
             Behebungen.VergissWerte(v, akteId, nr);
+            StelleZurueck(v, nr);
             v.Fuehre("DELETE FROM import WHERE id=$1", nr);
             Aufraeumen(v, akteId);
             // Jede frühere Bewertung nennt Namen und Werte der entfernten Systeme.
@@ -187,6 +192,24 @@ public sealed class Importe(Datenbank db)
             return true;
         });
         db.Bereinigen();
+    }
+
+    /// <summary>Ohne die Kontrolle gilt wieder der erste Stand. Sonst fehlte ein System ganz, und der Befund hiesse fälschlich «erfüllt».</summary>
+    private static void StelleZurueck(SqliteConnection v, long kontrolle)
+    {
+        foreach (var (id, system, bereich) in v.Lies("SELECT s.id, s.name, b.name FROM bereich b JOIN system s ON s.id=b.system_id WHERE b.import_id=$1", r => (r.GetInt64(0), r.GetString(1), r.GetString(2)), kontrolle))
+        {
+            var pfad = SammlerZip.DatenPfad(system, bereich);
+            v.Fuehre("DELETE FROM rohdatei WHERE system_id=$1 AND pfad=$2 COLLATE NOCASE", id, pfad);
+            v.Fuehre("""
+                INSERT INTO rohdatei(import_id, system_id, pfad, inhalt)
+                  SELECT s.import_id, s.id, $3, a.inhalt FROM bereich_vorher a JOIN system s ON s.id=a.system_id WHERE s.id=$1 AND a.name=$2 AND a.inhalt IS NOT NULL
+                """, id, bereich, pfad);
+            // Kontrollen bis App 0.1.18 merkten sich den ersten Stand nicht
+            if (v.Fuehre("UPDATE bereich SET import_id=NULL, status=a.status, grund=a.grund, nicht_lesbar=a.nicht_lesbar FROM bereich_vorher a WHERE bereich.system_id=$1 AND bereich.name=$2 AND a.system_id=$1 AND a.name=$2", id, bereich) == 0)
+                v.Fuehre("UPDATE bereich SET import_id=NULL, status=$3, grund=$4, nicht_lesbar='[]' WHERE system_id=$1 AND name=$2", id, bereich, Bereichsstand.NichtGelesen, "Die Kontrolle mit diesen Angaben wurde entfernt");
+            v.Fuehre("DELETE FROM bereich_vorher WHERE system_id=$1 AND name=$2", id, bereich);
+        }
     }
 
     /// <summary>Ein ZIP kann den letzten Worker durch einen Server ersetzen. Die alte Bewertung gälte dann für Daten, die es nicht mehr gibt.</summary>

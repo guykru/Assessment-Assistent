@@ -39,6 +39,16 @@ CREATE TABLE IF NOT EXISTS bereich(
   versuch_grund TEXT,
   PRIMARY KEY(system_id, name));
 
+-- Was der Import des Systems gelesen hatte, bevor eine Kontrolle den Bereich ersetzte. Wird sie entfernt, gilt es wieder.
+CREATE TABLE IF NOT EXISTS bereich_vorher(
+  system_id INTEGER NOT NULL REFERENCES system(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  status TEXT NOT NULL,
+  grund TEXT NOT NULL,
+  nicht_lesbar TEXT NOT NULL,             -- JSON-Liste
+  inhalt BLOB,                            -- leer, wenn nichts gelesen war
+  PRIMARY KEY(system_id, name));
+
 CREATE TABLE IF NOT EXISTS rohdatei(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   import_id INTEGER NOT NULL REFERENCES import(id) ON DELETE CASCADE,
@@ -182,4 +192,4 @@ CREATE TABLE IF NOT EXISTS behebung_vorher(
   PRIMARY KEY(akte_id, regel_id, system, rolle),
   FOREIGN KEY(akte_id, regel_id) REFERENCES behebung(akte_id, regel_id) ON DELETE CASCADE);
 
-PRAGMA user_version = 14;
+PRAGMA user_version = 15;

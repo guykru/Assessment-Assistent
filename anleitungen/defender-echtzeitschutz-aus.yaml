@@ -50,7 +50,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: Get-MpComputerStatus | Select-Object AMRunningMode, RealTimeProtectionEnabled
     art: liest
     erwartet: RealTimeProtectionEnabled «True».

@@ -59,7 +59,7 @@ Weitere Grenzen:
 - ENT-006 bis 009 ergeben «nicht prüfbar», wenn eine Gruppe die Rolle hat oder die abrufbaren Rollen nicht lesbar sind, ausser der Befund steht schon ohne sie fest. Ob Microsoft die abrufbaren Rollen ohne Lizenz Entra ID P2 als Fehler oder als leere Liste liefert, ist **offen** (Testmandant).
 - ENT-008 und ENT-009 prüfen nur die 14 Rollen aus `listen/entra-rollen.yaml`. Gäste oder synchronisierte Konten mit einer anderen Rolle nennen sie nicht.
 - Mit aktiven Sicherheitsstandards ist ENT-003 erfüllt, mit einem Hinweis: Gewöhnliche Benutzer fragt Microsoft nur bei Bedarf. ENT-005 ist dann «nicht prüfbar», weil Microsoft die Sperre nur für Mandanten seit dem 01.07.2026 eindeutig nennt.
-- ENT-002 bis 004 ergeben «nicht prüfbar», wenn jede passende Richtlinie ganze Gruppen ausnimmt: Der Sammler liest deren Mitglieder nicht. Das trifft auch Mandanten, die ihre Notfallkonten in einer Gruppe führen.
+- ENT-002 bis 004 und ENT-018 ergeben «nicht prüfbar», wenn jede passende Richtlinie ganze Gruppen ausnimmt: Der Sammler liest deren Mitglieder nicht. Das trifft auch Mandanten, die ihre Notfallkonten in einer Gruppe führen.
 - ENT-006 bis 009 und 016 ergeben «nicht prüfbar», wenn Microsoft keinen globalen Administrator liefert. Jeder Mandant hat mindestens einen.
 - ENT-016 nennt Anwendungen mit einer der 14 Rollen. Rechte, die eine Anwendung direkt hat, liest der Sammler nicht.
 - ENT-007 zählt nur dauerhafte Zuweisungen von Konten in der Cloud. Ist eine Rolle auch abrufbar, gilt sie nicht als dauerhaft. Ob sie als Notfallkonten gedacht sind, erkennt der Sammler nicht.

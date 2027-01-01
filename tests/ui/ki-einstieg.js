@@ -1,12 +1,13 @@
 // Der Reiter «KI» im Browser: einrichten, zustimmen, mit einem Klick zu jeder Vorschau. Läuft vor ki-analyse.js, noch ohne Schlüssel.
 // Alle Namen und Antworten sind erfunden.
 const assert = require('assert/strict');
+const { anfragen } = require('./anfragen');
 const { sammlerZip } = require('./zip-erzeugen');
 
 exports.kiEinstieg = async (page, URL, kiAnfragen, schluessel, bild, worker) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
   const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
-  const api = async (pfad, methode, data) => { const a = await page.request.fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
+  const api = async (pfad, methode, data) => { const a = await anfragen(page).fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
   const schmal = async n => {
     await page.setViewportSize({ width: 390, height: 800 });
     assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt')].map(e => e.scrollWidth - e.clientWidth)), [0, 0], `${n}: kein waagrechtes Scrollen bei Breite 390`);
@@ -26,7 +27,7 @@ exports.kiEinstieg = async (page, URL, kiAnfragen, schluessel, bild, worker) => 
     { Quelle: 'Application Hang', Id: 1002, Protokoll: 'Application', Stufe: 'Fehler', Anzahl: 5 }, { Quelle: 'Application Hang', Id: 1002, Protokoll: 'Application', Stufe: 'Warnung', Anzahl: 2 },
     { Quelle: 'Beispiel Handels Dienst', Id: 7, Protokoll: 'Application', Stufe: 'Fehler', Anzahl: 1 }] } });
   const zip = sammlerZip({ 'CTX-W001': daten(12), 'CTX-W002': daten(6) }, { beginn: '2026-12-26T18:00:00' });
-  assert.ok((await page.request.post(`${URL}/api/akten/${id}/import`, { data: zip, headers: { 'Content-Type': 'application/zip' } })).ok());
+  assert.ok((await anfragen(page).post(`${URL}/api/akten/${id}/import`, { data: zip, headers: { 'Content-Type': 'application/zip' } })).ok());
 
   // Einrichten: Schritt 1 Schlüssel, Schritt 2 Zustimmung
   await page.reload();

@@ -1,6 +1,7 @@
 // KI-Analyse im Browser, mit den mitgelieferten Regeln und einem eigenen Bestand. Läuft als Teil von durchlauf.js,
 // allein mit NUR=ki node durchlauf.js. Alle Namen und Antworten sind erfunden.
 const assert = require('assert/strict');
+const { anfragen } = require('./anfragen');
 const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 
 const absturz = (Anzahl, stunde) => {
@@ -24,7 +25,7 @@ exports.worker = worker;
 exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   const klick = (name, ort = page) => ort.getByRole('button', { name, exact: true }).click();
   const reiter = async name => { await page.getByRole('navigation', { name: 'Akte' }).getByRole('link', { name: new RegExp(`^${name}( \\d+)?$`) }).click(); await page.locator(`h1[data-seite="${name}"]`).waitFor(); };
-  const api = async (pfad, methode, data) => { const a = await page.request.fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
+  const api = async (pfad, methode, data) => { const a = await anfragen(page).fetch(`${URL}/api/${pfad}`, { method: methode, data }); assert.ok(a.ok(), `${pfad}: ${await a.text()}`); return a; };
   const schmal = async n => {
     await page.setViewportSize({ width: 390, height: 800 });
     assert.deepEqual(await page.evaluate(() => [document.scrollingElement, document.getElementById('inhalt')].map(e => e.scrollWidth - e.clientWidth)), [0, 0], `${n}: kein waagrechtes Scrollen bei Breite 390`);
@@ -32,7 +33,7 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
     await page.setViewportSize({ width: 1280, height: 800 });
   };
   const ki = page.getByRole('region', { name: 'KI-Analyse', exact: true });
-  const importiere = beginn => page.request.post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: zip(beginn), headers: { 'Content-Type': 'application/zip' } }).then(async a => assert.ok(a.ok(), await a.text()));
+  const importiere = beginn => anfragen(page).post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: zip(beginn), headers: { 'Content-Type': 'application/zip' } }).then(async a => assert.ok(a.ok(), await a.text()));
   const befund = async (regel = 'EVT-001') => { await page.goto(`${URL}/#/akte/${id}/befunde?befund=${regel}`); await page.reload(); await page.getByRole('region', { name: 'Befund', exact: true }).waitFor(); };
 
   const { id } = await (await api('akten', 'POST', { name: 'Muster Treuhand AG' })).json();
@@ -90,7 +91,7 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
 
   // Neue Daten nach der Vorschau: Nichts geht hinaus, die Vorschau erscheint neu
   const einziger = sammlerZip({ 'CTX-W004': worker(14) }, { beginn: '2026-12-26T19:00:00' });
-  assert.ok((await page.request.post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: einziger, headers: { 'Content-Type': 'application/zip' } })).ok());
+  assert.ok((await anfragen(page).post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: einziger, headers: { 'Content-Type': 'application/zip' } })).ok());
   await sendung.getByLabel('Die Angaben verraten den Kunden nicht').check();
   await senden.click();
   await ki.getByText('Die Daten haben sich geändert. Bitte die neue Vorschau prüfen.').waitFor();
@@ -212,7 +213,7 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   await ki.getByRole('button', { name: 'Für den Bericht vorgemerkt ✓' }).waitFor();
   // Weicht der Befund nicht mehr ab, kommt auch eine vorgemerkte Analyse nicht in den Bericht
   const ruhig = sammlerZip({ 'CTX-W001': worker(0), 'CTX-W002': worker(0), 'CTX-W003': worker(0), 'CTX-W004': worker(0) }, { beginn: '2026-12-28T18:00:00' });
-  assert.ok((await page.request.post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: ruhig, headers: { 'Content-Type': 'application/zip' } })).ok());
+  assert.ok((await anfragen(page).post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: ruhig, headers: { 'Content-Type': 'application/zip' } })).ok());
   const { status } = (await (await api(`akten/${id}/befunde`, 'GET')).json()).befunde.find(b => b.regel.id === 'EVT-001');
   assert.notEqual(status, 'Abweichend');
   await page.goto(`${URL}/#/akte/${id}/befunde?status=${status}&befund=EVT-001`);

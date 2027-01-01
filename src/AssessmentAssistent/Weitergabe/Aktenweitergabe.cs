@@ -37,6 +37,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         ("import", "akte_id=$1"),
         ("system", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
         ("bereich", "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)"),
+        ("bereich_vorher", "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)"),
         ("rohdatei", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
         ("bewertung", "akte_id=$1"),
         ("ergebnis", "bewertung_id IN (SELECT id FROM bewertung WHERE akte_id=$1)"),
@@ -248,6 +249,9 @@ public sealed class Aktenweitergabe(Datenbank db)
         Nur("import", "modus", SammlerZip.Modi);
         Verlange(!v.Lies("SELECT DISTINCT rolle FROM system WHERE rolle IS NOT NULL", r => r.GetString(0)).Except(SammlerZip.Rollen).Any());
         Nur("bereich", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
+        Nur("bereich_vorher", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
+        Verlange(v.Lies("SELECT nicht_lesbar FROM bereich_vorher", r => r.GetString(0)).All(t => OhneLuecken(JsonNode.Parse(t)) && JsonSerializer.Deserialize<string[]>(t) is not null));
+        foreach (var inhalt in v.Lies("SELECT inhalt FROM bereich_vorher WHERE inhalt IS NOT NULL", r => r.GetFieldValue<byte[]>(0))) SammlerZip.Json(inhalt);
         Nur("behebung_vorher", "rolle", SammlerZip.Rollen);
         Verlange(v.Lies("SELECT schritt FROM behebung_schritt", r => r.GetString(0)).All(Behebungen.IstSchritt));
         Verlange(!v.Lies("SELECT DISTINCT weg FROM behebung_schritt WHERE weg IS NOT NULL", r => r.GetString(0)).Except(Enum.GetNames<Anleitungen.Wegart>()).Any());

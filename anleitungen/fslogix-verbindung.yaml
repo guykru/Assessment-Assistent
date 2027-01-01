@@ -50,7 +50,7 @@ schritte:
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem Worker prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen, nach einer am Image den Worker neu starten.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System), nach einer am Image den Worker neu starten.
     befehl: Get-ItemProperty HKLM:\SOFTWARE\FSLogix\Profiles | Select-Object ReAttachRetryCount, ReAttachIntervalSeconds
     art: liest
     erwartet: ReAttachRetryCount 3, ReAttachIntervalSeconds 15.

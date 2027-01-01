@@ -42,16 +42,17 @@ schritte:
           - «Cloud block level» auf «High» stellen.
       lokal:
         punkte:
+          - Vorher den heutigen Wert mit dem Befehl unter «Den Wert auf einem System prüfen» notieren.
           - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
         befehl: Set-MpPreference -CloudBlockLevel High
         art: aendert
-        rueckweg: «Set-MpPreference -CloudBlockLevel Default» ausführen.
+        rueckweg: Den Befehl mit dem notierten Wert ausführen. War er 0, «Set-MpPreference -CloudBlockLevel Default».
     risiko: Eigene oder seltene Programme können fälschlich blockiert werden.
     rueckweg: Am selben Ort den früheren Wert wieder einstellen.
   - id: pruefen
     phase: pruefen
     titel: Den Wert auf einem System prüfen
-    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen.
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
     befehl: Get-MpPreference | Select-Object CloudBlockLevel
     art: liest
     erwartet: CloudBlockLevel 2.

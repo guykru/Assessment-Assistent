@@ -21,8 +21,9 @@ pruefe_paket "$zip" "$version"
 [ "$(uname -m)" = "$arch" ] || { echo "Aufbau und Signatur grün, nicht gestartet (anderer Chip)"; exit 0; }
 
 url=http://127.0.0.1:5090
-curl() { command curl -b "$ort/cookies" -c "$ort/cookies" "$@"; }
-anmelden() { curl -fsS -o /dev/null --data-urlencode "code=$(cat "$HOME/Library/Application Support/AssessmentAssistent/zugangscode.txt")" $url/api/zugang; }
+# Das Cookie allein genügt nicht, siehe Zugang.cs
+curl() { command curl -b "$ort/cookies" -c "$ort/cookies" -H "X-Seite: $(sed -n 's/.*data-seite="\([0-9a-f]*\)".*/\1/p' "$ort/angemeldet.html" 2>/dev/null || true)" "$@"; }
+anmelden() { command curl -fsS -c "$ort/cookies" -o "$ort/angemeldet.html" --data-urlencode "code=$(cat "$HOME/Library/Application Support/AssessmentAssistent/zugangscode.txt")" $url/api/zugang; }
 sende() { curl -fsS -X "$1" -H 'Content-Type: application/json' -d "${3:-}" "$url/api/$2"; }
 warte_auf() { # <Version>
   for _ in $(seq 60); do curl -fsS $url/api/zustand 2>/dev/null | grep -q "\"version\":\"$1\"" && return; sleep 1; done

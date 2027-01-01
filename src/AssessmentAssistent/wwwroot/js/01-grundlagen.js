@@ -22,7 +22,7 @@ async function anfrage(pfad, methode = 'GET', inhalt) {
   try {
     antwort = await fetch('/api/' + pfad, {
       method: methode,
-      headers: { ...(bestand && { 'X-Bestand': bestand }), ...(inhalt !== undefined && !roh && { 'Content-Type': 'application/json' }) },
+      headers: { 'X-Seite': localStorage.getItem('seite') ?? '', ...(bestand && { 'X-Bestand': bestand }), ...(inhalt !== undefined && !roh && { 'Content-Type': 'application/json' }) },
       body: inhalt === undefined || roh ? inhalt : JSON.stringify(inhalt),
     });
   } catch {
