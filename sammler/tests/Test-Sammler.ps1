@@ -1423,6 +1423,7 @@ else {
     function Read-FSLogix { $w = @{ Cancel = $false }; & $script:Fenster.Handler['Closing'] $null $w; $script:Gehalten = $w.Cancel; New-NichtGelesen 'x' }
     Show-Fenster $a; Klick 'Starten'
     Pruefe 'Fenster: Schliessen während des Lesens bricht zuerst sauber ab' ($script:Gehalten -and (Dateien $a) -eq 0)
+    . (Join-Path $PSScriptRoot 'Zeitplanfenster.ps1')
     # Kontrolle nach dem Beheben
     Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } }
     $a = Mit @((Ks 'CTX-W002' 'Worker' 'defender', 'version'), (Ks 'CTX-W003' 'Worker' 'defender', 'version'), (Ks 'CTX-W001' 'Verwaltungsserver' 'ad'))

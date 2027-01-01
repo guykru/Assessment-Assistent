@@ -844,7 +844,7 @@ function New-Element([string]$Name) {
     $o = New-Objekt @{ Name = $Name; Text = ''; Content = ''; Visibility = ''; IsEnabled = $true; IsChecked = $false; Foreground = ''; Background = ''; BorderBrush = ''; Fill = ''; Source = $null; Tag = ''; Handler = @{}; Teile = @{}; Children = (New-Object Collections.ArrayList); Offen = $true; Dispatcher = $null }
     $o.Dispatcher = New-Objekt @{ Zeichnet = 0 }
     $o.Dispatcher | Add-Member ScriptMethod Invoke { $this.Zeichnet++ }
-    foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing', 'TextChanged') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }
+    foreach ($e in 'Click', 'Checked', 'Unchecked', 'Closing', 'TextChanged', 'LostFocus') { $o | Add-Member ScriptMethod "Add_$e" ([scriptblock]::Create("`$this.Handler['$e'] = `$args[0]")) }
     $o | Add-Member ScriptMethod FindName { if (-not $this.Teile.ContainsKey($args[0])) { $this.Teile[$args[0]] = New-Element $args[0] }; $this.Teile[$args[0]] }
     $o | Add-Member ScriptMethod Close { $this.Offen = $false }
     $o | Add-Member ScriptMethod ShowDialog { }
