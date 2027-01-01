@@ -20,7 +20,7 @@ public static partial class RegelLader
 
     private const string NurWennForm = "nur_wenn braucht pfad, vergleich und sollwert";
 
-    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "zustand", "verbindung", "ereignis", "ad", "entra");
+    private static readonly Dictionary<string, string> Bereiche = Gleichnamig("fslogix", "defender", "version", "zustand", "verbindung", "absicherung", "ereignis", "ad", "entra");
     private static readonly Dictionary<string, string> Ziele = Gleichnamig(Bewerter.Worker, Bewerter.Server, "verwaltungsserver", "entra-id");
     // Diese vier liest der Sammler
     private static readonly Dictionary<string, string> Protokolle = Gleichnamig("Application", "System", "Microsoft-Windows-Windows Defender/Operational", "Microsoft-FSLogix-Apps/Operational");
@@ -162,7 +162,7 @@ public static partial class RegelLader
         if (ziele.Distinct().Count() < ziele.Count) throw new Ungueltig("Feld gilt_fuer nennt einen Wert doppelt");
         if (ziele.Count > 1 && ziele.Any(z => z is not (Bewerter.Worker or Bewerter.Server))) throw new Ungueltig("gilt_fuer als Liste geht nur für citrix-worker und server");
         // Mehr liest der Sammler auf einem gewöhnlichen Server nicht.
-        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Zustand.Bereich or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender, version, zustand oder ereignis");
+        if (ziele.Contains(Bewerter.Server) && bereich is not ("defender" or "version" or Zustand.Bereich or Absicherung.Bereich or Ereignisse.Bereich)) throw new Ungueltig("server passt nur zu bereich: defender, version, zustand, absicherung oder ereignis");
         return ziele;
     }
 

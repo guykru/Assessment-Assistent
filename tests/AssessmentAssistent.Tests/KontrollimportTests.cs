@@ -237,7 +237,7 @@ public sealed class KontrollimportTests : IDisposable
     [Fact]
     public void Jede_Regel_nennt_Bereiche_des_Sammlers()
     {
-        string[] bekannt = ["defender", "fslogix", "version", "zustand", "teams-edge", "verbindung", "ereignis", "ad", "entra", "entra-rollen"];
+        string[] bekannt = ["defender", "fslogix", "version", "zustand", "teams-edge", "verbindung", "ereignis", "ad", "entra", "entra-rollen", "entra-anwendungen", "absicherung"];
         var regeln = RegelLader.Laden(Path.Combine(AppContext.BaseDirectory, "regeln")).Regeln;
         Assert.All(regeln, r => Assert.True(Regelbereiche.Eigene(r).Count > 0 && Regelbereiche.Alle(r).All(bekannt.Contains), r.Id + ": " + string.Join(", ", Regelbereiche.Alle(r))));
         Assert.Equal(["entra", "entra-rollen"], Regelbereiche.Alle(regeln.Single(r => r.Id == "ENT-006")));

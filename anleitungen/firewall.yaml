@@ -1,0 +1,59 @@
+id: firewall
+regeln: [ABS-005]
+einleitung: Alle Befehle auf einem betroffenen System in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure-with-command-line
+    stand_der_quelle: 2026-12-15
+schritte:
+  - id: zustand
+    phase: vorbereiten
+    titel: Nachsehen, welche Profile aus sind
+    befehl: Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name, Enabled, DefaultInboundAction
+    art: liest
+  - id: andere
+    phase: vorbereiten
+    titel: Klären, ob eine andere Firewall das System schützt
+    text: Hat der Kunde das Profil bewusst ausgeschaltet, weil ein anderes Produkt filtert, den Befund als Ausnahme mit Begründung festhalten. Microsoft rät trotzdem, die Windows-Firewall eingeschaltet zu lassen.
+  - id: dienste
+    phase: vorbereiten
+    titel: Zusammenstellen, welche Dienste von aussen erreichbar sein müssen
+    text: Die Liste zeigt, auf welchen Ports das System wartet. Zu jedem nötigen Port braucht es eine Regel für eingehende Verbindungen.
+    befehl: Get-NetTCPConnection -State Listen | Sort-Object LocalPort | Select-Object LocalAddress, LocalPort, OwningProcess
+    art: liest
+  - id: regeln
+    phase: vorbereiten
+    titel: Die bestehenden Freigaben ansehen
+    befehl: Get-NetFirewallRule -Direction Inbound -Enabled True -Action Allow | Select-Object DisplayName, Profile
+    art: liest
+    erwartet: Zu jedem nötigen Dienst gibt es eine Freigabe. Fehlende zuerst anlegen.
+  - id: einschalten
+    phase: beheben
+    titel: Die Firewall einschalten
+    text: Zuerst auf einem System, im Wartungsfenster und mit Zugang zur Konsole.
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die für diese Systeme gilt.
+          - «Computerkonfiguration > Richtlinien > Administrative Vorlagen > Netzwerk > Netzwerkverbindungen > Windows Defender Firewall» öffnen, darin «Domänenprofil» und «Standardprofil».
+          - «Alle Netzwerkverbindungen schützen» auf «Aktiviert» stellen, englisch «Protect all network connections».
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-NetFirewallProfile -Profile Domain,Public,Private -Enabled True
+        art: aendert
+        rueckweg: Denselben Befehl mit «False» ausführen, nur für das betroffene Profil. Den Dienst nie anhalten, das unterstützt Microsoft nicht.
+    risiko: Dienste ohne Freigabe sind sofort nicht mehr erreichbar, auch die Fernwartung.
+    rueckweg: Die Einstellung am selben Ort auf den früheren Wert stellen.
+  - id: pruefen
+    phase: pruefen
+    titel: Die Profile prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
+    befehl: Get-NetFirewallProfile -PolicyStore ActiveStore | Select-Object Name, Enabled
+    art: liest
+    erwartet: Alle drei «True».
+  - id: dienste-pruefen
+    phase: pruefen
+    titel: Die Dienste des Systems von einem anderen Gerät aus testen
+    text: Bei Workern eine Sitzung öffnen, bei Servern die Anwendung, Sicherung und Überwachung.
+    erwartet: Alles ist erreichbar.

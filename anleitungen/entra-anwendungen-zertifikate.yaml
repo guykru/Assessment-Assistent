@@ -1,0 +1,33 @@
+id: entra-anwendungen-zertifikate
+regeln: [ENT-022]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+    stand_der_quelle: 2026-11-16
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/tutorial-enforce-secret-standards
+    stand_der_quelle: 2026-12-06
+schritte:
+  - id: zweck
+    phase: vorbereiten
+    titel: Pro Anwendung klären, wo das Zertifikat liegt und wer es erneuert
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Cloud Application Administrator», unter «Entra ID > App registrations > All applications» die Anwendung öffnen und «Certificates & secrets» wählen.
+  - id: erneuern
+    phase: beheben
+    titel: Ein Zertifikat mit höchstens 180 Tagen Laufzeit einsetzen
+    punkte:
+      - Das neue Zertifikat ausstellen und unter «Certificates & secrets > Certificates» hochladen, nur den öffentlichen Teil.
+      - Die Anwendung auf das neue Zertifikat umstellen und testen.
+      - Danach das alte Zertifikat dort entfernen.
+      - Den nächsten Wechsel automatisieren oder in den Kalender eintragen.
+    risiko: Läuft das kürzere Zertifikat unbemerkt ab, fällt die Anwendung aus.
+    rueckweg: Das alte Zertifikat wieder hochladen, solange es gilt.
+  - id: vorgabe
+    phase: beheben
+    titel: Die Laufzeit im Mandanten begrenzen
+    text: Freiwillig. Mit einer Richtlinie zur Verwaltung von Anwendungen und dem Wert «P180D» für «asymmetricKeyLifetime», nur mit Microsoft Graph. Mit einem Startdatum gilt sie nur für neuere Anwendungen.
+    risiko: Eine zu strenge Richtlinie kann Anwendungen an der Anmeldung hindern. Die heutige vorher kopieren.
+    rueckweg: Die kopierte Richtlinie wieder einspielen.
+  - id: ablauf
+    phase: pruefen
+    titel: Den nächsten Lauf der Anwendung prüfen
+    erwartet: Er läuft ohne Fehler, und das angezeigte Zertifikat gilt höchstens 180 Tage.

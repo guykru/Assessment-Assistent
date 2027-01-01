@@ -1040,7 +1040,7 @@ async function durchlauf(page, app) {
   await bild('demo-systeme');
   await page.getByRole('region', { name: 'Umgebung' }).getByRole('link', { name: /^Support-Ende/ }).click();
   await seite('Umgebung');
-  await text(/5 Worker, 2 Server/);
+  await text(/5 Worker, 3 Server/);
   assert.match(await page.getByRole('region', { name: 'Support-Ende', exact: true }).getByRole('row').first().innerText(), /^Produkt\s+Systeme/);
   assert.match(await page.getByRole('region', { name: 'Support-Ende', exact: true }).getByRole('row').filter({ hasText: 'Windows Server 2016' }).innerText(), /2 \(CTX-W005 und PRINT01\)/);
   await bild('demo-umgebung');
@@ -1112,7 +1112,7 @@ async function durchlauf(page, app) {
   await befunde().filter({ hasText: 'Laufwerk oder heikler Ordner ist vom Virenschutz ausgenommen' }).click();
   await page.getByRole('heading', { level: 2, name: 'Laufwerk oder heikler Ordner ist vom Virenschutz ausgenommen' }).waitFor();
   const befundkarte = page.getByRole('region', { name: 'Befund' }), systemvergleich = befundkarte.getByRole('table', { name: 'Vergleich der Systeme' });
-  assert.match(await befundkarte.innerText(), /Betroffen: 5 Worker.*, 1 Server \(FILES01\) von 7 geprüften Systemen/);
+  assert.match(await befundkarte.innerText(), /Betroffen: 5 Worker.*, 1 Server \(FILES01\) von 8 geprüften Systemen/);
   // Herkunft: auf den Workern eine Richtlinie, auf dem Server von Hand
   await befundkarte.getByText('Nicht überall gleich').waitFor();
   await befundkarte.getByText('Ändern Sie «Muster Worker Basis». Windows hat sie auf 5 betroffenen Systemen angewendet.').waitFor();
@@ -1123,7 +1123,7 @@ async function durchlauf(page, app) {
   await bild('demo-richtlinie');
   assert.match(await systemvergleich.getByRole('row').nth(1).innerText(), /^CTX-W001 bis CTX-W005\s+Worker\s+C:\\Temp\s+Richtlinie$/);
   assert.match(await systemvergleich.getByRole('row').nth(2).innerText(), /^FILES01\s+Server\s+C:\\Temp\s+lokal$/);
-  assert.match(await systemvergleich.getByRole('row').nth(3).innerText(), /^PRINT01\s+Server\s+leer/, 'Abweichende Systeme stehen oben');
+  assert.match(await systemvergleich.getByRole('row').nth(3).innerText(), /^DC01, PRINT01\s+Server\s+leer/, 'Abweichende Systeme stehen oben');
   // Zwei Orte: kein Weg vorgewählt. Beim Weg «Gruppenrichtlinie» steht, welche gelesen ist
   await befundkarte.getByText(/^Nicht vorgewählt: Der Wert kommt nicht auf allen Systemen vom selben Ort\./).waitFor();
   await befundkarte.getByRole('button', { name: 'Gruppenrichtlinie', exact: true }).click();
@@ -1198,7 +1198,7 @@ async function durchlauf(page, app) {
   assert.equal(await page.getByRole('button', { name: 'KI-Hinweis holen' }).count(), 0);
   assert.match(await page.getByRole('row').filter({ hasText: 'OUTLOOK.EXE' }).innerText(), /auffällig in Verbindung mit beispiel-addin\.dll\s+23\s+4/);
   const server = page.getByRole('region', { name: 'Ereignisse von Servern' });
-  await server.getByText('2 Server · 14 Tage gewählt').waitFor();
+  await server.getByText('3 Server · 14 Tage gewählt').waitFor();
   await server.getByText('Ab 10-mal auf demselben Server oder auf 3 Servern, Erfahrungswert fleXunite. Schwere Ereignisse schon ab dem ersten Mal.').waitFor();
   assert.match(await server.getByRole('row').filter({ hasText: 'Unerwarteter Neustart auf Servern' }).innerText(), /4\s+2$/);
   assert.match(await server.getByRole('table', { name: 'Server ohne geprüfte Regel' }).innerText(), /Microsoft-Windows-PrintService\s+372\s+Fehler\s+6\s+1/);
@@ -1284,7 +1284,7 @@ async function durchlauf(page, app) {
 
   // Gewöhnliche Server haben eigene Befunde. Kein Text spricht dort von Workern, Images oder Wartungsmodus.
   await zeige('Unerwarteter Neustart auf Servern', 'demo-befund-neustart-server');
-  await befundkarte.getByText('4-mal auf 2 von 2 Servern · zuletzt 23.12.2026, 14:05 · erstmals 17.12.2026, 09:40').waitFor();
+  await befundkarte.getByText('4-mal auf 2 von 3 Servern · zuletzt 23.12.2026, 14:05 · erstmals 17.12.2026, 09:40').waitFor();
   await befundkarte.getByText(/^FILES01: 2-mal Bluescreen 0x0000009F\. DRIVER_POWER_STATE_FAILURE\./).waitFor();
   assert.match(await befundkarte.getByRole('table', { name: 'Zeitpunkte' }).getByRole('row').filter({ hasText: 'Einschaltknopf' }).innerText(), /^PRINT01\s+22\.12\.2026, 07:31\s+Einschaltknopf\s+Virtueller Speicher auf Servern wird knapp$/);
   await befundkarte.getByText('Im Hypervisor nachsehen, wer den Server zu diesem Zeitpunkt ausgeschaltet hat.').waitFor();
@@ -1292,6 +1292,13 @@ async function durchlauf(page, app) {
   await befundkarte.getByRole('link', { name: 'Befund «Bluescreen auf Servern» öffnen' }).click();
   await page.getByRole('heading', { level: 2, name: 'Bluescreen auf Servern' }).waitFor();
   assert.doesNotMatch(await befundkarte.innerText(), /Worker|Image|Wartungsmodus|Citrix/);
+
+  // Absicherung: nur der Domänencontroller, Worker und Mitgliedserver betrifft die Regel nicht
+  await zeige('Domänencontroller verlangt keine LDAP-Signatur', 'demo-befund-ldap');
+  assert.match(await befundkarte.innerText(), /DC01/);
+  assert.doesNotMatch(await befundkarte.innerText(), /FILES01|CTX-W/);
+  await zeige('Windows-Firewall ist ausgeschaltet', 'demo-befund-firewall');
+  await befundkarte.getByText('Domäne', { exact: true }).first().waitFor();
 
   await zeige('Dienst startet nicht', 'demo-befund-dienst');
   await befundkarte.getByText('Anmeldung des Dienstkontos fehlgeschlagen', { exact: true }).waitFor();

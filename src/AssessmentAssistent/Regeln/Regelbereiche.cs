@@ -18,6 +18,7 @@ public static class Regelbereiche
     private static string[] Quellen(string pfad) => pfad.Split('/')[0] switch
     {
         Schutzregeln.Bereich or Gefahrenstufen.Bereich => [Defender],
+        Mandant.Bereich when pfad.StartsWith(Mandant.PfadGeheimnisse, StringComparison.Ordinal) || pfad.StartsWith(Mandant.PfadZertifikate, StringComparison.Ordinal) => [Mandant.Anwendungen],
         Mandant.Bereich => [Mandant.Einstellungen, Mandant.Rollen],
         var bereich => [bereich],
     };

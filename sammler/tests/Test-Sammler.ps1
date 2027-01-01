@@ -399,6 +399,27 @@ if ($Eingeschraenkt) {
     function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 }
 
+# --- Absicherung ---
+function Absicherung([hashtable]$Lage) { Set-Lage $Lage; $null = Get-Smb1fragen; $r = Read-Absicherung; $r.Fragen = Get-Smb1fragen; $r.Text = Json $r.Daten; $r }
+$dc = 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions'; $ntds = 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters'; $lsa = 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa'
+$laps = 'HKLM:\SOFTWARE\Microsoft\Policies\LAPS'; $lapsGpo = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS'; $lapsAlt = 'HKLM:\SOFTWARE\Policies\Microsoft Services\AdmPwd'
+$a = Absicherung @{}; $d = $a.Daten
+Pruefe 'Absicherung: gewöhnlicher Server, alles gelesen, nur Einstellungen' ($a.Status -eq 'gelesen' -and $a.Anzahl -eq 6 -and $d.InDomaene -eq $true -and $d.Domaenencontroller -eq $false -and $d.SmbServer.Smb1 -eq $false -and $d.SmbServer.Signatur -eq $false -and $d.SmbClient.Signatur -eq $false -and $null -eq $d.LmStufe -and
+    $d.Firewall.Domain -eq $true -and $d.Firewall.Public -eq $true -and $d.Laps -eq 'Nicht eingerichtet' -and $null -eq $d.Ldap -and $null -eq $d.Druckdienst -and $a.Text -notmatch 'GEHEIM')
+Pruefe 'Absicherung: der Teil SMB 1 wird nur gefragt, wenn der Dienst ihn zulässt' ($a.Fragen -eq 0 -and $null -eq $d.Smb1Teil)
+$a = Absicherung @{ Smb1 = $true }; $b = Absicherung @{ Smb1 = $true; Smb1Teil = $true }
+Pruefe 'Absicherung: SMB 1 im Dienst ein, mit und ohne den Teil von Windows' ($a.Daten.SmbServer.Smb1 -and $a.Daten.Smb1Teil -eq $false -and $b.Daten.Smb1Teil -eq $true -and $b.Fragen -eq 1)
+$a = Absicherung @{ SmbFehlt = $true; FirewallFehlt = $true }
+Pruefe 'Absicherung: ein gesperrter Teil nimmt die anderen nicht mit, je Lücke ein Satz' ($a.Status -eq 'teilweise' -and (@($a.NichtLesbar) -join ',') -eq 'SmbServer,Firewall' -and @($a.Grund -split '\. ').Count -eq 2 -and $a.Grund -match '^SMB-Server: Zugriff verweigert' -and $a.Daten.Laps -and $a.Text -notmatch 'GEHEIM')
+$a = Absicherung @{ FirewallAus = @('Public'); Signatur = $true; Registry = @{ $lsa = @{ LmCompatibilityLevel = 1 } } }
+Pruefe 'Absicherung: Firewall je Profil, Signatur und LAN-Manager-Stufe' ($a.Daten.Firewall.Public -eq $false -and $a.Daten.Firewall.Private -eq $true -and $a.Daten.SmbServer.Signatur -and $a.Daten.SmbClient.Signatur -and $a.Daten.LmStufe -eq 1)
+$a = Absicherung @{ Spooler = 'Auto', 'Running'; Registry = @{ $dc = @{ ProductType = 'LanmanNT' }; $ntds = @{ LDAPServerIntegrity = 1; LdapEnforceChannelBinding = 0; 'DSA Database file' = 'GEHEIM' } } }; $d = $a.Daten
+Pruefe 'Absicherung: Domänencontroller mit LDAP und Druckdienst' ($d.Domaenencontroller -and $d.Ldap.Integritaet -eq 1 -and $null -eq $d.Ldap.Erzwungen -and $d.Ldap.Kanalbindung -eq 0 -and $d.Druckdienst -eq 'Läuft' -and $a.Status -eq 'gelesen' -and $a.Text -notmatch 'GEHEIM')
+$stand = foreach ($s in @('Disabled', 'Stopped'), @('Manual', 'Stopped'), $null) { (Absicherung @{ Spooler = $s; Registry = @{ $dc = @{ ProductType = 'LanmanNT' } } }).Daten.Druckdienst }
+Pruefe 'Absicherung: Druckdienst aus, bei Bedarf und nicht installiert' (($stand -join ',') -eq 'Aus,Startet bei Bedarf,Fehlt')
+$stand = foreach ($r in @{ $laps = @{ BackupDirectory = 1 }; $lapsGpo = @{ BackupDirectory = 2 } }, @{ $laps = $null; $lapsGpo = @{ BackupDirectory = 2 } }, @{ $laps = @{ PasswordLength = 20 }; $lapsGpo = @{ BackupDirectory = 2 } }, @{ $lapsAlt = @{ AdmPwdEnabled = 1 } }, @{ $lapsGpo = @{ BackupDirectory = 0 }; $lapsAlt = @{ AdmPwdEnabled = 1 } }, @{ $lapsAlt = @{ AdmPwdEnabled = 0 } }) { (Absicherung @{ Registry = $r }).Daten.Laps }
+Pruefe 'Absicherung: LAPS nimmt den ersten Ort mit einer Einstellung und mischt nie' (($stand -join ',') -eq 'Entra ID,Active Directory,Nicht eingerichtet,Alte Fassung,Nicht eingerichtet,Nicht eingerichtet')
+
 # --- Ein Ziel, vom Verwaltungsserver aus gelesen ---
 function Rolle([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; Get-Rolle $Vermutung }
 Pruefe 'Rolle: Server ohne Citrix' ((Rolle @{} 'Server') -eq 'Server' -and (Rolle @{} '') -eq 'Server')
@@ -408,20 +429,20 @@ Pruefe 'Rolle: Windows-Client ist ein Arbeitsplatz, auch mit Citrix' ((Rolle @{ 
 Pruefe 'Rolle: Windows mit mehreren Sitzungen ist kein Arbeitsplatz' ((Rolle @{ Vda = $true; Windows = 'Client', 'ServerRdsh' } '') -eq 'Worker')
 function Ziel([hashtable]$Lage, [string]$Vermutung) { Set-Lage $Lage; $t = Read-Ziel 14 $Vermutung; $r = ConvertFrom-Json $t; $r | Add-Member Text $t; $r }
 $z = Ziel @{ Vda = $true } 'Server'
-Pruefe 'Ziel: Worker liefert alle zehn Bereiche' ($z.System -eq 'CTX-W001' -and $z.Rolle -eq 'Worker' -and $z.Administrator -eq $true -and
-    (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,fslogix,version,zustand,zertifikate,teams-edge,ballast,anmeldung,verbindung,ereignis' -and @($z.Bereiche | Where-Object { $_.Status -ne 'gelesen' }).Count -eq 0)
+Pruefe 'Ziel: Worker liefert alle elf Bereiche' ($z.System -eq 'CTX-W001' -and $z.Rolle -eq 'Worker' -and $z.Administrator -eq $true -and
+    (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,fslogix,version,zustand,zertifikate,teams-edge,ballast,anmeldung,verbindung,absicherung,ereignis' -and @($z.Bereiche | Where-Object { $_.Status -ne 'gelesen' }).Count -eq 0)
 Pruefe 'Ziel: Inhalt ist derselbe Text wie bei einem Lauf am Gerät' ((@($z.Bereiche)[0].Inhalt | ConvertFrom-Json).Einstellungen.MAPSReporting -eq 2 -and @($z.Bereiche)[4].Inhalt -eq (ConvertTo-Json -InputObject (Read-Zertifikate).Daten -Depth 8) -and @($z.Bereiche)[0].Anzahl -eq 7)
-Pruefe 'Ziel: gewählte Tage gelten auch dort' ((@($z.Bereiche)[9].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 14)
+Pruefe 'Ziel: gewählte Tage gelten auch dort' ((@($z.Bereiche)[10].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 14)
 Pruefe 'Ziel: ohne Personen, SIDs und Schlüssel' ($z.Text -notmatch 'erika|hans\.|GEHEIM|Lohnliste|S-1-5-21-1')
 $z = Ziel @{ Admin = $false } 'Server'; $d = @($z.Bereiche)[0]
-Pruefe 'Ziel: Server liefert genau fünf Bereiche, mit Lücken' ($z.Rolle -eq 'Server' -and (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,version,zustand,zertifikate,ereignis' -and $z.Administrator -eq $false -and
+Pruefe 'Ziel: Server liefert genau sechs Bereiche, mit Lücken' ($z.Rolle -eq 'Server' -and (@($z.Bereiche | ForEach-Object { $_.Bereich }) -join ',') -eq 'defender,version,zustand,zertifikate,absicherung,ereignis' -and $z.Administrator -eq $false -and
     $d.Status -eq 'teilweise' -and $d.Grund -match '^Ausschlüsse' -and @($d.NichtLesbar) -contains 'Einstellungen/ExclusionPath')
 $z = Ziel @{ DefenderAus = $true } 'Server'; $d = @($z.Bereiche)[0]
 Pruefe 'Ziel: nicht gelesener Bereich ohne Inhalt, mit Grund' ($d.Status -eq 'nicht gelesen' -and -not $d.Inhalt -and $d.Grund -match 'Defender-Dienst')
 $vorher = @(Get-Abfragen).Count; $z = Ziel @{ Windows = 'Client', 'Enterprise' } 'Worker'
 Pruefe 'Ziel: Arbeitsplatz wird weder gelesen noch genannt' ($z.Rolle -eq 'Arbeitsplatz' -and @($z.Bereiche).Count -eq 0 -and $z.Text -notmatch 'CTX-W001' -and @(Get-Abfragen).Count -eq $vorher)
 Set-Lage @{ Antworten = @('J') }; $null = Get-Ausgabe; $t = @(& $skript 'Ziel' 3 'Worker'); $z = $t[0] | ConvertFrom-Json
-Pruefe 'Ziel: Skript mit Angaben nach Position gibt genau einen Text aus, ohne Fenster und Frage' ($t.Count -eq 1 -and $z.Rolle -eq 'Worker' -and (@($z.Bereiche)[9].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 3 -and -not (Get-Ausgabe))
+Pruefe 'Ziel: Skript mit Angaben nach Position gibt genau einen Text aus, ohne Fenster und Frage' ($t.Count -eq 1 -and $z.Rolle -eq 'Worker' -and (@($z.Bereiche)[10].Inhalt | ConvertFrom-Json).TageGewaehlt -eq 3 -and -not (Get-Ausgabe))
 Set-Lage
 
 # --- Gruppenrichtlinien ---
@@ -687,7 +708,7 @@ function Mandant([hashtable]$Graph, [scriptblock]$Fortschritt) {
 }
 $m = Mandant @{}; $abfragen = @($m.Rufe | Where-Object { $_ -notmatch '^(Modul|Anmelden|Abmelden)' })
 Pruefe 'Entra: Anmeldung ohne -Scopes, nur für diesen Prozess, genau einmal' (@($m.Rufe -match '^Anmelden').Count -eq 1 -and $m.Rufe -contains 'Anmelden Process True')
-Pruefe 'Entra: nur GET an sieben Adressen, alle relativ' ($abfragen.Count -eq 7 -and @($abfragen -notmatch '^GET /v1\.0/(policies|identity|roleManagement)/').Count -eq 0)
+Pruefe 'Entra: nur GET an acht Adressen, alle relativ' ($abfragen.Count -eq 8 -and @($abfragen -notmatch '^GET /v1\.0/(policies/|identity/|roleManagement/|applications\?)').Count -eq 0)
 Pruefe 'Entra: Abmeldung nach Erfolg' ($m.Rufe[-1] -eq 'Abmelden')
 $x = Mandant @{ Rechte = @('User.Read') }
 Pruefe 'Entra: fehlendes Recht → nicht gelesen, keine Abfrage gestellt' ($x.Entra.Status -eq 'nicht gelesen' -and $x.Entra.Grund -match 'Policy\.Read\.All' -and $x.Rollen.Grund -match 'RoleManagement\.Read\.Directory' -and @($x.Rufe -match '^GET').Count -eq 0 -and $x.Rufe[-1] -eq 'Abmelden' -and $x.Text -match 'Vermutlich nötig: .*Globaler Leser')
@@ -719,6 +740,14 @@ Pruefe 'Entra: unbekannte Art einer Bedingung heisst «Andere»' ((@($p[2].Bedin
 Pruefe 'Entra: Stärke, Nutzungsbedingungen, einzelne Benutzer und Gäste' ($p[2].Staerke -and $p[2].Verlangt -contains 'termsOfUse' -and $p[2].Verknuepfung -eq 'AND' -and -not $p[2].Alle -and $p[2].Benutzer -eq 1 -and $p[2].Gaeste -and $p[2].Rollen.Count -eq 1)
 Pruefe 'Entra: Kennung eines ausgenommenen Benutzers fehlt im ZIP' ($m.Alles -notmatch '77777777|88888888|66666666-0000' -and $m.Alles -notmatch 'hans')
 
+Pruefe 'Entra: Phishing-resistent nur mit einer Stärke, die nichts anderes zulässt' ($p[2].Resistent -eq $true -and $p[0].Resistent -eq $false)
+$stand = foreach ($s in @{ id = '00000000-0000-0000-0000-000000000004'; requirementsSatisfied = 'mfa' }, @{ id = 'x'; requirementsSatisfied = 'mfa'; allowedCombinations = @('fido2', 'password,softwareOath') }, @{ id = 'x'; requirementsSatisfied = 'mfa' }) { $w = (Mandant @{ Staerke = $s }).Entra.Daten.Richtlinien[2].Resistent; if ($null -eq $w) { 'offen' } else { "$w" } }
+Pruefe 'Entra: eingebaute Stärke, gemischte Stärke und Stärke ohne Angabe' (($stand -join ',') -eq 'True,False,offen')
+$g = @($m.Bereiche | Where-Object { $_.Bereich -eq 'entra-anwendungen' })[0]
+Pruefe 'Entra: Anwendungen nur mit gültigem Geheimnis oder Zertifikat, ohne Schlüssel und Hinweis' ($g.Status -eq 'gelesen' -and $g.Daten.Gezaehlt -eq 4 -and (@($g.Daten.Anwendungen | ForEach-Object { "$($_.Name) $($_.Geheimnisse) $($_.ZertifikatTage)" }) -join '|') -eq 'Beispiel-Lohn 1 |Beispiel-Portal 0 730' -and $m.Alles -notmatch 'GEH"|hint|keyId')
+$x = Mandant @{ Rechte = @('Policy.Read.All', 'RoleManagement.Read.Directory') }; $g = @($x.Bereiche | Where-Object { $_.Bereich -eq 'entra-anwendungen' })[0]
+Pruefe 'Entra: ohne das freiwillige Recht bleibt alles andere gelesen' ($g.Status -eq 'nicht gelesen' -and $g.Grund -eq 'Die Zustimmung zum Recht «Application.Read.All» fehlt. Dieses Recht ist freiwillig' -and $x.Entra.Status -eq 'gelesen' -and @($x.Rufe -match 'applications').Count -eq 0)
+
 $z = $m.Rollen.Daten.Zuweisungen
 Pruefe 'Entra: Rolleninhaber, auch abrufbar heisst nicht dauerhaft, nur die hohen Rollen' ($m.Rollen.Daten.AbrufbareGelesen -and $z.Count -eq 9 -and @($z | Where-Object { $_.Name -like 'a.beispiel*' }).Count -eq 1 -and @($z | Where-Object { $_.Name -like 'a.beispiel*' })[0].Abrufbar -and -not @($z | Where-Object { $_.Name -like 'notfall1*' })[0].Abrufbar -and @($z | Where-Object { $_.Name -like 'd.abruf*' })[0].Abrufbar)
 Pruefe 'Entra: Art, Gast, Verwaltungseinheit' ((@($z | ForEach-Object { $_.Art } | Sort-Object -Unique) -join ',') -eq 'Anwendung,Benutzer,Gruppe' -and @($z | Where-Object { $_.Gast }).Count -eq 1 -and @($z | Where-Object { -not $_.Mandantweit }).Count -eq 1)
@@ -726,7 +755,7 @@ $n = @($z | Where-Object { $_.Name -like 'notfall1*' })[0]
 Pruefe 'Entra: nie synchronisiertes Konto ist sicher nicht synchronisiert' ($n.Synchronisiert -eq $false -and $null -ne $n.Synchronisiert -and $n.Aktiv -eq $true)
 $u = @($z | Where-Object { $_.Rolle -match '^729827e3' -and $null -eq $_.Aktiv })
 Pruefe 'Entra: Konto ohne lesbare Angaben → null, nicht false' ($u.Count -eq 1 -and $null -eq $u[0].Gast -and $null -eq $u[0].Synchronisiert -and $m.Rollen.Status -eq 'teilweise' -and $m.Rollen.Grund -match '1 Konto')
-Pruefe 'Entra: Name nur von betroffenen Konten, kein Anzeigename' ($m.Alles -notmatch 'erika|geheim|z\.leser|v\.einheit|u\.unauffaellig' -and $m.Alles -match 'notfall1@muster\.example' -and $m.Alles -match 'g\.gast_fremd')
+Pruefe 'Entra: Name nur von betroffenen Konten, kein Anzeigename' ($m.Alles -notmatch 'erika|geheim(?!nisse)|z\.leser|v\.einheit|u\.unauffaellig' -and $m.Alles -match 'notfall1@muster\.example' -and $m.Alles -match 'g\.gast_fremd')
 Pruefe 'Entra: kein Kontoname in Testbericht und Protokoll' ($m.Text -notmatch '@|beispiel|notfall|11111111|Mehrstufig' -and (@(Get-ChildItem -LiteralPath $m.Aus -Recurse -File | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -Encoding UTF8) -match 'notfall1' } | ForEach-Object { $_.Name }) -join ',') -eq 'entra-rollen.json')
 Pruefe 'Entra: System heisst Mandant, Dateiname nennt den Modus' ((@($m.Bereiche | ForEach-Object { $_.System } | Sort-Object -Unique) -join ',') -eq 'Mandant' -and (Split-Path $m.Zip -Leaf) -like 'EntraID_*' -and $m.Text -notmatch '\[entfernt\]')
 $x = Mandant @{ Status = @{ 'conditionalAccess' = 403 } }
@@ -875,9 +904,9 @@ function Sys([string]$Name, [string]$Rolle = 'Server', [bool]$Bestaetigt = $true
 function Zeilen($R, [string]$System) { @($R.Tabelle | Where-Object { $_.System -eq $System }) }
 $z = Zentral @{ Ziele = @{ 'CTX-W002' = @{ Vda = $true }; 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } } @((Sys 'CTX-W002' 'Worker'), (Sys 'FILES01'), (Sys 'CTX-W003' 'Worker'))
 Pruefe 'Zentral: ein ZIP mit Format 2 und Rolle in jeder Zeile' ($z.Dateien.Count -eq 2 -and $z.Kopf.Format -eq 2 -and $z.Kopf.Modus -eq 'Verwaltungsserver' -and $z.Kopf.Tage -eq 7 -and @($z.Tabelle | Where-Object { $_.Rolle -notin 'Worker', 'Server' }).Count -eq 0)
-Pruefe 'Zentral: Worker mit zehn, Server mit fünf Bereichen und Dateien' (@(Zeilen $z 'CTX-W002').Count -eq 10 -and @(Zeilen $z 'FILES01').Count -eq 5 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002') -File).Count -eq $(if ($Eingeschraenkt) { 9 } else { 10 }) -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/FILES01') -File).Count -eq 5)
+Pruefe 'Zentral: Worker mit elf, Server mit sechs Bereichen und Dateien' (@(Zeilen $z 'CTX-W002').Count -eq 11 -and @(Zeilen $z 'FILES01').Count -eq 6 -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002') -File).Count -eq $(if ($Eingeschraenkt) { 10 } else { 11 }) -and @(Get-ChildItem -LiteralPath (Join-Path $z.Aus 'systeme/FILES01') -File).Count -eq 6)
 $w3 = @(Zeilen $z 'CTX-W003')
-Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 10 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles' }).Count -eq 10)
+Pruefe 'Zentral: ohne Antwort stehen alle Bereiche der Rolle als «nicht gelesen»' ($w3.Count -eq 11 -and @($w3 | Where-Object { $_.Status -eq 'nicht gelesen' -and $_.Rolle -eq 'Worker' -and $_.Grund -eq 'System antwortet gar nicht: ausgeschaltet, oder die Firewall sperrt alles' }).Count -eq 11)
 Pruefe 'Zentral: gewählte Tage gelten auf den Zielen' ((Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W002/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
 Pruefe 'Zentral: Testbericht nennt Rolle und Nummer, keine Namen' ($z.Text -match '(?m)^\[gelesen\] ereignis, Worker 1: ' -and $z.Text -match '(?m)^\[gelesen\] defender, Server 2: ' -and $z.Text -match 'Application: 7 Tage' -and $z.Text -notmatch "CTX-|FILES|$geheim")
 Pruefe 'Zentral: ZIP ohne Personen und Schlüssel' ($z.Alles -notmatch $geheim)
@@ -900,21 +929,21 @@ function Get-Verzeichniszeit { (Get-Date).ToUniversalTime().ToString('yyyyMMddHH
 function Measure-Verbindung([string]$Ip, [int]$Port) { Get-Messung "${Ip}:$Port" }
 . $kontoattrappe
 $z = Zentral @{} (Sys 'FILES01') $null $true; $e = @(Zeilen $z 'CTX-W001')
-Pruefe 'Dieser Server: Rolle Server mit fünf Bereichen, ohne Verbindung zu sich selbst' ($z.Kopf.Format -eq 3 -and ((@($e | ForEach-Object { "$($_.Rolle) $($_.Bereich)" }) -join ',') -eq 'Server defender,Server version,Server zustand,Server zertifikate,Server ereignis') -and @(Zeilen $z 'FILES01').Count -eq 5 -and @($z.Jobs.Liste).Count -eq 1 -and @($script:Ziele).Count -eq 2 -and $script:Ziele[0].Stand -eq 'Gelesen')
+Pruefe 'Dieser Server: Rolle Server mit sechs Bereichen, ohne Verbindung zu sich selbst' ($z.Kopf.Format -eq 3 -and ((@($e | ForEach-Object { "$($_.Rolle) $($_.Bereich)" }) -join ',') -eq 'Server defender,Server version,Server zustand,Server zertifikate,Server absicherung,Server ereignis') -and @(Zeilen $z 'FILES01').Count -eq 6 -and @($z.Jobs.Liste).Count -eq 1 -and @($script:Ziele).Count -eq 2 -and $script:Ziele[0].Stand -eq 'Gelesen')
 Pruefe 'Dieser Server: Testbericht ohne Namen' ($z.Text -match '(?m)^\[gelesen\] defender, Server 1: ' -and $z.Text -notmatch "CTX-|FILES|$geheim")
 $z = Zentral @{ Vda = $true } @() $null $true; $e = @(Zeilen $z 'CTX-W001')
-Pruefe 'Dieser Server: mit Virtual Delivery Agent als Worker, auch ohne andere Systeme' ($e.Count -eq 10 -and @($e | Where-Object { $_.Rolle -ne 'Worker' }).Count -eq 0 -and $z.Alles -notmatch $geheim -and @($z.Jobs.Liste).Count -eq 0 -and (Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W001/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
+Pruefe 'Dieser Server: mit Virtual Delivery Agent als Worker, auch ohne andere Systeme' ($e.Count -eq 11 -and @($e | Where-Object { $_.Rolle -ne 'Worker' }).Count -eq 0 -and $z.Alles -notmatch $geheim -and @($z.Jobs.Liste).Count -eq 0 -and (Get-Content -LiteralPath (Join-Path $z.Aus 'systeme/CTX-W001/ereignis.json') -Raw -Encoding UTF8 | ConvertFrom-Json).TageGewaehlt -eq 7)
 $z = Zentral @{ Windows = 'Client', 'Enterprise'; Ziele = @{ 'FILES01' = @{ Windows = 'Server', 'ServerStandard' } } } (Sys 'FILES01') $null $true
-Pruefe 'Dieser Server: ein persönlicher Arbeitsplatz wird nur gezählt' (@(Zeilen $z 'CTX-W001').Count -eq 0 -and @(Zeilen $z 'FILES01').Count -eq 5 -and $z.Text -match 'Persönliche Arbeitsplätze, nicht gelesen: 1')
+Pruefe 'Dieser Server: ein persönlicher Arbeitsplatz wird nur gezählt' (@(Zeilen $z 'CTX-W001').Count -eq 0 -and @(Zeilen $z 'FILES01').Count -eq 6 -and $z.Text -match 'Persönliche Arbeitsplätze, nicht gelesen: 1')
 $z = Zentral @{ Admin = $false; Ziele = @{ 'ICH' = @{ Heisst = 'CTX-W001' } } } (Sys 'ich') $null $true
-Pruefe 'Dieser Server: Lücke nennt das fehlende Recht, zweiter Name zählt nicht' (@($z.Tabelle).Count -eq 5 -and @(Zeilen $z 'CTX-W001')[0].Status -eq 'teilweise' -and $z.Text -match 'Vermutlich nötig: Lokaler Administrator' -and $script:Ziele[1].Stand -eq 'Übersprungen' -and @($script:Ziele | Where-Object { $_.Fehlt }).Count -eq 0)
+Pruefe 'Dieser Server: Lücke nennt das fehlende Recht, zweiter Name zählt nicht' (@($z.Tabelle).Count -eq 6 -and @(Zeilen $z 'CTX-W001')[0].Status -eq 'teilweise' -and $z.Text -match 'Vermutlich nötig: Lokaler Administrator' -and $script:Ziele[1].Stand -eq 'Übersprungen' -and @($script:Ziele | Where-Object { $_.Fehlt }).Count -eq 0)
 $z = Zentral @{ Ziele = @{ 'TIPPFEHLER' = @{ Fehler = 'ComputerNotFound,PSSessionStateBroken' } } } (Sys 'TIPPFEHLER' 'Server' $false)
 Pruefe 'Zentral: ohne ein gelesenes System kein ZIP, mit Meldung' (-not $z.Zip -and $z.Dateien.Count -eq 0 -and $z.Abgebrochen -and $z.Meldung -match 'Kein System gelesen')
 $z = Zentral @{} (Sys 'FILES01') { $true } $true
 Pruefe 'Dieser Server: Abbruch schreibt nichts' ($z.Abgebrochen -and $z.Dateien.Count -eq 0)
 Set-Lage; $null = Get-Suchen; $ziel = New-Testordner
 $z = Start-Lesen @{ Modus = 'Verwaltungsserver'; Tage = 7; Worker = @(); Zielordner = $ziel; Systeme = @(); Dieser = $true; ActiveDirectory = $true } { $false }
-Pruefe 'Dieser Server: steht in beiden Rollen im ZIP' (((@($z.Bereiche | ForEach-Object { "$($_.System) $($_.Rolle) $($_.Bereich)" }) -join ',') -eq 'CTX-W001 Server defender,CTX-W001 Server version,CTX-W001 Server zustand,CTX-W001 Server zertifikate,CTX-W001 Server ereignis,CTX-W001 Verwaltungsserver ad'))
+Pruefe 'Dieser Server: steht in beiden Rollen im ZIP' (((@($z.Bereiche | ForEach-Object { "$($_.System) $($_.Rolle) $($_.Bereich)" }) -join ',') -eq 'CTX-W001 Server defender,CTX-W001 Server version,CTX-W001 Server zustand,CTX-W001 Server zertifikate,CTX-W001 Server absicherung,CTX-W001 Server ereignis,CTX-W001 Verwaltungsserver ad'))
 if ($ZipOrdner) { Copy-Item -LiteralPath $z.Zip -Destination (Join-Path $ZipOrdner 'Dieser.zip') }
 $k = Lauf 'Verwaltungsserver' @{} @(); $kopf = Get-Content -LiteralPath (Join-Path $k.Aus 'sammler.json') -Raw -Encoding UTF8; $tab = Get-Content -LiteralPath (Join-Path $k.Aus 'bereiche.json') -Raw -Encoding UTF8
 Pruefe 'Ohne andere Systeme bleibt das ZIP bei Format 1, ohne Rolle' (($kopf | ConvertFrom-Json).Format -eq 1 -and $tab -notmatch 'Rolle' -and ((($kopf | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) -join ',') -eq 'Format,Version,Modus,Beginn,Ende,Administrator,Tage')
@@ -933,19 +962,19 @@ $script:MaxZielminuten = $alt
 Pruefe 'Zentral: hängendes System wird beendet, die anderen laufen weiter' (@(Zeilen $z 'FILES01')[0].Grund -match '^Nach \d+ Minuten abgebrochen$' -and @($z.Jobs.Liste)[0].Gestoppt -and @($z.Jobs.Liste | Where-Object { -not $_.Entfernt }).Count -eq 0 -and $z.Zip)
 Pruefe 'Zentral: Frist 15 Minuten, 8 gleichzeitig, höchstens 500' ($script:MaxZielminuten -eq 15 -and $script:MaxGleichzeitig -eq 8 -and $script:MaxSysteme -eq 500)
 $z = Zentral @{} @(1..20 | ForEach-Object { Sys "SRV$_" })
-Pruefe 'Zentral: 20 Systeme, nie mehr als 8 gleichzeitig' (@($z.Jobs.Liste).Count -eq 20 -and $z.Jobs.Gleichzeitig -eq 8 -and @($z.Tabelle | Where-Object { $_.Status -eq 'gelesen' }).Count -eq 100)
+Pruefe 'Zentral: 20 Systeme, nie mehr als 8 gleichzeitig' (@($z.Jobs.Liste).Count -eq 20 -and $z.Jobs.Gleichzeitig -eq 8 -and @($z.Tabelle | Where-Object { $_.Status -eq 'gelesen' }).Count -eq 120)
 $z = Zentral @{ Dns = @{ 'aussen01' = @('20.60.1.2'); 'weg01' = @() } } @((Sys 'aussen01'), (Sys 'weg01'), (Sys 'FILES01'))
 Pruefe 'Zentral: öffentliche Adresse und unbekannter Name werden nie verbunden' (@($z.Jobs.Liste).Count -eq 1 -and @(Zeilen $z 'AUSSEN01')[0].Grund -match 'Internet' -and @(Zeilen $z 'WEG01')[0].Grund -eq 'Name nicht gefunden')
 $z = Zentral @{ Ziele = @{ 'PC-HANS' = @{ Windows = 'Client', 'Enterprise' } } } @((Sys 'PC-HANS'), (Sys 'FILES01'))
-Pruefe 'Zentral: persönlicher Arbeitsplatz steht nicht im ZIP, der Testbericht nennt nur die Anzahl' ($z.Alles -notmatch 'HANS' -and $z.Text -match '(?m)^Persönliche Arbeitsplätze, nicht gelesen: 1' -and @($z.Tabelle).Count -eq 5)
+Pruefe 'Zentral: persönlicher Arbeitsplatz steht nicht im ZIP, der Testbericht nennt nur die Anzahl' ($z.Alles -notmatch 'HANS' -and $z.Text -match '(?m)^Persönliche Arbeitsplätze, nicht gelesen: 1' -and @($z.Tabelle).Count -eq 6)
 $aus = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' }
 $z = Zentral @{ AdServer = $true; Ziele = @{ 'PC01' = $aus; 'FILES01' = $aus; 'UNBEKANNT' = $aus } } @((Sys 'PC01' 'Server' $false), (Sys 'FILES01' 'Server' $false), (Sys 'UNBEKANNT' 'Server' $false))
-Pruefe 'Zentral: von Hand eingetragen und ohne Antwort: nur ein bestätigter Server steht im ZIP' ($z.Alles -notmatch 'PC01|UNBEKANNT' -and @(Zeilen $z 'FILES01').Count -eq 5 -and $z.Text -match 'Ohne Antwort und keinem Server zuzuordnen: 2')
+Pruefe 'Zentral: von Hand eingetragen und ohne Antwort: nur ein bestätigter Server steht im ZIP' ($z.Alles -notmatch 'PC01|UNBEKANNT' -and @(Zeilen $z 'FILES01').Count -eq 6 -and $z.Text -match 'Ohne Antwort und keinem Server zuzuordnen: 2')
 $z = Zentral @{ Ziele = @{ 'CLUSTER' = @{ Heisst = 'FILES01' }; 'ICH' = @{ Heisst = 'CTX-W001' } } } @((Sys 'files01'), (Sys 'FILES01.geheim.test'), (Sys 'cluster'), (Sys 'ich'))
-Pruefe 'Zentral: kurzer, voller und zweiter Name zählen einmal, der eigene Server gar nicht' (@($z.Tabelle).Count -eq 5 -and @(Zeilen $z 'FILES01').Count -eq 5 -and @($z.Jobs.Liste).Count -eq 3)
+Pruefe 'Zentral: kurzer, voller und zweiter Name zählen einmal, der eigene Server gar nicht' (@($z.Tabelle).Count -eq 6 -and @(Zeilen $z 'FILES01').Count -eq 6 -and @($z.Jobs.Liste).Count -eq 3)
 foreach ($n in '{"System":"..\\..\\x","Rolle":"Server","Administrator":true,"Bereiche":[{"Bereich":"version","Status":"gelesen","Inhalt":"{}"}]}', '{"System":"FILES01","Rolle":"Server","Administrator":true,"Bereiche":[{"Bereich":"../x","Status":"gelesen","Inhalt":"{}"}]}', 'kein JSON') {
     $z = Zentral @{ Ziele = @{ 'FILES01' = @{ Antwort = $n } } } (Sys 'FILES01')
-    Pruefe "Zentral: unverständliche Antwort wird nicht übernommen ($($n.Length))" (@(Zeilen $z 'FILES01' | Where-Object { $_.Grund -eq 'Antwort nicht verständlich' }).Count -eq 5 -and @(Get-ChildItem -LiteralPath $z.Aus -Recurse -Filter '*x*.json').Count -eq 0)
+    Pruefe "Zentral: unverständliche Antwort wird nicht übernommen ($($n.Length))" (@(Zeilen $z 'FILES01' | Where-Object { $_.Grund -eq 'Antwort nicht verständlich' }).Count -eq 6 -and @(Get-ChildItem -LiteralPath $z.Aus -Recurse -Filter '*x*.json').Count -eq 0)
 }
 $script:Meldungen = 0
 $z = Zentral @{ Ziele = @{ 'SRV1' = @{ Haengt = $true }; 'SRV2' = @{ Haengt = $true } } } @(1..9 | ForEach-Object { Sys "SRV$_" }) { param($Bereich, $Text, $Ergebnis) $script:Meldungen++; $script:Meldungen -ge 3 }
@@ -1055,8 +1084,8 @@ Pruefe 'Auswahl: ungültige Eingaben ergeben nichts' (@('0', '7', '5-3', 'x', '1
 $a = Auftrag 'Verwaltungsserver'; $a.DeliveryController = ''; $a.ActiveDirectory = $false; $a.Gruppenrichtlinien = $false; $a.SystemeSuchen = $true
 Set-Lage @{ AdServer = $true; Antworten = @('', '', '99', '5', 'J') }; Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus: Vorschläge mit Nummer und Hinweis, falsche Eingabe fragt nochmals' ($t -match '(?m)^\s+5  FILES01\s+Server\s+Windows Server 2022 Standard' -and $t -match 'Domänencontroller, braucht hohe Rechte' -and $t -match 'Bitte Nummern von 1 bis 10' -and @($a.Systeme).Count -eq 1 -and $a.Systeme[0].Name -eq 'FILES01')
-Pruefe 'Textmodus: nennt vor dem Start Systeme, Bereiche und Spuren' ($t -match '1 Server: Defender, Versionen, Zustand, Zertifikate und Ereignisse' -and $t -match 'FILES01' -and $t -match 'Administratorrechten' -and $t -match 'Sicherheitsteam' -and $t -match 'Das wird von CTX-W001 aus gelesen')
-Pruefe 'Textmodus: Stand pro System und Ergebnis' ($t -match '\[Gelesen\] FILES01, 5 von 5 Bereichen' -and $t -match 'Fertig\.' -and $t -match '1 von 1 System gelesen' -and (Dateien $a) -eq 2)
+Pruefe 'Textmodus: nennt vor dem Start Systeme, Bereiche und Spuren' ($t -match '1 Server: Defender, Versionen, Zustand, Zertifikate, Absicherung und Ereignisse' -and $t -match 'FILES01' -and $t -match 'Administratorrechten' -and $t -match 'Sicherheitsteam' -and $t -match 'Das wird von CTX-W001 aus gelesen')
+Pruefe 'Textmodus: Stand pro System und Ergebnis' ($t -match '\[Gelesen\] FILES01, 6 von 6 Bereichen' -and $t -match 'Fertig\.' -and $t -match '1 von 1 System gelesen' -and (Dateien $a) -eq 2)
 $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Gruppenrichtlinien = $false; $a.Systeme = @(Get-Handsysteme 'FILES01,weg01'); Set-Lage @{ AdServer = $true; Dns = @{ 'weg01' = @() }; Antworten = @('', '', 'J') }; Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus: fehlendes System steht mit Grund im Ergebnis' ($t -match '\[Nicht gelesen\] WEG01, Name nicht gefunden' -and $t -match 'Fertig\. Eine Angabe fehlt\.' -and $t -match '1 von 2 Systemen gelesen')
 $a = Auftrag 'Worker'; $a.Systeme = @(Get-Handsysteme 'FILES01'); Set-Lage @{ Antworten = @('J') }; Start-Sammler $a $true; $t = Get-Ausgabe
@@ -1064,7 +1093,7 @@ Pruefe 'Andere Systeme nur im Modus «Verwaltungsserver»' ($t -match 'nur im Mo
 $null = Get-Prozesse; Start-AlsAdministrator @{ Modus = 'Verwaltungsserver'; Tage = 7; Worker = @(); Zielordner = $a.Zielordner; Systeme = @((Sys 'FILES01'), (Sys 'ctx-w002.geheim.test')) }
 Pruefe 'Neustart als Administrator behält Systeme und Tage' (@(Get-Prozesse)[0].Argumente -match '-Tage 7 -Systeme FILES01,ctx-w002\.geheim\.test ')
 $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Gruppenrichtlinien = $false; $a.Systeme = @(); $a.Dieser = $true; Set-Lage @{ Antworten = @('', '', 'J') }; Show-Text $a; $t = Get-Ausgabe
-Pruefe 'Textmodus mit -DieserServer: Liste und Stand' ($t -match 'Dieser Server: Defender, Versionen, Zustand, Zertifikate und Ereignisse' -and $t -match 'Das wird auf CTX-W001 gelesen' -and $t -match '\[Gelesen\] CTX-W001, 5 von 5 Bereichen' -and $t -match '1 von 1 System gelesen' -and $t -notmatch 'Sicherheitsteam|mit -DieserServer starten' -and (Dateien $a) -eq 2)
+Pruefe 'Textmodus mit -DieserServer: Liste und Stand' ($t -match 'Dieser Server: Defender, Versionen, Zustand, Zertifikate, Absicherung und Ereignisse' -and $t -match 'Das wird auf CTX-W001 gelesen' -and $t -match '\[Gelesen\] CTX-W001, 6 von 6 Bereichen' -and $t -match '1 von 1 System gelesen' -and $t -notmatch 'Sicherheitsteam|mit -DieserServer starten' -and (Dateien $a) -eq 2)
 $null = Get-Prozesse; Start-AlsAdministrator $a; Pruefe 'Neustart als Administrator behält «Dieser Server»' (@(Get-Prozesse)[0].Argumente -match ' -DieserServer ')
 $a = Auftrag 'Worker'; $a.Dieser = $true; Set-Lage @{ Antworten = @('J') }; Start-Sammler $a $true; $t = Get-Ausgabe
 Pruefe '-DieserServer nur im Modus «Verwaltungsserver»' ($t -match 'nur im Modus «Verwaltungsserver»' -and (Dateien $a) -eq 0)
@@ -1111,7 +1140,7 @@ if (-not $Eingeschraenkt) {
     Ohne 'Zeile enthält jeden gesuchten Namen' (@($gesucht | Where-Object { "$zeile$(Get-Wahlzeile $true)$(Get-Ergebniszeile)" -notmatch "x:Name=`"$_`"" }) + @(if (-not $gesucht) { 'keine Namen gefunden' }))
 
     # Jeder Befehl, der in Read-* vom System liest, muss in der Leseliste stehen
-    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'zustand' = 'Read-Zustand'; 'verbindung' = 'Read-Verbindung', 'Get-GenutzterDc', 'Get-Registrywert'; 'ereignis' = 'Read-Ereignis', 'Read-Richtlinienlaeufe', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
+    $orte = @{ 'ad' = 'Read-Ad', 'Get-Kennwortrichtlinien'; 'defender' = 'Read-Defender', 'Get-Herkunft'; 'fslogix' = 'Read-FSLogix'; 'version' = 'Read-Version'; 'zustand' = 'Read-Zustand'; 'absicherung' = 'Read-Absicherung', 'Get-LapsStand', 'Get-Druckdienst'; 'verbindung' = 'Read-Verbindung', 'Get-GenutzterDc', 'Get-Registrywert'; 'ereignis' = 'Read-Ereignis', 'Read-Richtlinienlaeufe', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke', 'Get-Feldnummern'; 'gpo' = 'Read-Gpo', 'Get-GpoWerte'
         'container' = 'Read-Container'; 'anmeldung' = 'Read-Anmeldung', 'Read-Protokoll', 'Get-Protokollstand', 'Get-ErstesEreignis', 'Get-LetzterStart', 'Get-StartNachLuecke'; 'zertifikate' = 'Read-Zertifikate'; 'teams-edge' = 'Read-TeamsEdge'; 'ballast' = 'Read-Ballast' }
     $luecken = foreach ($b in @(Get-Leseliste 'Worker') + @(Get-Leseliste 'Verwaltungsserver')) {
         $text = $b.Quellen -join ' '
@@ -1165,7 +1194,7 @@ $a = Mit @((Ks 'CTX-W001' 'Server' 'zustand'), (Ks 'CTX-W001' 'Verwaltungsserver
 $z = @(Get-Kontrollzeilen $a)
 Pruefe 'Kontrolle: Zeilen je System, Ereignisse mit Tagen, der eigene Server zuerst' ($z.Count -eq 4 -and $z[0].Namen -eq 'CTX-W001 (dieser Rechner)' -and $z[0].Bereiche -eq 'Zustand, Active Directory' -and $z[1].Bereiche -eq 'Defender, Versionen' -and $z[2].Bereiche -eq 'Versionen, Zustand, Ereignisse der letzten 21 Tage')
 $h = @(Get-Kontrollhinweise $a) -join "`n"
-Pruefe 'Kontrolle: Zahl der Systeme und Bereiche, Namen von Konten, Rechte und was von hier aus nicht geht' ($h -match '^4 Systeme, 5 statt 11 Bereiche\. Alles Übrige in der Akte bleibt, wie es ist\.' -and $h -match 'Namen auffälliger Konten' -and $h -match 'Administratorrechten' -and $h -match 'gehört in der Akte zu MGMT-02')
+Pruefe 'Kontrolle: Zahl der Systeme und Bereiche, Namen von Konten, Rechte und was von hier aus nicht geht' ($h -match '^4 Systeme, 5 statt 12 Bereiche\. Alles Übrige in der Akte bleibt, wie es ist\.' -and $h -match 'Namen auffälliger Konten' -and $h -match 'Administratorrechten' -and $h -match 'gehört in der Akte zu MGMT-02')
 $null = Get-Auftraege
 Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' }; 'FILES01' = @{ Vda = $true } } }
 $e = Entpackt (Start-Lesen $a $null); $jobs = @((Get-Auftraege).Liste)
@@ -1187,7 +1216,7 @@ Pruefe 'Kontrolle auf einem Worker, der nicht darin steht: kein Auftrag, mit Gru
 Set-Lage; $a = Mit @(Ks 'CTX-W001' 'Verwaltungsserver' 'ad'); $e = Entpackt (Start-Lesen $a $null)
 Pruefe 'Kontrolle: nur Active Directory' ((Paare $e) -eq 'CTX-W001 Verwaltungsserver ad' -and $e.Kopf.Format -eq 4 -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 Bereich\.')
 Set-Lage; $a = Mit @(Ks 'Mandant' 'EntraId' 'entra') @{ Modus = 'EntraId' }; $e = Entpackt (Start-Lesen $a $null)
-Pruefe 'Kontrolle in Entra ID: nur der verlangte Bereich' ((Paare $e) -eq 'Mandant EntraId entra' -and $e.Kopf.Format -eq 4 -and $e.Kopf.Modus -eq 'EntraId' -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 statt 2 Bereiche')
+Pruefe 'Kontrolle in Entra ID: nur der verlangte Bereich' ((Paare $e) -eq 'Mandant EntraId entra' -and $e.Kopf.Format -eq 4 -and $e.Kopf.Modus -eq 'EntraId' -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 statt 3 Bereiche')
 if ($ZipOrdner) {
     Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } }
     $e = Start-Lesen (Mit @((Ks 'CTX-W001' 'Verwaltungsserver' 'ad'), $gut, (Ks 'CTX-W003' 'Worker' 'zustand'))) $null; Copy-Item -LiteralPath $e.Zip -Destination (Join-Path $ZipOrdner 'Kontrolle.zip')
@@ -1195,7 +1224,7 @@ if ($ZipOrdner) {
 
 # Textmodus
 Set-Lage @{ Antworten = @('J') }; $a = Mit @($gut); $null = Get-Ausgabe; Start-Sammler $a $true; $t = Get-Ausgabe
-Pruefe 'Kontrolle im Textmodus: zeigt Auftrag und Bereiche, fragt sonst nichts' ($t -match 'Kontrolle nach dem Beheben' -and $t -match 'vom 31\.12\.2026' -and $t -match 'CTX-W002: Defender, Versionen' -and $t -match '2 statt 10 Bereiche' -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 2)
+Pruefe 'Kontrolle im Textmodus: zeigt Auftrag und Bereiche, fragt sonst nichts' ($t -match 'Kontrolle nach dem Beheben' -and $t -match 'vom 31\.12\.2026' -and $t -match 'CTX-W002: Defender, Versionen' -and $t -match '2 statt 11 Bereiche' -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 2)
 Set-Lage @{ Antworten = @('A', '1', 'n') }; $a = Mit @($gut); Start-Sammler $a $true; $t = Get-Ausgabe
 Pruefe 'Kontrolle im Textmodus: mit A wählt man selbst' ($t -match 'Das wird auf CTX-W001 gelesen' -and $t -match 'Abgebrochen' -and @(Get-ChildItem -LiteralPath $a.Zielordner).Count -eq 0)
 Set-Lage @{ Antworten = @('J') }; $a = Mit @($gut) @{ Format = 2 }; Start-Sammler $a $true; $t = Get-Ausgabe
@@ -1219,7 +1248,7 @@ else {
     function Teil([string]$Name) { $script:Fenster.FindName($Name) }
     $a = Auftrag 'Worker'; Set-Lage @{ Admin = $false }; $script:Untertitel = @()
     Show-Fenster $a
-    Pruefe 'Fenster: Titel, zehn Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 10 -and (Teil 'Starten').IsEnabled -eq $false)
+    Pruefe 'Fenster: Titel, elf Bereiche, Start ohne Häkchen gesperrt' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Liste').Children.Count -eq 11 -and (Teil 'Starten').IsEnabled -eq $false)
     Pruefe 'Fenster: Hinweis, dass das System kein Worker ist' ((Teil 'Workerkasten').Visibility -eq 'Visible' -and (Teil 'Workerkopf').Text -eq 'CTX-W001 ist vermutlich kein Citrix-Worker.' -and (Teil 'Workerrest').Text -match '^ Der Virtual Delivery Agent')
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
@@ -1237,7 +1266,7 @@ else {
     (Teil 'Richtlinien').IsChecked = $true; Klick 'Richtlinien' 'Checked'
     Pruefe 'Fenster: Gruppenrichtlinien auf Wunsch' ((Teil 'Liste').Children.Count -eq 2 -and $a.Gruppenrichtlinien -eq $true)
     Klick 'ModusEntra' 'Checked'
-    Pruefe 'Entra: Fenster sagt «Internet: nur Abfragen an Microsoft»' ((Teil 'KeinInternet').Text -eq 'Internet: nur Abfragen an Microsoft' -and (Teil 'Titel').Text -eq 'Das wird in Entra ID gelesen' -and (Teil 'Liste').Children.Count -eq 2 -and (Teil 'Mandant').Visibility -eq 'Visible' -and (Teil 'Verwaltung').Visibility -eq 'Collapsed' -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
+    Pruefe 'Entra: Fenster sagt «Internet: nur Abfragen an Microsoft»' ((Teil 'KeinInternet').Text -eq 'Internet: nur Abfragen an Microsoft' -and (Teil 'Titel').Text -eq 'Das wird in Entra ID gelesen' -and (Teil 'Liste').Children.Count -eq 3 -and (Teil 'Mandant').Visibility -eq 'Visible' -and (Teil 'Verwaltung').Visibility -eq 'Collapsed' -and (Teil 'Zeitraum').Visibility -eq 'Collapsed')
     Klick 'ModusWorker' 'Checked'
     Pruefe 'Übrige Modi sagen weiterhin «Kein Internetzugriff»' ((Teil 'KeinInternet').Text -match '^Kein Internetzugriff' -and (Teil 'Mandant').Visibility -eq 'Collapsed' -and (Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen')
     (Teil 'Tage').Text = '31'; Klick 'Starten'
@@ -1246,7 +1275,7 @@ else {
     Pruefe 'Fenster: Ergebnis mit ZIP, Prüfsumme und Lücke' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -eq 'Fertig. 2 Angaben fehlen.' -and (Teil 'ZipPfad').Text -match '\.zip$' -and (Teil 'Pruefsumme').Text -match '^[0-9A-F]{64}$' -and (Teil 'Untertitel').Text -match 'Defender')
     Pruefe 'Fenster: Angaben kommen beim Lesen an' ($a.Tage -eq 7 -and $a.Worker.Count -eq 2 -and $script:Zeilen['ereignis'].Zeile.FindName('Detail').Text -eq 'von 3 Workern')
     Pruefe 'Fenster: zeichnet sich während des Lesens neu' ($script:Fenster.Dispatcher.Zeichnet -ge 8)
-    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 10 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 10 Bereichen ist fertig*')
+    Pruefe 'Fenster: zählt fertige Bereiche' ($script:Untertitel[0] -like '0 von 11 Bereichen sind fertig*' -and @($script:Untertitel) -like '1 von 11 Bereichen ist fertig*')
     Pruefe 'Fenster: Neustart als Administrator wird angeboten' ($script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Visibility -eq 'Visible')
     $null = Get-Prozesse
     & $script:Zeilen['defender'].Zeile.FindName('AlsAdmin').Handler['Click']; $p = @(Get-Prozesse)
@@ -1362,7 +1391,7 @@ else {
     Set-Lage; $null = Get-Auftraege; Klick 'Nochmals'; $j = @((Get-Auftraege).Liste)
     Pruefe 'Kontrolle im Fenster: Fehlende nochmals lesen bleibt bei den verlangten Bereichen' ($j.Count -eq 1 -and $j[0].Kurz -eq 'CTX-W003' -and $j[0].Angaben[3] -eq 'defender,version')
     Set-Lage; $a = Mit @($gut); Show-Fenster $a; Klick 'KontrolleWeg'
-    Pruefe 'Kontrolle im Fenster: Auftrag weglassen führt zur normalen Auswahl' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Auswahl').Visibility -eq 'Visible' -and (Teil 'KontrolleWeg').Visibility -eq 'Collapsed' -and (Teil 'Untertitel').Visibility -eq 'Collapsed' -and (Teil 'Liste').Children.Count -eq 10 -and (Teil 'Verzeichnis').IsChecked -eq $true -and -not $script:Auftrag.Kontrolle)
+    Pruefe 'Kontrolle im Fenster: Auftrag weglassen führt zur normalen Auswahl' ((Teil 'Titel').Text -eq 'Das wird auf CTX-W001 gelesen' -and (Teil 'Auswahl').Visibility -eq 'Visible' -and (Teil 'KontrolleWeg').Visibility -eq 'Collapsed' -and (Teil 'Untertitel').Visibility -eq 'Collapsed' -and (Teil 'Liste').Children.Count -eq 11 -and (Teil 'Verzeichnis').IsChecked -eq $true -and -not $script:Auftrag.Kontrolle)
     Set-Lage; $a = Mit @(Ks 'Mandant' 'EntraId' 'entra') @{ Modus = 'EntraId' }; Show-Fenster $a; (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; Klick 'Starten'
     Pruefe 'Kontrolle im Fenster: Entra ID' ((Dateien $a) -eq 2 -and (Teil 'Titel').Text -match '^Fertig\.' -and (Teil 'Spaltenkopf').Visibility -ne 'Collapsed')
     Set-Lage; $a = Mit @($gut) @{ Format = 2 }; Show-Fenster $a

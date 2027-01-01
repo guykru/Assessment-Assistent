@@ -47,7 +47,7 @@ const ERGEBNIS = { Abweichend: 'Offen', Akzeptiert: 'Akzeptiert', Erfuellt: 'Erf
 const ergebnis = x => x.status === 'Abweichend' && x.akzeptiert ? 'Akzeptiert' : x.nichtGelesen ? 'NichtGelesen' : x.status;
 const SCHWERE = { Hoch: 'hoch', Mittel: 'mittel', Tief: 'tief' };
 const RANG = Object.keys(SCHWERE);
-const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', zustand: 'Zustand', verbindung: 'Verbindungen', programm: 'Programme', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
+const BEREICH = { defender: 'Defender', fslogix: 'FSLogix', version: 'Versionen', zustand: 'Zustand', verbindung: 'Verbindungen', absicherung: 'Absicherung', programm: 'Programme', ereignis: 'Ereignisse', ad: 'Active Directory', entra: 'Entra ID' };
 const MODUS = { Worker: 'Worker', Verwaltungsserver: 'Verwaltungsserver', EntraId: 'Entra ID' };
 
 /** «2026-12-26T09:00:00» wird «26.12.2026», ohne Umrechnung in eine andere Zeitzone. */

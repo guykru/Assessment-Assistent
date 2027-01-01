@@ -1,0 +1,45 @@
+id: druckdienst-domaenencontroller
+regeln: [ABS-013]
+einleitung: Alle Befehle auf einem Domänencontroller in PowerShell als Administrator ausführen. Die Änderung gilt für alle Domänencontroller, darum auf allen auswerten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/defender-for-identity/security-posture-assessments/identity-infrastructure
+    stand_der_quelle: 2026-12-09
+schritte:
+  - id: drucker
+    phase: vorbereiten
+    titel: Prüfen, ob der Domänencontroller Drucker bereitstellt
+    befehl: Get-Printer | Select-Object Name, Shared, PortName
+    art: liest
+    erwartet: Keine freigegebenen Drucker.
+    folgen:
+      - wenn: Es gibt freigegebene Drucker
+        dann: Sie zuerst auf einen eigenen Druckserver verschieben
+  - id: eintraege
+    phase: vorbereiten
+    titel: Klären, ob Drucker im Active Directory veröffentlicht sind
+    text: Domänencontroller räumen mit diesem Dienst veraltete Drucker aus dem Verzeichnis. Ist er aus, das gelegentlich von Hand tun.
+  - id: ausschalten
+    phase: beheben
+    titel: Den Dienst anhalten und deaktivieren
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die «Default Domain Controllers Policy» bearbeiten, oder die eigene Gruppenrichtlinie für Domänencontroller.
+          - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Systemdienste» öffnen.
+          - «Druckwarteschlange» definieren und den Startmodus «Deaktiviert» wählen, englisch «Print Spooler» und «Disabled».
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen Domänencontroller ausführen.
+        befehl: Set-Service -Name Spooler -StartupType Disabled; Stop-Service -Name Spooler
+        art: aendert
+        rueckweg: «Set-Service -Name Spooler -StartupType Automatic; Start-Service -Name Spooler» ausführen.
+    risiko: Vom Domänencontroller aus und über seine Freigaben lässt sich nicht mehr drucken.
+    rueckweg: Den Startmodus am selben Ort auf «Automatisch» stellen und den Dienst starten.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Dienst auf jedem Domänencontroller prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
+    befehl: Get-Service -Name Spooler | Select-Object Status, StartType
+    art: liest
+    erwartet: «Stopped» und «Disabled».

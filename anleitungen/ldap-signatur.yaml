@@ -1,0 +1,70 @@
+id: ldap-signatur
+regeln: [ABS-010]
+einleitung: Alle Befehle auf einem Domänencontroller in PowerShell als Administrator ausführen. Die Änderung gilt für alle Domänencontroller, darum auf allen auswerten.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/ldap-signing
+    stand_der_quelle: 2026-12-09
+  - adresse: https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/enable-ldap-signing-in-windows-server
+    stand_der_quelle: 2026-12-27
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/manage-ldap-signing-group-policy
+    stand_der_quelle: 2026-12-13
+  - adresse: https://support.microsoft.com/en-gb/help/4520412/2020-ldap-channel-binding-and-ldap-signing-requirements-for-windows
+    stand_der_quelle: 2027-01-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: anzahl
+    phase: vorbereiten
+    titel: Nachsehen, ob es Anmeldungen ohne Signatur gibt
+    text: Ereignis 2887 zählt sie alle 24 Stunden. Auf jedem Domänencontroller ausführen.
+    befehl: Get-WinEvent -LogName 'Directory Service' -FilterXPath "*[System[(EventID=2887)]]" -MaxEvents 5 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Keine Ereignisse. Dann direkt die Signatur verlangen.
+  - id: aufzeichnen
+    phase: ursache
+    titel: Aufzeichnen, welche Geräte nicht signieren
+    text: Danach schreibt der Domänencontroller zu jeder solchen Anmeldung ein Ereignis 2889 mit Adresse und Konto. Mindestens einige Tage laufen lassen.
+    befehl: Reg Add HKLM\SYSTEM\CurrentControlSet\Services\NTDS\Diagnostics /v "16 LDAP Interface Events" /t REG_DWORD /d 2 /f
+    art: aendert
+    risiko: Bei vielen Anmeldungen wächst das Protokoll schnell. Nach der Auswertung zurückstellen.
+    rueckweg: Denselben Befehl mit «/d 0» ausführen.
+  - id: geraete
+    phase: ursache
+    titel: Die Geräte auswerten
+    text: Die Ausgabe nennt Konten und gehört nicht in die Akte.
+    befehl: Get-WinEvent -LogName 'Directory Service' -FilterXPath "*[System[(EventID=2889)]]" -MaxEvents 50 | Format-List TimeCreated, Message
+    art: liest
+    folgen:
+      - wenn: Ereignisse nennen Adressen
+        dann: Jedes Gerät auf LDAP über TLS (Port 636) oder auf Signatur umstellen. Oft sind es NetScaler, Drucker, Telefonanlagen und Anwendungen auf Linux
+  - id: verlangen
+    phase: beheben
+    titel: Die Signatur verlangen
+    punkte:
+      - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die «Default Domain Controllers Policy» bearbeiten, oder die eigene Gruppenrichtlinie für Domänencontroller.
+      - «Computerkonfiguration > Richtlinien > Windows-Einstellungen > Sicherheitseinstellungen > Lokale Richtlinien > Sicherheitsoptionen» öffnen.
+      - «Domänencontroller» mit «Signaturanforderungen für LDAP-Server» auf «Signatur erforderlich» stellen, englisch «Domain controller, LDAP server signing requirements» und «Require signing».
+      - 'Ab Windows Server 2025 gibt es dazu «Domain controller: LDAP server signing requirements enforcement». Sie geht vor und darf nicht auf «Disabled» stehen.'
+    risiko: Geräte, die weder signieren noch TLS nutzen, können sich nicht mehr anmelden oder keine Benutzer mehr suchen.
+    rueckweg: Am selben Ort auf «Keine» zurückstellen, englisch «None».
+  - id: zuruecksetzen
+    phase: beheben
+    titel: Die ausführliche Aufzeichnung wieder ausschalten
+    befehl: Reg Add HKLM\SYSTEM\CurrentControlSet\Services\NTDS\Diagnostics /v "16 LDAP Interface Events" /t REG_DWORD /d 0 /f
+    art: aendert
+    risiko: Keines bekannt.
+    rueckweg: Denselben Befehl mit «/d 2» ausführen.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Wert auf jedem Domänencontroller prüfen
+    text: Nach einer Änderung an der Gruppenrichtlinie zuerst «gpupdate /force» ausführen (übernimmt alle geänderten Richtlinien auf diesem System).
+    befehl: Get-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters | Select-Object LDAPServerIntegrity, LDAPServerEnforceIntegrity
+    art: liest
+    erwartet: LDAPServerIntegrity 2, oder auf Windows Server 2025 LDAPServerEnforceIntegrity 1.
+  - id: abgewiesen
+    phase: pruefen
+    titel: Am nächsten Tag nachsehen, ob Geräte abgewiesen wurden
+    befehl: Get-WinEvent -LogName 'Directory Service' -FilterXPath "*[System[(EventID=2888)]]" -MaxEvents 5 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Keine Ereignisse.

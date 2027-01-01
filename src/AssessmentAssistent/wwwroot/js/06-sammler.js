@@ -36,6 +36,7 @@ async function seiteSammler() {
       h('ul', null, h('li', null, 'Ein Konto mit der Rolle «Globaler Leser».'),
         h('li', null, 'Ein globaler Administrator stimmt drei Leserechten einmal für den Mandanten zu, mit dem Häkchen «Zustimmung im Namen Ihrer Organisation»:')),
       h('pre', null, 'Connect-MgGraph -Scopes User.Read, Policy.Read.All, RoleManagement.Read.Directory\nDisconnect-MgGraph'),
+      h('p', { class: 'meldung' }, 'Freiwillig: Mit dem vierten Leserecht «Application.Read.All» prüft der Sammler auch, welche Anwendungen sich mit Geheimnissen oder lange gültigen Zertifikaten anmelden. Ohne das Recht bleiben nur diese zwei Regeln offen.'),
       h('p', { class: 'leise klein meldung' }, 'Die Zustimmung bleibt im Mandanten, bis der Kunde sie entfernt. Wie das geht, steht in der Kurzanleitung. Verlangt Microsoft bei der Anmeldung eine Genehmigung, fehlt sie noch: abbrechen und nachholen. Fehlt ein Recht, meldet der Sammler «nicht gelesen».')));
 }
 

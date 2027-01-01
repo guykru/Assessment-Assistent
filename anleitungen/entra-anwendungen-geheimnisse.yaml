@@ -1,0 +1,46 @@
+id: entra-anwendungen-geheimnisse
+regeln: [ENT-021]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/entra/fundamentals/zero-trust-protect-identities
+    stand_der_quelle: 2026-11-16
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/migrate-applications-from-secrets
+    stand_der_quelle: 2026-11-16
+  - adresse: https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/tutorial-enforce-secret-standards
+    stand_der_quelle: 2026-12-06
+schritte:
+  - id: zweck
+    phase: vorbereiten
+    titel: Pro Anwendung den Verantwortlichen suchen
+    text: Klären, was sie tut, wo sie läuft und wer das Geheimnis kennt.
+  - id: geheimnisse
+    phase: vorbereiten
+    titel: Die Geheimnisse der Anwendung ansehen
+    text: Im Microsoft Entra Admin Center (entra.microsoft.com), mindestens mit der Rolle «Cloud Application Administrator», unter «Entra ID > App registrations > All applications» die Anwendung öffnen und «Certificates & secrets» wählen.
+    erwartet: Meist genügt eines. Mehrere gültige sind ein Zeichen für vergessene.
+  - id: umstellen
+    phase: beheben
+    titel: Auf eine Anmeldung ohne Geheimnis wechseln
+    punkte:
+      - 'Läuft die Anwendung in Azure: eine verwaltete Identität verwenden (Managed Identity).'
+      - 'Läuft sie bei einem anderen Anbieter, der das unterstützt, zum Beispiel GitHub: einen Verbund einrichten (Federated credentials).'
+      - 'Geht beides nicht: ein Zertifikat mit höchstens 180 Tagen Laufzeit verwenden.'
+      - 'Kennt die Anwendung nur Geheimnisse: das Geheimnis regelmässig erneuern, in einem Tresor wie Azure Key Vault aufbewahren und den Befund als Ausnahme mit Begründung festhalten.'
+    risiko: Die Anwendung muss gleichzeitig angepasst werden. Zuerst mit einer Testumgebung prüfen.
+    rueckweg: Die Anwendung wieder mit dem bisherigen Geheimnis betreiben, solange es nicht gelöscht ist.
+  - id: loeschen
+    phase: beheben
+    titel: Das alte Geheimnis löschen
+    text: Erst wenn die Anwendung einige Tage ohne es gelaufen ist.
+    risiko: Nutzt es noch jemand, fällt dieser Ablauf sofort aus.
+    rueckweg: Ein neues Geheimnis anlegen und eintragen. Das gelöschte lässt sich nicht wiederherstellen.
+  - id: sperren
+    phase: beheben
+    titel: Neue Geheimnisse im Mandanten einschränken
+    text: Freiwillig. Mit einer Richtlinie zur Verwaltung von Anwendungen, nur mit Microsoft Graph und laut Microsoft mit einer Premium-Lizenz für Workload-Identitäten. Mit einem Startdatum gilt sie nur für neuere Anwendungen.
+    risiko: Eine zu strenge Richtlinie kann Anwendungen an der Anmeldung hindern. Die heutige vorher kopieren.
+    rueckweg: Die kopierte Richtlinie wieder einspielen.
+  - id: ablauf
+    phase: pruefen
+    titel: Den nächsten Lauf der Anwendung prüfen
+    erwartet: Er läuft ohne Fehler, und unter «Certificates & secrets» steht kein gültiges Geheimnis mehr.

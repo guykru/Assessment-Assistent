@@ -1,0 +1,80 @@
+id: laps-wechseln
+regeln: [ABS-007]
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-scenarios-migration
+    stand_der_quelle: 2026-12-27
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-scenarios-windows-server-active-directory
+    stand_der_quelle: 2026-12-19
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-management-policy-settings
+    stand_der_quelle: 2026-12-12
+  - adresse: https://learn.microsoft.com/en-us/windows-server/identity/laps/laps-overview
+    stand_der_quelle: 2026-12-18
+schritte:
+  - id: heute
+    phase: vorbereiten
+    titel: Die heutige Gruppenrichtlinie des alten LAPS suchen
+    text: Festhalten, für welche Server und welches Konto sie gilt und wer die Kennwörter lesen darf.
+  - id: weg
+    phase: vorbereiten
+    titel: Den Weg wählen
+    punkte:
+      - 'Direkt: alte Richtlinie entfernen und neue gleichzeitig anwenden. Das genügt meistens.'
+      - 'Nebeneinander: Für die neue Richtlinie vorübergehend ein zweites lokales Konto anlegen. Beide dürfen nie dasselbe Konto verwalten.'
+  - id: schema
+    phase: beheben
+    titel: Das Verzeichnis erweitern
+    text: Nur für Active Directory, einmal pro Gesamtstruktur, mit einem Konto aus «Schema-Admins». Das alte LAPS nutzt eigene Felder, seine Erweiterung genügt nicht.
+    befehl: Update-LapsADSchema
+    art: aendert
+    risiko: Die Erweiterung betrifft die ganze Gesamtstruktur. Vorher prüfen, ob die Replikation fehlerfrei läuft und eine Sicherung besteht.
+    rueckweg: keiner
+  - id: rechte
+    phase: beheben
+    titel: Den Servern erlauben, ihr Kennwort abzulegen
+    text: Nur für Active Directory, für jede Organisationseinheit mit Servern. Die Rechte zum Lesen danach mit «Set-LapsADReadPasswordPermission» neu vergeben.
+    eingaben:
+      - name: einheit
+        text: Organisationseinheit der Server
+    befehl: Set-LapsADComputerSelfPermission -Identity {einheit}
+    art: aendert
+    risiko: Gering. Die Server dürfen nur die eigenen Angaben schreiben.
+    rueckweg: Die Rechte in den Sicherheitseinstellungen der Organisationseinheit wieder entfernen.
+  - id: richtlinie
+    phase: beheben
+    titel: Die Gruppenrichtlinie anlegen
+    punkte:
+      - Auf dem Verwaltungsserver «gpmc.msc» öffnen und eine eigene Gruppenrichtlinie für die Server anlegen, zuerst nur für wenige.
+      - «Computerkonfiguration > Richtlinien > Administrative Vorlagen > System > LAPS» öffnen. Fehlt der Eintrag und nutzt der Kunde einen zentralen Speicher für Vorlagen, die Vorlagen von Windows LAPS dorthin kopieren.
+      - Das Ziel der Sicherung auf Active Directory oder auf Microsoft Entra ID stellen (BackupDirectory 2 oder 1). Ohne diese Angabe sichert Windows LAPS nichts.
+      - Länge, Alter und Zusammensetzung des Kennworts festlegen und den Namen des Kontos eintragen, falls es nicht das eingebaute Administratorkonto ist.
+    risiko: Windows ersetzt das heutige lokale Kennwort. Es gilt danach nicht mehr, auch nicht in Notfallunterlagen.
+    rueckweg: Die Verknüpfung der Gruppenrichtlinie entfernen. Das alte Kennwort kommt nicht zurück, es am System neu setzen.
+  - id: alte-richtlinie
+    phase: beheben
+    titel: Die alte Gruppenrichtlinie im selben Schritt von diesen Servern entfernen
+    text: Beim Weg «nebeneinander» erst, wenn das neue Kennwort gesichert ist.
+    risiko: Ohne neue Richtlinie bleibt das letzte Kennwort stehen und wird nicht mehr gewechselt.
+    rueckweg: Die alte Gruppenrichtlinie wieder verknüpfen.
+  - id: entfernen
+    phase: beheben
+    titel: Die alte Erweiterung entfernen
+    text: Erst wenn alle Server ein Kennwort mit Windows LAPS gesichert haben. Unter «Apps und Features» die «Local Administrator Password Solution» deinstallieren oder den Befehl ausführen.
+    befehl: msiexec.exe /q /uninstall "{97E2CA7B-B657-4FF7-A6DB-30ECC73E1E28}"
+    art: aendert
+    risiko: Gering, wenn Windows LAPS schon läuft.
+    rueckweg: Die alte Erweiterung neu installieren.
+  - id: uebernehmen
+    phase: pruefen
+    titel: Auf einem Server nachsehen, ob das Kennwort gesichert wurde
+    text: Zuerst «gpupdate /force» ausführen. Ereignis 10018 heisst im Active Directory gesichert, 10029 in Entra ID.
+    befehl: Get-WinEvent -LogName Microsoft-Windows-LAPS/Operational -MaxEvents 20 | Format-List TimeCreated, Id, Message
+    art: liest
+    erwartet: Ein Ereignis 10018 oder 10029.
+  - id: auslesen
+    phase: pruefen
+    titel: Mit einem berechtigten Konto prüfen, ob sich das Kennwort lesen lässt
+    text: Für Active Directory. Der Befehl zeigt das Kennwort nicht im Klartext. Bei Entra ID im Microsoft Entra Admin Center beim Gerät nachsehen.
+    befehl: Get-LapsADPassword -Identity {system}
+    art: liest
+    erwartet: Eine Zeile mit Konto und Ablaufdatum.

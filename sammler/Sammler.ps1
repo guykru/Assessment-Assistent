@@ -70,7 +70,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.21'
+$script:Version = '1.22'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -484,6 +484,58 @@ function Read-Verbindung {
             [ordered]@{ Art = $z.Art; Name = Get-Systemname $z.Name; Standort = $z.Standort; Grund = $grund; Ports = $staende }
         })
     New-Ergebnis ([ordered]@{ GelesenAm = Get-Einfach (Get-Date); InDomaene = [bool]$domaene; Standort = $standort; Ziele = $ziele }) $ziele.Count $nicht ($gruende -join '. ')
+}
+
+# Windows LAPS nimmt seine Einstellungen aus dem ersten Ort, an dem eine steht, und mischt nie. Erst wenn dort überall nichts steht, zählt die alte Fassung.
+function Get-LapsStand {
+    foreach ($ort in 'HKLM:\SOFTWARE\Microsoft\Policies\LAPS', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\LAPS', 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\LAPS\Config') {
+        if (-not (Test-Path -LiteralPath $ort)) { continue }
+        $werte = Get-ItemProperty -LiteralPath $ort
+        if (-not $werte -or -not @($werte.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' }).Count) { continue }
+        switch ("$($werte.BackupDirectory)") { '1' { return 'Entra ID' } '2' { return 'Active Directory' } }
+        return 'Nicht eingerichtet'
+    }
+    if ("$(Get-Registrywert 'HKLM:\SOFTWARE\Policies\Microsoft Services\AdmPwd' 'AdmPwdEnabled')" -eq '1') { return 'Alte Fassung' }
+    'Nicht eingerichtet'
+}
+
+function Get-Druckdienst {
+    $d = @(Get-CimInstance -ClassName Win32_Service -Filter "Name='Spooler'")[0]
+    if (-not $d) { return 'Fehlt' }
+    if ("$($d.State)" -eq 'Running') { return 'Läuft' }
+    if ("$($d.StartMode)" -eq 'Disabled') { 'Aus' } else { 'Startet bei Bedarf' }
+}
+
+# Wie Windows selbst abgesichert ist. Jeder Teil steht für sich: Fehlt einer, bleiben die anderen gelesen.
+function Read-Absicherung {
+    $nicht = @(); $gruende = @()
+    $daten = [ordered]@{ InDomaene = $null; Domaenencontroller = $null; SmbServer = $null; Smb1Teil = $null; SmbClient = $null; LmStufe = $null; Firewall = $null; Laps = $null; Ldap = $null; Druckdienst = $null }
+    $titel = @{ InDomaene = 'Domäne'; Domaenencontroller = 'Art des Servers'; SmbServer = 'SMB-Server'; Smb1Teil = 'Windows-Teil SMB 1'; SmbClient = 'SMB-Client'; LmStufe = 'LAN-Manager-Stufe'; Ldap = 'LDAP'
+        Laps = 'LAPS' }
+    foreach ($teil in @($daten.Keys)) {
+        # Nur auf Domänencontrollern, sonst bleibt es leer und ist keine Lücke
+        if ($teil -in 'Ldap', 'Druckdienst' -and $daten.Domaenencontroller -ne $true) { continue }
+        # Ist SMB 1 schon im Dienst aus, spielt der Teil von Windows keine Rolle. Die Abfrage dauert einige Sekunden.
+        if ($teil -eq 'Smb1Teil' -and $daten.SmbServer -and $daten.SmbServer.Smb1 -eq $false) { continue }
+        try {
+            $daten[$teil] = switch ($teil) {
+                'InDomaene' { [bool](Get-CimInstance -ClassName Win32_ComputerSystem).PartOfDomain }
+                'Domaenencontroller' { "$(Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Control\ProductOptions' 'ProductType')" -eq 'LanmanNT' }
+                'SmbServer' { $s = Get-SmbServerConfiguration; [ordered]@{ Smb1 = [bool]$s.EnableSMB1Protocol; Signatur = [bool]$s.RequireSecuritySignature } }
+                'Smb1Teil' { @(Get-CimInstance -ClassName Win32_OptionalFeature -Filter "Name='SMB1Protocol'" | Where-Object { $_.InstallState -eq 1 }).Count -gt 0 }
+                'SmbClient' { [ordered]@{ Signatur = [bool](Get-SmbClientConfiguration).RequireSecuritySignature } }
+                'LmStufe' { Get-Registrywert 'HKLM:\SYSTEM\CurrentControlSet\Control\Lsa' 'LmCompatibilityLevel' }
+                # «ActiveStore» ist, was wirklich gilt: Richtlinien und lokale Einstellung zusammen
+                'Firewall' { $f = [ordered]@{}; foreach ($p in @(Get-NetFirewallProfile -PolicyStore ActiveStore)) { $f["$($p.Name)"] = "$($p.Enabled)" -eq 'True' }; if (-not $f.Count) { throw 'KeinProfil' }; $f }
+                'Laps' { Get-LapsStand }
+                'Ldap' { $ort = 'HKLM:\SYSTEM\CurrentControlSet\Services\NTDS\Parameters'
+                    [ordered]@{ Erzwungen = Get-Registrywert $ort 'LDAPServerEnforceIntegrity'; Integritaet = Get-Registrywert $ort 'LDAPServerIntegrity'; Kanalbindung = Get-Registrywert $ort 'LdapEnforceChannelBinding' } }
+                'Druckdienst' { Get-Druckdienst }
+            }
+        }
+        catch { $nicht += $teil; $gruende += $(if ($titel[$teil]) { $titel[$teil] } else { $teil }) + ': ' + (Get-Grund $_) }
+    }
+    New-Ergebnis $daten @($daten.Keys | Where-Object { $null -ne $daten[$_] }).Count $nicht ($gruende -join '. ')
 }
 
 function Get-Herausgeber([string]$Text) {
@@ -1564,18 +1616,26 @@ function Get-Bedingungsarten($Bedingungen) {
     @($arten | Select-Object -Unique)
 }
 
+# Lässt die Stärke nur Verfahren zu, die sich nicht abfischen lassen? Leer, wenn Microsoft die Verfahren nicht nennt.
+$script:Resistente = 'windowsHelloForBusiness', 'fido2', 'x509CertificateMultiFactor'
+function Get-Resistenz($Staerke) {
+    if ("$($Staerke.id)" -eq '00000000-0000-0000-0000-000000000004') { return $true }
+    $erlaubt = @(Get-Werte $Staerke.allowedCombinations); if (-not $erlaubt.Count) { return }
+    @($erlaubt | Where-Object { $script:Resistente -notcontains $_ }).Count -eq 0
+}
+
 # Von Ausnahmen kommt nur die Zahl ins ZIP, nie eine Kennung oder ein Name
 function Get-Zugriffsrichtlinie($Richtlinie) {
     $c = $Richtlinie.conditions; $u = $c.users; $a = $c.applications; $g = $Richtlinie.grantControls
     $keine = 'All', 'None', 'GuestsOrExternalUsers'
     $verfahren = @(); if ($c.authenticationFlows) { $verfahren = @(Get-Werte ("$($c.authenticationFlows.transferMethods)" -split '\s*,\s*' | Where-Object { $_ -ne 'none' })) }
-    $verlangt = @(); $verknuepfung = ''; $staerke = $false
+    $verlangt = @(); $verknuepfung = ''; $staerke = $false; $resistent = $false
     if ($g) {
         $verlangt = @(Get-Werte $g.builtInControls); $verknuepfung = "$($g.operator)"
         if (Test-Gesetzt $g.termsOfUse) { $verlangt += 'termsOfUse' }
         if (Test-Gesetzt $g.customAuthenticationFactors) { $verlangt += 'custom' }
         # Eine eigene Stärke kann auch ein einzelnes Verfahren zulassen
-        if ($g.authenticationStrength) { if ("$($g.authenticationStrength.requirementsSatisfied)" -match 'mfa') { $staerke = $true } else { $verlangt += 'strength' } }
+        if ($g.authenticationStrength) { if ("$($g.authenticationStrength.requirementsSatisfied)" -match 'mfa') { $staerke = $true } else { $verlangt += 'strength' }; $resistent = Get-Resistenz $g.authenticationStrength }
     }
     [ordered]@{
         Name = Get-Bereinigt "$($Richtlinie.displayName)"; Zustand = "$($Richtlinie.state)"; Alle = (Get-Werte $u.includeUsers) -contains 'All'
@@ -1586,7 +1646,7 @@ function Get-Zugriffsrichtlinie($Richtlinie) {
         OhneGaeste = ((Get-Werte $u.excludeUsers) -contains 'GuestsOrExternalUsers') -or (Test-Gesetzt $u.excludeGuestsOrExternalUsers)
         AlleAnwendungen = (Get-Werte $a.includeApplications) -contains 'All'; OhneAnwendungen = @(Get-Werte $a.excludeApplications | Where-Object { $_ -ne 'None' }).Count
         Programme = @(Get-Werte $c.clientAppTypes); Verfahren = $verfahren; Bedingungen = @(Get-Bedingungsarten $c)
-        Verknuepfung = $verknuepfung; Verlangt = $verlangt; Staerke = $staerke
+        Verknuepfung = $verknuepfung; Verlangt = $verlangt; Staerke = $staerke; Resistent = $resistent
     }
 }
 
@@ -1645,6 +1705,24 @@ function Read-EntraRollen {
     $verborgen = @($liste | Where-Object { $_.Art -eq 'Unbekannt' -or ($_.Art -eq 'Benutzer' -and $null -eq $_.Aktiv) } | ForEach-Object { $_.Name } | Select-Object -Unique).Count
     if ($verborgen) { $gruende += "$(Get-Anzahltext $verborgen 'Konto' 'Konten') ohne lesbare Angaben" }
     New-Ergebnis ([ordered]@{ AbrufbareGelesen = $gelesen; Zuweisungen = @($liste) }) $liste.Count @() ($gruende -join '. ')
+}
+
+# Anwendungen mit gültigem Geheimnis oder Zertifikat. Ins ZIP kommen nur Name, Zahl und Dauer. Kennung, Hinweis und Schlüssel bleiben weg.
+function Read-EntraAnwendungen {
+    $hindernis = Get-Anmeldehindernis 'Application.Read.All' '^(Application\.Read(Write)?|Directory\.Read(Write)?)\.All$'
+    if ($hindernis) { return New-NichtGelesen "$hindernis. Dieses Recht ist freiwillig" }
+    try { $alle = @((Get-Graph 'applications?$select=displayName,passwordCredentials,keyCredentials&$top=999').value) } catch { return New-NichtGelesen (Get-Graphgrund $_) }
+    if ($script:Abbruch) { return New-NichtGelesen 'Abgebrochen' }
+    $jetzt = Get-Date; $liste = @()
+    foreach ($a in $alle) {
+        if (-not $a) { continue }
+        $geheim = @($a.passwordCredentials | Where-Object { $_ -and (-not $_.endDateTime -or [datetime]$_.endDateTime -gt $jetzt) }).Count; $tage = $null
+        foreach ($z in @($a.keyCredentials | Where-Object { $_ -and $_.startDateTime -and $_.endDateTime -and [datetime]$_.endDateTime -gt $jetzt })) {
+            $n = [int]([datetime]$z.endDateTime - [datetime]$z.startDateTime).TotalDays; if ($null -eq $tage -or $n -gt $tage) { $tage = $n }
+        }
+        if ($geheim -or $null -ne $tage) { $liste += [ordered]@{ Name = Get-Bereinigt "$($a.displayName)"; Geheimnisse = $geheim; ZertifikatTage = $tage } }
+    }
+    New-Ergebnis ([ordered]@{ Gezaehlt = $alle.Count; Anwendungen = $liste }) $alle.Count @() ''
 }
 
 # =====================================================================
@@ -2113,9 +2191,10 @@ function Test-Gewuenscht([string]$Bereich, $Nur) { -not @($Nur | Where-Object { 
 function Get-Schritte([hashtable]$Auftrag) {
     $eigenes = Get-Systemname $env:COMPUTERNAME
     if ($Auftrag.Modus -eq 'EntraId') {
-        $beide = @{ System = 'Mandant'; Bereich = 'entra'; Recht = 'Rolle «Globaler Leser» und Zustimmung zu Policy.Read.All'; Lesen = { Read-Entra } },
-        @{ System = 'Mandant'; Bereich = 'entra-rollen'; Recht = 'Rolle «Globaler Leser» und Zustimmung zu RoleManagement.Read.Directory'; Lesen = { Read-EntraRollen } }
-        $beide | Where-Object { Test-Gewuenscht $_.Bereich $Auftrag.Nur }
+        $alle = @{ System = 'Mandant'; Bereich = 'entra'; Recht = 'Rolle «Globaler Leser» und Zustimmung zu Policy.Read.All'; Lesen = { Read-Entra } },
+        @{ System = 'Mandant'; Bereich = 'entra-rollen'; Recht = 'Rolle «Globaler Leser» und Zustimmung zu RoleManagement.Read.Directory'; Lesen = { Read-EntraRollen } },
+        @{ System = 'Mandant'; Bereich = 'entra-anwendungen'; Recht = 'Rolle «Globaler Leser» und freiwillige Zustimmung zu Application.Read.All'; Lesen = { Read-EntraAnwendungen } }
+        $alle | Where-Object { Test-Gewuenscht $_.Bereich $Auftrag.Nur }
         return
     }
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
@@ -2135,6 +2214,7 @@ function Get-Schritte([hashtable]$Auftrag) {
     @{ System = $eigenes; Bereich = 'ballast'; Recht = 'Lokaler Administrator'; Lesen = { Read-Ballast } }
     @{ System = $eigenes; Bereich = 'anmeldung'; Recht = $log; Lesen = { Read-Anmeldung $Auftrag.Tage } }
     @{ System = $eigenes; Bereich = 'verbindung'; Recht = 'Leserecht auf die Registry, Netz zu den Zielen'; Lesen = { Read-Verbindung } }
+    @{ System = $eigenes; Bereich = 'absicherung'; Recht = 'Lokaler Administrator'; Lesen = { Read-Absicherung } }
     @{ System = $eigenes; Bereich = 'ereignis'; Recht = $log; Lesen = { Read-Ereignis $Auftrag.Tage '' } }
     $schon = @($eigenes)
     foreach ($w in $Auftrag.Worker) {
@@ -2238,7 +2318,7 @@ function Read-Ziel([int]$Tage, [string]$Vermutung, [string]$Nur) {
     }
     ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Uhr = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ssZ'); Bereiche = $bereiche }) -Depth 4 -Compress
 }
-$script:Serverbereiche = 'defender', 'version', 'zustand', 'zertifikate', 'ereignis'
+$script:Serverbereiche = 'defender', 'version', 'zustand', 'zertifikate', 'absicherung', 'ereignis'
 
 # Einzige Stelle, die auf einem anderen System etwas startet: dieses Skript, mit dem angemeldeten Konto, ohne dort eine Datei abzulegen
 function Start-Ziel([string]$Name, [string]$Vermutung, [int]$Tage, [ValidateSet('Ziel', 'Vorab')][string]$Art = 'Ziel', [string]$Nur) {
@@ -2660,23 +2740,24 @@ function Get-Zielhinweis($Systeme) {
 # Zeilen der anderen Systeme in der Leseliste
 function Get-Zielliste($Systeme) {
     $w = @($Systeme | Where-Object { $_.Rolle -eq 'Worker' }).Count; $s = @($Systeme | Where-Object { $_ }).Count - $w
-    if ($w) { @{ Ziel = $true; Bereich = 'ziele-worker'; Titel = "$w Worker"; Beschreibung = 'Defender, FSLogix, Versionen, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Verbindungen, Ereignisse'; Quellen = 'PowerShell-Remoting (WinRM)', 'dieselben Befehle wie auf', 'dem Worker selbst' } }
-    if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen, Zustand, Zertifikate und Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
+    if ($w) { @{ Ziel = $true; Bereich = 'ziele-worker'; Titel = "$w Worker"; Beschreibung = 'Defender, FSLogix, Versionen, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Verbindungen, Absicherung, Ereignisse'; Quellen = 'PowerShell-Remoting (WinRM)', 'dieselben Befehle wie auf', 'dem Worker selbst' } }
+    if ($s) { @{ Ziel = $true; Bereich = 'ziele-server'; Titel = "$s Server"; Beschreibung = 'Defender, Versionen, Zustand, Zertifikate, Absicherung und Ereignisse. Erkennt der Sammler dort einen Citrix-Worker, liest er ihn als Worker'; Quellen = @('PowerShell-Remoting (WinRM)') } }
 }
 
 # Zeile des eigenen Servers. Was er ist, weiss der Sammler hier schon vor dem Lesen.
 function Get-Eigenzeile {
-    $text = 'Defender, Versionen, Zustand, Zertifikate und Ereignisse'; $rolle = Get-Rolle ''
-    if ($rolle -eq 'Worker') { $text = 'Ein Citrix-Worker. Defender, FSLogix, Versionen, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Verbindungen, Ereignisse' }
+    $text = 'Defender, Versionen, Zustand, Zertifikate, Absicherung und Ereignisse'; $rolle = Get-Rolle ''
+    if ($rolle -eq 'Worker') { $text = 'Ein Citrix-Worker. Defender, FSLogix, Versionen, Zustand, Zertifikate, Teams und Edge, Dienste und Autostart, Gruppenrichtlinien bei der Anmeldung, Verbindungen, Absicherung, Ereignisse' }
     elseif ($rolle -eq 'Arbeitsplatz') { $text = 'Ein persönlicher Arbeitsplatz. Er wird nur gezählt und nicht gelesen' }
     @{ Ziel = $true; Bereich = 'ziel-eigen'; Titel = 'Dieser Server'; Beschreibung = $text; Quellen = 'dieselben Befehle wie im', 'Modus «Citrix-Worker»' }
 }
 
 function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     if ($Modus -eq 'EntraId') {
-        $beide = @{ Bereich = 'entra'; Titel = 'Einstellungen des Mandanten'; Laufend = 'Einstellungen des Mandanten werden gelesen'; Beschreibung = 'Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte von Benutzern und Gästen'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'Policy.Read.All' },
-        @{ Bereich = 'entra-rollen'; Titel = 'Administratoren'; Laufend = 'Administratoren werden gelesen'; Beschreibung = 'Wer eine Administratorrolle hat, ob Gast oder aus dem lokalen Verzeichnis. Namen dieser Konten kommen ins ZIP'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'RoleManagement.Read.Directory' }
-        $beide | Where-Object { Test-Gewuenscht $_.Bereich $Auftrag.Nur }
+        $alle = @{ Bereich = 'entra'; Titel = 'Einstellungen des Mandanten'; Laufend = 'Einstellungen des Mandanten werden gelesen'; Beschreibung = 'Sicherheitsstandards, bedingter Zugriff, Anmeldeverfahren, Rechte von Benutzern und Gästen'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'Policy.Read.All' },
+        @{ Bereich = 'entra-rollen'; Titel = 'Administratoren'; Laufend = 'Administratoren werden gelesen'; Beschreibung = 'Wer eine Administratorrolle hat, ob Gast oder aus dem lokalen Verzeichnis. Namen dieser Konten kommen ins ZIP'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'RoleManagement.Read.Directory' },
+        @{ Bereich = 'entra-anwendungen'; Titel = 'Anwendungen'; Laufend = 'Anwendungen werden gelesen'; Beschreibung = 'Freiwillig. Namen der Anwendungen, Zahl ihrer Geheimnisse und Gültigkeit ihrer Zertifikate. Keine Geheimnisse, keine Schlüssel'; Quellen = 'Invoke-MgGraphRequest, nur GET', 'Application.Read.All' }
+        $alle | Where-Object { Test-Gewuenscht $_.Bereich $Auftrag.Nur }
         return
     }
     if ($Modus -eq 'Verwaltungsserver') {
@@ -2697,6 +2778,7 @@ function Get-Leseliste([string]$Modus, [hashtable]$Auftrag) {
     @{ Bereich = 'ballast'; Titel = 'Dienste und Autostart'; Laufend = 'Dienste und Autostart werden gelesen'; Beschreibung = 'Dienste, Aufgaben von Windows und Programme im Autostart. Nur Namen, keine Pfade und Parameter'; Quellen = 'Get-CimInstance', 'Get-ScheduledTask', 'Registry, nur lesend' }
     @{ Bereich = 'anmeldung'; Titel = 'Gruppenrichtlinien bei der Anmeldung'; Laufend = 'Dauer der Gruppenrichtlinien wird gelesen'; Beschreibung = 'Nur die Dauer und der Name der Erweiterung. Keine Benutzernamen'; Quellen = 'Get-WinEvent', 'GroupPolicy/Operational, 8001 und 5016', 'Get-CimInstance' }
     @{ Bereich = 'verbindung'; Titel = 'Verbindungen'; Laufend = 'Verbindungen werden gemessen'; Beschreibung = 'Baut je drei kurze Verbindungen zu Delivery Controllern, Domänencontroller und Profilfreigabe auf, sendet darüber nichts und misst die Dauer. Eine Überwachung im Netz kann das melden. Nur private Adressen'; Quellen = 'Get-CimInstance', 'Registry, nur lesend', 'TCP-Verbindung zu höchstens 10 Zielen' }
+    @{ Bereich = 'absicherung'; Titel = 'Absicherung'; Laufend = 'Absicherung wird gelesen'; Beschreibung = 'SMB, veraltete Anmeldungen, Windows-Firewall und LAPS, auf Domänencontrollern auch LDAP und Druckdienst. Nur Einstellungen, keine Kennwörter und keine Regeln der Firewall'; Quellen = 'Get-SmbServerConfiguration', 'Get-SmbClientConfiguration', 'Get-NetFirewallProfile', 'Get-CimInstance', 'Registry, nur lesend' }
     @{ Bereich = 'ereignis'; Titel = 'Ereignisse'; Laufend = 'Ereignisse werden gelesen'; Beschreibung = 'Abstürze, Neustarts, Dienste und FSLogix. Add-ins von Outlook: Name, Datei, Version und Hersteller. Defender: Name des Funds, Aktion und Fehlercode, ohne Datei. Gruppenrichtlinien: Zeitpunkte der Aktualisierung und Name der Richtlinie, deren Einstellung nicht übernommen wurde. Benutzer werden nur gezählt. Andere Warnungen und Fehler: nur Quelle, ID, Anzahl und Zeitpunkte'; Quellen = 'Get-WinEvent', 'nach fester Ereignisliste', 'Get-CimInstance' }
 }
 

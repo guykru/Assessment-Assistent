@@ -33,7 +33,7 @@ public sealed class SammlerVertragTests
         var zip = Lies("worker.zip");
         Assert.Equal(("Worker", 14, true), (zip.Modus, zip.Tage, zip.Administrator));
         Assert.Equal(["CTX-W001", "CTX-W002"], zip.Systeme.Select(s => s.System));
-        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], zip.Systeme[0].Bereiche.Keys.Order());
+        Assert.Equal(["absicherung", "anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], zip.Systeme[0].Bereiche.Keys.Order());
         Assert.Equal(["ereignis"], zip.Systeme[1].Bereiche.Keys);
         Assert.All(zip.Systeme.SelectMany(s => s.Bereiche.Values), b => Assert.Equal(Bereichsstand.Gelesen, b.Status));
 
@@ -94,16 +94,16 @@ public sealed class SammlerVertragTests
     {
         var zip = Lies("Zentral.zip");
         Assert.Equal(("Verwaltungsserver", 7), (zip.Modus, zip.Tage));
-        Assert.Equal([("CTX-W002", "Worker", 10), ("CTX-W003", "Worker", 10), ("FILES01", "Server", 5)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
+        Assert.Equal([("CTX-W002", "Worker", 11), ("CTX-W003", "Worker", 11), ("FILES01", "Server", 6)], zip.Systeme.Select(s => (s.System, s.Modus, s.Bereiche.Count)));
         Assert.Empty(zip.Systeme[1].Daten);
-        Assert.Equal(["defender", "ereignis", "version", "zertifikate", "zustand"], zip.Systeme[2].Daten.Keys.Order());
+        Assert.Equal(["absicherung", "defender", "ereignis", "version", "zertifikate", "zustand"], zip.Systeme[2].Daten.Keys.Order());
     }
 
     [SammlerZipsFact]
     public void Zip_mit_dem_eigenen_Server_laesst_sich_lesen()
     {
         var zip = Lies("Dieser.zip");
-        Assert.Equal([("CTX-W001", "Server", 5), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
+        Assert.Equal([("CTX-W001", "Server", 6), ("CTX-W001", "Verwaltungsserver", 1)], zip.Systeme.Select(s => (s.System, s.Modus, s.Daten.Count)));
     }
 
     [SammlerZipsFact]
@@ -124,7 +124,7 @@ public sealed class SammlerVertragTests
         Assert.Equal("EntraId", zip.Modus);
         var mandant = Assert.Single(zip.Systeme);
         Assert.Equal("Mandant", mandant.System);
-        Assert.Equal(["entra", "entra-rollen"], mandant.Bereiche.Keys.Order());
+        Assert.Equal(["entra", "entra-anwendungen", "entra-rollen"], mandant.Bereiche.Keys.Order());
         Assert.Equal(Bereichsstand.Gelesen, mandant.Bereiche["entra"].Status);
         var entra = mandant.Daten["entra"];
         // Leere und einzelne Listen müssen Listen bleiben
@@ -145,7 +145,7 @@ public sealed class SammlerEchtTests
         var zip = SammlerZip.Lesen(s);
         Assert.Equal("Worker", zip.Modus);
         var bereiche = Assert.Single(zip.Systeme).Bereiche;
-        Assert.Equal(["anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], bereiche.Keys.Order());
-        Assert.All(["ballast", "defender", "ereignis", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
+        Assert.Equal(["absicherung", "anmeldung", "ballast", "defender", "ereignis", "fslogix", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], bereiche.Keys.Order());
+        Assert.All(["absicherung", "ballast", "defender", "ereignis", "teams-edge", "verbindung", "version", "zertifikate", "zustand"], b => Assert.NotEqual(Bereichsstand.NichtGelesen, bereiche[b].Status));
     }
 }

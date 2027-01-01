@@ -7,7 +7,7 @@ namespace AssessmentAssistent.Regeln;
 public static class Kontenbefunde
 {
     /// <summary>Listen, die keine auffälligen Konten nennen: Richtlinien, Anwendungen und die Konten, von denen es zu wenige gibt.</summary>
-    private static readonly string[] KeineKonten = ["ad/Richtlinien/Kennwort/Namen", "mandant/Anwendungen/Namen", "mandant/CloudAdmins/Namen"];
+    private static readonly string[] KeineKonten = ["ad/Richtlinien/Kennwort/Namen", "mandant/Anwendungen/Namen", "mandant/CloudAdmins/Namen", Mandant.PfadGeheimnisse + "Namen", Mandant.PfadZertifikate + "Namen"];
 
     public static bool NenntKonten(Regel regel) => regel.Einzelheiten is { } pfad && pfad.EndsWith("/Namen", StringComparison.Ordinal) && !KeineKonten.Contains(pfad);
 

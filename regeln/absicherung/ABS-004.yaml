@@ -1,0 +1,18 @@
+id: ABS-004
+titel: System sendet veraltete Antworten bei der NTLM-Anmeldung
+bereich: absicherung
+gilt_fuer: [citrix-worker, server]
+pfad: absicherung/LmStufe
+vergleich: mindestens
+sollwert: 3
+standardwert: 3
+anzeige:
+  name: Stufe der NTLM-Anmeldung
+  werte: { '0': LM und NTLM, '1': 'LM und NTLM, NTLMv2 bei Bedarf', '2': nur NTLM, '3': nur NTLMv2, '4': 'nur NTLMv2, LM abgelehnt', '5': 'nur NTLMv2, LM und NTLM abgelehnt' }
+  soll: nur NTLMv2
+schwere: hoch
+begruendung: 'Auf den Stufen 0 bis 2 sendet Windows Antworten nach LM oder NTLM statt NTLMv2. Aus ihnen lässt sich das Kennwort leichter errechnen.'
+massnahme: 'Die Stufe per Gruppenrichtlinie auf mindestens 3 stellen, nur NTLMv2.'
+aufwand: klein
+quelle: https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/network-security-lan-manager-authentication-level
+stand_der_quelle: 2026-12-31

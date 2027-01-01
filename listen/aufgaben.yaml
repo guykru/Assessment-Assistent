@@ -162,7 +162,7 @@ aufgaben:
   - id: entra-anmeldung
     titel: Anmeldung am Mandanten absichern
     wendung: das Absichern der Anmeldung am Mandanten
-    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-015, ENT-018, ENT-019]
+    regeln: [ENT-001, ENT-002, ENT-003, ENT-004, ENT-005, ENT-015, ENT-018, ENT-019, ENT-020]
     schritte:
       - Notfallkonten festlegen und von den neuen Richtlinien ausnehmen.
       - Richtlinien für bedingten Zugriff zuerst nur im Berichtsmodus einschalten und die Folgen prüfen.
@@ -188,6 +188,37 @@ aufgaben:
     schritte:
       - Zu jeder Anwendung Zweck und Zuständigkeit klären.
       - Nicht gebrauchte Anwendungen zuerst deaktivieren, Rechte der übrigen verkleinern.
+  - id: entra-zugangsdaten
+    titel: Zugangsdaten von Anwendungen erneuern
+    wendung: das Erneuern der Zugangsdaten von Anwendungen
+    regeln: [ENT-021, ENT-022]
+    schritte:
+      - Zu jeder Anwendung klären, wer sie betreut und wo ihre Zugangsdaten liegen.
+      - Wo möglich auf eine Anmeldung ohne Geheimnis wechseln, sonst Zertifikate mit kurzer Laufzeit verwenden.
+      - Alte Geheimnisse erst löschen, wenn die Anwendung ohne sie läuft.
+  - id: windows-absichern
+    titel: Windows im Netz absichern
+    wendung: das Absichern von Windows im Netz
+    regeln: [ABS-001, ABS-002, ABS-003, ABS-004, ABS-005]
+    schritte:
+      - Klären, welche Geräte noch alte Verfahren brauchen, zum Beispiel Scanner und Speichersysteme.
+      - Die Einstellungen auf einem System setzen und mit einer Testgruppe prüfen.
+      - Danach per Gruppenrichtlinie verteilen und die Systeme neu lesen.
+  - id: laps
+    titel: Lokale Administratorkennwörter verwalten
+    regeln: [ABS-006, ABS-007]
+    schritte:
+      - Festlegen, wo die Kennwörter liegen und wer sie lesen darf.
+      - Windows LAPS zuerst auf wenigen Servern einführen und das Lesen eines Kennworts testen.
+      - Danach auf allen Servern verteilen und ein altes LAPS entfernen.
+  - id: domaenencontroller-absichern
+    titel: Domänencontroller absichern
+    wendung: das Absichern der Domänencontroller
+    regeln: [ABS-010, ABS-011, ABS-012, ABS-013]
+    schritte:
+      - Auf allen Domänencontrollern aufzeichnen, welche Geräte sich noch nach altem Verfahren anmelden.
+      - Diese Geräte umstellen und die Auswertung wiederholen.
+      - Danach die Vorgaben in der Gruppenrichtlinie der Domänencontroller verschärfen und neu lesen.
   - id: abstuerze
     titel: Abstürze von Programmen klären
     regeln: [EVT-001, EVT-002, EVT-101, EVT-102, DEMO-EVT-001]

@@ -1,0 +1,66 @@
+id: smb1
+regeln: [ABS-001]
+einleitung: Alle Befehle auf einem betroffenen System in PowerShell als Administrator ausführen.
+hersteller: Microsoft
+quellen:
+  - adresse: https://learn.microsoft.com/en-us/windows-server/storage/file-server/troubleshoot/detect-enable-and-disable-smbv1-v2-v3
+    stand_der_quelle: 2026-12-31
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/smbshare/set-smbserverconfiguration?view=windowsserver2025-ps
+    stand_der_quelle: 2027-01-01
+  - adresse: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-winevent?view=powershell-7.5
+    stand_der_quelle: 2026-12-24
+schritte:
+  - id: zustand
+    phase: vorbereiten
+    titel: Den heutigen Zustand ansehen
+    befehl: Get-SmbServerConfiguration | Select-Object EnableSMB1Protocol, AuditSmb1Access
+    art: liest
+  - id: aufzeichnen
+    phase: vorbereiten
+    titel: Aufzeichnen, wer SMB 1 noch nutzt
+    text: Windows schreibt danach bei jedem Zugriff ein Ereignis 3000. Mindestens einige Tage laufen lassen, besser über einen Monatswechsel. Bei Workern aus einem Image genügt es auf den Dateiservern.
+    befehl: Set-SmbServerConfiguration -AuditSmb1Access $true
+    art: aendert
+    risiko: Keines bekannt. Die Aufzeichnung sperrt nichts.
+    rueckweg: «Set-SmbServerConfiguration -AuditSmb1Access $false» ausführen.
+  - id: auswerten
+    phase: ursache
+    titel: Die Zugriffe auswerten
+    befehl: Get-WinEvent -LogName Microsoft-Windows-SMBServer/Audit -FilterXPath "*[System[(EventID=3000)]]" -MaxEvents 50 | Format-List TimeCreated, Message
+    art: liest
+    erwartet: Keine Ereignisse.
+    folgen:
+      - wenn: Ereignisse nennen Geräte, zum Beispiel Scanner oder alte Speichersysteme
+        dann: Diese Geräte zuerst aktualisieren, umstellen oder ersetzen
+  - id: ausschalten
+    phase: beheben
+    titel: SMB 1 auf dem System ausschalten
+    wege:
+      gruppenrichtlinie:
+        punkte:
+          - Auf dem Verwaltungsserver «gpmc.msc» öffnen und die Gruppenrichtlinie bearbeiten, die für diese Systeme gilt.
+          - «Computerkonfiguration > Einstellungen > Windows-Einstellungen > Registrierung» öffnen und «Neu > Registrierungselement» wählen.
+          - 'Aktion «Erstellen», Struktur «HKEY_LOCAL_MACHINE», Schlüsselpfad «SYSTEM\CurrentControlSet\Services\LanmanServer\Parameters», Name «SMB1», Typ «REG_DWORD», Wert 0.'
+          - Die Systeme danach neu starten.
+      lokal:
+        punkte:
+          - Den Befehl auf jedem betroffenen System in PowerShell als Administrator ausführen. Bei Workern aus einem Image im Image, sonst ist die Änderung nach dem Neustart weg.
+        befehl: Set-SmbServerConfiguration -EnableSMB1Protocol $false
+        art: aendert
+        rueckweg: «Set-SmbServerConfiguration -EnableSMB1Protocol $true» ausführen.
+    risiko: Geräte, die nur SMB 1 beherrschen, erreichen die Freigaben nicht mehr.
+    rueckweg: Den Wert am selben Ort auf 1 stellen und neu starten.
+  - id: entfernen
+    phase: beheben
+    titel: Den Teil von Windows ganz entfernen
+    text: Erst wenn SMB 1 einige Tage ausgeschaltet war und nichts fehlt. Der Befehl fragt nach einem Neustart.
+    befehl: Disable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol
+    art: aendert
+    risiko: Das System kann danach auch selbst keine Geräte mehr über SMB 1 erreichen. Der Neustart unterbricht die Arbeit.
+    rueckweg: «Enable-WindowsOptionalFeature -Online -FeatureName SMB1Protocol» ausführen und neu starten.
+  - id: pruefen
+    phase: pruefen
+    titel: Den Zustand nach dem Neustart prüfen
+    befehl: Get-WindowsOptionalFeature -Online -FeatureName SMB1Protocol | Select-Object State
+    art: liest
+    erwartet: «Disabled» oder «DisabledWithPayloadRemoved».
