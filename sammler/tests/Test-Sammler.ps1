@@ -36,7 +36,7 @@ if (-not $Eingeschraenkt) {
     Pruefe 'Zeitplan: Der Name der Aufgabe steht fest' (@(Find-Ast $q.Ast 'AssignmentStatementAst' | Where-Object { $_.Left.Extent.Text -match 'Aufgabenname' }).Count -eq 1)
 
     $ohne = @(foreach ($d in '../LIESMICH.txt', '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js') { $t = (Get-Content -LiteralPath (Join-Path $PSScriptRoot $d) -Raw -Encoding UTF8) -replace '\s+', ' '
-            foreach ($m in 'gMSA', 'Anmelden als Stapelverarbeitungsauftrag', 'zeitplan\.json', 'Aufgabenplanung', 'löscht (er|der Sammler) (nie|keine)', 'nur Administratoren') { if ($t -notmatch $m) { "$(Split-Path $d -Leaf): $m" } } })
+            foreach ($wort in 'gMSA', 'Anmelden als Stapelverarbeitungsauftrag', 'zeitplan\.json', 'Aufgabenplanung', 'löscht (er|der Sammler) (nie|keine)', 'nur Administratoren') { if ($t -notmatch $wort) { "$(Split-Path $d -Leaf): $wort" } } })
     Ohne 'Zeitplan: Kurzanleitung und App nennen Konto, Recht, Ordner und alte ZIP' $ohne
     Pruefe 'Zeitplan: Kurzanleitung nennt die Befehle für den Ordner und zum Entfernen' ((Get-Content -LiteralPath (Join-Path $PSScriptRoot '../LIESMICH.txt') -Raw -Encoding UTF8) -match '(?s)icacls .+/inheritance:r.+schtasks /Delete /TN "fleXunite Sammler"')
 
