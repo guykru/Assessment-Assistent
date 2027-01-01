@@ -169,7 +169,7 @@ try {
     $a = @{ Modus = 'Verwaltungsserver'; Tage = 1; Worker = @(); Systeme = @(); Dieser = $true; DeliveryController = ''; Containerfreigabe = ''; ActiveDirectory = $false; Gruppenrichtlinien = $false; Zielordner = $plan }
     Pruefe 'Zeitplan: zuerst aus' ((Get-Zeitplan $plan).Stand -eq 'aus')
     $f = Save-Zeitplan $a @('Mo') '20:00' '' $offen
-    Pruefe "Zeitplan: gewöhnlicher Ordner auf C: wird abgelehnt ($f)" ($f -match 'kann auch' -and (Get-Zeitplan $offen).Stand -eq 'aus' -and -not (Test-Path "$offen\zeitplan.json"))
+    Pruefe "Zeitplan: gewöhnlicher Ordner auf C: wird abgelehnt ($f)" ($f -match 'sondern auch' -and (Get-Zeitplan $offen).Stand -eq 'aus' -and -not (Test-Path "$offen\zeitplan.json"))
     $befehle = @(Get-Content -LiteralPath "$wurzel\sammler\LIESMICH.txt" -Encoding UTF8 | Where-Object { $_ -match '^\s+icacls ' -and $_ -notmatch 'FIRMA' } | ForEach-Object { $_.Trim() })
     foreach ($o in $plan, "$eltern\innen") { foreach ($b in $befehle) { & $env:ComSpec /d /c ($b -replace 'C:\\fleXunite-Sammler', $o) | Out-Null; Pruefe "Befehl der Kurzanleitung: $b" ($LASTEXITCODE -eq 0) } }
     Write-Host "    Rechte mit Schutz: $((Get-Acl -LiteralPath $plan).Sddl) / $((Get-Acl -LiteralPath "$plan\Sammler.ps1").Sddl)"

@@ -1,6 +1,6 @@
 # Sammler nach Zeitplan: Umsetzungsplan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Der Sammler richtet im Modus «Verwaltungsserver» auf Klick eine geplante Aufgabe ein und läuft dann ohne Fenster und ohne Rückfrage.
 
@@ -47,7 +47,7 @@
 **Files:** `sammler/Sammler.ps1`, `sammler/tests/Befehle.psd1`, `sammler/tests/Attrappen.psm1`, `sammler/tests/Test-Sammler.ps1`
 
 **Interfaces, Produces:**
-- `Get-Schreibrechte([string]$Sddl, [string[]]$Erlaubt, [bool]$Darueber) -> string[]` Kennungen, die etwas ändern können
+- `Get-Zugriffe([string]$Sddl)` Besitzer und Erlaubnisse, leer, wenn nicht verständlich
 - `Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) -> @{ Fehler; Warnung }`
 - `Get-Kontosid([string]$Konto) -> string`, leer, wenn unbekannt
 - `Set-Aufgabe([string[]]$Tage, [string]$Uhrzeit, [string]$Konto)`, `Remove-Aufgabe`, `Start-Aufgabe`
@@ -56,10 +56,10 @@
 - `Remove-Zeitplan([string]$Ordner) -> string`
 - `Read-Zeitplan([string]$Ordner) -> @{ Fehler; Auftrag; Letzter }`, `$null` ohne Datei
 
-- [ ] Tests zuerst, Tabelle mit SDDL: nur SY, BA und eigenes Konto sauber; `BU` mit `0x1301bf`, `AU` mit `LC`, `WD` mit `FA`, unbekanntes Kürzel, vererbtes `IO` für `BU` und fremder Besitzer fallen auf; `BU` mit `0x1200a9` ist nur Warnung; für den Ordner darüber ist `(A;;LC;;;AU)` erlaubt und `SD` nicht
-- [ ] Tests: Aufgabe mit Name, Argumenten, Wochentagen, Zeit ohne Zone, gMSA mit `Password`, eigenes Konto mit `Interactive`; Bypass nur, wenn der laufende Sammler damit startete; fremde Aufgabe bleibt; Fehler beim Anlegen stellt `zeitplan.json` wieder her; UNC-Pfad abgelehnt; unbekanntes Konto abgelehnt; 0 Tage und «25:00» abgelehnt
-- [ ] Statischer Test: Befehle zu Aufgaben, die etwas ändern, je nur in ihrer Funktion und nur mit `-TaskName $script:Aufgabenname`
-- [ ] Umsetzen, `bash tests/sammler.sh` grün, Commit
+- [x] Tests zuerst, Tabelle mit SDDL: nur SY, BA und eigenes Konto sauber; `BU` mit `0x1301bf`, `AU` mit `LC`, `WD` mit `FA`, unbekanntes Kürzel, vererbtes `IO` für `BU` und fremder Besitzer fallen auf; `BU` mit `0x1200a9` ist nur Warnung; für den Ordner darüber ist `(A;;LC;;;AU)` erlaubt und `SD` nicht
+- [x] Tests: Aufgabe mit Name, Argumenten, Wochentagen, Zeit ohne Zone, gMSA mit `Password`, eigenes Konto mit `Interactive`; Bypass nur, wenn der laufende Sammler damit startete; fremde Aufgabe bleibt; Fehler beim Anlegen stellt `zeitplan.json` wieder her; UNC-Pfad abgelehnt; unbekanntes Konto abgelehnt; 0 Tage und «25:00» abgelehnt
+- [x] Statischer Test: Befehle zu Aufgaben, die etwas ändern, je nur in ihrer Funktion und nur mit `-TaskName $script:Aufgabenname`
+- [x] Umsetzen, `bash tests/sammler.sh` grün, Commit
 
 ### Task 2: Lauf ohne Rückfrage
 
@@ -67,8 +67,8 @@
 
 **Interfaces, Consumes:** `Read-Zeitplan`. **Produces:** Parameter `-Geplant`; `Start-Geplant([string]$Ordner) -> int` (0 ZIP geschrieben, 1 nicht); `Letzter: { Beginn, Erfolg, Text }` in `zeitplan.json`; `Get-Letzterlauf([hashtable]$Zeitplan) -> @{ Art = 'gut'|'schlecht'|'laeuft'|'nie'; Titel; Text }`
 
-- [ ] Tests zuerst: Lauf schreibt ZIP und Testbericht ohne jede Frage, `kontrolle.json` daneben zählt nicht, Ergebnis «1 von 2 Systemen gelesen» steht in der Datei; ungültige Datei gibt 1 und kein ZIP; fehlende Datei wird nicht neu angelegt; gescheiterter Start zeigt den Code statt des alten Erfolgs
-- [ ] Umsetzen, grün in beiden Sprachmodi, Commit
+- [x] Tests zuerst: Lauf schreibt ZIP und Testbericht ohne jede Frage, `kontrolle.json` daneben zählt nicht, Ergebnis «1 von 2 Systemen gelesen» steht in der Datei; ungültige Datei gibt 1 und kein ZIP; fehlende Datei wird nicht neu angelegt; gescheiterter Start zeigt den Code statt des alten Erfolgs
+- [x] Umsetzen, grün in beiden Sprachmodi, Commit
 
 ### Task 3: Seiten im Fenster
 
@@ -76,15 +76,15 @@
 
 **Interfaces, Consumes:** alles aus Task 1 und 2. Bilder 15 bis 17 in `docs/mockups/sammler-gui/`
 
-- [ ] Tests mit nachgestellten Elementen: Zeile «aus, einrichten»; Vorschlag Mo bis Fr 20:00; «Zeitplan einschalten» erst mit Häkchen und geschütztem Ordner; Zahl «5-mal pro Woche»; ohne Administratorrechte der Neustart; nach dem Einschalten die Übersicht; Entfernen führt zu «aus»; «Ändern» behält Tage, Zeit und Konto; «Zurück» stellt die Startseite wieder her
-- [ ] XAML und Funktionen umsetzen
-- [ ] Echtes Windows bei GitHub: Bilder 15 bis 17; ungeschützter Ordner abgelehnt; geschützter Ordner, Aufgabe mit eigenem Konto anlegen, ändern, starten, entfernen; Aufgabe hat Startzeit ohne Zone; geplanter Lauf endet mit 0 und einem ZIP
-- [ ] Commit
+- [x] Tests mit nachgestellten Elementen: Zeile «aus, einrichten»; Vorschlag Mo bis Fr 20:00; «Zeitplan einschalten» erst mit Häkchen und geschütztem Ordner; Zahl «5-mal pro Woche»; ohne Administratorrechte der Neustart; nach dem Einschalten die Übersicht; Entfernen führt zu «aus»; «Ändern» behält Tage, Zeit und Konto; «Zurück» stellt die Startseite wieder her
+- [x] XAML und Funktionen umsetzen
+- [x] Echtes Windows bei GitHub: Bilder 15 bis 17; ungeschützter Ordner abgelehnt; geschützter Ordner, Aufgabe mit eigenem Konto anlegen, ändern, starten, entfernen; Aufgabe hat Startzeit ohne Zone; geplanter Lauf endet mit 0 und einem ZIP
+- [x] Commit
 
 ### Task 4: Texte und Version
 
 **Files:** `sammler/LIESMICH.txt`, `sammler/Sammler-starten.cmd`, `src/AssessmentAssistent/wwwroot/js/06-sammler.js`, `README.md`, `CLAUDE.md`, `docs/ABNAHME.md`, `tests/ui/durchlauf.js`
 
-- [ ] Test: LIESMICH und App nennen gMSA, geschützten Ordner, «Anmelden als Stapelverarbeitungsauftrag», Löschen von Hand, Aufgabenplanung; LIESMICH nennt den Befehl zum Entfernen und `icacls`
-- [ ] Sammler 1.25, Regel in CLAUDE.md mit dem Wortlaut aus dem Konzept, README mit Ausnahme und Zeile 1.25, Abnahme mit gMSA in einer echten Domäne
-- [ ] `bash tests/sammler.sh`, `dotnet test`, Durchlauf im Browser, GitHub grün, Commit
+- [x] Test: LIESMICH und App nennen gMSA, geschützten Ordner, «Anmelden als Stapelverarbeitungsauftrag», Löschen von Hand, Aufgabenplanung; LIESMICH nennt den Befehl zum Entfernen und `icacls`
+- [x] Sammler 1.25, Regel in CLAUDE.md mit dem Wortlaut aus dem Konzept, README mit Ausnahme und Zeile 1.25, Abnahme mit gMSA in einer echten Domäne
+- [x] `bash tests/sammler.sh`, `dotnet test`, Durchlauf im Browser, GitHub grün, Commit

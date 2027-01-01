@@ -3052,6 +3052,7 @@ function Get-Kontrollhinweise([hashtable]$Auftrag) {
 
 $script:Aufgabenname = 'fleXunite Sammler'
 $script:Plandatei = 'zeitplan.json'
+$script:Zeitplan = $null; $script:Planseite = ''
 $script:Wochentage = @{ Kurz = 'Mo'; Lang = 'Montag'; Englisch = 'Monday'; Bit = 2 }, @{ Kurz = 'Di'; Lang = 'Dienstag'; Englisch = 'Tuesday'; Bit = 4 }, @{ Kurz = 'Mi'; Lang = 'Mittwoch'; Englisch = 'Wednesday'; Bit = 8 }, @{ Kurz = 'Do'; Lang = 'Donnerstag'; Englisch = 'Thursday'; Bit = 16 },
 @{ Kurz = 'Fr'; Lang = 'Freitag'; Englisch = 'Friday'; Bit = 32 }, @{ Kurz = 'Sa'; Lang = 'Samstag'; Englisch = 'Saturday'; Bit = 64 }, @{ Kurz = 'So'; Lang = 'Sonntag'; Englisch = 'Sunday'; Bit = 1 }
 
@@ -3102,7 +3103,7 @@ function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
     while ($oben) { $orte += @{ Pfad = $oben; Maske = $script:Darueber; Oben = $true }; $oben = Split-Path $oben -Parent }
     $leser = @()
     foreach ($o in $orte) {
-        $wo = 'Den Ordner des Sammlers'; if ($o.Oben) { $wo = 'Einen Ordner darüber' }
+        $wo = 'Den Ordner des Sammlers'; if ($o.Oben) { $wo = "Den Ordner darüber ($($o.Pfad))" }
         try {
             if ("$((Get-Item -LiteralPath $o.Pfad -Force).Attributes)" -match 'ReparsePoint') { $r.Fehler = 'Der Ordner des Sammlers ist eine Verknüpfung auf einen anderen Ordner. Bitte den Sammler in einen gewöhnlichen Ordner legen.'; return $r }
             $zugriffe = @(Get-Zugriffe (Get-Acl -LiteralPath $o.Pfad).Sddl)
@@ -3111,11 +3112,11 @@ function Get-Ordnerschutz([string]$Ordner, [string[]]$Erlaubt) {
         if (-not $zugriffe.Count) { $r.Fehler = 'Die Rechte am Ordner des Sammlers sind nicht lesbar. Ohne sie lässt sich nicht sagen, ob er geschützt ist.'; return $r }
         foreach ($z in $zugriffe) {
             if ((Test-Verwalter $z.Wer $Erlaubt) -or ($o.Oben -and $z.Erbt)) { continue }
-            if ($z.Maske -band $o.Maske) { $r.Fehler = "$wo kann auch $(Get-Werdarf $z.Wer) ändern. Die Kurzanleitung nennt den Befehl für einen geschützten Ordner."; return $r }
+            if ($z.Maske -band $o.Maske) { $r.Fehler = "$wo dürfen nicht nur Administratoren ändern, sondern auch: $(Get-Werdarf $z.Wer). Die Kurzanleitung nennt den Befehl für einen geschützten Ordner."; return $r }
             if (-not $o.Oben -and $z.Maske -band 1 -and $z.Wer -notmatch '^(AC|S-1-15-2-\d+)\z') { $leser += Get-Werdarf $z.Wer }
         }
     }
-    if ($leser.Count) { $r.Warnung = "Die ZIP kann dort auch $(@($leser | Select-Object -Unique) -join ', ') lesen. Sie enthalten Kontonamen und Schwachstellen." }
+    if ($leser.Count) { $r.Warnung = "Die ZIP dort lesen können auch: $(@($leser | Select-Object -Unique) -join ', '). Sie enthalten Kontonamen und Schwachstellen." }
     $r
 }
 
@@ -3992,8 +3993,14 @@ function Get-Plantext { if ($script:Zeitplan.Tage.Count) { "$(Get-Tagetext $scri
 
 # «6 Worker, 3 Server, Citrix, Active Directory»
 function Get-Auswahltext([hashtable]$Auftrag) {
-    @($(if ($Auftrag.Systeme.Count) { Get-Systemzahl $Auftrag.Systeme }), $(if ($Auftrag.Dieser) { 'dieser Server' }), $(if ($Auftrag.DeliveryController) { 'Citrix' }), $(if ($Auftrag.Containerfreigabe) { 'Container' }),
-        $(if ($Auftrag.ActiveDirectory -ne $false) { 'Active Directory' }), $(if ($Auftrag.Gruppenrichtlinien) { 'Gruppenrichtlinien' }) | Where-Object { $_ }) -join ', '
+    $teile = @()
+    if ($Auftrag.Systeme.Count) { $teile += Get-Systemzahl $Auftrag.Systeme }
+    if ($Auftrag.Dieser) { $teile += 'dieser Server' }
+    if ($Auftrag.DeliveryController) { $teile += 'Citrix' }
+    if ($Auftrag.Containerfreigabe) { $teile += 'Container' }
+    if ($Auftrag.ActiveDirectory -ne $false) { $teile += 'Active Directory' }
+    if ($Auftrag.Gruppenrichtlinien) { $teile += 'Gruppenrichtlinien' }
+    $teile -join ', '
 }
 function Test-GleicheAuswahl([hashtable]$Eine, [hashtable]$Andere) {
     $texte = foreach ($a in $Eine, $Andere) { $b = @{} + $a; $b.Systeme = @($a.Systeme | Sort-Object { $(if ($_.Adresse) { $_.Adresse } else { $_.Name }) }); ConvertTo-Zeitplan $b '' $null }
