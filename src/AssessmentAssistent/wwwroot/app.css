@@ -466,3 +466,9 @@ label.angabe > input { width: 260px; max-width: 100%; margin: 0; }
 .ziel + .ziel { margin-top: 4px; }
 .auffaellig { list-style: none; margin-top: 6px; }
 .auffaellig li { padding: 5px 0; overflow-wrap: anywhere; }
+.vergleichswahl select { width: auto; max-width: 100%; }
+@media (min-width: 761px) {
+  .vergleich table { table-layout: fixed; }
+  .vergleich th:first-child { width: 110px; }
+  .vergleich th:nth-child(n+3) { width: 170px; }
+}

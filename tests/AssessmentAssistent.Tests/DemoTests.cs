@@ -70,11 +70,20 @@ public abstract class DemoTestsBasis : IDisposable
     }
 
     [Fact]
-    public void Demo_bringt_vier_Kunden()
+    public void Demo_bringt_vier_Kunden_und_ein_frueheres_Assessment()
     {
         _demo.Einschalten();
-        Assert.Equal([("Beispiel AG", Aktenstand.ImportOffen), ("Demo GmbH", Aktenstand.Abgeschlossen), ("Muster AG", Aktenstand.InBewertung), ("Test AG", Aktenstand.BerichtBereit)],
+        Assert.Equal([("Beispiel AG", Aktenstand.ImportOffen), ("Demo GmbH", Aktenstand.Abgeschlossen), ("Muster AG", Aktenstand.InBewertung), ("Muster AG 2025", Aktenstand.Abgeschlossen), ("Test AG", Aktenstand.BerichtBereit)],
             Kunden(_demo).Select(a => (a.Name, a.Stand)));
+    }
+
+    [Fact]
+    public void Demo_zeigt_jedes_Ergebnis_eines_Vergleichs()
+    {
+        _demo.Einschalten();
+        var v = new Vergleiche(_demo.Aktuell).Lies(Kunden(_demo).Single(a => a.Name == "Muster AG").Id, null);
+        Assert.Equal("Muster AG 2025", v.Mit?.Name);
+        Assert.Equal(Enum.GetValues<Vergleichsstand>(), v.Bild!.Zeilen.Select(z => z.Stand).Distinct());
     }
 
     [Fact]
@@ -201,7 +210,7 @@ public abstract class DemoTestsBasis : IDisposable
         var neu = Neu();
         neu.Fortsetzen();
         Assert.NotEqual(alt.Datei, neu.Aktuell.Datei);
-        Assert.Equal(4, Kunden(neu).Count);
+        Assert.Equal(5, Kunden(neu).Count);
         Assert.False(File.Exists(alt.Datei));
     }
 
@@ -237,7 +246,7 @@ public abstract class DemoTestsBasis : IDisposable
         akten.Anlegen("Neu in der Demo");
         akten.Loeschen(akten.Alle().Single(a => a.Name == "Muster AG").Id);
         _demo.Zuruecksetzen();
-        Assert.Equal(["Beispiel AG", "Demo GmbH", "Muster AG", "Test AG"], Kunden(_demo).Select(a => a.Name));
+        Assert.Equal(["Beispiel AG", "Demo GmbH", "Muster AG", "Muster AG 2025", "Test AG"], Kunden(_demo).Select(a => a.Name));
         Assert.Single(Dateien(), d => d.EndsWith(".db", StringComparison.Ordinal));
     }
 

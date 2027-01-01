@@ -1016,11 +1016,30 @@ async function durchlauf(page, app) {
   await titel('Wo stehen die Kunden?');
   await band.waitFor();
   for (const [stand, name] of [['Import offen', 'Beispiel AG'], ['In Bewertung', 'Muster AG'], ['Bereit für Bericht', 'Test AG'], ['Abgeschlossen', 'Demo GmbH']]) await inSpalte(stand, name);
-  assert.equal(await page.getByRole('article').count(), 4);
+  assert.equal(await page.getByRole('article').count(), 5);
   await bild('demo-start');
   await menue('Muster AG').click();
   await akte('Muster AG');
   await bild('demo-akte');
+  // Vergleich mit dem früheren Assessment: Der Überblick nennt die Zahlen, die Seite jeden Befund, nichts davon ändert eine Akte
+  const seither = page.getByRole('region', { name: 'Seit dem letzten Assessment' });
+  assert.match(await seither.innerText(), /^Seit «Muster AG 2025», Daten vom 26\.12\.2025: ✓ 3 behoben · 5 neu · \d+ unverändert · \d+ nicht vergleichbar/);
+  await seither.getByRole('link', { name: 'Vergleich ansehen' }).click();
+  await page.locator('h1[data-seite="Vergleich"]').waitFor();
+  const teil = name => page.getByRole('region', { name, exact: true });
+  assert.match(await teil('Behoben').getByRole('row').nth(1).innerText(), /hoch\s+Das Konto Gast ist aktiv\s+weicht ab\s+erfüllt/);
+  await teil('Neu').getByText('Ein heute betroffenes System war damals nicht gelesen').first().waitFor();
+  await teil('Nicht vergleichbar').getByText('Befunde und Gründe anzeigen').click();
+  await teil('Nicht vergleichbar').getByText('Damals nicht prüfbar').first().waitFor();
+  await bild('demo-vergleich');
+  await page.getByLabel('Frühere Akte').selectOption({ label: 'Demo GmbH, Daten vom 28.10.2026' });
+  await page.waitForURL(/vergleich\?mit=/);
+  await page.getByText('Vom 28.10.2026 bis zum 26.12.2026:').waitFor();
+  await page.goBack();
+  await teil('Behoben').getByRole('link', { name: 'Das Konto Gast ist aktiv' }).click();
+  await page.getByRole('heading', { level: 2, name: 'Das Konto Gast ist aktiv' }).waitFor();
+  await menue('Muster AG').click();
+  await akte('Muster AG');
   await reiter('Systeme');
   await page.getByRole('row').filter({ hasText: 'FILES01' }).first().waitFor();
   // Verbindungen der Worker: Tabelle, was daran auffällt, zum Befund und zurück

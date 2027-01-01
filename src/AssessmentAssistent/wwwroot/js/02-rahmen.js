@@ -7,6 +7,7 @@ const SEITEN = [
   [/^\/sammler$/, seiteSammler],
   [/^\/import$/, seiteImport],
   [/^\/akte\/(\d+)$/, seiteAkte],
+  [/^\/akte\/(\d+)\/vergleich$/, seiteVergleich],
   [/^\/akte\/(\d+)\/befunde$/, seiteBefunde],
   [/^\/akte\/(\d+)\/ereignisse$/, seiteEreignisse],
   [/^\/akte\/(\d+)\/umgebung$/, seiteUmgebung],

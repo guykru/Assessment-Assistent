@@ -156,10 +156,10 @@ function warSchonBehoben(id, x, danach) {
 }
 
 async function seiteAkte(_, id) {
-  const [kopf, { karte, bereiche, fazit, aufgaben }, b, wartend] = await Promise.all(['kopf', 'uebersicht', 'befunde', 'kontrolle'].map(teil => api(`akten/${id}/${teil}`)));
+  const [kopf, { karte, bereiche, fazit, aufgaben }, b, wartend, vergleich] = await Promise.all(['kopf', 'uebersicht', 'befunde', 'kontrolle', 'vergleich'].map(teil => api(`akten/${id}/${teil}`)));
   const { akte } = kopf;
   if (!fazit) return h('div', null, aktenkopf(kopf, 'ueberblick'), ohneBewertung(kopf));
-  return h('div', null, aktenkopf(kopf, 'ueberblick'), fazitkarte(fazit, kopf.offen, id, behobene(b).length, karte.zahlen), veraltethinweis(b, akte), schrittkarte(karte, wartend, b), aufgabenvorschau(aufgaben, b, kopf.offen, id), bereichstabelle(bereiche, karte.zahlen, id));
+  return h('div', null, aktenkopf(kopf, 'ueberblick'), fazitkarte(fazit, kopf.offen, id, behobene(b).length, karte.zahlen), veraltethinweis(b, akte), vergleich.bild && vergleichszeile(vergleich, id), schrittkarte(karte, wartend, b), aufgabenvorschau(aufgaben, b, kopf.offen, id), bereichstabelle(bereiche, karte.zahlen, id), !vergleich.bild && vergleichszeile(vergleich, id));
 }
 
 /** Ein Satz und ein Knopf: was in dieser Akte als Nächstes zu tun ist, dazu was auf ein neues Lesen wartet */
