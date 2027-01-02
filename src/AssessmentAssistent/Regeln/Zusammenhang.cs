@@ -150,7 +150,7 @@ public static class Zusammenhang
     private static Regel OhneNachbar(Regel r) => r with { Ereignis = r.Ereignis! with { NichtNeben = null } };
 
     private static ILookup<string, DateTime> Starts(IReadOnlyList<SystemDaten> worker) =>
-        worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzterStart(s) is { } t ? [t] : []).Where(Ereignisse.Eindeutig(s)).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
+        worker.SelectMany(s => Ereignisse.Punkte(s, [Start]).Select(p => p.Zeit).Concat(Ereignisse.LetzteStarts(s)).Where(Ereignisse.Eindeutig(s)).Select(t => (s.System, Zeit: t))).ToLookup(x => x.System, x => x.Zeit);
 
     /// <summary>Windows meldet einen Neustart als 41 und als 6008. Nur 41 sagt, wie es dazu kam.</summary>
     private static Vorfall[] Neustarts(Regel regel, Regelsatz satz, IReadOnlyList<SystemDaten> worker, ILookup<string, Ereignispunkt>? bluescreens)
