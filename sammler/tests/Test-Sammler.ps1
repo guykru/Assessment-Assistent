@@ -48,6 +48,7 @@ if (-not $Eingeschraenkt) {
     Pruefe 'AD: Die Feldliste geht immer mit der Suche mit, ohne Ausweg auf alle Felder' ($f -match 'DirectorySearcher -ArgumentList \$wurzel, \$Filter, \$Felder' -and $f -notmatch '\bcatch\b|AddRange')
     $lies = @('../LIESMICH.txt', '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js') | ForEach-Object { Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw -Encoding UTF8 }
     Pruefe 'Andere Systeme: Kurzanleitung und App nennen Port, Rechte, Konto, Spuren und Sicherheitsteam' (@($lies | Where-Object { $_ -match '5985' -and $_ -match 'Administratorrechte' -and $_ -match 'Domänen-Admin' -and $_ -match 'Ereignisprotokoll' -and $_ -match 'Sicherheitsteam' }).Count -eq 2)
+    Pruefe 'Active Directory: Kurzanleitung und App bitten, das Sicherheitsteam zu informieren' (@($lies | Where-Object { $_ -match 'wie\s+ein\s+Angriff\s+aussehen' }).Count -eq 2)
     $texte = @((Join-Path (Split-Path $PSScriptRoot -Parent) 'LIESMICH.txt'), (Join-Path $PSScriptRoot '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js')) | ForEach-Object { Get-Content -LiteralPath $_ -Raw -Encoding UTF8 }
     Pruefe 'Entra: Kurzanleitung und App nennen dieselben drei Leserechte' (@($texte | Where-Object { $_ -match 'Connect-MgGraph -Scopes User\.Read, Policy\.Read\.All, RoleManagement\.Read\.Directory' -and $_ -match 'drei Leserechten' }).Count -eq 2)
     # Windows PowerShell 5.1 lässt im Constrained Language Mode keine Methoden geordneter Listen zu, PowerShell 7 schon
@@ -1150,6 +1151,10 @@ Pruefe '-DieserServer allein startet im Modus «Verwaltungsserver»' ($t -match 
 $a = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @('', '', 'n', '', 'n') }; Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus nennt den Schalter für den eigenen Server' ($t -match 'mit -DieserServer starten')
 Pruefe 'Textmodus nennt die Schalter für andere Systeme' ($t -match '-SystemeSuchen')
+$a = Auftrag 'Verwaltungsserver'; Set-Lage @{ Antworten = @('', '', '', '', 'n') }; Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: Active Directory bittet, das Sicherheitsteam zu informieren' ($a.ActiveDirectory -and $t -match 'wie ein Angriff aussehen' -and $t -match 'informieren Sie das Sicherheitsteam' -and $t -notmatch 'Administratorrechten')
+$a = Auftrag 'Verwaltungsserver'; $a.Systeme = @(Get-Handsysteme 'FILES01'); Set-Lage @{ Antworten = @('', '', '', '', 'n') }; Show-Text $a; $t = Get-Ausgabe
+Pruefe 'Textmodus: andere Systeme und Active Directory, die Bitte steht nur einmal' ($t -match 'Administratorrechten' -and $t -match 'wie ein Angriff aussehen' -and [regex]::Matches($t, 'Sicherheitsteam').Count -eq 1)
 Set-Lage
 
 # --- Start ---
@@ -1266,8 +1271,10 @@ $a = Mit @($gut)
 Pruefe 'Kontrolle auf einem Worker, der nicht darin steht: kein Auftrag, mit Grund' (-not $a.Kontrolle -and $a.Hinderung -match 'CTX-W002.*Verwaltungsserver')
 Set-Lage; $a = Mit @(Ks 'CTX-W001' 'Verwaltungsserver' 'ad'); $e = Entpackt (Start-Lesen $a $null)
 Pruefe 'Kontrolle: nur Active Directory' ((Paare $e) -eq 'CTX-W001 Verwaltungsserver ad' -and $e.Kopf.Format -eq 4 -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 Bereich\.')
+Pruefe 'Kontrolle: Active Directory bittet, das Sicherheitsteam zu informieren' ((@(Get-Kontrollhinweise $a) -join ' ') -match 'wie ein Angriff aussehen.*Sicherheitsteam')
 Set-Lage; $a = Mit @(Ks 'Mandant' 'EntraId' 'entra') @{ Modus = 'EntraId' }; $e = Entpackt (Start-Lesen $a $null)
 Pruefe 'Kontrolle in Entra ID: nur der verlangte Bereich' ((Paare $e) -eq 'Mandant EntraId entra' -and $e.Kopf.Format -eq 4 -and $e.Kopf.Modus -eq 'EntraId' -and (Get-Kontrollhinweise $a)[0] -match '^1 System, 1 statt 3 Bereiche')
+Pruefe 'Kontrolle in Entra ID: kein Hinweis zu Active Directory' ((@(Get-Kontrollhinweise $a) -join ' ') -notmatch 'Sicherheitsteam')
 if ($ZipOrdner) {
     Set-Lage @{ Ziele = @{ 'CTX-W003' = @{ Fehler = 'NetworkPathNotFound,PSSessionStateBroken' } } }
     $e = Start-Lesen (Mit @((Ks 'CTX-W001' 'Verwaltungsserver' 'ad'), $gut, (Ks 'CTX-W003' 'Worker' 'zustand'))) $null; Copy-Item -LiteralPath $e.Zip -Destination (Join-Path $ZipOrdner 'Kontrolle.zip')
@@ -1305,6 +1312,7 @@ else {
     Pruefe 'Fenster: mit Häkchen lässt sich starten' ((Teil 'Starten').IsEnabled -eq $true)
     Klick 'ModusVerwaltung' 'Checked'
     Pruefe 'Fenster: anderer Modus zeigt andere Liste und verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Verzeichnis').IsChecked -eq $true -and (Teil 'Richtlinien').IsChecked -eq $false -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false -and (Teil 'Zeitraum').Visibility -eq 'Collapsed' -and (Teil 'Verwaltung').Visibility -eq 'Visible')
+    Pruefe 'Fenster: Active Directory bittet, das Sicherheitsteam zu informieren' ((Teil 'Zielkasten').Visibility -eq 'Visible' -and (Teil 'Zielhinweis').Text -match 'wie ein Angriff aussehen.*Sicherheitsteam')
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'
     (Teil 'Controller').Text = 'ddc01'; Klick 'Controller' 'TextChanged'; (Teil 'Freigabe').Text = '\\files01\fslogix$'; Klick 'Freigabe' 'TextChanged'
     Pruefe 'Fenster: Angaben ergänzen die Liste und verlangen das Häkchen neu' ((Teil 'Liste').Children.Count -eq 3 -and (Teil 'Geprueft').IsChecked -eq $false -and (Teil 'Starten').IsEnabled -eq $false)
@@ -1314,6 +1322,7 @@ else {
     Pruefe 'Fenster: geleertes Feld nimmt den Bereich wieder weg' ((Teil 'Liste').Children.Count -eq 2)
     (Teil 'Geprueft').IsChecked = $true; Klick 'Geprueft' 'Checked'; (Teil 'Verzeichnis').IsChecked = $false; Klick 'Verzeichnis' 'Unchecked'
     Pruefe 'Fenster: Active Directory abgewählt verlangt das Häkchen neu' ((Teil 'Liste').Children.Count -eq 1 -and (Teil 'Geprueft').IsChecked -eq $false -and $a.ActiveDirectory -eq $false)
+    Pruefe 'Fenster: ohne Active Directory und andere Systeme kein Hinweis' ((Teil 'Zielkasten').Visibility -eq 'Collapsed')
     (Teil 'Richtlinien').IsChecked = $true; Klick 'Richtlinien' 'Checked'
     Pruefe 'Fenster: Gruppenrichtlinien auf Wunsch' ((Teil 'Liste').Children.Count -eq 2 -and $a.Gruppenrichtlinien -eq $true)
     Klick 'ModusEntra' 'Checked'

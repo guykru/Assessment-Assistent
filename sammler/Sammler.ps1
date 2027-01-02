@@ -75,7 +75,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.26'
+$script:Version = '1.27'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -2792,7 +2792,17 @@ function Get-Systemtext([int]$Anzahl) { if ($Anzahl -eq 1) { '1 System' } else {
 # Was auf den anderen Systemen nötig ist und dort entsteht
 function Get-Zielhinweis($Systeme) {
     $n = @($Systeme | Where-Object { $_ }).Count; $wo = "den $n Systemen"; if ($n -eq 1) { $wo = 'dem gewählten System' }
-    "Nötig ist ein Konto mit Administratorrechten auf $wo. Dort entstehen Einträge im Ereignisprotokoll wie bei jeder Anmeldung. Protokolliert Windows dort Skripte, steht auch der Text des Sammlers darin. Bitte informieren Sie das Sicherheitsteam vor dem Start."
+    "Nötig ist ein Konto mit Administratorrechten auf $wo. Dort entstehen Einträge im Ereignisprotokoll wie bei jeder Anmeldung. Protokolliert Windows dort Skripte, steht auch der Text des Sammlers darin."
+}
+
+# Was vor dem Start beim Kunden zu melden ist. Leer, wenn weder andere Systeme noch Active Directory gelesen werden.
+function Get-Starthinweis([hashtable]$Auftrag) {
+    if ($Auftrag.Modus -ne 'Verwaltungsserver') { return '' }
+    $teile = @()
+    if ($Auftrag.Systeme.Count) { $teile += Get-Zielhinweis $Auftrag.Systeme }
+    if ($Auftrag.ActiveDirectory -ne $false) { $teile += 'Active Directory: Der Sammler fragt Administratorgruppen und auffällige Konten in kurzer Folge ab. Das kann wie ein Angriff aussehen und einen Alarm auslösen.' }
+    if ($teile.Count) { $teile += 'Bitte informieren Sie das Sicherheitsteam vor dem Start.' }
+    $teile -join ' '
 }
 
 # Zeilen der anderen Systeme in der Leseliste
@@ -3042,7 +3052,7 @@ function Get-Kontrollhinweise([hashtable]$Auftrag) {
     "$(Get-Anzahltext $systeme.Count 'System' 'Systeme'), $zahl. Alles Übrige in der Akte bleibt, wie es ist."
     $Auftrag.Auslassung
     if ($Auftrag.ActiveDirectory -or $Auftrag.Nur -contains 'entra-rollen') { 'Namen auffälliger Konten oder von Administratoren kommen ins ZIP, Kennwörter nie.' }
-    if ($Auftrag.Systeme.Count) { Get-Zielhinweis $Auftrag.Systeme }
+    $start = Get-Starthinweis $Auftrag; if ($start) { $start }
     if ($Auftrag.Modus -eq 'EntraId') { $script:Anmeldetext }
 }
 
@@ -3365,8 +3375,8 @@ function Show-Leseliste([hashtable]$Auftrag) {
     if ($Auftrag.Modus -eq 'Verwaltungsserver') {
         if ($Auftrag.Systeme.Count) {
             Write-Host "  Andere Systeme: $(@($Auftrag.Systeme | ForEach-Object { $_.Name }) -join ', ')"
-            Write-Host "  $(Get-Zielhinweis $Auftrag.Systeme)"
         }
+        $start = Get-Starthinweis $Auftrag; if ($start) { Write-Host "  $start" }
         if (Test-Zeitraum $Auftrag) { Write-Host "  Ereignisse der Worker: letzte $($Auftrag.Tage) Tage" }
         if ($Auftrag.DeliveryController) { Write-Host "  Delivery Controller: $($Auftrag.DeliveryController)" }
         if ($Auftrag.Containerfreigabe) { Write-Host "  Freigabe der Container: $($Auftrag.Containerfreigabe)" }
@@ -3895,13 +3905,13 @@ function Show-Liste {
 function Set-Modus([string]$Modus) {
     $script:Auftrag.Modus = $Modus
     Show-Liste
-    $n = $script:Auftrag.Systeme.Count; $ziele = $Modus -eq 'Verwaltungsserver' -and $n -gt 0
+    $n = $script:Auftrag.Systeme.Count
     (Get-Teil 'SystemeText').Text = $(if ($n) { Get-Systemzahl $script:Auftrag.Systeme } else { 'keine gewählt' }); (Get-Teil 'SystemeAendern').Content = $(if ($n) { 'ändern' } else { 'auswählen' })
-    $zeitraum = Test-Zeitraum $script:Auftrag; Show-Teil (Get-Teil 'Zielkasten') $ziele
+    $zeitraum = Test-Zeitraum $script:Auftrag; $start = Get-Starthinweis $script:Auftrag; Show-Teil (Get-Teil 'Zielkasten') ([bool]$start)
     foreach ($t in 'ZielTageText', 'ZielTageFeld') { Show-Teil (Get-Teil $t) $zeitraum }
     $hinweis = ''; if ($Modus -eq 'Worker') { $hinweis = Get-Workerhinweis }
     $kopf, $rest = $hinweis -split '(?<=\.)(?= )', 2; (Get-Teil 'Workerkopf').Text = "$kopf"; (Get-Teil 'Workerrest').Text = "$rest"; Show-Teil (Get-Teil 'Workerkasten') ([bool]$hinweis)
-    if ($ziele) { (Get-Teil 'Zielhinweis').Text = Get-Zielhinweis $script:Auftrag.Systeme }
+    (Get-Teil 'Zielhinweis').Text = $start
     Show-Teil (Get-Teil 'Zeitraum') ($Modus -eq 'Worker'); Show-Teil (Get-Teil 'Verwaltung') ($Modus -eq 'Verwaltungsserver'); Show-Teil (Get-Teil 'Mandant') ($Modus -eq 'EntraId')
     (Get-Teil 'Titel').Text = Get-Listentitel $Modus $script:Auftrag.Systeme; (Get-Teil 'KeinInternet').Text = Get-Netzsatz $Modus
     (Get-Teil 'Geprueft').IsChecked = $false; (Get-Teil 'Starten').IsEnabled = $false; (Get-Teil 'VorabPruefen').IsEnabled = $false

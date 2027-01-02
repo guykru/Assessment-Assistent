@@ -58,6 +58,10 @@ Angaben auf dem Verwaltungsserver, alle freiwillig
                             wird die Domäne des Kontos, das den Sammler startet. Ein
                             gewöhnliches Domänenkonto genügt meistens. Wählen Sie den
                             Punkt ab, wenn Sie keine Kontonamen weitergeben wollen.
+                            Der Sammler fragt Administratorgruppen und auffällige
+                            Konten in kurzer Folge ab. Das kann wie ein Angriff
+                            aussehen und einen Alarm auslösen. Informieren Sie das
+                            Sicherheitsteam vorher: Server, Konto und Zeitfenster.
 
   Dieser Server             Der Server, auf dem Sie den Sammler starten. Das Häkchen ist aus:
                             Er wird nicht ausgewertet. Eingeschaltet liest der Sammler ihn
