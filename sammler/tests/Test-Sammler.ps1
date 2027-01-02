@@ -207,6 +207,7 @@ Set-Lage
 # --- Ereignisse ---
 Set-Kultur 'de-DE'
 $e = Read-Ereignis 14 ''; $x = $e.Daten; $j = Json $x
+function Get-Stundensumme($Gruppe) { $summe = 0; if ($Gruppe.JeStunde) { foreach ($n in @($Gruppe.JeStunde.Values)) { $summe += $n } }; $summe }
 function Gruppe([int]$Id, [string]$Programm) { @($x.Gruppen | Where-Object { $_.Id -eq $Id -and ($_.Programm -eq $Programm -or -not $Programm) }) }
 $g = @(Gruppe 1000)
 Pruefe 'Absturz mit Programm, Modul und Code' ($e.Status -eq 'gelesen' -and $g.Count -eq 1 -and $g[0].Anzahl -eq 3 -and $g[0].Programm -eq 'OUTLOOK.EXE' -and $g[0].Modul -eq 'beispiel-addin.dll' -and $g[0].Code -eq '0xC0000005' -and $g[0].Stufe -eq 'Fehler' -and $g[0].Quelle -eq 'Application Error')
@@ -221,7 +222,7 @@ Pruefe 'Bluescreen mit Fehlercode' (@($x.Gruppen | Where-Object { $_.Quelle -lik
 $g = @(Gruppe 26 | ForEach-Object { $_.Textklasse })
 Pruefe 'FSLogix 26: bekannter Text oder «nicht eingeordnet»' ($g.Count -eq 2 -and $g -contains 'Gruppen-SIDs des Computers' -and $g -contains 'nicht eingeordnet')
 $w = @($x.Weitere | Where-Object { $_.Id -eq 1002 })
-Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 8 -and @($w[0].Zeitpunkte).Count -eq 2 -and $w[0].Erste -and $w[0].Letzte)
+Pruefe 'Weitere: Quelle, ID, Stufe und Anzahl' ($w.Count -eq 1 -and $w[0].Quelle -eq 'Application Hang' -and $w[0].Anzahl -eq 2 -and $w[0].Stufe -eq 'Fehler' -and @($w[0].Keys).Count -eq 9 -and @($w[0].Zeitpunkte).Count -eq 2 -and (Get-Stundensumme $w[0]) -eq 2 -and $w[0].Erste -and $w[0].Letzte)
 $g = @(Gruppe 1000)[0]
 Pruefe 'Absturz: Versionen von Programm und Modul' ($g.ProgrammVersion -eq '16.0.1' -and $g.ModulVersion -eq '1.0')
 $g = @(Gruppe 45 'Beispiel.Addin')[0]; $g2 = @(Gruppe 45 'Zwei.Addin')[0]
@@ -292,6 +293,8 @@ Pruefe 'Zeitpunkte: höchstens 20, neuste zuerst' ($g.Anzahl -eq 25 -and @($g.Ze
 
 Set-Lage @{ VieleLaeufe = $true; VieleWeitere = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten; $l = $x.Richtlinienlaeufe; $w = @($x.Weitere | Where-Object { $_.Id -eq 36871 })[0]
 Pruefe 'Aktualisierung der Richtlinien: höchstens 250, verglichen wird nur so weit zurück' ($l.Gelesen -and @($l.Zeitpunkte).Count -eq 250 -and $l.AeltesterEintrag -eq @($l.Zeitpunkte)[249] -and $e.Status -eq 'gelesen')
+Pruefe 'Anzahl pro Stunde: auch was über die 20 Zeitpunkte hinausgeht' ((Get-Stundensumme $g) -eq 25 -and (Get-Stundensumme $w) -eq 30 -and $g.JeStunde[$g.Letzte.Substring(0, 13)] -ge 1)
+Pruefe 'Anzahl pro Stunde: Ortszeit, älteste zuerst' (-not @(@($g.JeStunde.Keys) | Where-Object { $_ -notmatch '^\d{4}-\d\d-\d\dT\d\d$' }) -and "$(@($g.JeStunde.Keys))" -eq "$(@(@($g.JeStunde.Keys) | Sort-Object))")
 Pruefe 'Weitere: die letzten 20 Zeitpunkte' ($w.Anzahl -eq 30 -and @($w.Zeitpunkte).Count -eq 20 -and @($w.Zeitpunkte)[0] -eq $w.Letzte)
 Set-Lage @{ LogFehlt = @('Microsoft-Windows-GroupPolicy/Operational'); OhneEinstellungen = $true }; $e = Read-Ereignis 14 ''; $x = $e.Daten; $l = $x.Richtlinienlaeufe
 Pruefe 'Protokoll der Richtlinien fehlt: übrige Ereignisse bleiben gelesen' (-not $l.Gelesen -and $l.Grund -and @($l.Zeitpunkte).Count -eq 0 -and $e.Status -eq 'gelesen')

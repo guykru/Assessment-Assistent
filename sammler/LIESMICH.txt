@@ -199,7 +199,11 @@ Nach Zeitplan lesen, nur auf Wunsch
      Ihrem eigenen Konto und sagt über das Dienstkonto nichts aus.
 
   Alte ZIP löscht der Sammler nie. Sie enthalten Kontonamen und Schwachstellen: Bitte räumen
-  Sie den Ordner regelmässig auf. Geben Sie fleXunite das neuste ZIP.
+  Sie den Ordner regelmässig auf, aber erst, wenn fleXunite die ZIP hat.
+  Geben Sie fleXunite alle ZIP seit der letzten Übergabe. So lassen sich die Ereignisse
+  mehrerer Tage zusammen auswerten.
+  Werden die Protokolle jede Nacht gelöscht? Dann täglich und kurz vor dem Löschen lesen.
+  Der Lauf muss vorher fertig sein. Was danach bis zum Löschen geschieht, fehlt.
   Informieren Sie das Sicherheitsteam: Jeder Lauf erzeugt Anmeldungen auf allen Systemen.
   Eine Aufgabe mit Dienstkonto lässt sich in der Aufgabenplanung nicht bearbeiten. Ändern und
   entfernen Sie sie im Fenster des Sammlers. Ohne den Sammler geht es als Administrator so:
