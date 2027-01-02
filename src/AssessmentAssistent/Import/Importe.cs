@@ -329,8 +329,7 @@ public sealed class Importe(Datenbank db)
             && Kennung(alte.Where(s => s.Art == "EntraId").Select(s => LiesSystem(v, s.Id, s.Name, zip.Modus).Daten)) is { } bisher && !jetzt.Equals(bisher, StringComparison.OrdinalIgnoreCase);
 
         static string? Kennung(IEnumerable<IReadOnlyDictionary<string, JsonElement>> daten) =>
-            daten.Select(d => d.TryGetValue(Mandant.Einstellungen, out var e) && e.ValueKind == JsonValueKind.Object && e.TryGetProperty("MandantId", out var id)
-                && id.ValueKind == JsonValueKind.String ? id.GetString() : null).FirstOrDefault(id => !string.IsNullOrEmpty(id));
+            daten.Select(Mandant.Kennung).FirstOrDefault(id => id is not null);
     }
 
     private static long NeuerImport(SqliteConnection v, long akteId, ZipInhalt zip) => v.Einfuegen("INSERT INTO import(akte_id, modus, sha256, beginn, tage, administrator, importiert) VALUES($1, $2, $3, $4, $5, $6, $7)",

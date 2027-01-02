@@ -13,6 +13,10 @@ public sealed record Einzelergebnis(string System, Status Status, string Gelesen
     /// <summary>«Worker» oder «Server». Nur gesetzt, wenn eine Regel beide geprüft hat.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Rolle { get; init; }
+
+    /// <summary>Name der Domäne oder Kennung des Mandanten, aus dem der Wert stammt. Leer bei allem anderen und bei Bewertungen von früher.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Verzeichnis { get; init; }
 }
 
 /// <summary>

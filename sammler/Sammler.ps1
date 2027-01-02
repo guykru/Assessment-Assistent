@@ -75,10 +75,12 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.27'
+$script:Version = '1.28'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
+# Für Datumswerte: Andere Regionen von Windows rechnen mit einem eigenen Kalender, zum Beispiel mit dem Jahr 2570
+$script:Fest = [cultureinfo]::InvariantCulture
 
 # =====================================================================
 # Bereinigen: Personen, SIDs, Pfade, Schlüssel
@@ -131,7 +133,7 @@ function Get-Dateiname($Wert) { (Get-Bereinigt "$Wert") -replace '^.*[\\/]', '' 
 function Get-Einfach($Wert) {
     if ($null -eq $Wert) { return $null }
     foreach ($typ in [bool], [byte], [uint16], [int], [uint32], [long], [uint64]) { if ($Wert -is $typ) { return $Wert } }
-    if ($Wert -is [datetime]) { return $Wert.ToString('yyyy-MM-ddTHH\:mm\:ss') }
+    if ($Wert -is [datetime]) { return $Wert.ToString('yyyy-MM-ddTHH\:mm\:ss', $script:Fest) }
     Get-Bereinigt "$Wert"
 }
 
@@ -993,7 +995,7 @@ function Read-Protokoll([hashtable]$Ziel, [string]$Protokoll, [string]$Bedingung
 function Get-DoppelteStunden([datetime]$Von, [datetime]$Bis) {
     $u = $Von.ToUniversalTime(); $ende = $Bis.ToUniversalTime(); $davor = ''
     while ($u -le $ende) {
-        $stunde = $u.ToLocalTime().ToString('yyyy-MM-ddTHH'); if ($stunde -eq $davor) { "${stunde}:00:00" }
+        $stunde = $u.ToLocalTime().ToString('yyyy-MM-ddTHH', $script:Fest); if ($stunde -eq $davor) { "${stunde}:00:00" }
         $davor = $stunde; $u = $u.AddDays(1 / 24)
     }
 }
@@ -1159,7 +1161,7 @@ function Get-Resthinweis([string]$Zielordner) {
 
 # Freier Name im Zielordner: zuerst mit Datum, dann mit Uhrzeit, dann mit Nummer
 function Get-FreierName([string]$Zielordner, [string]$Name, [datetime]$Zeit, [string]$Endung) {
-    $tag = $Zeit.ToString('yyyy-MM-dd'); $namen = @("${Name}_$tag", "${Name}_${tag}_$($Zeit.ToString('HHmmss'))")
+    $tag = $Zeit.ToString('yyyy-MM-dd', $script:Fest); $namen = @("${Name}_$tag", "${Name}_${tag}_$($Zeit.ToString('HHmmss', $script:Fest))")
     $namen += 2..99 | ForEach-Object { "$($namen[1])_$_" }
     foreach ($n in $namen) { $pfad = Join-Path $Zielordner "$n.$Endung"; if (-not (Test-Path -LiteralPath $pfad)) { return $pfad } }
     throw 'Kein freier Dateiname im Zielordner'
@@ -1482,7 +1484,7 @@ function Read-Ad {
         $nach = Get-Erster $kopf.'msds-logontimesyncinterval'; if ($null -eq $nach) { $nach = 14 }
         if ($merkmale -and $nach -gt 0 -and @(Find-Eintraege $dom "(&$script:Benutzer(lastLogonTimestamp=*))" @('distinguishedname') -Hoechstens 1).Count) {
             $ab = $jetzt.AddDays(-90 - $nach)
-            $filter = "(&$script:Benutzer$script:Aktiv(whenCreated<=$($ab.ToUniversalTime().ToString('yyyyMMddHHmmss')).0Z)(|(!(lastLogonTimestamp=*))(lastLogonTimestamp<=$($ab.ToFileTimeUtc()))))"
+            $filter = "(&$script:Benutzer$script:Aktiv(whenCreated<=$($ab.ToUniversalTime().ToString('yyyyMMddHHmmss', $script:Fest)).0Z)(|(!(lastLogonTimestamp=*))(lastLogonTimestamp<=$($ab.ToFileTimeUtc()))))"
             @{ Konten = @(Find-Eintraege $dom $filter $script:Kontofelder | ForEach-Object { Get-Konto $_ $dom }); Luecken = 0 }
         }
     }
@@ -2012,7 +2014,7 @@ function Read-Citrix([string]$Controller) {
     $basis = $zugang.Basis; $kennt = $zugang.Kennt
 
     $jetzt = Get-Date; $ab = $jetzt.Date.AddDays(-30)
-    $abText = $ab.ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ss') + 'Z'
+    $abText = $ab.ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ss', $script:Fest) + 'Z'
     $gruende = @(); $nicht = @(); $ohneFeld = @()
 
     # Gesamtdauer aus den Sitzungen, Phasen aus deren Verbindungen ohne Wiederverbindungen
@@ -2374,7 +2376,7 @@ function Read-Ziel([int]$Tage, [string]$Vermutung, [string]$Nur) {
                 [ordered]@{ Bereich = $e.Bereich; Status = $e.Status; Grund = $e.Grund; NichtLesbar = @($e.NichtLesbar); Anzahl = $e.Anzahl; Millisekunden = $e.Millisekunden; Inhalt = $inhalt }
             })
     }
-    ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Uhr = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ssZ'); Bereiche = $bereiche }) -Depth 4 -Compress
+    ConvertTo-Json -InputObject ([ordered]@{ System = $name; Rolle = $rolle; Administrator = Test-Administrator; Uhr = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH\:mm\:ssZ', $script:Fest); Bereiche = $bereiche }) -Depth 4 -Compress
 }
 $script:Serverbereiche = 'defender', 'version', 'zustand', 'zertifikate', 'absicherung', 'ereignis'
 
@@ -2734,7 +2736,7 @@ function Get-Testbericht([hashtable]$Auftrag, $Bereiche, [bool]$Admin, [int]$Sek
 function Start-Lesen([hashtable]$Auftrag, [scriptblock]$Fortschritt) {
     $script:Melder = $Fortschritt; $script:Abbruch = $false; $script:Konten = @{}; $script:Rest = ''; $paket = $null
     $beginn = Get-Date; $admin = Test-Administrator; $bereiche = @()
-    $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss'))"
+    $script:Arbeit = Join-Path $Auftrag.Zielordner "Sammler-Arbeit_$($beginn.ToString('yyyyMMdd-HHmmss', $script:Fest))"
     New-Arbeitsordner $script:Arbeit
     $zentral = Test-Zentral $Auftrag; $mitRolle = $zentral -or $Auftrag.Kontrolle
     try {
@@ -2913,6 +2915,13 @@ function Get-Abschluss([hashtable]$Auftrag, $Bereiche) {
 function Get-Workerliste([string[]]$Worker) { @("$($Worker -join ',')" -split '[,;\s]+' | Where-Object { $_ }) }
 
 # Namen von Hand. Ob es Server oder Worker sind, zeigt sich erst beim Lesen.
+# Beim Neustart als Administrator nennt «NAME:Worker» auch die Rolle eines bestätigten Systems.
+function Get-Startsysteme([string[]]$Namen) {
+    foreach ($s in @(Get-Handsysteme $Namen)) {
+        if ($s.Name -cmatch '^(.+):(Worker|Server)\z') { $s.Name = $Matches[1]; $s.Adresse = $Matches[1]; $s.Rolle = $Matches[2]; $s.Bestaetigt = $true }
+        $s
+    }
+}
 function Get-Handsysteme([string[]]$Namen) { @(Get-Workerliste $Namen | ForEach-Object { @{ Name = $_; Adresse = $_; System = ''; Rolle = 'Server'; Gruppe = ''; Hinweis = ''; Bestaetigt = $false } }) }
 
 # «1,3-8» oder «alle». Was nicht ganz stimmt, ergibt nichts, damit niemand das Falsche liest.
@@ -3175,7 +3184,7 @@ function ConvertTo-Zeitplan([hashtable]$Auftrag, [string]$Konto, $Letzter, [stri
         ActiveDirectory = $Auftrag.ActiveDirectory -ne $false; Gruppenrichtlinien = [bool]$Auftrag.Gruppenrichtlinien
         Systeme = @(foreach ($s in $Auftrag.Systeme) { [ordered]@{ Name = $(if ($s.Adresse) { $s.Adresse } else { $s.Name }); Rolle = $s.Rolle; Bestaetigt = [bool]$s.Bestaetigt } }) }
     if ($Eingerichtet) { $d.Eingerichtet = $Eingerichtet }
-    if ($Letzter) { $d.Letzter = [ordered]@{ Beginn = $Letzter.Beginn.ToString('yyyy-MM-ddTHH:mm:ss'); Erfolg = $Letzter.Erfolg; Text = $Letzter.Text } }
+    if ($Letzter) { $d.Letzter = [ordered]@{ Beginn = $Letzter.Beginn.ToString('yyyy-MM-ddTHH:mm:ss', $script:Fest); Erfolg = $Letzter.Erfolg; Text = $Letzter.Text } }
     ConvertTo-Json -InputObject $d -Depth 4
 }
 
@@ -3186,7 +3195,7 @@ function Set-Aufgabe([string[]]$Tage, [string]$Uhrzeit, [string]$Konto, [string]
     $aktion = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument $argumente -ErrorAction Stop
     $ausloeser = New-ScheduledTaskTrigger -Weekly -DaysOfWeek @($script:Wochentage | Where-Object { $Tage -contains $_.Kurz } | ForEach-Object { $_.Englisch }) -At $Uhrzeit -ErrorAction Stop
     # Ohne Zeitzone gilt die Uhr des Servers, auch nach der Zeitumstellung
-    $ausloeser.StartBoundary = "$((Get-Date).ToString('yyyy-MM-dd'))T${Uhrzeit}:00"
+    $ausloeser.StartBoundary = "$((Get-Date).ToString('yyyy-MM-dd', $script:Fest))T${Uhrzeit}:00"
     $wer = $Konto; $art = 'Password'; if (-not $Konto) { $wer = "$env:USERDOMAIN\$env:USERNAME"; $art = 'Interactive' }
     $prinzipal = New-ScheduledTaskPrincipal -UserId $wer -LogonType $art -RunLevel Highest -ErrorAction Stop
     $regeln = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ErrorAction Stop
@@ -3281,11 +3290,14 @@ function Get-Laufergebnis([hashtable]$Auftrag, $Paket) {
     if ($Paket.Abgebrochen) { return @{ Erfolg = $false; Text = "$($Paket.Meldung)" } }
     $bereiche = @(Get-Leseliste $Auftrag.Modus $Auftrag | Where-Object { -not $_.Ziel }); $fehlt = @($bereiche | Where-Object { (Get-Zusammenfassung $Paket.Bereiche $_.Bereich).Status -eq 'Nicht gelesen' } | ForEach-Object { $_.Titel })
     $ohne = ''; if ($fehlt.Count) { $ohne = "Ohne Ergebnis: $($fehlt -join ', ')." }
+    $teil = @($bereiche | Where-Object { (Get-Zusammenfassung $Paket.Bereiche $_.Bereich).Status -eq 'Teilweise gelesen' } | ForEach-Object { $_.Titel }); if ($teil.Count) { $ohne = "$ohne Mit Lücken: $($teil -join ', ').".Trim() }
     $r = @{ Erfolg = $fehlt.Count -lt $bereiche.Count; Text = "$ohne $((Get-Abschluss $Auftrag $Paket.Bereiche).Satz)".Trim() }
     if (Test-Zentral $Auftrag) {
         $r.Erfolg = $true
         $alle = @($script:Ziele | Where-Object { $_.Stand -ne 'Übersprungen' }); $n = @($alle | Where-Object { $_.Stand -in 'Gelesen', 'Teilweise gelesen' }).Count
-        $r.Text = "$n von $(Get-Systemtext $alle.Count) gelesen."; if ($n -lt $alle.Count) { $r.Text += " Nicht gelesen: $($alle.Count - $n). Die Gründe stehen im Testbericht." }
+        $luecken = @($alle | Where-Object { $_.Stand -eq 'Teilweise gelesen' }).Count
+        $r.Text = "$n von $(Get-Systemtext $alle.Count) gelesen$(if ($luecken) { ", davon $luecken mit Lücken" })."; if ($n -lt $alle.Count) { $r.Text += " Nicht gelesen: $($alle.Count - $n)." }
+        if ($luecken -or $n -lt $alle.Count) { $r.Text += ' Die Gründe stehen im Testbericht.' }
         if ($ohne) { $r.Text += " $ohne" }
         if ($alle.Count -and -not $n) { $r.Erfolg = $false }
     }
@@ -3297,6 +3309,8 @@ function Get-Laufergebnis([hashtable]$Auftrag, $Paket) {
 function Start-Geplant([string]$Ordner) {
     $plan = Read-Zeitplan $Ordner; if (-not $plan -or $plan.Fehler) { return 1 }
     $beginn = Get-Date
+    # Ein Dienstkonto bekommt diese Angabe beim Start durch die Aufgabenplanung vielleicht nicht. Gilt nur für diesen Lauf.
+    if (-not $env:USERDNSDOMAIN) { try { $c = Get-CimInstance -ClassName Win32_ComputerSystem; if ($c.PartOfDomain) { $env:USERDNSDOMAIN = "$($c.Domain)" } } catch { $null = $_ } }
     try {
         $fehler = ''; if ($plan.Eingerichtet) { $s = Get-Ordnerschutz $Ordner @((Get-EigeneSid), $plan.Eingerichtet); if ($s.Offen) { $fehler = "Nichts gelesen, weil der Ordner nicht mehr geschützt ist. $($s.Fehler)" } }
         if (-not $fehler) { $fehler = Get-Auftragsfehler $plan.Auftrag }
@@ -3313,7 +3327,7 @@ function Start-Geplant([string]$Ordner) {
 }
 
 function Get-Tagname([datetime]$Zeit) { ($script:Wochentage | Where-Object { $_.Englisch -eq "$($Zeit.DayOfWeek)" }).Lang }
-function Get-Zeittext([datetime]$Zeit) { "$(Get-Tagname $Zeit), $($Zeit.ToString('dd\.MM\.yyyy, HH\:mm'))" }
+function Get-Zeittext([datetime]$Zeit) { "$(Get-Tagname $Zeit), $($Zeit.ToString('dd\.MM\.yyyy, HH\:mm', $script:Fest))" }
 
 # Startet die Aufgabe gar nicht, steht in der Datei noch das alte Ergebnis. Darum zählt zuerst, was Windows meldet.
 function Get-Letzterlauf([hashtable]$Zeitplan) {
@@ -3321,7 +3335,7 @@ function Get-Letzterlauf([hashtable]$Zeitplan) {
     $l = $Zeitplan.Plan.Letzter; $start = $Zeitplan.LetzterStart
     if (-not $l -and -not $start) { return @{ Art = 'nie'; Titel = 'Noch keiner'; Text = 'Ob die Rechte des Kontos reichen, zeigt «Jetzt einmal laufen lassen».' } }
     # 0 und 1 meldet der Sammler selbst, 267011 heisst noch nie gelaufen
-    if ($l -and $Zeitplan.Code -in 0, 1, 267009, 267011 -and (-not $start -or ($start - $l.Beginn).TotalSeconds -le 120)) { return @{ Art = $(if ($l.Erfolg) { 'gut' } else { 'schlecht' }); Titel = Get-Zeittext $l.Beginn; Text = $l.Text; Luecken = $l.Erfolg -and $l.Text -match 'Nicht gelesen:|Ohne Ergebnis:' } }
+    if ($l -and $Zeitplan.Code -in 0, 1, 267009, 267011 -and (-not $start -or ($start - $l.Beginn).TotalSeconds -le 120)) { return @{ Art = $(if ($l.Erfolg) { 'gut' } else { 'schlecht' }); Titel = Get-Zeittext $l.Beginn; Text = $l.Text; Luecken = $l.Erfolg -and $l.Text -match 'Nicht gelesen:|Ohne Ergebnis:|mit Lücken' } }
     if (-not $start) { $start = $l.Beginn }
     $text = switch ($Zeitplan.Code) {
         { -not $Zeitplan.Konto -and $_ -in 2147943645, 2147946720 } { 'Das Konto war zur gewählten Zeit auf diesem Server nicht angemeldet.'; break }
@@ -4569,7 +4583,7 @@ function Start-AlsAdministrator([hashtable]$Auftrag) {
     $argumente += " -File `"$script:Skript`" -Modus $($Auftrag.Modus) -Tage $($Auftrag.Tage)"
     if ($Auftrag.Worker.Count) { $argumente += " -Worker $($Auftrag.Worker -join ',')" }
     $verwaltung = $Auftrag.Modus -eq 'Verwaltungsserver'
-    if ($verwaltung -and $Auftrag.Systeme.Count) { $argumente += " -Systeme $(@($Auftrag.Systeme | ForEach-Object { $_.Name }) -join ',')" }
+    if ($verwaltung -and $Auftrag.Systeme.Count) { $argumente += " -Systeme $(@($Auftrag.Systeme | ForEach-Object { "$(if ($_.Adresse) { $_.Adresse } else { $_.Name })$(if ($_.Bestaetigt) { ":$(if ($_.Rolle -eq 'Worker') { 'Worker' } else { 'Server' })" })" }) -join ',')" }
     if ($verwaltung -and $Auftrag.Dieser) { $argumente += ' -DieserServer' }
     if ($verwaltung -and $Auftrag.DeliveryController) { $argumente += " -DeliveryController $($Auftrag.DeliveryController)" }
     if ($verwaltung -and $Auftrag.Containerfreigabe) { $argumente += " -Containerfreigabe `"$($Auftrag.Containerfreigabe)`"" }
@@ -4671,7 +4685,7 @@ elseif ($Modus -eq 'Vorab') { Read-Vorabziel $Vermutung }
 elseif ($Geplant) { exit (Start-Geplant $PSScriptRoot) }
 elseif ($MyInvocation.InvocationName -ne '.') {
     if (-not $Modus -and ($Systeme -or $SystemeSuchen -or $DieserServer)) { $Modus = 'Verwaltungsserver' }
-    $auftrag = @{ Modus = $Modus; Systeme = @(Get-Handsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Dieser = [bool]$DieserServer; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
+    $auftrag = @{ Modus = $Modus; Systeme = @(Get-Startsysteme $Systeme); SystemeSuchen = [bool]$SystemeSuchen; Dieser = [bool]$DieserServer; Tage = $Tage; Worker = @(Get-Workerliste $Worker); Zielordner = $Zielordner
         DeliveryController = Get-Angabe $DeliveryController; Containerfreigabe = Get-Angabe $Containerfreigabe
         ActiveDirectory = $(if ($OhneActiveDirectory) { $false }); Gruppenrichtlinien = $(if ($Gruppenrichtlinien) { $true }); Vorab = [bool]$VorabPruefen }
     Start-Sammler (Get-MitKontrolle $auftrag $PSScriptRoot $OhneAuftrag) $Textmodus

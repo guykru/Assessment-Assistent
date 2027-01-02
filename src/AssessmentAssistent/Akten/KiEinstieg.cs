@@ -19,7 +19,7 @@ public sealed class KiEinstieg(Datenbank db)
         {
             var (e, moeglich) = (b.Ergebnis, Angaben.Moeglich(b.Ergebnis));
             var vorkommen = moeglich ? e.Vorkommen ?? [] : [];
-            return new KiBefund(e.Regel.Id, b.Titel, e.Regel.Schwere, e.Status, vorkommen.Sum(x => x.Anzahl), vorkommen.Select(x => x.System).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+            return new KiBefund(e.Regel.Id, b.Titel, e.Regel.Schwere, e.Status, Ereignisse.Summe(vorkommen.Select(x => x.Anzahl)), vorkommen.Select(x => x.System).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 e.Regel.NurServer, moeglich, b.Akzeptiert, analysen.TryGetValue(e.Regel.Id, out var am) ? am : null);
         }).OrderBy(b => !b.Moeglich).ThenBy(b => b.Akzeptiert).ThenBy(b => b.Schwere).ThenByDescending(b => b.Anzahl).ThenBy(b => b.RegelId, StringComparer.Ordinal)];
     });

@@ -3,6 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using AssessmentAssistent.Regeln;
 
 namespace AssessmentAssistent.Import;
@@ -164,15 +165,21 @@ public static class SammlerZip
     {
         if (!dateien.TryGetValue(pfad, out var bytes)) throw NichtLesbar(pfad);
         var json = Auswerten(pfad, () => Json(bytes));
-        return ZuLang(bytes) ? throw new Abgelehnt(400, $"Die Datei {pfad} im ZIP enthält einen ungewöhnlich langen Wert. {NichtImportiert}") : json;
+        return Auswerten(pfad, () => ZuLang(bytes)) ? throw new Abgelehnt(400, $"Die Datei {pfad} im ZIP enthält einen ungewöhnlich langen Wert. {NichtImportiert}") : json;
     }
 
+    /// <summary>Wirft bei einem Text, der kein gültiges Unicode ist.</summary>
     private static bool ZuLang(byte[] bytes)
     {
         var inhalt = bytes.AsSpan();
         if (inhalt.StartsWith(Encoding.UTF8.Preamble)) inhalt = inhalt[Encoding.UTF8.Preamble.Length..];
         var leser = new Utf8JsonReader(inhalt);
-        while (leser.Read()) if (leser.ValueSpan.Length > LaengsterWert) return true;
+        while (leser.Read())
+        {
+            if (leser.ValueSpan.Length > LaengsterWert) return true;
+            // Ein halbes Zeichen fiele sonst erst beim Bewerten auf, ohne verständlichen Grund
+            if (leser.TokenType is JsonTokenType.String or JsonTokenType.PropertyName && (leser.ValueIsEscaped || !Utf8.IsValid(leser.ValueSpan))) _ = leser.GetString();
+        }
         return false;
     }
 

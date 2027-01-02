@@ -334,6 +334,9 @@ $neu = @(Get-Abfragen | Select-Object -Skip $vorher)
 Pruefe 'Weiterer Worker: jede Abfrage geht an diesen Worker' ($e.Status -eq 'gelesen' -and $e.Daten.LetzterStart -and @($neu | Where-Object { $_.Computer -ne 'CTX-W002' }).Count -eq 0)
 Pruefe 'Weiterer Worker: Dateien der Add-ins werden nicht am eigenen System gesucht' (@($e.Daten.Addins).Count -eq 0 -and @($e.Daten.Gruppen | Where-Object { $_.Datei -eq 'beispiel-addin.dll' }).Count -gt 0)
 Pruefe 'Höchstens 30 Tage in jeder Abfrage' (@($neu | Where-Object { $_.XPath -match '<= (\d+)' -and [long]$Matches[1] -gt 2592000000 }).Count -eq 0)
+Set-Kultur 'th-TH'; $d = [datetime]'2027-01-02T10:00:00'
+Pruefe 'Datum folgt nicht dem Kalender von Windows' ((Get-Einfach $d) -eq '2027-01-02T10:00:00' -and (Get-Zeittext $d) -match '02\.01\.2027' -and (ConvertTo-Zeitplan @{ Tage = 14; Systeme = @() } '' @{ Beginn = $d; Erfolg = $true; Text = 'x' }) -match '2027-01-02T')
+Pruefe 'Jedes Datum als Text nennt die feste Kultur' (-not @(Get-Content -LiteralPath (Join-Path $PSScriptRoot '../Sammler.ps1') -Encoding UTF8 | Where-Object { $_ -match "ToString\('[^']*(yyyy|HHmm)[^']*'\)" }).Count)
 Set-Lage; Set-Kultur 'en-US'
 
 # --- Zustand des Systems ---
@@ -1139,8 +1142,10 @@ $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Gruppenrichtli
 Pruefe 'Textmodus: fehlendes System steht mit Grund im Ergebnis' ($t -match '\[Nicht gelesen\] WEG01, Name nicht gefunden' -and $t -match 'Fertig\. Eine Angabe fehlt\.' -and $t -match '1 von 2 Systemen gelesen')
 $a = Auftrag 'Worker'; $a.Systeme = @(Get-Handsysteme 'FILES01'); Set-Lage @{ Antworten = @('J') }; Start-Sammler $a $true; $t = Get-Ausgabe
 Pruefe 'Andere Systeme nur im Modus «Verwaltungsserver»' ($t -match 'nur im Modus «Verwaltungsserver»' -and (Dateien $a) -eq 0)
-$null = Get-Prozesse; Start-AlsAdministrator @{ Modus = 'Verwaltungsserver'; Tage = 7; Worker = @(); Zielordner = $a.Zielordner; Systeme = @((Sys 'FILES01'), (Sys 'ctx-w002.geheim.test')) }
-Pruefe 'Neustart als Administrator behält Systeme und Tage' (@(Get-Prozesse)[0].Argumente -match '-Tage 7 -Systeme FILES01,ctx-w002\.geheim\.test ')
+$null = Get-Prozesse; Start-AlsAdministrator @{ Modus = 'Verwaltungsserver'; Tage = 7; Worker = @(); Zielordner = $a.Zielordner; Systeme = @((Sys 'FILES01'), (Sys 'ctx-w002.geheim.test' 'Worker'), (Sys 'neu01' 'Server' $false)) }
+Pruefe 'Neustart als Administrator behält Systeme, Rollen und Tage' (@(Get-Prozesse)[0].Argumente -cmatch '-Tage 7 -Systeme FILES01:Server,ctx-w002\.geheim\.test:Worker,neu01 ')
+$s = @(Get-Startsysteme 'FILES01:Server,ctx-w002.geheim.test:Worker,neu01,fe80::1')
+Pruefe 'Neustart als Administrator: ein Worker bleibt ein Worker' ((@($s | ForEach-Object { "$($_.Name)|$($_.Adresse)|$($_.Rolle)|$($_.Bestaetigt)" }) -join ' ') -ceq 'FILES01|FILES01|Server|True ctx-w002.geheim.test|ctx-w002.geheim.test|Worker|True neu01|neu01|Server|False fe80::1|fe80::1|Server|False')
 $a = Auftrag 'Verwaltungsserver'; $a.ActiveDirectory = $false; $a.Gruppenrichtlinien = $false; $a.Systeme = @(); $a.Dieser = $true; Set-Lage @{ Antworten = @('', '', 'J') }; Show-Text $a; $t = Get-Ausgabe
 Pruefe 'Textmodus mit -DieserServer: Liste und Stand' ($t -match 'Dieser Server: Defender, Versionen, Zustand, Zertifikate, Absicherung und Ereignisse' -and $t -match 'Das wird auf CTX-W001 gelesen' -and $t -match '\[Gelesen\] CTX-W001, 6 von 6 Bereichen' -and $t -match '1 von 1 System gelesen' -and $t -notmatch 'Sicherheitsteam|mit -DieserServer starten' -and (Dateien $a) -eq 2)
 $null = Get-Prozesse; Start-AlsAdministrator $a; Pruefe 'Neustart als Administrator behält «Dieser Server»' (@(Get-Prozesse)[0].Argumente -match ' -DieserServer ')

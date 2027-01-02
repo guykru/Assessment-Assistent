@@ -25,13 +25,19 @@ async function seiteBefunde(frage, id) {
 
   // Die Suche bleibt stehen, der Rest zeichnet sich beim Tippen neu
   let warte;
+  const suchen = () => {
+    ersetzeAdresse(adresse(befundfilter(ort().frage, b), { suche: suche.value.trim(), befund: '', aufgabe: '' }));
+    zeichne(ort().frage);
+  };
   const suche = h('input', { type: 'search', placeholder: 'Suchen', 'aria-label': 'Suchen in Befunden und Systemen', value: frage.get('suche') ?? '', input: () => {
     clearTimeout(warte);
-    warte = setTimeout(() => {
-      if (!suche.isConnected || ungespeichert()) return;
-      ersetzeAdresse(adresse(befundfilter(ort().frage, b), { suche: suche.value.trim(), befund: '', aufgabe: '' }));
-      zeichne(ort().frage);
-    }, 200);
+    if (ungespeichert()) {
+      // Bis zur Antwort zeigt das Feld, was gilt
+      const wort = suche.value;
+      suche.value = ort().frage.get('suche') ?? '';
+      return mitRueckfrage(() => { suche.value = wort; suchen(); suche.focus(); });
+    }
+    warte = setTimeout(() => { if (suche.isConnected && !ungespeichert()) suchen(); }, 200);
   } });
 
   function zeichne(gefragt) {
@@ -65,7 +71,11 @@ const umschalter = ({ status, einzeln }, gruppiert, liste) => GRUPPEN[status] &&
   h('a', { href: gruppiert, 'aria-current': !einzeln && 'true' }, GRUPPEN[status]), h('a', { href: liste, 'aria-current': einzeln && 'true' }, 'Einzeln'));
 
 function filterfelder(f, ziel, b) {
-  const feld = (text, name, werte) => h('label', { class: `neben${f[name] ? ' gesetzt' : ''}` }, text, h('select', { 'aria-label': text, change: e => gehe(ziel({ [name]: e.target.value })) },
+  const feld = (text, name, werte) => h('label', { class: `neben${f[name] ? ' gesetzt' : ''}` }, text, h('select', { 'aria-label': text, change: e => {
+      const wahl = e.target.value;
+      if (ungespeichert()) e.target.value = f[name]; // Bis zur Antwort zeigt das Feld, was gilt
+      gehe(ziel({ [name]: wahl }));
+    } },
     h('option', { value: '' }, 'alle'), werte.map(([w, t]) => h('option', { value: w, selected: w === f[name] }, t))));
   const bereiche = [...new Set([...Object.keys(BEREICH), ...Object.keys(b.zahlen)])].filter(n => b.zahlen[n]).map(n => [n, BEREICH[n] ?? n]);
   const systeme = [...new Set([...b.befunde.filter(mitSystemen).flatMap(x => x.einzeln.map(e => e.system)), f.system].filter(Boolean))].sort((a, c) => a.localeCompare(c, 'de-CH', { numeric: true }));

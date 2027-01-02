@@ -66,6 +66,15 @@ public sealed class SammlerZipTests
     public void Pfade_mit_Rueckstrich() => Assert.Equal(1, Wert(Lies(Worker().MitRueckstrich()).Systeme[0]));
 
     /// <summary>Kein Wert des Sammlers ist so lang. Ein einzelner legte sonst Befunde und Berichte lahm.</summary>
+    [Theory]
+    [InlineData("""{"Name":"Beispiel \ud83d"}""")]
+    [InlineData("""{"a\ud83d":1}""")]
+    public void Halbes_Zeichen_wird_mit_Datei_genannt(string inhalt) =>
+        Assert.Contains("systeme/W1/version.json im ZIP ist nicht lesbar", Assert.Throws<Abgelehnt>(() => Lies(new ZipBauer().Bereich("W1", "version", inhalt))).Message);
+
+    [Fact]
+    public void Ganzes_Zeichen_mit_zwei_Haelften_ist_lesbar() => Lies(new ZipBauer().Bereich("W1", "version", """{"Name":"\ud83d\ude00 ü"}"""));
+
     [Fact]
     public void Ungewoehnlich_langer_Wert_wird_abgelehnt()
     {

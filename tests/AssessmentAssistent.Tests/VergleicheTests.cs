@@ -73,6 +73,40 @@ public sealed class AssessmentvergleichTests
         Assert.Equal((Vergleichsstand.Behoben, "weicht ab", "erfüllt", ""), (z.Stand, z.Damals, z.Heute, z.Hinweis));
     }
 
+    [Theory]
+    [InlineData("-MGMT1:a.example", "+MGMT2:A.EXAMPLE", Vergleichsstand.Behoben, "")]
+    [InlineData("+MGMT1:a.example -MGMT2:b.example", "+MGMT1:a.example", Vergleichsstand.NichtVergleichbar, "Eine damals betroffene Domäne ist heute nicht gelesen")]
+    [InlineData("-MGMT1:a.example -MGMT2:b.example", "+MGMT1:c.example", Vergleichsstand.NichtVergleichbar, "2 damals betroffene Domänen sind heute nicht gelesen")]
+    [InlineData("+MGMT1:a.example", "+MGMT1:a.example -MGMT2:b.example", Vergleichsstand.NichtVergleichbar, "Eine heute betroffene Domäne war damals nicht gelesen")]
+    [InlineData("+MGMT1:a.example", "-MGMT1:a.example -MGMT2:b.example", Vergleichsstand.Neu, "")]
+    [InlineData("+MGMT1:a.example -MGMT2", "+MGMT1:a.example", Vergleichsstand.Behoben, "")] // Bewertung von früher
+    public void Behoben_nur_wenn_dieselbe_Domaene_gelesen_ist(string damals, string heute, Vergleichsstand stand, string grund)
+    {
+        var r = Regel("AD-001", "ad");
+        var z = Zeile(MitVerzeichnis(B(r, damals.Split(' '))), MitVerzeichnis(B(r, heute.Split(' '))));
+        Assert.Equal((stand, grund), (z.Stand, z.Grund));
+    }
+
+    [Fact]
+    public void Ein_anderer_Mandant_hat_nichts_behoben()
+    {
+        var r = Regel("ENT-001", "entra");
+        var z = Zeile(MitVerzeichnis(B(r, "-Mandant:eins")), MitVerzeichnis(B(r, "+Mandant:zwei")));
+        Assert.Equal((Vergleichsstand.NichtVergleichbar, "Damals und heute sind verschiedene Mandanten gelesen"), (z.Stand, z.Grund));
+    }
+
+    private static Befund MitVerzeichnis(Befund b) => b with { Ergebnis = b.Ergebnis with { Einzeln = [.. b.Ergebnis.Einzeln.Select(e => e.System.Split(':') is [var s, var v] ? e with { System = s, Verzeichnis = v } : e)] } };
+
+    [Fact]
+    public void Der_Bewerter_nennt_Domaene_und_Mandant()
+    {
+        static JsonElement J(string s) => JsonDocument.Parse(s).RootElement.Clone();
+        static SystemDaten S(string name, string modus, string bereich, string json) => new(name, modus, new Dictionary<string, Bereichsstand> { [bereich] = new(Bereichsstand.Gelesen, "", []) }, new Dictionary<string, JsonElement> { [bereich] = J(json) });
+        var satz = new Regelsatz("1", [Regel("AD-001", "ad") with { GiltFuer = ["verwaltungsserver"] }, Regel("ENT-001", "entra") with { GiltFuer = ["entra-id"] }, Regel("DEF-001")], []);
+        var e = Bewerter.Bewerte(satz, [S("MGMT1", "Verwaltungsserver", "ad", """{"Domaene":"a.example","R":1}"""), S("Mandant", "EntraId", "entra", """{"MandantId":"eins","R":1}"""), S("W1", "Worker", "defender", """{"R":1}""")], new());
+        Assert.Equal(["a.example", "eins", null], e.Select(x => Assert.Single(x.Einzeln).Verzeichnis));
+    }
+
     [Fact]
     public void Regel_gab_es_nicht_oder_gibt_es_nicht_mehr()
     {

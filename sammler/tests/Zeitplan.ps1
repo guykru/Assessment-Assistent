@@ -109,7 +109,7 @@ Set-Content -LiteralPath (Join-Path $o 'kontrolle.json') -Value '{"Format":1,"Er
 $null = Get-Auftraege; $l = Plan-Lauf $o @{ Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' } } }; $jobs = @((Get-Auftraege).Liste | ForEach-Object { $_.Kurz })
 Pruefe "Zeitplan: Lauf schreibt ZIP und Testbericht ohne Frage ($($l.Code), $($l.Zip), $($l.Alle), $($l.Text))" ($l.Code -eq 0 -and $l.Anzahl -eq 1 -and $l.Zip -eq 1 -and $l.Alle -eq 5 -and -not $l.Text)
 Pruefe "Zeitplan: kontrolle.json zählt nicht ($($jobs -join ','))" ($jobs -contains 'CTX-W002' -and $jobs -notcontains 'ANDERS01')
-Pruefe "Zeitplan: Ergebnis steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^1 von 2 Systemen gelesen\. Nicht gelesen: 1\.' -and $l.Plan.Letzter.Beginn -ge $vorher.AddSeconds(-1) -and $l.Plan.Auftrag.Systeme.Count -eq 2)
+Pruefe "Zeitplan: Ergebnis steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^1 von 2 Systemen gelesen(, davon 1 mit Lücken)?\. Nicht gelesen: 1\.' -and $l.Plan.Letzter.Beginn -ge $vorher.AddSeconds(-1) -and $l.Plan.Auftrag.Systeme.Count -eq 2)
 $l = Plan-Lauf $o @{ Ziele = @{ 'FILES01' = @{ Fehler = 'CannotConnect,x' }; 'CTX-W002' = @{ Fehler = 'CannotConnect,x' } } }
 Pruefe "Zeitplan: kein einziges System gelesen ist kein Erfolg ($($l.Code), $($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and -not $l.Plan.Letzter.Erfolg -and $l.Plan.Letzter.Text -match '^0 von 2')
 $n = @(Get-ChildItem -LiteralPath $o -Filter '*.zip').Count; $null = Get-Auftraege; $l = Plan-Lauf $o @{ Rechte = @{ (Join-Path $o 'Sammler.ps1') = "$nur(A;;0x1301bf;;;BU)" } }
@@ -125,6 +125,8 @@ function Start-Lesen { Remove-Zeitplandatei $o; @{ Abgebrochen = $false; Zip = '
 Pruefe 'Zeitplan: während des Laufs entfernt, die Datei kommt nicht wieder' (-not (Test-Path -LiteralPath (Plan-Datei $o)))
 $null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; function Start-Lesen { throw 'GEHEIM' }; $l = Plan-Lauf $o
 Pruefe "Zeitplan: ein Abbruch mit Fehler steht in der Datei ($($l.Plan.Letzter.Text))" ($l.Code -eq 1 -and $l.Plan.Letzter.Text -and $l.Plan.Letzter.Text -notmatch 'GEHEIM')
+$dns = $env:USERDNSDOMAIN; $env:USERDNSDOMAIN = ''; function Start-Lesen { throw "x" }; $null = Save-Zeitplan (Plan-Auftrag) @('Mo') '20:00' '' $o; $null = Plan-Lauf $o
+Pruefe "Zeitplan: ohne Domäne in der Umgebung gilt die des Servers ($env:USERDNSDOMAIN)" ($env:USERDNSDOMAIN -eq 'geheim.test'); $env:USERDNSDOMAIN = $dns
 Set-Item -Path function:Start-Lesen -Value $lesen
 
 $ohne = Plan-Auftrag @{ Systeme = @(); DeliveryController = 'ddc01' }
@@ -134,6 +136,9 @@ $e = Get-Laufergebnis $ohne (Teilpaket 'nicht gelesen' 'gelesen'); Pruefe "Zeitp
 $e = Get-Laufergebnis $ohne (Teilpaket 'gelesen' 'gelesen'); Pruefe "Zeitplan: alles gelesen ($($e.Text))" ($e.Erfolg -and $e.Text -notmatch 'Ohne Ergebnis')
 $script:Ziele = @(@{ Name = 'FILES01'; Stand = 'Gelesen'; Detail = '' }); $e = Get-Laufergebnis (Plan-Auftrag @{ DeliveryController = 'ddc01' }) (Teilpaket 'nicht gelesen' 'gelesen'); $script:Ziele = @()
 Pruefe "Zeitplan: Systeme gelesen, Citrix nicht, steht im Text ($($e.Text))" ($e.Erfolg -and $e.Text -match '^1 von 1 System' -and $e.Text -match 'Ohne Ergebnis: .*Citrix')
+$e = Get-Laufergebnis $ohne (Teilpaket 'teilweise' 'gelesen'); Pruefe "Zeitplan: ein Bereich mit Lücken steht im Text ($($e.Text))" ($e.Erfolg -and $e.Text -match 'Mit Lücken: .*Citrix' -and $e.Text -notmatch 'Ohne Ergebnis')
+$script:Ziele = @(@{ Name = 'A'; Stand = 'Teilweise gelesen'; Detail = '' }, @{ Name = 'B'; Stand = 'Gelesen'; Detail = '' }, @{ Name = 'C'; Stand = 'Nicht gelesen'; Detail = '' }); $e = Get-Laufergebnis (Plan-Auftrag @{ DeliveryController = 'ddc01' }) (Teilpaket 'gelesen' 'gelesen'); $script:Ziele = @()
+Pruefe "Zeitplan: Systeme mit Lücken stehen im Text ($($e.Text))" ($e.Text -eq '2 von 3 Systemen gelesen, davon 1 mit Lücken. Nicht gelesen: 1. Die Gründe stehen im Testbericht.')
 
 # --- Letzter Lauf ---
 $b = [datetime]'2027-01-11T20:00:00'
@@ -144,7 +149,7 @@ $l = Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943785 }
 Pruefe "Zeitplan: gescheiterter Start zeigt nicht den alten Erfolg ($($l.Text))" ($l.Art -eq 'schlecht' -and $l.Titel -match '^Dienstag, 12' -and $l.Text -match 'Stapelverarbeitungsauftrag')
 Pruefe 'Zeitplan: Anmeldung verweigert, unbekannter Code' ((Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943726 }).Text -match 'Anmeldung' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 1 }).Text -match 'Code 0x1\b')
 Pruefe 'Zeitplan: Mein Konto war nicht angemeldet, Fenster geschlossen' ((Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147943645 }).Text -match 'nicht angemeldet' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147946720 }).Text -match 'nicht angemeldet' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 2147946720; Konto = 'MUSTER\x$' }).Text -notmatch 'nicht angemeldet' -and (Letzter @{ LetzterStart = $b.AddDays(1); Code = 3221225786 }).Text -match 'geschlossen')
-Pruefe 'Zeitplan: Lauf mit Lücken ist erkennbar' ((Letzter @{ Plan = @{ Fehler = ''; Letzter = @{ Beginn = $b.AddSeconds(9); Erfolg = $true; Text = '8 von 9 Systemen gelesen. Nicht gelesen: 1.' } } }).Luecken -and -not (Letzter @{}).Luecken)
+Pruefe 'Zeitplan: Lauf mit Lücken ist erkennbar' ((Letzter @{ Plan = @{ Fehler = ''; Letzter = @{ Beginn = $b.AddSeconds(9); Erfolg = $true; Text = '8 von 9 Systemen gelesen. Nicht gelesen: 1.' } } }).Luecken -and (Letzter @{ Plan = @{ Fehler = ''; Letzter = @{ Beginn = $b.AddSeconds(9); Erfolg = $true; Text = '9 von 9 Systemen gelesen, davon 9 mit Lücken.' } } }).Luecken -and -not (Letzter @{}).Luecken)
 Pruefe 'Zeitplan: Code mit Fehler trotz passendem Beginn, zum Beispiel beim Neustart abgebrochen' ((Letzter @{ Code = 267014 }).Art -eq 'schlecht')
 
 Set-Item -Path function:Get-Laufwerksfehler -Value $laufwerk; Set-Lage

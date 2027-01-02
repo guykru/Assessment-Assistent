@@ -343,6 +343,16 @@ async function durchlauf(page, app) {
   await klick('Weiter bearbeiten');
   assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
   await seite('Befunde');
+  // Filter und Suche zeigen nach «Weiter bearbeiten» wieder, was gilt
+  await page.getByLabel('Schwere', { exact: true }).selectOption('Hoch');
+  await text('Änderungen verwerfen?');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Schwere', { exact: true }).inputValue(), '');
+  await page.getByLabel('Suchen in Befunden und Systemen').fill('drei');
+  await text('Änderungen verwerfen?');
+  await klick('Weiter bearbeiten');
+  assert.equal(await page.getByLabel('Suchen in Befunden und Systemen').inputValue(), '');
+  assert.equal(await page.getByLabel('Titel').inputValue(), 'Eigener Titel & mehr');
   // «Zurück» fragt ebenso
   await page.evaluate(() => history.back());
   await text('Änderungen verwerfen?');
@@ -1839,6 +1849,18 @@ async function durchlauf(page, app) {
       if (nur !== 'ki') await anleitung(page, URL, kiBild);
       if (nur !== 'anleitung') await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
       if (nur !== 'anleitung') await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
+      if (!nur) {
+        // Ein Kundenname ohne Leerzeichen bricht auf jeder Seite um. Die Daten sind die ältesten, «Vergleich» hat deshalb nichts zu vergleichen.
+        const { id } = await (await anfragen(page).post(`${URL}/api/akten`, { data: { name: 'Erfunden' + 'lang'.repeat(40) } })).json();
+        assert.ok((await anfragen(page).post(`${URL}/api/akten/${id}/import`, { headers: { 'Content-Type': 'application/octet-stream' }, data: sammlerZip({ 'CTX-W001': system }, { beginn: '2019-11-01T09:00:00' }) })).ok());
+        for (const [s, inhalt] of [['vergleich', 'Es gibt keine bewertete Akte mit älteren Daten.'], ['ki', 'Zustimmung des Kunden bestätigen']]) {
+          await page.goto(`${URL}/#/akte/${id}/${s}`);
+          await page.getByText(inhalt).first().waitFor();
+          await page.setViewportSize({ width: 400, height: 800 });
+          assert.equal(await page.evaluate(() => document.getElementById('inhalt').scrollWidth - document.getElementById('inhalt').clientWidth), 0, `${s}: langer Kundenname bricht um`);
+          await page.setViewportSize({ width: 1280, height: 800 });
+        }
+      }
     }
     catch (e) { console.error(`Offen war: ${page.url()}, «${await page.locator('h1').allInnerTexts().catch(() => '?')}»`); if (process.env.BILDER) await page.screenshot({ path: path.join(process.env.BILDER, 'fehler.png') }); throw e; }
     assert.deepEqual(fehler, []);
