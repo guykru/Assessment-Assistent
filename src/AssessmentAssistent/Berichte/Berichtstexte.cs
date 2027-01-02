@@ -91,8 +91,8 @@ public static partial class Berichtstexte
     public static IEnumerable<string> Einschraenkungen(Berichtsinhalt i) => i.Bereiche.SelectMany(b => b.Einschraenkungen.Select(e => $"{b.Name}: {e}"));
 
     /// <summary>Zeitraum der Ereignisse. Kürzere Protokolle stehen immer dabei.</summary>
-    public static string Zeitraum(Stabilitaet s) => $"{Anzahl(s.TageGewaehlt, "Tag", "Tage")} gewählt" + (s.KuerzereWorker == 0 ? ""
-        : $", {Anzahl(s.KuerzereWorker, "Worker reicht", "Worker reichen")} weniger weit zurück, am kürzesten {(s.KuerzesteTage < 1 ? "weniger als 1 Tag" : Anzahl((int)s.KuerzesteTage!.Value, "Tag", "Tage"))}");
+    public static string Zeitraum(Stabilitaet s) => $"{Anzahl(s.TageGewaehlt, "Tag", "Tage")} gewählt{(s.Verlauf is { } v ? $", {v.Text}" : "")}" + (s.KuerzereWorker == 0 ? ""
+        : $", {(s.Verlauf is null ? $"{Anzahl(s.KuerzereWorker, "Worker reicht", "Worker reichen")} weniger weit zurück, am kürzesten" : $"{s.KuerzereWorker} Worker nicht durchgehend gelesen, am wenigsten")} {(s.KuerzesteTage < 1 ? "weniger als 1 Tag" : Anzahl((int)s.KuerzesteTage!.Value, "Tag", "Tage"))}");
 
     public static string Schwelle(Schwellen s) => $"Schwelle für Ereignisse: {Vorgabetext.Schwelle(s)}{(Vorgabetext.Mindestdauer(s) is { Length: > 0 } dauer ? $", {dauer}" : "")}, Erfahrungswert fleXunite";
 

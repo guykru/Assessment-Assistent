@@ -14,7 +14,7 @@ public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTim
 public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte = null, IReadOnlyList<Ereignismuster>? Muster = null);
 
 /// <summary>Welche Protokolle eine Regel braucht und wie weit sie zurückreichen. Ein Worker, auf dem keines gelesen ist, fehlt.</summary>
-public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme);
+public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme, Abendspanne? Verlauf = null);
 
 /// <summary>Was ein System seit einem Zeitpunkt zu einer Regel meldete.</summary>
 /// <param name="Mindestens">Der Sammler nennt nur die letzten Zeitpunkte. Es können mehr sein.</param>
@@ -276,7 +276,7 @@ public static class Ereignisse
     public static Lesestand Lesestand(Ereignisbedingung b, IReadOnlyList<SystemDaten> worker) => new(
         [.. worker.Where(s => s.Daten.ContainsKey(Bereich)).SelectMany(s => b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll)).OfType<JsonElement>().Select(q => Text(q, "Protokoll"))).Where(p => p.Length > 0).Distinct().Order(StringComparer.Ordinal)],
         [.. worker.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => Kuerzestes(b, s) is not { } k ? null
-            : new Zeitraum(s.System, Zeit(k.Protokoll, "AeltesterEintrag"), Zeit(s.Daten[Bereich], "LetzterStart"), k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich]))).OfType<Zeitraum>()]);
+            : new Zeitraum(s.System, Zeit(k.Protokoll, "AeltesterEintrag"), Zeit(s.Daten[Bereich], "LetzterStart"), k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich]))).OfType<Zeitraum>()], Ereignisverlauf.Spanne(worker));
 
     /// <summary>Warnungen und Fehler, zu denen es weder eine Regel noch eine zutreffende Ausnahme gibt.</summary>
     /// <param name="worker">Worker oder Server. Für jedes System zählen die Regeln, die für es gelten.</param>

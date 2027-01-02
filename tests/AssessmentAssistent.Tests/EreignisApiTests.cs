@@ -50,6 +50,47 @@ public sealed class EreignisApiTests : IAsyncLifetime
         Assert.Empty(a.GetProperty("muster").EnumerateArray());
     }
 
+    /// <summary>Ein Lauf um 20 Uhr, dessen Protokolle am Morgen neu begannen.</summary>
+    private static byte[] Abend(int tag, int anzahl)
+    {
+        var t = new DateTime(2026, 12, tag);
+        var daten = new
+        {
+            TageGewaehlt = 14, Von = t.AddDays(-14), Bis = t.AddHours(20), LetzterStart = t.AddHours(1),
+            Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = t.AddHours(1), TageGelesen = 0.8 } },
+            Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" } },
+            Gruppen = new[] { new { Quelle = "Application Error", Id = 1000, Protokoll = "Application", Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "", Code = "", Textklasse = "", Anzahl = anzahl, Erste = t.AddHours(10), Letzte = t.AddHours(10),
+                JeStunde = new Dictionary<string, int> { [$"{t:yyyy-MM-dd}T10"] = anzahl } } },
+            Weitere = Array.Empty<object>(),
+        };
+        return new ZipBauer().Beginn($"{t.AddHours(20):s}").Bereich("CTX-W001", "ereignis", daten).Bauen();
+    }
+
+    [Fact]
+    public async Task Verlauf_zaehlt_je_Tag_und_der_Zeitraum_bewertet_neu()
+    {
+        var id = (await (await _c.PostAsJsonAsync("/api/akten", new { name = "Muster AG" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetInt64();
+        async Task Importiere(byte[] zip) => (await _c.PostAsync($"/api/akten/{id}/import?ersetzen=true", new ByteArrayContent(zip))).EnsureSuccessStatusCode();
+        await Importiere(Abend(1, 15));
+        Assert.Equal(JsonValueKind.Null, (await Hole($"akten/{id}/ereignisse")).GetProperty("verlauf").ValueKind);
+        await Importiere(Abend(13, 12));
+
+        async Task<(int Anzahl, int JeTag, int Zeitraum)> Lies()
+        {
+            var e = await Hole($"akten/{id}/ereignisse");
+            var v = e.GetProperty("verlauf");
+            return (Assert.Single(e.GetProperty("auffaellig").EnumerateArray()).GetProperty("anzahl").GetInt32(),
+                Assert.Single(v.GetProperty("zeilen").EnumerateArray()).GetProperty("jeTag").EnumerateObject().Sum(t => t.Value.GetInt32()), v.GetProperty("zeitraum").GetInt32());
+        }
+        Assert.Equal((27, 27, 14), await Lies());
+        Assert.Equal("aus 2 Abenden, 01.12. bis 13.12.2026", (await Hole($"akten/{id}/uebersicht")).GetProperty("stabilitaet").GetProperty("verlauf").GetProperty("text").GetString());
+
+        (await _c.PutAsJsonAsync($"/api/akten/{id}/zeitraum", new { tage = 7 })).EnsureSuccessStatusCode();
+        var kurz = await Hole($"akten/{id}/ereignisse");
+        Assert.Equal(12, Assert.Single(kurz.GetProperty("auffaellig").EnumerateArray()).GetProperty("anzahl").GetInt32());
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, (await _c.PutAsJsonAsync($"/api/akten/{id}/zeitraum", new { tage = 8 })).StatusCode);
+    }
+
     [Fact]
     public async Task Leere_Liste_sagt_warum()
     {

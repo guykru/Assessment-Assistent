@@ -27,7 +27,11 @@ public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList
 }
 
 /// <param name="Grund">Warum von diesem System gar nichts gelesen wurde, sonst leer.</param>
-public sealed record Importsystem(string Name, string Rolle, string Grund);
+public sealed record Importsystem(string Name, string Rolle, string Grund)
+{
+    /// <summary>Die übrigen Angaben stammen aus einem neueren Import.</summary>
+    public bool NurEreignisse { get; init; }
+}
 
 /// <param name="Systeme">Nur die noch geltenden. Was ein späterer Import ersetzt hat, gibt es nicht mehr. Geordnet nach Rolle und Name.</param>
 /// <param name="Sammler">Version des Sammlers, der das ZIP geschrieben hat. Leer, wenn das ZIP keine nennt.</param>
@@ -250,7 +254,7 @@ public sealed class Importe(Datenbank db)
             var eigene = v.Lies("SELECT 1 FROM system WHERE import_id=$1 LIMIT 1", _ => 0, id).Count > 0;
             var kontrolle = !eigene && Kopf(v, id) is { } kopf && kopf.TryGetProperty("Format", out var f) && f.ValueKind == JsonValueKind.Number && f.TryGetInt32(out var n) && n == SammlerZip.Kontrollformat;
             // Von früheren Abenden zählen nur noch die Ereignisse, das System gehört zu einem neueren Import
-            systeme.AddRange(v.Lies("SELECT DISTINCT system, art FROM abend WHERE import_id=$1", a => new Importsystem(a.GetString(0), a.GetString(1), ""), id)
+            systeme.AddRange(v.Lies("SELECT DISTINCT system, art FROM abend WHERE import_id=$1", a => new Importsystem(a.GetString(0), a.GetString(1), "") { NurEreignisse = true }, id)
                 .Where(a => !systeme.Any(s => s.Name.Equals(a.Name, StringComparison.OrdinalIgnoreCase) && Art(s.Rolle) == a.Rolle)).ToArray());
             return new Importzeile(id, r.GetString(1), [.. systeme.OrderBy(s => Array.IndexOf(Folge, s.Rolle)).ThenBy(s => s.Name, StringComparer.Ordinal)], r.Zeit(2), r.Zeit(3), Sammlerversion(v, id))
                 { Kontrolle = kontrolle, NurEreignisse = !eigene && !kontrolle };

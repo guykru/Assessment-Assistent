@@ -160,7 +160,7 @@ public static partial class Angaben
             var wann = zeiten is [{ } von, { } bis] ? von == bis ? $", am {Zeit(von)}" : $", vom {Zeit(von)} bis {Zeit(bis)}" : "";
             var benutzer = _vorkommen.Max(v => v.Benutzer);
             yield return $"{Menge(Ereignisse.Summe(_vorkommen.Select(v => v.Anzahl)), "Ereignis", "Ereignisse")} auf {_vorkommen.Select(v => v.System).Distinct().Count()} von {_systeme.Length} {Woertern}{wann}."
-                + (benutzer > 0 ? $" Je {Wort} und Programm {(benutzer == 1 ? "war 1" : $"waren bis zu {benutzer}")} Benutzer betroffen." : "");
+                + (benutzer > 0 ? $" Je {Wort} und Programm {(Ereignisverlauf.Spanne(_systeme) is not null ? $"{(benutzer == 1 ? "war" : "waren")} an einem Abend bis zu {benutzer}" : benutzer == 1 ? "war 1" : $"waren bis zu {benutzer}")} Benutzer betroffen." : "");
         }
 
         private IEnumerable<string> WasGenau()
@@ -279,7 +279,7 @@ public static partial class Angaben
                 teile.Add($"{(g.Key == 0 ? "weniger als 1 Tag" : Menge(g.Key, "Tag", "Tage"))} auf {Liste([.. g.Select(z => z.System)])}");
                 genannt += g.Count();
             }
-            yield return $"Protokolle: {string.Join("; ", teile)}.";
+            yield return $"Protokolle: {string.Join("; ", teile)}{(Ereignisverlauf.Spanne(_systeme) is { } abende ? $", zusammengezählt {abende.Text}. Dazwischen können Stunden fehlen" : "")}.";
         }
     }
 }

@@ -223,6 +223,14 @@ public sealed class VerlaufimportTests : IDisposable
         Assert.Equal(2, _importe.Alle(_id).Count);
     }
 
+    [Fact]
+    public void Vom_alten_ZIP_zaehlen_beim_ersetzten_System_nur_die_Ereignisse()
+    {
+        Importiere(Abend(1, 3, 1, "CTX-W001", "CTX-W002"));
+        Importiere(Abend(2, 4));
+        Assert.Equal([new("CTX-W001", "Worker", "") { NurEreignisse = true }, new Importsystem("CTX-W002", "Worker", "")], _importe.Alle(_id)[0].Systeme);
+    }
+
     private Ereignistage? Tage() => Ereignistage.Rechne(_akten.Hole(_id).EreignisTage, _importe.Daten(_id), new Bewertungen(_test.Db).Aktuelle(_id)!.Ergebnisse, []);
 
     [Fact]

@@ -88,6 +88,8 @@ const URL = 'http://127.0.0.1:5090';
     await bild('app-betrieb');
 
     await kunde('Test AG');
+    await system('Ereignisse');
+    await bild('app-verlauf');
     await reiter('Bericht');
     await bild('app-bericht');
     const [fenster] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Öffnen', exact: true }).click()]);

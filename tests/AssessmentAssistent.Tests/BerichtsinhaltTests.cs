@@ -530,7 +530,9 @@ public sealed class BerichtsinhaltTests : IDisposable
         BewerteMitAd(3, ["a", "b", "c"]);
         _b.Waehlen(_id, ["AD-010"]);
         Assert.NotEqual(voll, Sammle().Pruefsumme());
-        Assert.Equal(seite, (Sammle(Berichtsart.EineSeite) with { DatenVom = tag }).Pruefsumme());
+        var spaeter = Sammle(Berichtsart.EineSeite);
+        Assert.Equal(2, spaeter.Stabilitaet!.Verlauf!.Abende); // Auch das steht auf der Seite
+        Assert.Equal(seite, (spaeter with { DatenVom = tag, Stabilitaet = spaeter.Stabilitaet with { Verlauf = null } }).Pruefsumme());
     }
 
     [Fact]

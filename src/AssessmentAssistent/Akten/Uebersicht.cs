@@ -66,7 +66,9 @@ public sealed record Haeufung(string RegelId, string Text, Schwere Schwere, stri
 /// <param name="KuerzereWorker">Worker, deren Protokolle weniger weit zurückreichen als gewählt.</param>
 /// <param name="NichtPruefbar">So viele Regeln zu Ereignissen liessen sich nicht prüfen.</param>
 /// <param name="OhneAussage">Keine einzige Regel zu Ereignissen liess sich prüfen. «Nichts gefunden» wäre dann falsch.</param>
-public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen, int NichtPruefbar = 0, bool OhneAussage = false)
+/// <param name="Verlauf">Fehlt bei nur einem Abend: So behalten ältere Berichte ihre Prüfsumme.</param>
+public sealed record Stabilitaet(int Worker, int TageGewaehlt, int KuerzereWorker, double? KuerzesteTage, IReadOnlyList<Haeufung> Oben, Schwellen Schwellen, int NichtPruefbar = 0, bool OhneAussage = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Abendspanne? Verlauf = null)
 {
     /// <summary>Was neben den gefundenen Häufungen offen bleibt, sonst leer.</summary>
     public string Offen => NichtPruefbar == 0 ? "" : $"{NichtPruefbar} {(NichtPruefbar == 1 ? "Regel zu Ereignissen liess" : "Regeln zu Ereignissen liessen")} sich nicht prüfen.";
@@ -152,7 +154,7 @@ public sealed class Uebersicht(Datenbank db)
             [.. befunde.SelectMany(b => (b.Ergebnis.Auffaellig ?? []).Select(a => (b.Ergebnis.Regel, b.Titel, NenntProgramm: b.Titel == b.Ergebnis.Titel && b.Titel != b.Ergebnis.Regel.Titel, a)))
                 .OrderBy(x => x.Regel.Schwere).ThenByDescending(x => x.a.Anzahl).ThenBy(x => x.Regel.Id, StringComparer.Ordinal).Take(3)
                 .Select(x => new Haeufung(x.Regel.Id, x.a.Programm.Length > 0 && !x.NenntProgramm ? $"{x.Titel}: {x.a.Programm}" : x.Titel, x.Regel.Schwere, x.a.Modul, x.a.Anzahl, x.a.Worker))],
-            schwellen, geprueft.Count(s => s == Status.NichtPruefbar), !geprueft.Any(s => s is Status.Erfuellt or Status.Abweichend));
+            schwellen, geprueft.Count(s => s == Status.NichtPruefbar), !geprueft.Any(s => s is Status.Erfuellt or Status.Abweichend), Ereignisverlauf.Spanne(systeme.Where(s => s.Modus == "Worker")));
     }
 
     private static Kundenkarte Karte(SqliteConnection v, Akte akte)

@@ -45,12 +45,13 @@ function zeitpunkte(vor, liste, anzahl) {
     rest.length > 0 && h('details', null, h('summary', null, `${rest.length} ${rest.length === 1 ? 'weiteren' : 'weitere'} anzeigen`), rest.map(kurzzeit).join(' · ')), ohne > 0 && ` · ${ohne} ältere ohne Zeitpunkt`];
 }
 
-function vorkommenstabelle(liste, codespalte) {
+/** Über mehrere Abende ist nicht erkennbar, ob es dieselben Benutzer waren: Gezählt ist der Abend mit den meisten. */
+function vorkommenstabelle(liste, codespalte, verlauf) {
   const benutzer = liste.some(v => v.benutzer > 0);
   const spalten = ['System', 'Zuletzt', 'Erstmals', 'Anzahl', benutzer && 'Benutzer', codespalte].filter(Boolean);
   return ereignistabelle('Betroffene Systeme', spalten, liste.flatMap((v, i) => {
     const versteckt = i >= ZEILEN_SOFORT, zeiten = v.zeitpunkte?.length > 2;
-    return [{ versteckt, klasse: zeiten && 'ohne', felder: [v.system, uhrzeit(v.letztes) || '–', uhrzeit(v.erstes) || '–', v.anzahl, benutzer && (v.benutzer || '–'), codespalte && (v.code || '–')].filter(f => f !== false && f !== null) },
+    return [{ versteckt, klasse: zeiten && 'ohne', felder: [v.system, uhrzeit(v.letztes) || '–', uhrzeit(v.erstes) || '–', v.anzahl, benutzer && (v.benutzer ? (verlauf ? 'mind. ' : '') + v.benutzer : '–'), codespalte && (v.code || '–')].filter(f => f !== false && f !== null) },
       ...(zeiten ? [{ versteckt, klasse: 'zeiten', voll: zeitpunkte(v.anzahl > v.zeitpunkte.length ? 'Neuste Zeitpunkte: ' : 'Alle Zeitpunkte: ', v.zeitpunkte, v.anzahl) }] : [])];
   }));
 }
@@ -267,7 +268,7 @@ function haeufungsansicht(a, x) {
     (programm || modul) && h('p', { class: 'leise' }, [programm && `Version ${programm}`, modul && `Modul ${modul}`].filter(Boolean).join(', ')),
     dotnet > 0 && h('p', null, h('b', null, fehler.length ? `.NET-Fehler: ${fehler.join(', ')}. ` : '.NET-Fehler. '), `Bei ${dotnet} von ${anzahl(zeitpunkte, 'Absturz', 'Abstürzen')} meldete .NET innert 1 Minute einen Fehler desselben Programms (Erfahrungswert fleXunite).`),
     ALTE_CODES.includes(x.codeart) ? mustertext(muster) && h('p', null, `Muster: ${klein(mustertext(muster))} (Erfahrungswert fleXunite).`) : codeansicht(eigene, x, muster),
-    x.codeart === 'einstellung' && h('p', { class: 'leise klein' }, 'Namen von Benutzern, Laufwerken und Pfaden liest der Sammler absichtlich nicht.'), vorkommenstabelle(eigene, codes.size > 0 && (bluescreen ? 'Stoppcode' : codes.size > 1 && 'Code')), ursachen(eigene, x)];
+    x.codeart === 'einstellung' && h('p', { class: 'leise klein' }, 'Namen von Benutzern, Laufwerken und Pfaden liest der Sammler absichtlich nicht.'), vorkommenstabelle(eigene, codes.size > 0 && (bluescreen ? 'Stoppcode' : codes.size > 1 && 'Code'), x.lesestand?.verlauf), ursachen(eigene, x)];
 }
 
 function ereignisansicht(x, b) {
@@ -303,7 +304,7 @@ function ruhigeansicht(x) {
   });
   return h('div', { class: 'ereignis' }, h('p', { class: 'satz' }, h('b', null, satz)), weggelassenes(x),
     x.eingrenzung && x.vorkommen ? outlookansicht(x) : '',
-    x.vorkommen?.length > 0 && [vorkommenstabelle(x.vorkommen, x.vorkommen.some(v => v.code) && 'Code'), ursachen(x.vorkommen, x), einzelheitenFehlen(x), !ALTE_CODES.includes(x.codeart) && codeansicht(x.vorkommen, x), h('h3', null, 'Gelesene Systeme')],
+    x.vorkommen?.length > 0 && [vorkommenstabelle(x.vorkommen, x.vorkommen.some(v => v.code) && 'Code', x.lesestand?.verlauf), ursachen(x.vorkommen, x), einzelheitenFehlen(x), !ALTE_CODES.includes(x.codeart) && codeansicht(x.vorkommen, x), h('h3', null, 'Gelesene Systeme')],
     zeilen.length > 0 && ereignistabelle('Gelesene Systeme', ['System', 'Ergebnis', 'Gelesen', 'Ältester Eintrag'], zeilen), wasTun(offen, lesestand, x));
 }
 
@@ -313,7 +314,7 @@ function wasTun(offen, lesestand, x) {
   const neu = [...lesestand.values()].filter(s => s.seitStart).map(s => s.system), kurz = offen.filter(e => zuWenig(e) && !neu.includes(e.system)).map(e => e.system);
   if (!neu.length && !kurz.length) return '';
   return [h('h3', null, 'Was tun'),
-    kurz.length > 0 && h('p', null, `${aufzaehlung(kurz, 5)} später noch einmal lesen, sobald die Protokolle weiter zurückreichen.`),
+    kurz.length > 0 && h('p', null, x.lesestand?.verlauf ? `Weitere Abende von ${aufzaehlung(kurz, 5)} importieren, bis genug gelesen ist.` : `${aufzaehlung(kurz, 5)} später noch einmal lesen, sobald die Protokolle weiter zurückreichen. Werden sie vorher gelöscht: an mehreren Abenden lesen und alle ZIPs importieren.`),
     neu.length > 0 && [h('p', { class: 'absatz' }, `Die Protokolle von ${aufzaehlung(neu, 5)} beginnen mit jedem Neustart neu. Diese ${system(x)} kurz vor dem nächsten Neustart lesen.`),
       protokollanleitung()]];
 }
@@ -326,6 +327,7 @@ function ereignisangaben(x, b) {
     zeile('Ereignis', e.ereignisse.map(q => h('div', null, `ID ${q.id}, ${q.quelle}`))),
     zeile(protokolle.length === 1 ? 'Protokoll' : 'Protokolle', protokolle.length > 0 && protokolle.map(p => `«${p}»`).join(', ')),
     zeile('Auffällig', `${e.abEinem ? 'Schon ab einem Ereignis' : (x.fuerServer ? serverschwelle : schwellentext)(b.schwellen)}, Erfahrungswert fleXunite`),
+    zeile('Zusammengezählt', x.lesestand?.verlauf?.text),
     ohneTreffer(x) ? [b.schwellen.mindestensTage && zeile('Genug gelesen', `Ab ${anzahl(b.schwellen.mindestensTage, 'Tag', 'Tagen')}, Erfahrungswert fleXunite`), zeile('Schwere', `${SCHWERE[x.regel.schwere]}, falls es auftritt`)]
       : [zeile('Betroffen', betroffene(x)), voll && zeile('Gelesen', 'Ganzer gewählter Zeitraum auf allen gelesenen Systemen')],
     zeile('Lücken', x.status !== 'NichtAnwendbar' && x.grund))));

@@ -11,6 +11,12 @@ public sealed record Abend(string Beginn, JsonElement Daten);
 
 public sealed record Lesezeit(DateTime Von, DateTime Bis);
 
+/// <param name="Von">Erster Abend, der mitzählt.</param>
+public sealed record Abendspanne(int Abende, DateOnly Von, DateOnly Bis)
+{
+    public string Text => $"aus {Abende} Abenden, {Von.ToString(Von.Year == Bis.Year ? "dd.MM." : "dd.MM.yyyy", CultureInfo.InvariantCulture)} bis {Bis.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)}";
+}
+
 /// <summary>
 /// Zählt die Ereignisse mehrerer Abende zusammen. Heraus kommt dieselbe Form wie aus einem ZIP, damit Regeln und Berichte nichts davon wissen müssen.
 /// Nichts zählt doppelt: Deckt mehr als ein Abend dieselbe Stunde ab, gilt die höchste Zahl. Im Zweifel ist die Summe zu tief, nie zu hoch.
@@ -74,6 +80,13 @@ public static class Ereignisverlauf
     public static IReadOnlyList<Lesezeit> Gelesen(Abend a) => Liste(a.Daten, "Protokolle")
         .Select(p => Lesezeiten(p) is { Count: > 0 } z ? z : Zeitraum(a.Daten, p, DateTime.MinValue, Bis(a)) is { } eine ? [eine] : [])
         .MaxBy(z => z.Sum(x => (x.Bis - x.Von).TotalHours)) ?? [];
+
+    /// <summary>Über welche Abende die Zahlen dieser Systeme gehen. Leer, solange es nur einer ist.</summary>
+    public static Abendspanne? Spanne(IEnumerable<SystemDaten> systeme)
+    {
+        DateOnly[] tage = [.. systeme.Where(s => s.Daten.ContainsKey(Ereignisse.Bereich)).SelectMany(s => Abende(s.Daten[Ereignisse.Bereich])).Select(DateOnly.FromDateTime).Distinct().Order()];
+        return tage.Length < 2 ? null : new(tage.Length, tage[0], tage[^1]);
+    }
 
     /// <summary>Die Abende, aus denen zusammengezählt wurde. Leer bei einem einzelnen ZIP.</summary>
     public static IReadOnlyList<DateTime> Abende(JsonElement daten) => [.. Liste(daten, "Abende").Where(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out _)).Select(z => z.GetDateTime())];

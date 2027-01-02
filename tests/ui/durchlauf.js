@@ -1763,15 +1763,15 @@ async function durchlauf(page, app) {
   await page.getByRole('navigation', { name: 'Hauptmenü' }).getByRole('link', { name: 'Muster AG' }).click();
   await akte('Muster AG');
   await reiter('Verwalten');
-  const importe = page.getByRole('region', { name: 'Importierte Daten' }), importzeile = name => importe.getByRole('row').filter({ hasText: name });
+  const importe = page.getByRole('region', { name: 'Importierte Daten' }), importzeile = name => importe.getByRole('row').filter({ has: page.getByText(name, { exact: true }) });
   // Die erfundenen ZIP stammen vom Sammler 1.0, die App liefert einen neueren mit
   const { version: sammler } = await (await anfragen(page).get(URL + '/api/sammler')).json();
-  assert.match(await importzeile('CTX-W002').innerText(), new RegExp(`1 Worker\\s+CTX-W002\\s+1\\.0\\s+26\\.12\\.2026`));
+  assert.match(await importzeile('CTX-W002').innerText(), new RegExp(`1 Worker\\s+CTX-W002\\s+Dazu nur Ereignisse: CTX-W001\\s+1\\.0\\s+26\\.12\\.2026`));
   await importe.getByText(`Sammler ${sammler} ist verfügbar.`).waitFor();
   assert.match(await page.locator('#seitenleiste .versionen').innerText(), new RegExp(`^App \\d+\\.\\d+\\.\\d+\\s+Sammler ${sammler.replace('.', '\\.')}$`));
   await importzeile('CTX-W001').getByRole('button', { name: /^Import entfernen/ }).click();
   await importe.getByText('Import mit 1 Worker aus «Muster AG» entfernen?').waitFor();
-  await importe.getByText(/^CTX-W001 wird mit allen Daten .* Die App bewertet den Rest neu\.$/).waitFor();
+  await importe.getByText(/^CTX-W001 wird mit allen Daten .* Die App bewertet den Rest neu\. Die Ereignisse früherer Abende bleiben/).waitFor();
   await bild('import-entfernen');
   await schmal('import-entfernen');
   await klick('Abbrechen', importe);

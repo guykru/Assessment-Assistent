@@ -302,6 +302,9 @@ public sealed class EreignisseTests
     {
         static string Kurz(double tage) => AssessmentAssistent.Berichte.Berichtstexte.Zeitraum(new(3, 14, 1, tage, [], new()));
         Assert.Equal("14 Tage gewählt, 1 Worker reicht weniger weit zurück, am kürzesten weniger als 1 Tag", Kurz(0.5));
+        Assert.Equal("14 Tage gewählt, aus 14 Abenden, 30.11. bis 13.12.2026, 2 Worker nicht durchgehend gelesen, am wenigsten 11 Tage",
+            AssessmentAssistent.Berichte.Berichtstexte.Zeitraum(new(3, 14, 2, 11.2, [], new(), Verlauf: new(14, new(2026, 11, 30), new(2026, 12, 13)))));
+        Assert.Equal("aus 2 Abenden, 31.12.2026 bis 01.01.2027", new Abendspanne(2, new(2026, 12, 31), new(2027, 1, 1)).Text);
         Assert.EndsWith("am kürzesten 1 Tag", Kurz(1.0));
     }
 

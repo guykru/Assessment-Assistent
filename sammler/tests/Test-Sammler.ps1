@@ -38,6 +38,7 @@ if (-not $Eingeschraenkt) {
     $ohne = @(foreach ($d in '../LIESMICH.txt', '../../src/AssessmentAssistent/wwwroot/js/06-sammler.js') { $t = (Get-Content -LiteralPath (Join-Path $PSScriptRoot $d) -Raw -Encoding UTF8) -replace '\s+', ' '
             foreach ($wort in 'gMSA', 'Anmelden als Stapelverarbeitungsauftrag', 'zeitplan\.json', 'Aufgabenplanung', 'löscht (er|der Sammler) (nie|keine)', 'nur Administratoren') { if ($t -notmatch $wort) { "$(Split-Path $d -Leaf): $wort" } } })
     Ohne 'Zeitplan: Kurzanleitung und App nennen Konto, Recht, Ordner und alte ZIP' $ohne
+    Pruefe 'Zeitplan: Fenster und Kurzanleitung raten bei gelöschten Protokollen zum täglichen Lesen' (-not @(@('../LIESMICH.txt', '../Sammler.ps1') | Where-Object { ((Get-Content -LiteralPath (Join-Path $PSScriptRoot $_) -Raw -Encoding UTF8) -replace '\s+', ' ') -notmatch 'Werden die Protokolle jede Nacht gelöscht\? Dann täglich und kurz vor dem Löschen lesen\.' }))
     Pruefe 'Zeitplan: Kurzanleitung nennt die Befehle für den Ordner und zum Entfernen' ((Get-Content -LiteralPath (Join-Path $PSScriptRoot '../LIESMICH.txt') -Raw -Encoding UTF8) -match '(?s)icacls .+/inheritance:r.+schtasks /Delete /TN "fleXunite Sammler"')
 
     $z = Read-Quelltext 'function Start-Ziel { Invoke-Command -ComputerName x -ScriptBlock { 1 }; New-PSSessionOption -SkipCACheck; Start-Job { 1 } }'
