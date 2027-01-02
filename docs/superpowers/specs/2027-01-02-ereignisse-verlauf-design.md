@@ -1,6 +1,6 @@
 # Ereignisse über mehrere Abende: Konzept
 
-Stand: 02.01.2027 · Status: **zur Freigabe** · Ergänzt `2027-01-01-sammler-zeitplan-design.md`. Dort war der Verlauf in Abschnitt 9 ein Nicht-Ziel, das gilt mit der Freigabe nicht mehr.
+Stand: 02.01.2027 · Status: **von Guy freigegeben am 02.01.2027, Variante A, Bau mit Opus 5.6** · Ergänzt `2027-01-01-sammler-zeitplan-design.md`. Dort war der Verlauf in Abschnitt 9 ein Nicht-Ziel, das gilt mit der Freigabe nicht mehr.
 
 «bestätigt» = Guy hat entschieden. «Annahme» = gilt mit der Freigabe. «offen» = noch zu klären.
 
@@ -23,7 +23,7 @@ Beim Kunden werden die Protokolle jede Nacht gelöscht. Ein einzelnes ZIP zeigt 
 
 | Variante | Vorteil | Nachteil | Stand |
 |---|---|---|---|
-| **A. Die App sammelt die Abende in der Akte** | Der Sammler bleibt einfach. Ein fehlendes oder defektes ZIP kostet nur einen Abend | Alle ZIP müssen in die App | **empfohlen** |
+| **A. Die App sammelt die Abende in der Akte** | Der Sammler bleibt einfach. Ein fehlendes oder defektes ZIP kostet nur einen Abend | Alle ZIP müssen in die App | **bestätigt** |
 | B. Der Sammler führt den Verlauf und packt ihn in jedes ZIP | Ein ZIP genügt | Er müsste seine früheren ZIP wieder einlesen. Ein Fehler zöge sich durch alle folgenden, und die Logik läge beim Kunden | nicht empfohlen |
 | C. Zentrale Sammlung mit Windows Event Forwarding | Nichts geht verloren | Der Kunde muss Infrastruktur aufbauen und Systeme ändern | ausserhalb des Werkzeugs |
 
