@@ -131,7 +131,7 @@ public sealed class BehebungenTests : IDisposable
     {
         _b.Setze(_id, R, "a", true);
         Importiere("2026-12-05T09:00:00", ("CTX-W001", 7), ("CTX-W002", 1), ("CTX-W003", 1));
-        Assert.Single(_importe.Alle(_id));
+        Assert.Equal([true, false], _importe.Alle(_id).Select(i => i.NurEreignisse));
         Assert.Equal((1, "0,5"), (Stand().Erledigt.Count, string.Join(',', Stand().Vorher.Select(v => v.Wert))));
     }
 
@@ -175,7 +175,7 @@ public sealed class BehebungenTests : IDisposable
         _test.Fuehre(TestDatenbank.OhneKontrolle + "DROP TABLE behebung_vorher; DROP TABLE behebung_schritt; DROP TABLE behebung; PRAGMA user_version = 10");
         _test.Db.Anlegen();
         _b.Setze(_id, R, "a", true);
-        Assert.Equal((16, 1), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count));
+        Assert.Equal((17, 1), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count));
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class BehebungenTests : IDisposable
         _b.Setze(_id, R, "zuerst-dienst-1", true);
         _test.Fuehre(TestDatenbank.OhneKontrolle + "ALTER TABLE behebung_schritt DROP COLUMN weg; ALTER TABLE behebung_schritt DROP COLUMN behebt; ALTER TABLE behebung DROP COLUMN regel_sha256; ALTER TABLE behebung DROP COLUMN behoben; PRAGMA user_version = 11");
         _test.Db.Anlegen();
-        Assert.Equal((16, 2, null), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count, Stand().Behebend));
+        Assert.Equal((17, 2, null), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count, Stand().Behebend));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public sealed class BehebungenTests : IDisposable
         _test.Fuehre(TestDatenbank.OhneKontrolle + "ALTER TABLE behebung_schritt DROP COLUMN weg; PRAGMA user_version = 12");
         _test.Db.Anlegen();
         _b.Setze(_id, R, "b", true, weg: "Intune");
-        Assert.Equal((16, 2), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count));
+        Assert.Equal((17, 2), (_test.Zahl("PRAGMA user_version"), Stand().Erledigt.Count));
         Assert.Equal(new Dictionary<string, string> { ["b"] = "Intune" }, Stand().Wege);
     }
 

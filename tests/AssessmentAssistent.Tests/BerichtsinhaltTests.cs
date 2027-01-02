@@ -36,10 +36,11 @@ public sealed class BerichtsinhaltTests : IDisposable
 
     public void Dispose() => _test.Dispose();
 
-    private static object Ereignisse => new
+    private double _tageGelesen = 9;
+    private object Ereignisse => new
     {
         TageGewaehlt = 14, LetzterStart = "2026-12-24T03:10:00",
-        Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-03T08:00:00", TageGelesen = 9 } },
+        Protokolle = new[] { new { Name = "Application", Lesbar = true, Grund = "", AeltesterEintrag = "2026-11-03T08:00:00", TageGelesen = _tageGelesen } },
         Quellen = new[] { new { Quelle = "Application Error", Protokoll = "Application", Ids = new[] { 1000 }, Gelesen = true, Grund = "" }, new { Quelle = "Application Hang", Protokoll = "Application", Ids = new[] { 1002 }, Gelesen = true, Grund = "" } },
         Gruppen = new[] { new { Quelle = "Application Error", Id = 1000, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "beispiel-addin.dll", Code = "", Textklasse = "", Anzahl = 12 },
             new { Quelle = "Application Hang", Id = 1002, Stufe = "Fehler", Programm = "OUTLOOK.EXE", Modul = "", Code = "", Textklasse = "", Anzahl = 11 } },
@@ -522,6 +523,7 @@ public sealed class BerichtsinhaltTests : IDisposable
     [Fact]
     public void Eine_Seite_gilt_nur_mit_sichtbaren_Aenderungen_als_geaendert()
     {
+        _tageGelesen = 14; // Sonst brächte der zweite Abend einen gelesenen Tag dazu, und das steht auf der Seite
         BewerteMitAd(2, ["a", "b"]);
         _b.Waehlen(_id, ["AD-010"]);
         var (voll, seite, tag) = (Sammle().Pruefsumme(), Sammle(Berichtsart.EineSeite).Pruefsumme(), Sammle().DatenVom);

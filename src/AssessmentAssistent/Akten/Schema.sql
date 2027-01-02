@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS akte(
   ki_erlaubt INTEGER NOT NULL DEFAULT 0,  -- Der Kunde hat KI-Hinweisen zugestimmt
   ki_analyse_erlaubt INTEGER NOT NULL DEFAULT 0,  -- Der Kunde hat der KI-Analyse zugestimmt, unabhängig von den Hinweisen
   ki_erlaubt_am TEXT,                     -- Wann der Berater die Zustimmung bestätigt hat, leer bei älteren
-  ki_analyse_erlaubt_am TEXT);
+  ki_analyse_erlaubt_am TEXT,
+  ereignis_tage INTEGER NOT NULL DEFAULT 14);    -- So weit zurück zählen die Ereignisse mehrerer Abende
 
 CREATE TABLE IF NOT EXISTS import(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,6 +58,16 @@ CREATE TABLE IF NOT EXISTS rohdatei(
   inhalt BLOB NOT NULL);
 CREATE INDEX IF NOT EXISTS rohdatei_import ON rohdatei(import_id);
 CREATE INDEX IF NOT EXISTS rohdatei_system ON rohdatei(system_id);
+
+-- Die Ereignisse jedes Laufs, auch wenn ein neueres ZIP den Rest ersetzt hat. Hängt nicht am System: Dieses wird bei jedem Import neu angelegt.
+CREATE TABLE IF NOT EXISTS abend(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  import_id INTEGER NOT NULL REFERENCES import(id) ON DELETE CASCADE,
+  system TEXT NOT NULL,
+  art TEXT NOT NULL,                      -- Worker (auch für Server), Verwaltungsserver oder EntraId
+  beginn TEXT NOT NULL,
+  inhalt BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS abend_import ON abend(import_id);
 
 CREATE TABLE IF NOT EXISTS bewertung(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -199,4 +210,4 @@ CREATE TABLE IF NOT EXISTS applikation(
   hersteller TEXT NOT NULL,
   bekannt_seit TEXT NOT NULL);            -- nur der Tag
 
-PRAGMA user_version = 16;
+PRAGMA user_version = 17;

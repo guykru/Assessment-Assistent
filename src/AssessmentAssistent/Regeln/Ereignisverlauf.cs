@@ -27,8 +27,10 @@ public static class Ereignisverlauf
     public static DateTime Ab(DateTime neuster, int tage) => Stunde(neuster).AddHours(1).AddDays(-tage);
 
     /// <summary>Ein Protokoll an einem Abend. Ohne Lesezeit, wenn es leer oder nicht lesbar war.</summary>
+    /// <param name="Spanne">Wie weit der Abend zurückreichen kann. Dasselbe wie die Lesezeit, wenn sie bekannt ist.</param>
+    /// <param name="Beginn">Ab wann der Sammler suchte. Das gilt für Gruppen, zu denen er das erste Ereignis nicht nennt (vor 1.8).</param>
     /// <param name="Genau">Zu jedem Ereignis ist die Stunde bekannt. Ein Sammler vor 1.29 nennt nur die letzten 20 Zeitpunkte.</param>
-    private sealed record Teil(JsonElement Daten, JsonElement Stand, Lesezeit? Zeit, bool Genau, bool SeitStart);
+    private sealed record Teil(JsonElement Daten, JsonElement Stand, Lesezeit? Zeit, Lesezeit Spanne, DateTime Beginn, bool Genau, bool SeitStart);
 
     private sealed class Zaehler(JsonObject kopf)
     {
@@ -46,9 +48,11 @@ public static class Ereignisverlauf
     /// <param name="abende">Mindestens einer.</param>
     public static JsonElement Zusammen(IReadOnlyList<Abend> abende, DateTime ab, int tage)
     {
-        JsonElement[] neuste = [.. abende.OrderByDescending(a => a.Beginn, StringComparer.Ordinal).Select(a => a.Daten)];
+        Abend[] laeufe = [.. abende.OrderByDescending(a => a.Beginn, StringComparer.Ordinal)];
+        JsonElement[] neuste = [.. laeufe.Select(a => a.Daten)];
         var namen = neuste.SelectMany(d => Liste(d, "Protokolle")).Select(p => Text(p, "Name")).Distinct().ToArray();
-        var teile = namen.ToDictionary(n => n, n => Zaehlende(neuste, n, ab));
+        // Auch was zu keinem genannten Protokoll gehört, darf nicht still verschwinden
+        var teile = namen.Concat(neuste.SelectMany(d => Liste(d, "Gruppen").Concat(Liste(d, "Weitere"))).Select(g => Text(g, "Protokoll"))).Distinct().ToDictionary(n => n, n => Zaehlende(laeufe, n, ab));
 
         var ergebnis = new JsonObject
         {
@@ -101,28 +105,34 @@ public static class Ereignisverlauf
     // ---------- Auswählen ----------
 
     /// <summary>Neuste zuerst. Ein Abend ohne genaue Stunden fällt weg, wenn ein neuerer dieselbe Zeit abdeckt: Was davon doppelt ist, liesse sich nicht sagen.</summary>
-    private static List<Teil> Zaehlende(JsonElement[] neuste, string protokoll, DateTime ab)
+    private static List<Teil> Zaehlende(Abend[] neuste, string protokoll, DateTime ab)
     {
         var teile = new List<Teil>();
-        foreach (var d in neuste)
+        foreach (var a in neuste)
         {
-            if (Liste(d, "Protokolle").Where(p => Text(p, "Name") == protokoll).Select(p => (JsonElement?)p).FirstOrDefault() is not { } stand) continue;
-            var zeit = Zeitraum(d, stand, ab);
-            if (zeit is null && Zeit(d, "Bis") is { } bis && bis <= ab) continue;
-            var genau = Liste(d, "Gruppen").Concat(Liste(d, "Weitere")).Where(g => Text(g, "Protokoll") == protokoll && Zahl(g, "Anzahl") > 0).All(g => Genau(g) is not null);
-            if (!genau && teile.Any(t => Ueberschneidet(t.Zeit, zeit))) continue;
-            teile.Add(new(d, stand, zeit, genau, SeitStart(stand, d)));
+            var d = a.Daten;
+            var stand = Liste(d, "Protokolle").FirstOrDefault(p => Text(p, "Name") == protokoll);
+            JsonElement[] gruppen = [.. Liste(d, "Gruppen").Concat(Liste(d, "Weitere")).Where(g => Text(g, "Protokoll") == protokoll && Zahl(g, "Anzahl") > 0)];
+            var bis = Zeit(d, "Bis") ?? DateTime.Parse(a.Beginn, CultureInfo.InvariantCulture);
+            if (bis <= ab || (stand.ValueKind == JsonValueKind.Undefined && gruppen.Length == 0)) continue;
+            var zeit = Zeitraum(d, stand, ab, bis);
+            var genau = gruppen.All(g => Genau(g) is not null);
+            var beginn = Zeit(d, "Von") is { } von && von < bis ? von : bis.AddDays(-Math.Clamp(Zahl(d, "TageGewaehlt"), 1, HoechstensTage));
+            var spanne = zeit ?? new(beginn, bis);
+            if (!genau && teile.Any(t => Ueberschneidet(t.Spanne, spanne))) continue;
+            teile.Add(new(d, stand, zeit, spanne, beginn, genau, SeitStart(stand, d)));
         }
         return teile;
     }
 
-    private static bool Ueberschneidet(Lesezeit? a, Lesezeit? b) => a is not null && b is not null && a.Von < b.Bis && b.Von < a.Bis;
+    private static bool Ueberschneidet(Lesezeit a, Lesezeit b) => a.Von < b.Bis && b.Von < a.Bis;
 
-    private static Lesezeit? Zeitraum(JsonElement daten, JsonElement protokoll, DateTime ab)
+    private static Lesezeit? Zeitraum(JsonElement daten, JsonElement protokoll, DateTime ab, DateTime bis)
     {
-        if (!Wahr(protokoll, "Lesbar") || Zeit(protokoll, "AeltesterEintrag") is not { } von || Zeit(daten, "Bis") is not { } bis) return null;
-        // Was vor dem Start steht, stammt dann aus dem Abbild
-        foreach (var z in new[] { Zeit(daten, "Von"), Wahr(protokoll, "SeitStart") ? Zeit(daten, "LetzterStart") : null, ab }) if (z > von) von = z.Value;
+        if (!Wahr(protokoll, "Lesbar") || Zeit(protokoll, "AeltesterEintrag") is not { } von) return null;
+        // Was vor dem Start steht, stammt dann aus dem Abbild. Der Sammler rundet die Tage auf Zehntel
+        DateTime? gelesen = Feld(protokoll, "TageGelesen") is { ValueKind: JsonValueKind.Number } t && t.GetDouble() is >= 0 and < 1000 and var tage ? bis.AddDays(-tage - 0.05) : null;
+        foreach (var z in new[] { Zeit(daten, "Von"), Wahr(protokoll, "SeitStart") ? Zeit(daten, "LetzterStart") : null, gelesen, ab }) if (z > von) von = z.Value;
         return von < bis ? new(von, bis) : null;
     }
 
@@ -141,7 +151,7 @@ public static class Ereignisverlauf
         {
             ["Name"] = name, ["Lesbar"] = lesbar, ["Grund"] = kurz ?? (lesbar ? "" : teile.Select(t => Text(t.Stand, "Grund")).FirstOrDefault() ?? "Im gewählten Zeitraum nicht gelesen"),
             ["AeltesterEintrag"] = zeiten.Count > 0 ? Als(zeiten[0].Von) : null, ["TageGelesen"] = zeiten.Count > 0 ? Tage(zeiten) : null,
-            ["SeitStart"] = zeiten.Count > 0 && teile.Where(t => t.Zeit is not null).All(t => t.SeitStart),
+            ["SeitStart"] = zeiten.Count > 0 && teile.First(t => t.Zeit is not null).SeitStart, // Der neuste Stand gilt
             ["VorStart"] = teile.Select(t => Zahl(t.Stand, "VorStart")).DefaultIfEmpty().Max(),
             ["Lesezeiten"] = new JsonArray([.. zeiten.Select(z => new JsonObject { ["Von"] = Als(z.Von), ["Bis"] = Als(z.Bis) })]),
         };
@@ -175,6 +185,7 @@ public static class Ereignisverlauf
             aus["Grund"] = gelesen ? alle.Where(x => x.Gelesen).Select(x => x.Grund).FirstOrDefault(g => g.StartsWith(Abgeschnitten, StringComparison.Ordinal)) ?? alle.Where(x => x.Gelesen).Select(x => x.Grund).FirstOrDefault(g => g.Length > 0) ?? ""
                 : alle.Select(x => x.Grund).FirstOrDefault(g => g.Length > 0 && !NichtVorhanden.Contains(g)) ?? alle.Select(x => x.Grund).FirstOrDefault() ?? "Im gewählten Zeitraum nicht gelesen";
             if (gelesen) aus["TageGelesen"] = Tage(zeiten);
+            if (gelesen && alle[0] is { Gelesen: false } letzte && !NichtVorhanden.Contains(letzte.Grund)) aus["ZuletztNichtGelesen"] = letzte.Grund;
             yield return aus;
         }
     }
@@ -184,13 +195,13 @@ public static class Ereignisverlauf
         foreach (var (protokoll, liste) in teile)
         {
             var gruppen = new Dictionary<string, Zaehler>();
-            Lesezeit[] ungenau = [.. liste.Where(t => !t.Genau).Select(t => t.Zeit).OfType<Lesezeit>()];
+            Lesezeit[] ungenau = [.. liste.Where(t => !t.Genau).Select(t => t.Spanne)];
             foreach (var t in liste)
             {
                 // Diese Stunden zählt schon ein Abend, von dem nur die Summe bekannt ist
                 bool Frei(DateTime zeit) => zeit >= ab && (!t.Genau || !ungenau.Any(u => Stunde(u.Von) <= Stunde(zeit) && zeit < u.Bis));
                 foreach (var g in Liste(t.Daten, feld).Where(g => Text(g, "Protokoll") == protokoll && Zahl(g, "Anzahl") > 0).GroupBy(Schluessel))
-                    Zaehle(gruppen.TryGetValue(g.Key, out var z) ? z : gruppen[g.Key] = new(Kopf(g.First())), [.. g], t.Genau, Frei);
+                    Zaehle(gruppen.TryGetValue(g.Key, out var z) ? z : gruppen[g.Key] = new(Kopf(g.First())), [.. g], t.Beginn, Frei);
             }
             foreach (var z in gruppen.Values) if (Fertig(z) is { } fertig) yield return fertig;
         }
@@ -206,7 +217,7 @@ public static class Ereignisverlauf
         return kopf;
     }
 
-    private static void Zaehle(Zaehler z, JsonElement[] gruppen, bool genau, Func<DateTime, bool> frei)
+    private static void Zaehle(Zaehler z, JsonElement[] gruppen, DateTime beginn, Func<DateTime, bool> frei)
     {
         var stunden = new Dictionary<DateTime, int>();
         foreach (var g in gruppen)
@@ -214,11 +225,14 @@ public static class Ereignisverlauf
             var bekannt = Genau(g);
             DateTime[] punkte = [.. Zeitpunkte(g).Where(frei)];
             foreach (var (h, n) in bekannt ?? punkte.GroupBy(Stunde).ToDictionary(x => x.Key, x => x.Count())) if (frei(h)) stunden[h] = Summe([stunden.GetValueOrDefault(h), n]);
-            // Nur die Summe ist bekannt. Reicht sie vor den Zeitraum zurück, zählt bloss, was sicher darin liegt
-            if (bekannt is null && Zeit(g, "Erste") is { } erste && frei(erste) && Zahl(g, "Anzahl") - punkte.Length is > 0 and var rest)
+            // Nur die Summe ist bekannt. Reicht sie vor den Zeitraum zurück, zählt bloss, was sicher darin liegt. «Ab» ist die volle Stunde, darum eine Stunde Nachsicht
+            if (bekannt is null)
             {
-                if (Zeit(g, "Letzte") is { } am && am.Date == erste.Date) z.Ohne[erste.Date] = Summe([z.Ohne.GetValueOrDefault(erste.Date), rest]);
-                else z.OhneTag = Summe([z.OhneTag, rest]);
+                var (erste, letzte) = (Zeit(g, "Erste"), Zeit(g, "Letzte"));
+                var ganz = erste is { } von ? frei(von) : frei(beginn.AddHours(1));
+                var rest = ganz ? Zahl(g, "Anzahl") - punkte.Length : punkte.Length == 0 && letzte is { } sicher && frei(sicher) ? 1 : 0;
+                if (rest > 0 && letzte is { } am && (rest == 1 || am.Date == erste?.Date)) z.Ohne[am.Date] = Summe([z.Ohne.GetValueOrDefault(am.Date), rest]);
+                else if (rest > 0) z.OhneTag = Summe([z.OhneTag, rest]);
             }
             foreach (var p in punkte.GroupBy(p => p)) z.Zeitpunkte[p.Key] = Math.Max(z.Zeitpunkte.GetValueOrDefault(p.Key), p.Count());
             z.Benutzer = Math.Max(z.Benutzer, Zahl(g, "AnzahlBenutzer"));

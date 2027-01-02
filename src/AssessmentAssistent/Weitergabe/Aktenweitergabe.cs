@@ -39,6 +39,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         ("system", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
         ("bereich", "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)"),
         ("bereich_vorher", "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)"),
+        ("abend", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
         ("rohdatei", "import_id IN (SELECT id FROM import WHERE akte_id=$1)"),
         ("bewertung", "akte_id=$1"),
         ("ergebnis", "bewertung_id IN (SELECT id FROM bewertung WHERE akte_id=$1)"),
@@ -245,7 +246,7 @@ public sealed class Aktenweitergabe(Datenbank db)
         Verlange(v.Lies("SELECT name_schluessel FROM akte", r => r.GetString(0)).Single() == akte.Name.ToUpperInvariant());
         _ = Ausgegeben(v);
 
-        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am"), ("behebung", "begonnen"), ("behebung", "behoben"), ("behebung_schritt", "am"), ("behebung_vorher", "gelesen") })
+        foreach (var (tabelle, spalte) in new[] { ("import", "beginn"), ("import", "importiert"), ("abend", "beginn"), ("bewertung", "am"), ("ki_hinweis", "am"), ("bericht", "am"), ("ki_uebertragung", "am"), ("behebung", "begonnen"), ("behebung", "behoben"), ("behebung_schritt", "am"), ("behebung_vorher", "gelesen") })
             v.Lies($"SELECT {spalte} FROM {tabelle} WHERE {spalte} IS NOT NULL", r => r.Zeit(0));
         void Nur(string tabelle, string spalte, IEnumerable<string> erlaubt) => Verlange(!v.Lies($"SELECT DISTINCT {spalte} FROM {tabelle}", r => r.GetString(0)).Except(erlaubt).Any());
         Nur("import", "modus", SammlerZip.Modi);
@@ -254,6 +255,9 @@ public sealed class Aktenweitergabe(Datenbank db)
         Nur("bereich_vorher", "status", [Bereichsstand.Gelesen, Bereichsstand.Teilweise, Bereichsstand.NichtGelesen]);
         Verlange(v.Lies("SELECT nicht_lesbar FROM bereich_vorher", r => r.GetString(0)).All(t => OhneLuecken(JsonNode.Parse(t)) && JsonSerializer.Deserialize<string[]>(t) is not null));
         foreach (var inhalt in v.Lies("SELECT inhalt FROM bereich_vorher WHERE inhalt IS NOT NULL", r => r.GetFieldValue<byte[]>(0))) SammlerZip.Json(inhalt);
+        Nur("abend", "art", SammlerZip.Modi);
+        foreach (var inhalt in v.Lies("SELECT inhalt FROM abend", r => r.GetFieldValue<byte[]>(0))) SammlerZip.Json(inhalt);
+        Verlange(Ereignisverlauf.Zeitraeume.Contains(akte.EreignisTage));
         Nur("behebung_vorher", "rolle", SammlerZip.Rollen);
         Verlange(v.Lies("SELECT schritt FROM behebung_schritt", r => r.GetString(0)).All(Behebungen.IstSchritt));
         Verlange(!v.Lies("SELECT DISTINCT weg FROM behebung_schritt WHERE weg IS NOT NULL", r => r.GetString(0)).Except(Enum.GetNames<Anleitungen.Wegart>()).Any());

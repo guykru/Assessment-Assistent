@@ -9,8 +9,10 @@ public sealed class TestDatenbank : IDisposable
     /// <summary>Baut die Tabelle «system» so zurück, wie sie bis Stand 8 und bis Stand 6 aussah. Die KI-Analyse gab es damals noch nicht.</summary>
     public const string SystemMitRolle = Alt + "rolle TEXT, UNIQUE(import_id, name)); INSERT INTO system_alt(id, import_id, name, rolle) SELECT id, import_id, name, rolle FROM system; " + Tausch,
         SystemOhneRolle = Alt + "UNIQUE(import_id, name)); INSERT INTO system_alt(id, import_id, name) SELECT id, import_id, name FROM system; " + Tausch;
+    /// <summary>Bis Stand 16.</summary>
+    public const string OhneVerlauf = "DROP TABLE abend; ALTER TABLE akte DROP COLUMN ereignis_tage; ";
     /// <summary>Bis Stand 13.</summary>
-    public const string OhneKontrolle = "DROP TABLE bereich_vorher; ALTER TABLE bereich DROP COLUMN import_id; ALTER TABLE bereich DROP COLUMN versuch_id; ALTER TABLE bereich DROP COLUMN versuch_grund; ";
+    public const string OhneKontrolle = OhneVerlauf + "DROP TABLE bereich_vorher; ALTER TABLE bereich DROP COLUMN import_id; ALTER TABLE bereich DROP COLUMN versuch_id; ALTER TABLE bereich DROP COLUMN versuch_grund; ";
     /// <summary>Bis Stand 9.</summary>
     public const string OhneKiAnalyse = OhneKontrolle + "DROP TABLE ki_frage; DROP TABLE ki_analyse; DROP TABLE ki_uebertragung_import; DROP TABLE ki_uebertragung; ALTER TABLE akte DROP COLUMN ki_analyse_erlaubt; ALTER TABLE akte DROP COLUMN ki_erlaubt_am; ALTER TABLE akte DROP COLUMN ki_analyse_erlaubt_am; ";
     private const string Alt = OhneKiAnalyse + "PRAGMA foreign_keys=OFF; CREATE TABLE system_alt(id INTEGER PRIMARY KEY AUTOINCREMENT, import_id INTEGER NOT NULL REFERENCES import(id) ON DELETE CASCADE, name TEXT NOT NULL, ",

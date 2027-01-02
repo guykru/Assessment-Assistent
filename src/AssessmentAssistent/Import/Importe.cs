@@ -18,6 +18,12 @@ public sealed record Importergebnis(string Modus, int NeueSysteme, IReadOnlyList
 
     /// <summary>Applikationen, die bisher in keiner Akte vorkamen.</summary>
     public IReadOnlyList<string> NeueApplikationen { get; init; } = [];
+
+    /// <summary>Die Akte kennt von diesen Systemen schon einen neueren Stand. Nur die Ereignisse kamen dazu.</summary>
+    public IReadOnlyList<string> Ergaenzt { get; init; } = [];
+
+    /// <summary>Diese Systeme antworteten nicht. Ihr letzter gelesener Stand bleibt.</summary>
+    public IReadOnlyList<string> NichtErreichbar { get; init; } = [];
 }
 
 /// <param name="Grund">Warum von diesem System gar nichts gelesen wurde, sonst leer.</param>
@@ -29,14 +35,16 @@ public sealed record Importzeile(long Id, string Modus, IReadOnlyList<Importsyst
 {
     /// <summary>Las nur einzelne Bereiche. Die Systeme gehören weiter zu ihrem ersten Import.</summary>
     public bool Kontrolle { get; init; }
+
+    /// <summary>Den Rest ersetzt ein neueres ZIP, oder er wurde nie übernommen. Nur die Ereignisse zählen noch mit.</summary>
+    public bool NurEreignisse { get; init; }
 }
 
 public sealed class Importe(Datenbank db)
 {
     /// <summary>Übernimmt ein ZIP ganz oder gar nicht. Von jedem System gilt nur der zuletzt importierte Stand, als Verwaltungsserver und als Worker oder Server getrennt.</summary>
     /// <param name="satz">Bewertet im selben Schritt neu: Scheitert das, bleibt auch der alte Stand der Daten.</param>
-    /// <param name="auchAelter">Ersetzt auch einen neueren Stand. Zwischen Frage und Antwort kann ein anderes ZIP dazugekommen sein, darum gilt das nur ausdrücklich.</param>
-    public Importergebnis Importieren(long akteId, ZipInhalt zip, bool ersetzen, Regelsatz? satz = null, bool auchAelter = true) => db.Schreiben(v =>
+    public Importergebnis Importieren(long akteId, ZipInhalt zip, bool ersetzen, Regelsatz? satz = null) => db.Schreiben(v =>
     {
         var akte = Aktenablage.Hole(v, akteId);
         if (akte.Stand == Aktenstand.Abgeschlossen) throw new Abgelehnt(409, "Die Akte ist abgeschlossen. Es lässt sich nichts mehr importieren.");
@@ -45,27 +53,72 @@ public sealed class Importe(Datenbank db)
 
         if (zip.Kontrolle) return Kontrollieren(v, akte, zip, satz);
 
-        var alte = Ersetzte(v, akteId, zip);
-        string[] ersetzt = [.. alte.Select(a => a.Name).Distinct()], namen = [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];
-        // Das neuste Datum zählt: Auch ein einzelner Bereich aus einer Kontrolle ginge verloren
-        var neuster = alte.Select(a => v.Lies("SELECT MAX(COALESCE(n.beginn, i.beginn)) FROM system s JOIN import i ON i.id=s.import_id LEFT JOIN bereich b ON b.system_id=s.id LEFT JOIN import n ON n.id=b.import_id WHERE s.id=$1", r => r.Zeit(0), a.Id).Single())
-            .DefaultIfEmpty(DateTime.MinValue).Max();
-        var aelter = neuster > zip.Beginn;
-        if (alte.Count > 0 && (!ersetzen || (aelter && !auchAelter))) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt, aelter ? $"Das ZIP vom {Tag(zip.Beginn)} ist älter als der Stand vom {Tag(neuster)} in der Akte." : null);
-        foreach (var (id, _, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
-        Aufraeumen(v, akteId);
+        var vorher = Systeme(v, akteId);
+        long? Alt(SystemDaten s) => vorher.Where(a => a.Name.Equals(s.System, StringComparison.OrdinalIgnoreCase) && a.Art == Art(s.Modus)).Select(a => (long?)a.Id).FirstOrDefault();
+        // Ein älterer Abend ergänzt nur. Das neuste Datum zählt: Auch ein einzelner Bereich aus einer Kontrolle ginge sonst verloren
+        SystemDaten[] ergaenzt = [.. zip.Systeme.Where(s => Alt(s) is { } id && Neuster(v, id) > zip.Beginn)];
+        SystemDaten[] stumm = [.. zip.Systeme.Except(ergaenzt).Where(s => Alt(s) is { } id && OhneWerte(s) && HatWerte(v, id))];
+        SystemDaten[] neu = [.. zip.Systeme.Except(ergaenzt).Except(stumm)];
+        var mitEreignissen = ergaenzt.Where(s => s.Daten.ContainsKey(Ereignisse.Bereich)).ToArray();
+        if (neu.Length == 0 && stumm.Length == 0 && mitEreignissen.Length == 0) throw new Abgelehnt(409, "Die Akte enthält schon neuere Angaben als dieses ZIP. Es wurde nichts ersetzt.");
+        if (neu.Length == 0 && stumm.Length == 0 && NeusterAbend(v, akteId) is { } neuster && zip.Beginn < neuster.AddDays(-Ereignisverlauf.HoechstensTage))
+            throw new Abgelehnt(409, $"Das ZIP vom {Tag(zip.Beginn)} ist mehr als {Ereignisverlauf.HoechstensTage} Tage älter als der neuste Abend in der Akte. Seine Ereignisse zählen nicht mehr mit.");
 
-        Speichern(v, akteId, zip);
-        // «Behoben» beruht vielleicht auf dem neueren Stand. Die nächste Bewertung entscheidet neu
-        if (aelter) Behebungen.VergissBehoben(v, akteId);
+        var alte = Ersetzte(v, akteId, zip with { Systeme = neu });
+        string[] ersetzt = [.. alte.Select(a => a.Name).Distinct()], namen = [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];
+        if (alte.Count > 0 && !ersetzen) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt);
+        foreach (var (id, _, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
+
+        var import = NeuerImport(v, akteId, zip);
+        Speichern(v, import, zip, neu);
+        foreach (var s in neu.Concat(mitEreignissen)) MerkeAbend(v, import, s.System, s.Modus, zip);
+        foreach (var s in stumm)
+            foreach (var (bereich, stand) in s.Bereiche)
+                v.Fuehre("UPDATE bereich SET versuch_id=$3, versuch_grund=$4 WHERE system_id=$1 AND name=$2", Alt(s)!.Value, bereich, import, stand.Grund);
+        Verfallen(v, akteId);
+        Aufraeumen(v, akteId);
+        // Ein nachgereichter Abend kann zeigen, dass der Fehler nach dem Beheben noch vorkam. Die nächste Bewertung entscheidet neu
+        if (mitEreignissen.Length > 0) Behebungen.VergissBehoben(v, akteId);
 
         var modi = FuehreNach(v, akte);
         // Nur vom Verwaltungsserver selbst gäbe es fast nur Lücken zu zeigen
         if (!Bewertbar(v, akteId)) { if (alte.Count > 0) OhneBewertung(v, akteId); }
         else if (satz is not null) Bewertungen.Bewerten(v, akteId, satz);
-        return new Importergebnis(zip.Modus, namen.Except(alte.Select(a => a.System), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
-            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v, satz?.Programme?.Produkte) };
+        return new Importergebnis(zip.Modus, namen.Except(vorher.Select(a => a.Name), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
+            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v, satz?.Programme?.Produkte), Ergaenzt = Namen(mitEreignissen), NichtErreichbar = Namen(stumm) };
     });
+
+    private static string[] Namen(IEnumerable<SystemDaten> systeme) => [.. systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];
+    private static bool OhneWerte(SystemDaten s) => s.Bereiche.Values.All(b => b.Status == Bereichsstand.NichtGelesen);
+    private static bool HatWerte(SqliteConnection v, long system) => v.Lies("SELECT 1 FROM bereich WHERE system_id=$1 AND status<>$2 LIMIT 1", _ => 0, system, Bereichsstand.NichtGelesen).Count > 0;
+
+    private static DateTime Neuster(SqliteConnection v, long system) =>
+        v.Lies("SELECT MAX(COALESCE(n.beginn, i.beginn)) FROM system s JOIN import i ON i.id=s.import_id LEFT JOIN bereich b ON b.system_id=s.id LEFT JOIN import n ON n.id=b.import_id WHERE s.id=$1", r => r.Zeit(0), system).Single();
+
+    // ---------- Abende ----------
+
+    private static bool MerkeAbend(SqliteConnection v, long import, string system, string modus, ZipInhalt zip) =>
+        zip.Dateien.TryGetValue(SammlerZip.DatenPfad(system, Ereignisse.Bereich), out var inhalt) && zip.Systeme.Any(s => s.System == system && s.Modus == modus && s.Daten.ContainsKey(Ereignisse.Bereich))
+            && v.Fuehre("INSERT INTO abend(import_id, system, art, beginn, inhalt) VALUES($1, $2, $3, $4, $5)", import, system, Art(modus), zip.Beginn.AlsText(), inhalt) > 0;
+
+    /// <summary>Was ausserhalb des längsten Zeitraums liegt, zählt nie mehr mit. Es sind Daten des Kunden, darum bleiben sie nicht liegen.</summary>
+    private static void Verfallen(SqliteConnection v, long akteId)
+    {
+        if (NeusterAbend(v, akteId) is { } neuster)
+            v.Fuehre("DELETE FROM abend WHERE import_id IN (SELECT id FROM import WHERE akte_id=$1) AND beginn<$2", akteId, neuster.AddDays(-Ereignisverlauf.HoechstensTage).AlsText());
+    }
+
+    private static DateTime? NeusterAbend(SqliteConnection v, long akteId) =>
+        v.Lies("SELECT a.beginn FROM abend a JOIN import i ON i.id=a.import_id WHERE i.akte_id=$1 ORDER BY a.beginn DESC LIMIT 1", r => r.Zeit(0), akteId) is [var neuster] ? neuster : null;
+
+    /// <summary>Akten von früher: Was sie an Ereignissen haben, wird zum ersten Abend.</summary>
+    internal static void UebernimmAbende(SqliteConnection v) => v.Fuehre($"""
+        INSERT INTO abend(import_id, system, art, beginn, inhalt)
+          SELECT r.import_id, s.name, CASE {Rolle} WHEN 'Server' THEN 'Worker' ELSE {Rolle} END, n.beginn, r.inhalt
+            FROM rohdatei r JOIN system s ON s.id=r.system_id JOIN import i ON i.id=s.import_id JOIN import n ON n.id=r.import_id
+              JOIN bereich b ON b.system_id=s.id AND b.name='{Ereignisse.Bereich}' AND b.status<>'{Bereichsstand.NichtGelesen}'
+            WHERE lower(r.pfad)=lower('systeme/' || s.name || '/{Ereignisse.Bereich}.json')
+        """);
 
     /// <summary>Wer gerade auf dem Verwaltungsserver gelesen hat, soll nicht hören, dass der Verwaltungsserver fehlt.</summary>
     private static string[] Fehlende(string[] modi, ZipInhalt zip) => [.. SammlerZip.Modi.Except(modi).Where(m => m != zip.Modus)];
@@ -97,7 +150,12 @@ public sealed class Importe(Datenbank db)
     {
         v.Fuehre("""
             DELETE FROM import WHERE akte_id=$1 AND NOT EXISTS (SELECT 1 FROM system WHERE import_id=import.id)
-              AND NOT EXISTS (SELECT 1 FROM bereich WHERE import_id=import.id OR versuch_id=import.id)
+              AND NOT EXISTS (SELECT 1 FROM bereich WHERE import_id=import.id OR versuch_id=import.id) AND NOT EXISTS (SELECT 1 FROM abend WHERE import_id=import.id)
+            """, akteId);
+        // Zählen nur noch die Ereignisse, braucht es vom ZIP bloss den Kopf: Er nennt die Version des Sammlers
+        v.Fuehre("""
+            DELETE FROM rohdatei WHERE system_id IS NULL AND lower(pfad)<>'sammler.json' AND import_id IN (SELECT id FROM import WHERE akte_id=$1)
+              AND NOT EXISTS (SELECT 1 FROM system WHERE import_id=rohdatei.import_id) AND NOT EXISTS (SELECT 1 FROM bereich WHERE import_id=rohdatei.import_id)
             """, akteId);
     }
 
@@ -111,10 +169,11 @@ public sealed class Importe(Datenbank db)
 
         var import = NeuerImport(v, akte.Id, zip);
         var beginn = zip.Beginn.AlsText();
-        var (ersetzt, veraltet, gescheitert) = (0, 0, new List<string>());
+        var (ersetzt, veraltet, ergaenzt, gescheitert) = (0, 0, 0, new List<string>());
         foreach (var s in zip.Systeme)
         {
             var (id, name, _) = Zu(s)!.Value;
+            if (MerkeAbend(v, import, s.System, s.Modus, zip)) ergaenzt++;
             var bisher = LiesSystem(v, id, name, s.Modus);
             var importbeginn = v.Lies("SELECT i.beginn FROM system s JOIN import i ON i.id=s.import_id WHERE s.id=$1", r => r.GetString(0), id).Single();
             foreach (var (bereich, stand) in s.Bereiche)
@@ -141,9 +200,10 @@ public sealed class Importe(Datenbank db)
                 ersetzt++;
             }
         }
-        if (ersetzt == 0 && gescheitert.Count == 0) throw new Abgelehnt(409, veraltet > 0 ? "Die Akte enthält schon neuere Angaben als dieses ZIP. Es wurde nichts ersetzt." : "Diese Kontrolle enthält keine Angaben.");
+        if (ersetzt == 0 && ergaenzt == 0 && gescheitert.Count == 0) throw new Abgelehnt(409, veraltet > 0 ? "Die Akte enthält schon neuere Angaben als dieses ZIP. Es wurde nichts ersetzt." : "Diese Kontrolle enthält keine Angaben.");
         foreach (var (pfad, inhalt) in zip.Dateien.Where(d => !d.Key.StartsWith("systeme/", StringComparison.OrdinalIgnoreCase)))
             v.Fuehre("INSERT INTO rohdatei(import_id, pfad, inhalt) VALUES($1, $2, $3)", import, pfad, inhalt);
+        Verfallen(v, akte.Id);
         Aufraeumen(v, akte.Id);
 
         var modi = FuehreNach(v, akte);
@@ -173,23 +233,30 @@ public sealed class Importe(Datenbank db)
     public IReadOnlyList<Importzeile> Alle(long akteId) => db.Lesen(v =>
     {
         Aktenablage.Hole(v, akteId);
-        return (IReadOnlyList<Importzeile>)v.Lies("SELECT id, modus, beginn, importiert FROM import WHERE akte_id=$1 ORDER BY id", r => new Importzeile(r.GetInt64(0), r.GetString(1),
-            [.. v.Lies($"""
+        return (IReadOnlyList<Importzeile>)v.Lies("SELECT id, modus, beginn, importiert FROM import WHERE akte_id=$1 ORDER BY id", r =>
+        {
+            var id = r.GetInt64(0);
+            var systeme = v.Lies($"""
                 SELECT s.name, {Rolle}, COALESCE((SELECT versuch_grund FROM bereich WHERE system_id=s.id AND versuch_id=$1 ORDER BY name LIMIT 1),
                   CASE WHEN EXISTS (SELECT 1 FROM bereich WHERE system_id=s.id AND status<>'{Bereichsstand.NichtGelesen}') THEN ''
                   ELSE COALESCE((SELECT grund FROM bereich WHERE system_id=s.id ORDER BY name LIMIT 1), '') END)
                 FROM system s JOIN import i ON i.id=s.import_id WHERE i.id=$1 OR EXISTS (SELECT 1 FROM bereich WHERE system_id=s.id AND (import_id=$1 OR versuch_id=$1))
-                """, s => new Importsystem(s.GetString(0), s.GetString(1), s.GetString(2)), r.GetInt64(0))
-                .OrderBy(s => Array.IndexOf(Folge, s.Rolle)).ThenBy(s => s.Name, StringComparer.Ordinal)], r.Zeit(2), r.Zeit(3), Sammlerversion(v, r.GetInt64(0)))
-                { Kontrolle = v.Lies("SELECT 1 FROM system WHERE import_id=$1 LIMIT 1", _ => 0, r.GetInt64(0)).Count == 0 }, akteId);
+                """, s => new Importsystem(s.GetString(0), s.GetString(1), s.GetString(2)), id);
+            var eigene = v.Lies("SELECT 1 FROM system WHERE import_id=$1 LIMIT 1", _ => 0, id).Count > 0;
+            var kontrolle = !eigene && Kopf(v, id) is { } kopf && kopf.TryGetProperty("Format", out var f) && f.ValueKind == JsonValueKind.Number && f.TryGetInt32(out var n) && n == SammlerZip.Kontrollformat;
+            // Von früheren Abenden zählen nur noch die Ereignisse, das System gehört zu einem neueren Import
+            systeme.AddRange(v.Lies("SELECT DISTINCT system, art FROM abend WHERE import_id=$1", a => new Importsystem(a.GetString(0), a.GetString(1), ""), id)
+                .Where(a => !systeme.Any(s => s.Name.Equals(a.Name, StringComparison.OrdinalIgnoreCase) && Art(s.Rolle) == a.Rolle)).ToArray());
+            return new Importzeile(id, r.GetString(1), [.. systeme.OrderBy(s => Array.IndexOf(Folge, s.Rolle)).ThenBy(s => s.Name, StringComparer.Ordinal)], r.Zeit(2), r.Zeit(3), Sammlerversion(v, id))
+                { Kontrolle = kontrolle, NurEreignisse = !eigene && !kontrolle };
+        }, akteId);
     });
 
-    private static string Sammlerversion(SqliteConnection v, long import)
-    {
-        var kopf = v.Lies("SELECT inhalt FROM rohdatei WHERE import_id=$1 AND lower(pfad)='sammler.json'", r => r.GetFieldValue<byte[]>(0), import);
-        return kopf.Count > 0 && SammlerZip.Json(kopf[0]) is var json && json.TryGetProperty("Version", out var wert) && wert.ValueKind == JsonValueKind.String
-            && Versionsnummer.IsMatch(wert.GetString()!) ? wert.GetString()! : "";
-    }
+    private static JsonElement? Kopf(SqliteConnection v, long import) =>
+        v.Lies("SELECT inhalt FROM rohdatei WHERE import_id=$1 AND lower(pfad)='sammler.json'", r => r.GetFieldValue<byte[]>(0), import) is [var kopf, ..] ? SammlerZip.Json(kopf) : null;
+
+    private static string Sammlerversion(SqliteConnection v, long import) =>
+        Kopf(v, import) is { } json && json.TryGetProperty("Version", out var wert) && wert.ValueKind == JsonValueKind.String && Versionsnummer.IsMatch(wert.GetString()!) ? wert.GetString()! : "";
 
     private static readonly Regex Versionsnummer = new(@"^\d{1,4}(\.\d{1,4}){1,3}\z");
 
@@ -277,7 +344,30 @@ public sealed class Importe(Datenbank db)
     {
         var systeme = v.Lies($"SELECT s.id, s.name, {Rolle}, i.beginn, i.importiert FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1",
             r => (Id: r.GetInt64(0), Name: r.GetString(1), Modus: r.GetString(2), Beginn: r.GetString(3), Importiert: r.Zeit(4)), akteId);
-        return [.. systeme.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal).Select(s => LiesSystem(v, s.Id, s.Name, s.Modus, nur) with { Beginn = s.Beginn, Importiert = s.Importiert })];
+        var daten = systeme.OrderBy(s => s.Name, StringComparer.Ordinal).ThenBy(s => s.Modus, StringComparer.Ordinal).Select(s => LiesSystem(v, s.Id, s.Name, s.Modus, nur) with { Beginn = s.Beginn, Importiert = s.Importiert });
+        return nur?.Contains(Ereignisse.Bereich) == false ? [.. daten] : MitVerlauf(v, akteId, [.. daten]);
+    }
+
+    /// <summary>Zählt die Abende eines Systems zusammen. Mit nur einem bleibt alles, wie es im ZIP steht.</summary>
+    private static SystemDaten[] MitVerlauf(SqliteConnection v, long akteId, SystemDaten[] systeme)
+    {
+        var abende = v.Lies("SELECT a.system, a.art, a.beginn, i.importiert, a.id FROM abend a JOIN import i ON i.id=a.import_id WHERE i.akte_id=$1",
+            r => (Schluessel: (r.GetString(0).ToUpperInvariant(), r.GetString(1)), Beginn: r.GetString(2), Importiert: r.Zeit(3), Id: r.GetInt64(4)), akteId).ToLookup(a => a.Schluessel);
+        if (abende.Count == 0) return systeme;
+        var tage = Aktenablage.Hole(v, akteId).EreignisTage;
+        // Derselbe Zeitraum für alle Systeme: Sonst stünden in einer Tabelle Zahlen aus verschiedenen Wochen
+        var ab = Ereignisverlauf.Ab(abende.SelectMany(a => a).Max(a => DateTime.Parse(a.Beginn, System.Globalization.CultureInfo.InvariantCulture)), tage);
+        return [.. systeme.Select(s =>
+        {
+            var eigene = abende[(s.System.ToUpperInvariant(), Art(s.Modus))].OrderByDescending(a => a.Beginn, StringComparer.Ordinal).ThenByDescending(a => a.Id).ToArray();
+            var gelesen = s.Daten.ContainsKey(Ereignisse.Bereich);
+            if (eigene.Length == 0 || (eigene.Length == 1 && gelesen)) return s;
+            var daten = Ereignisverlauf.Zusammen([.. eigene.Select(a => new Abend(a.Beginn, SammlerZip.Json(v.Lies("SELECT inhalt FROM abend WHERE id=$1", r => r.GetFieldValue<byte[]>(0), a.Id).Single())))], ab, tage);
+            var bereiche = new Dictionary<string, Bereichsstand>(s.Bereiche);
+            // Diesmal kamen keine Ereignisse. Die früheren Abende gelten trotzdem, mit ihrem Datum
+            if (!gelesen) bereiche[Ereignisse.Bereich] = new(Bereichsstand.Teilweise, bereiche.GetValueOrDefault(Ereignisse.Bereich)?.Grund is { Length: > 0 } g ? $"Zuletzt nicht gelesen: {g}" : "", []) { Beginn = eigene[0].Beginn, Importiert = eigene[0].Importiert };
+            return s with { Bereiche = bereiche, Daten = new Dictionary<string, JsonElement>(s.Daten) { [Ereignisse.Bereich] = daten } };
+        })];
     }
 
     private static SystemDaten LiesSystem(SqliteConnection v, long id, string name, string modus, IReadOnlyCollection<string>? nur = null)
@@ -335,12 +425,12 @@ public sealed class Importe(Datenbank db)
     private static long NeuerImport(SqliteConnection v, long akteId, ZipInhalt zip) => v.Einfuegen("INSERT INTO import(akte_id, modus, sha256, beginn, tage, administrator, importiert) VALUES($1, $2, $3, $4, $5, $6, $7)",
         akteId, zip.Modus, zip.Sha256, zip.Beginn.AlsText(), zip.Tage, zip.Administrator, DateTime.UtcNow.AlsText());
 
-    private static void Speichern(SqliteConnection v, long akteId, ZipInhalt zip)
+    /// <param name="systeme">Nur diese. Was die Akte neuer kennt oder nicht antwortete, bleibt weg.</param>
+    private static void Speichern(SqliteConnection v, long import, ZipInhalt zip, IReadOnlyList<SystemDaten> systeme)
     {
-        var import = NeuerImport(v, akteId, zip);
         // Der eigene Server kann in zwei Rollen vorkommen. Welche Datei zu welcher gehört, sagt der Bereich.
         Dictionary<string, long> ids = new(StringComparer.OrdinalIgnoreCase), dateien = new(StringComparer.OrdinalIgnoreCase);
-        foreach (var s in zip.Systeme)
+        foreach (var s in systeme)
         {
             var id = ids[s.System] = v.Einfuegen("INSERT INTO system(import_id, name, rolle) VALUES($1, $2, $3)", import, s.System, s.Modus);
             foreach (var (name, stand) in s.Bereiche)
@@ -354,6 +444,7 @@ public sealed class Importe(Datenbank db)
         {
             var teile = pfad.Split('/');
             long? system = dateien.TryGetValue(pfad, out var genau) ? genau : teile.Length > 2 && teile[0].Equals("systeme", StringComparison.OrdinalIgnoreCase) && ids.TryGetValue(teile[1], out var id) ? id : null;
+            if (system is null && teile[0].Equals("systeme", StringComparison.OrdinalIgnoreCase)) continue;
             v.Fuehre("INSERT INTO rohdatei(import_id, system_id, pfad, inhalt) VALUES($1, $2, $3, $4)", import, system, pfad, inhalt);
         }
     }

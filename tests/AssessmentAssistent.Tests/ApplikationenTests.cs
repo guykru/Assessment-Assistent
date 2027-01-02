@@ -69,22 +69,20 @@ public sealed class ApplikationenTests : IDisposable
         using (var v = _test.Db.Oeffnen())
             foreach (var (id, inhalt) in v.Lies("SELECT id, inhalt FROM rohdatei WHERE pfad LIKE '%version%'", r => (r.GetInt64(0), (byte[])r.GetValue(1))))
                 v.Fuehre("UPDATE rohdatei SET inhalt=$2 WHERE id=$1", id, Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(inhalt).Replace("Beispiel Kaputt", "Beispiel \\ud800")));
-        _test.Fuehre("DROP TABLE applikation; PRAGMA user_version = 15");
+        _test.Fuehre(TestDatenbank.OhneVerlauf + "DROP TABLE applikation; PRAGMA user_version = 15");
         _test.Db.Anlegen();
         Assert.Contains("Beispiel Packer", Namen());
     }
 
-    /// <summary>Zwei Fragen stehen offen, die neuere ist schon beantwortet: Die ältere darf sie nicht still überschreiben.</summary>
+    /// <summary>Ersetzen gilt nur für ältere Stände in der Akte, nie für neuere.</summary>
     [Fact]
-    public void Inzwischen_aelteres_Zip_fragt_nochmals()
+    public void Aelteres_Zip_ersetzt_nichts()
     {
         var a = _akten.Anlegen("Muster AG").Id;
         Importiere(a, "2026-12-29T20:00:00", "Beispiel Packer");
-        var alt = Zip("CTX-W001", "2026-12-08T20:00:00", "Beispiel Alt");
-        Assert.NotNull(Assert.Throws<Abgelehnt>(() => _importe.Importieren(a, alt, true, null, auchAelter: false)).Aelter);
+        var fehler = Assert.Throws<Abgelehnt>(() => _importe.Importieren(a, Zip("CTX-W001", "2026-12-08T20:00:00", "Beispiel Alt"), true));
+        Assert.Contains("neuere Angaben", fehler.Message, StringComparison.Ordinal);
         Assert.Equal(["Beispiel Packer", "Windows"], Namen());
-        _importe.Importieren(a, alt, true, null, auchAelter: true);
-        Assert.Contains("Beispiel Alt", Namen());
     }
 
     [Fact]
@@ -144,7 +142,7 @@ public sealed class ApplikationenTests : IDisposable
     {
         var a = _akten.Anlegen("Muster AG").Id;
         Importiere(a, "2026-12-01T09:00:00", "Beispiel Packer");
-        _test.Fuehre("UPDATE import SET importiert='2026-12-05T12:00:00.0000000Z'; DROP TABLE applikation; PRAGMA user_version = 15");
+        _test.Fuehre(TestDatenbank.OhneVerlauf + "UPDATE import SET importiert='2026-12-05T12:00:00.0000000Z'; DROP TABLE applikation; PRAGMA user_version = 15");
         _test.Db.Anlegen();
         Assert.Equal(["Beispiel Packer", "Windows"], Namen());
         Assert.All(new Applikationen(_test.Db).BekanntSeit().Values, t => Assert.InRange(t, new(2026, 12, 5), new(2026, 12, 6)));
