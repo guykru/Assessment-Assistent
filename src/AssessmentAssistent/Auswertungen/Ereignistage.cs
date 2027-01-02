@@ -12,7 +12,8 @@ public sealed record Gelesenetage(string System, string Rolle, IReadOnlyDictiona
 /// <summary>Was zwischen dem Lesen am Abend und dem Löschen der Protokolle verloren geht.</summary>
 public sealed record Nachtluecke(int Stunden, string Liest, string Beginnt);
 
-public sealed record Ereignistage(int Zeitraum, int Abende, IReadOnlyList<string> Tage, IReadOnlyList<Tageszeile> Zeilen, IReadOnlyList<Gelesenetage> Gelesen, Nachtluecke? Luecke)
+/// <param name="Ueberschnitten">So viele Abende zählen nicht ganz mit, damit nichts doppelt zählt (Sammler vor 1.29).</param>
+public sealed record Ereignistage(int Zeitraum, int Abende, IReadOnlyList<string> Tage, IReadOnlyList<Tageszeile> Zeilen, IReadOnlyList<Gelesenetage> Gelesen, Nachtluecke? Luecke, int Ueberschnitten)
 {
     private const int MindestensNaechte = 2;
 
@@ -35,7 +36,8 @@ public sealed record Ereignistage(int Zeitraum, int Abende, IReadOnlyList<string
 
         // Der Zeitraum beginnt am Abend. Dieser angebrochene Tag steht nur da, wenn es dazu etwas gibt
         var ab = stunden.Any(g => g.Stunden.ContainsKey(Text(erster))) || zeilen.Any(z => z.JeTag.ContainsKey(Text(erster))) ? erster : erster.AddDays(1);
-        return new(zeitraum, abende.Select(DateOnly.FromDateTime).Distinct().Count(), [.. Enumerable.Range(0, letzter.DayNumber - ab.DayNumber + 1).Select(i => Text(ab.AddDays(i)))], zeilen, stunden, Nacht(gelesen.SelectMany(g => Naechte(g.Zeiten))));
+        return new(zeitraum, abende.Select(DateOnly.FromDateTime).Distinct().Count(), [.. Enumerable.Range(0, letzter.DayNumber - ab.DayNumber + 1).Select(i => Text(ab.AddDays(i)))], zeilen, stunden, Nacht(gelesen.SelectMany(g => Naechte(g.Zeiten))),
+            systeme.SelectMany(s => Ereignisverlauf.Ueberschnitten(s.Daten[Ereignisse.Bereich])).Select(DateOnly.FromDateTime).Distinct().Count());
     }
 
     private static Dictionary<string, double> JeTag(IReadOnlyList<Lesezeit> zeiten, DateOnly erster, DateOnly letzter)

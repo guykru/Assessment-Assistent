@@ -59,6 +59,7 @@ function geleseneAbende(v, zeitraeume, wort) {
     innen.length > 0 && h('p', { class: 'meldung' }, `Am ${aufzaehlung(innen.map(kurztag))} ist nichts gelesen. Diese Tage fehlen, sie zählen nicht als ruhig.`),
     luecken.slice(0, 5).map(g => h('p', { class: 'meldung' }, `${g.system}: am ${aufzaehlung(fehlt(g).map(kurztag))} nicht gelesen. Diese Tage fehlen, sie zählen nicht als ruhig.`)),
     luecken.length > 5 && h('p', { class: 'meldung' }, `Bei ${luecken.length - 5} weiteren Systemen fehlen ebenfalls Tage.`),
+    v.ueberschnitten > 0 && h('p', { class: 'warnung meldung' }, `${anzahl(v.ueberschnitten, 'Abend zählt', 'Abende zählen')} nicht ganz mit: Die ZIPs decken dieselbe Zeit ab, und Sammler vor 1.29 nennen keine Anzahl pro Stunde. Dort gilt das neuere ZIP. Die Zahlen können zu tief sein.`),
     v.luecke && h('p', { class: 'warnung meldung' }, `Jede Nacht ${v.luecke.stunden === 1 ? 'fehlt rund 1 Stunde' : `fehlen rund ${v.luecke.stunden} Stunden`}: Der Sammler liest um ${v.luecke.liest}, die Protokolle beginnen um ${v.luecke.beginnt} neu. Den Zeitplan möglichst kurz vor das Löschen legen.`),
     vorstarthinweis(vorStart));
 }

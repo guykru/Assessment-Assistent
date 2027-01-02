@@ -57,13 +57,15 @@ public static class Ereignisverlauf
         Abend[] laeufe = [.. abende.OrderByDescending(a => a.Beginn, StringComparer.Ordinal)];
         JsonElement[] neuste = [.. laeufe.Select(a => a.Daten)];
         var namen = neuste.SelectMany(d => Liste(d, "Protokolle")).Select(p => Text(p, "Name")).Distinct().ToArray();
+        HashSet<string> weg = [];
         // Auch was zu keinem genannten Protokoll gehört, darf nicht still verschwinden
-        var teile = namen.Concat(neuste.SelectMany(d => Liste(d, "Gruppen").Concat(Liste(d, "Weitere"))).Select(g => Text(g, "Protokoll"))).Distinct().ToDictionary(n => n, n => Zaehlende(laeufe, n, ab));
+        var teile = namen.Concat(neuste.SelectMany(d => Liste(d, "Gruppen").Concat(Liste(d, "Weitere"))).Select(g => Text(g, "Protokoll"))).Distinct().ToDictionary(n => n, n => Zaehlende(laeufe, n, ab, weg));
 
         var ergebnis = new JsonObject
         {
             ["TageGewaehlt"] = tage, ["Von"] = Als(ab), ["Bis"] = Kopie(neuste[0], "Bis"), ["LetzterStart"] = Kopie(neuste[0], "LetzterStart"),
             ["Abende"] = Texte(laeufe.Where(a => Bis(a) > ab).Select(a => Als(Bis(a)))),
+            ["Ueberschnitten"] = Texte(weg),
             ["Starts"] = Zeiten(neuste.Select(d => Zeit(d, "LetzterStart")).OfType<DateTime>().Where(t => t >= ab)),
             ["DoppelteStunden"] = Texte(neuste.SelectMany(d => Liste(d, "DoppelteStunden")).Where(z => z.ValueKind == JsonValueKind.String).Select(z => z.GetString()!)),
             ["Protokolle"] = new JsonArray([.. namen.Select(n => Protokoll(n, teile[n]))]),
@@ -89,7 +91,12 @@ public static class Ereignisverlauf
     }
 
     /// <summary>Die Abende, aus denen zusammengezählt wurde. Leer bei einem einzelnen ZIP.</summary>
-    public static IReadOnlyList<DateTime> Abende(JsonElement daten) => [.. Liste(daten, "Abende").Where(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out _)).Select(z => z.GetDateTime())];
+    public static IReadOnlyList<DateTime> Abende(JsonElement daten) => Zeitliste(daten, "Abende");
+
+    /// <summary>Abende, die ganz oder teilweise nicht mitzählen, weil ein älterer Sammler zu wenig nannte, um Doppeltes zu erkennen.</summary>
+    internal static IReadOnlyList<DateTime> Ueberschnitten(JsonElement daten) => Zeitliste(daten, "Ueberschnitten");
+
+    private static IReadOnlyList<DateTime> Zeitliste(JsonElement daten, string feld) => [.. Liste(daten, feld).Where(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out _)).Select(z => z.GetDateTime())];
 
     internal static IReadOnlyList<Lesezeit> Lesezeiten(JsonElement protokoll) =>
         [.. Liste(protokoll, "Lesezeiten").Select(z => Zeit(z, "Von") is { } von && Zeit(z, "Bis") is { } bis && bis > von ? new Lesezeit(von, bis) : null).OfType<Lesezeit>()];
@@ -124,7 +131,7 @@ public static class Ereignisverlauf
     // ---------- Auswählen ----------
 
     /// <summary>Neuste zuerst. Ein Abend ohne genaue Stunden fällt weg, wenn ein neuerer dieselbe Zeit abdeckt: Was davon doppelt ist, liesse sich nicht sagen.</summary>
-    private static List<Teil> Zaehlende(Abend[] neuste, string protokoll, DateTime ab)
+    private static List<Teil> Zaehlende(Abend[] neuste, string protokoll, DateTime ab, HashSet<string> weg)
     {
         var teile = new List<Teil>();
         foreach (var a in neuste)
@@ -138,7 +145,7 @@ public static class Ereignisverlauf
             var genau = gruppen.All(g => Genau(g) is not null);
             var beginn = Zeit(d, "Von") is { } von && von < bis ? von : bis.AddDays(-Math.Clamp(Zahl(d, "TageGewaehlt"), 1, HoechstensTage));
             var spanne = zeit ?? new(beginn, bis);
-            if (!genau && teile.Any(t => Ueberschneidet(t.Spanne, spanne))) continue;
+            if (!genau && teile.Any(t => Ueberschneidet(t.Spanne, spanne))) { weg.Add(Als(bis)); continue; }
             teile.Add(new(d, stand, zeit, spanne, beginn, genau, SeitStart(stand, d)));
         }
         return teile;

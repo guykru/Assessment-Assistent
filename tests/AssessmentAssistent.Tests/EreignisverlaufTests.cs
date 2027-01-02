@@ -127,6 +127,9 @@ public sealed class EreignisverlaufTests
         // Gemischt, in beiden Richtungen
         Assert.Equal(30, Anzahl(Zusammen(14, Lauf(Ende, 14 * 24, viele), Lauf(Ende.AddDays(-1), 14 * 24, viele, mitStunden: false))));
         Assert.Equal(30, Anzahl(Zusammen(14, Lauf(Ende, 14 * 24, viele, mitStunden: false), Lauf(Ende.AddDays(-1), 14 * 24, viele))));
+        // Die Seite sagt es
+        Assert.Equal([Ende.AddDays(-1)], Ereignisverlauf.Ueberschnitten(Zusammen(14, Lauf(Ende, 14 * 24, viele), Lauf(Ende.AddDays(-1), 14 * 24, viele, mitStunden: false))));
+        Assert.Empty(Ereignisverlauf.Ueberschnitten(Zusammen(14, Lauf(Ende, 14 * 24, viele), Lauf(Ende.AddDays(-1), 14 * 24, viele))));
     }
 
     [Fact]
