@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Tests.Erfunden;
@@ -11,7 +12,8 @@ namespace AssessmentAssistent.Tests;
 public sealed class VerlaufimportTests : IDisposable
 {
     private static readonly Regelsatz Satz = new("0.4", [new("DEF-001", "Titel", "defender", ["citrix-worker"], new(["defender/Wert"], Vergleich.Gleich, ["1"]), [], null,
-        Schwere.Hoch, "Weil.", "Tun.", "https://example.com/a", new(2026, 12, 6), false)], []);
+        Schwere.Hoch, "Weil.", "Tun.", "https://example.com/a", new(2026, 12, 6), false),
+        new("EVT-001", "Programm stürzt ab", "ereignis", ["citrix-worker"], null, [], null, Schwere.Hoch, "Weil.", "Tun.", "https://example.com/b", new(2026, 12, 6), false) { Ereignis = new([new("Application Error", 1000)], false, Zaehlweise.Summe, null) }], []);
 
     private readonly TestDatenbank _test = new();
     private readonly Aktenablage _akten;
@@ -209,5 +211,40 @@ public sealed class VerlaufimportTests : IDisposable
         Importiere(Abend(1, 3));
         _test.Fuehre("UPDATE akte SET stand='Abgeschlossen'");
         Assert.Equal(409, Assert.Throws<Abgelehnt>(() => _akten.SetzeZeitraum(_id, 7, Satz)).Status);
+    }
+
+    [Fact]
+    public void Nachgereichter_Stand_gilt_wenn_das_System_zuletzt_nicht_antwortete()
+    {
+        Importiere(new ZipBauer().Beginn(Beginn(2)).Bereich("CTX-W001", "defender", null, "nicht gelesen", "nicht erreichbar").Bereich("CTX-W001", "ereignis", null, "nicht gelesen", "nicht erreichbar"));
+        Importiere(Abend(1, 3, 1), ersetzen: false);
+        Assert.Equal((3, 1), (Anzahl(), Wert()));
+        Assert.Equal("nicht erreichbar", System().Bereiche["defender"].Versuch?.Grund);
+        Assert.Equal(2, _importe.Alle(_id).Count);
+    }
+
+    private Ereignistage? Tage() => Ereignistage.Rechne(_akten.Hole(_id).EreignisTage, _importe.Daten(_id), new Bewertungen(_test.Db).Aktuelle(_id)!.Ergebnisse, []);
+
+    [Fact]
+    public void Ohne_zweiten_Abend_gibt_es_keinen_Verlauf()
+    {
+        Importiere(Abend(1, 3));
+        Assert.Null(Tage());
+    }
+
+    [Fact]
+    public void Jeder_Tag_hat_seine_Zahl_und_ein_fehlender_fehlt()
+    {
+        foreach (var (tag, n) in new[] { (1, 3), (2, 0), (4, 12), (5, 1) }) Importiere(Abend(tag, n));
+        var t = Tage()!;
+        Assert.Equal((14, 4, 14), (t.Zeitraum, t.Abende, t.Tage.Count));
+        Assert.Equal(("2026-11-22", "2026-12-05"), (t.Tage[0], t.Tage[^1]));
+        var z = Assert.Single(t.Zeilen);
+        Assert.Equal([new("2026-12-01", 3), new("2026-12-04", 12), new KeyValuePair<string, int>("2026-12-05", 1)], z.JeTag);
+        Assert.Equal((0, "EVT-001"), (z.OhneTag, z.RegelId));
+        // Am 2. gelesen und ruhig, am 3. nicht gelesen
+        Assert.Equal(["2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05"], Assert.Single(t.Gelesen).Stunden.Keys);
+        Assert.Equal(19, t.Gelesen[0].Stunden["2026-12-02"]);
+        Assert.Equal(new(5, "20:00", "01:00"), t.Luecke);
     }
 }

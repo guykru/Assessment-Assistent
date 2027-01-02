@@ -45,6 +45,9 @@ public static class Ereignisse
         /// <summary>Anzahl je Stunde. Leer bei Sammlern vor 1.29.</summary>
         public IReadOnlyDictionary<DateTime, int>? JeStunde { get; init; }
 
+        /// <summary>Was sich einem Tag zuordnen lässt. Die Summe kann kleiner sein als die Anzahl.</summary>
+        public IReadOnlyDictionary<DateOnly, int> JeTag { get; init; } = new Dictionary<DateOnly, int>();
+
         /// <summary>Wie oft nach dem Zeitpunkt, und ob es mehr sein können.</summary>
         public (int Anzahl, bool Mindestens) Seit(DateTime ab)
         {
@@ -211,6 +214,19 @@ public static class Ereignisse
 
     /// <summary>Erfahrungswert fleXunite.</summary>
     private const int TageFuerVergleich = 7;
+
+    /// <summary>Wie sich eine Häufung auf die Tage verteilt. Gezählt wird wie im Befund.</summary>
+    internal static IReadOnlyDictionary<DateOnly, int> JeTag(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker, Auffaelligkeit a)
+    {
+        if (regel.Ereignis is not { } b) return new Dictionary<DateOnly, int>();
+        var gruppen = worker.Where(s => Pruefer.Voraussetzung(regel.NurWenn, s) is null).SelectMany(s => Treffer(b, ausnahmen, s, zweifel: false))
+            .Where(g => g.Programm.Equals(a.Programm, StringComparison.OrdinalIgnoreCase) && g.Modul.Equals(a.Modul, StringComparison.OrdinalIgnoreCase));
+        return gruppen.GroupBy(g => g.System).SelectMany(w =>
+        {
+            var jeEreignis = w.GroupBy(g => g.Ereignis).OrderByDescending(e => Summe(e.Select(g => g.Anzahl)));
+            return (b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Take(1) : jeEreignis).SelectMany(e => e).SelectMany(g => g.JeTag);
+        }).GroupBy(t => t.Key).ToDictionary(t => t.Key, t => Summe(t.Select(x => x.Value)));
+    }
 
     /// <summary>Zeitpunkte einer Regel, ohne Ereignisse, die eine Ausnahme oder die Voraussetzung ausschliesst.</summary>
     internal static IEnumerable<Ereignispunkt> Punkte(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker) => regel.Ereignis is not { } b ? []
@@ -436,7 +452,7 @@ public static class Ereignisse
         .Where(g => protokoll is null || Text(g, "Protokoll") == protokoll)
         .Select(g => new Gruppe(s.System, new(Text(g, "Quelle"), Zahl(g, "Id")), Text(g, "Stufe"), Text(g, "Programm"), Text(g, "Modul"), Text(g, "Code"), Text(g, "Textklasse"), Zahl(g, "Anzahl"),
             Zahl(g, "AnzahlBenutzer"), Zeit(g, "Erste"), Zeit(g, "Letzte"), Zeitpunkte(g),
-            Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null) { JeStunde = Ereignisverlauf.JeStunde(g) })
+            Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null) { JeStunde = Ereignisverlauf.JeStunde(g), JeTag = Ereignisverlauf.JeTag(g) })
         .Where(g => g.Anzahl > 0);
 
     internal static DateTime[] Zeitpunkte(JsonElement gruppe) => [.. Liste(gruppe, "Zeitpunkte").Select(z => Zeit(z)).OfType<DateTime>()];

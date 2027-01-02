@@ -56,22 +56,27 @@ public sealed class Importe(Datenbank db)
         var vorher = Systeme(v, akteId);
         long? Alt(SystemDaten s) => vorher.Where(a => a.Name.Equals(s.System, StringComparison.OrdinalIgnoreCase) && a.Art == Art(s.Modus)).Select(a => (long?)a.Id).FirstOrDefault();
         // Ein älterer Abend ergänzt nur. Das neuste Datum zählt: Auch ein einzelner Bereich aus einer Kontrolle ginge sonst verloren
-        SystemDaten[] ergaenzt = [.. zip.Systeme.Where(s => Alt(s) is { } id && Neuster(v, id) > zip.Beginn)];
+        SystemDaten[] aelter = [.. zip.Systeme.Where(s => Alt(s) is { } id && Neuster(v, id) > zip.Beginn)];
+        // Antwortete ein System zuletzt nicht, gilt sein letzter gelesener Stand, egal in welcher Reihenfolge die ZIPs kommen
+        SystemDaten[] nachgeholt = [.. aelter.Where(s => !OhneWerte(s) && !HatWerte(v, Alt(s)!.Value))], ergaenzt = [.. aelter.Except(nachgeholt)];
         SystemDaten[] stumm = [.. zip.Systeme.Except(ergaenzt).Where(s => Alt(s) is { } id && OhneWerte(s) && HatWerte(v, id))];
         SystemDaten[] neu = [.. zip.Systeme.Except(ergaenzt).Except(stumm)];
         var mitEreignissen = ergaenzt.Where(s => s.Daten.ContainsKey(Ereignisse.Bereich)).ToArray();
+        var versuche = nachgeholt.ToDictionary(s => s, s => v.Lies("SELECT s.import_id, COALESCE((SELECT grund FROM bereich WHERE system_id=s.id AND grund<>'' ORDER BY name LIMIT 1), '') FROM system s WHERE s.id=$1", r => (Import: r.GetInt64(0), Grund: r.GetString(1)), Alt(s)!.Value).Single());
         if (neu.Length == 0 && stumm.Length == 0 && mitEreignissen.Length == 0) throw new Abgelehnt(409, "Die Akte enthält schon neuere Angaben als dieses ZIP. Es wurde nichts ersetzt.");
         if (neu.Length == 0 && stumm.Length == 0 && NeusterAbend(v, akteId) is { } neuster && zip.Beginn < neuster.AddDays(-Ereignisverlauf.HoechstensTage))
             throw new Abgelehnt(409, $"Das ZIP vom {Tag(zip.Beginn)} ist mehr als {Ereignisverlauf.HoechstensTage} Tage älter als der neuste Abend in der Akte. Seine Ereignisse zählen nicht mehr mit.");
 
         var alte = Ersetzte(v, akteId, zip with { Systeme = neu });
         string[] ersetzt = [.. alte.Select(a => a.Name).Distinct()], namen = [.. zip.Systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];
-        if (alte.Count > 0 && !ersetzen) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt);
+        if (!ersetzen && Ersetzte(v, akteId, zip with { Systeme = [.. neu.Except(nachgeholt)] }).Count > 0) throw new Abgelehnt(409, "Diese Systeme sind schon in der Akte.", ersetzt);
         foreach (var (id, _, _) in alte) v.Fuehre("DELETE FROM system WHERE id=$1", id);
 
         var import = NeuerImport(v, akteId, zip);
         Speichern(v, import, zip, neu);
         foreach (var s in neu.Concat(mitEreignissen)) MerkeAbend(v, import, s.System, s.Modus, zip);
+        foreach (var (s, versuch) in versuche)
+            v.Fuehre("UPDATE bereich SET versuch_id=$2, versuch_grund=$3 WHERE system_id=(SELECT id FROM system WHERE import_id=$1 AND name=$4 AND rolle=$5)", import, versuch.Import, versuch.Grund, s.System, s.Modus);
         foreach (var s in stumm)
             foreach (var (bereich, stand) in s.Bereiche)
                 v.Fuehre("UPDATE bereich SET versuch_id=$3, versuch_grund=$4 WHERE system_id=$1 AND name=$2", Alt(s)!.Value, bereich, import, stand.Grund);
@@ -85,7 +90,7 @@ public sealed class Importe(Datenbank db)
         if (!Bewertbar(v, akteId)) { if (alte.Count > 0) OhneBewertung(v, akteId); }
         else if (satz is not null) Bewertungen.Bewerten(v, akteId, satz);
         return new Importergebnis(zip.Modus, namen.Except(vorher.Select(a => a.Name), StringComparer.OrdinalIgnoreCase).Count(), ersetzt,
-            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v, satz?.Programme?.Produkte), Ergaenzt = Namen(mitEreignissen), NichtErreichbar = Namen(stumm) };
+            Fehlende(modi, zip), akte.Name, namen) { NeueApplikationen = Applikationen.Abgleichen(v, satz?.Programme?.Produkte), Ergaenzt = Namen(mitEreignissen), NichtErreichbar = Namen(stumm.Concat(aelter.Where(s => OhneWerte(s) && HatWerte(v, Alt(s)!.Value)))) };
     });
 
     private static string[] Namen(IEnumerable<SystemDaten> systeme) => [.. systeme.Select(s => s.System).Distinct().Order(StringComparer.Ordinal)];

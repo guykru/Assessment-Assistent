@@ -1,4 +1,5 @@
 using AssessmentAssistent.Akten;
+using AssessmentAssistent.Auswertungen;
 using AssessmentAssistent.Import;
 using AssessmentAssistent.Regeln;
 using AssessmentAssistent.Start;
@@ -22,6 +23,7 @@ public static class EreignisApi
             akte.DatenVom,
             bewertung?.Regelstand,
             Zeitraeume = Ereignisse.Zeitraeume(worker),
+            Verlauf = bewertung is null ? null : Ereignistage.Rechne(akte.EreignisTage, daten, bewertung.Ergebnisse, satz.Ausnahmen),
             bewertung?.Schwellen,
             Stabilitaet = uebersicht.Stabilitaet(id),
             Auffaellig = Auffaellig(befunde.Where(b => !b.Ergebnis.Regel.NurServer)),

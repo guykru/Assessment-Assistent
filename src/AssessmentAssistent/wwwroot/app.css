@@ -473,3 +473,17 @@ label.angabe > input { width: 260px; max-width: 100%; margin: 0; }
   .vergleich th:first-child { width: 110px; }
   .vergleich th:nth-child(n+3) { width: 170px; }
 }
+
+/* Ereignisse pro Tag. Dreissig Tage passen in kein Fenster: Die Tabelle scrollt, die Seite nicht. */
+.breitetabelle { overflow-x: auto; position: relative; }
+table.tage { min-width: 100%; width: auto; }
+table.tage th, table.tage td { vertical-align: top; }
+table.tage th:first-child, table.tage td:first-child { min-width: 190px; position: sticky; left: 0; background: var(--flaeche); z-index: 1; }
+table.tage .zahl { white-space: nowrap; overflow-wrap: normal; }
+table.tage .tag { text-align: center; padding-left: 2px; padding-right: 2px; min-width: 42px; }
+table.tage th.tag { font-size: 12px; white-space: nowrap; }
+table.tage th.frei { opacity: .7; }
+.feld { display: block; border-radius: 4px; padding: 2px 0; }
+.feld.s1 { background: #4A3A16; } .feld.s2 { background: #75581E; color: #fff; } .feld.s3 { background: #B88630; color: #0A0E06; } .feld.s4 { background: #E0A23C; color: #0A0E06; }
+.feld.ja { background: #2C4215; color: #D8F5B4; } .feld.fehlt { border: 1px dashed var(--mittel); color: var(--mittel); padding: 1px 0; }
+@media (max-width: 700px) { table.tage th:first-child, table.tage td:first-child { min-width: 130px; } }

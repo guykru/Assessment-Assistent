@@ -57,6 +57,7 @@ public static class Ereignisverlauf
         var ergebnis = new JsonObject
         {
             ["TageGewaehlt"] = tage, ["Von"] = Als(ab), ["Bis"] = Kopie(neuste[0], "Bis"), ["LetzterStart"] = Kopie(neuste[0], "LetzterStart"),
+            ["Abende"] = Texte(laeufe.Where(a => Bis(a) > ab).Select(a => Als(Bis(a)))),
             ["Starts"] = Zeiten(neuste.Select(d => Zeit(d, "LetzterStart")).OfType<DateTime>().Where(t => t >= ab)),
             ["DoppelteStunden"] = Texte(neuste.SelectMany(d => Liste(d, "DoppelteStunden")).Where(z => z.ValueKind == JsonValueKind.String).Select(z => z.GetString()!)),
             ["Protokolle"] = new JsonArray([.. namen.Select(n => Protokoll(n, teile[n]))]),
@@ -69,9 +70,13 @@ public static class Ereignisverlauf
         return JsonSerializer.SerializeToElement(ergebnis);
     }
 
-    /// <summary>Wann gelesen wurde, nach dem Protokoll, das am weitesten reicht. Leer bei einem einzelnen ZIP.</summary>
-    public static IReadOnlyList<Lesezeit> Gelesen(JsonElement daten) =>
-        Liste(daten, "Protokolle").Select(p => Lesezeiten(p)).MaxBy(z => z.Sum(x => (x.Bis - x.Von).TotalHours)) ?? [];
+    /// <summary>Wann gelesen wurde, nach dem Protokoll, das am weitesten reicht.</summary>
+    public static IReadOnlyList<Lesezeit> Gelesen(Abend a) => Liste(a.Daten, "Protokolle")
+        .Select(p => Lesezeiten(p) is { Count: > 0 } z ? z : Zeitraum(a.Daten, p, DateTime.MinValue, Bis(a)) is { } eine ? [eine] : [])
+        .MaxBy(z => z.Sum(x => (x.Bis - x.Von).TotalHours)) ?? [];
+
+    /// <summary>Die Abende, aus denen zusammengezählt wurde. Leer bei einem einzelnen ZIP.</summary>
+    public static IReadOnlyList<DateTime> Abende(JsonElement daten) => [.. Liste(daten, "Abende").Where(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out _)).Select(z => z.GetDateTime())];
 
     internal static IReadOnlyList<Lesezeit> Lesezeiten(JsonElement protokoll) =>
         [.. Liste(protokoll, "Lesezeiten").Select(z => Zeit(z, "Von") is { } von && Zeit(z, "Bis") is { } bis && bis > von ? new Lesezeit(von, bis) : null).OfType<Lesezeit>()];
@@ -95,10 +100,11 @@ public static class Ereignisverlauf
     /// <summary>Anzahl je Tag. Fehlt etwas an der Summe, nannte der Sammler dazu keinen Tag.</summary>
     internal static IReadOnlyDictionary<DateOnly, int> JeTag(JsonElement gruppe)
     {
+        if (Feld(gruppe, "JeTag") is not { ValueKind: JsonValueKind.Object } o)
+            return (JeStunde(gruppe) ?? Zeitpunkte(gruppe).GroupBy(Stunde).ToDictionary(h => h.Key, h => h.Count())).GroupBy(h => DateOnly.FromDateTime(h.Key)).ToDictionary(t => t.Key, t => Summe(t.Select(h => h.Value)));
         var tage = new Dictionary<DateOnly, int>();
-        if (Feld(gruppe, "JeTag") is { ValueKind: JsonValueKind.Object } o)
-            foreach (var p in o.EnumerateObject())
-                if (DateOnly.TryParseExact(p.Name, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag) && p.Value.TryGetInt32(out var n)) tage[tag] = n;
+        foreach (var p in o.EnumerateObject())
+            if (DateOnly.TryParseExact(p.Name, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var tag) && p.Value.TryGetInt32(out var n)) tage[tag] = n;
         return tage;
     }
 
@@ -113,7 +119,7 @@ public static class Ereignisverlauf
             var d = a.Daten;
             var stand = Liste(d, "Protokolle").FirstOrDefault(p => Text(p, "Name") == protokoll);
             JsonElement[] gruppen = [.. Liste(d, "Gruppen").Concat(Liste(d, "Weitere")).Where(g => Text(g, "Protokoll") == protokoll && Zahl(g, "Anzahl") > 0)];
-            var bis = Zeit(d, "Bis") ?? DateTime.Parse(a.Beginn, CultureInfo.InvariantCulture);
+            var bis = Bis(a);
             if (bis <= ab || (stand.ValueKind == JsonValueKind.Undefined && gruppen.Length == 0)) continue;
             var zeit = Zeitraum(d, stand, ab, bis);
             var genau = gruppen.All(g => Genau(g) is not null);
@@ -124,6 +130,8 @@ public static class Ereignisverlauf
         }
         return teile;
     }
+
+    private static DateTime Bis(Abend a) => Zeit(a.Daten, "Bis") ?? DateTime.Parse(a.Beginn, CultureInfo.InvariantCulture);
 
     private static bool Ueberschneidet(Lesezeit a, Lesezeit b) => a.Von < b.Bis && b.Von < a.Bis;
 

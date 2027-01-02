@@ -19,7 +19,7 @@ public static class DemoDaten
 {
     private sealed record Bereich(JsonObject? Daten, string Status = Bereichsstand.Gelesen, string Grund = "", string[]? NichtLesbar = null);
     private sealed record Zip(string Modus, string Beginn, string[] Systeme, Dictionary<string, Bereich> Bereiche,
-        Dictionary<string, Dictionary<string, JsonObject>>? Anders = null, string? Rolle = null);
+        Dictionary<string, Dictionary<string, JsonObject>>? Anders = null, string? Rolle = null, string? Version = null);
     private sealed record Kunde(string Name, Zip[] Zips, Dictionary<string, string>? Akzeptiert = null, bool VorschlagWaehlen = false, bool Abschliessen = false,
         Hinweis[]? KiHinweise = null, Beispielanalyse? KiAnalyse = null);
     private sealed record Hinweis(string Quelle, int Id, string Ursache, string Empfehlung, bool Uebernommen = false);
@@ -102,7 +102,7 @@ public static class DemoDaten
         var bereiche = new List<object>();
         var dateien = new Dictionary<string, string>
         {
-            ["sammler.json"] = JsonSerializer.Serialize(new { Format = zip.Rolle is null ? 1 : 2, Version = zip.Bereiche.ContainsKey(Verbindungsfehler.Bereich) ? "1.23" : zip.Bereiche.ContainsKey(Absicherung.Bereich) || zip.Bereiche.ContainsKey(Mandant.Anwendungen) ? "1.22" : "1.12", zip.Modus, zip.Beginn, Ende = zip.Beginn, Administrator = true, Tage = 14 }),
+            ["sammler.json"] = JsonSerializer.Serialize(new { Format = zip.Rolle is null ? 1 : 2, Version = zip.Version ?? (zip.Bereiche.ContainsKey(Verbindungsfehler.Bereich) ? "1.23" : zip.Bereiche.ContainsKey(Absicherung.Bereich) || zip.Bereiche.ContainsKey(Mandant.Anwendungen) ? "1.22" : "1.12"), zip.Modus, zip.Beginn, Ende = zip.Beginn, Administrator = true, Tage = 14 }),
         };
         foreach (var system in zip.Systeme)
             foreach (var (name, b) in zip.Bereiche)

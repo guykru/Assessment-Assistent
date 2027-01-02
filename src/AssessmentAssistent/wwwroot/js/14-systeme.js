@@ -69,7 +69,7 @@ const aelterAls = (version, neuste) => version && version.localeCompare(neuste, 
 
 function importierteDaten(importe, akte, offen, neuste) {
   const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, i.systeme.filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
-  const menge = i => i.kontrolle ? 'Kontrolle nach dem Beheben' : i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
+  const menge = i => i.kontrolle ? 'Kontrolle nach dem Beheben' : i.nurEreignisse ? 'Nur Ereignisse, früherer Abend' : i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
   const imDativ = i => gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}${s.length > 1 ? 'n' : ''}`).join(', ');
   const ohneAntwort = i => i.modus === 'Verwaltungsserver' ? i.systeme.filter(s => s.grund && s.rolle !== 'Verwaltungsserver') : [];
   return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('div', { class: 'reihe' }, h('h2', { class: 'dehnen' }, 'Importierte Daten'), offen && verweis('ZIP importieren', `#/import?akte=${akte.id}`, 'haupt')),
@@ -81,9 +81,9 @@ function importierteDaten(importe, akte, offen, neuste) {
       const entfernen = () => {
         const rest = importe.length > 1, namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
         darunter.hidden = false;
-        rueckfrage(ort, i.kontrolle ? `Kontrolle vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
-          i.kontrolle ? `Was sie auf ${i.modus === 'EntraId' ? 'Entra ID' : aufzaehlung(namen)} neu gelesen hat, verschwindet, ebenso frühere Bewertungen. Danach gilt wieder, was vorher gelesen war. Die übrigen Angaben bleiben, auch Ihre eigenen Texte.` : `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
-          + (i.kontrolle ? '' : rest ? 'Die App bewertet den Rest neu.' : 'Danach hat der Kunde keine Daten mehr und steht wieder auf «Import offen».'),
+        rueckfrage(ort, i.nurEreignisse ? `Ereignisse vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.kontrolle ? `Kontrolle vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
+          i.nurEreignisse ? 'Dieser Abend zählt danach nicht mehr mit. Alle übrigen Angaben bleiben. Die App bewertet den Rest neu.' : i.kontrolle ? `Was sie auf ${i.modus === 'EntraId' ? 'Entra ID' : aufzaehlung(namen)} neu gelesen hat, verschwindet, ebenso frühere Bewertungen. Danach gilt wieder, was vorher gelesen war. Die übrigen Angaben bleiben, auch Ihre eigenen Texte.` : `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
+          + (i.kontrolle ? '' : rest ? 'Die App bewertet den Rest neu.' + (importe.some(x => x.nurEreignisse && x.systeme.some(s => namen.includes(s.name))) ? ' Die Ereignisse früherer Abende bleiben und zählen wieder mit, sobald Sie dieselben Systeme neu importieren.' : '') : 'Danach hat der Kunde keine Daten mehr und steht wieder auf «Import offen».'),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); melde('Der Import ist entfernt.'); });
       };
       return [h('tr', null, h('td', { 'data-spalte': 'Systeme' }, h('div', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(namensreihen(s.map(x => x.name)))).join(' · ')),

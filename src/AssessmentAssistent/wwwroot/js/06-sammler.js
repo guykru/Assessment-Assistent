@@ -35,7 +35,7 @@ async function seiteSammler() {
       h('ul', null, h('li', null, 'Einen Ordner, in dem nur Administratoren etwas ändern können. Sonst schaltet der Sammler den Zeitplan nicht ein. Die Befehle stehen in der Kurzanleitung.'),
         h('li', null, 'Ein verwaltetes Dienstkonto (gMSA) mit dem Recht «Anmelden als Stapelverarbeitungsauftrag» und denselben Rechten auf den Systemen wie eine Person. Zum Ausprobieren genügt das eigene Konto, solange es angemeldet ist.'),
         h('li', null, 'Eine Meldung an das Sicherheitsteam. Jeder Lauf erzeugt Anmeldungen auf allen Systemen.')),
-      h('p', { class: 'meldung' }, 'Importieren Sie jeweils das neuste ZIP. Es ersetzt in derselben Akte den alten Stand.'),
+      h('p', { class: 'meldung' }, 'Importieren Sie alle ZIPs der Abende in dieselbe Akte, auch mehrere auf einmal. Die Ereignisse zählen über die Abende zusammen, höchstens 30 Tage zurück. Alles andere gilt vom neusten Abend.'), h('p', { class: 'meldung' }, 'Werden die Protokolle jede Nacht gelöscht, liest der Sammler am besten täglich und kurz davor.'),
       h('p', { class: 'leise klein meldung' }, 'Jeder Lauf legt ein ZIP ab, auch mit Kontonamen. Alte löscht der Sammler nie, das macht der Kunde von Hand.')),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Für Active Directory und Entra ID'),
       h('p', { class: 'meldung' }, 'Bei beiden stehen ', h('b', null, 'Kontonamen im ZIP und im vollen Bericht'), '. Die schriftliche Erlaubnis des Kunden muss das nennen.'),

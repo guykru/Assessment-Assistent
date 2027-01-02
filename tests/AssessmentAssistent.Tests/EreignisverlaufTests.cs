@@ -53,7 +53,7 @@ public sealed class EreignisverlaufTests
         Assert.Equal(14, Gruppe(d).GetProperty("JeTag").EnumerateObject().Count(t => t.Value.GetInt32() == 2));
         Assert.Equal(Tag(13, 9), Gruppe(d).GetProperty("Erste").GetDateTime());
         Assert.Equal(Tag(0, 14, 30), Gruppe(d).GetProperty("Letzte").GetDateTime());
-        Assert.Equal(14, Ereignisverlauf.Gelesen(d).Count);
+        Assert.Equal(14, Ereignisverlauf.Gelesen(new("2026-12-01T20:00:00", d)).Count);
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public sealed class EreignisverlaufTests
         var d = Zusammen(14, [.. Enumerable.Range(0, 3).Select(i => Lauf(Ende.AddDays(-i), 14 * 24, alle, mitStunden))]);
         Assert.Equal(5, Anzahl(d));
         Assert.Equal(14, Gelesen(d));
-        Assert.Single(Ereignisverlauf.Gelesen(d));
+        Assert.Single(Ereignisverlauf.Gelesen(new("2026-12-01T20:00:00", d)));
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class EreignisverlaufTests
     {
         var d = Zusammen(14, [.. Jeden(5, 19, _ => []).Where((_, i) => i != 2)]);
         Assert.Equal(Math.Round(4 * 19 / 24.0, 1), Gelesen(d));
-        Assert.DoesNotContain(Ereignisverlauf.Gelesen(d), z => z.Von.Date == Tag(2, 0));
+        Assert.DoesNotContain(Ereignisverlauf.Gelesen(new("2026-12-01T20:00:00", d)), z => z.Von.Date == Tag(2, 0));
     }
 
     [Fact]

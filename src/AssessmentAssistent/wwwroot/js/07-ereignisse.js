@@ -5,20 +5,21 @@ const zahlfeld = wert => h('td', { class: 'zahl' }, wert);
 
 async function seiteEreignisse(_, id) {
   const [kopfdaten, e] = await Promise.all([api(`akten/${id}/kopf`), api(`akten/${id}/ereignisse`)]);
-  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Ereignisse'), unterkopf('Ereignisse', e.regelstand === null ? 'Noch nicht bewertet' : `Daten vom ${datum(e.datenVom)} · Regelstand ${e.regelstand}`)];
+  const { akte } = kopfdaten, kopf = [aktenkopf(kopfdaten, 'systeme', 'Ereignisse'), unterkopf('Ereignisse', e.regelstand === null ? 'Noch nicht bewertet' : `${e.verlauf ? verlaufstitel(e.verlauf) : `Daten vom ${datum(e.datenVom)}`} · Regelstand ${e.regelstand}`)], v = e.verlauf, zeiten = (liste, wort) => v ? geleseneAbende(v, liste, wort) : zeitraeume(liste, wort);
   if (e.regelstand === null) return h('div', null, kopf, ohneBewertung(kopfdaten));
   if (!e.zeitraeume.length && !e.server?.zeitraeume.length) return h('div', null, kopf, h('p', { class: 'karte schmal' }, 'In den importierten Daten sind keine Ereignisse. Lesen Sie die Worker mit der aktuellen Version des Sammlers neu ein.'));
-  return h('div', null, kopf, e.zeitraeume.length > 0 && [zeitraeume(e.zeitraeume, 'Worker'), auffaellige(e, id), ohneRegel(e, akte)], e.server && serverabschnitt(e, id));
+  return h('div', null, kopf, v && zeitraumwahl(v, akte),
+    e.zeitraeume.length > 0 && [!v && zeiten(e.zeitraeume, 'Worker'), auffaellige(e, id), v && zeiten(e.zeitraeume, 'Worker'), ohneRegel(e, akte)], e.server && serverabschnitt(e, id, zeiten));
 }
 
 /** Gewöhnliche Server stehen für sich. Ihre Zahlen gehören nicht zu denen der Worker. */
-function serverabschnitt({ server: s, schwellen }, id) {
+function serverabschnitt({ server: s, schwellen, verlauf }, id, zeiten) {
   const alt = s.ohneEreignisse.length > 0 && h('p', { class: 'warnung meldung' }, `Von ${aufzaehlung(s.ohneEreignisse, 5)} sind keine Ereignisse gelesen. Mit Sammler 1.10 oder neuer neu lesen.`);
   if (!s.zeitraeume.length) return h('section', { class: 'karte breit', 'aria-label': 'Ereignisse von Servern' }, h('h2', null, 'Server'), alt);
   const offen = s.nichtPruefbar > 0 && `${s.nichtPruefbar} ${s.nichtPruefbar === 1 ? 'Regel zu Ereignissen von Servern liess' : 'Regeln zu Ereignissen von Servern liessen'} sich nicht überall prüfen.`;
   const ruhig = s.ohneAussage ? 'Die Ereignisse liessen sich nicht prüfen. Zur Stabilität der Server gibt es keine Aussage.' : 'Keine Häufung über der Schwelle gefunden.';
-  return h('div', { role: 'region', 'aria-label': 'Ereignisse von Servern' }, h('h2', { class: 'abschnitt' }, 'Server'), alt, zeitraeume(s.zeitraeume, 'Server'),
-    auffaellige({ auffaellig: s.auffaellig, schwellen, stabilitaet: { ruhig, offen } }, id, 'Server', serverschwelle),
+  return h('div', { role: 'region', 'aria-label': 'Ereignisse von Servern' }, h('h2', { class: 'abschnitt' }, 'Server'), alt, zeiten(s.zeitraeume, 'Server'),
+    auffaellige({ auffaellig: s.auffaellig, schwellen, verlauf, stabilitaet: { ruhig, offen } }, id, 'Server', serverschwelle),
     s.ohneRegel.length > 0 && h('section', { class: 'karte breit', 'aria-label': 'Server ohne geprüfte Regel' }, h('h2', null, 'Ohne geprüfte Regel'),
       h('p', { class: 'leise klein' }, 'Warnungen und Fehler, zu denen keine Herstellerquelle geprüft ist. Sie zählen in keiner Übersicht mit.', musterhinweis(s.ohneRegel)),
       ereignistabelle('Server ohne geprüfte Regel', ['Quelle', 'ID', 'Stufe', 'Anzahl', 'Server', 'Zuletzt'], s.ohneRegel.map((o, i) => ({ versteckt: i >= ZEILEN_SOFORT, felder: [[o.quelle, musterzeile(o)], o.id, o.stufe, o.anzahl, o.worker, uhrzeit(o.letzte) || '–'] })))));
@@ -38,21 +39,22 @@ function zeitraeume(liste, wort) {
       h('thead', null, h('tr', null, [wort, 'Ältester Eintrag', 'Letzter Start'].map(t => h('th', { scope: 'col' }, t)), zahlkopf('Gelesen'))),
       h('tbody', null, liste.map(z => h('tr', null, h('td', null, z.system), h('td', null, datum(z.aeltesterEintrag) || '–'), h('td', null, datum(z.letzterStart) || '–'),
         zahlfeld(z.tageGelesen === null ? 'keine Einträge' : tagetext(z.tageGelesen) + (z.seitStart ? ', seit letztem Start' : ''))))))),
-    vorStart.length > 0 && h('p', { class: 'leise' }, `${vorStart.map(z => `${z.system}: ${anzahl(z.vorStart, 'Ereignis', 'Ereignisse')}`).join(', ')} aus der Zeit vor dem letzten Start. Sie stammen vermutlich aus dem Abbild und zählen nicht mit.`));
+    vorstarthinweis(vorStart));
 }
 
-function auffaellige({ auffaellig, schwellen, stabilitaet }, id, wort = 'Worker', schwelle = schwellentext) {
-  const zeile = a => {
+const vorstarthinweis = liste => liste.length > 0 && h('p', { class: 'leise meldung' }, `${liste.map(z => `${z.system}: ${anzahl(z.vorStart, 'Ereignis', 'Ereignisse')}`).join(', ')} aus der Zeit vor dem letzten Start. Sie stammen vermutlich aus dem Abbild und zählen nicht mit.`);
+
+function auffaellige({ auffaellig, schwellen, stabilitaet, verlauf }, id, wort = 'Worker', schwelle = schwellentext) {
+  const titelzelle = (a, wann) => {
     const programm = a.codeart === 'einstellung' ? einstellungsbereich(a.programm) : a.programm, name = a.modul && a.programm ? `${a.titel}: ${a.programm}` : a.titel;
     const zusatz = [a.modul ? `auffällig in Verbindung mit ${a.modul}` : programm, a.akzeptiert && 'bewusst akzeptiert'].filter(Boolean).join(' · ');
-    return h('tr', null, h('td', null, schwere(a.schwere)),
-      h('td', null, h('a', { href: `#/akte/${id}/befunde?befund=${encodeURIComponent(a.regelId)}` }, name), zusatz && h('div', { class: 'leise klein' }, zusatz), musterzeile(a)),
-      zahlfeld(a.anzahl), zahlfeld(a.worker));
+    return h('td', null, verlauf && h('div', null, schwere(a.schwere)), h('a', { href: `#/akte/${id}/befunde?befund=${encodeURIComponent(a.regelId)}` }, name), zusatz && h('div', { class: 'leise klein' }, zusatz), wann && h('div', { class: 'leise klein' }, wann), musterzeile(a));
   };
-  return h('section', { class: 'karte breit' }, h('h2', null, 'Auffällig'),
-    h('p', { class: 'leise klein' }, `${schwelle(schwellen)}, Erfahrungswert fleXunite${auffaellig.some(a => a.abEinem) ? '. Schwere Ereignisse schon ab dem ersten Mal.' : ''}`),
+  const zeile = a => h('tr', null, h('td', null, schwere(a.schwere)), titelzelle(a), zahlfeld(a.anzahl), zahlfeld(a.worker));
+  return h('section', { class: 'karte breit' }, h('h2', null, verlauf ? 'Auffällig pro Tag' : 'Auffällig'),
+    h('p', { class: 'leise klein' }, `${schwelle(schwellen)}, Erfahrungswert fleXunite${auffaellig.some(a => a.abEinem) ? '. Schwere Ereignisse schon ab dem ersten Mal.' : ''}${verlauf ? '. Gezählt im gewählten Zeitraum, die Zahl im Feld ist die Anzahl an diesem Tag.' : ''}`.replace('.. ', '. ')),
     musterhinweis(auffaellig) && h('p', { class: 'leise klein' }, MUSTERWERT),
-    auffaellig.length ? h('table', { class: 'meldung' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Schwere'), h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf(wort))),
+    auffaellig.length && verlauf ? auffaelligProTag(auffaellig, verlauf, wort, titelzelle) : auffaellig.length ? h('table', { class: 'meldung' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Schwere'), h('th', { scope: 'col' }, 'Ereignis'), zahlkopf('Anzahl'), zahlkopf(wort))),
       h('tbody', null, auffaellig.map(zeile))) : h('p', { class: 'meldung' }, stabilitaet.ruhig),
     auffaellig.length > 0 && stabilitaet.offen && h('p', { class: 'meldung' }, stabilitaet.offen));
 }

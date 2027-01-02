@@ -1,6 +1,6 @@
 // Bedient die echte App im Browser. Vorher bauen: dotnet build src/AssessmentAssistent
 // Der Debug-Bau ist nötig, weil nur er ein nachgestelltes GitHub zulässt (Updates/Probe.cs).
-// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki laufen nur ki-einstieg.js und ki-analyse.js, mit NUR=anleitung nur anleitung.js.
+// Mit BILDER=<Ordner> entstehen Bildschirmfotos. Mit NUR=ki laufen nur ki-einstieg.js und ki-analyse.js, mit NUR=anleitung nur anleitung.js, mit NUR=verlauf nur verlauf.js.
 const { chromium } = require('playwright');
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
@@ -10,6 +10,7 @@ const { sammlerZip, ereignisse } = require('./zip-erzeugen');
 const { kiAnalyse, antwort: analyseantwort, worker: kiWorker } = require('./ki-analyse');
 const { kiEinstieg } = require('./ki-einstieg');
 const { anleitung } = require('./anleitung');
+const { verlauf } = require('./verlauf');
 
 const APP = path.join(__dirname, '../../src/AssessmentAssistent');
 const URL = 'http://127.0.0.1:5090';
@@ -683,17 +684,14 @@ async function durchlauf(page, app) {
   assert.equal(await page.getByLabel('Name des Kunden').isVisible(), false);
   await page.getByLabel('ZIP des Sammlers').setInputFiles(neuer);
   await klick('Importieren');
-  await page.getByText('Schon in der Akte: CTX-W001').waitFor();
+  await page.getByText('Schon in der Akte: CTX-W001. Die Ereignisse früherer Abende bleiben.').waitFor();
   await bild('ersetzen');
   await klick('Ersetzen');
   await text('In «Muster AG» ersetzt: CTX-W001.');
-  // Ein älteres ZIP nennt beide Daten und ersetzt nichts, solange niemand es verlangt
+  // Ein ZIP, das zu alt ist, ändert nichts und sagt es
   await page.getByLabel('ZIP des Sammlers').setInputFiles(aelter);
   await klick('Importieren');
-  await page.getByText('Das ZIP vom 01.11.2026 09:00 ist älter als der Stand vom 27.12.2026 09:00 in der Akte.').waitFor();
-  await page.getByRole('button', { name: 'Trotzdem ersetzen' }).waitFor();
-  await klick('Abbrechen');
-  await text('Nicht importiert.');
+  await text('Das ZIP vom 01.11.2026 09:00 ist mehr als 30 Tage älter als der neuste Abend in der Akte. Seine Ereignisse zählen nicht mehr mit.');
 
   // Umgebung: Karte in der Kundenakte, Sprung zur Karte, Abwahl für den Bericht
   await page.getByLabel('Kunde', { exact: true }).selectOption({ label: 'Neuer Kunde' });
@@ -1846,9 +1844,10 @@ async function durchlauf(page, app) {
         await page.screenshot({ path: path.join(process.env.BILDER, n + '.png') });
         await page.setViewportSize({ width, height });
       };
-      if (nur !== 'ki') await anleitung(page, URL, kiBild);
-      if (nur !== 'anleitung') await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
-      if (nur !== 'anleitung') await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
+      if (!nur || nur === 'verlauf') await verlauf(page, URL, tmp, kiBild);
+      if (!nur || nur === 'anleitung') await anleitung(page, URL, kiBild);
+      if (!nur || nur === 'ki') await kiEinstieg(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, kiWorker);
+      if (!nur || nur === 'ki') await kiAnalyse(page, URL, kiAnfragen, KI_SCHLUESSEL, kiBild, halte);
       if (!nur) {
         // Ein Kundenname ohne Leerzeichen bricht auf jeder Seite um. Die Daten sind die ältesten, «Vergleich» hat deshalb nichts zu vergleichen.
         const { id } = await (await anfragen(page).post(`${URL}/api/akten`, { data: { name: 'Erfunden' + 'lang'.repeat(40) } })).json();
