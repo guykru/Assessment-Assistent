@@ -133,6 +133,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.25 | Liest auf Wunsch nach Zeitplan, mit einer eigenen Aufgabe auf dem Verwaltungsserver. Am ZIP ändert sich nichts |
 | 1.26 | Der geplante Lauf prüft vorher, ob sein Ordner noch geschützt ist. Liest er gar nichts, gilt er als gescheitert, fehlt nur ein Teil, steht es im Fenster. «Zeitplan ändern» behält Worker und geänderte Angaben |
 | 1.27 | Bittet auch beim Lesen von Active Directory, vorher das Sicherheitsteam zu informieren. Was er liest, bleibt gleich |
+| 1.28 | Datumswerte stimmen auch, wenn Windows mit einem anderen Kalender rechnet. Der geplante Lauf nennt Systeme mit Lücken. Worker bleiben beim Neustart als Administrator Worker |
 
 ## Die App
 

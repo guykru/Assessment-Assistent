@@ -41,6 +41,14 @@ public sealed class VerbindungenTests
     }
 
     [Fact]
+    public void Ein_Domaenencontroller_ohne_Namen_im_DNS_ist_nicht_erreichbar()
+    {
+        var e = Pruefe(3, [Ziel("Controller", "DDC01", Port(80, 1.2)), Ungeprueft("Domaene", "DC01", "Name nicht gefunden")]);
+        Assert.Equal((Status.Abweichend, "1"), (e.Status, e.Gelesen));
+        Assert.Equal(["DC01, Name nicht gefunden"], e.Einzelheiten);
+    }
+
+    [Fact]
     public void Einer_von_zwei_Controllern()
     {
         object[] ziele = [Ziel("Controller", "DDC01", Port(80, 1)), Ziel("Controller", "DDC02", Port(80, null))];

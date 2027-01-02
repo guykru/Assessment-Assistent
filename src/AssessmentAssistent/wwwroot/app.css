@@ -21,7 +21,7 @@ a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--gruen); outline-offset: 2px; }
 h1 { font-size: 29px; line-height: 1.2; font-weight: 600; letter-spacing: -.01em; overflow-wrap: anywhere; }
 h1:focus { outline: none; }
-h2 { font-size: 17px; line-height: 1.3; font-weight: 600; }
+h2 { font-size: 17px; line-height: 1.3; font-weight: 600; overflow-wrap: anywhere; }
 h2.abschnitt { font-size: 22px; margin-top: 40px; }
 h3 { font-size: 16px; font-weight: 600; margin-top: 14px; }
 
@@ -165,7 +165,7 @@ summary { cursor: pointer; }
 label.zahlfeld { display: flex; align-items: center; gap: 10px; font-weight: 400; }
 label.zahlfeld > span:first-child { width: 250px; }
 label.zahlfeld > input { width: 80px; margin: 0; }
-.meldung { margin-top: 14px; }
+.meldung { margin-top: 14px; overflow-wrap: anywhere; }
 .fehler { color: var(--hoch); font-weight: 600; }
 .rueckfrage { margin-top: 18px; border: 1px solid var(--text); border-radius: 8px; padding: 16px 18px; }
 .rueckfrage .reihe { margin-top: 14px; }

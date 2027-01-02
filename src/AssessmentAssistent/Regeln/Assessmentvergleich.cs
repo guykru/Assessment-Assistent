@@ -61,7 +61,7 @@ public static class Assessmentvergleich
         // Bewertungen bis App 0.1.24 halten das nicht fest. Auch eine neue Ausnahme kann den Befund aufgelöst haben
         if (alt.Beiwerk is null != neu.Beiwerk is null) return Nicht(BeiwerkUnklar);
         var (stand, betroffen, andere) = neu.Status == Status.Abweichend ? (Vergleichsstand.Neu, neu, alt) : (Vergleichsstand.Behoben, alt, neu);
-        if (OhneSystem(neu.Regel)) return (stand, "", "");
+        if (OhneSystem(neu.Regel)) return NachVerzeichnis(stand, betroffen, andere);
 
         // Ein ausgetauschter Worker hat nichts behoben, und ein bisher nicht gelesener weicht vielleicht schon lange ab.
         var gelesen = andere.Einzeln.Where(e => e.Status is Status.Erfuellt or Status.Abweichend).Select(e => e.System).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -73,6 +73,23 @@ public static class Assessmentvergleich
         // Ein ausgeschalteter Worker kann noch immer abweichen: «Behoben» gilt erst, wenn jedes damals betroffene System heute erfüllt
         if (!neuer) return Nicht(fehlen == 1 ? "Ein damals betroffenes System ist heute nicht gelesen" : $"{fehlen} damals betroffene Systeme sind heute nicht gelesen");
         return (stand, "", fehlen == 1 ? "Ein heute betroffenes System war damals nicht gelesen" : $"{fehlen} heute betroffene Systeme waren damals nicht gelesen");
+    }
+
+    /// <summary>Von wo gelesen wurde, ist gleich. Eine andere Domäne oder ein anderer Mandant sagt aber nichts über die frühere.</summary>
+    private static (Vergleichsstand, string, string) NachVerzeichnis(Vergleichsstand stand, Ergebnis betroffen, Ergebnis andere)
+    {
+        var gelesen = andere.Einzeln.Where(e => e.Status is Status.Erfuellt or Status.Abweichend).ToArray();
+        var weicht = betroffen.Einzeln.Where(e => e.Status == Status.Abweichend).ToArray();
+        // Bewertungen bis App 0.1.29 nennen das Verzeichnis nicht
+        if (gelesen.Concat(weicht).Any(e => e.Verzeichnis is null)) return (stand, "", "");
+        var namen = weicht.Select(e => e.Verzeichnis!).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fehlen = namen.Count(n => !gelesen.Any(e => n.Equals(e.Verzeichnis, StringComparison.OrdinalIgnoreCase)));
+        if (fehlen == 0) return (stand, "", "");
+        var neuer = stand == Vergleichsstand.Neu;
+        var (jetzt, sonst) = neuer ? ("heute", "damals") : ("damals", "heute");
+        var grund = betroffen.Regel.Bereich == Mandant.Einstellungen ? "Damals und heute sind verschiedene Mandanten gelesen"
+            : fehlen == 1 ? $"Eine {jetzt} betroffene Domäne {(neuer ? "war" : "ist")} {sonst} nicht gelesen" : $"{fehlen} {jetzt} betroffene Domänen {(neuer ? "waren" : "sind")} {sonst} nicht gelesen";
+        return neuer && fehlen < namen.Count ? (stand, "", grund) : (Vergleichsstand.NichtVergleichbar, grund, "");
     }
 
     private static string? Offen(Ergebnis e) => e.Status switch { Status.NichtPruefbar => "nicht prüfbar", Status.NichtAnwendbar => "nicht anwendbar", _ => null };

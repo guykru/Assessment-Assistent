@@ -136,7 +136,7 @@ public sealed partial class Behebungen(Datenbank db)
 
     internal static string Wert(Ergebnis ergebnis, Einzelergebnis e)
     {
-        if (ergebnis.Regel.Ereignis is not null) return Zahl(ergebnis.Vorkommen?.Where(x => x.System == e.System).Sum(x => x.Anzahl) ?? 0);
+        if (ergebnis.Regel.Ereignis is not null) return Zahl(Ereignisse.Summe((ergebnis.Vorkommen ?? []).Where(x => x.System == e.System).Select(x => x.Anzahl)));
         // Einzelheiten sind oft Namen von Konten. Kein Name steht an einer zweiten Stelle.
         if (ergebnis.Regel.Einzelheiten is null) return e.Gelesen;
         return int.TryParse(e.Gelesen, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? Zahl(n) : Zahl(e.Einzelheiten?.Count ?? 0);

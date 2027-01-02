@@ -208,7 +208,7 @@ public static class Ereignisse
     /// </summary>
     internal static Func<DateTime, bool> Eindeutig(SystemDaten s)
     {
-        var doppelt = s.Daten.TryGetValue(Bereich, out var d) ? Liste(d, "DoppelteStunden").Select(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out var t) ? t : (DateTime?)null).OfType<DateTime>().ToHashSet() : [];
+        var doppelt = s.Daten.TryGetValue(Bereich, out var d) ? Liste(d, "DoppelteStunden").Select(z => Zeit(z)).OfType<DateTime>().ToHashSet() : [];
         return t => !doppelt.Contains(t.Date.AddHours(t.Hour));
     }
 
@@ -415,7 +415,7 @@ public static class Ereignisse
             Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null))
         .Where(g => g.Anzahl > 0);
 
-    internal static DateTime[] Zeitpunkte(JsonElement gruppe) => [.. Liste(gruppe, "Zeitpunkte").Select(z => z.ValueKind == JsonValueKind.String && z.TryGetDateTime(out var t) ? t : (DateTime?)null).OfType<DateTime>()];
+    internal static DateTime[] Zeitpunkte(JsonElement gruppe) => [.. Liste(gruppe, "Zeitpunkte").Select(z => Zeit(z)).OfType<DateTime>()];
 
     // PowerShell 5.1 schreibt eine Liste mit einem Eintrag teils als Einzelwert.
     internal static IEnumerable<JsonElement> Liste(JsonElement e, string feld) =>
@@ -428,5 +428,7 @@ public static class Ereignisse
     internal static int Zahl(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.Number } z && z.TryGetInt32(out var n) ? n : 0;
     private static bool Wahr(JsonElement e, string feld) => Feld(e, feld)?.ValueKind == JsonValueKind.True;
     internal static double? Tage(JsonElement protokoll) => Feld(protokoll, "TageGelesen") is { ValueKind: JsonValueKind.Number } z ? z.GetDouble() : null;
-    internal static DateTime? Zeit(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.String } t && t.TryGetDateTime(out var zeit) ? zeit : null;
+    internal static DateTime? Zeit(JsonElement e, string feld) => Feld(e, feld) is { } t ? Zeit(t) : null;
+    /// <summary>Ein leeres Datum von Windows ist das Jahr 1. So weit am Rand liesse sich auch nicht mehr rechnen.</summary>
+    private static DateTime? Zeit(JsonElement e) => e.ValueKind == JsonValueKind.String && e.TryGetDateTime(out var zeit) && zeit.Year is >= 1980 and < 9000 ? zeit : null;
 }

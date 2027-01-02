@@ -44,7 +44,7 @@
 
     # .NET: Typen, die als [Typ] oder mit New-Object vorkommen dürfen
     Typen           = @('ValidateSet', 'ValidateRange', 'string', 'string[]', 'int', 'switch', 'regex', 'bool', 'byte', 'byte[]', 'uint16', 'uint32', 'uint64',
-        'long', 'datetime', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
+        'long', 'datetime', 'cultureinfo', 'array', 'ordered', 'hashtable', 'scriptblock', 'xml', 'char',
         # nur für das Fenster
         'Windows.Markup.XamlReader', 'Windows.Media.Imaging.BitmapImage', 'Windows.Media.Imaging.BitmapFrame', 'Windows.Threading.DispatcherPriority', 'Action',
         'IO.MemoryStream', 'Convert',

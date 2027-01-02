@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -155,6 +156,22 @@ public sealed class BedienungTests : IDisposable
         Assert.Null(Annahme.Bruch(alt, Ereignis(90, 4, "a.exe")));
         Assert.NotNull(Annahme.Bruch(alt, Ereignis(14, 5, "a.exe")));
         Assert.NotNull(Annahme.Bruch(alt, Ereignis(14, 2, "a.exe", "b.exe")));
+    }
+
+    [Fact]
+    public void Annahme_zu_einem_Programm_endet_bei_einer_schwereren_oder_ausgenutzten_Luecke()
+    {
+        static Ergebnis Programm(Schwere schwere, int luecken, int ausgenutzt) => new(new("PRG-002", "Titel", "programm", ["citrix-worker"], null, [], null, schwere, "Weil.", "Tun.", "https://example.com/q", new(2026, 12, 26), true) { Programm = new("Beispiel", 14) },
+            Status.Abweichend, "1.0", "", 1, 1, [new("W1", Status.Abweichend, "1.0", "")]) { LueckenGesamt = luecken, LueckenAusgenutzt = ausgenutzt, BehobenAb = "2.0" };
+        var alt = Annahme.Aus(Programm(Schwere.Mittel, 1, 0));
+        Assert.Null(Annahme.Bruch(alt, Programm(Schwere.Mittel, 3, 0)));
+        Assert.Null(Annahme.Bruch(alt, Programm(Schwere.Tief, 1, 0)));
+        Assert.NotNull(Annahme.Bruch(alt, Programm(Schwere.Hoch, 2, 0)));
+        Assert.NotNull(Annahme.Bruch(Annahme.Aus(Programm(Schwere.Hoch, 2, 1)), Programm(Schwere.Hoch, 3, 2)));
+        // Annahmen bis App 0.1.29 merkten sich beides nicht
+        var frueher = JsonNode.Parse(alt)!.AsObject();
+        frueher.Remove("Ausgenutzt"); frueher.Remove("Schwere");
+        Assert.Null(Annahme.Bruch(frueher.ToJsonString(), Programm(Schwere.Hoch, 3, 2)));
     }
 
     [Fact]

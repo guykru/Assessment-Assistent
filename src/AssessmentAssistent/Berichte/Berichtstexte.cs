@@ -110,11 +110,13 @@ public static partial class Berichtstexte
         { Abweichungen.Count: > 0 } => "",
         { Zahlen: null, Gelesen: true } => "Zu diesem Bereich gibt es noch keine Regel. Er ist nicht beurteilt.",
         { Gelesen: false } => "Dieser Bereich wurde nicht gelesen und ist nicht beurteilt.",
-        { Erfuellt.Count: 0, UnterSchwelle: null, NichtPruefbar.Count: > 0 } => "Es liess sich nichts prüfen. Der Bereich ist nicht beurteilt.",
+        { Erfuellt.Count: 0, UnterSchwelle: null } when Ungeprueft(b) => "Es liess sich nichts prüfen. Der Bereich ist nicht beurteilt.",
         { Erfuellt.Count: 0, UnterSchwelle: null } => "Keine Regel ist anwendbar.",
-        { NichtPruefbar.Count: > 0 } => "Keine Abweichung gefunden, aber nicht alles liess sich prüfen.",
+        _ when Ungeprueft(b) => "Keine Abweichung gefunden, aber nicht alles liess sich prüfen.",
         _ => "Keine Abweichung gefunden.",
     };
+    /// <summary>Fehlt die Sicherheitsliste, ist die Liste der Regeln leer, nicht aber die Zahl.</summary>
+    private static bool Ungeprueft(Berichtsbereich b) => b.NichtPruefbar.Count > 0 || b.Zahlen is { NichtPruefbar: > 0 };
 
     /// <summary>Die Titel der Regeln nennen das Problem. Deshalb braucht die Liste diesen Satz davor.</summary>
     public const string ErfuelltSatz = "Geprüft, diese Punkte treffen nicht zu:", NichtAnwendbarSatz = "Voraussetzung auf diesen Systemen nicht gegeben:";

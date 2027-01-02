@@ -18,6 +18,10 @@ public static class Mandant
     /// <summary>Ab dieser Zahl steht der Befund fest, auch wenn einzelne Angaben fehlen. Gleich wie in ENT-006 bis ENT-009 und ENT-016.</summary>
     private const int VieleAdmins = 5, GenugCloudAdmins = 2, Eines = 1;
 
+    /// <summary>Leer, wenn der Bereich fehlt oder keine Kennung nennt.</summary>
+    internal static string? Kennung(IReadOnlyDictionary<string, JsonElement> daten) =>
+        daten.TryGetValue(Einstellungen, out var e) && e.ValueKind == JsonValueKind.Object && e.TryGetProperty("MandantId", out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } kennung ? kennung : null;
+
     /// <param name="hoheRechte">Rollen mit hohen Rechten: Kennung und Name.</param>
     public static SystemDaten Ergaenze(SystemDaten mandant, IReadOnlyDictionary<string, string> hoheRechte)
     {
