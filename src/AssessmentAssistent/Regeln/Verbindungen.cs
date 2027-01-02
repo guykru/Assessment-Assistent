@@ -47,7 +47,7 @@ public static class Verbindungen
         var (hier, dort) = (gelesen.Feld("Standort").Text(), dc.Select(z => z.Standort).FirstOrDefault() ?? "");
         daten[Domaene] = new JsonObject
         {
-            ["Zu"] = dc.Length == 0 ? Offen("Der Domänencontroller wurde nicht geprüft") : Luecke(dc) is { } offen ? Offen(offen) : dc.SelectMany(z => z.Ports).Count(p => !p.Erreichbar),
+            ["Zu"] = dc.Length == 0 ? Offen("Der Domänencontroller wurde nicht geprüft") : Luecke(dc) is { } offen ? Offen(offen) : dc.Sum(z => z.Stand == Zielstand.NichtErreichbar ? Math.Max(1, z.Ports.Count(p => !p.Erreichbar)) : 0), // Ohne Namen im DNS gibt es keine Ports
             ["Geschlossen"] = Namen(dc),
             ["GleicherStandort"] = hier.Length == 0 || dort.Length == 0 ? Offen("Windows nennt den Standort nicht") : hier.Equals(dort, StringComparison.OrdinalIgnoreCase),
             ["Standort"] = Liste(dc.Where(z => z.Standort.Length > 0).Select(z => $"{z.Name}, Standort {z.Standort}")),

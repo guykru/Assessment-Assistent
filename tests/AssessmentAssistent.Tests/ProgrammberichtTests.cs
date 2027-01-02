@@ -88,6 +88,7 @@ public sealed class ProgrammberichtTests : IDisposable
     {
         var i = Bewerte(null);
         Assert.Equal("Bekannte Sicherheitslücken wurden nicht geprüft: Es war keine Sicherheitsliste geladen.", Kapitel(i).Grundlage);
+        Assert.NotEqual("Keine Regel ist anwendbar.", Berichtstexte.Aussage(Kapitel(i)));
         Assert.Equal("2 Worker, bekannte Lücken nicht geprüft", Kapitel(i).Umfang);
         Assert.Empty(Kapitel(i).NichtPruefbar); // Der eine Satz sagt alles
         Assert.Equal(["Nicht geprüft"], Kapitel(i).Auswertungen!.Select(a => a.Titel));

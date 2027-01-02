@@ -84,7 +84,7 @@ public sealed class ZusammenhangTests
         Assert.Null(e.Zusammenhang?.Richtlinien);
     }
 
-    /// <summary>Ein ZIP mit unsinnigen Zeiten darf den Import nicht abbrechen.</summary>
+    /// <summary>Ein ZIP mit unsinnigen Zeiten darf den Import nicht abbrechen. Sie gelten als kein Datum und tragen keinen Bezug.</summary>
     [Theory]
     [InlineData("9999-12-31T")]
     [InlineData("0001-01-01T")]
@@ -93,7 +93,9 @@ public sealed class ZusammenhangTests
         string[] laeufe = [.. new[] { "00:00:00", "08:00:00", "16:00:00", "23:30:00" }.Select(z => tag + z)];
         if (tag[0] == '0') laeufe = [.. laeufe[..1], "0001-01-01T00:31:00", "0001-01-01T01:02:00"];
         var danach = laeufe.Select(z => z[..^2] + "20").ToArray();
-        Assert.NotNull(Ergebnis("EVT-022", W(1).Aktualisiert(laeufe).Am(Dienste, 7034, danach, "Beispieldienst", anzahl: 12)).Zusammenhang!.Richtlinien);
+        var e = Ergebnis("EVT-022", W(1).Aktualisiert(laeufe).Am(Dienste, 7034, danach, "Beispieldienst", anzahl: 12));
+        Assert.Equal(Status.Abweichend, e.Status);
+        Assert.Null(e.Zusammenhang?.Richtlinien);
     }
 
     /// <summary>«alle rund 90 Minuten» gilt nur, wenn es für jeden genannten Dienst stimmt.</summary>

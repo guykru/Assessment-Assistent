@@ -75,7 +75,7 @@ public sealed record Ergebnis(Regel Regel, Status Status, string Gelesen, string
 
     /// <summary>Woran eine Annahme bis App 0.1.22 hing, siehe <see cref="Annahme"/>. Von den Einzelheiten nur die Prüfsumme, damit kein Kontoname an einer zweiten Stelle steht.</summary>
     [JsonIgnore]
-    public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}" // Kommt eine neue Lücke dazu, gilt die Annahme nicht mehr
+    public string Merkmal => BehobenAb is { } ab ? $"{Gelesen}\n{ab}"
         : Einzelheiten is not { Count: > 0 } liste ? Gelesen
         : $"{Gelesen}\n{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', liste.Order(StringComparer.Ordinal)))))}";
 }
@@ -151,6 +151,7 @@ public static class Bewerter
         if (regel.Bereich == Verbindungsfehler.Bereich) passend = NeusterStandCitrix(passend);
         Einzelergebnis[] einzeln = [.. passend.Select(s => Pruefer.Pruefe(regel, s))];
         if (passend.Any(s => s.Modus == "Server")) einzeln = [.. einzeln.Zip(passend, (e, s) => e with { Rolle = s.Modus })];
+        if (regel.Bereich is Verzeichnis or Mandant.Einstellungen) einzeln = [.. einzeln.Zip(passend, (e, s) => e with { Verzeichnis = regel.Bereich == Verzeichnis ? Domaene(s) : Mandant.Kennung(s.Daten) })];
         if (regel.Bereich == Verzeichnis && passend.Select(Domaene).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
             einzeln = [.. einzeln.Zip(passend, MitDomaene)];
         if (einzeln.Length == 0) return new(regel, Status.NichtPruefbar, "", ziele[0].Modus == "EntraId" ? EntraFehlt : $"Kein {ziele[0].Name} gelesen", 0, 0, einzeln);

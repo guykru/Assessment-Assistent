@@ -94,7 +94,8 @@ public sealed class Macinstallierer(string programmordner) : IInstallierer
         }
         catch
         {
-            Directory.Delete(tausch, recursive: true);
+            // Liess sich die alte App nicht zurückschieben, ist sie hier die einzige
+            if (!Directory.Exists(alt)) Directory.Delete(tausch, recursive: true);
             throw;
         }
     }
