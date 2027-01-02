@@ -1,4 +1,4 @@
-# Tests zum Sammler. Alle Namen, SIDs und Werte sind erfunden.
+﻿# Tests zum Sammler. Alle Namen, SIDs und Werte sind erfunden.
 # Start: pwsh -NoProfile -File Test-Sammler.ps1   (unter Windows auch mit powershell.exe)
 # Die Befehle von Windows sind durch Attrappen ersetzt. Das ersetzt keinen Lauf auf einem echten System.
 # Mit -ZipOrdner bleiben ZIP liegen, die der Vertragstest der App liest.
