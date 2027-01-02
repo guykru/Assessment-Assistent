@@ -21,7 +21,7 @@ async function seiteSammler() {
       h('p', { class: 'meldung' }, 'Für die Seite «Betrieb» startet er den Sammler zusätzlich auf einem Verwaltungsserver. Dort liest der Sammler auch Active Directory. Alle vier Angaben sind freiwillig:'),
       h('ul', null, h('li', null, 'Delivery Controller. Nötig ist in Citrix die Rolle «Read Only Administrator».'),
         h('li', null, 'Freigabe der FSLogix-Container. Nötig ist Leserecht auf die Freigabe und alle Ordner darin.'),
-        h('li', null, 'Active Directory, vorausgewählt. Der Kunde kann es abwählen.'),
+        h('li', null, 'Active Directory, vorausgewählt. Der Kunde kann es abwählen. Die Abfragen können wie ein Angriff aussehen und einen Alarm auslösen. Der Kunde informiert vorher sein Sicherheitsteam.'),
         h('li', null, 'Gruppenrichtlinien, nicht vorausgewählt. Die App nennt damit, welche Richtlinie eine Einstellung von Defender oder FSLogix setzt.'))),
     h('section', { class: 'karte schmal' }, h('h2', null, 'Server und Worker zentral lesen'),
       h('p', { class: 'meldung' }, 'Vom Verwaltungsserver aus liest der Sammler auf Wunsch auch andere Server und Worker. Er schlägt sie aus Active Directory und vom Delivery Controller vor, der Kunde wählt aus. Der Kunde bereitet drei Dinge vor:'),

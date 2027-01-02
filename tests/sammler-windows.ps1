@@ -248,6 +248,8 @@ try {
     Save-Bild '11-kein-worker' 900 630
     # Dieselbe Verdrahtung wie beim Kunden, nur ohne das Fenster zu zeigen
     Initialize-Fenster @{ Modus = 'Verwaltungsserver'; Tage = 14; Worker = @(); Systeme = @(); Zielordner = $PWD.Path; DeliveryController = 'ctx-ddc01'; Containerfreigabe = '\\files01\fslogix$'; ActiveDirectory = $true; Gruppenrichtlinien = $false }
+    Pruefe "Active Directory: Bitte an das Sicherheitsteam im Fenster" ((Get-Teil 'Zielkasten').Visibility -eq 'Visible' -and (Get-Teil 'Zielhinweis').Text -match 'Sicherheitsteam')
+    Save-Bild '18-hinweis-active-directory' 900 830; Save-Bild '18-normal'
     Klick (Get-Teil 'SystemeAendern'); Klick (Get-Teil 'AlleWorker')
     foreach ($n in 'CTX-DDC01', 'FILES01', 'PRINT01') { Klick $script:Wahlzeilen[$n].FindName('Wahl') }
     (Get-Teil 'WeitereNamen').Text = 'test-rds01'; Klick (Get-Teil 'Hinzufuegen'); Klick $script:Wahlzeilen['TEST-RDS01'].FindName('Wahl')
