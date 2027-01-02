@@ -92,7 +92,7 @@ Ob diese Rechte reichen, zeigt «Jetzt einmal laufen lassen». «Vorab prüfen»
 
 ## 9. Nicht-Ziele
 
-Versand oder Ablage auf einer Freigabe, automatischer Import in die App, Verlauf über viele Abende, Löschen alter ZIP, Zeitplan für «Citrix-Worker» und «Entra ID», mehrere Zeitpläne pro Server.
+Versand oder Ablage auf einer Freigabe, automatischer Import in die App, Verlauf über viele Abende (aufgehoben am 02.01.2027, siehe `2027-01-02-ereignisse-verlauf-design.md`), Löschen alter ZIP, Zeitplan für «Citrix-Worker» und «Entra ID», mehrere Zeitpläne pro Server.
 
 **Scheitern wäre:** Ein gewöhnlicher Benutzer gelangt über den Zeitplan zu höheren Rechten, oder der Sammler ändert etwas, das nicht auf dem Bildschirm steht.
 

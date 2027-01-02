@@ -22,7 +22,7 @@ function praesentationsbereiche(bereiche) {
 
 function praesentationsstabilitaet(s) {
   return h('section', { class: 'karte', 'aria-label': 'Stabilität' }, h('h2', null, 'Stabilität'),
-    s ? [h('p', { class: 'leise klein' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')}`),
+    s ? [h('p', { class: 'leise klein' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')}${s.verlauf ? `, ${s.verlauf.text}` : ''}`),
       kuerzer(s) && h('p', { class: 'leise klein' }, kuerzer(s)),
       s.oben.length ? [h('div', { class: 'zeilen' }, s.oben.map(o => h('div', { class: 'zeile' }, h('span', null, o.text), h('b', null, o.anzahl)))), s.offen && h('p', { class: 'meldung' }, s.offen)]
         : h('p', { class: 'meldung' }, s.ruhig),

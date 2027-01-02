@@ -75,7 +75,7 @@ param(
 
 Set-StrictMode -Version 1
 $ErrorActionPreference = 'Stop'
-$script:Version = '1.28'
+$script:Version = '1.29'
 # PowerShell legt beim Suchen nach Befehlen eine Zwischendatei im Profil an. Auf einem anderen System darf nichts zurückbleiben.
 # «NUL» schaltet sie ab, nur für diesen Lauf (Microsoft, about_Environment_Variables, PSModuleAnalysisCachePath).
 if ($Modus -in 'Ziel', 'Vorab') { $env:PSModuleAnalysisCachePath = 'NUL' }
@@ -1016,6 +1016,9 @@ function Read-Richtlinienlaeufe([hashtable]$Ziel, [int]$Tage, $Seit) {
     $l
 }
 
+# Je Stunde der Ortszeit. So zählt die App ein Ereignis, das an mehreren Abenden gelesen wird, nur einmal.
+function Add-Stunde($Gruppe, [datetime]$Zeit) { $Gruppe.JeStunde[$Zeit.ToString('yyyy-MM-ddTHH', $script:Fest)] += 1 }
+
 function Read-Ereignis([int]$Tage, [string]$Computer) {
     $ziel = @{}
     if ($Computer) {
@@ -1068,10 +1071,10 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
                 if (-not $gruppen[$k]) {
                     $gruppen[$k] = [ordered]@{ Quelle = $quelle; Id = [int]$e.Id; Protokoll = $q.Protokoll; Stufe = $stufe; Programm = $z.Programm; Modul = $z.Modul
                         Code = $z.Code; Textklasse = $z.Textklasse; Anzahl = 0; AnzahlBenutzer = 0; MaxMillisekunden = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated
-                        ProgrammVersion = $z.ProgrammVersion; ModulVersion = $z.ModulVersion; Name = $z.Name; Datei = $z.Datei; Grund = $z.Grund; Einstufung = $z.Einstufung; Zeitpunkte = @() }
+                        ProgrammVersion = $z.ProgrammVersion; ModulVersion = $z.ModulVersion; Name = $z.Name; Datei = $z.Datei; Grund = $z.Grund; Einstufung = $z.Einstufung; Zeitpunkte = @(); JeStunde = @{} }
                     $benutzer[$k] = @{}
                 }
-                $g = $gruppen[$k]; $g.Anzahl++
+                $g = $gruppen[$k]; $g.Anzahl++; Add-Stunde $g $e.TimeCreated
                 if ($e.TimeCreated -lt $g.Erste) { $g.Erste = $e.TimeCreated }
                 if ($e.TimeCreated -gt $g.Letzte) { $g.Letzte = $e.TimeCreated }
                 if ($g.Zeitpunkte.Count -lt $script:MaxZeitpunkte -or $e.TimeCreated -gt $g.Zeitpunkte[-1]) {
@@ -1105,8 +1108,8 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             param($e)
             if ($fest.ContainsKey("$($e.ProviderName)|$($e.Id)")) { return }
             $k = ($s.Name, $e.ProviderName, $e.Id, $e.Level) -join '|'
-            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated; Zeitpunkte = @() } }
-            $w = $weitere[$k]; $w.Anzahl++
+            if (-not $weitere[$k]) { $weitere[$k] = [ordered]@{ Quelle = Get-Bereinigt "$($e.ProviderName)"; Id = [int]$e.Id; Protokoll = $s.Name; Stufe = Get-Stufe $e.Level; Anzahl = 0; Erste = $e.TimeCreated; Letzte = $e.TimeCreated; Zeitpunkte = @(); JeStunde = @{} } }
+            $w = $weitere[$k]; $w.Anzahl++; Add-Stunde $w $e.TimeCreated
             if ($e.TimeCreated -lt $w.Erste) { $w.Erste = $e.TimeCreated }
             if ($e.TimeCreated -gt $w.Letzte) { $w.Letzte = $e.TimeCreated }
             if ($w.Zeitpunkte.Count -lt $script:MaxZeitpunkte -or $e.TimeCreated -gt $w.Zeitpunkte[-1]) {
@@ -1122,7 +1125,10 @@ function Read-Ereignis([int]$Tage, [string]$Computer) {
             [ordered]@{ Name = $s.Name; Lesbar = $s.Lesbar; Grund = $s.Grund; AeltesterEintrag = Get-Einfach $s.Aeltester; TageGelesen = Get-TageGelesen $s $Tage $seit; SeitStart = [bool]($seit -and $s.Aeltester -and $s.Aeltester -lt $seit); VorStart = [int]$vorher[$s.Name] }
         })
     foreach ($g in @($gruppen.Values) + @($weitere.Values)) { $g.Erste = Get-Einfach $g.Erste; $g.Letzte = Get-Einfach $g.Letzte }
-    foreach ($g in @($gruppen.Values) + @($weitere.Values)) { $g.Zeitpunkte = @($g.Zeitpunkte | ForEach-Object { Get-Einfach $_ }) }
+    foreach ($g in @($gruppen.Values) + @($weitere.Values)) {
+        $g.Zeitpunkte = @($g.Zeitpunkte | ForEach-Object { Get-Einfach $_ })
+        $stunden = [ordered]@{}; foreach ($h in @($g.JeStunde.Keys | Sort-Object)) { $stunden[$h] = $g.JeStunde[$h] }; $g.JeStunde = $stunden
+    }
     # Dateien liegen auf dem gelesenen System. Von einem weiteren Worker kommen nur die Ereignisse.
     $addins = @(); if (-not $Computer) { $addins = @(Get-Addindateien @($pfade.Keys | Sort-Object)) }
     $daten = [ordered]@{ TageGewaehlt = $Tage; Von = Get-Einfach $von; Bis = Get-Einfach $jetzt; LetzterStart = Get-Einfach $start; DoppelteStunden = @(Get-DoppelteStunden $von $jetzt)
@@ -3688,6 +3694,7 @@ function Get-Fensteraufbau {
               <TextBox x:Name="PlanUhrzeit" Width="60" Padding="6,4" TextAlignment="Center" MaxLength="5" AutomationProperties.Name="Uhrzeit"/>
               <TextBlock x:Name="PlanUhr" Foreground="#9AA58D" VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
+            <TextBlock x:Name="PlanLoeschen" Foreground="#C6CEBB" TextWrapping="Wrap" Margin="0,5,0,0" Text="Werden die Protokolle jede Nacht gelöscht? Dann täglich und kurz vor dem Löschen lesen."/>
           </StackPanel></DockPanel></Border>
           <Border BorderBrush="#363F2D" BorderThickness="0,0,0,1" Padding="0,11"><DockPanel><TextBlock DockPanel.Dock="Left" Width="200" Text="Gelesen wird"/><StackPanel>
             <TextBlock x:Name="PlanAuswahl" FontWeight="SemiBold" TextWrapping="Wrap"/>

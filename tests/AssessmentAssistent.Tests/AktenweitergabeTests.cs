@@ -90,7 +90,7 @@ public sealed class AktenweitergabeTests(Quellbestand quelle) : IClassFixture<Qu
     private static readonly Dictionary<string, string> ZurAkte = new()
     {
         ["akte"] = "id=$1", ["import"] = "akte_id=$1", ["system"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)",
-        ["bereich"] = "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)", ["rohdatei"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)",
+        ["bereich"] = "system_id IN (SELECT s.id FROM system s JOIN import i ON i.id=s.import_id WHERE i.akte_id=$1)", ["abend"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)", ["rohdatei"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)",
         ["bewertung"] = "akte_id=$1", ["ergebnis"] = "bewertung_id IN (SELECT id FROM bewertung WHERE akte_id=$1)", ["bearbeitung"] = "akte_id=$1", ["auswahl"] = "akte_id=$1",
         ["ki_hinweis"] = "akte_id=$1", ["bericht"] = "akte_id=$1", ["nicht_im_bericht"] = "akte_id=$1",
         ["ki_uebertragung"] = "akte_id=$1", ["ki_uebertragung_import"] = "import_id IN (SELECT id FROM import WHERE akte_id=$1)", ["ki_analyse"] = "akte_id=$1", ["ki_frage"] = "ki_analyse_id IN (SELECT id FROM ki_analyse WHERE akte_id=$1)",

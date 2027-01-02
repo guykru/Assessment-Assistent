@@ -14,7 +14,7 @@ public sealed record Zeitraum(string System, DateTime? AeltesterEintrag, DateTim
 public sealed record OhneRegel(string Quelle, int Id, string Stufe, int Anzahl, int Worker, DateTime? Letzte = null, IReadOnlyList<Ereignismuster>? Muster = null);
 
 /// <summary>Welche Protokolle eine Regel braucht und wie weit sie zurückreichen. Ein Worker, auf dem keines gelesen ist, fehlt.</summary>
-public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme);
+public sealed record Lesestand(IReadOnlyList<string> Protokolle, IReadOnlyList<Zeitraum> Systeme, Abendspanne? Verlauf = null);
 
 /// <summary>Was ein System seit einem Zeitpunkt zu einer Regel meldete.</summary>
 /// <param name="Mindestens">Der Sammler nennt nur die letzten Zeitpunkte. Es können mehr sein.</param>
@@ -36,11 +36,28 @@ public static class Ereignisse
     internal const string ZuWenigGelesen = "zu wenig gelesen: ", NurSeitNeustart = "Protokolle nur seit dem letzten Neustart";
     private static readonly string[] Stufen = ["Kritisch", "Fehler", "Warnung"];
     // So nennt der Sammler eine Quelle, die es auf dem System gar nicht gibt. Alles andere ist eine echte Lücke.
-    private static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
+    internal static readonly string[] NichtVorhanden = ["Quelle auf diesem System nicht vorhanden", "Protokoll nicht vorhanden"];
 
     private sealed record Gruppe(string System, EreignisId Ereignis, string Stufe, string Programm, string Modul, string Code, string Textklasse, int Anzahl,
         int Benutzer, DateTime? Erste, DateTime? Letzte, DateTime[] Zeitpunkte, string ProgrammVersion, string ModulVersion,
-        string Grund, string Name, string Einstufung, bool NurGezaehlt);
+        string Grund, string Name, string Einstufung, bool NurGezaehlt)
+    {
+        /// <summary>Anzahl je Stunde. Leer bei Sammlern vor 1.29.</summary>
+        public IReadOnlyDictionary<DateTime, int>? JeStunde { get; init; }
+
+        /// <summary>Was sich einem Tag zuordnen lässt. Die Summe kann kleiner sein als die Anzahl.</summary>
+        public IReadOnlyDictionary<DateOnly, int> JeTag { get; init; } = new Dictionary<DateOnly, int>();
+
+        /// <summary>Wie oft nach dem Zeitpunkt, und ob es mehr sein können.</summary>
+        public (int Anzahl, bool Mindestens) Seit(DateTime ab)
+        {
+            if (JeStunde is null) return (Math.Max(1, Zeitpunkte.Count(t => t > ab)), Zeitpunkte.All(t => t > ab) && Zeitpunkte.Length < Anzahl);
+            var stunde = Ereignisverlauf.Stunde(ab);
+            DateTime[] darin = [.. Zeitpunkte.Where(t => Ereignisverlauf.Stunde(t) == stunde)];
+            var danach = Summe([.. JeStunde.Where(h => h.Key > stunde).Select(h => h.Value), darin.Count(t => t > ab)]);
+            return (Math.Max(1, danach), danach == 0 || JeStunde.GetValueOrDefault(stunde) > darin.Length);
+        }
+    }
 
     /// <summary>Alle Treffer mit gleichem Programm und gleichem Modul. Anzahl je Worker.</summary>
     private sealed record Haeufung(string Programm, string Modul, string Code, IReadOnlyDictionary<string, int> JeWorker)
@@ -150,19 +167,25 @@ public static class Ereignisse
         Gruppe[] treffer = [.. alle.Where(g => (e.Auffaellig ?? []).Any(a => a.Programm.Equals(g.Programm, StringComparison.OrdinalIgnoreCase) && a.Modul.Equals(g.Modul, StringComparison.OrdinalIgnoreCase)))];
         (int Anzahl, bool Mindestens)[] Zaehle(Gruppe[] gruppen)
         {
-            var jeEreignis = gruppen.Where(Nach).GroupBy(g => g.Ereignis).Select(g => (Anzahl: Summe(g.Select(x => Math.Max(1, x.Zeitpunkte.Count(t => t > ab)))),
-                Mindestens: g.Any(x => x.Zeitpunkte.All(t => t > ab) && x.Zeitpunkte.Length < x.Anzahl))).OrderByDescending(x => x.Anzahl).ToArray();
+            var jeEreignis = gruppen.Where(Nach).GroupBy(g => g.Ereignis).Select(g => g.Select(x => x.Seit(ab)).ToArray())
+                .Select(g => (Anzahl: Summe(g.Select(x => x.Anzahl)), Mindestens: g.Any(x => x.Mindestens))).OrderByDescending(x => x.Anzahl).ToArray();
             return b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Take(1).ToArray() : jeEreignis;
         }
         var gezaehlt = Zaehle(treffer);
         // Was auftrat, gilt auch neben einer Lücke. Ohne Zeitpunkt ist offen, ob es vorher oder nachher war
         var offen = gezaehlt.Length > 0 ? null : Luecke(b, s) is { } luecke ? luecke : alle.Any(g => g.Letzte is null && g.Zeitpunkte.Length == 0) ? "Der Sammler nannte keinen Zeitpunkt"
             : Treffer(b, ausnahmen, s, zweifel: true).Any(Nach) ? "Vielleicht harmlos, Angaben zu Windows wurden nicht gelesen" : null;
-        var dauer = Dauer(b, s);
+        var (dauer, danach) = (Dauer(b, s), GelesenSeit(b, s, ab));
+        // Frühere Abende sagen nichts über die Zeit danach
+        if (gezaehlt.Length == 0 && danach is 0) offen ??= b.Ereignisse.Select(x => QuelleVon(x, s, b.Protokoll) is { } q ? Text(q, "ZuletztNichtGelesen") : "").FirstOrDefault(g => g.Length > 0);
         var seither = DateTime.TryParse(s.BeginnVon(Bereich), CultureInfo.InvariantCulture, DateTimeStyles.None, out var gelesen) ? Math.Max(0, (gelesen - ab).TotalDays) : 0;
-        return new(Summe(gezaehlt.Select(x => x.Anzahl)), gezaehlt.Any(x => x.Mindestens), Summe(Zaehle(alle).Select(x => x.Anzahl)), treffer.Where(Nach).Max(g => g.Letzte ?? g.Zeitpunkte.Max(t => (DateTime?)t)), Math.Min(seither, dauer?.Tage ?? 0),
+        return new(Summe(gezaehlt.Select(x => x.Anzahl)), gezaehlt.Any(x => x.Mindestens), Summe(Zaehle(alle).Select(x => x.Anzahl)), treffer.Where(Nach).Max(g => g.Letzte ?? g.Zeitpunkte.Max(t => (DateTime?)t)), Math.Min(seither, danach ?? dauer?.Tage ?? 0),
             Math.Max(1, Math.Min(schwellen.MindestensTage ?? 1, dauer?.Gewaehlt ?? int.MaxValue)), !e.Regel.NurServer && dauer is { SeitStart: true }, offen);
     }
+
+    /// <summary>Bei mehreren Abenden gibt es Lücken. Vom ganzen Zeitraum auf die Zeit danach lässt sich darum nicht schliessen.</summary>
+    private static double? GelesenSeit(Ereignisbedingung b, SystemDaten s, DateTime ab) =>
+        Kuerzestes(b, s) is { } k && Ereignisverlauf.Lesezeiten(k.Protokoll) is { Count: > 0 } zeiten ? Math.Min(k.Tage, Math.Round(zeiten.Where(z => z.Bis > ab).Sum(z => (z.Bis - (z.Von > ab ? z.Von : ab)).TotalDays), 1)) : null;
 
     private const int HoechstensZeitpunkte = 20;
 
@@ -192,6 +215,19 @@ public static class Ereignisse
     /// <summary>Erfahrungswert fleXunite.</summary>
     private const int TageFuerVergleich = 7;
 
+    /// <summary>Wie sich eine Häufung auf die Tage verteilt. Gezählt wird wie im Befund.</summary>
+    internal static IReadOnlyDictionary<DateOnly, int> JeTag(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker, Auffaelligkeit a)
+    {
+        if (regel.Ereignis is not { } b) return new Dictionary<DateOnly, int>();
+        var gruppen = worker.Where(s => Pruefer.Voraussetzung(regel.NurWenn, s) is null).SelectMany(s => Treffer(b, ausnahmen, s, zweifel: false))
+            .Where(g => g.Programm.Equals(a.Programm, StringComparison.OrdinalIgnoreCase) && g.Modul.Equals(a.Modul, StringComparison.OrdinalIgnoreCase));
+        return gruppen.GroupBy(g => g.System).SelectMany(w =>
+        {
+            var jeEreignis = w.GroupBy(g => g.Ereignis).OrderByDescending(e => Summe(e.Select(g => g.Anzahl)));
+            return (b.Zaehlweise == Zaehlweise.Hoechste ? jeEreignis.Take(1) : jeEreignis).SelectMany(e => e).SelectMany(g => g.JeTag);
+        }).GroupBy(t => t.Key).ToDictionary(t => t.Key, t => Summe(t.Select(x => x.Value)));
+    }
+
     /// <summary>Zeitpunkte einer Regel, ohne Ereignisse, die eine Ausnahme oder die Voraussetzung ausschliesst.</summary>
     internal static IEnumerable<Ereignispunkt> Punkte(Regel regel, IReadOnlyList<Ausnahme> ausnahmen, IReadOnlyList<SystemDaten> worker) => regel.Ereignis is not { } b ? []
         : worker.Where(s => Pruefer.Voraussetzung(regel.NurWenn, s) is null).SelectMany(s => Punkte(Treffer(b, ausnahmen, s, zweifel: false), b.Ereignisse));
@@ -213,6 +249,9 @@ public static class Ereignisse
     }
 
     internal static DateTime? LetzterStart(SystemDaten s) => s.Daten.TryGetValue(Bereich, out var d) ? Zeit(d, "LetzterStart") : null;
+
+    /// <summary>Der letzte Start, bei mehreren Abenden der von jedem.</summary>
+    internal static IEnumerable<DateTime> LetzteStarts(SystemDaten s) => !s.Daten.TryGetValue(Bereich, out var d) ? [] : new[] { Zeit(d, "LetzterStart") }.OfType<DateTime>().Concat(Liste(d, "Starts").Select(z => Zeit(z)).OfType<DateTime>()).Distinct();
 
     /// <summary>Ein Sammler vor 1.9 hat diese Ereignisse nur gezählt.</summary>
     internal static bool OhneEinzelheiten(SystemDaten s, IReadOnlyList<EreignisId> ereignisse) =>
@@ -237,7 +276,7 @@ public static class Ereignisse
     public static Lesestand Lesestand(Ereignisbedingung b, IReadOnlyList<SystemDaten> worker) => new(
         [.. worker.Where(s => s.Daten.ContainsKey(Bereich)).SelectMany(s => b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll)).OfType<JsonElement>().Select(q => Text(q, "Protokoll"))).Where(p => p.Length > 0).Distinct().Order(StringComparer.Ordinal)],
         [.. worker.OrderBy(s => s.System, StringComparer.Ordinal).Select(s => Kuerzestes(b, s) is not { } k ? null
-            : new Zeitraum(s.System, Zeit(k.Protokoll, "AeltesterEintrag"), Zeit(s.Daten[Bereich], "LetzterStart"), k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich]))).OfType<Zeitraum>()]);
+            : new Zeitraum(s.System, Zeit(k.Protokoll, "AeltesterEintrag"), Zeit(s.Daten[Bereich], "LetzterStart"), k.Tage, Zahl(s.Daten[Bereich], "TageGewaehlt"), SeitStart(k.Protokoll, s.Daten[Bereich]))).OfType<Zeitraum>()], Ereignisverlauf.Spanne(worker));
 
     /// <summary>Warnungen und Fehler, zu denen es weder eine Regel noch eine zutreffende Ausnahme gibt.</summary>
     /// <param name="worker">Worker oder Server. Für jedes System zählen die Regeln, die für es gelten.</param>
@@ -318,14 +357,15 @@ public static class Ereignisse
     private static (JsonElement Protokoll, double Tage)? Kuerzestes(Ereignisbedingung b, SystemDaten s)
     {
         if (!s.Daten.TryGetValue(Bereich, out var daten)) return null;
-        var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll)).Where(q => q is { } x && Wahr(x, "Gelesen")).Select(q => Text(q!.Value, "Protokoll")).ToHashSet();
+        // Mehrere Abende: Eine Quelle kann an weniger Tagen gelesen sein als ihr Protokoll
+        var protokolle = b.Ereignisse.Select(e => QuelleVon(e, s, b.Protokoll)).OfType<JsonElement>().Where(q => Wahr(q, "Gelesen")).ToLookup(q => Text(q, "Protokoll"), Tage);
         var kuerzestes = Liste(daten, "Protokolle").Where(p => protokolle.Contains(Text(p, "Name")))
-            .Select(p => (Protokoll: p, Tage: Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null))).Where(p => p.Tage is not null).OrderBy(p => p.Tage).FirstOrDefault(); // Ein leeres Protokoll sagt nichts über die Tage davor
+            .Select(p => (Protokoll: p, Tage: new[] { Tage(p) ?? (Wahr(p, "Lesbar") ? 0 : null), protokolle[Text(p, "Name")].Min() }.Min())).Where(p => p.Tage is not null).OrderBy(p => p.Tage).FirstOrDefault(); // Ein leeres Protokoll sagt nichts über die Tage davor
         return kuerzestes.Tage is { } t ? (kuerzestes.Protokoll, t) : null;
     }
 
     /// <summary>Alte Einträge aus dem Abbild erkennt der Sammler. War das Protokoll im Abbild leer, beginnt es um den Start herum.</summary>
-    private static bool SeitStart(JsonElement protokoll, JsonElement daten)
+    internal static bool SeitStart(JsonElement protokoll, JsonElement daten)
     {
         if (Wahr(protokoll, "SeitStart")) return true;
         if (Zeit(protokoll, "AeltesterEintrag") is not { } aeltester || Zeit(daten, "LetzterStart") is not { } start || aeltester < start - Startspanne) return false;
@@ -389,7 +429,7 @@ public static class Ereignisse
 
     private static string Erster(IEnumerable<string> namen) => namen.Order(StringComparer.Ordinal).First();
 
-    private const string Gekuerzt = "Weitere Warnungen und Fehler";
+    internal const string Gekuerzt = "Weitere Warnungen und Fehler";
 
     /// <summary>Was die Regel zählen darf. Mit «protokoll» gehören die weiteren Warnungen und Fehler daraus dazu.</summary>
     private static IEnumerable<Gruppe> Alle(Ereignisbedingung b, SystemDaten s) =>
@@ -412,7 +452,7 @@ public static class Ereignisse
         .Where(g => protokoll is null || Text(g, "Protokoll") == protokoll)
         .Select(g => new Gruppe(s.System, new(Text(g, "Quelle"), Zahl(g, "Id")), Text(g, "Stufe"), Text(g, "Programm"), Text(g, "Modul"), Text(g, "Code"), Text(g, "Textklasse"), Zahl(g, "Anzahl"),
             Zahl(g, "AnzahlBenutzer"), Zeit(g, "Erste"), Zeit(g, "Letzte"), Zeitpunkte(g),
-            Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null))
+            Text(g, "ProgrammVersion"), Text(g, "ModulVersion"), Text(g, "Grund"), Text(g, "Name"), Text(g, "Einstufung"), Feld(g, "Einstufung") is null) { JeStunde = Ereignisverlauf.JeStunde(g), JeTag = Ereignisverlauf.JeTag(g) })
         .Where(g => g.Anzahl > 0);
 
     internal static DateTime[] Zeitpunkte(JsonElement gruppe) => [.. Liste(gruppe, "Zeitpunkte").Select(z => Zeit(z)).OfType<DateTime>()];
@@ -426,7 +466,7 @@ public static class Ereignisse
 
     internal static string Text(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.String } t ? t.GetString()! : "";
     internal static int Zahl(JsonElement e, string feld) => Feld(e, feld) is { ValueKind: JsonValueKind.Number } z && z.TryGetInt32(out var n) ? n : 0;
-    private static bool Wahr(JsonElement e, string feld) => Feld(e, feld)?.ValueKind == JsonValueKind.True;
+    internal static bool Wahr(JsonElement e, string feld) => Feld(e, feld)?.ValueKind == JsonValueKind.True;
     internal static double? Tage(JsonElement protokoll) => Feld(protokoll, "TageGelesen") is { ValueKind: JsonValueKind.Number } z ? z.GetDouble() : null;
     internal static DateTime? Zeit(JsonElement e, string feld) => Feld(e, feld) is { } t ? Zeit(t) : null;
     /// <summary>Ein leeres Datum von Windows ist das Jahr 1. So weit am Rand liesse sich auch nicht mehr rechnen.</summary>

@@ -19,7 +19,7 @@ public sealed class AngabenTests
     {
         private readonly List<object> _gruppen = [], _addins = [], _programme = [];
         private double _tage = 14;
-        private string[] _doppelt = [];
+        private string[] _doppelt = [], _abende = [];
         private string _office = "16.0.17928", _windows = "10.0.20348.2700";
         private string? _start;
 
@@ -40,6 +40,7 @@ public sealed class AngabenTests
         }
 
         public System Installiert(string was, string version, string am) { _programme.Add(new { Name = was, Version = version, Hersteller = "Beispiel Software", Bit32 = false, InstalliertAm = am }); return this; }
+        public System AnAbenden(params string[] tage) { _abende = [.. tage.Select(t => $"2026-12-{t}T18:00:00")]; return this; }
         public System Gelesen(double tage) { _tage = tage; return this; }
         public System Doppelt(string stunde) { _doppelt = [$"2026-12-26T{stunde}:00:00"]; return this; }
         public System Gestartet(string um) { _start = $"2026-12-26T{um}:00"; return this; }
@@ -49,7 +50,7 @@ public sealed class AngabenTests
         {
             ["ereignis"] = JsonSerializer.SerializeToElement(new
             {
-                TageGewaehlt = 14, Bis = "2026-12-26T18:00:00", LetzterStart = _start, DoppelteStunden = _doppelt, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-12T08:00:00", TageGelesen = _tage } },
+                TageGewaehlt = 14, Bis = "2026-12-26T18:00:00", LetzterStart = _start, DoppelteStunden = _doppelt, Abende = _abende, Protokolle = new[] { new { Name = "System", Lesbar = true, Grund = "", AeltesterEintrag = "2026-12-12T08:00:00", TageGelesen = _tage } },
                 Quellen = Satz.Regeln.Where(r => r.Ereignis is not null).SelectMany(r => r.Ereignis!.Ereignisse).Append(new("Outlook", 45)).Distinct().Select(e => new { e.Quelle, Protokoll = "System", Ids = new[] { e.Id }, Gelesen = true, Grund = "" }),
                 Gruppen = _gruppen, Addins = _addins, Weitere = Array.Empty<object>(),
             }),
@@ -81,6 +82,15 @@ public sealed class AngabenTests
         W(3).Am(Absturz, 1000, ["2026-12-24T16:02:00"], "OUTLOOK.EXE", "dokuplus.dll", "0xC0000005", version: "16.0.17928", modulversion: "4.2.0", benutzer: 1).Laedt("DokuPlus", "DokuPlus.Addin", "dokuplus.dll", "4.2.0"),
         W(4).Laedt("Microsoft Exchange Add-in", "UmOutlookAddin.FormRegionAddin", "UmOutlookAddin.dll", "15.0"),
     ];
+
+    [Fact]
+    public void Mehrere_Abende_stehen_bei_den_Protokollen()
+    {
+        var text = Text(Bild("EVT-001", [.. Outlook().Select(w => w.AnAbenden("24", "25", "26"))]));
+        Assert.Contains("waren an einem Abend bis zu 3 Benutzer betroffen.", text);
+        Assert.Contains(", zusammengezählt aus 3 Abenden, 24.12. bis 26.12.2026. Dazwischen können Stunden fehlen.", text);
+        Assert.DoesNotContain("Abend", Text(Bild("EVT-001", Outlook())));
+    }
 
     [Fact]
     public void Ein_Absturz_mit_Addin_ergibt_die_Saetze_in_fester_Reihenfolge()

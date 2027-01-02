@@ -213,8 +213,10 @@ exports.kiAnalyse = async (page, URL, kiAnfragen, schluessel, bild, halte) => {
   await klick('In den Bericht übernehmen', ki);
   await ki.getByRole('button', { name: 'Für den Bericht vorgemerkt ✓' }).waitFor();
   // Weicht der Befund nicht mehr ab, kommt auch eine vorgemerkte Analyse nicht in den Bericht
-  const ruhig = sammlerZip({ 'CTX-W001': worker(0), 'CTX-W002': worker(0), 'CTX-W003': worker(0), 'CTX-W004': worker(0) }, { beginn: '2026-12-28T18:00:00' });
-  assert.ok((await anfragen(page).post(`${URL}/api/akten/${id}/import?ersetzen=true`, { data: ruhig, headers: { 'Content-Type': 'application/zip' } })).ok());
+  // Erst nach 14 Tagen: Solange zählen die Abstürze früherer Abende mit
+  const still = { ...worker(0), ereignis: { ...worker(0).ereignis, Bis: '2027-01-20T18:00:00' } };
+  const ruhig = sammlerZip({ 'CTX-W001': still, 'CTX-W002': still, 'CTX-W003': still, 'CTX-W004': still }, { beginn: '2027-01-20T18:00:00' });
+  assert.ok((await anfragen(page).post(`${URL}/api/akten/${id}/import?ersetzen=true&trotzdem=true`, { data: ruhig, headers: { 'Content-Type': 'application/zip' } })).ok());
   const { status } = (await (await api(`akten/${id}/befunde`, 'GET')).json()).befunde.find(b => b.regel.id === 'EVT-001');
   assert.notEqual(status, 'Abweichend');
   await page.goto(`${URL}/#/akte/${id}/befunde?status=${status}&befund=EVT-001`);

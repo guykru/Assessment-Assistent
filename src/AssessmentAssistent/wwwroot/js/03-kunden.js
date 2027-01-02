@@ -66,11 +66,16 @@ async function seiteImport(frage) {
   kunde.value = gewuenscht ? gewuenscht.id : akten.length ? '' : 'neu';
   const name = h('input', { maxlength: 200, autocomplete: 'off' });
   const namensfeld = h('label', null, 'Name des Kunden', name);
-  const datei = h('input', { type: 'file', accept: '.zip', multiple: true, change: () => meldung.replaceChildren() });
-  const meldung = h('div'), leer = h('div'), ergebnisse = h('div', { role: 'status' }), importieren = h('button', { class: 'knopf haupt' }, 'Importieren');
+  const datei = h('input', { type: 'file', accept: '.zip', multiple: true, change: () => { meldung.replaceChildren(); zeigeWahl(); } });
+  const wahl = h('p', { class: 'leise klein', hidden: true }), meldung = h('div'), leer = h('div'), ergebnisse = h('div', { role: 'status' }), importieren = h('button', { class: 'knopf haupt' }, 'Importieren');
 
   function zeigeName() { namensfeld.hidden = kunde.value !== 'neu'; }
   zeigeName();
+  function zeigeWahl() {
+    const tage = [...datei.files].map(f => zipdatum(f.name)?.slice(0, 10)).filter(Boolean).sort();
+    wahl.hidden = datei.files.length < 2;
+    wahl.textContent = `${datei.files.length} ZIPs gewählt${tage.length === datei.files.length && tage[0] !== tage.at(-1) ? `, vom ${datum(tage[0])} bis ${datum(tage.at(-1))}` : ''}`;
+  }
 
   async function starte() {
     ergebnisse.replaceChildren();
@@ -87,52 +92,108 @@ async function seiteImport(frage) {
       leer.replaceChildren(h('p', { class: 'leise meldung' }, `«${neu.name}» ist angelegt, aber noch leer.`));
       await zeichneRahmen();
     }
+    if (datei.files.length > 1) { await sendeMehrere(kunde.value, [...datei.files]); return; }
     for (const f of datei.files) await sende(kunde.value, f, ergebnisse.appendChild(h('div', { class: 'karte meldung' })));
   }
 
-  async function sende(akte, f, kasten, ersetzen = false, trotzdem = false, auchAelter = false) {
+  /** Mehrere Abende auf einmal: höchstens eine Frage zum Ersetzen und eine gemeinsame Meldung. Das neuste zuerst, dann ergänzen die übrigen nur noch. */
+  async function sendeMehrere(akte, dateien) {
+    const kasten = ergebnisse.appendChild(h('div', { class: 'karte meldung' })), abend = f => zipdatum(f.name) ?? '';
+    dateien.sort((a, b) => abend(b).localeCompare(abend(a)) || b.name.localeCompare(a.name));
+    const fertig = [], gescheitert = [], frage = (...inhalt) => new Promise(antwort => {
+      const ort = h('div');
+      kasten.replaceChildren(ort);
+      rueckfrage(ort, ...inhalt.slice(0, 3), () => antwort(true), inhalt[3], 'Abbrechen', () => antwort(false));
+    });
+    let ersetzen = false;
+    for (const [i, f] of dateien.entries()) {
+      for (let trotzdem = false; ;) {
+        kasten.replaceChildren(h('p', { class: 'leise' }, `ZIP ${i + 1} von ${dateien.length} wird gelesen …`));
+        try { fertig.push({ f, e: await api(`akten/${akte}/import?ersetzen=${ersetzen}&trotzdem=${trotzdem}`, 'POST', f) }); break; }
+        catch (fehler) {
+          const { ersetzt, rueckfrage: nochmals } = fehler.antwort ?? {};
+          if (nochmals && !trotzdem) {
+            if (await frage('Trotzdem importieren?', `${f.name}: ${fehler.message}`, 'Trotzdem importieren', 'gefahr')) { trotzdem = true; continue; }
+            gescheitert.push([f, 'Nicht importiert.']);
+          } else if (ersetzt && !ersetzen) {
+            // Was erst dieser Durchgang brachte, braucht keine Frage
+            const eben = new Set(fertig.flatMap(x => x.e.systeme.map(s => s.toLowerCase())));
+            if (ersetzt.every(s => eben.has(s.toLowerCase())) || await frage('Durch den neuen Stand ersetzen?', `Schon in der Akte: ${ersetzt.join(', ')}. Ersetzt wird nur, was älter ist. Die Ereignisse früherer Abende bleiben. Das gilt für alle gewählten ZIPs.`, 'Ersetzen', 'haupt')) { ersetzen = true; continue; }
+            for (const rest of dateien.slice(i)) gescheitert.push([rest, 'Nicht importiert.']);
+            await zeigeErgebnis(); return;
+          } else gescheitert.push([f, fehler.message]);
+          break;
+        }
+      }
+    }
+    await zeigeErgebnis();
+
+    async function zeigeErgebnis() {
+      const kontrollen = fertig.filter(x => x.e.bereiche !== null), abende = fertig.filter(x => x.e.bereiche === null), alle = liste => [...new Set(liste)].sort();
+      const [stand, kontrolliert] = fertig.length ? await nachDemImport(akte, kontrollen.length > 0) : [null, ''], name = fertig[0]?.e.kunde;
+      const stumm = alle(abende.flatMap(x => x.e.nichtErreichbar)), ergaenzt = abende.filter(x => x.e.ergaenzt.length).length, neuster = abende.map(x => abend(x.f)).sort().at(-1);
+      const fehlend = fertig.at(-1)?.e.fehlendeModi ?? [];
+      if (fertig.length) leer.replaceChildren();
+      kasten.replaceChildren(h('h2', null, fertig.length ? `${anzahl(fertig.length, 'ZIP', 'ZIPs')} in «${name}» übernommen` : 'Nichts importiert'),
+        fertig.length > 0 && h('p', { class: 'meldung' }, `Gelesen: ${aufzaehlung(alle(fertig.flatMap(x => x.e.systeme)))}.`) || '',
+        ergaenzt > 0 && h('p', { class: 'meldung' }, 'Die Ereignisse zählen über alle Abende zusammen, doppelt gelesene nur einmal.') || '',
+        ergaenzt > 0 && h('p', { class: 'meldung' }, `Alles andere gilt vom neusten Abend${neuster ? `, ${datum(neuster)}` : ''}.`) || '',
+        kontrollen.length > 0 && h('p', { class: 'meldung' }, `${anzahl(kontrollen.length, 'Kontrolle', 'Kontrollen')} nach dem Beheben übernommen.`) || '',
+        ...stumm.slice(0, 5).map(n => h('p', { class: 'warnung meldung' }, `${n} war an ${anzahl(abende.filter(x => x.e.nichtErreichbar.includes(n)).length, 'Abend', 'Abenden')} nicht lesbar. Der letzte gelesene Stand bleibt.`)),
+        stumm.length > 5 && h('p', { class: 'warnung meldung' }, `Weitere nicht immer lesbar: ${aufzaehlung(stumm.slice(5))}.`) || '',
+        fehlend.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + fehlend.map(m => MODUS[m]).join(', ')) || '',
+        neueApplikationen(alle(fertig.flatMap(x => x.e.neueApplikationen))) || '', kontrolliert,
+        gescheitert.length > 0 && h('div', { class: 'meldung' }, h('b', null, `${anzahl(gescheitert.length, 'ZIP', 'ZIPs')} nicht importiert`), gescheitert.map(([f, grund]) => h('p', null, `${f.name}: ${grund}`))) || '',
+        fertig.length > 0 && h('div', { class: 'reihe meldung' }, stand.offen !== null && (ergaenzt ? verweis('Verlauf ansehen', `#/akte/${akte}/ereignisse`, 'haupt') : verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt')), verweis('Akte öffnen', `#/akte/${akte}`)) || '');
+      if (fertig.length) { kasten.querySelector('a.knopf').focus(); await zeichneRahmen(); }
+    }
+  }
+
+  async function sende(akte, f, kasten, ersetzen = false, trotzdem = false) {
     const kopf = h('b', null, f.name);
     kasten.replaceChildren(kopf, h('p', { class: 'leise' }, 'Wird gelesen …'));
     try {
-      const e = await api(`akten/${akte}/import?ersetzen=${ersetzen}&aelter=${auchAelter}&trotzdem=${trotzdem}`, 'POST', f);
+      const e = await api(`akten/${akte}/import?ersetzen=${ersetzen}&trotzdem=${trotzdem}`, 'POST', f);
       leer.replaceChildren();
       const [stand, kontrolliert] = await nachDemImport(akte, e.bereiche !== null);
       // «Ersetzt» nennt manchmal auch Bereiche, die danach fehlen: «CTX-W001 (danach ohne fslogix)»
-      const kontrolle = e.bereiche !== null, neue = kontrolle ? [] : e.systeme.filter(s => !e.ersetzt.some(alt => alt.split(' (')[0].toLowerCase() === s.toLowerCase()));
+      const kontrolle = e.bereiche !== null, neue = kontrolle ? [] : e.systeme.filter(s => !e.ergaenzt.includes(s) && !e.nichtErreichbar.includes(s) && !e.ersetzt.some(alt => alt.split(' (')[0].toLowerCase() === s.toLowerCase()));
       kasten.replaceChildren(kopf,
         kontrolle && h('p', null, `In «${e.kunde}» ${anzahl(e.bereiche, 'Bereich', 'Bereiche')} von ${aufzaehlung(e.systeme)} neu gelesen. Alles andere bleibt.`) || '',
         e.nichtGelesen.length > 0 && h('p', { class: 'warnung' }, `Nicht gelesen, der alte Stand bleibt: ${aufzaehlung(e.nichtGelesen)}.`) || '',
         neue.length > 0 && h('p', null, `In «${e.kunde}» importiert: ${aufzaehlung(neue)}.`) || '',
         e.ersetzt.length > 0 && h('p', null, `In «${e.kunde}» ersetzt: ${aufzaehlung(e.ersetzt)}.`) || '',
+        e.ergaenzt.length > 0 && h('p', null, `In «${e.kunde}» ergänzt: die Ereignisse von ${aufzaehlung(e.ergaenzt)}. Alles andere bleibt, es ist neuer als dieses ZIP.`) || '',
+        e.nichtErreichbar.length > 0 && h('p', { class: 'warnung' }, `Diesmal nicht gelesen: ${aufzaehlung(e.nichtErreichbar)}. Der letzte gelesene Stand bleibt.`) || '',
         !kontrolle && e.fehlendeModi.length > 0 && h('p', { class: 'leise' }, 'Noch nicht importiert: ' + e.fehlendeModi.map(m => MODUS[m]).join(', ')) || '',
         neueApplikationen(e.neueApplikationen) || '', kontrolliert,
         h('div', { class: 'reihe meldung' }, stand.offen !== null && verweis('Befunde ansehen', `#/akte/${akte}/befunde`, 'haupt'), verweis('Akte öffnen', `#/akte/${akte}`)));
       if (ersetzen || trotzdem) kasten.querySelector('a.knopf').focus();
       await zeichneRahmen();
     } catch (fehler) {
-      const doppelt = fehler.antwort?.ersetzt, aelter = fehler.antwort?.aelter;
+      const doppelt = fehler.antwort?.ersetzt;
       const nicht = () => kasten.replaceChildren(kopf, h('p', { class: 'leise' }, 'Nicht importiert.'));
       if (fehler.antwort?.rueckfrage) {
         const ort = h('div');
         kasten.replaceChildren(kopf, ort);
-        rueckfrage(ort, 'Trotzdem importieren?', fehler.message, 'Trotzdem importieren', () => sende(akte, f, kasten, ersetzen, true, auchAelter), 'gefahr', 'Abbrechen', nicht);
+        rueckfrage(ort, 'Trotzdem importieren?', fehler.message, 'Trotzdem importieren', () => sende(akte, f, kasten, ersetzen, true), 'gefahr', 'Abbrechen', nicht);
         return;
       }
       if (!doppelt) { kasten.replaceChildren(kopf, fehlertext(fehler.message)); return; }
       const frageOrt = h('div');
       kasten.replaceChildren(kopf, frageOrt);
-      // Ist inzwischen ein neueres ZIP importiert, fragt die App nach dem Klick nochmals
-      const tun = () => sende(akte, f, kasten, true, trotzdem, Boolean(aelter)), schon = `Schon in der Akte: ${doppelt.join(', ')}`;
-      if (aelter) rueckfrage(frageOrt, 'Durch einen älteren Stand ersetzen?', `${aelter} Die neueren Werte gehen verloren. ${schon}`, 'Trotzdem ersetzen', tun, 'gefahr', 'Abbrechen', nicht);
-      else rueckfrage(frageOrt, 'Durch den neuen Stand ersetzen?', schon, 'Ersetzen', tun, 'haupt', 'Abbrechen', nicht);
+      rueckfrage(frageOrt, 'Durch den neuen Stand ersetzen?', `Schon in der Akte: ${doppelt.join(', ')}. Die Ereignisse früherer Abende bleiben.`, 'Ersetzen', () => sende(akte, f, kasten, true, trotzdem), 'haupt', 'Abbrechen', nicht);
     }
   }
 
   return h('div', null, h('h1', null, 'ZIP importieren'), zu && h('p', { class: 'karte schmal' }, `«${zu.name}» ist abgeschlossen. Zum Importieren die Akte unter `, h('a', { href: `#/akte/${zu.id}/bericht` }, 'Bericht'), ' wieder öffnen.'), h('form', {
     class: 'karte schmal', novalidate: true, submit: e => { e.preventDefault(); versuche(meldung, starte, importieren); },
-  }, h('label', null, 'Kunde', kunde), namensfeld, h('label', null, 'ZIP des Sammlers', datei),
+  }, h('label', null, 'Kunde', kunde), namensfeld, h('label', null, 'ZIP des Sammlers', datei), wahl, h('p', { class: 'leise klein' }, 'Mehrere Abende lassen sich zusammen wählen.'),
   h('div', { class: 'reihe meldung' }, importieren), meldung, leer), h('div', { class: 'schmal' }, ergebnisse), karteEinlesen(demo));
 }
+
+/** Der Sammler nennt Tag und Uhrzeit im Dateinamen: «…_2026-12-13_200000.zip» */
+const zipdatum = name => name.match(/_(\d{4}-\d\d-\d\d(?:_\d{6})?)[^/]*\.zip$/i)?.[1];
 
 /** Liest nach einem Import den neuen Stand. Eine Kontrolle zeigt gleich, was sie ergab.
  * @returns Kopf der Akte und der Teil der Meldung zu den Kontrollen */

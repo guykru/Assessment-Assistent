@@ -166,12 +166,12 @@ public sealed class KontrollimportTests : IDisposable
     }
 
     [Fact]
-    public void Aelteres_ZIP_wird_genannt()
+    public void Volles_ZIP_vor_der_Kontrolle_ersetzt_sie_nicht()
     {
         ZipBauer Zip(string beginn) => new ZipBauer().Beginn(beginn).Bereich("CTX-W001", "defender", new { Wert = 0 });
         Importiere(Kontrolle().Bereich("CTX-W001", "defender", new { Wert = 1 }));
-        Assert.Equal("Das ZIP vom 10.12.2026 09:00 ist älter als der Stand vom 20.12.2026 09:00 in der Akte.", Assert.Throws<Abgelehnt>(() => Importiere(Zip("2026-12-10T09:00:00"))).Aelter);
-        Assert.Null(Assert.Throws<Abgelehnt>(() => Importiere(Zip("2026-12-22T09:00:00"))).Aelter);
+        Assert.Contains("neuere Angaben", Assert.Throws<Abgelehnt>(() => Importiere(Zip("2026-12-10T09:00:00"))).Message, StringComparison.Ordinal);
+        Assert.Equal(["CTX-W001 (danach ohne fslogix)"], Assert.Throws<Abgelehnt>(() => Importiere(Zip("2026-12-22T09:00:00"))).Ersetzt);
     }
 
     [Fact]

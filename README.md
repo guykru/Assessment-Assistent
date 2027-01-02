@@ -134,6 +134,7 @@ Die Versionen von App und Sammler stehen in der Seitenleiste der App, die des Sa
 | 1.26 | Der geplante Lauf prüft vorher, ob sein Ordner noch geschützt ist. Liest er gar nichts, gilt er als gescheitert, fehlt nur ein Teil, steht es im Fenster. «Zeitplan ändern» behält Worker und geänderte Angaben |
 | 1.27 | Bittet auch beim Lesen von Active Directory, vorher das Sicherheitsteam zu informieren. Was er liest, bleibt gleich |
 | 1.28 | Datumswerte stimmen auch, wenn Windows mit einem anderen Kalender rechnet. Der geplante Lauf nennt Systeme mit Lücken. Worker bleiben beim Neustart als Administrator Worker |
+| 1.29 | Ereignisse mit Anzahl pro Stunde. So zählt die App mehrere Abende zusammen, ohne etwas doppelt zu zählen |
 
 ## Die App
 
@@ -181,6 +182,10 @@ Zu Abstürzen, Neustarts, Diensten, VDA und Schadsoftware zeigt die App Zeitpunk
 ![Befund «Unerwarteter Neustart» mit wahrscheinlich beteiligter Ursache](docs/bilder/readme/app-ereignis.png)
 
 **Muster:** Die App erkennt, ob ein Ereignis regelmässig, kurz nach dem Start, einmal je Benutzer oder kurz nach der Aktualisierung der Gruppenrichtlinien kommt, und zeigt es auf einem Zeitstrahl. Ein Muster ist eine Beobachtung, kein Beweis.
+
+**Mehrere Abende:** Werden die Protokolle beim Kunden jede Nacht gelöscht, liest der Sammler jeden Abend nach Zeitplan. In der App alle ZIPs auf einmal wählen. Sie zählt die Ereignisse über 7, 14 oder 30 Tage zusammen, doppelt gelesene nur einmal, und zeigt die Anzahl pro Tag. Nicht gelesene Tage stehen als Lücke da, nie als null. Alles andere gilt vom neusten Abend. Ereignisse, die mehr als 30 Tage vor dem neusten Abend gelesen wurden, löscht die App aus der Akte.
+
+![Ereignisse eines Kunden über 14 Abende mit der Anzahl pro Tag](docs/bilder/readme/app-verlauf.png)
 
 ### Anleitungen
 

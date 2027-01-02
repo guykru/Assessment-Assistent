@@ -29,6 +29,7 @@ public static class SammlerZip
     public const int LaengsterWert = 100_000;
 
     private const int Format = 4;
+    internal const int Kontrollformat = 4;
     private const string Summenliste = "pruefsummen.txt", NichtImportiert = "Das ZIP wurde nicht importiert.";
     public static readonly IReadOnlyList<string> Modi = ["Worker", "Verwaltungsserver", "EntraId"];
     /// <summary>Was ein System sein kann. «Server» ist kein Modus: Ein Server ohne Citrix kommt nur über das zentrale Lesen in die Akte.</summary>
@@ -53,7 +54,7 @@ public static class SammlerZip
             return Modi.Contains(m) && (f < 2 || m == "Verwaltungsserver" || f == 4 && m == "EntraId") ? (f, m!, kopf.GetProperty("Beginn").GetDateTimeOffset().DateTime, kopf.GetProperty("Tage").GetInt32(), kopf.GetProperty("Administrator").GetBoolean())
                 : throw new FormatException();
         });
-        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus, format), dateien) { Kontrolle = format == 4 };
+        return new(Convert.ToHexString(SHA256.HashData(roh)), modus, beginn, tage, admin, LiesSysteme(dateien, modus, format), dateien) { Kontrolle = format == Kontrollformat };
     }
 
     private static Dictionary<string, byte[]> Entpacken(byte[] roh, long maxBytes, int maxDateien)

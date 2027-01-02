@@ -161,14 +161,13 @@ public sealed class KontrolleTests : IDisposable
     }
 
     [Fact]
-    public void Aelteres_ZIP_loescht_behoben()
+    public void Aelteres_ZIP_aendert_den_Stand_nicht()
     {
         Importiere(Spaeter, SpaeterImport, Gut("CTX-W001"), Gut("CTX-W002"));
         new Bewertungen(_test.Db).Bewerten(_id, Satz);
         Assert.NotNull(_b.Hole(_id, R)!.Behoben);
         Importiere("2026-12-01T09:00:00", "2026-12-21T10:00:00", new Bild("CTX-W001", 0, []));
-        Assert.Null(_b.Hole(_id, R)!.Behoben);
-        Assert.Equal(K.NichtNeuGelesen, Rechne()!.Stand);
+        Assert.Equal((K.Behoben, true), (Rechne()!.Stand, _b.Hole(_id, R)!.Behoben is not null));
     }
 
     [Fact]

@@ -143,7 +143,7 @@ exports.anleitung = async (page, URL, bild) => {
   // Kontrolle: Nach dem Beheben neu lesen. Ohne neues ZIP sagt die App nichts, danach vergleicht sie.
   const zweite = (await (await api('akten', 'POST', { name: 'Muster Hof AG' })).json()).id;
   const inTagen = n => new Date(Date.now() + n * 86400000).toLocaleDateString('sv');
-  const importiere = async (systeme, beginn) => { const a = await anfragen(page).post(`${URL}/api/akten/${zweite}/import?ersetzen=true&trotzdem=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
+  const importiere = async (systeme, beginn) => { for (const s of Object.values(systeme)) if (s.ereignis) s.ereignis.Bis = beginn.slice(0, 11) + '18:00:00'; const a = await anfragen(page).post(`${URL}/api/akten/${zweite}/import?ersetzen=true&trotzdem=true`, { data: sammlerZip(systeme, { beginn }), headers: { 'Content-Type': 'application/zip' } }); assert.ok(a.ok(), await a.text()); };
   const kontrolle = befund.getByRole('region', { name: 'Kontrolle', exact: true });
   const zeige = async status => { await page.goto(`${URL}/#/akte/${zweite}/befunde?status=${status}&befund=EVT-050`); await page.reload(); };
   await importiere({ 'CTX-W001': worker(6), 'CTX-W002': worker(5), 'CTX-W003': worker(14) }, '2026-12-26T09:00:00');

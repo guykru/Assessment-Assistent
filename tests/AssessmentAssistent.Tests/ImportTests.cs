@@ -188,10 +188,10 @@ public sealed class ImportTests : IDisposable
     }
 
     [Fact]
-    public void Rueckfrage_warnt_wenn_ein_System_nicht_mehr_antwortet()
+    public void Rueckfrage_warnt_wenn_ein_Bereich_danach_fehlt()
     {
         Importiere(Zip("Worker", 0, "CTX-W001"));
-        var e = Assert.Throws<Abgelehnt>(() => Importiere(new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Worker").Bereich("CTX-W001", "defender", null, "nicht gelesen", "Antwortet nicht")));
+        var e = Assert.Throws<Abgelehnt>(() => Importiere(new ZipBauer().Format(2).Modus("Verwaltungsserver").Rolle("Worker").Bereich("CTX-W001", "defender", null, "nicht gelesen", "Zugriff verweigert").Bereich("CTX-W001", "version", new { Build = "1" })));
         Assert.Equal(["CTX-W001 (danach ohne defender)"], e.Ersetzt);
     }
 

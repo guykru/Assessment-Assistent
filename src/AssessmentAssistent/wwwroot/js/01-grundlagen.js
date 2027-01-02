@@ -99,8 +99,8 @@ function bereichsluecken(bereiche) {
 
 const tagetext = z => z < 1 ? 'weniger als 1 Tag' : anzahl(Math.floor(z), 'Tag', 'Tage');
 
-const kuerzer = s => s.kuerzereWorker > 0
-  && `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, am kürzesten ${tagetext(s.kuerzesteTage)}`;
+const kuerzer = s => s.kuerzereWorker > 0 && (s.verlauf ? `${s.kuerzereWorker} Worker nicht durchgehend gelesen, am wenigsten ${tagetext(s.kuerzesteTage)}`
+  : `${s.kuerzereWorker} Worker ${s.kuerzereWorker === 1 ? 'reicht' : 'reichen'} weniger weit zurück, am kürzesten ${tagetext(s.kuerzesteTage)}`);
 
 const knopf = (text, tun, art = '') => h('button', { type: 'button', class: 'knopf ' + art, click: tun }, text);
 const verweis = (text, adresse, art = '') => h('a', { href: adresse, class: 'knopf ' + art }, text);

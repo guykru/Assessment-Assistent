@@ -25,7 +25,7 @@ function systemtabelle(systeme, id, bewertet) {
 function ereigniskarte(s, id) {
   const kasten = (...inhalt) => h('section', { class: 'karte breit', 'aria-label': 'Ereignisse' }, h('h2', null, h('a', { href: `#/akte/${id}/ereignisse` }, 'Ereignisse')), inhalt);
   if (!s) return kasten(h('p', { class: 'leise meldung' }, 'Von den Workern sind keine Ereignisse gelesen.'));
-  return kasten(h('p', { class: 'leise klein meldung' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')} gewählt`),
+  return kasten(h('p', { class: 'leise klein meldung' }, `${s.worker} Worker · ${anzahl(s.tageGewaehlt, 'Tag', 'Tage')} gewählt${s.verlauf ? `, ${s.verlauf.text}` : ''}`),
     kuerzer(s) && h('p', { class: 'leise klein' }, kuerzer(s)),
     s.oben.length ? h('div', { class: 'zeilen' }, s.oben.map(o => h('a', { class: 'zeile', href: befundadresse(id, { befund: o.regelId }) },
       h('span', null, h('b', null, o.text), h('span', { class: 'leise klein' }, `${o.worker} Worker${o.modul ? ` · auffällig in Verbindung mit ${o.modul}` : ''}`)), ' ', h('span', { class: 'wert gross' }, o.anzahl))))
@@ -68,8 +68,10 @@ const sammlerzelle = version => [version || '–'];
 const aelterAls = (version, neuste) => version && version.localeCompare(neuste, 'de-CH', { numeric: true }) < 0;
 
 function importierteDaten(importe, akte, offen, neuste) {
-  const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, i.systeme.filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
-  const menge = i => i.kontrolle ? 'Kontrolle nach dem Beheben' : i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
+  // Hat ein neuerer Import ein System ersetzt, zählen vom alten nur noch die Ereignisse
+  const eigene = i => i.nurEreignisse || i.kontrolle ? i.systeme : i.systeme.filter(s => !s.nurEreignisse), frueher = i => i.nurEreignisse || i.kontrolle ? [] : [...new Set(i.systeme.filter(s => s.nurEreignisse).map(s => s.name))];
+  const gruppen = i => ['Worker', 'Server', 'Verwaltungsserver'].map(rolle => [rolle, eigene(i).filter(s => s.rolle === rolle)]).filter(([, s]) => s.length);
+  const menge = i => i.kontrolle ? 'Kontrolle nach dem Beheben' : i.nurEreignisse ? 'Nur Ereignisse, früherer Abend' : i.modus === 'EntraId' ? 'Entra ID' : gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}`).join(', ');
   const imDativ = i => gruppen(i).map(([rolle, s]) => `${s.length} ${rolle}${s.length > 1 ? 'n' : ''}`).join(', ');
   const ohneAntwort = i => i.modus === 'Verwaltungsserver' ? i.systeme.filter(s => s.grund && s.rolle !== 'Verwaltungsserver') : [];
   return h('section', { class: 'karte breit', 'aria-label': 'Importierte Daten' }, h('div', { class: 'reihe' }, h('h2', { class: 'dehnen' }, 'Importierte Daten'), offen && verweis('ZIP importieren', `#/import?akte=${akte.id}`, 'haupt')),
@@ -79,14 +81,15 @@ function importierteDaten(importe, akte, offen, neuste) {
     h('tbody', null, importe.map(i => {
       const ort = h('td', { colspan: 5 }), darunter = h('tr', { hidden: true }, ort);
       const entfernen = () => {
-        const rest = importe.length > 1, namen = [...new Set(i.systeme.map(s => s.name))], eines = namen.length === 1;
+        const rest = importe.length > 1, namen = [...new Set(eigene(i).map(s => s.name))], eines = namen.length === 1;
         darunter.hidden = false;
-        rueckfrage(ort, i.kontrolle ? `Kontrolle vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
-          i.kontrolle ? `Was sie auf ${i.modus === 'EntraId' ? 'Entra ID' : aufzaehlung(namen)} neu gelesen hat, verschwindet, ebenso frühere Bewertungen. Danach gilt wieder, was vorher gelesen war. Die übrigen Angaben bleiben, auch Ihre eigenen Texte.` : `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. `
-          + (i.kontrolle ? '' : rest ? 'Die App bewertet den Rest neu.' : 'Danach hat der Kunde keine Daten mehr und steht wieder auf «Import offen».'),
+        rueckfrage(ort, i.nurEreignisse ? `Ereignisse vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.kontrolle ? `Kontrolle vom ${datum(i.beginn)} aus «${akte.name}» entfernen?` : i.modus === 'EntraId' ? `Import aus Entra ID von «${akte.name}» entfernen?` : `Import mit ${imDativ(i)} aus «${akte.name}» entfernen?`,
+          i.nurEreignisse ? 'Dieser Abend zählt danach nicht mehr mit. Alle übrigen Angaben bleiben. Die App bewertet den Rest neu.' : i.kontrolle ? `Was sie auf ${i.modus === 'EntraId' ? 'Entra ID' : aufzaehlung(namen)} neu gelesen hat, verschwindet, ebenso frühere Bewertungen. Danach gilt wieder, was vorher gelesen war. Die übrigen Angaben bleiben, auch Ihre eigenen Texte.` : `${aufzaehlung(namen)} ${eines ? 'wird' : 'werden'} mit allen Daten und früheren Bewertungen endgültig gelöscht. Ihre eigenen Texte bleiben. ${frueher(i).length ? `Auch die Ereignisse dieses Abends von ${aufzaehlung(frueher(i))} zählen nicht mehr mit. ` : ''}`
+          + (i.kontrolle ? '' : rest ? 'Die App bewertet den Rest neu.' + (importe.some(x => x !== i && x.systeme.some(s => s.nurEreignisse && namen.includes(s.name))) ? ' Die Ereignisse früherer Abende bleiben und zählen wieder mit, sobald Sie dieselben Systeme neu importieren.' : '') : 'Danach hat der Kunde keine Daten mehr und steht wieder auf «Import offen».'),
           'Endgültig entfernen', async () => { await api(`akten/${akte.id}/importe/${i.id}`, 'DELETE'); await zeige(); melde('Der Import ist entfernt.'); });
       };
       return [h('tr', null, h('td', { 'data-spalte': 'Systeme' }, h('div', null, h('b', null, menge(i)), h('p', { class: 'leise klein' }, i.modus === 'EntraId' ? '' : gruppen(i).map(([, s]) => aufzaehlung(namensreihen(s.map(x => x.name)))).join(' · ')),
+        frueher(i).length > 0 && h('p', { class: 'leise klein' }, `Dazu nur Ereignisse: ${aufzaehlung(namensreihen(frueher(i)))}`),
         ohneAntwort(i).slice(0, 5).map(s => h('p', { class: 'klein' }, h('span', { class: 'warnung' }, `${s.name} nicht gelesen`), ' ', h('span', { class: 'leise' }, s.grund))),
         ohneAntwort(i).length > 5 && h('p', { class: 'klein warnung' }, `${ohneAntwort(i).length - 5} weitere nicht gelesen`))),
         h('td', { 'data-spalte': 'Sammler' }, h('div', null, sammlerzelle(i.sammler))),

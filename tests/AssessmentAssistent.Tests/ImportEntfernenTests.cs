@@ -54,7 +54,7 @@ public sealed class ImportEntfernenTests : IDisposable
         Importiere("Verwaltungsserver", "2026-12-02T09:00:00", ("SRV-V01", 1));
         Importiere("Worker", "2026-12-03T09:00:00", ("CTX-W002", 1));
         var alle = _importe.Alle(_id);
-        Assert.Equal(["Worker: CTX-W001", "Verwaltungsserver: SRV-V01", "Worker: CTX-W002"], alle.Select(i => $"{i.Modus}: {string.Join(", ", i.Systeme.Select(s => s.Name))}"));
+        Assert.Equal(["Worker: CTX-W001, CTX-W002", "Verwaltungsserver: SRV-V01", "Worker: CTX-W002"], alle.Select(i => $"{i.Modus}: {string.Join(", ", i.Systeme.Select(s => s.Name))}"));
         Assert.Equal(new DateTime(2026, 12, 1, 9, 0, 0), alle[0].Beginn);
         Assert.Equal(DateTime.UtcNow, alle[0].Importiert, TimeSpan.FromMinutes(5));
     }
